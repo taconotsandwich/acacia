@@ -11,7 +11,7 @@ pub(super) async fn load_web_boot_data(
         acacia_loader::BinaryCatalog,
         acacia_loader::PackedMemoryProvider,
         Vec<(String, toml::Table)>,
-        Option<Vec<u8>>,
+        Option<(Vec<u8>, Vec<u8>)>,
         Option<(String, Vec<u8>)>,
     ),
     RuntimeError,
@@ -50,8 +50,33 @@ pub(super) async fn load_web_boot_data(
 
     let field_map_url = web_data_url(scripts_base_url, "field_map.bin")?;
     let field_map = fetch_optional_bytes(&field_map_url).await?;
+    let behavior_manifest_url = web_data_url(scripts_base_url, "behavior_manifest.json")?;
+    let behavior_manifest = fetch_optional_bytes(&behavior_manifest_url).await?;
+    let script_metadata = match (field_map, behavior_manifest) {
+        (None, None) => None,
+        (Some(field_map), Some(behavior_manifest)) => Some((field_map, behavior_manifest)),
+        (Some(_), None) => {
+            return Err(RuntimeError::Web(
+                "scripts/field_map.bin exists without paired scripts/behavior_manifest.json"
+                    .to_string(),
+            ));
+        }
+        (None, Some(_)) => {
+            return Err(RuntimeError::Web(
+                "scripts/behavior_manifest.json exists without paired scripts/field_map.bin"
+                    .to_string(),
+            ));
+        }
+    };
 
-    Ok((config, catalog, provider, settings, field_map, startup_node))
+    Ok((
+        config,
+        catalog,
+        provider,
+        settings,
+        script_metadata,
+        startup_node,
+    ))
 }
 
 fn catalog_groups(

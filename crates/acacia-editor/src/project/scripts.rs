@@ -2,7 +2,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use acacia_api_desc::FieldDescriptor;
+use acacia_node::{canonicalize_node_file_script_aliases, NodeFile};
 use acacia_project::{manifest::ProjectManifest, scaffold};
+use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
 use serde::Deserialize;
 
 use crate::state::{ConsoleLevel, EditorState, ScriptBehaviorEntry, ScriptDimension};
@@ -23,6 +25,34 @@ pub(super) const DESCRIPTOR_MANIFEST_FILE: &str = "descriptor_manifest.json";
 /// script's full name from its descriptor so fields attach to the matching
 /// behaviour entry.
 const SCRIPT_DESCRIPTOR_KEY_PREFIX: &str = "script://GameAssembly/";
+
+pub(super) fn load_optional_script_field_map(
+    project_dir: &Path,
+) -> Result<Option<FieldMapResource>, EditorProjectError> {
+    let scripts_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
+    if !scripts_dir.join("field_map.bin").exists()
+        && !scripts_dir.join(BEHAVIOR_MANIFEST_FILE).exists()
+    {
+        return Ok(None);
+    }
+    load_named_field_map(&scripts_dir).map(Some).map_err(|err| {
+        EditorProjectError::BehaviorManifestInvalid(format!(
+            "compiled script metadata in {}: {err}",
+            scripts_dir.display()
+        ))
+    })
+}
+
+pub(super) fn canonicalize_node_file_script_fields(
+    project_dir: &Path,
+    node_file: &mut NodeFile,
+) -> Result<(), EditorProjectError> {
+    let Some(field_map) = load_optional_script_field_map(project_dir)? else {
+        return Ok(());
+    };
+    canonicalize_node_file_script_aliases(node_file, &field_map)?;
+    Ok(())
+}
 
 pub fn create_project_script_asset(
     state: &mut EditorState,
@@ -251,6 +281,12 @@ pub(super) fn load_script_behavior_manifest(
             display_relative(&manifest_path, project_dir)
         )));
     }
+    let field_map = load_optional_script_field_map(project_dir)?.ok_or_else(|| {
+        EditorProjectError::BehaviorManifestInvalid(format!(
+            "compiled script metadata is missing beside {}",
+            display_relative(&manifest_path, project_dir)
+        ))
+    })?;
 
     let text = std::fs::read_to_string(&manifest_path)?;
     let parsed: BehaviorManifestFile = serde_json::from_str(&text).map_err(|err| {
@@ -268,6 +304,19 @@ pub(super) fn load_script_behavior_manifest(
             parsed.schema_version
         )));
     }
+    field_map
+        .validate_canonical_registrations(
+            parsed
+                .behaviors
+                .iter()
+                .map(|entry| (entry.full_name.as_str(), entry.type_id)),
+        )
+        .map_err(|error| {
+            EditorProjectError::BehaviorManifestInvalid(format!(
+                "{}: {error}",
+                display_relative(&manifest_path, project_dir)
+            ))
+        })?;
 
     let (mut script_fields, descriptor_status) = load_script_field_descriptors(project_dir);
 

@@ -190,3 +190,4 @@ acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
 crossbeam-channel.workspace = true
 tempfile.workspace = true
+xxhash-rust.workspace = true

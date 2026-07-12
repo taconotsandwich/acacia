@@ -2,10 +2,12 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use acacia_node::{
-    expand_instance, NodeDimension, NodeError, NodeFile, NodeInstanceResolver, Transform2DData,
+    canonicalize_node_data_script_aliases, canonicalize_node_file_script_aliases, expand_instance,
+    NodeDimension, NodeError, NodeFile, NodeInstanceResolver, Transform2DData,
 };
+use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
 
-use super::Node;
+use super::{Node, NODE_FILE_FORMAT_VERSION};
 
 /// Provenance for one expanded node_asset-instance node, keyed by the expanded
 /// node id. Used by the inspector to compute per-field override status and by
@@ -48,6 +50,7 @@ pub(super) fn node_instance_name(node_asset_path: &str) -> String {
 struct EditorResolver<'a> {
     project_path: &'a str,
     cache: &'a mut HashMap<String, NodeFile>,
+    field_map: Option<&'a FieldMapResource>,
 }
 
 pub(super) fn resolve_node_asset(
@@ -55,32 +58,71 @@ pub(super) fn resolve_node_asset(
     cache: &mut HashMap<String, NodeFile>,
     source_path: &str,
 ) -> Result<NodeFile, NodeError> {
+    let field_map = load_editor_field_map(project_path)?;
     let mut resolver = EditorResolver {
         project_path,
         cache,
+        field_map: field_map.as_ref(),
     };
     resolver.resolve(source_path)
 }
 
 impl NodeInstanceResolver for EditorResolver<'_> {
     fn resolve(&mut self, source_path: &str) -> Result<NodeFile, NodeError> {
-        if let Some(existing) = self.cache.get(source_path) {
-            return Ok(existing.clone());
-        }
-        if self.project_path.is_empty() {
+        let mut node_file = if let Some(existing) = self.cache.get(source_path) {
+            existing.clone()
+        } else if self.project_path.is_empty() {
             return Err(NodeError::Io(std::io::Error::new(
                 std::io::ErrorKind::NotFound,
                 format!("no open project to resolve node asset '{source_path}'"),
             )));
+        } else {
+            let relative = strip_instance_scheme(source_path);
+            let path = Path::new(self.project_path).join(relative);
+            let content = std::fs::read_to_string(&path).map_err(NodeError::Io)?;
+            toml::from_str(&content)?
+        };
+        if let Some(field_map) = self.field_map {
+            canonicalize_node_file_script_aliases(&mut node_file, field_map)?;
         }
-        let relative = strip_instance_scheme(source_path);
-        let path = Path::new(self.project_path).join(relative);
-        let content = std::fs::read_to_string(&path).map_err(NodeError::Io)?;
-        let node_file: NodeFile = toml::from_str(&content)?;
         self.cache
             .insert(source_path.to_string(), node_file.clone());
         Ok(node_file)
     }
+}
+
+fn load_editor_field_map(project_path: &str) -> Result<Option<FieldMapResource>, NodeError> {
+    if project_path.is_empty() {
+        return Ok(None);
+    }
+    let scripts_dir = Path::new(project_path).join("build/editor/debug/scripts-native");
+    if !scripts_dir.join("field_map.bin").exists()
+        && !scripts_dir.join("behavior_manifest.json").exists()
+    {
+        return Ok(None);
+    }
+    load_named_field_map(&scripts_dir)
+        .map(Some)
+        .map_err(NodeError::Io)
+}
+
+pub(super) fn canonicalized_authored_nodes(
+    authored: &[Node],
+    project_path: &str,
+) -> Result<Vec<Node>, String> {
+    let Some(field_map) = load_editor_field_map(project_path).map_err(|error| error.to_string())?
+    else {
+        return Ok(authored.to_vec());
+    };
+    authored
+        .iter()
+        .map(|node| {
+            let mut data = node.to_node_data().map_err(|error| error.to_string())?;
+            canonicalize_node_data_script_aliases(&mut data, &field_map)
+                .map_err(|error| error.to_string())?;
+            Ok(Node::from_node_data(data, NODE_FILE_FORMAT_VERSION))
+        })
+        .collect()
 }
 
 fn strip_instance_scheme(path: &str) -> String {
@@ -97,10 +139,11 @@ pub(super) fn build_expansion(
     authored: &[Node],
     project_path: &str,
     cache: &mut HashMap<String, NodeFile>,
-) -> (Vec<Node>, HashMap<String, ExpansionMeta>) {
+) -> Result<(Vec<Node>, HashMap<String, ExpansionMeta>), NodeError> {
     if authored.iter().all(|node| node.instance.is_none()) {
-        return (authored.to_vec(), HashMap::new());
+        return Ok((authored.to_vec(), HashMap::new()));
     }
+    let field_map = load_editor_field_map(project_path)?;
 
     let mut expanded = Vec::with_capacity(authored.len());
     let mut expansion = HashMap::new();
@@ -110,17 +153,22 @@ pub(super) fn build_expansion(
             expanded.push(node.clone());
             continue;
         };
-        let Ok(node_data) = node.to_node_data() else {
+        let Ok(mut node_data) = node.to_node_data() else {
             expanded.push(node.clone());
             continue;
         };
+        if let Some(field_map) = field_map.as_ref() {
+            canonicalize_node_data_script_aliases(&mut node_data, field_map)?;
+        }
         let node_asset = {
             let mut resolver = EditorResolver {
                 project_path,
                 cache: &mut *cache,
+                field_map: field_map.as_ref(),
             };
             match resolver.resolve(&path) {
                 Ok(node_asset) => node_asset,
+                Err(error @ NodeError::ScriptFieldAlias { .. }) => return Err(error),
                 Err(_) => {
                     expanded.push(node.clone());
                     continue;
@@ -132,10 +180,12 @@ pub(super) fn build_expansion(
             let mut resolver = EditorResolver {
                 project_path,
                 cache: &mut *cache,
+                field_map: field_map.as_ref(),
             };
             let mut guard = HashSet::new();
             match expand_instance(&node_data, &node_asset, &mut resolver, &mut guard) {
                 Ok(subtree) => subtree,
+                Err(error @ NodeError::ScriptFieldAlias { .. }) => return Err(error),
                 Err(_) => {
                     expanded.push(node.clone());
                     continue;
@@ -200,5 +250,5 @@ pub(super) fn build_expansion(
         }
     }
 
-    (expanded, expansion)
+    Ok((expanded, expansion))
 }

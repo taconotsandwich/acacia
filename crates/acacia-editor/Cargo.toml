@@ -128,6 +128,7 @@ acacia-light = { path = "../acacia-light", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node" }
 acacia-project = { path = "../acacia-project" }
+acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 quick-xml = "=0.39.4"
@@ -149,6 +150,6 @@ libc = "=0.2.186"
 
 [dev-dependencies]
 acacia-editor-manifest = { path = "../acacia-editor-manifest" }
-acacia-scripting-core = { path = "../acacia-scripting-core" }
 insta.workspace = true
 tempfile.workspace = true
+xxhash-rust.workspace = true

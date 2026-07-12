@@ -262,7 +262,7 @@ public static class ScriptRuntime
         }
 
         throw new FileNotFoundException(
-            "ECS field map not found. Run Acacia.FieldScanner and deploy field_map.bin next to the managed assembly.",
+            "Paired ECS script metadata not found. Run Acacia.FieldScanner and deploy field_map.bin with behavior_manifest.json next to the managed assembly.",
             string.Join(Path.PathSeparator, candidates));
 #endif
     }

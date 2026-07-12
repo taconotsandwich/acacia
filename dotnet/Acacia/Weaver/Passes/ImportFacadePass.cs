@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using Mono.Cecil;
@@ -54,6 +55,7 @@ public sealed class ImportFacadePass : IWeaverPass
     private const string AcaciaScriptName = "AcaciaScript";
     private const string AcaciaDataName = "AcaciaData";
     private const string SerializeFieldAttributeName = "SerializeFieldAttribute";
+    private const string RenamedFromAttributeFullName = "Acacia.Engine.RenamedFromAttribute";
 
     private const byte CbAwake = 1 << 0;
     private const byte CbStart = 1 << 1;
@@ -161,6 +163,8 @@ public sealed class ImportFacadePass : IWeaverPass
             models.Add(BuildModel(script, ctor));
         }
 
+        ThrowIfTypeIdCollisions(models);
+
         if (models.Count == 0)
         {
             // Every script was unconstructable; there is nothing to register.
@@ -186,6 +190,7 @@ public sealed class ImportFacadePass : IWeaverPass
         int executionOrder = 0;
         bool disallowMultiple = false;
         var requiredComponents = new List<ulong>();
+        List<string> aliases = ReadTypeAliases(script, fullName, typeId);
         foreach (CustomAttribute attr in script.CustomAttributes)
         {
             string attrName = attr.AttributeType.Name;
@@ -210,8 +215,160 @@ public sealed class ImportFacadePass : IWeaverPass
 
         return new ScriptModel(
             script, ctor, fullName, typeId, mask, executionOrder, disallowMultiple,
-            requiredComponents);
+            requiredComponents, aliases);
     }
+
+    private static List<string> ReadTypeAliases(
+        TypeDefinition script,
+        string fullName,
+        ulong canonicalTypeId)
+    {
+        var aliases = new List<string>();
+        var seen = new HashSet<string>(System.StringComparer.Ordinal);
+        foreach (CustomAttribute attribute in script.CustomAttributes)
+        {
+            if (!string.Equals(
+                attribute.AttributeType.FullName,
+                RenamedFromAttributeFullName,
+                System.StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (attribute.ConstructorArguments.Count != 1 ||
+                attribute.ConstructorArguments[0].Value is not string alias)
+            {
+                throw InvalidAlias(fullName, "the alias must be a non-null constant string");
+            }
+            if (alias.Length == 0 ||
+                !string.Equals(alias, alias.Trim(), System.StringComparison.Ordinal))
+            {
+                throw InvalidAlias(
+                    fullName,
+                    "the alias must not be empty or surrounded by whitespace");
+            }
+            if (!IsValidTypeName(alias))
+            {
+                throw InvalidAlias(
+                    fullName,
+                    $"'{alias}' is not a prior fully-qualified Acacia type name");
+            }
+            if (string.Equals(alias, fullName, System.StringComparison.Ordinal))
+            {
+                throw InvalidAlias(fullName, $"'{alias}' is already the current name");
+            }
+            if (!seen.Add(alias))
+            {
+                throw InvalidAlias(fullName, $"'{alias}' is declared more than once");
+            }
+            aliases.Add(alias);
+        }
+
+        aliases.Sort(System.StringComparer.Ordinal);
+        var ids = new Dictionary<ulong, string>();
+        foreach (string alias in aliases)
+        {
+            ulong aliasId = XxHash64.Hash(Encoding.UTF8.GetBytes(alias));
+            if (aliasId == canonicalTypeId)
+            {
+                throw InvalidAlias(
+                    fullName,
+                    $"type alias '{alias}' hashes to the current type ID 0x{canonicalTypeId:X16}");
+            }
+            if (ids.TryGetValue(aliasId, out string? previous))
+            {
+                throw InvalidAlias(
+                    fullName,
+                    $"type aliases '{previous}' and '{alias}' hash to the same type ID 0x{aliasId:X16}");
+            }
+            ids.Add(aliasId, alias);
+        }
+        return aliases;
+    }
+
+    private static void ThrowIfTypeIdCollisions(IReadOnlyList<ScriptModel> models)
+    {
+        var ownersById = new Dictionary<ulong, string>();
+        foreach (ScriptModel model in models)
+        {
+            Add(model.TypeId, model.FullName, model.FullName);
+            foreach (string alias in model.Aliases)
+            {
+                Add(
+                    XxHash64.Hash(Encoding.UTF8.GetBytes(alias)),
+                    $"alias '{alias}' for {model.FullName}",
+                    model.FullName);
+            }
+        }
+
+        void Add(ulong typeId, string owner, string scriptName)
+        {
+            if (!ownersById.TryGetValue(typeId, out string? previous))
+            {
+                ownersById.Add(typeId, owner);
+                return;
+            }
+            throw InvalidAlias(
+                scriptName,
+                $"type ID 0x{typeId:X16} is claimed by both {previous} and {owner}");
+        }
+    }
+
+    private static bool IsValidTypeName(string name)
+    {
+        if (name.StartsWith("global::", System.StringComparison.Ordinal))
+        {
+            return false;
+        }
+        return name.Split('.').All(IsValidIdentifierSegment);
+    }
+
+    private static bool IsValidIdentifierSegment(string name)
+    {
+        if (name.Length == 0)
+        {
+            return false;
+        }
+
+        int index = 0;
+        UnicodeCategory first = CharUnicodeInfo.GetUnicodeCategory(name, index);
+        if (name[index] != '_' && !IsIdentifierStartCategory(first))
+        {
+            return false;
+        }
+        index += char.IsSurrogatePair(name, index) ? 2 : 1;
+
+        while (index < name.Length)
+        {
+            UnicodeCategory category = CharUnicodeInfo.GetUnicodeCategory(name, index);
+            if (name[index] != '_' && !IsIdentifierPartCategory(category))
+            {
+                return false;
+            }
+            index += char.IsSurrogatePair(name, index) ? 2 : 1;
+        }
+        return true;
+    }
+
+    private static bool IsIdentifierStartCategory(UnicodeCategory category) =>
+        category is UnicodeCategory.UppercaseLetter or
+            UnicodeCategory.LowercaseLetter or
+            UnicodeCategory.TitlecaseLetter or
+            UnicodeCategory.ModifierLetter or
+            UnicodeCategory.OtherLetter or
+            UnicodeCategory.LetterNumber;
+
+    private static bool IsIdentifierPartCategory(UnicodeCategory category) =>
+        IsIdentifierStartCategory(category) ||
+        category is UnicodeCategory.NonSpacingMark or
+            UnicodeCategory.SpacingCombiningMark or
+            UnicodeCategory.DecimalDigitNumber or
+            UnicodeCategory.ConnectorPunctuation or
+            UnicodeCategory.Format;
+
+    private static WeaverException InvalidAlias(string owner, string message) =>
+        new WeaverException(
+            $"Acacia.Weaver : error ACACIA011 : RenamedFrom alias on '{owner}' is invalid: {message}");
 
     private void EmitFacade(ModuleDefinition module, ScriptRuntimeApi api, List<ScriptModel> models)
     {
@@ -256,7 +413,7 @@ public sealed class ImportFacadePass : IWeaverPass
             MethodAttributes.Public | MethodAttributes.Static | MethodAttributes.HideBySig,
             module.TypeSystem.Void);
         ILProcessor cil = method.Body.GetILProcessor();
-        EmitFactoryLoop(module, api, models, factories, cil);
+        EmitFactoryLoop(api, models, factories, cil);
         cil.Emit(OpCodes.Ret);
         return method;
     }
@@ -272,7 +429,7 @@ public sealed class ImportFacadePass : IWeaverPass
             module.TypeSystem.Void);
         ILProcessor cil = method.Body.GetILProcessor();
 
-        EmitFactoryLoop(module, api, models, factories, cil);
+        EmitFactoryLoop(api, models, factories, cil);
 
         foreach (ScriptModel model in models)
         {
@@ -316,26 +473,42 @@ public sealed class ImportFacadePass : IWeaverPass
     }
 
     private void EmitFactoryLoop(
-        ModuleDefinition module, ScriptRuntimeApi api, List<ScriptModel> models, List<MethodDefinition> factories,
+        ScriptRuntimeApi api, List<ScriptModel> models, List<MethodDefinition> factories,
         ILProcessor cil)
     {
         for (int i = 0; i < models.Count; i++)
         {
             ScriptModel model = models[i];
-            cil.Emit(OpCodes.Ldc_I8, unchecked((long)model.TypeId));
-            cil.Emit(OpCodes.Ldstr, model.FullName);
-            cil.Emit(OpCodes.Ldc_I4, (int)model.CallbackMask);
+            foreach (string alias in model.Aliases)
+            {
+                EmitFactoryRegistration(
+                    api, model, factories[i], alias,
+                    api.RegisterManagedScriptFactory, cil);
+            }
 
-            // `static () => new T()` -> `new Func<T>((object)null, &Factory_i)`.
-            cil.Emit(OpCodes.Ldnull);
-            cil.Emit(OpCodes.Ldftn, factories[i]);
-            cil.Emit(OpCodes.Newobj, api.FuncCtor(model.Type));
-
-            // RegisterManagedScriptFactory<T>(typeId, name, mask, Func<T>).
             var generic = new GenericInstanceMethod(api.RegisterManagedScriptFactoryGeneric);
             generic.GenericArguments.Add(model.Type);
-            cil.Emit(OpCodes.Call, generic);
+            EmitFactoryRegistration(api, model, factories[i], model.FullName, generic, cil);
         }
+    }
+
+    private static void EmitFactoryRegistration(
+        ScriptRuntimeApi api,
+        ScriptModel model,
+        MethodDefinition factory,
+        string name,
+        MethodReference registerMethod,
+        ILProcessor cil)
+    {
+        cil.Emit(OpCodes.Ldc_I8, unchecked((long)model.TypeId));
+        cil.Emit(OpCodes.Ldstr, name);
+        cil.Emit(OpCodes.Ldc_I4, (int)model.CallbackMask);
+
+        // `static () => new T()` -> `new Func<T>((object)null, &Factory_i)`.
+        cil.Emit(OpCodes.Ldnull);
+        cil.Emit(OpCodes.Ldftn, factory);
+        cil.Emit(OpCodes.Newobj, api.FuncCtor(model.Type));
+        cil.Emit(OpCodes.Call, registerMethod);
     }
 
     private static MethodDefinition BuildNoOp(string name, ModuleDefinition module)
@@ -556,7 +729,8 @@ public sealed class ImportFacadePass : IWeaverPass
     {
         public ScriptModel(
             TypeDefinition type, MethodDefinition ctor, string fullName, ulong typeId, byte callbackMask,
-            int executionOrder, bool disallowMultiple, List<ulong> requiredComponents)
+            int executionOrder, bool disallowMultiple, List<ulong> requiredComponents,
+            List<string> aliases)
         {
             Type = type;
             Ctor = ctor;
@@ -566,6 +740,7 @@ public sealed class ImportFacadePass : IWeaverPass
             ExecutionOrder = executionOrder;
             DisallowMultiple = disallowMultiple;
             RequiredComponents = requiredComponents;
+            Aliases = aliases;
         }
 
         public TypeDefinition Type { get; }
@@ -576,6 +751,7 @@ public sealed class ImportFacadePass : IWeaverPass
         public int ExecutionOrder { get; }
         public bool DisallowMultiple { get; }
         public List<ulong> RequiredComponents { get; }
+        public List<string> Aliases { get; }
     }
 
     // Imported references to the engine's ScriptRuntime registration API plus the
@@ -591,6 +767,8 @@ public sealed class ImportFacadePass : IWeaverPass
 
             RegisterScript = Import(module, scriptRuntime, "RegisterScript",
                 m => !m.HasGenericParameters && m.Parameters.Count == 3);
+            RegisterManagedScriptFactory = Import(module, scriptRuntime, "RegisterManagedScriptFactory",
+                m => !m.HasGenericParameters && m.Parameters.Count == 4);
             RegisterManagedScriptFactoryGeneric = Import(module, scriptRuntime, "RegisterManagedScriptFactory",
                 m => m.HasGenericParameters && m.GenericParameters.Count == 1);
             SetScriptExecutionOrder = Import(module, scriptRuntime, "SetScriptExecutionOrder",
@@ -607,6 +785,7 @@ public sealed class ImportFacadePass : IWeaverPass
         }
 
         public MethodReference RegisterScript { get; }
+        public MethodReference RegisterManagedScriptFactory { get; }
         public MethodReference RegisterManagedScriptFactoryGeneric { get; }
         public MethodReference SetScriptExecutionOrder { get; }
         public MethodReference SetScriptRequiredComponents { get; }

@@ -47,6 +47,15 @@ pub unsafe extern "C" fn acacia_script_register_type(
     };
 
     match with_world_mut(|world| {
+        if let Some(field_map) = world.get_resource::<FieldMapResource>() {
+            if let Err(error) = field_map.validate_canonical_registration(&name, type_id.0) {
+                set_last_error(&format!(
+                    "script registration does not match paired metadata: {error}"
+                ));
+                return StatusCode::InvalidArgument;
+            }
+        }
+
         let tid = ScriptTypeId::from(type_id);
 
         if world.get_resource::<ScriptTypeMap>().is_none() {

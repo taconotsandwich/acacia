@@ -6,8 +6,10 @@ use acacia_editor_play::{
     RenderedFrame, ScriptReloadResult,
 };
 use acacia_node::{
+    expand_project_node_instances, expand_project_node_instances_with_field_map,
     load_node_file_into_world, save_world_node, NodeComponentRegistry, NodeData, NodeFile,
 };
+use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
 use acacia_scripting_ffi::ffi::debug::set_current_frame;
 
 #[cfg(feature = "editor-package-acacia-render")]
@@ -48,8 +50,30 @@ impl PlayModeBackend for RuntimePlayBackend {
         // tables, missing or broken script output is a play-mode error; running a
         // scripted world as physics-only would make script failures look valid.
         let scripts_dir = project_root.join(SCRIPTS_DIR);
-        let authored_scripts = node_file.nodes.iter().any(|node| !node.scripts.is_empty());
         let want_scripts = scripts_dir.is_dir() && scripts_dir_has_runtime_config(&scripts_dir);
+        let field_map = if want_scripts {
+            Some(load_named_field_map(&scripts_dir).map_err(|err| {
+                PlayError::backend(format!(
+                    "compiled script metadata in {} is invalid: {err}",
+                    scripts_dir.display()
+                ))
+            })?)
+        } else {
+            None
+        };
+        let authored_scripts = match field_map.as_ref() {
+            Some(field_map) => expand_project_node_instances_with_field_map(
+                node_file.clone(),
+                project_root,
+                field_map,
+            ),
+            None => expand_project_node_instances(node_file.clone(), project_root),
+        }
+        .map_err(|err| PlayError::backend(format!("node instance expansion failed: {err}")))?
+        .0
+        .nodes
+        .iter()
+        .any(|node| !node.scripts.is_empty());
         if authored_scripts && !want_scripts {
             return Err(PlayError::backend(format!(
                 "world contains authored scripts but compiled scripts are not available at {}; run Build Scripts before entering play",
@@ -62,6 +86,9 @@ impl PlayModeBackend for RuntimePlayBackend {
         } else {
             Self::build_app()
         };
+        if let Some(field_map) = field_map {
+            app.world.insert_resource(field_map);
+        }
         Self::apply_project_engine_packages(&mut app, project_root)?;
 
         // Apply the project's authored settings before the world loads, exactly as
@@ -94,7 +121,14 @@ impl PlayModeBackend for RuntimePlayBackend {
                 .world
                 .get_resource::<NodeComponentRegistry>()
                 .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
-            world_node::canonicalize_file(node_file, registry, want_scripts, project_root)?
+            let field_map = app.world.get_resource::<FieldMapResource>();
+            world_node::canonicalize_file(
+                node_file,
+                registry,
+                field_map,
+                want_scripts,
+                project_root,
+            )?
         };
 
         let load = load_node_file_into_world(&mut app.world, &canonical)

@@ -19,7 +19,9 @@ use crate::{
 };
 
 use boot_data::load_web_boot_data;
-use managed::{init_web_managed_scripts, install_web_field_map};
+use managed::{
+    init_web_managed_scripts, install_web_script_metadata, validate_web_script_registrations,
+};
 
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn acacia_web_bridge_alloc(size: u32, align: u32) -> u32 {
@@ -68,7 +70,7 @@ async fn build_web_app(
     catalog: acacia_loader::BinaryCatalog,
     provider: acacia_loader::PackedMemoryProvider,
     settings: Vec<(String, toml::Table)>,
-    field_map: Option<Vec<u8>>,
+    script_metadata: Option<(Vec<u8>, Vec<u8>)>,
     startup_node: Option<(String, Vec<u8>)>,
     canvas: &web_sys::HtmlCanvasElement,
 ) -> Result<(App, acacia_gpu::surface::Surface<'static>), RuntimeError> {
@@ -113,10 +115,12 @@ async fn build_web_app(
     mount_asset_data_web(&mut app, catalog, provider);
     acacia_app::settings::load_settings_tables(&mut app.world, settings);
 
-    if let Some(field_map) = field_map {
-        install_web_field_map(&mut app, &field_map)?;
+    if let Some((field_map, behavior_manifest)) = script_metadata {
+        install_web_script_metadata(&mut app, &field_map, &behavior_manifest)?;
     }
-    if init_web_managed_scripts(&mut app)? {
+    let managed_scripts = init_web_managed_scripts(&mut app)?;
+    validate_web_script_registrations(&app)?;
+    if managed_scripts {
         acacia_scripting::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
     }
 
@@ -171,14 +175,14 @@ pub async fn acacia_runtime_run_web(
     init_logging();
     let result = async {
         let canvas = canvas_by_id(&canvas_id)?;
-        let (config, catalog, provider, settings, field_map, startup_node) =
+        let (config, catalog, provider, settings, script_metadata, startup_node) =
             load_web_boot_data(&data_base_url, &scripts_base_url).await?;
         let (app, primary_surface) = build_web_app(
             config,
             catalog,
             provider,
             settings,
-            field_map,
+            script_metadata,
             startup_node,
             &canvas,
         )

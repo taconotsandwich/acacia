@@ -2,6 +2,7 @@ use acacia_api_desc::DescriptorManifest;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData, Transform3DData};
 use uuid::Uuid;
 
+use super::node_instances::canonicalized_authored_nodes;
 use super::{
     AssetEntry, ConsoleEntry, EditorCommand, EditorState, EditorStateError, Node, NodeDimension,
     ScriptBehaviorEntry, SelectionState, WorldDocumentMetadata, NODE_FILE_FORMAT_VERSION,
@@ -178,8 +179,25 @@ impl EditorState {
         behaviors: Vec<ScriptBehaviorEntry>,
         discovery_error: Option<String>,
     ) {
+        match canonicalized_authored_nodes(&self.nodes, &self.project_path) {
+            Ok(nodes) => {
+                if nodes != self.nodes {
+                    self.nodes = nodes;
+                    self.history.clear();
+                }
+            }
+            Err(error) => {
+                let message = format!("Script alias migration failed: {error}");
+                self.script_behaviors.clear();
+                self.script_behavior_discovery_error = Some(message.clone());
+                self.report_error(message, "scripting");
+                self.rebuild_expanded();
+                return;
+            }
+        }
         self.script_behaviors = behaviors;
         self.script_behavior_discovery_error = discovery_error;
+        self.rebuild_expanded();
     }
 
     pub fn component_manifest(&self) -> Option<&DescriptorManifest> {

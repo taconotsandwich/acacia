@@ -18,7 +18,7 @@ pub(super) fn managed_engine_package_defines(ctx: &BuildContext) -> String {
 }
 
 pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
-    eprintln!("step 11/14: compiling C#...");
+    eprintln!("step 5/14: compiling C#...");
 
     let output_dir = if ctx.target == TargetPlatform::Web {
         ctx.build_dir.join("scripts-web")
@@ -56,7 +56,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
             eprintln!("  browser-wasm script build complete");
         } else {
             eprintln!("  no .csproj found in assets/scripts/, skipping");
-            std::fs::create_dir_all(&output_dir)?;
+            reset_empty_script_output(&output_dir)?;
         }
         ensure_web_has_no_package_script_exports(ctx)?;
         return Ok(output_dir);
@@ -64,7 +64,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
 
     let Some(csproj) = csproj else {
         eprintln!("  no .csproj found in assets/scripts/, skipping");
-        std::fs::create_dir_all(&output_dir)?;
+        reset_empty_script_output(&output_dir)?;
         return Ok(output_dir);
     };
 
@@ -125,8 +125,8 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
         // reflect over. Produce one with a lightweight CoreCLR build of the same
         // csproj (mirroring `build_coreclr_project`) and scan it so `field_map.bin`
         // lands in `output_dir` for step_link to stage. Unlike the browser path,
-        // the NativeAOT runtime loader hard-requires field_map.bin, so this is
-        // required, not best-effort.
+        // the NativeAOT runtime loader hard-requires the field-map/behavior-
+        // manifest pair, so this is required, not best-effort.
         generate_field_map_for_nativeaot(
             &csproj,
             &output_dir,
@@ -146,6 +146,14 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
     )?;
 
     Ok(output_dir)
+}
+
+fn reset_empty_script_output(output_dir: &std::path::Path) -> Result<(), CliError> {
+    if output_dir.exists() {
+        std::fs::remove_dir_all(output_dir)?;
+    }
+    std::fs::create_dir_all(output_dir)?;
+    Ok(())
 }
 
 fn refresh_project_directory_build_props(

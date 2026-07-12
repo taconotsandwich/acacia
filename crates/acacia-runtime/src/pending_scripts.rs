@@ -5,6 +5,13 @@ struct PendingManagedScriptEntry {
     field_toml: Vec<u8>,
 }
 
+#[derive(Debug)]
+struct PendingScriptNameCollision {
+    entity_bits: u64,
+    canonical_name: String,
+    authored_names: Vec<String>,
+}
+
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct ManagedScriptAttachReport {
     pub(crate) attempted: usize,
@@ -35,20 +42,49 @@ pub(crate) fn attach_pending_managed_scripts_report(
         return ManagedScriptAttachReport::default();
     };
 
+    let name_collisions = canonicalize_pending_script_names(world);
     let entries = collect_pending_managed_script_entries(world);
-    if entries.is_empty() {
+    if entries.is_empty() && name_collisions.is_empty() {
         return ManagedScriptAttachReport::default();
     }
-    let mut report = ManagedScriptAttachReport {
-        attempted: entries.len(),
-        attached: 0,
-        failed: 0,
-        attempted_names: entries
+    let name_collision_count = name_collisions
+        .iter()
+        .map(|collision| collision.authored_names.len())
+        .sum::<usize>();
+    let mut attempted_names = entries
+        .iter()
+        .map(|entry| entry.script_name.clone())
+        .collect::<Vec<_>>();
+    attempted_names.extend(
+        name_collisions
             .iter()
-            .map(|entry| entry.script_name.clone())
-            .collect(),
-        failed_details: Vec::new(),
+            .flat_map(|collision| collision.authored_names.iter().cloned()),
+    );
+    let failed_details = name_collisions
+        .iter()
+        .flat_map(|collision| {
+            collision.authored_names.iter().map(|authored_name| {
+                format!(
+                    "{authored_name} on entity {:#x}: canonical script name {:?} also resolves from [{}]",
+                    collision.entity_bits,
+                    collision.canonical_name,
+                    collision.authored_names.join(", ")
+                )
+            })
+        })
+        .collect();
+    let mut report = ManagedScriptAttachReport {
+        attempted: entries.len() + name_collision_count,
+        attached: 0,
+        failed: name_collision_count,
+        attempted_names,
+        failed_details,
     };
+
+    if entries.is_empty() {
+        consume_pending_script_fields(world);
+        return report;
+    }
 
     let buffer = encode_pending_managed_script_entries(&entries);
     if buffer.len() > i32::MAX as usize {
@@ -178,18 +214,130 @@ pub(crate) fn attach_pending_managed_scripts_report(
 
     report.attached = attached;
     report.failed += failed;
-    if failed == 0 {
+    if report.failed == 0 {
         tracing::info!(
             "attached {attached}/{} managed scripts from node data",
-            entries.len()
+            report.attempted
         );
     } else {
         tracing::warn!(
-            "attached {attached}/{} managed scripts from node data ({failed} failed)",
-            entries.len()
+            "attached {attached}/{} managed scripts from node data ({} failed)",
+            report.attempted,
+            report.failed
         );
     }
     report
+}
+
+fn canonicalize_pending_script_names(
+    world: &mut acacia_ecs::World,
+) -> Vec<PendingScriptNameCollision> {
+    let component_id =
+        acacia_core::ComponentTypeId::of::<acacia_scripting_core::PendingScriptFields>();
+    let updates = {
+        let Some(field_map) =
+            world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
+        else {
+            return Vec::new();
+        };
+        world
+            .iter_component_by_id(component_id)
+            .map(|(entity, ptr)| {
+                let pending =
+                    unsafe { &*(ptr as *const acacia_scripting_core::PendingScriptFields) };
+                let entity_bits = (entity.generation() as u64) << 32 | u64::from(entity.index());
+                let (normalized, collisions) =
+                    canonicalize_pending_script_component(pending, field_map, entity_bits);
+                (entity, normalized, collisions)
+            })
+            .collect::<Vec<_>>()
+    };
+
+    let mut collisions = Vec::new();
+    for (entity, normalized, entity_collisions) in updates {
+        if let Some(pending) =
+            world.get_component_mut::<acacia_scripting_core::PendingScriptFields>(entity)
+        {
+            *pending = normalized;
+        }
+        collisions.extend(entity_collisions);
+    }
+    collisions.sort_unstable_by(|left, right| {
+        left.entity_bits
+            .cmp(&right.entity_bits)
+            .then_with(|| left.canonical_name.cmp(&right.canonical_name))
+    });
+    for collision in &collisions {
+        tracing::warn!(
+            "rejecting managed scripts [{}] on entity {:#x}: all resolve to canonical name {}",
+            collision.authored_names.join(", "),
+            collision.entity_bits,
+            collision.canonical_name
+        );
+    }
+    collisions
+}
+
+fn canonicalize_pending_script_component(
+    pending: &acacia_scripting_core::PendingScriptFields,
+    field_map: &acacia_scripting_core::field_map::FieldMapResource,
+    entity_bits: u64,
+) -> (
+    acacia_scripting_core::PendingScriptFields,
+    Vec<PendingScriptNameCollision>,
+) {
+    let mut grouped = std::collections::BTreeMap::<
+        String,
+        Vec<(
+            String,
+            Vec<u8>,
+            acacia_scripting_core::PendingScriptFieldOrigin,
+        )>,
+    >::new();
+    for (authored_name, bytes) in &pending.scripts {
+        let canonical_name = field_map
+            .canonical_name_for_authored(authored_name)
+            .unwrap_or(authored_name)
+            .to_owned();
+        let origin = pending
+            .origin(authored_name)
+            .unwrap_or(acacia_scripting_core::PendingScriptFieldOrigin::AuthoredToml);
+        grouped.entry(canonical_name).or_default().push((
+            authored_name.clone(),
+            bytes.clone(),
+            origin,
+        ));
+    }
+
+    let mut normalized = acacia_scripting_core::PendingScriptFields::default();
+    let mut collisions = Vec::new();
+    for (canonical_name, mut scripts) in grouped {
+        scripts.sort_unstable_by(|left, right| left.0.cmp(&right.0));
+        if scripts.len() > 1 {
+            collisions.push(PendingScriptNameCollision {
+                entity_bits,
+                canonical_name,
+                authored_names: scripts.into_iter().map(|(name, _, _)| name).collect(),
+            });
+            continue;
+        }
+        let (authored_name, bytes, origin) = scripts.pop().unwrap();
+        debug_assert_eq!(
+            field_map
+                .canonical_name_for_authored(&authored_name)
+                .unwrap_or(&authored_name),
+            canonical_name
+        );
+        match origin {
+            acacia_scripting_core::PendingScriptFieldOrigin::AuthoredToml => {
+                normalized.insert_authored(canonical_name, bytes);
+            }
+            acacia_scripting_core::PendingScriptFieldOrigin::MaterializedBlob => {
+                normalized.insert_materialized(canonical_name, bytes);
+            }
+        }
+    }
+    (normalized, collisions)
 }
 
 /// Remove `PendingScriptFields` from every entity that carries it. The attach

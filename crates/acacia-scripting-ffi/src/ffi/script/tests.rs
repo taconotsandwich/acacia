@@ -25,6 +25,14 @@ use std::path::PathBuf;
 
 const TYPE_ID: FfiScriptTypeId = FfiScriptTypeId(42);
 const GC_HANDLE: FfiGCHandle = FfiGCHandle(0xDEAD);
+const FIELD_MAP_SCRIPT_NAME: &str = "TestScript";
+
+fn field_map_script_type_id() -> FfiScriptTypeId {
+    FfiScriptTypeId(xxhash_rust::xxh64::xxh64(
+        FIELD_MAP_SCRIPT_NAME.as_bytes(),
+        0,
+    ))
+}
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -66,6 +74,10 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
 
     for entry in entries {
         data.extend_from_slice(&entry.type_id.to_le_bytes());
+        data.extend_from_slice(&(entry.type_aliases.len() as u16).to_le_bytes());
+        for alias in &entry.type_aliases {
+            data.extend_from_slice(&alias.to_le_bytes());
+        }
         data.extend_from_slice(&entry.blob_size.to_le_bytes());
         data.extend_from_slice(&entry.blob_alignment.to_le_bytes());
         data.extend_from_slice(&(entry.fields.len() as u16).to_le_bytes());
@@ -76,6 +88,7 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             let name_bytes = field.name.as_bytes();
             data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
             data.extend_from_slice(name_bytes);
+            write_alias_vector(&mut data, &field.aliases);
         }
 
         data.extend_from_slice(&(entry.dynamic_fields.len() as u16).to_le_bytes());
@@ -87,6 +100,10 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             let name_bytes = field.name.as_bytes();
             data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
             data.extend_from_slice(name_bytes);
+            write_alias_vector(&mut data, &field.aliases);
+            write_aggregate_layout(&mut data, &field.element_layout);
+            write_aggregate_layout(&mut data, &field.key_layout);
+            write_aggregate_layout(&mut data, &field.value_layout);
         }
 
         data.extend_from_slice(&2u32.to_le_bytes());
@@ -96,24 +113,71 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
     data
 }
 
-fn write_field_map(entries: &[FieldBlobEntry]) -> PathBuf {
+fn write_aggregate_layout(data: &mut Vec<u8>, layout: &[AggregateLeaf]) {
+    data.extend_from_slice(&(layout.len() as u16).to_le_bytes());
+    for leaf in layout {
+        data.push(leaf.tag);
+        data.extend_from_slice(&(leaf.path.len() as u16).to_le_bytes());
+        data.extend_from_slice(leaf.path.as_bytes());
+        write_alias_vector(data, &leaf.aliases);
+    }
+}
+
+fn write_alias_vector(data: &mut Vec<u8>, aliases: &[String]) {
+    data.extend_from_slice(&(aliases.len() as u16).to_le_bytes());
+    for alias in aliases {
+        data.extend_from_slice(&(alias.len() as u16).to_le_bytes());
+        data.extend_from_slice(alias.as_bytes());
+    }
+}
+
+fn write_field_map(entries: &[FieldBlobEntry], behaviors: &[(&str, u64)]) -> PathBuf {
     // A process-wide atomic counter guarantees a distinct path per call. A bare
     // timestamp is not unique enough: two of these tests running in parallel can
     // land on the same clock tick, collide on one file, and read each other's
     // field map.
     static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let mut path = std::env::temp_dir();
-    path.push(format!(
-        "acacia_field_map_test_{}_{}.bin",
+    let mut dir = std::env::temp_dir();
+    dir.push(format!(
+        "acacia_field_map_test_{}_{}",
         std::process::id(),
         SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
+    std::fs::create_dir_all(&dir).expect("failed to create temporary script metadata dir");
 
     let data = build_field_map_bin(entries);
+    let path = dir.join("field_map.bin");
     let mut file = File::create(&path).expect("failed to create temporary field_map.bin");
     file.write_all(&data)
         .expect("failed to write temporary field_map.bin");
+    let behaviors = behaviors
+        .iter()
+        .map(|(full_name, type_id)| {
+            serde_json::json!({
+                "fullName": full_name,
+                "name": full_name.rsplit('.').next().unwrap_or(full_name),
+                "typeId": type_id,
+                "callbackMask": 255,
+                "dimension": "general"
+            })
+        })
+        .collect::<Vec<_>>();
+    std::fs::write(
+        dir.join("behavior_manifest.json"),
+        serde_json::to_vec(&serde_json::json!({
+            "schemaVersion": 1,
+            "behaviors": behaviors
+        }))
+        .unwrap(),
+    )
+    .expect("failed to write temporary behavior_manifest.json");
     path
+}
+
+fn remove_field_map_pair(path: &std::path::Path) {
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::remove_dir_all(parent);
+    }
 }
 
 fn call_field_map_load(path: &PathBuf) -> StatusCode {
@@ -129,6 +193,7 @@ fn field_map_layout(user_field_size: usize, requested_alignment: usize) -> (usiz
 fn empty_blob_field_map(blob_size: u32, blob_alignment: u32) -> FieldMapResource {
     FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size,
         blob_alignment,
         fields: Vec::new(),
@@ -219,12 +284,14 @@ fn register_type_negative_len_returns_invalid_argument() {
 }
 
 #[test]
-fn field_map_load_before_register_uses_layout_and_name_lookup() {
+fn field_map_load_rejects_nonempty_metadata_before_script_registration() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
+    let type_id = field_map_script_type_id();
     let entry = FieldBlobEntry {
-        type_id: TYPE_ID.0,
+        type_id: type_id.0,
+        type_aliases: vec![],
         blob_size: 12,
         blob_alignment: 16,
         fields: Vec::new(),
@@ -232,32 +299,14 @@ fn field_map_load_before_register_uses_layout_and_name_lookup() {
         default_blob: vec![0; 12],
         dynamic_defaults: Vec::new(),
     };
-    let path = write_field_map(std::slice::from_ref(&entry));
+    let path = write_field_map(
+        std::slice::from_ref(&entry),
+        &[(FIELD_MAP_SCRIPT_NAME, type_id.0)],
+    );
     let status = call_field_map_load(&path);
-    let _ = std::fs::remove_file(&path);
-    assert_eq!(status, StatusCode::Ok);
-
-    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
-
-    let tid = ScriptTypeId::from(TYPE_ID);
-    let (expected_align, expected_total) = field_map_layout(12, 16);
-    let map = world.resource::<ScriptTypeMap>();
-    assert_eq!(map.user_field_size(tid), 12);
-    assert_eq!(map.field_blob_size(tid), expected_total);
-
-    let blob_id = map
-        .field_blob_component_id(tid)
-        .expect("field blob should be registered from field map");
-    let layout = world
-        .component_registry()
-        .get(blob_id)
-        .expect("blob component must exist")
-        .layout;
-    assert_eq!(layout.size(), expected_total);
-    assert_eq!(layout.align(), expected_align);
-
-    let field_map = world.resource::<FieldMapResource>();
-    assert!(field_map.get_by_name("TestScript").is_some());
+    remove_field_map_pair(&path);
+    assert_eq!(status, StatusCode::InternalError);
+    assert!(world.get_resource::<FieldMapResource>().is_none());
 
     clear_world_ptr();
 }
@@ -267,12 +316,14 @@ fn field_map_load_after_register_updates_layout() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
-    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
-    let tid = ScriptTypeId::from(TYPE_ID);
+    let type_id = field_map_script_type_id();
+    assert_eq!(register_type(type_id), StatusCode::Ok);
+    let tid = ScriptTypeId::from(type_id);
     assert_eq!(world.resource::<ScriptTypeMap>().user_field_size(tid), 0);
 
     let entry = FieldBlobEntry {
-        type_id: TYPE_ID.0,
+        type_id: type_id.0,
+        type_aliases: vec![],
         blob_size: 7,
         blob_alignment: 32,
         fields: Vec::new(),
@@ -280,9 +331,12 @@ fn field_map_load_after_register_updates_layout() {
         default_blob: vec![0; 7],
         dynamic_defaults: Vec::new(),
     };
-    let path = write_field_map(std::slice::from_ref(&entry));
+    let path = write_field_map(
+        std::slice::from_ref(&entry),
+        &[(FIELD_MAP_SCRIPT_NAME, type_id.0)],
+    );
     let status = call_field_map_load(&path);
-    let _ = std::fs::remove_file(&path);
+    remove_field_map_pair(&path);
     assert_eq!(status, StatusCode::Ok);
 
     let (_, expected_total) = field_map_layout(7, 32);
@@ -293,6 +347,82 @@ fn field_map_load_after_register_updates_layout() {
         .resource::<FieldMapResource>()
         .get_by_name("TestScript")
         .is_some());
+
+    clear_world_ptr();
+}
+
+#[test]
+fn field_map_load_rejects_historical_alias_as_runtime_registration() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let stale_type_id = field_map_script_type_id();
+    assert_eq!(register_type(stale_type_id), StatusCode::Ok);
+    let canonical_name = "Game.RenamedScript";
+    let canonical_type_id = xxhash_rust::xxh64::xxh64(canonical_name.as_bytes(), 0);
+    let entry = FieldBlobEntry {
+        type_id: canonical_type_id,
+        type_aliases: vec![stale_type_id.0],
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: Vec::new(),
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
+    };
+    let path = write_field_map(
+        std::slice::from_ref(&entry),
+        &[(canonical_name, canonical_type_id)],
+    );
+
+    let status = call_field_map_load(&path);
+    remove_field_map_pair(&path);
+
+    assert_eq!(status, StatusCode::InternalError);
+    assert!(world.get_resource::<FieldMapResource>().is_none());
+    clear_world_ptr();
+}
+
+#[test]
+fn sealed_field_map_accepts_exact_registration_and_rejects_alias_rewrite() {
+    let mut world = setup_world();
+    let canonical_type_id = field_map_script_type_id();
+    let alias_type_id = FfiScriptTypeId(xxhash_rust::xxh64::xxh64(b"Old.TestScript", 0));
+    let entry = FieldBlobEntry {
+        type_id: canonical_type_id.0,
+        type_aliases: vec![alias_type_id.0],
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: Vec::new(),
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
+    };
+    let path = write_field_map(
+        std::slice::from_ref(&entry),
+        &[(FIELD_MAP_SCRIPT_NAME, canonical_type_id.0)],
+    );
+    let field_map_bytes = std::fs::read(&path).unwrap();
+    let behavior_manifest_bytes =
+        std::fs::read(path.parent().unwrap().join("behavior_manifest.json")).unwrap();
+    let resource = acacia_scripting_core::field_map::parse_named_field_map(
+        &field_map_bytes,
+        &behavior_manifest_bytes,
+    )
+    .unwrap();
+    remove_field_map_pair(&path);
+    world.insert_resource(resource);
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(canonical_type_id), StatusCode::Ok);
+    assert_eq!(register_type(alias_type_id), StatusCode::InvalidArgument);
+    let script_types = world.resource::<ScriptTypeMap>();
+    assert!(script_types
+        .component_id(ScriptTypeId::from(canonical_type_id))
+        .is_some());
+    assert!(script_types
+        .component_id(ScriptTypeId::from(alias_type_id))
+        .is_none());
 
     clear_world_ptr();
 }
@@ -913,12 +1043,14 @@ fn attach_installs_authored_ecs_blob_before_awake() {
 
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
             type_tag: 0,
             ecs_offset: 0,
             name: "speed".to_string(),
+            aliases: vec![],
         }],
         dynamic_fields: Vec::new(),
         default_blob: vec![0; 4],
@@ -985,6 +1117,7 @@ fn attach_to_world_installs_native_defaults_before_awake() {
         key_tag: 0,
         value_tag: DYNAMIC_TAG_STRING,
         name: "Label".to_string(),
+        aliases: vec![],
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -993,12 +1126,14 @@ fn attach_to_world_installs_native_defaults_before_awake() {
     label_default.extend_from_slice(b"Ready");
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
             type_tag: 0,
             ecs_offset: 0,
             name: "speed".to_string(),
+            aliases: vec![],
         }],
         dynamic_fields: vec![label_field.clone()],
         default_blob: 12.5f32.to_le_bytes().to_vec(),
@@ -1042,6 +1177,7 @@ fn attach_hydrates_pending_dynamic_fields() {
         key_tag: 0,
         value_tag: DYNAMIC_TAG_STRING,
         name: "label".to_string(),
+        aliases: vec![],
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -1050,6 +1186,7 @@ fn attach_hydrates_pending_dynamic_fields() {
     label_default.extend_from_slice(b"Default");
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
@@ -1099,6 +1236,7 @@ fn attach_seeds_fixed_defaults_before_partial_toml_overlay() {
     default_blob.extend_from_slice(&42i32.to_le_bytes());
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 8,
         blob_alignment: 4,
         fields: vec![
@@ -1106,11 +1244,13 @@ fn attach_seeds_fixed_defaults_before_partial_toml_overlay() {
                 type_tag: 0,
                 ecs_offset: 0,
                 name: "speed".to_string(),
+                aliases: vec![],
             },
             FieldEntry {
                 type_tag: 1,
                 ecs_offset: 4,
                 name: "health".to_string(),
+                aliases: vec![],
             },
         ],
         dynamic_fields: Vec::new(),
@@ -1159,12 +1299,14 @@ fn attach_parses_authored_toml_even_when_its_length_matches_blob_size() {
 
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 12,
         blob_alignment: 4,
         fields: vec![FieldEntry {
             type_tag: 0,
             ecs_offset: 0,
             name: "speed".to_string(),
+            aliases: vec![],
         }],
         dynamic_fields: Vec::new(),
         default_blob: vec![0; 12],
@@ -1210,12 +1352,14 @@ fn attach_uses_explicit_materialized_blob_origin_verbatim() {
 
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
             type_tag: 0,
             ecs_offset: 0,
             name: "speed".to_string(),
+            aliases: vec![],
         }],
         dynamic_fields: Vec::new(),
         default_blob: 12.5f32.to_le_bytes().to_vec(),
@@ -1258,12 +1402,14 @@ fn failed_materialized_attach_is_atomic_and_retry_succeeds() {
     set_world_ptr(&mut world as *mut World);
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
             type_tag: 0,
             ecs_offset: 0,
             name: "speed".to_string(),
+            aliases: vec![],
         }],
         dynamic_fields: Vec::new(),
         default_blob: 12.5f32.to_le_bytes().to_vec(),
@@ -1315,12 +1461,14 @@ fn invalid_authored_fixed_fields_fail_atomically_and_can_be_retried() {
     set_world_ptr(&mut world as *mut World);
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
             type_tag: 1,
             ecs_offset: 0,
             name: "count".to_string(),
+            aliases: vec![],
         }],
         dynamic_fields: Vec::new(),
         default_blob: 42i32.to_le_bytes().to_vec(),
@@ -1380,6 +1528,96 @@ fn invalid_authored_fixed_fields_fail_atomically_and_can_be_retried() {
 }
 
 #[test]
+fn alias_ambiguity_fails_attach_before_fixed_dynamic_or_slot_mutation() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+    let label_field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Scalar,
+        element_tag: 0,
+        key_tag: 0,
+        value_tag: DYNAMIC_TAG_STRING,
+        name: "New.Label".into(),
+        aliases: vec!["Old.Label".into()],
+        element_layout: vec![],
+        key_layout: vec![],
+        value_layout: vec![],
+    };
+    let mut default_label = 7i32.to_le_bytes().to_vec();
+    default_label.extend_from_slice(b"Default");
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        type_aliases: vec![],
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            type_tag: 1,
+            ecs_offset: 0,
+            name: "New.Count".into(),
+            aliases: vec!["Old.Count".into()],
+        }],
+        dynamic_fields: vec![label_field.clone()],
+        default_blob: 42i32.to_le_bytes().to_vec(),
+        dynamic_defaults: vec![DynamicFieldDefault {
+            name: "New.Label".into(),
+            bytes: default_label,
+        }],
+    }]));
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    PendingScriptFields::register(&mut world);
+
+    let entity = acacia_entity_create();
+    let entity_id = acacia_core::Entity::from(entity);
+    let mut pending = PendingScriptFields::default();
+    pending.insert_authored(
+        "TestScript".into(),
+        b"\"Old.Count\" = 7\n\"New.Label\" = \"one\"\n\"Old.Label\" = \"one\"\n".to_vec(),
+    );
+    world.add_component(entity_id, pending);
+
+    let map = world.resource::<ScriptTypeMap>();
+    let tid = ScriptTypeId::from(TYPE_ID);
+    let script_id = map.component_id(tid).unwrap();
+    let blob_id = map.field_blob_component_id(tid).unwrap();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::InvalidArgument
+    );
+    assert!(!world.has_component_by_id(entity_id, script_id));
+    assert!(!world.has_component_by_id(entity_id, blob_id));
+    assert!(world
+        .get_component::<DynamicScriptFields>(entity_id)
+        .is_none());
+
+    world
+        .get_component_mut::<PendingScriptFields>(entity_id)
+        .unwrap()
+        .insert_authored(
+            "TestScript".into(),
+            b"\"Old.Count\" = 7\n\"Old.Label\" = \"renamed\"\n".to_vec(),
+        );
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    let mut blob = [0u8; 4];
+    unsafe {
+        world.get_component_bytes_by_id(entity_id, blob_id, blob.as_mut_ptr(), blob.len());
+    }
+    assert_eq!(i32::from_le_bytes(blob), 7);
+    let stored = world
+        .get_component::<DynamicScriptFields>(entity_id)
+        .unwrap()
+        .get(TYPE_ID.0, "New.Label")
+        .unwrap();
+    assert_eq!(
+        dynamic_binary_to_toml(&stored.bytes, &label_field),
+        Some(toml::Value::String("renamed".into()))
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
 fn attach_rejects_registered_blob_without_field_map_entry() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
@@ -1409,12 +1647,14 @@ fn attach_rejects_field_map_default_blob_layout_mismatch() {
     set_world_ptr(&mut world as *mut World);
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
             type_tag: 0,
             ecs_offset: 0,
             name: "speed".to_string(),
+            aliases: vec![],
         }],
         dynamic_fields: Vec::new(),
         default_blob: Vec::new(),
@@ -1447,6 +1687,7 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
         key_tag: 0,
         value_tag: DYNAMIC_TAG_STRING,
         name: name.to_string(),
+        aliases: vec![],
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -1457,6 +1698,7 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
         key_tag: 0,
         value_tag: 0,
         name: name.to_string(),
+        aliases: vec![],
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -1472,6 +1714,7 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
     scores.extend_from_slice(&5i32.to_le_bytes());
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
@@ -1553,12 +1796,14 @@ fn attach_seeds_fixed_default_without_seeding_absent_dynamic_defaults() {
 
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
             type_tag: 0,
             ecs_offset: 0,
             name: "speed".to_string(),
+            aliases: vec![],
         }],
         dynamic_fields: vec![
             DynamicFieldEntry {
@@ -1567,6 +1812,7 @@ fn attach_seeds_fixed_default_without_seeding_absent_dynamic_defaults() {
                 key_tag: DYNAMIC_TAG_STRING,
                 value_tag: DYNAMIC_TAG_I32,
                 name: "Lookup".to_string(),
+                aliases: vec![],
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -1577,6 +1823,7 @@ fn attach_seeds_fixed_default_without_seeding_absent_dynamic_defaults() {
                 key_tag: 0,
                 value_tag: DYNAMIC_TAG_CHAR,
                 name: "Letter".to_string(),
+                aliases: vec![],
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -2102,12 +2349,14 @@ fn timer_teardown_ondestroy_despawns_another_entity() {
 fn speed_field_map() -> FieldMapResource {
     FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
             type_tag: 0,
             ecs_offset: 0,
             name: "speed".to_string(),
+            aliases: vec![],
         }],
         dynamic_fields: Vec::new(),
         default_blob: 12.5f32.to_le_bytes().to_vec(),
@@ -2540,6 +2789,7 @@ fn clone_deep_copies_dynamic_script_fields() {
         key_tag: 0,
         value_tag: DYNAMIC_TAG_STRING,
         name: "label".to_string(),
+        aliases: vec![],
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2548,6 +2798,7 @@ fn clone_deep_copies_dynamic_script_fields() {
     label_default.extend_from_slice(b"Default");
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
@@ -3399,6 +3650,7 @@ fn setup_sequence_world() -> World {
     let mut world = setup_world();
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
@@ -3409,6 +3661,7 @@ fn setup_sequence_world() -> World {
                 key_tag: 0,
                 value_tag: 0,
                 name: "Scores".to_owned(),
+                aliases: vec![],
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -3419,6 +3672,7 @@ fn setup_sequence_world() -> World {
                 key_tag: 0,
                 value_tag: 0,
                 name: "Values".to_owned(),
+                aliases: vec![],
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -3664,12 +3918,14 @@ fn attach_hydrates_and_reads_int_array_elements() {
         key_tag: 0,
         value_tag: 0,
         name: "Scores".to_string(),
+        aliases: vec![],
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
     };
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
@@ -3921,12 +4177,14 @@ fn attach_hydrates_toml_list_and_grows_it() {
         key_tag: 0,
         value_tag: 0,
         name: "Values".to_string(),
+        aliases: vec![],
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
     };
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
@@ -3981,6 +4239,7 @@ fn sequence_ffi_rejects_field_kind_and_math_element_tag_skew() {
     let mut world = setup_world();
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
@@ -3991,6 +4250,7 @@ fn sequence_ffi_rejects_field_kind_and_math_element_tag_skew() {
                 key_tag: 0,
                 value_tag: 0,
                 name: "Positions".to_owned(),
+                aliases: vec![],
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -4001,6 +4261,7 @@ fn sequence_ffi_rejects_field_kind_and_math_element_tag_skew() {
                 key_tag: 0,
                 value_tag: 0,
                 name: "FixedPositions".to_owned(),
+                aliases: vec![],
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -4011,6 +4272,7 @@ fn sequence_ffi_rejects_field_kind_and_math_element_tag_skew() {
                 key_tag: DYNAMIC_TAG_VECTOR2,
                 value_tag: DYNAMIC_TAG_I32,
                 name: "Lookup".to_owned(),
+                aliases: vec![],
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -4138,6 +4400,7 @@ fn collection_field(
         key_tag,
         value_tag,
         name: name.to_owned(),
+        aliases: vec![],
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -4147,6 +4410,7 @@ fn collection_field(
 fn install_collection_field_map(world: &mut World, fields: Vec<DynamicFieldEntry>) {
     let mut map = FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
@@ -4915,14 +5179,17 @@ fn aggregate_test_layout() -> Vec<AggregateLeaf> {
         AggregateLeaf {
             path: "Weight".to_owned(),
             tag: DYNAMIC_TAG_F32,
+            aliases: vec![],
         },
         AggregateLeaf {
             path: "Enabled".to_owned(),
             tag: DYNAMIC_TAG_BOOL,
+            aliases: vec![],
         },
         AggregateLeaf {
             path: "Label".to_owned(),
             tag: DYNAMIC_TAG_STRING,
+            aliases: vec![],
         },
     ]
 }
@@ -5128,6 +5395,7 @@ fn attach_rejects_corrupt_aggregate_defaults_and_reads_nested_dynamic_paths() {
     };
     let mut map = FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
@@ -5150,6 +5418,7 @@ fn attach_rejects_corrupt_aggregate_defaults_and_reads_nested_dynamic_paths() {
     let canonical = aggregate_test_payload(0, 1, 2, b"ok");
     let mut map = FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
@@ -5218,6 +5487,7 @@ fn root_transaction(entries: &[RootTransactionEntry<'_>]) -> Vec<u8> {
 fn aggregate_root_field_map() -> FieldMapResource {
     FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
+        type_aliases: vec![],
         blob_size: 8,
         blob_alignment: 4,
         fields: vec![
@@ -5225,11 +5495,13 @@ fn aggregate_root_field_map() -> FieldMapResource {
                 type_tag: DYNAMIC_TAG_I32,
                 ecs_offset: 0,
                 name: "Stats.Count".to_owned(),
+                aliases: vec![],
             },
             FieldEntry {
                 type_tag: DYNAMIC_TAG_I32,
                 ecs_offset: 4,
                 name: "Unrelated".to_owned(),
+                aliases: vec![],
             },
         ],
         dynamic_fields: vec![
@@ -5239,6 +5511,7 @@ fn aggregate_root_field_map() -> FieldMapResource {
                 key_tag: 0,
                 value_tag: DYNAMIC_TAG_STRING,
                 name: "Stats.Name".to_owned(),
+                aliases: vec![],
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -5249,6 +5522,7 @@ fn aggregate_root_field_map() -> FieldMapResource {
                 key_tag: 0,
                 value_tag: 0,
                 name: "Stats.Values".to_owned(),
+                aliases: vec![],
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -5259,6 +5533,7 @@ fn aggregate_root_field_map() -> FieldMapResource {
                 key_tag: DYNAMIC_TAG_I32,
                 value_tag: DYNAMIC_TAG_I32,
                 name: "Stats.Lookup".to_owned(),
+                aliases: vec![],
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),

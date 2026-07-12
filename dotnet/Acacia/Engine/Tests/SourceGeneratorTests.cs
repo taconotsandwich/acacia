@@ -37,6 +37,50 @@ public class SourceGeneratorTests
     }
 
     [Fact]
+    public void EcsFieldManifest_Includes_Fieldless_Behaviors_For_Strict_Pairing()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace Game;
+
+            public class Marker : AcaciaScript
+            {
+            }
+            """;
+
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "FieldlessManifestTest",
+            new[] { CSharpSyntaxTree.ParseText(userCode) },
+            PlatformReferences(),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out Compilation outputCompilation,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(
+            outputCompilation.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        string source = Assert.Single(
+                result.GeneratedSources,
+                generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs")
+            .SourceText.ToString();
+        using JsonDocument manifest = JsonDocument.Parse(ExtractGeneratedConstString(source, "Json"));
+        JsonElement type = Assert.Single(manifest.RootElement.GetProperty("types").EnumerateArray());
+        Assert.Equal("Game.Marker", type.GetProperty("fullName").GetString());
+        Assert.Equal(0, type.GetProperty("typeAliases").GetArrayLength());
+        Assert.Equal(0, type.GetProperty("fixedFields").GetArrayLength());
+        Assert.Equal(0, type.GetProperty("dynamicFields").GetArrayLength());
+        Assert.Equal(0, type.GetProperty("aggregateFields").GetArrayLength());
+    }
+
+    [Fact]
     public void XxHash64_DifferentInputs_ProduceDifferentHashes()
     {
         byte[] a = Encoding.UTF8.GetBytes("TestScript");
@@ -691,7 +735,7 @@ value = "HandJoint"
             .SourceText.ToString();
         string ecsManifest = ExtractGeneratedConstString(ecsManifestSource, "Json");
 
-        Assert.Contains("\"schemaVersion\":3", ecsManifest);
+        Assert.Contains("\"schemaVersion\":4", ecsManifest);
         Assert.Contains("\"name\":\"Speed\",\"rustType\":\"f32\",\"size\":4,\"align\":4,\"typeTag\":0,\"hasInitializer\":true,\"defaultValue\":3.5", ecsManifest);
         Assert.Contains("\"name\":\"Lives\",\"rustType\":\"i32\",\"size\":4,\"align\":4,\"typeTag\":1,\"hasInitializer\":false,\"defaultValue\":0", ecsManifest);
         Assert.Contains("\"name\":\"Enabled\",\"rustType\":\"u8\",\"size\":1,\"align\":1,\"typeTag\":2,\"hasInitializer\":true,\"defaultValue\":true", ecsManifest);
@@ -2135,7 +2179,7 @@ value = "HandJoint"
     }
 
     [Fact]
-    public void BehaviourGenerator_EmitsSchema3RecursiveAggregateStorageAndLayouts()
+    public void BehaviourGenerator_EmitsSchema4RecursiveAggregateStorageAndLayouts()
     {
         const string userCode = """
             using System;
@@ -2226,7 +2270,7 @@ value = "HandJoint"
         using JsonDocument document = JsonDocument.Parse(
             ExtractGeneratedConstString(manifestSource, "Json"));
         JsonElement root = document.RootElement;
-        Assert.Equal(3, root.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(4, root.GetProperty("schemaVersion").GetInt32());
         JsonElement type = Assert.Single(root.GetProperty("types").EnumerateArray());
 
         Dictionary<string, JsonElement> fixedFields = type.GetProperty("fixedFields")
@@ -2680,6 +2724,320 @@ value = "HandJoint"
         Assert.Contains("BaseSettings", messages, StringComparison.Ordinal);
         Assert.All(initializerDiagnostics, diagnostic =>
             Assert.Contains("exact declared type", diagnostic.GetMessage(), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void BehaviourGenerator_EmitsRenamedFromAliasesForNestedAndCollectionPaths()
+    {
+        const string userCode = """
+            using System;
+            using System.Collections.Generic;
+            using Acacia.Engine;
+
+            namespace RenameGame
+            {
+                [Serializable]
+                public struct Leaf
+                {
+                    [RenamedFrom("OldValue")]
+                    public int Value;
+                    [RenamedFrom("OldLabel")]
+                    public string Label;
+                    [SerializeField, RenamedFrom("OldPrivate")]
+                    private int _private;
+                }
+
+                [Serializable]
+                public struct Settings
+                {
+                    [RenamedFrom("OldLeaf")]
+                    public Leaf Leaf;
+                }
+
+                [Serializable]
+                public class BaseSettings
+                {
+                    [RenamedFrom("OldBaseValue")]
+                    public int BaseValue;
+                }
+
+                [Serializable]
+                public sealed class DerivedSettings : BaseSettings
+                {
+                    public int CurrentValue;
+                }
+
+                [RenamedFrom("RenameGame.LegacyScript")]
+                public partial class RenameScript : AcaciaScript
+                {
+                    [RenamedFrom("OldStats")]
+                    public Settings Stats;
+                    [RenamedFrom("OldItems")]
+                    public List<Settings> Items = new();
+                    public DerivedSettings Inherited = new();
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(
+            outputCompilation.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+
+        string source = Assert.Single(
+                result.GeneratedSources,
+                generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs")
+            .SourceText.ToString();
+        using JsonDocument document = JsonDocument.Parse(ExtractGeneratedConstString(source, "Json"));
+        JsonElement root = document.RootElement;
+        Assert.Equal(4, root.GetProperty("schemaVersion").GetInt32());
+        JsonElement type = Assert.Single(root.GetProperty("types").EnumerateArray());
+        Assert.Equal(
+            new[] { "RenameGame.LegacyScript" },
+            JsonStrings(type, "typeAliases"));
+
+        ulong canonicalTypeId = XxHash64.Hash(Encoding.UTF8.GetBytes("RenameGame.RenameScript"));
+        ulong aliasTypeId = XxHash64.Hash(Encoding.UTF8.GetBytes("RenameGame.LegacyScript"));
+        string factorySource = Assert.Single(
+                result.GeneratedSources,
+                generated => generated.HintName == "ScriptFactory.g.cs")
+            .SourceText.ToString();
+        Assert.Contains("case \"RenameGame.LegacyScript\":", factorySource, StringComparison.Ordinal);
+        Assert.Contains("case \"RenameGame.RenameScript\":", factorySource, StringComparison.Ordinal);
+        Assert.Contains($"id = 0x{canonicalTypeId:X16}UL;", factorySource, StringComparison.Ordinal);
+        Assert.DoesNotContain($"id = 0x{aliasTypeId:X16}UL;", factorySource, StringComparison.Ordinal);
+        Assert.Contains(
+            "instance = new global::RenameGame.RenameScript();",
+            factorySource,
+            StringComparison.Ordinal);
+
+        string registrationSource = Assert.Single(
+                result.GeneratedSources,
+                generated => generated.HintName == "ScriptRegistration.g.cs")
+            .SourceText.ToString();
+        Assert.Contains(
+            $"RegisterManagedScriptFactory<global::RenameGame.RenameScript>(0x{canonicalTypeId:X16}UL, \"RenameGame.RenameScript\"",
+            registrationSource,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            $"RegisterManagedScriptFactory(0x{canonicalTypeId:X16}UL, \"RenameGame.LegacyScript\", 0x00, static () => new global::RenameGame.RenameScript());",
+            registrationSource,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            $"RegisterManagedScriptFactory(0x{aliasTypeId:X16}UL",
+            registrationSource,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            $"RegisterScript(0x{canonicalTypeId:X16}UL, \"RenameGame.LegacyScript\"",
+            registrationSource,
+            StringComparison.Ordinal);
+
+        JsonElement fixedLeaf = type.GetProperty("fixedFields").EnumerateArray()
+            .Single(field => field.GetProperty("name").GetString() == "Stats.Leaf.Value");
+        Assert.Equal(
+            new[]
+            {
+                "OldStats.Leaf.OldValue",
+                "OldStats.Leaf.Value",
+                "OldStats.OldLeaf.OldValue",
+                "OldStats.OldLeaf.Value",
+                "Stats.Leaf.OldValue",
+                "Stats.OldLeaf.OldValue",
+                "Stats.OldLeaf.Value",
+            },
+            JsonStrings(fixedLeaf, "aliases"));
+
+        JsonElement dynamicLeaf = type.GetProperty("dynamicFields").EnumerateArray()
+            .Single(field => field.GetProperty("name").GetString() == "Stats.Leaf.Label");
+        Assert.Contains("OldStats.OldLeaf.OldLabel", JsonStrings(dynamicLeaf, "aliases"));
+
+        JsonElement privateLeaf = type.GetProperty("fixedFields").EnumerateArray()
+            .Single(field => field.GetProperty("name").GetString() == "Stats.Leaf._private");
+        Assert.Contains("Stats.Leaf.OldPrivate", JsonStrings(privateLeaf, "aliases"));
+
+        JsonElement inheritedLeaf = type.GetProperty("fixedFields").EnumerateArray()
+            .Single(field => field.GetProperty("name").GetString() == "Inherited.BaseValue");
+        Assert.Equal(
+            new[] { "Inherited.OldBaseValue" },
+            JsonStrings(inheritedLeaf, "aliases"));
+
+        JsonElement items = type.GetProperty("dynamicFields").EnumerateArray()
+            .Single(field => field.GetProperty("name").GetString() == "Items");
+        Assert.Equal(new[] { "OldItems" }, JsonStrings(items, "aliases"));
+        JsonElement roleLeaf = items.GetProperty("elementLayout").EnumerateArray()
+            .Single(leaf => leaf.GetProperty("path").GetString() == "Leaf.Value");
+        Assert.Equal(
+            new[] { "Leaf.OldValue", "OldLeaf.OldValue", "OldLeaf.Value" },
+            JsonStrings(roleLeaf, "aliases"));
+
+        JsonElement statsAggregate = type.GetProperty("aggregateFields").EnumerateArray()
+            .Single(field => field.GetProperty("name").GetString() == "Stats");
+        Assert.Equal(new[] { "OldStats" }, JsonStrings(statsAggregate, "aliases"));
+        Assert.Equal(0, fixedLeaf.GetProperty("defaultValue").GetInt32());
+    }
+
+    [Fact]
+    public void BehaviourGenerator_ReportsInvalidAndCollidingRenamedFromAliases()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace RenameErrors
+            {
+                [RenamedFrom("global::RenameErrors.Legacy")]
+                [RenamedFrom("RenameErrors.Other")]
+                public partial class InvalidAliases : AcaciaScript
+                {
+                    [RenamedFrom("Second")]
+                    public int First;
+                    public int Second;
+
+                    [RenamedFrom("Same")]
+                    [RenamedFrom("Same")]
+                    public int Duplicate;
+
+                    [RenamedFrom("Dotted.Name")]
+                    public int Dotted;
+
+                    [RenamedFrom("Current")]
+                    public int Current;
+                }
+
+
+                public partial class Other : AcaciaScript
+                {
+                    public int Value;
+                }
+            }
+            """;
+
+        RunBehaviourGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
+        Diagnostic[] renamed = diagnostics
+            .Where(diagnostic => diagnostic.Id == "ACACIA011")
+            .OrderBy(diagnostic => diagnostic.GetMessage(), StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(6, renamed.Length);
+        string messages = string.Join("\n", renamed.Select(diagnostic => diagnostic.GetMessage()));
+        Assert.Contains("prior fully-qualified Acacia type name", messages, StringComparison.Ordinal);
+        Assert.Contains("conflicts", messages, StringComparison.Ordinal);
+        Assert.Contains("declared more than once", messages, StringComparison.Ordinal);
+        Assert.Contains("single prior CLR field-name segment", messages, StringComparison.Ordinal);
+        Assert.Contains("already the current name", messages, StringComparison.Ordinal);
+        Assert.Contains("type ID", messages, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BehaviourGenerator_RejectsReservedScriptMetadataAliasPaths()
+    {
+        const string userCode = """
+            using System;
+            using Acacia.Engine;
+
+            namespace ReservedRename
+            {
+                [Serializable]
+                public struct Settings
+                {
+                    public bool enabled;
+                }
+
+                public partial class ReservedAliases : AcaciaScript
+                {
+                    [RenamedFrom("__acacia")]
+                    public int Value;
+
+                    [RenamedFrom("__acacia")]
+                    public Settings Nested;
+                }
+            }
+            """;
+
+        RunBehaviourGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
+        string[] messages = diagnostics
+            .Where(diagnostic => diagnostic.Id == "ACACIA011")
+            .Select(diagnostic => diagnostic.GetMessage())
+            .OrderBy(message => message, StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(3, messages.Length);
+        Assert.Contains(messages, message =>
+            message.Contains("accepted path '__acacia'", StringComparison.Ordinal));
+        Assert.Contains(messages, message =>
+            message.Contains("accepted path '__acacia.enabled'", StringComparison.Ordinal));
+        Assert.Equal(2, messages.Count(message =>
+            message.Contains("reserved script metadata namespace", StringComparison.Ordinal)));
+        Assert.Contains(messages, message =>
+            message.Contains("conflicts with '__acacia'", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void BehaviourGenerator_RejectsReservedCanonicalScriptFieldPath()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace ReservedCanonical
+            {
+                public partial class ReservedField : AcaciaScript
+                {
+                    public int __acacia;
+                }
+            }
+            """;
+
+        RunBehaviourGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
+        Diagnostic diagnostic = Assert.Single(
+            diagnostics.Where(diagnostic => diagnostic.Id == "ACACIA011"));
+        Assert.Contains("accepted path '__acacia'", diagnostic.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains(
+            "reserved script metadata namespace",
+            diagnostic.GetMessage(),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BehaviourGenerator_BoundsRenamedFromCartesianExpansion()
+    {
+        RunBehaviourGenerator(BuildSource(12), out _, out ImmutableArray<Diagnostic> atLimit);
+        Assert.DoesNotContain(atLimit, diagnostic => diagnostic.Id == "ACACIA011");
+
+        RunBehaviourGenerator(BuildSource(13), out _, out ImmutableArray<Diagnostic> diagnostics);
+        Diagnostic[] renamed = diagnostics
+            .Where(diagnostic => diagnostic.Id == "ACACIA011")
+            .ToArray();
+        Assert.NotEmpty(renamed);
+        Assert.All(renamed, diagnostic =>
+            Assert.Contains("maximum is 4096", diagnostic.GetMessage(), StringComparison.Ordinal));
+
+        static string BuildSource(int typeCount)
+        {
+            string types = string.Join(
+                Environment.NewLine,
+                Enumerable.Range(0, typeCount).Select(index =>
+                    index == typeCount - 1
+                        ? $"[Serializable] public struct Level{index} {{ public int Value; }}"
+                        : $"[Serializable] public struct Level{index} {{ [RenamedFrom(\"OldNext\")] public Level{index + 1} Next; }}"));
+            return $$"""
+                using System;
+                using Acacia.Engine;
+
+                namespace RenameExpansion
+                {
+                    {{types}}
+                    public partial class ExpansionScript : AcaciaScript
+                    {
+                        [RenamedFrom("OldRoot")]
+                        public Level0 Root;
+                    }
+                }
+                """;
+        }
     }
 
     private static void AssertAggregateRole(JsonElement field, string layoutName, int expectedTag)

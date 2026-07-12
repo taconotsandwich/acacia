@@ -107,15 +107,65 @@ extern "C" {
     ) -> i32;
 }
 
-pub(super) fn install_web_field_map(app: &mut App, data: &[u8]) -> Result<(), RuntimeError> {
-    let entries = acacia_scripting::field_map::parse_field_map(data).map_err(|err| {
-        RuntimeError::Web(format!("failed to parse scripts/field_map.bin: {err}"))
-    })?;
-    app.world
-        .insert_resource(acacia_scripting::field_map::FieldMapResource::from_entries(
-            entries,
-        ));
+pub(super) fn install_web_script_metadata(
+    app: &mut App,
+    field_map: &[u8],
+    behavior_manifest: &[u8],
+) -> Result<(), RuntimeError> {
+    let resource = acacia_scripting::field_map::parse_named_field_map(field_map, behavior_manifest)
+        .map_err(|err| {
+            RuntimeError::Web(format!("failed to parse paired script metadata: {err}"))
+        })?;
+    app.world.insert_resource(resource);
     Ok(())
+}
+
+pub(super) fn validate_web_script_registrations(app: &App) -> Result<(), RuntimeError> {
+    let registrations = app
+        .world
+        .get_resource::<acacia_scripting_core::script_type_map::ScriptTypeMap>()
+        .map(|script_types| {
+            script_types
+                .iter_script_components()
+                .map(|(_, type_id)| {
+                    script_types
+                        .type_name(*type_id)
+                        .map(|name| (name.to_owned(), type_id.0))
+                        .ok_or_else(|| {
+                            RuntimeError::Web(
+                                "registered browser script type has no canonical name".to_string(),
+                            )
+                        })
+                })
+                .collect::<Result<Vec<_>, _>>()
+        })
+        .transpose()?
+        .unwrap_or_default();
+
+    let Some(field_map) = app
+        .world
+        .get_resource::<acacia_scripting::field_map::FieldMapResource>()
+    else {
+        if registrations.is_empty() {
+            return Ok(());
+        }
+        return Err(RuntimeError::Web(
+            "browser scripts registered without paired field_map.bin and behavior_manifest.json"
+                .to_string(),
+        ));
+    };
+
+    field_map
+        .validate_canonical_registrations(
+            registrations
+                .iter()
+                .map(|(name, type_id)| (name.as_str(), *type_id)),
+        )
+        .map_err(|error| {
+            RuntimeError::Web(format!(
+                "browser script registrations do not match paired metadata: {error}"
+            ))
+        })
 }
 
 pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeError> {

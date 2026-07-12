@@ -5,7 +5,7 @@ use crate::platform::TargetPlatform;
 use super::{runtime_toolchain::configure_runtime_build_env, BuildContext, CliError};
 
 pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
-    eprintln!("step 7/14: building native plugins...");
+    eprintln!("step 9/14: building native plugins...");
     if ctx.manifest.native_plugins.is_empty() {
         eprintln!("  no native plugins declared, skipping");
         return Ok(());

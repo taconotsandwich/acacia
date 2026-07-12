@@ -21,6 +21,8 @@ use super::types::{
 };
 
 pub(crate) const MAGIC: &[u8; 4] = b"ACSF";
+const MAX_FIELD_BLOB_SIZE: u32 = u16::MAX as u32 + 17;
+const RESERVED_SCRIPT_METADATA_PATH: &str = "__acacia";
 
 /// Load `field_map.bin` from the given path.
 /// Returns an empty vec if the file does not exist.
@@ -56,11 +58,28 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
 
     let entry_count = read_u16_le(&mut cursor)? as usize;
     let mut entries = Vec::with_capacity(entry_count);
+    let mut type_ids = HashSet::with_capacity(entry_count);
 
     for _ in 0..entry_count {
         let type_id = read_u64_le(&mut cursor)?;
+        let type_alias_count = read_u16_le(&mut cursor)? as usize;
+        let mut type_aliases = Vec::with_capacity(type_alias_count);
+        for _ in 0..type_alias_count {
+            type_aliases.push(read_u64_le(&mut cursor)?);
+        }
+        validate_type_ids(type_id, &type_aliases, &mut type_ids)?;
         let blob_size = read_u32_le(&mut cursor)?;
         let blob_alignment = read_u32_le(&mut cursor)?;
+        if blob_size > MAX_FIELD_BLOB_SIZE {
+            return Err(invalid_data(format!(
+                "field-map blob size {blob_size} exceeds the u16-offset layout range"
+            )));
+        }
+        if blob_alignment == 0 || !blob_alignment.is_power_of_two() {
+            return Err(invalid_data(format!(
+                "field-map blob alignment {blob_alignment} is not a nonzero power of two"
+            )));
+        }
         let field_count = read_u16_le(&mut cursor)? as usize;
 
         let mut fields = Vec::with_capacity(field_count);
@@ -71,16 +90,14 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
 
             let ecs_offset = read_u16_le(&mut cursor)?;
 
-            let name_len = read_u16_le(&mut cursor)? as usize;
-            let mut name_bytes = vec![0u8; name_len];
-            cursor.read_exact(&mut name_bytes)?;
-            let name = String::from_utf8(name_bytes)
-                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+            let name = read_string(&mut cursor)?;
+            let aliases = read_alias_vector(&mut cursor)?;
 
             fields.push(FieldEntry {
                 type_tag,
                 ecs_offset,
                 name,
+                aliases,
             });
         }
 
@@ -95,11 +112,8 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
             let mut tags = [0u8; 3];
             cursor.read_exact(&mut tags)?;
 
-            let name_len = read_u16_le(&mut cursor)? as usize;
-            let mut name_bytes = vec![0u8; name_len];
-            cursor.read_exact(&mut name_bytes)?;
-            let name = String::from_utf8(name_bytes)
-                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+            let name = read_string(&mut cursor)?;
+            let aliases = read_alias_vector(&mut cursor)?;
 
             let element_layout = read_aggregate_layout(&mut cursor)?;
             let key_layout = read_aggregate_layout(&mut cursor)?;
@@ -111,6 +125,7 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
                 key_tag: tags[1],
                 value_tag: tags[2],
                 name,
+                aliases,
                 element_layout,
                 key_layout,
                 value_layout,
@@ -118,8 +133,18 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
             validate_dynamic_field_tags(&field)?;
             dynamic_fields.push(field);
         }
+        validate_script_paths(&fields, &dynamic_fields)?;
 
         let defaults_len = read_u32_le(&mut cursor)? as usize;
+        let remaining = data
+            .len()
+            .checked_sub(cursor.position() as usize)
+            .ok_or_else(|| invalid_data("field-map cursor advanced beyond its input"))?;
+        if defaults_len > remaining {
+            return Err(invalid_data(
+                "field-map declaration-default length exceeds the remaining input",
+            ));
+        }
         let mut defaults_bytes = vec![0u8; defaults_len];
         cursor.read_exact(&mut defaults_bytes)?;
         let defaults = serde_json::from_slice::<JsonValue>(&defaults_bytes)
@@ -130,6 +155,7 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
                 "field-map declaration defaults must be a JSON object",
             )
         })?;
+        validate_default_keys(defaults, &fields, &dynamic_fields)?;
 
         let default_blob = encode_fixed_defaults(defaults, &fields, blob_size as usize)?;
 
@@ -174,6 +200,7 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
 
         entries.push(FieldBlobEntry {
             type_id,
+            type_aliases,
             blob_size,
             blob_alignment,
             fields,
@@ -190,6 +217,156 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
         ));
     }
     Ok(entries)
+}
+
+fn validate_type_ids(
+    type_id: u64,
+    aliases: &[u64],
+    global_ids: &mut HashSet<u64>,
+) -> io::Result<()> {
+    if aliases.windows(2).any(|pair| pair[0] >= pair[1]) {
+        return Err(invalid_data(
+            "field-map type aliases must be strictly numerically ascending",
+        ));
+    }
+    if aliases.contains(&type_id) {
+        return Err(invalid_data(
+            "field-map type alias must differ from its canonical type ID",
+        ));
+    }
+    for candidate in std::iter::once(type_id).chain(aliases.iter().copied()) {
+        if !global_ids.insert(candidate) {
+            return Err(invalid_data(format!(
+                "field-map type ID {candidate:#018x} is claimed more than once"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn validate_script_paths(
+    fields: &[FieldEntry],
+    dynamic_fields: &[DynamicFieldEntry],
+) -> io::Result<()> {
+    let mut accepted = Vec::new();
+    for field in fields {
+        validate_path_and_aliases(&field.name, &field.aliases, "fixed field")?;
+        accepted.push(field.name.as_str());
+        accepted.extend(field.aliases.iter().map(String::as_str));
+    }
+    for field in dynamic_fields {
+        validate_path_and_aliases(&field.name, &field.aliases, "dynamic field")?;
+        accepted.push(field.name.as_str());
+        accepted.extend(field.aliases.iter().map(String::as_str));
+    }
+    if let Some(path) = accepted
+        .iter()
+        .copied()
+        .find(|path| uses_reserved_script_metadata_path(path))
+    {
+        return Err(invalid_data(format!(
+            "script fields contain accepted path {path:?} in the reserved script metadata namespace {RESERVED_SCRIPT_METADATA_PATH:?}"
+        )));
+    }
+    validate_accepted_paths(&accepted, "script fields")
+}
+
+fn uses_reserved_script_metadata_path(path: &str) -> bool {
+    path == RESERVED_SCRIPT_METADATA_PATH
+        || path
+            .strip_prefix(RESERVED_SCRIPT_METADATA_PATH)
+            .is_some_and(|suffix| suffix.starts_with('.'))
+}
+
+fn validate_path_and_aliases(canonical: &str, aliases: &[String], label: &str) -> io::Result<()> {
+    if !is_valid_dotted_path(canonical) {
+        return Err(invalid_data(format!(
+            "{label} has invalid canonical path {canonical:?}"
+        )));
+    }
+    if aliases
+        .windows(2)
+        .any(|pair| ordinal_compare(pair[0].as_str(), pair[1].as_str()) != std::cmp::Ordering::Less)
+    {
+        return Err(invalid_data(format!(
+            "{label} aliases must be strictly ordinal ascending"
+        )));
+    }
+    for alias in aliases {
+        if !is_valid_dotted_path(alias) {
+            return Err(invalid_data(format!(
+                "{label} has invalid alias path {alias:?}"
+            )));
+        }
+        if alias == canonical {
+            return Err(invalid_data(format!(
+                "{label} alias {alias:?} equals its canonical path"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn ordinal_compare(left: &str, right: &str) -> std::cmp::Ordering {
+    left.encode_utf16().cmp(right.encode_utf16())
+}
+
+fn validate_accepted_paths(paths: &[&str], label: &str) -> io::Result<()> {
+    for (index, path) in paths.iter().enumerate() {
+        for candidate in &paths[index + 1..] {
+            if path == candidate {
+                return Err(invalid_data(format!(
+                    "{label} accepted path {path:?} is claimed more than once"
+                )));
+            }
+            if is_path_prefix(path, candidate) || is_path_prefix(candidate, path) {
+                return Err(invalid_data(format!(
+                    "{label} accepted paths {path:?} and {candidate:?} have a prefix collision"
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn is_path_prefix(prefix: &str, path: &str) -> bool {
+    path.strip_prefix(prefix)
+        .is_some_and(|suffix| suffix.starts_with('.'))
+}
+
+fn validate_default_keys(
+    defaults: &serde_json::Map<String, JsonValue>,
+    fields: &[FieldEntry],
+    dynamic_fields: &[DynamicFieldEntry],
+) -> io::Result<()> {
+    let expected = fields
+        .iter()
+        .map(|field| field.name.as_str())
+        .chain(dynamic_fields.iter().map(|field| field.name.as_str()))
+        .collect::<HashSet<_>>();
+    if defaults.len() != expected.len() {
+        return Err(invalid_data(
+            "field-map declaration defaults must contain exactly the canonical field paths",
+        ));
+    }
+    if let Some(unexpected) = defaults
+        .keys()
+        .find(|name| !expected.contains(name.as_str()))
+    {
+        return Err(invalid_data(format!(
+            "field-map declaration defaults contain non-canonical field {unexpected:?}"
+        )));
+    }
+    if let Some(missing) = expected.iter().find(|name| !defaults.contains_key(**name)) {
+        return Err(invalid_data(format!(
+            "field-map declaration defaults are missing canonical field {missing:?}"
+        )));
+    }
+    Ok(())
+}
+
+fn invalid_data(message: impl Into<String>) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, message.into())
 }
 
 fn validate_dynamic_field_tags(field: &DynamicFieldEntry) -> io::Result<()> {
@@ -292,14 +469,12 @@ fn validate_dynamic_role(tag: u8, layout: &[AggregateLeaf]) -> Result<(), String
 }
 
 fn validate_aggregate_layout(layout: &[AggregateLeaf]) -> Result<(), String> {
-    let mut paths = HashSet::with_capacity(layout.len());
+    let mut paths = Vec::new();
     for leaf in layout {
-        if !is_valid_dotted_path(&leaf.path) {
-            return Err(format!("has invalid leaf path {:?}", leaf.path));
-        }
-        if !paths.insert(leaf.path.as_str()) {
-            return Err(format!("has duplicate leaf path {:?}", leaf.path));
-        }
+        validate_path_and_aliases(&leaf.path, &leaf.aliases, "aggregate leaf")
+            .map_err(|error| error.to_string())?;
+        paths.push(leaf.path.as_str());
+        paths.extend(leaf.aliases.iter().map(String::as_str));
         if !is_supported_dynamic_scalar_tag(leaf.tag) {
             return Err(format!(
                 "leaf {} uses unsupported scalar tag {}",
@@ -307,13 +482,7 @@ fn validate_aggregate_layout(layout: &[AggregateLeaf]) -> Result<(), String> {
             ));
         }
     }
-    for path in &paths {
-        let prefix = format!("{path}.");
-        if paths.iter().any(|candidate| candidate.starts_with(&prefix)) {
-            return Err(format!("leaf path {path:?} conflicts with a nested leaf"));
-        }
-    }
-    Ok(())
+    validate_accepted_paths(&paths, "aggregate layout").map_err(|error| error.to_string())
 }
 
 fn is_valid_dotted_path(path: &str) -> bool {
@@ -766,14 +935,31 @@ fn read_aggregate_layout(r: &mut impl Read) -> io::Result<Vec<AggregateLeaf>> {
     for _ in 0..leaf_count {
         let mut tag = [0u8; 1];
         r.read_exact(&mut tag)?;
-        let path_len = read_u16_le(r)? as usize;
-        let mut path_bytes = vec![0u8; path_len];
-        r.read_exact(&mut path_bytes)?;
-        let path = String::from_utf8(path_bytes)
-            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-        leaves.push(AggregateLeaf { path, tag: tag[0] });
+        let path = read_string(r)?;
+        let aliases = read_alias_vector(r)?;
+        leaves.push(AggregateLeaf {
+            path,
+            tag: tag[0],
+            aliases,
+        });
     }
     Ok(leaves)
+}
+
+fn read_alias_vector(r: &mut impl Read) -> io::Result<Vec<String>> {
+    let count = read_u16_le(r)? as usize;
+    let mut aliases = Vec::with_capacity(count);
+    for _ in 0..count {
+        aliases.push(read_string(r)?);
+    }
+    Ok(aliases)
+}
+
+fn read_string(r: &mut impl Read) -> io::Result<String> {
+    let length = read_u16_le(r)? as usize;
+    let mut bytes = vec![0u8; length];
+    r.read_exact(&mut bytes)?;
+    String::from_utf8(bytes).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
 }
 
 fn read_u16_le(r: &mut impl Read) -> io::Result<u16> {

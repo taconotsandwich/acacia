@@ -3,7 +3,9 @@ use std::alloc::Layout;
 use acacia_core::ComponentTypeId;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::field_map::{validate_dynamic_field_payload, FieldMapResource};
+use acacia_scripting_core::field_map::{
+    canonicalize_authored_script_table, validate_dynamic_field_payload, FieldMapResource,
+};
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{
@@ -167,68 +169,6 @@ pub extern "C" fn acacia_script_register_field_blob(
     }
 }
 
-/// Try to resolve a field blob from `PendingScriptFields` on the entity.
-///
-/// If the entity has pending script field data (from scene load) and a
-/// `FieldMapResource` is available, converts the TOML field values into a
-/// blob. Otherwise returns the declaration-default blob.
-pub(super) fn resolve_pending_blob(
-    world: &mut acacia_ecs::World,
-    entity: acacia_core::Entity,
-    script_type_id: ScriptTypeId,
-    blob_size: usize,
-) -> Result<Vec<u8>, StatusCode> {
-    let Some(entry) = world
-        .get_resource::<FieldMapResource>()
-        .and_then(|fmr| fmr.get_by_id(script_type_id.0))
-    else {
-        set_last_error("registered script field blob has no field-map entry");
-        return Err(StatusCode::InternalError);
-    };
-    if entry.blob_size as usize != blob_size || entry.default_blob.len() != blob_size {
-        set_last_error("script field-map default blob does not match the registered blob layout");
-        return Err(StatusCode::InternalError);
-    }
-    let field_entries = entry.fields.clone();
-    let mut resolved = entry.default_blob.clone();
-
-    let Some(type_name) = world
-        .get_resource::<ScriptTypeMap>()
-        .and_then(|stm| stm.type_name(script_type_id).map(|s| s.to_owned()))
-    else {
-        return Ok(resolved);
-    };
-
-    let Some((blob, origin)) = pending_script_payload(world, entity, &type_name) else {
-        return Ok(resolved);
-    };
-
-    if origin == PendingScriptFieldOrigin::MaterializedBlob {
-        if blob.len() != blob_size {
-            set_last_error(
-                "materialized script field blob size does not match the registered layout",
-            );
-            return Err(StatusCode::InternalError);
-        }
-        return Ok(blob);
-    }
-
-    let toml_str = String::from_utf8(blob).map_err(|_| {
-        set_last_error("authored script fields are not valid UTF-8 TOML");
-        StatusCode::InvalidArgument
-    })?;
-    let table = toml::from_str::<toml::Table>(&toml_str).map_err(|_| {
-        set_last_error("authored script fields contain invalid TOML");
-        StatusCode::InvalidArgument
-    })?;
-    acacia_scripting_core::field_map::try_apply_toml_to_blob(&table, &field_entries, &mut resolved)
-        .map_err(|error| {
-            set_last_error(&error);
-            StatusCode::InvalidArgument
-        })?;
-    Ok(resolved)
-}
-
 fn pending_script_payload(
     world: &acacia_ecs::World,
     entity: acacia_core::Entity,
@@ -259,11 +199,24 @@ pub(super) struct ResolvedDynamicFields {
     overlays: Vec<(String, Vec<u8>)>,
 }
 
-pub(super) fn resolve_pending_dynamic_fields(
+pub(super) struct ResolvedScriptFields {
+    pub(super) fixed_blob: Option<Vec<u8>>,
+    pub(super) dynamic: Option<ResolvedDynamicFields>,
+}
+
+enum PendingLayer {
+    None,
+    Materialized(Vec<u8>),
+    Authored(toml::Table),
+}
+
+pub(super) fn resolve_pending_script_fields(
     world: &acacia_ecs::World,
     entity: acacia_core::Entity,
     script_type_id: ScriptTypeId,
-) -> Result<ResolvedDynamicFields, StatusCode> {
+    fixed_blob_size: Option<usize>,
+    resolve_dynamic: bool,
+) -> Result<ResolvedScriptFields, StatusCode> {
     let Some(type_name) = world
         .get_resource::<ScriptTypeMap>()
         .and_then(|stm| stm.type_name(script_type_id).map(str::to_owned))
@@ -272,73 +225,114 @@ pub(super) fn resolve_pending_dynamic_fields(
         return Err(StatusCode::InternalError);
     };
 
-    let (dynamic_entries, dynamic_defaults) = world
+    let Some(entry) = world
         .get_resource::<FieldMapResource>()
         .and_then(|fmr| fmr.get_by_id(script_type_id.0))
-        .map(|entry| (entry.dynamic_fields.clone(), entry.dynamic_defaults.clone()))
-        .unwrap_or_default();
+    else {
+        set_last_error("registered script fields have no field-map entry");
+        return Err(StatusCode::InternalError);
+    };
 
-    if dynamic_entries.is_empty() {
-        return Ok(ResolvedDynamicFields {
-            defaults: Vec::new(),
-            overlays: Vec::new(),
-        });
-    }
-
-    let pending_table = match pending_script_payload(world, entity, &type_name) {
-        Some((_, PendingScriptFieldOrigin::MaterializedBlob)) | None => None,
+    let pending = match pending_script_payload(world, entity, &type_name) {
+        None => PendingLayer::None,
+        Some((bytes, PendingScriptFieldOrigin::MaterializedBlob)) => {
+            PendingLayer::Materialized(bytes)
+        }
         Some((toml_bytes, PendingScriptFieldOrigin::AuthoredToml)) => {
             let toml_str = String::from_utf8(toml_bytes).map_err(|_| {
                 set_last_error("authored script fields are not valid UTF-8 TOML");
                 StatusCode::InvalidArgument
             })?;
-            Some(toml::from_str::<toml::Table>(&toml_str).map_err(|_| {
+            let table = toml::from_str::<toml::Table>(&toml_str).map_err(|_| {
                 set_last_error("authored script fields contain invalid TOML");
                 StatusCode::InvalidArgument
-            })?)
+            })?;
+            let table = canonicalize_authored_script_table(&table, entry).map_err(|error| {
+                set_last_error(&error);
+                StatusCode::InvalidArgument
+            })?;
+            PendingLayer::Authored(table)
         }
     };
 
-    let mut overlays = Vec::new();
-    if let Some(table) = pending_table {
-        for entry in &dynamic_entries {
-            let Some(value) = script_field_value(&table, &entry.name) else {
-                continue;
-            };
-            let bytes = acacia_scripting_core::field_map::dynamic_toml_to_binary(value, entry)
-                .ok_or_else(|| {
-                    set_last_error("authored dynamic script field has an invalid value");
+    let fixed_blob = if let Some(blob_size) = fixed_blob_size {
+        if entry.blob_size as usize != blob_size || entry.default_blob.len() != blob_size {
+            set_last_error(
+                "script field-map default blob does not match the registered blob layout",
+            );
+            return Err(StatusCode::InternalError);
+        }
+        match &pending {
+            PendingLayer::Materialized(blob) => {
+                if blob.len() != blob_size {
+                    set_last_error(
+                        "materialized script field blob size does not match the registered layout",
+                    );
+                    return Err(StatusCode::InternalError);
+                }
+                Some(blob.clone())
+            }
+            PendingLayer::Authored(table) => {
+                let mut resolved = entry.default_blob.clone();
+                acacia_scripting_core::field_map::try_apply_toml_to_blob(
+                    table,
+                    &entry.fields,
+                    &mut resolved,
+                )
+                .map_err(|error| {
+                    set_last_error(&error);
                     StatusCode::InvalidArgument
                 })?;
-            overlays.push((entry.name.clone(), bytes));
+                Some(resolved)
+            }
+            PendingLayer::None => Some(entry.default_blob.clone()),
         }
-    }
+    } else {
+        None
+    };
 
-    let mut defaults = Vec::with_capacity(dynamic_defaults.len());
-    for default in dynamic_defaults {
-        let Some(entry) = dynamic_entries
-            .iter()
-            .find(|entry| entry.name == default.name)
-        else {
-            set_last_error("dynamic declaration default has no field-map entry");
-            return Err(StatusCode::InternalError);
-        };
-        if !validate_dynamic_field_payload(&default.bytes, entry) {
-            set_last_error("dynamic declaration default violates its field-map wire layout");
-            return Err(StatusCode::InvalidArgument);
+    let dynamic = if resolve_dynamic {
+        let mut overlays = Vec::new();
+        if let PendingLayer::Authored(table) = &pending {
+            for dynamic_entry in &entry.dynamic_fields {
+                let Some(value) = table.get(&dynamic_entry.name) else {
+                    continue;
+                };
+                let bytes =
+                    acacia_scripting_core::field_map::dynamic_toml_to_binary(value, dynamic_entry)
+                        .ok_or_else(|| {
+                            set_last_error("authored dynamic script field has an invalid value");
+                            StatusCode::InvalidArgument
+                        })?;
+                overlays.push((dynamic_entry.name.clone(), bytes));
+            }
         }
-        defaults.push((default.name, default.bytes));
-    }
 
-    Ok(ResolvedDynamicFields { defaults, overlays })
-}
+        let mut defaults = Vec::with_capacity(entry.dynamic_defaults.len());
+        for default in &entry.dynamic_defaults {
+            let Some(dynamic_entry) = entry
+                .dynamic_fields
+                .iter()
+                .find(|dynamic_entry| dynamic_entry.name == default.name)
+            else {
+                set_last_error("dynamic declaration default has no field-map entry");
+                return Err(StatusCode::InternalError);
+            };
+            if !validate_dynamic_field_payload(&default.bytes, dynamic_entry) {
+                set_last_error("dynamic declaration default violates its field-map wire layout");
+                return Err(StatusCode::InvalidArgument);
+            }
+            defaults.push((default.name.clone(), default.bytes.clone()));
+        }
+        Some(ResolvedDynamicFields { defaults, overlays })
+    } else {
+        None
+    };
 
-fn script_field_value<'a>(table: &'a toml::Table, path: &str) -> Option<&'a toml::Value> {
-    if table.contains_key(path) {
-        return table.get(path);
-    }
-    let (head, tail) = path.split_once('.')?;
-    script_field_value(table.get(head)?.as_table()?, tail)
+    Ok(ResolvedScriptFields {
+        fixed_blob,
+        dynamic,
+    })
 }
 
 pub(super) fn hydrate_resolved_dynamic_fields(

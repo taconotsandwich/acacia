@@ -17,10 +17,11 @@ use acacia_scripting_core::PendingScriptFields;
 
 use crate::error::NodeError;
 use crate::file::{
-    decode_component_fields, script_fields_without_metadata, script_table_enabled,
-    try_decode_component_payload, DecodedComponentPayload, NodeData, NodeFile, Transform2DData,
-    Transform3DData,
+    decode_component_fields, try_decode_component_payload, DecodedComponentPayload, NodeData,
+    NodeFile, Transform2DData, Transform3DData,
 };
+#[cfg(feature = "scripting")]
+use crate::file::{script_fields_without_metadata, script_table_enabled};
 use crate::instance::{NodeInstance, NodeInstanceSource};
 use crate::plugin::NodeDimension;
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
@@ -581,6 +582,22 @@ pub fn load_node_with_resolver(
     // override path.
     let explicit_3d = explicit_transform_3d_ids(toml_str);
     let node_file: NodeFile = toml::from_str(toml_str)?;
+    #[cfg(feature = "scripting")]
+    let field_map = world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>();
+    #[cfg(feature = "scripting")]
+    let (expanded, metas) = match field_map {
+        Some(field_map) => crate::node_instance::expand_all_instances_with_field_map(
+            node_file, resolver, field_map,
+        )?,
+        None => {
+            let expanded = crate::node_instance::expand_all_instances(node_file, resolver)?;
+            if expanded.0.nodes.iter().any(|node| !node.scripts.is_empty()) {
+                return Err(NodeError::ScriptFieldMapRequired);
+            }
+            expanded
+        }
+    };
+    #[cfg(not(feature = "scripting"))]
     let (expanded, metas) = crate::node_instance::expand_all_instances(node_file, resolver)?;
     load_parsed(world, registry, expanded, &explicit_3d, Some(metas))
 }
@@ -609,6 +626,16 @@ fn load_parsed(
     explicit_3d: &HashSet<Uuid>,
     instance_meta: Option<Vec<crate::node_instance::InstanceRootMeta>>,
 ) -> Result<NodeLoadResult, NodeError> {
+    #[cfg(feature = "scripting")]
+    let node_file = {
+        let mut node_file = node_file;
+        if let Some(field_map) =
+            world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
+        {
+            crate::node_instance::canonicalize_node_file_script_aliases(&mut node_file, field_map)?;
+        }
+        node_file
+    };
     // Validate UUID uniqueness within the file before spawning anything.
     validate_unique_node_ids(&node_file.nodes)?;
 
@@ -971,6 +998,16 @@ fn instantiate_node_file_internal(
     root_transform: Option<LocalTransform3D>,
     source_path: Option<&str>,
 ) -> Result<NodeInstantiationResult, NodeError> {
+    #[cfg(feature = "scripting")]
+    let node_file = {
+        let mut node_file = node_file;
+        if let Some(field_map) =
+            world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
+        {
+            crate::node_instance::canonicalize_node_file_script_aliases(&mut node_file, field_map)?;
+        }
+        node_file
+    };
     validate_unique_node_ids(&node_file.nodes)?;
     validate_parent_refs(&node_file.nodes)?;
     // Resolve authoritative per-node dimensions and reject strict-hierarchy edge

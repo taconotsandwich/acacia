@@ -9,10 +9,12 @@ use acacia_node::file::{
     try_decode_component_payload,
 };
 use acacia_node::{
-    expand_project_node_instances, script_fields_without_metadata, script_table_enabled,
-    NodeComponentDescriptor, NodeComponentRegistry, NodeData, NodeFile,
+    expand_project_node_instances, expand_project_node_instances_with_field_map,
+    script_fields_without_metadata, script_table_enabled, NodeComponentDescriptor,
+    NodeComponentRegistry, NodeData, NodeFile,
 };
 use acacia_scripting::field_map::{dynamic_toml_to_binary, FieldMapResource};
+use acacia_scripting_core::field_map::canonicalize_authored_script_table;
 use acacia_scripting_core::{DynamicFieldValue, DynamicScriptFields, ScriptTypeId, ScriptTypeMap};
 use glam::{Quat, Vec2, Vec3};
 
@@ -117,7 +119,13 @@ fn apply_script_dynamic_fields(
             if !world.has_component_by_id(entity, component_id) {
                 continue;
             }
-            let fields = script_fields_without_metadata(script_table);
+            let canonical =
+                canonicalize_authored_script_table(script_table, entry).map_err(|err| {
+                    PlayError::backend(format!(
+                        "ambiguous script field aliases for '{script_name}': {err}"
+                    ))
+                })?;
+            let fields = script_fields_without_metadata(&canonical);
             for dynamic in &entry.dynamic_fields {
                 let Some(value) = fields.get(&dynamic.name) else {
                     continue;
@@ -197,11 +205,18 @@ fn live_component_update<'a>(
 pub(super) fn canonicalize_file(
     node_file: &NodeFile,
     registry: &NodeComponentRegistry,
+    field_map: Option<&FieldMapResource>,
     keep_scripts: bool,
     project_root: &Path,
 ) -> Result<(NodeFile, Vec<PlayLog>), PlayError> {
     let mut logs = Vec::new();
-    let (mut out, instance_metas) = expand_project_node_instances(node_file.clone(), project_root)
+    let expansion = match field_map {
+        Some(field_map) => {
+            expand_project_node_instances_with_field_map(node_file.clone(), project_root, field_map)
+        }
+        None => expand_project_node_instances(node_file.clone(), project_root),
+    };
+    let (mut out, instance_metas) = expansion
         .map_err(|err| PlayError::backend(format!("node instance expansion failed: {err}")))?;
     for meta in instance_metas {
         for warning in meta.warnings {

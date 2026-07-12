@@ -1100,12 +1100,14 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
     label_default.extend_from_slice(label);
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: type_id.0,
+        type_aliases: Vec::new(),
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
             type_tag: 0,
             ecs_offset: 0,
             name: "Speed".to_string(),
+            aliases: Vec::new(),
         }],
         dynamic_fields: vec![DynamicFieldEntry {
             kind: DynamicFieldKind::Scalar,
@@ -1113,6 +1115,7 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
             key_tag: 0,
             value_tag: DYNAMIC_TAG_STRING,
             name: "Label".to_string(),
+            aliases: Vec::new(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -1230,12 +1233,14 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
     counters_default.extend_from_slice(&20i32.to_le_bytes());
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: type_id.0,
+        type_aliases: Vec::new(),
         blob_size: 12,
         blob_alignment: 4,
         fields: vec![FieldEntry {
             type_tag: 9,
             ecs_offset: 0,
             name: "Position".to_string(),
+            aliases: Vec::new(),
         }],
         dynamic_fields: vec![DynamicFieldEntry {
             kind: DynamicFieldKind::Array,
@@ -1243,6 +1248,7 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
             key_tag: 0,
             value_tag: 0,
             name: "Counters".to_string(),
+            aliases: Vec::new(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -1375,6 +1381,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
     }
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: type_id.0,
+        type_aliases: Vec::new(),
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
@@ -1385,6 +1392,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
                 key_tag: 0,
                 value_tag: 0,
                 name: "Points".to_string(),
+                aliases: Vec::new(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -1395,6 +1403,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
                 key_tag: 0,
                 value_tag: 0,
                 name: "Path".to_string(),
+                aliases: Vec::new(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -1405,6 +1414,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
                 key_tag: DYNAMIC_TAG_VECTOR2,
                 value_tag: DYNAMIC_TAG_QUATERNION,
                 name: "Rotations".to_string(),
+                aliases: Vec::new(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -1415,6 +1425,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
                 key_tag: 0,
                 value_tag: 0,
                 name: "Seen".to_string(),
+                aliases: Vec::new(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),

@@ -31,15 +31,6 @@ pub(super) fn step_link(
     copy_payload_dir(scripts_dir, &output_dir.join("scripts"))?;
     prune_non_runtime_script_artifacts(&output_dir.join("scripts"))?;
 
-    // Stage field_map.bin next to the executable as well as under scripts/.
-    // Under NativeAOT single-file, ScriptRuntime's Assembly.Location is empty,
-    // so the loader relies on AppContext.BaseDirectory (the executable dir).
-    // Belt-and-braces with the loader's `scripts/field_map.bin` candidate.
-    let staged_field_map = output_dir.join("scripts").join("field_map.bin");
-    if staged_field_map.exists() {
-        std::fs::copy(&staged_field_map, output_dir.join("field_map.bin"))?;
-    }
-
     match ctx.target {
         TargetPlatform::Windows => {
             let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;

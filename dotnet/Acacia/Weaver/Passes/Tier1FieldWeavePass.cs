@@ -54,6 +54,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     private const string AcaciaScriptFullName = "Acacia.Engine.AcaciaScript";
     private const string ManifestTypeFullName = "Acacia.Generated.EcsFieldManifest";
     private const string ManifestConstName = "Json";
+    private const string ReservedScriptMetadataPath = "__acacia";
     private const string GetBlobSpanMethodName = "GetScriptFieldBlobSpan";
     private const string WovenFieldsAttributeFullName = "Acacia.Engine.AcaciaWovenFieldsAttribute";
 
@@ -599,11 +600,11 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         RequireExactProperties(root, "ECS field manifest root", "schemaVersion", "types");
 
         int schemaVersion = root.GetProperty("schemaVersion").GetInt32();
-        if (schemaVersion != 3)
+        if (schemaVersion != 4)
         {
             throw new WeaverException(
                 $"unsupported ECS field manifest schema version {schemaVersion}; the weaver targets " +
-                "schema version 3. The source generator and the weaver are out of step.");
+                "schema version 4. The source generator and the weaver are out of step.");
         }
 
         JsonElement typeList = root.GetProperty("types");
@@ -620,6 +621,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 "ECS field manifest type",
                 "fullName",
                 "typeId",
+                "typeAliases",
                 "fixedFields",
                 "dynamicFields",
                 "aggregateFields");
@@ -627,7 +629,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 ?? throw new WeaverException("ECS field manifest type is missing fullName.");
             if (fullName.Length == 0 ||
                 typeElement.GetProperty("typeId").ValueKind != JsonValueKind.Number ||
-                !typeElement.GetProperty("typeId").TryGetUInt64(out _))
+                !typeElement.GetProperty("typeId").TryGetUInt64(out ulong typeId))
             {
                 throw new WeaverException(
                     "ECS field manifest type requires nonempty fullName and unsigned 64-bit typeId.");
@@ -637,6 +639,12 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 throw new WeaverException(
                     $"ECS field manifest repeats type '{fullName}'.");
             }
+            IReadOnlyList<string> typeAliases = ReadAliases(
+                typeElement,
+                "typeAliases",
+                fullName,
+                $"ECS manifest type '{fullName}'",
+                typeName: true);
 
             var fixedFields = new List<ManifestField>();
             foreach (JsonElement fieldElement in ReadRequiredArray(
@@ -652,7 +660,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     "align",
                     "typeTag",
                     "hasInitializer",
-                    "defaultValue");
+                    "defaultValue",
+                    "aliases");
                 string name = fieldElement.GetProperty("name").GetString()
                     ?? throw new WeaverException($"ECS fixed field in {fullName} is missing name.");
                 _ = fieldElement.GetProperty("rustType").GetString()
@@ -672,6 +681,12 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 fixedFields.Add(new ManifestField(
                     name,
                     memberPath,
+                    ReadAliases(
+                        fieldElement,
+                        "aliases",
+                        name,
+                        $"ECS fixed field '{fullName}.{name}'",
+                        typeName: false),
                     fieldElement.GetProperty("size").GetInt32(),
                     fieldElement.GetProperty("align").GetInt32(),
                     typeTag,
@@ -694,6 +709,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     "keyTag",
                     "hasInitializer",
                     "defaultValue",
+                    "aliases",
                     "elementLayout",
                     "keyLayout",
                     "valueLayout");
@@ -705,6 +721,12 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 var dynamicField = new ManifestDynamicField(
                     name,
                     memberPath,
+                    ReadAliases(
+                        fieldElement,
+                        "aliases",
+                        name,
+                        $"ECS dynamic field '{fullName}.{name}'",
+                        typeName: false),
                     ReadByteProperty(
                         fieldElement, "kind", $"ECS dynamic field '{fullName}.{name}'"),
                     ReadByteProperty(
@@ -735,6 +757,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     $"ECS aggregate field in {fullName}",
                     "name",
                     "memberPath",
+                    "aliases",
                     "typeName",
                     "isValueType");
                 string name = aggregateElement.GetProperty("name").GetString()
@@ -759,12 +782,28 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 aggregateFields.Add(new ManifestAggregateField(
                     name,
                     memberPath,
+                    ReadAliases(
+                        aggregateElement,
+                        "aliases",
+                        name,
+                        $"ECS aggregate field '{fullName}.{name}'",
+                        typeName: false),
                     typeName,
                     aggregateElement.GetProperty("isValueType").GetBoolean()));
             }
 
-            types.Add(new ManifestType(fullName, fixedFields, dynamicFields, aggregateFields));
+            ValidateStoredAliasPaths(fullName, fixedFields, dynamicFields);
+            ValidateAggregateAliasPaths(fullName, aggregateFields);
+            types.Add(new ManifestType(
+                fullName,
+                typeId,
+                typeAliases,
+                fixedFields,
+                dynamicFields,
+                aggregateFields));
         }
+
+        ValidateTypeAliasIds(types);
 
         return types;
     }
@@ -785,13 +824,13 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             if (!actual.Add(property.Name))
             {
                 throw new WeaverException(
-                    $"{site} repeats property '{property.Name}'; schema version 3 requires exact, " +
+                    $"{site} repeats property '{property.Name}'; schema version 4 requires exact, " +
                     "duplicate-free objects.");
             }
             if (!expected.Contains(property.Name))
             {
                 throw new WeaverException(
-                    $"{site} contains unexpected property '{property.Name}'; schema version 3 " +
+                    $"{site} contains unexpected property '{property.Name}'; schema version 4 " +
                     $"allows exactly: {string.Join(", ", expectedProperties)}.");
             }
         }
@@ -831,6 +870,46 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         return property;
     }
 
+    private static IReadOnlyList<string> ReadAliases(
+        JsonElement element,
+        string propertyName,
+        string canonical,
+        string site,
+        bool typeName)
+    {
+        JsonElement array = ReadRequiredArray(element, propertyName, site);
+        var aliases = new List<string>();
+        string? previous = null;
+        foreach (JsonElement aliasElement in array.EnumerateArray())
+        {
+            string? alias = aliasElement.GetString();
+            string[]? segments = alias?.Split('.');
+            if (string.IsNullOrEmpty(alias) ||
+                !string.Equals(alias, alias.Trim(), StringComparison.Ordinal) ||
+                segments is null ||
+                segments.Any(segment => !IsValidIdentifierSegment(segment)) ||
+                typeName && alias.StartsWith("global::", StringComparison.Ordinal))
+            {
+                throw new WeaverException(
+                    $"{site} contains invalid alias '{alias ?? "<null>"}'.");
+            }
+            if (string.Equals(alias, canonical, StringComparison.Ordinal))
+            {
+                throw new WeaverException(
+                    $"{site} alias '{alias}' equals its canonical name.");
+            }
+            if (previous is not null && string.CompareOrdinal(previous, alias) >= 0)
+            {
+                throw new WeaverException(
+                    $"{site} aliases must be unique and strictly ordinal-sorted; found " +
+                    $"'{previous}' before '{alias}'.");
+            }
+            aliases.Add(alias);
+            previous = alias;
+        }
+        return aliases;
+    }
+
     private static IReadOnlyList<string> ReadMemberPath(
         JsonElement element, string fullName, string role)
     {
@@ -838,7 +917,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             pathElement.ValueKind != JsonValueKind.Array)
         {
             throw new WeaverException(
-                $"ECS {role} in {fullName} is missing memberPath; schema version 3 requires an " +
+                $"ECS {role} in {fullName} is missing memberPath; schema version 4 requires an " +
                 "exact CLR member path.");
         }
 
@@ -846,7 +925,9 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         foreach (JsonElement segmentElement in pathElement.EnumerateArray())
         {
             string? segment = segmentElement.GetString();
-            if (string.IsNullOrEmpty(segment) || segment.Contains(".", StringComparison.Ordinal))
+            if (string.IsNullOrEmpty(segment) ||
+                segment.Contains(".", StringComparison.Ordinal) ||
+                !IsValidIdentifierSegment(segment))
             {
                 throw new WeaverException(
                     $"ECS {role} in {fullName} contains an empty or dot-qualified memberPath " +
@@ -863,6 +944,27 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         return path;
     }
 
+    private static bool IsValidIdentifierSegment(string segment)
+    {
+        if (segment.Length == 0 || !(segment[0] == '_' || char.IsLetter(segment[0])))
+            return false;
+        for (int index = 1; index < segment.Length; index++)
+        {
+            char character = segment[index];
+            System.Globalization.UnicodeCategory category = char.GetUnicodeCategory(character);
+            if (character != '_' &&
+                !char.IsLetterOrDigit(character) &&
+                category is not System.Globalization.UnicodeCategory.ConnectorPunctuation and
+                    not System.Globalization.UnicodeCategory.NonSpacingMark and
+                    not System.Globalization.UnicodeCategory.SpacingCombiningMark and
+                    not System.Globalization.UnicodeCategory.Format)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static void ValidateManifestMemberName(
         string fullName,
         string role,
@@ -873,7 +975,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         if (!string.Equals(name, expected, StringComparison.Ordinal))
         {
             throw new WeaverException(
-                $"ECS {role} in {fullName} has name '{name}', but schema version 3 requires name " +
+                $"ECS {role} in {fullName} has name '{name}', but schema version 4 requires name " +
                 $"to equal its exact memberPath '{expected}'. The generated manifest and compiled " +
                 "assembly are out of step; rebuild.");
         }
@@ -886,7 +988,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             layoutElement.ValueKind != JsonValueKind.Array)
         {
             throw new WeaverException(
-                $"ECS dynamic field in {fullName} is missing {propertyName}; schema version 3 requires " +
+                $"ECS dynamic field in {fullName} is missing {propertyName}; schema version 4 requires " +
                 "all aggregate role layouts to be explicit arrays.");
         }
 
@@ -897,7 +999,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 leafElement,
                 $"ECS {propertyName} leaf in {fullName}",
                 "path",
-                "tag");
+                "tag",
+                "aliases");
             string pathText = leafElement.GetProperty("path").GetString()
                 ?? throw new WeaverException(
                     $"ECS {propertyName} leaf in {fullName} is missing path.");
@@ -917,7 +1020,15 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     $"ECS {propertyName} leaf '{pathText}' in {fullName} carries unsupported tag " +
                     $"{tag}; aggregate layout leaves allow tags 0 through {WorldRefTypeTag} only.");
             }
-            layout.Add(new ManifestLayoutLeaf(path, tag));
+            layout.Add(new ManifestLayoutLeaf(
+                path,
+                tag,
+                ReadAliases(
+                    leafElement,
+                    "aliases",
+                    pathText,
+                    $"ECS {propertyName} leaf '{pathText}' in {fullName}",
+                    typeName: false)));
         }
         ValidateAggregateLayoutPaths(layout, propertyName, fullName);
         return layout;
@@ -928,29 +1039,114 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         string propertyName,
         string fullName)
     {
-        for (int leftIndex = 0; leftIndex < layout.Count; leftIndex++)
+        ValidateAcceptedPaths(
+            layout.SelectMany(leaf =>
+                new[] { string.Join(".", leaf.Path) }.Concat(leaf.Aliases)
+                    .Select(path => (Path: path, Owner: string.Join(".", leaf.Path)))),
+            $"ECS {propertyName} in {fullName}",
+            rejectPrefixes: true);
+    }
+
+    private static void ValidateStoredAliasPaths(
+        string fullName,
+        IReadOnlyList<ManifestField> fixedFields,
+        IReadOnlyList<ManifestDynamicField> dynamicFields)
+    {
+        (string Path, string Owner)[] paths = fixedFields.SelectMany(field =>
+                    new[] { field.Name }.Concat(field.Aliases)
+                        .Select(path => (Path: path, Owner: field.Name)))
+                .Concat(dynamicFields.SelectMany(field =>
+                    new[] { field.Name }.Concat(field.Aliases)
+                        .Select(path => (Path: path, Owner: field.Name))))
+                .ToArray();
+        string? reserved = paths
+            .Select(candidate => candidate.Path)
+            .FirstOrDefault(UsesReservedScriptMetadataPath);
+        if (reserved is not null)
         {
-            for (int rightIndex = leftIndex + 1; rightIndex < layout.Count; rightIndex++)
+            throw new WeaverException(
+                $"ECS stored fields in {fullName} contain accepted path '{reserved}' in the " +
+                $"reserved script metadata namespace '{ReservedScriptMetadataPath}'.");
+        }
+        ValidateAcceptedPaths(
+            paths,
+            $"ECS stored fields in {fullName}",
+            rejectPrefixes: true);
+    }
+
+    private static bool UsesReservedScriptMetadataPath(string path)
+        => string.Equals(path, ReservedScriptMetadataPath, StringComparison.Ordinal) ||
+           path.StartsWith(ReservedScriptMetadataPath + ".", StringComparison.Ordinal);
+
+    private static void ValidateAggregateAliasPaths(
+        string fullName,
+        IReadOnlyList<ManifestAggregateField> aggregateFields)
+    {
+        ValidateAcceptedPaths(
+            aggregateFields.SelectMany(field =>
+                new[] { field.Name }.Concat(field.Aliases)
+                    .Select(path => (Path: path, Owner: field.Name))),
+            $"ECS aggregate fields in {fullName}",
+            rejectPrefixes: false);
+    }
+
+    private static void ValidateAcceptedPaths(
+        IEnumerable<(string Path, string Owner)> candidates,
+        string site,
+        bool rejectPrefixes)
+    {
+        (string Path, string Owner)[] paths = candidates
+            .OrderBy(candidate => candidate.Path, StringComparer.Ordinal)
+            .ThenBy(candidate => candidate.Owner, StringComparer.Ordinal)
+            .ToArray();
+        for (int leftIndex = 0; leftIndex < paths.Length; leftIndex++)
+        {
+            for (int rightIndex = leftIndex + 1; rightIndex < paths.Length; rightIndex++)
             {
-                IReadOnlyList<string> left = layout[leftIndex].Path;
-                IReadOnlyList<string> right = layout[rightIndex].Path;
-                int shared = Math.Min(left.Count, right.Count);
-                bool prefix = true;
-                for (int index = 0; index < shared; index++)
-                {
-                    if (!string.Equals(left[index], right[index], StringComparison.Ordinal))
-                    {
-                        prefix = false;
-                        break;
-                    }
-                }
-                if (prefix)
+                bool equal = string.Equals(
+                    paths[leftIndex].Path,
+                    paths[rightIndex].Path,
+                    StringComparison.Ordinal);
+                bool prefix = rejectPrefixes &&
+                    (paths[leftIndex].Path.StartsWith(
+                         paths[rightIndex].Path + ".",
+                         StringComparison.Ordinal) ||
+                     paths[rightIndex].Path.StartsWith(
+                         paths[leftIndex].Path + ".",
+                         StringComparison.Ordinal));
+                if (equal || prefix)
                 {
                     throw new WeaverException(
-                        $"ECS {propertyName} in {fullName} contains duplicate or prefix-conflicting " +
-                        $"paths '{string.Join(".", left)}' and '{string.Join(".", right)}'.");
+                        $"{site} contains duplicate or prefix-conflicting accepted paths " +
+                        $"'{paths[leftIndex].Path}' ({paths[leftIndex].Owner}) and " +
+                        $"'{paths[rightIndex].Path}' ({paths[rightIndex].Owner}).");
                 }
             }
+        }
+    }
+
+    private static void ValidateTypeAliasIds(IReadOnlyList<ManifestType> types)
+    {
+        var owners = new Dictionary<ulong, string>();
+        foreach (ManifestType type in types.OrderBy(type => type.FullName, StringComparer.Ordinal))
+        {
+            Add(type.TypeId, type.FullName);
+            foreach (string alias in type.TypeAliases)
+            {
+                Add(
+                    Acacia.Weaver.XxHash64.Hash(Encoding.UTF8.GetBytes(alias)),
+                    $"alias '{alias}' for {type.FullName}");
+            }
+        }
+
+        void Add(ulong typeId, string owner)
+        {
+            if (owners.TryGetValue(typeId, out string? previous))
+            {
+                throw new WeaverException(
+                    $"ECS manifest type ID 0x{typeId:X16} is claimed by both {previous} and {owner}.");
+            }
+            owners.Add(typeId, owner);
         }
     }
 
@@ -7062,23 +7258,28 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     // ------------------------------------------------------------------
 
     private sealed record ManifestField(
-        string Name, IReadOnlyList<string> MemberPath, int Size, int Align, byte Tag,
+        string Name, IReadOnlyList<string> MemberPath, IReadOnlyList<string> Aliases,
+        int Size, int Align, byte Tag,
         bool HasInitializer, JsonElement DefaultValue);
 
     private sealed record ManifestDynamicField(
-        string Name, IReadOnlyList<string> MemberPath, int Kind, byte ValueTag, byte ElementTag,
-        byte KeyTag, bool HasInitializer, JsonElement DefaultValue,
+        string Name, IReadOnlyList<string> MemberPath, IReadOnlyList<string> Aliases,
+        int Kind, byte ValueTag, byte ElementTag, byte KeyTag,
+        bool HasInitializer, JsonElement DefaultValue,
         IReadOnlyList<ManifestLayoutLeaf> ElementLayout,
         IReadOnlyList<ManifestLayoutLeaf> KeyLayout,
         IReadOnlyList<ManifestLayoutLeaf> ValueLayout);
 
-    private sealed record ManifestLayoutLeaf(IReadOnlyList<string> Path, byte Tag);
+    private sealed record ManifestLayoutLeaf(
+        IReadOnlyList<string> Path, byte Tag, IReadOnlyList<string> Aliases);
 
     private sealed record ManifestAggregateField(
-        string Name, IReadOnlyList<string> MemberPath, string TypeName, bool IsValueType);
+        string Name, IReadOnlyList<string> MemberPath, IReadOnlyList<string> Aliases,
+        string TypeName, bool IsValueType);
 
     private sealed record ManifestType(
-        string FullName, List<ManifestField> FixedFields, List<ManifestDynamicField> DynamicFields,
+        string FullName, ulong TypeId, IReadOnlyList<string> TypeAliases,
+        List<ManifestField> FixedFields, List<ManifestDynamicField> DynamicFields,
         List<ManifestAggregateField> AggregateFields);
 
     /// <summary>One row of a type's <c>[AcaciaWovenFields]</c> table.</summary>

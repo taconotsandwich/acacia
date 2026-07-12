@@ -829,6 +829,158 @@ scale = [1.0, 1.0]
 }
 
 #[test]
+fn pack_scripted_node_requires_compiled_field_map() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"[project]
+name = "scripted-pack"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/worlds/main.acacia"),
+        r#"[node_file]
+id = "10000000-0000-0000-0000-000000000001"
+name = "scripted"
+format_version = 1
+
+[[node]]
+id = "20000000-0000-0000-0000-000000000001"
+name = "root"
+order = 0
+
+[node.scripts."Game.Player"]
+Speed = 4.0
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let error = step_pack_nodes(&ctx).expect_err("scripted worlds need compiled metadata");
+    assert!(
+        error.to_string().contains("without compiled field_map.bin"),
+        "unexpected error: {error}"
+    );
+}
+
+#[test]
+fn pack_rejects_stale_field_map_version() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::create_dir_all(project_dir.join("assets/scripts")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"[project]
+name = "stale-map"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/scripts/Game.csproj"),
+        "<Project />",
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let output = ctx.build_dir.join("scripts-native");
+    std::fs::create_dir_all(&output).unwrap();
+    let mut field_map = b"ACSF".to_vec();
+    field_map.extend_from_slice(&4u16.to_le_bytes());
+    field_map.extend_from_slice(&0u16.to_le_bytes());
+    std::fs::write(output.join("field_map.bin"), field_map).unwrap();
+    std::fs::write(
+        output.join("behavior_manifest.json"),
+        r#"{"schemaVersion":1,"behaviors":[]}"#,
+    )
+    .unwrap();
+
+    let error = step_pack_nodes(&ctx).expect_err("v4 field maps must be rejected");
+    assert!(
+        error
+            .to_string()
+            .contains("unsupported field_map version: 4"),
+        "unexpected error: {error}"
+    );
+}
+
+#[test]
+fn pack_preserves_zero_field_behavior_metadata() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::create_dir_all(project_dir.join("assets/scripts")).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"[project]
+name = "fieldless-script"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/scripts/Game.csproj"),
+        "<Project />",
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/worlds/main.acacia"),
+        r#"[node_file]
+id = "50000000-0000-0000-0000-000000000001"
+name = "fieldless"
+format_version = 1
+
+[[node]]
+id = "60000000-0000-0000-0000-000000000001"
+name = "root"
+order = 0
+
+[node.scripts."Game.Marker"]
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let output = ctx.build_dir.join("scripts-native");
+    std::fs::create_dir_all(&output).unwrap();
+    let mut field_map = b"ACSF".to_vec();
+    field_map.extend_from_slice(&5u16.to_le_bytes());
+    field_map.extend_from_slice(&1u16.to_le_bytes());
+    field_map.extend_from_slice(&8616584889046387480u64.to_le_bytes());
+    field_map.extend_from_slice(&0u16.to_le_bytes());
+    field_map.extend_from_slice(&0u32.to_le_bytes());
+    field_map.extend_from_slice(&1u32.to_le_bytes());
+    field_map.extend_from_slice(&0u16.to_le_bytes());
+    field_map.extend_from_slice(&0u16.to_le_bytes());
+    field_map.extend_from_slice(&2u32.to_le_bytes());
+    field_map.extend_from_slice(b"{}");
+    std::fs::write(output.join("field_map.bin"), field_map).unwrap();
+    std::fs::write(
+        output.join("behavior_manifest.json"),
+        r#"{"schemaVersion":1,"behaviors":[{"fullName":"Game.Marker","name":"Marker","typeId":8616584889046387480,"callbackMask":0,"dimension":"general"}]}"#,
+    )
+    .unwrap();
+
+    step_pack_nodes(&ctx).unwrap();
+    let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();
+    let roundtrip = acacia_node::binary::read_binary(&packed).unwrap();
+    assert!(roundtrip.nodes[0].scripts.contains_key("Game.Marker"));
+}
+
+#[test]
 fn pack_tree_rejects_conflicting_transform_tables() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
@@ -1206,8 +1358,15 @@ enabled = []
     .unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let stale_dir = ctx.build_dir.join("scripts-native");
+    std::fs::create_dir_all(&stale_dir).unwrap();
+    std::fs::write(stale_dir.join("field_map.bin"), b"stale").unwrap();
     let scripts_dir = step_compile_csharp(&ctx).unwrap();
     assert!(scripts_dir.exists());
+    assert!(
+        !scripts_dir.join("field_map.bin").exists(),
+        "a project with no C# entry must not reuse stale script metadata"
+    );
 }
 
 #[test]
@@ -1493,6 +1652,36 @@ enabled = []
 }
 
 #[test]
+fn native_script_metadata_staging_requires_and_copies_the_exact_pair() {
+    let dir = tempfile::tempdir().unwrap();
+    let generated = dir.path().join("generated");
+    let output = dir.path().join("output");
+    std::fs::create_dir_all(&generated).unwrap();
+    std::fs::create_dir_all(&output).unwrap();
+    std::fs::write(generated.join("field_map.bin"), b"field-map").unwrap();
+
+    let missing_pair = managed_field_scanner::copy_generated_script_metadata(&generated, &output);
+    assert!(missing_pair.is_err());
+    assert!(!output.join("field_map.bin").exists());
+    assert!(!output.join("behavior_manifest.json").exists());
+
+    std::fs::write(
+        generated.join("behavior_manifest.json"),
+        b"behavior-manifest",
+    )
+    .unwrap();
+    managed_field_scanner::copy_generated_script_metadata(&generated, &output).unwrap();
+    assert_eq!(
+        std::fs::read(output.join("field_map.bin")).unwrap(),
+        b"field-map"
+    );
+    assert_eq!(
+        std::fs::read(output.join("behavior_manifest.json")).unwrap(),
+        b"behavior-manifest"
+    );
+}
+
+#[test]
 fn step5_link_android_stages_native_library() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
@@ -1520,10 +1709,20 @@ enabled = []
     std::fs::create_dir_all(ctx.build_dir.join("data")).unwrap();
     std::fs::write(runtime_dir.join("libacacia_runtime.so"), "fake-runtime").unwrap();
     std::fs::write(ctx.build_dir.join("data/catalog.bin"), "fake-catalog").unwrap();
+    std::fs::write(scripts_dir.join("field_map.bin"), "fake-field-map").unwrap();
+    std::fs::write(
+        scripts_dir.join("behavior_manifest.json"),
+        "fake-behavior-manifest",
+    )
+    .unwrap();
 
     let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
     assert!(linked_dir.join("libacacia_runtime.so").exists());
     assert!(linked_dir.join("data/catalog.bin").exists());
+    assert!(linked_dir.join("scripts/field_map.bin").exists());
+    assert!(linked_dir.join("scripts/behavior_manifest.json").exists());
+    assert!(!linked_dir.join("field_map.bin").exists());
+    assert!(!linked_dir.join("behavior_manifest.json").exists());
 }
 
 #[test]

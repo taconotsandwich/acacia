@@ -13,6 +13,39 @@ use image::codecs::gif::{GifEncoder, Repeat};
 use image::{Delay, Frame, Rgba, RgbaImage};
 use uuid::Uuid;
 
+fn write_alias_script_metadata(project_dir: &Path) {
+    fn write_string(bytes: &mut Vec<u8>, value: &str) {
+        bytes.extend_from_slice(&(value.len() as u16).to_le_bytes());
+        bytes.extend_from_slice(value.as_bytes());
+    }
+
+    let scripts_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    let mut bytes = b"ACSF".to_vec();
+    bytes.extend_from_slice(&5u16.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&15625471676420460344u64.to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    bytes.extend_from_slice(&4u32.to_le_bytes());
+    bytes.extend_from_slice(&4u32.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.push(0);
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    write_string(&mut bytes, "Speed");
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    write_string(&mut bytes, "OldSpeed");
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    let defaults = br#"{"Speed":1.0}"#;
+    bytes.extend_from_slice(&(defaults.len() as u32).to_le_bytes());
+    bytes.extend_from_slice(defaults);
+    std::fs::write(scripts_dir.join("field_map.bin"), bytes).unwrap();
+    std::fs::write(
+        scripts_dir.join(BEHAVIOR_MANIFEST_FILE),
+        r#"{"schemaVersion":1,"behaviors":[{"fullName":"Game.Player","name":"Player","typeId":15625471676420460344,"callbackMask":0,"dimension":"general"}]}"#,
+    )
+    .unwrap();
+}
+
 #[test]
 fn animation_and_timeline_project_modules_are_package_split() {
     let project_src = include_str!("../project.rs");
@@ -615,8 +648,80 @@ fn load_behavior_manifest_json(json: &str) -> Result<Vec<ScriptBehaviorEntry>, E
     let project_dir = temp.path().to_path_buf();
     let scripts_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
     std::fs::create_dir_all(&scripts_dir).unwrap();
-    std::fs::write(scripts_dir.join(BEHAVIOR_MANIFEST_FILE), json).unwrap();
+    write_fieldless_behavior_metadata(&scripts_dir, json);
     load_script_behavior_manifest(&project_dir).map(|(behaviors, _status)| behaviors)
+}
+
+fn write_fieldless_behavior_metadata(scripts_dir: &Path, json: &str) {
+    let mut manifest = serde_json::from_str::<serde_json::Value>(json).unwrap();
+    let behaviors = manifest
+        .get_mut("behaviors")
+        .and_then(serde_json::Value::as_array_mut)
+        .unwrap();
+    let mut type_ids = Vec::with_capacity(behaviors.len());
+    for behavior in behaviors {
+        let behavior = behavior.as_object_mut().unwrap();
+        let full_name = behavior
+            .get("fullName")
+            .and_then(serde_json::Value::as_str)
+            .unwrap();
+        let type_id = xxhash_rust::xxh64::xxh64(full_name.as_bytes(), 0);
+        behavior.insert("typeId".to_string(), serde_json::Value::from(type_id));
+        type_ids.push(type_id);
+    }
+
+    let mut field_map = b"ACSF".to_vec();
+    field_map.extend_from_slice(&5u16.to_le_bytes());
+    field_map.extend_from_slice(&(type_ids.len() as u16).to_le_bytes());
+    for type_id in type_ids {
+        field_map.extend_from_slice(&type_id.to_le_bytes());
+        field_map.extend_from_slice(&0u16.to_le_bytes());
+        field_map.extend_from_slice(&0u32.to_le_bytes());
+        field_map.extend_from_slice(&1u32.to_le_bytes());
+        field_map.extend_from_slice(&0u16.to_le_bytes());
+        field_map.extend_from_slice(&0u16.to_le_bytes());
+        field_map.extend_from_slice(&2u32.to_le_bytes());
+        field_map.extend_from_slice(b"{}");
+    }
+    std::fs::write(scripts_dir.join("field_map.bin"), field_map).unwrap();
+    std::fs::write(
+        scripts_dir.join(BEHAVIOR_MANIFEST_FILE),
+        serde_json::to_vec(&manifest).unwrap(),
+    )
+    .unwrap();
+}
+
+#[test]
+fn behavior_manifest_loader_rejects_swapped_name_id_pairing() {
+    let temp = tempfile::tempdir().unwrap();
+    let scripts_dir = temp.path().join(EDITOR_SCRIPT_OUTPUT_DIR);
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    write_fieldless_behavior_metadata(
+        &scripts_dir,
+        r#"{"schemaVersion":1,"behaviors":[
+            {"fullName":"Game.First","name":"First","typeId":1,"callbackMask":0,"dimension":"general"},
+            {"fullName":"Game.Second","name":"Second","typeId":2,"callbackMask":0,"dimension":"general"}
+        ]}"#,
+    );
+    let first_id = xxhash_rust::xxh64::xxh64(b"Game.First", 0);
+    let second_id = xxhash_rust::xxh64::xxh64(b"Game.Second", 0);
+    std::fs::write(
+        scripts_dir.join(BEHAVIOR_MANIFEST_FILE),
+        format!(
+            r#"{{"schemaVersion":1,"behaviors":[
+                {{"fullName":"Game.First","name":"First","typeId":{second_id},"callbackMask":0,"dimension":"general"}},
+                {{"fullName":"Game.Second","name":"Second","typeId":{first_id},"callbackMask":0,"dimension":"general"}}
+            ]}}"#
+        ),
+    )
+    .unwrap();
+
+    let error = load_script_behavior_manifest(temp.path()).unwrap_err();
+    assert!(matches!(
+        error,
+        EditorProjectError::BehaviorManifestInvalid(message)
+            if message.contains("canonical xxHash64 ID")
+    ));
 }
 
 #[test]
@@ -839,13 +944,12 @@ fn load_script_behavior_manifest_attaches_descriptor_fields_by_full_name() {
     let project_dir = temp.path().to_path_buf();
     let scripts_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
     std::fs::create_dir_all(&scripts_dir).unwrap();
-    std::fs::write(
-        scripts_dir.join(BEHAVIOR_MANIFEST_FILE),
+    write_fieldless_behavior_metadata(
+        &scripts_dir,
         r#"{"schemaVersion": 1, "behaviors": [
             {"fullName": "Game.Mover", "name": "Mover", "typeId": 1, "callbackMask": 0, "dimension": "general"}
         ]}"#,
-    )
-    .unwrap();
+    );
     std::fs::write(
         scripts_dir.join(DESCRIPTOR_MANIFEST_FILE),
         r#"{"schemaVersion": 1, "components": [{
@@ -1185,6 +1289,242 @@ fn create_2d_template_skips_csharp_scripts() {
     // The 2D manifest opts into the 2D plugin group so the project still
     // opens cleanly after scaffolding.
     assert_eq!(state.snapshot().project_name, "TwoDGame");
+}
+
+#[test]
+fn editor_load_and_save_canonicalize_script_field_aliases() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path();
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"[project]
+name = "AliasEditor"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = []
+[build]
+startup_world = "assets/worlds/main.acacia"
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/worlds/main.acacia"),
+        r#"[node_file]
+id = "10000000-0000-0000-0000-000000000001"
+name = "AliasWorld"
+format_version = 1
+
+[[node]]
+id = "20000000-0000-0000-0000-000000000001"
+name = "Root"
+order = 0
+dimension = "general"
+
+[node.scripts."Game.Player"]
+OldSpeed = 3.5
+Unknown = 9
+"#,
+    )
+    .unwrap();
+    write_alias_script_metadata(project_dir);
+
+    let mut state = EditorState::default();
+    open_project_into_state(&mut state, project_dir).unwrap();
+    let snapshot = state.snapshot();
+    let script = snapshot.nodes[0].scripts["Game.Player"].as_table().unwrap();
+    assert_eq!(script["Speed"].as_float(), Some(3.5));
+    assert_eq!(script["Unknown"].as_integer(), Some(9));
+    assert!(!script.contains_key("OldSpeed"));
+
+    save_project_world_from_state(&state).unwrap();
+    let saved = std::fs::read_to_string(project_dir.join("assets/worlds/main.acacia")).unwrap();
+    let saved: NodeFile = toml::from_str(&saved).unwrap();
+    let script = saved.nodes[0].scripts["Game.Player"].as_table().unwrap();
+    assert_eq!(script["Speed"].as_float(), Some(3.5));
+    assert_eq!(script["Unknown"].as_integer(), Some(9));
+    assert!(!script.contains_key("OldSpeed"));
+}
+
+#[test]
+fn editor_rejects_ambiguous_script_field_aliases() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path();
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    write_alias_script_metadata(project_dir);
+    std::fs::write(
+        project_dir.join("assets/worlds/main.acacia"),
+        r#"[node_file]
+id = "30000000-0000-0000-0000-000000000001"
+name = "Ambiguous"
+format_version = 1
+
+[[node]]
+id = "40000000-0000-0000-0000-000000000001"
+name = "Root"
+order = 0
+
+[node.scripts."Game.Player"]
+Speed = 3.5
+OldSpeed = 3.5
+"#,
+    )
+    .unwrap();
+
+    let error = load_project_world_file(project_dir, "assets/worlds/main.acacia")
+        .expect_err("canonical plus alias must be ambiguous even when values match");
+    assert!(
+        error.to_string().contains("appears more than once"),
+        "unexpected error: {error}"
+    );
+}
+
+#[test]
+fn script_build_canonicalizes_already_open_authored_nodes() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path();
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"[project]
+name = "LateAliasMetadata"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = []
+[build]
+startup_world = "assets/worlds/main.acacia"
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/worlds/main.acacia"),
+        r#"[node_file]
+id = "50000000-0000-0000-0000-000000000001"
+name = "LateMetadata"
+format_version = 1
+
+[[node]]
+id = "60000000-0000-0000-0000-000000000001"
+name = "Root"
+order = 0
+dimension = "general"
+
+[node.scripts."Game.Player"]
+OldSpeed = 7.5
+"#,
+    )
+    .unwrap();
+
+    let mut state = EditorState::default();
+    open_project_into_state(&mut state, project_dir).unwrap();
+    assert!(state.snapshot().nodes[0].scripts["Game.Player"]
+        .as_table()
+        .unwrap()
+        .contains_key("OldSpeed"));
+    let root_id = state.snapshot().nodes[0].id.clone();
+    state.select_node(&root_id);
+    state.rename_selected_node("Edited Before Build").unwrap();
+    assert!(state.snapshot().can_undo);
+
+    write_alias_script_metadata(project_dir);
+    let (behaviors, _) = load_script_behavior_manifest(project_dir).unwrap();
+    state.set_script_behavior_manifest(behaviors, None);
+    {
+        let snapshot = state.snapshot();
+        let script = snapshot.nodes[0].scripts["Game.Player"].as_table().unwrap();
+        assert_eq!(script["Speed"].as_float(), Some(7.5));
+        assert!(!script.contains_key("OldSpeed"));
+        assert!(
+            !snapshot.can_undo,
+            "alias migration must discard history snapshots that contain old keys"
+        );
+    }
+    state.undo();
+    assert_eq!(state.snapshot().nodes[0].name, "Edited Before Build");
+    save_project_world_from_state(&state).unwrap();
+}
+
+#[test]
+fn script_build_recanonicalizes_cached_node_asset_sources() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path();
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/node-assets")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"[project]
+name = "CachedAliasMetadata"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = []
+[build]
+startup_world = "assets/worlds/main.acacia"
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/node-assets/scripted.acacia"),
+        r#"[node_file]
+id = "70000000-0000-0000-0000-000000000001"
+name = "ScriptedAsset"
+format_version = 1
+
+[[node]]
+id = "80000000-0000-0000-0000-000000000001"
+name = "ScriptedRoot"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.scripts."Game.Player"]
+OldSpeed = 2.5
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/worlds/main.acacia"),
+        r#"[node_file]
+id = "90000000-0000-0000-0000-000000000001"
+name = "InstanceWorld"
+format_version = 1
+
+[[node]]
+id = "a0000000-0000-0000-0000-000000000001"
+name = "Instance"
+order = 0
+dimension = "3d"
+instance = "assets/node-assets/scripted.acacia"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#,
+    )
+    .unwrap();
+
+    let mut state = EditorState::default();
+    open_project_into_state(&mut state, project_dir).unwrap();
+    assert!(state.expanded_nodes()[0].scripts["Game.Player"]
+        .as_table()
+        .unwrap()
+        .contains_key("OldSpeed"));
+
+    write_alias_script_metadata(project_dir);
+    let (behaviors, _) = load_script_behavior_manifest(project_dir).unwrap();
+    state.set_script_behavior_manifest(behaviors, None);
+    let script = state.expanded_nodes()[0].scripts["Game.Player"]
+        .as_table()
+        .unwrap();
+    assert_eq!(script["Speed"].as_float(), Some(2.5));
+    assert!(!script.contains_key("OldSpeed"));
 }
 
 #[test]

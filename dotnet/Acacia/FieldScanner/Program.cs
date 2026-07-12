@@ -3,6 +3,7 @@
 // Unified field model: public fields are ECS-backed unless [NonSerialized].
 // [SerializeField] private fields are ECS-backed too. Enums map to underlying integer type.
 
+using System.IO.Hashing;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text;
@@ -12,6 +13,8 @@ return FieldScanner.Run(args);
 
 static class FieldScanner
 {
+    const string ReservedScriptMetadataPath = "__acacia";
+
     public static int Run(string[] args)
     {
         if (!TryParseArgs(args, out var assemblyPath, out var rustOutputDir, out var binOutputDir))
@@ -236,10 +239,11 @@ static class FieldScanner
         var root = doc.RootElement;
         RequireExactProperties(root, "ECS field manifest", "schemaVersion", "types");
         var schemaVersion = root.GetProperty("schemaVersion").GetInt32();
-        if (schemaVersion != 3)
+        if (schemaVersion != 4)
             throw new InvalidOperationException($"Unsupported ECS field manifest schema version: {schemaVersion}");
 
         var results = new List<ScannedType>();
+        var registeredTypeIds = new Dictionary<ulong, string>();
         foreach (var typeElement in root.GetProperty("types").EnumerateArray())
         {
             RequireExactProperties(
@@ -247,13 +251,25 @@ static class FieldScanner
                 "ECS field manifest type",
                 "fullName",
                 "typeId",
+                "typeAliases",
                 "fixedFields",
                 "dynamicFields",
                 "aggregateFields");
             var fullName = typeElement.GetProperty("fullName").GetString()
                 ?? throw new InvalidOperationException("ECS field manifest type is missing fullName.");
-            RequireNonEmpty(fullName, "ECS field manifest type fullName");
+            ValidateTypeFullName(fullName, "ECS field manifest type fullName");
             var typeId = typeElement.GetProperty("typeId").GetUInt64();
+            RegisterTypeId(registeredTypeIds, typeId, fullName);
+            var typeAliasNames = ParseTypeAliases(
+                typeElement.GetProperty("typeAliases"), fullName);
+            var typeAliasIds = new List<ulong>(typeAliasNames.Count);
+            foreach (var alias in typeAliasNames)
+            {
+                var aliasId = XxHash64.HashToUInt64(Encoding.UTF8.GetBytes(alias));
+                RegisterTypeId(registeredTypeIds, aliasId, $"{fullName} alias {alias}");
+                typeAliasIds.Add(aliasId);
+            }
+            typeAliasIds.Sort();
 
             ValidateAggregateFields(typeElement.GetProperty("aggregateFields"), fullName);
 
@@ -270,14 +286,20 @@ static class FieldScanner
                     "typeTag",
                     "hasInitializer",
                     "defaultValue",
-                    "memberPath");
+                    "memberPath",
+                    "aliases");
                 var fieldName = fieldElement.GetProperty("name").GetString()
                     ?? throw new InvalidOperationException($"ECS fixed field in {fullName} is missing name.");
                 var memberPath = ValidateMemberPath(
                     fieldElement.GetProperty("memberPath"), fullName, "fixed field");
                 ValidateCanonicalName(fieldName, memberPath, fullName, "fixed field");
+                var aliases = ParsePathAliases(
+                    fieldElement.GetProperty("aliases"),
+                    fieldName,
+                    $"ECS fixed field {fieldName} in {fullName}");
                 syncFields.Add(new ScannedField(
                     fieldName,
+                    aliases,
                     new MappedType(
                         fieldElement.GetProperty("rustType").GetString()
                             ?? throw new InvalidOperationException($"ECS fixed field in {fullName} is missing rustType."),
@@ -302,6 +324,7 @@ static class FieldScanner
                     "hasInitializer",
                     "defaultValue",
                     "memberPath",
+                    "aliases",
                     "elementLayout",
                     "keyLayout",
                     "valueLayout");
@@ -311,6 +334,10 @@ static class FieldScanner
                 var memberPath = ValidateMemberPath(
                     fieldElement.GetProperty("memberPath"), fullName, "dynamic field");
                 ValidateCanonicalName(fieldName, memberPath, fullName, "dynamic field");
+                var aliases = ParsePathAliases(
+                    fieldElement.GetProperty("aliases"),
+                    fieldName,
+                    $"ECS dynamic field {fieldName} in {fullName}");
                 var mapped = new DynamicMappedType(
                     ReadByteProperty(fieldElement, "kind", fullName),
                     ReadByteProperty(fieldElement, "elementTag", fullName),
@@ -322,20 +349,29 @@ static class FieldScanner
                 ValidateDynamicMappedType(mapped, fullName, fieldName);
                 dynamicFields.Add(new ScannedDynamicField(
                     fieldName,
+                    aliases,
                     mapped,
                     fieldElement.GetProperty("hasInitializer").GetBoolean(),
                     fieldElement.GetProperty("defaultValue").Clone()));
             }
 
+            ValidateFieldPathCollisions(syncFields, dynamicFields, fullName);
             var layout = ComputeLayout(syncFields);
-            results.Add(new ScannedType(fullName, SimpleName(fullName), typeId, syncFields, dynamicFields, layout));
+            results.Add(new ScannedType(
+                fullName,
+                SimpleName(fullName),
+                typeId,
+                typeAliasIds,
+                syncFields,
+                dynamicFields,
+                layout));
         }
 
         return results;
     }
 
     record MappedType(string RustType, int Size, int Align, byte TypeTag);
-    record AggregateLayoutLeaf(string Path, byte Tag);
+    record AggregateLayoutLeaf(string Path, byte Tag, List<string> Aliases);
     record DynamicMappedType(
         byte Kind,
         byte ElementTag,
@@ -417,26 +453,30 @@ static class FieldScanner
             throw new InvalidOperationException($"ECS dynamic field {role}Layout in {fullName} must be an array.");
 
         var result = new List<AggregateLayoutLeaf>();
-        var paths = new HashSet<string>(StringComparer.Ordinal);
         foreach (var leaf in element.EnumerateArray())
         {
-            RequireExactProperties(leaf, $"ECS aggregate {role} leaf in {fullName}", "path", "tag");
+            RequireExactProperties(
+                leaf,
+                $"ECS aggregate {role} leaf in {fullName}",
+                "path",
+                "tag",
+                "aliases");
             var path = leaf.GetProperty("path").GetString()
                 ?? throw new InvalidOperationException($"ECS aggregate {role} leaf in {fullName} is missing path.");
             ValidateDottedPath(path, $"ECS aggregate {role} leaf in {fullName}");
-            if (!paths.Add(path))
-                throw new InvalidOperationException($"ECS aggregate {role} layout in {fullName} repeats path {path}.");
             var tagValue = leaf.GetProperty("tag").GetInt32();
             if (tagValue is < 0 or > 18)
                 throw new InvalidOperationException($"ECS aggregate {role} leaf {path} in {fullName} has an invalid tag.");
-            result.Add(new AggregateLayoutLeaf(path, (byte)tagValue));
+            var aliases = ParsePathAliases(
+                leaf.GetProperty("aliases"),
+                path,
+                $"ECS aggregate {role} leaf {path} in {fullName}");
+            result.Add(new AggregateLayoutLeaf(path, (byte)tagValue, aliases));
         }
-        foreach (var path in paths)
-        {
-            var prefix = path + ".";
-            if (paths.Any(candidate => candidate.StartsWith(prefix, StringComparison.Ordinal)))
-                throw new InvalidOperationException($"ECS aggregate {role} layout in {fullName} has conflicting path {path}.");
-        }
+        ValidateAcceptedPathCollisions(
+            result.SelectMany(leaf => AcceptedPaths(leaf.Path, leaf.Aliases, leaf.Path)),
+            $"ECS aggregate {role} layout in {fullName}",
+            rejectPrefixes: true);
         return result;
     }
 
@@ -444,7 +484,7 @@ static class FieldScanner
     {
         if (element.ValueKind != JsonValueKind.Array)
             throw new InvalidOperationException($"ECS aggregateFields in {fullName} must be an array.");
-        var names = new HashSet<string>(StringComparer.Ordinal);
+        var acceptedPaths = new List<AcceptedPath>();
         foreach (var aggregate in element.EnumerateArray())
         {
             RequireExactProperties(
@@ -452,22 +492,180 @@ static class FieldScanner
                 $"ECS aggregate field in {fullName}",
                 "name",
                 "memberPath",
+                "aliases",
                 "typeName",
                 "isValueType");
             var name = aggregate.GetProperty("name").GetString()
                 ?? throw new InvalidOperationException($"ECS aggregate field in {fullName} is missing name.");
             RequireNonEmpty(name, $"ECS aggregate field name in {fullName}");
-            if (!names.Add(name))
-                throw new InvalidOperationException($"ECS aggregate field {name} is duplicated in {fullName}.");
             var memberPath = ValidateMemberPath(
                 aggregate.GetProperty("memberPath"), fullName, "aggregate field");
             ValidateCanonicalName(name, memberPath, fullName, "aggregate field");
+            var aliases = ParsePathAliases(
+                aggregate.GetProperty("aliases"),
+                name,
+                $"ECS aggregate field {name} in {fullName}");
+            acceptedPaths.AddRange(AcceptedPaths(name, aliases, name));
             var typeName = aggregate.GetProperty("typeName").GetString()
                 ?? throw new InvalidOperationException($"ECS aggregate field {name} in {fullName} is missing typeName.");
             RequireNonEmpty(typeName, $"ECS aggregate field {name} typeName in {fullName}");
             _ = aggregate.GetProperty("isValueType").GetBoolean();
         }
+        ValidateAcceptedPathCollisions(
+            acceptedPaths,
+            $"ECS aggregate fields in {fullName}",
+            rejectPrefixes: false);
     }
+
+    record AcceptedPath(string Path, string Owner);
+
+    static IEnumerable<AcceptedPath> AcceptedPaths(
+        string canonical,
+        IReadOnlyList<string> aliases,
+        string owner)
+    {
+        yield return new AcceptedPath(canonical, owner);
+        foreach (var alias in aliases)
+            yield return new AcceptedPath(alias, owner);
+    }
+
+    static List<string> ParsePathAliases(
+        JsonElement element,
+        string canonical,
+        string context)
+    {
+        if (element.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException($"{context} aliases must be an array.");
+        var aliases = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var aliasElement in element.EnumerateArray())
+        {
+            if (aliasElement.ValueKind != JsonValueKind.String)
+                throw new InvalidOperationException($"{context} aliases must contain strings.");
+            var alias = aliasElement.GetString()!;
+            ValidateDottedPath(alias, $"{context} alias");
+            if (string.Equals(alias, canonical, StringComparison.Ordinal))
+                throw new InvalidOperationException($"{context} alias {alias} equals its canonical path.");
+            if (!seen.Add(alias))
+                throw new InvalidOperationException($"{context} repeats alias {alias}.");
+            aliases.Add(alias);
+        }
+        ValidateStrictOrdinalOrder(aliases, $"{context} aliases");
+        return aliases;
+    }
+
+    static List<string> ParseTypeAliases(JsonElement element, string fullName)
+    {
+        if (element.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException($"ECS field manifest type {fullName} typeAliases must be an array.");
+        var aliases = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var aliasElement in element.EnumerateArray())
+        {
+            if (aliasElement.ValueKind != JsonValueKind.String)
+                throw new InvalidOperationException($"ECS field manifest type {fullName} typeAliases must contain strings.");
+            var alias = aliasElement.GetString()!;
+            ValidateTypeFullName(alias, $"ECS field manifest type {fullName} alias");
+            if (string.Equals(alias, fullName, StringComparison.Ordinal))
+                throw new InvalidOperationException($"ECS field manifest type {fullName} alias equals its canonical name.");
+            if (!seen.Add(alias))
+                throw new InvalidOperationException($"ECS field manifest type {fullName} repeats alias {alias}.");
+            aliases.Add(alias);
+        }
+        ValidateStrictOrdinalOrder(
+            aliases,
+            $"ECS field manifest type {fullName} typeAliases");
+        return aliases;
+    }
+
+    static void ValidateStrictOrdinalOrder(IReadOnlyList<string> values, string context)
+    {
+        for (var index = 1; index < values.Count; index++)
+        {
+            if (string.CompareOrdinal(values[index - 1], values[index]) >= 0)
+            {
+                throw new InvalidOperationException(
+                    $"{context} must be in strict ordinal order.");
+            }
+        }
+    }
+
+    static void RegisterTypeId(
+        Dictionary<ulong, string> registered,
+        ulong typeId,
+        string owner)
+    {
+        if (registered.TryGetValue(typeId, out var existing))
+        {
+            throw new InvalidOperationException(
+                $"ECS field manifest type ID {typeId} for {owner} collides with {existing}.");
+        }
+        registered.Add(typeId, owner);
+    }
+
+    static void ValidateFieldPathCollisions(
+        IReadOnlyList<ScannedField> fixedFields,
+        IReadOnlyList<ScannedDynamicField> dynamicFields,
+        string fullName)
+    {
+        var accepted = fixedFields
+            .SelectMany(field => AcceptedPaths(field.Name, field.Aliases, $"fixed field {field.Name}"))
+            .Concat(dynamicFields.SelectMany(
+                field => AcceptedPaths(field.Name, field.Aliases, $"dynamic field {field.Name}")))
+            .ToList();
+        var reserved = accepted.FirstOrDefault(path => UsesReservedScriptMetadataPath(path.Path));
+        if (reserved is not null)
+        {
+            throw new InvalidOperationException(
+                $"ECS serialized fields in {fullName} contain accepted path {reserved.Path} in " +
+                $"the reserved script metadata namespace {ReservedScriptMetadataPath}.");
+        }
+        ValidateAcceptedPathCollisions(
+            accepted,
+            $"ECS serialized fields in {fullName}",
+            rejectPrefixes: true);
+    }
+
+    static bool UsesReservedScriptMetadataPath(string path) =>
+        string.Equals(path, ReservedScriptMetadataPath, StringComparison.Ordinal) ||
+        path.StartsWith(ReservedScriptMetadataPath + ".", StringComparison.Ordinal);
+
+    static void ValidateAcceptedPathCollisions(
+        IEnumerable<AcceptedPath> acceptedPaths,
+        string context,
+        bool rejectPrefixes)
+    {
+        var paths = acceptedPaths.ToList();
+        var exact = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var accepted in paths)
+        {
+            if (exact.TryGetValue(accepted.Path, out var existing))
+            {
+                throw new InvalidOperationException(
+                    $"{context} has colliding path {accepted.Path} for {existing} and {accepted.Owner}.");
+            }
+            exact.Add(accepted.Path, accepted.Owner);
+        }
+
+        if (!rejectPrefixes)
+            return;
+        var sorted = paths
+            .OrderBy(path => path.Path, StringComparer.Ordinal)
+            .ToList();
+        for (var index = 1; index < sorted.Count; index++)
+        {
+            if (IsDottedPrefix(sorted[index - 1].Path, sorted[index].Path))
+            {
+                throw new InvalidOperationException(
+                    $"{context} has prefix-conflicting paths {sorted[index - 1].Path} and {sorted[index].Path}.");
+            }
+        }
+    }
+
+    static bool IsDottedPrefix(string prefix, string path) =>
+        path.Length > prefix.Length &&
+        path.StartsWith(prefix, StringComparison.Ordinal) &&
+        path[prefix.Length] == '.';
 
     static List<string> ValidateMemberPath(JsonElement element, string fullName, string context)
     {
@@ -481,6 +679,7 @@ static class FieldScanner
             RequireNonEmpty(text, $"ECS {context} memberPath segment in {fullName}");
             if (text.Contains('.'))
                 throw new InvalidOperationException($"ECS {context} memberPath segment in {fullName} must not contain '.'.");
+            ValidateIdentifierSegment(text, $"ECS {context} memberPath segment in {fullName}");
             path.Add(text);
         }
         if (path.Count == 0)
@@ -505,13 +704,46 @@ static class FieldScanner
     static void ValidateDottedPath(string path, string context)
     {
         RequireNonEmpty(path, context);
-        if (path.Split('.').Any(string.IsNullOrEmpty))
+        var segments = path.Split('.');
+        if (segments.Any(string.IsNullOrEmpty))
             throw new InvalidOperationException($"{context} has invalid dotted path {path}.");
+        foreach (var segment in segments)
+            ValidateIdentifierSegment(segment, context);
+    }
+
+    static void ValidateTypeFullName(string fullName, string context)
+    {
+        ValidateDottedPath(fullName, context);
+    }
+
+    static void ValidateIdentifierSegment(string segment, string context)
+    {
+        if (segment.Length == 0 ||
+            !(segment[0] == '_' || char.IsLetter(segment[0])))
+        {
+            throw new InvalidOperationException(
+                $"{context} has invalid identifier segment {segment}.");
+        }
+        for (var index = 1; index < segment.Length; index++)
+        {
+            var character = segment[index];
+            var category = char.GetUnicodeCategory(character);
+            if (character != '_' &&
+                !char.IsLetterOrDigit(character) &&
+                category is not System.Globalization.UnicodeCategory.ConnectorPunctuation and
+                    not System.Globalization.UnicodeCategory.NonSpacingMark and
+                    not System.Globalization.UnicodeCategory.SpacingCombiningMark and
+                    not System.Globalization.UnicodeCategory.Format)
+            {
+                throw new InvalidOperationException(
+                    $"{context} has invalid identifier segment {segment}.");
+            }
+        }
     }
 
     static void RequireNonEmpty(string value, string context)
     {
-        if (value.Length == 0)
+        if (string.IsNullOrWhiteSpace(value))
             throw new InvalidOperationException($"{context} must not be empty.");
     }
 
@@ -712,14 +944,19 @@ static class FieldScanner
         using var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true);
 
         w.Write("ACSF"u8);
-        // Format version 4: appends aggregate element/key/value role layouts. Must match
+        // Format version 5: appends type, field, and aggregate-role aliases. Must match
         // acacia_scripting_core::field_map::VERSION; the loader rejects mismatches.
-        w.Write((ushort)4);
+        w.Write((ushort)5);
         w.Write((ushort)types.Count);
 
         foreach (var type in types)
         {
             w.Write(type.TypeId);
+            if (type.TypeAliasIds.Count > ushort.MaxValue)
+                throw new InvalidOperationException($"ECS type {type.FullName} contains too many aliases.");
+            w.Write((ushort)type.TypeAliasIds.Count);
+            foreach (var aliasId in type.TypeAliasIds)
+                w.Write(aliasId);
             w.Write((uint)type.Layout.Size);
             w.Write((uint)type.Layout.Align);
             w.Write((ushort)type.Layout.Fields.Count);
@@ -729,9 +966,8 @@ static class FieldScanner
                 w.Write(fl.Field.Mapped.TypeTag);
                 w.Write((ushort)fl.Offset);
 
-                var nameBytes = Encoding.UTF8.GetBytes(fl.Field.Name);
-                w.Write((ushort)nameBytes.Length);
-                w.Write(nameBytes);
+                WriteString(w, fl.Field.Name, "ECS fixed field name");
+                WriteAliases(w, fl.Field.Aliases, $"ECS fixed field {fl.Field.Name}");
             }
 
             w.Write((ushort)type.DynamicFields.Count);
@@ -742,9 +978,8 @@ static class FieldScanner
                 w.Write(field.Mapped.KeyTag);
                 w.Write(field.Mapped.ValueTag);
 
-                var nameBytes = Encoding.UTF8.GetBytes(field.Name);
-                w.Write((ushort)nameBytes.Length);
-                w.Write(nameBytes);
+                WriteString(w, field.Name, "ECS dynamic field name");
+                WriteAliases(w, field.Aliases, $"ECS dynamic field {field.Name}");
                 WriteAggregateLayout(w, field.Mapped.ElementLayout);
                 WriteAggregateLayout(w, field.Mapped.KeyLayout);
                 WriteAggregateLayout(w, field.Mapped.ValueLayout);
@@ -768,12 +1003,27 @@ static class FieldScanner
         foreach (var leaf in layout)
         {
             writer.Write(leaf.Tag);
-            var pathBytes = Encoding.UTF8.GetBytes(leaf.Path);
-            if (pathBytes.Length > ushort.MaxValue)
-                throw new InvalidOperationException($"ECS aggregate leaf path {leaf.Path} is too long.");
-            writer.Write((ushort)pathBytes.Length);
-            writer.Write(pathBytes);
+            WriteString(writer, leaf.Path, "ECS aggregate leaf path");
+            WriteAliases(writer, leaf.Aliases, $"ECS aggregate leaf {leaf.Path}");
         }
+    }
+
+    static void WriteAliases(BinaryWriter writer, IReadOnlyList<string> aliases, string context)
+    {
+        if (aliases.Count > ushort.MaxValue)
+            throw new InvalidOperationException($"{context} contains too many aliases.");
+        writer.Write((ushort)aliases.Count);
+        foreach (var alias in aliases)
+            WriteString(writer, alias, $"{context} alias");
+    }
+
+    static void WriteString(BinaryWriter writer, string value, string context)
+    {
+        var bytes = Encoding.UTF8.GetBytes(value);
+        if (bytes.Length > ushort.MaxValue)
+            throw new InvalidOperationException($"{context} {value} is too long.");
+        writer.Write((ushort)bytes.Length);
+        writer.Write(bytes);
     }
 
     static string SerializeDefaults(ScannedType type)
@@ -900,7 +1150,24 @@ static class FieldScanner
     // -----------------------------------------------------------------------
 
     record ScannedAssembly(List<ScannedType> Types, string BehaviorManifestJson, string DataManifestJson, string DescriptorManifestJson, Exception? DescriptorLoadError);
-    record ScannedField(string Name, MappedType Mapped, bool HasInitializer, JsonElement DefaultValue);
-    record ScannedDynamicField(string Name, DynamicMappedType Mapped, bool HasInitializer, JsonElement DefaultValue);
-    record ScannedType(string FullName, string SimpleName, ulong TypeId, List<ScannedField> Fields, List<ScannedDynamicField> DynamicFields, StructLayout Layout);
+    record ScannedField(
+        string Name,
+        List<string> Aliases,
+        MappedType Mapped,
+        bool HasInitializer,
+        JsonElement DefaultValue);
+    record ScannedDynamicField(
+        string Name,
+        List<string> Aliases,
+        DynamicMappedType Mapped,
+        bool HasInitializer,
+        JsonElement DefaultValue);
+    record ScannedType(
+        string FullName,
+        string SimpleName,
+        ulong TypeId,
+        List<ulong> TypeAliasIds,
+        List<ScannedField> Fields,
+        List<ScannedDynamicField> DynamicFields,
+        StructLayout Layout);
 }

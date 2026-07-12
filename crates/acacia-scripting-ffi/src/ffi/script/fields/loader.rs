@@ -1,12 +1,12 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::field_map::FieldMapResource;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::StatusCode;
 
 use super::register_field_blob_layout;
 
-/// Load `field_map.bin` and store the parsed data as a `FieldMapResource`.
+/// Load the strict `field_map.bin` + `behavior_manifest.json` pair and store it
+/// as a `FieldMapResource`.
 ///
 /// Called during engine init before scripts are attached. The resource is
 /// used by `acacia_script_attach` to convert pending TOML field data from
@@ -33,16 +33,40 @@ pub unsafe extern "C" fn acacia_field_map_load(path_ptr: *const u8, path_len: i3
     };
 
     let path = std::path::Path::new(path_str);
-    let entries = match acacia_scripting_core::field_map::load_field_map(path) {
-        Ok(e) => e,
+    let Some(scripts_dir) = path.parent() else {
+        set_last_error("field_map path has no parent directory");
+        return StatusCode::InvalidArgument;
+    };
+    let field_map_bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
         Err(e) => {
             set_last_error(&format!("failed to load field_map: {e}"));
             return StatusCode::InternalError;
         }
     };
+    let behavior_manifest_path = scripts_dir.join("behavior_manifest.json");
+    let behavior_manifest_bytes = match std::fs::read(&behavior_manifest_path) {
+        Ok(bytes) => bytes,
+        Err(e) => {
+            set_last_error(&format!(
+                "failed to load paired behavior manifest {}: {e}",
+                behavior_manifest_path.display()
+            ));
+            return StatusCode::InternalError;
+        }
+    };
+    let fmr = match acacia_scripting_core::field_map::parse_named_field_map(
+        &field_map_bytes,
+        &behavior_manifest_bytes,
+    ) {
+        Ok(resource) => resource,
+        Err(e) => {
+            set_last_error(&format!("failed to load paired script metadata: {e}"));
+            return StatusCode::InternalError;
+        }
+    };
 
     match with_world_mut(|world| {
-        let fmr = FieldMapResource::from_entries(entries);
         let type_names = world
             .get_resource::<ScriptTypeMap>()
             .map(|stm| {
@@ -57,6 +81,29 @@ pub unsafe extern "C" fn acacia_field_map_load(path_ptr: *const u8, path_len: i3
             })
             .unwrap_or_default();
 
+        let registrations = type_names
+            .iter()
+            .map(|(type_id, maybe_name)| {
+                maybe_name
+                    .as_deref()
+                    .map(|name| (name, type_id.0))
+                    .ok_or_else(|| "registered script type has no canonical name".to_string())
+            })
+            .collect::<Result<Vec<_>, _>>();
+        let registrations = match registrations {
+            Ok(registrations) => registrations,
+            Err(message) => {
+                set_last_error(&message);
+                return StatusCode::InternalError;
+            }
+        };
+        if let Err(error) = fmr.validate_canonical_registrations(registrations) {
+            set_last_error(&format!(
+                "registered scripts do not match paired script metadata: {error}"
+            ));
+            return StatusCode::InternalError;
+        }
+
         let mut blob_layouts = Vec::new();
         for (type_id, _) in &type_names {
             if let Some(entry) = fmr.get_by_id(type_id.0) {
@@ -69,17 +116,6 @@ pub unsafe extern "C" fn acacia_field_map_load(path_ptr: *const u8, path_len: i3
         }
 
         world.insert_resource(fmr);
-        let fmr = world
-            .get_resource_mut::<FieldMapResource>()
-            .expect("field map should be present after insertion");
-
-        for (type_id, maybe_name) in type_names {
-            if fmr.get_by_id(type_id.0).is_some() {
-                if let Some(name) = maybe_name {
-                    fmr.register_name(name, type_id.0);
-                }
-            }
-        }
 
         for (type_id, blob_size, blob_alignment) in blob_layouts {
             let status = register_field_blob_layout(world, type_id, blob_size, blob_alignment);

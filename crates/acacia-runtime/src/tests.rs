@@ -569,6 +569,177 @@ fn attach_pending_managed_scripts_consumes_pending_fields() {
 }
 
 #[test]
+fn attach_pending_managed_scripts_uses_canonical_name_for_historical_type() {
+    use std::alloc::Layout;
+    use std::sync::Mutex;
+
+    const CURRENT_NAME: &str = "Game.Current";
+    const LEGACY_NAME: &str = "Game.Legacy";
+    static REQUEST_NAMES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    unsafe extern "C" fn fake_enter(
+        buf_ptr: *const u8,
+        buf_len: i32,
+        out_buf_ptr: *mut *mut u8,
+        out_buf_len: *mut i32,
+    ) -> i32 {
+        let request = unsafe { std::slice::from_raw_parts(buf_ptr, buf_len as usize) };
+        let entity_bits = u64::from_le_bytes(request[0..8].try_into().unwrap());
+        let name_len = u16::from_le_bytes(request[8..10].try_into().unwrap()) as usize;
+        REQUEST_NAMES.lock().unwrap().push(
+            std::str::from_utf8(&request[10..10 + name_len])
+                .unwrap()
+                .to_owned(),
+        );
+
+        let mut response = vec![0u8; 32];
+        response[0..8].copy_from_slice(&entity_bits.to_le_bytes());
+        response[8..16].copy_from_slice(&script_type_id_from_name(CURRENT_NAME).to_le_bytes());
+        response[16..24].copy_from_slice(&1234u64.to_le_bytes());
+        let ptr = response.as_mut_ptr();
+        std::mem::forget(response);
+        unsafe {
+            *out_buf_ptr = ptr;
+            *out_buf_len = 32;
+        }
+        1
+    }
+    unsafe extern "C" fn fake_free(ptr: *mut u8) {
+        if !ptr.is_null() {
+            unsafe {
+                drop(Vec::from_raw_parts(ptr, 32, 32));
+            }
+        }
+    }
+
+    REQUEST_NAMES.lock().unwrap().clear();
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+        enter: fake_enter,
+        exit: None,
+        free: fake_free,
+        apply_project_renderer: None,
+    });
+    world.insert_resource(acacia_scripting::dispatch::ScriptDispatcher::new());
+
+    let type_id = acacia_scripting_core::ScriptTypeId(script_type_id_from_name(CURRENT_NAME));
+    let script_component_id = acacia_core::ComponentTypeId::next_dynamic();
+    world.component_registry_mut().register_by_id(
+        script_component_id,
+        Layout::new::<acacia_scripting_core::ScriptSlot>(),
+        None,
+        None,
+        "ScriptSlot",
+    );
+    let mut script_types = acacia_scripting_core::ScriptTypeMap::new();
+    script_types.register(
+        type_id,
+        CURRENT_NAME.to_owned(),
+        acacia_scripting_core::CallbackMask::NONE,
+        script_component_id,
+    );
+    world.insert_resource(script_types);
+
+    let mut field_map = acacia_scripting::field_map::FieldMapResource::from_entries(vec![
+        acacia_scripting::field_map::FieldBlobEntry {
+            type_id: type_id.0,
+            type_aliases: vec![script_type_id_from_name(LEGACY_NAME)],
+            blob_size: 0,
+            blob_alignment: 1,
+            fields: vec![],
+            dynamic_fields: vec![],
+            default_blob: vec![],
+            dynamic_defaults: vec![],
+        },
+    ]);
+    field_map.register_name(CURRENT_NAME.to_owned(), type_id.0);
+    world.insert_resource(field_map);
+
+    let entity = world.spawn();
+    acacia_scripting_core::PendingScriptFields::register(&mut world);
+    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    pending.insert_authored(LEGACY_NAME.to_owned(), b"Value = 7\n".to_vec());
+    world.add_component(entity, pending);
+
+    let report = attach_pending_managed_scripts_report(&mut world);
+
+    assert_eq!(REQUEST_NAMES.lock().unwrap().as_slice(), [CURRENT_NAME]);
+    assert_eq!(report.attempted_names, vec![CURRENT_NAME]);
+    assert_eq!(report.attached, 1);
+    assert_eq!(report.failed, 0);
+    assert!(world.has_component_by_id(entity, script_component_id));
+    assert!(world
+        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+        .is_none());
+}
+
+#[test]
+fn attach_pending_managed_scripts_rejects_historical_name_collision() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    const CURRENT_NAME: &str = "Game.Current";
+    const LEGACY_NAME: &str = "Game.Legacy";
+    static ENTER_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+    unsafe extern "C" fn fake_enter(
+        _buf_ptr: *const u8,
+        _buf_len: i32,
+        _out_buf_ptr: *mut *mut u8,
+        _out_buf_len: *mut i32,
+    ) -> i32 {
+        ENTER_CALLS.fetch_add(1, Ordering::SeqCst);
+        0
+    }
+    unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
+
+    ENTER_CALLS.store(0, Ordering::SeqCst);
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+        enter: fake_enter,
+        exit: None,
+        free: fake_free,
+        apply_project_renderer: None,
+    });
+    let current_id = script_type_id_from_name(CURRENT_NAME);
+    let mut field_map = acacia_scripting::field_map::FieldMapResource::from_entries(vec![
+        acacia_scripting::field_map::FieldBlobEntry {
+            type_id: current_id,
+            type_aliases: vec![script_type_id_from_name(LEGACY_NAME)],
+            blob_size: 0,
+            blob_alignment: 1,
+            fields: vec![],
+            dynamic_fields: vec![],
+            default_blob: vec![],
+            dynamic_defaults: vec![],
+        },
+    ]);
+    field_map.register_name(CURRENT_NAME.to_owned(), current_id);
+    world.insert_resource(field_map);
+
+    let entity = world.spawn();
+    acacia_scripting_core::PendingScriptFields::register(&mut world);
+    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    pending.insert_authored(CURRENT_NAME.to_owned(), Vec::new());
+    pending.insert_authored(LEGACY_NAME.to_owned(), Vec::new());
+    world.add_component(entity, pending);
+
+    let report = attach_pending_managed_scripts_report(&mut world);
+
+    assert_eq!(ENTER_CALLS.load(Ordering::SeqCst), 0);
+    assert_eq!(report.attempted, 2);
+    assert_eq!(report.attached, 0);
+    assert_eq!(report.failed, 2);
+    assert_eq!(report.failed_details.len(), 2);
+    assert!(report
+        .failed_details
+        .iter()
+        .all(|detail| detail.contains(CURRENT_NAME) && detail.contains(LEGACY_NAME)));
+    assert!(world
+        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+        .is_none());
+}
+
+#[test]
 fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
     use std::sync::Mutex;
 
@@ -727,12 +898,14 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_native_storage
     let mut field_map = acacia_scripting::field_map::FieldMapResource::from_entries(vec![
         acacia_scripting::field_map::FieldBlobEntry {
             type_id: type_id.0,
+            type_aliases: vec![],
             blob_size: 16,
             blob_alignment: 16,
             fields: vec![acacia_scripting::field_map::FieldEntry {
                 type_tag: acacia_scripting::field_map::FIELD_TAG_ASSET_REF,
                 ecs_offset: 0,
                 name: "MusicLoop".to_string(),
+                aliases: vec![],
             }],
             dynamic_fields: Vec::new(),
             default_blob: vec![0; 16],
@@ -947,7 +1120,8 @@ fn web_managed_dispatch_is_split_from_web_boot() {
     );
     for token in [
         "init_web_managed_scripts",
-        "install_web_field_map",
+        "install_web_script_metadata",
+        "validate_web_script_registrations",
         "web_managed_on_awake",
         "__acaciaManagedInit",
     ] {
@@ -978,6 +1152,7 @@ fn web_boot_data_and_fetch_are_split_from_web_entrypoint() {
         "load_web_boot_data",
         "catalog_groups",
         "project_setting_key",
+        "behavior_manifest.json",
     ] {
         assert!(
             boot_data_src.contains(token),
@@ -1040,6 +1215,7 @@ fn nativeaot_managed_hosting_is_split_from_managed_scripts_root() {
         "ManagedNativeRuntimeResource",
         "open_native_runtime",
         "first_native_script_library",
+        "behavior_manifest.json",
     ] {
         assert!(
             nativeaot_src.contains(token),

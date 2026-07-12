@@ -16,6 +16,8 @@
 //! - [`cursor`]: little-endian byte-cursor primitives.
 //! - [`resource`]: the ECS `FieldMapResource` world resource.
 
+#[path = "field_map/alias_normalization.rs"]
+mod alias_normalization;
 #[path = "field_map/array_element.rs"]
 mod array_element;
 #[path = "field_map/container.rs"]
@@ -48,6 +50,8 @@ pub use types::{
 
 pub use container::{load_field_map, parse_field_map};
 
+pub use alias_normalization::canonicalize_authored_script_table;
+
 pub use fixed_blob::{apply_toml_to_blob, blob_to_toml, toml_to_blob, try_apply_toml_to_blob};
 
 pub use dynamic_field::{
@@ -66,4 +70,4 @@ pub use array_element::{
     array_remove_element, array_set_element, element_fixed_size,
 };
 
-pub use resource::FieldMapResource;
+pub use resource::{load_named_field_map, parse_named_field_map, FieldMapResource};

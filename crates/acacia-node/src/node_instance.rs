@@ -39,6 +39,9 @@ use std::path::{Component, Path, PathBuf};
 
 use uuid::Uuid;
 
+#[cfg(feature = "scripting")]
+use acacia_scripting_core::field_map::{canonicalize_authored_script_table, FieldMapResource};
+
 use crate::error::NodeError;
 use crate::file::{NodeData, NodeFile, Transform2DData, Transform3DData};
 use crate::load::{resolve_added_node_dimension, topological_sort};
@@ -67,6 +70,178 @@ pub fn expand_project_node_instances(
 
     let mut resolver = ProjectNodeInstanceResolver::new(project_root);
     expand_all_instances(node_file, &mut resolver)
+}
+
+/// Canonicalize every authored script layer before expanding project-relative
+/// instances. The root file, each resolver-loaded source, every root/descendant
+/// override, and every structurally-added node are normalized independently so
+/// alias ambiguity is detected before any deep merge.
+#[cfg(feature = "scripting")]
+pub fn expand_project_node_instances_with_field_map(
+    node_file: NodeFile,
+    project_root: &Path,
+    field_map: &FieldMapResource,
+) -> Result<(NodeFile, Vec<InstanceRootMeta>), NodeError> {
+    let resolver = ProjectNodeInstanceResolver::new(project_root);
+    let mut resolver = CanonicalizingResolver {
+        inner: resolver,
+        field_map,
+    };
+    let mut node_file = node_file;
+    canonicalize_node_file_script_aliases(&mut node_file, field_map)?;
+    expand_all_instances(node_file, &mut resolver)
+}
+
+/// Canonicalize all script tables and all independently-authored override
+/// layers in a raw node file. Unknown script names and unrelated keys are
+/// preserved verbatim.
+#[cfg(feature = "scripting")]
+pub fn canonicalize_node_file_script_aliases(
+    node_file: &mut NodeFile,
+    field_map: &FieldMapResource,
+) -> Result<(), NodeError> {
+    for node in &mut node_file.nodes {
+        canonicalize_node_data_script_aliases(node, field_map)?;
+    }
+    Ok(())
+}
+
+/// Canonicalize a single node's authored script table and each independent
+/// override or structurally-added-node layer beneath it.
+#[cfg(feature = "scripting")]
+pub fn canonicalize_node_data_script_aliases(
+    node: &mut NodeData,
+    field_map: &FieldMapResource,
+) -> Result<(), NodeError> {
+    canonicalize_script_collection(&mut node.scripts, field_map)?;
+    if let Some(overrides) = node.overrides.as_mut() {
+        canonicalize_override_layers(overrides, field_map)?;
+    }
+    Ok(())
+}
+
+#[cfg(feature = "scripting")]
+pub fn expand_all_instances_with_field_map(
+    mut node_file: NodeFile,
+    resolver: &mut dyn NodeInstanceResolver,
+    field_map: &FieldMapResource,
+) -> Result<(NodeFile, Vec<InstanceRootMeta>), NodeError> {
+    canonicalize_node_file_script_aliases(&mut node_file, field_map)?;
+    let mut resolver = CanonicalizingResolver {
+        inner: resolver,
+        field_map,
+    };
+    expand_all_instances(node_file, &mut resolver)
+}
+
+#[cfg(feature = "scripting")]
+fn canonicalize_script_collection(
+    scripts: &mut toml::Table,
+    field_map: &FieldMapResource,
+) -> Result<(), NodeError> {
+    let mut normalized_scripts = toml::Table::new();
+    for (authored_name, value) in scripts.iter() {
+        let canonical_name = field_map
+            .canonical_name_for_authored(authored_name)
+            .unwrap_or(authored_name);
+        if normalized_scripts.contains_key(canonical_name) {
+            return Err(NodeError::ScriptFieldAlias {
+                script: canonical_name.to_owned(),
+                message: format!(
+                    "script type appears more than once through canonical and historical names; conflicting authored name {authored_name:?}"
+                ),
+            });
+        }
+
+        let mut value = value.clone();
+        if let (Some(entry), Some(table)) =
+            (field_map.get_by_name(canonical_name), value.as_table())
+        {
+            let normalized =
+                canonicalize_authored_script_table(table, entry).map_err(|message| {
+                    NodeError::ScriptFieldAlias {
+                        script: canonical_name.to_owned(),
+                        message,
+                    }
+                })?;
+            value = toml::Value::Table(normalized);
+        }
+        normalized_scripts.insert(canonical_name.to_owned(), value);
+    }
+    *scripts = normalized_scripts;
+    Ok(())
+}
+
+#[cfg(feature = "scripting")]
+fn canonicalize_override_layers(
+    overrides: &mut toml::Table,
+    field_map: &FieldMapResource,
+) -> Result<(), NodeError> {
+    if let Some(scripts) = overrides
+        .get_mut("scripts")
+        .and_then(toml::Value::as_table_mut)
+    {
+        canonicalize_script_collection(scripts, field_map)?;
+    }
+    if let Some(nodes) = overrides
+        .get_mut("nodes")
+        .and_then(toml::Value::as_table_mut)
+    {
+        for node_override in nodes
+            .iter_mut()
+            .filter_map(|(_, value)| value.as_table_mut())
+        {
+            if let Some(scripts) = node_override
+                .get_mut("scripts")
+                .and_then(toml::Value::as_table_mut)
+            {
+                canonicalize_script_collection(scripts, field_map)?;
+            }
+        }
+    }
+    if let Some(added_nodes) = overrides
+        .get_mut("structural")
+        .and_then(toml::Value::as_table_mut)
+        .and_then(|structural| structural.get_mut("added_nodes"))
+        .and_then(toml::Value::as_array_mut)
+    {
+        for added in added_nodes.iter_mut().filter_map(toml::Value::as_table_mut) {
+            if let Some(scripts) = added.get_mut("scripts").and_then(toml::Value::as_table_mut) {
+                canonicalize_script_collection(scripts, field_map)?;
+            }
+            if let Some(overrides) = added
+                .get_mut("overrides")
+                .and_then(toml::Value::as_table_mut)
+            {
+                canonicalize_override_layers(overrides, field_map)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(feature = "scripting")]
+struct CanonicalizingResolver<'a, R> {
+    inner: R,
+    field_map: &'a FieldMapResource,
+}
+
+#[cfg(feature = "scripting")]
+impl<R: NodeInstanceResolver> NodeInstanceResolver for CanonicalizingResolver<'_, R> {
+    fn resolve(&mut self, source_path: &str) -> Result<NodeFile, NodeError> {
+        let mut source = self.inner.resolve(source_path)?;
+        canonicalize_node_file_script_aliases(&mut source, self.field_map)?;
+        Ok(source)
+    }
+}
+
+#[cfg(feature = "scripting")]
+impl NodeInstanceResolver for CanonicalizingResolver<'_, &mut dyn NodeInstanceResolver> {
+    fn resolve(&mut self, source_path: &str) -> Result<NodeFile, NodeError> {
+        let mut source = self.inner.resolve(source_path)?;
+        canonicalize_node_file_script_aliases(&mut source, self.field_map)?;
+        Ok(source)
+    }
 }
 
 struct ProjectNodeInstanceResolver {
@@ -766,6 +941,9 @@ fn toml_f32_array<const N: usize>(value: &toml::Value) -> Option<[f32; N]> {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "scripting")]
+    use acacia_scripting_core::field_map::{FieldBlobEntry, FieldEntry, FieldMapResource};
+
     fn header() -> crate::file::NodeHeader {
         crate::file::NodeHeader {
             id: Uuid::from_u128(0xAB),
@@ -816,6 +994,161 @@ mod tests {
 
     fn no_resolver() -> MapResolver {
         MapResolver(HashMap::new())
+    }
+
+    #[cfg(feature = "scripting")]
+    fn alias_field_map() -> FieldMapResource {
+        let mut map = FieldMapResource::from_entries(vec![FieldBlobEntry {
+            type_id: 1,
+            type_aliases: vec![],
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                type_tag: 1,
+                ecs_offset: 0,
+                name: "New.Value".into(),
+                aliases: vec!["Old.Value".into()],
+            }],
+            dynamic_fields: vec![],
+            default_blob: vec![0; 4],
+            dynamic_defaults: vec![],
+        }]);
+        map.register_name("Game.Script".into(), 1);
+        map
+    }
+
+    #[cfg(feature = "scripting")]
+    fn aliased_script(value: i64) -> toml::Value {
+        toml::Value::Table(toml::Table::from_iter([(
+            "Old.Value".into(),
+            toml::Value::Integer(value),
+        )]))
+    }
+
+    #[cfg(feature = "scripting")]
+    #[test]
+    fn canonicalizes_node_override_and_added_node_layers_independently() {
+        let field_map = alias_field_map();
+        let mut root = node(1, "root", None);
+        root.scripts.insert("Game.Script".into(), aliased_script(1));
+
+        let mut root_scripts = toml::Table::new();
+        root_scripts.insert("Game.Script".into(), aliased_script(2));
+        let mut descendant_scripts = toml::Table::new();
+        descendant_scripts.insert("Game.Script".into(), aliased_script(3));
+        let mut descendant_override = toml::Table::new();
+        descendant_override.insert("scripts".into(), toml::Value::Table(descendant_scripts));
+        let mut node_overrides = toml::Table::new();
+        node_overrides.insert(
+            Uuid::from_u128(2).to_string(),
+            toml::Value::Table(descendant_override),
+        );
+
+        let mut added = node(3, "added", None);
+        added
+            .scripts
+            .insert("Game.Script".into(), aliased_script(4));
+        let added = toml::Value::try_from(added).unwrap();
+        let mut structural = toml::Table::new();
+        structural.insert("added_nodes".into(), toml::Value::Array(vec![added]));
+
+        root.overrides = Some(toml::Table::from_iter([
+            ("scripts".into(), toml::Value::Table(root_scripts)),
+            ("nodes".into(), toml::Value::Table(node_overrides)),
+            ("structural".into(), toml::Value::Table(structural)),
+        ]));
+        canonicalize_node_data_script_aliases(&mut root, &field_map).unwrap();
+        let root = &root;
+        assert_eq!(
+            root.scripts["Game.Script"].as_table().unwrap()["New.Value"].as_integer(),
+            Some(1)
+        );
+        let overrides = root.overrides.as_ref().unwrap();
+        assert_eq!(
+            overrides["scripts"]["Game.Script"]["New.Value"].as_integer(),
+            Some(2)
+        );
+        assert_eq!(
+            overrides["nodes"][&Uuid::from_u128(2).to_string()]["scripts"]["Game.Script"]
+                ["New.Value"]
+                .as_integer(),
+            Some(3)
+        );
+        assert_eq!(
+            overrides["structural"]["added_nodes"].as_array().unwrap()[0]["scripts"]["Game.Script"]
+                ["New.Value"]
+                .as_integer(),
+            Some(4)
+        );
+    }
+
+    #[cfg(feature = "scripting")]
+    #[test]
+    fn canonicalizing_field_aliases_preserves_disabled_script_metadata() {
+        let field_map = alias_field_map();
+        let mut root = node(1, "root", None);
+        let mut script = aliased_script(7).as_table().unwrap().clone();
+        crate::file::set_script_table_enabled(&mut script, false);
+        root.scripts
+            .insert("Game.Script".into(), toml::Value::Table(script));
+        let mut file = NodeFile {
+            header: header(),
+            nodes: vec![root],
+        };
+
+        canonicalize_node_file_script_aliases(&mut file, &field_map).unwrap();
+
+        let script = file.nodes[0].scripts["Game.Script"].as_table().unwrap();
+        assert_eq!(script["New.Value"].as_integer(), Some(7));
+        assert!(!script.contains_key("Old.Value"));
+        assert!(!crate::file::script_table_enabled(script));
+        assert_eq!(
+            script[crate::file::SCRIPT_METADATA_TABLE][crate::file::SCRIPT_ENABLED_FIELD].as_bool(),
+            Some(false)
+        );
+    }
+
+    #[cfg(feature = "scripting")]
+    #[test]
+    fn alias_aware_expansion_normalizes_source_and_override_before_merge() {
+        let field_map = alias_field_map();
+        let mut source_root = node(10, "source", None);
+        source_root
+            .scripts
+            .insert("Game.Script".into(), aliased_script(1));
+        source_root.scripts.insert(
+            "Unknown.Script".into(),
+            toml::Value::Table(toml::toml! { Keep = "verbatim" }),
+        );
+        let source = NodeFile {
+            header: header(),
+            nodes: vec![source_root],
+        };
+
+        let mut instance = instance_of("source.acacia", 20);
+        let mut override_fields = toml::Table::new();
+        override_fields.insert("New.Value".into(), toml::Value::Integer(9));
+        let mut script_overrides = toml::Table::new();
+        script_overrides.insert("Game.Script".into(), toml::Value::Table(override_fields));
+        instance.overrides = Some(toml::Table::from_iter([(
+            "scripts".into(),
+            toml::Value::Table(script_overrides),
+        )]));
+        let world = NodeFile {
+            header: header(),
+            nodes: vec![instance],
+        };
+        let mut resolver = MapResolver(HashMap::from([("source.acacia".into(), source)]));
+
+        let (expanded, _) =
+            expand_all_instances_with_field_map(world, &mut resolver, &field_map).unwrap();
+        let script = expanded.nodes[0].scripts["Game.Script"].as_table().unwrap();
+        assert_eq!(script["New.Value"].as_integer(), Some(9));
+        assert!(!script.contains_key("Old.Value"));
+        assert_eq!(
+            expanded.nodes[0].scripts["Unknown.Script"]["Keep"].as_str(),
+            Some("verbatim")
+        );
     }
 
     fn instance_of(path: &str, id: u128) -> NodeData {

@@ -47,10 +47,24 @@ fn project_script_attach_save_reopen_workflow() {
 fn write_behavior_manifest(project_dir: &std::path::Path, full_name: &str, name: &str) {
     let manifest_dir = project_dir.join("build/editor/debug/scripts-native");
     std::fs::create_dir_all(&manifest_dir).unwrap();
+    let type_id = xxhash_rust::xxh64::xxh64(full_name.as_bytes(), 0);
+    let mut field_map = Vec::new();
+    field_map.extend_from_slice(b"ACSF");
+    field_map.extend_from_slice(&5u16.to_le_bytes());
+    field_map.extend_from_slice(&1u16.to_le_bytes());
+    field_map.extend_from_slice(&type_id.to_le_bytes());
+    field_map.extend_from_slice(&0u16.to_le_bytes());
+    field_map.extend_from_slice(&0u32.to_le_bytes());
+    field_map.extend_from_slice(&1u32.to_le_bytes());
+    field_map.extend_from_slice(&0u16.to_le_bytes());
+    field_map.extend_from_slice(&0u16.to_le_bytes());
+    field_map.extend_from_slice(&2u32.to_le_bytes());
+    field_map.extend_from_slice(b"{}");
+    std::fs::write(manifest_dir.join("field_map.bin"), field_map).unwrap();
     std::fs::write(
         manifest_dir.join("behavior_manifest.json"),
         format!(
-            r#"{{"schemaVersion":1,"behaviors":[{{"fullName":"{full_name}","name":"{name}","typeId":1,"callbackMask":0,"dimension":"general"}}]}}"#
+            r#"{{"schemaVersion":1,"behaviors":[{{"fullName":"{full_name}","name":"{name}","typeId":{type_id},"callbackMask":0,"dimension":"general"}}]}}"#
         ),
     )
     .unwrap();

@@ -2,6 +2,8 @@ use std::path::Path;
 
 use acacia_editor_play::{PlayError, RenderedFrame};
 use acacia_node::NodeFile;
+#[cfg(feature = "editor-package-acacia-render")]
+use acacia_scripting_core::field_map::load_named_field_map;
 
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_gpu::{read_texture_rgba8, GpuDevice, TextureStore};
@@ -11,7 +13,7 @@ use acacia_node::{load_node_file_into_world, NodeComponentRegistry};
 use acacia_render::frame_target::FrameTargetDescriptor;
 
 #[cfg(feature = "editor-package-acacia-render")]
-use super::{app_stack, render_preview, ui_bridge, viewport, world_node};
+use super::{app_stack, render_preview, ui_bridge, viewport, world_node, SCRIPTS_DIR};
 
 pub(super) fn render_frame(
     node_file: &NodeFile,
@@ -34,6 +36,19 @@ pub(super) fn render_frame(
         let height = height.max(1);
 
         let mut app = app_stack::build_render_app();
+        let scripts_dir = project_root.join(SCRIPTS_DIR);
+        let field_map = if scripts_dir.join("field_map.bin").exists()
+            || scripts_dir.join("behavior_manifest.json").exists()
+        {
+            Some(load_named_field_map(&scripts_dir).map_err(|err| {
+                PlayError::backend(format!(
+                    "compiled script metadata in {} is invalid: {err}",
+                    scripts_dir.display()
+                ))
+            })?)
+        } else {
+            None
+        };
 
         // Translate authoring components into canonical descriptor form, then
         // load into the live world. Scripts are dropped: a screenshot renders
@@ -43,7 +58,13 @@ pub(super) fn render_frame(
                 .world
                 .get_resource::<NodeComponentRegistry>()
                 .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
-            world_node::canonicalize_file(node_file, registry, false, project_root)?
+            world_node::canonicalize_file(
+                node_file,
+                registry,
+                field_map.as_ref(),
+                false,
+                project_root,
+            )?
         };
         load_node_file_into_world(&mut app.world, &canonical)
             .map_err(|err| PlayError::backend(format!("world load failed: {err}")))?;

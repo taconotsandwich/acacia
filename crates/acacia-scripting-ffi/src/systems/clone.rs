@@ -101,7 +101,7 @@ fn reshell_cloned_scripts(world: &mut World, _source: Entity, cloned: Entity) {
         if enabled {
             // Stage the clone's already-deep-copied field values as pending
             // fields. Raw blob bytes are consumed verbatim by
-            // `resolve_pending_blob` (their length matches `field_blob_size`), so
+            // pending-field resolution (their length matches `field_blob_size`), so
             // fixed-field values round-trip losslessly with no field-map
             // dependency, and the deep-copied `DynamicScriptFields` component is
             // left in place and preserved (hydrate is a no-op on non-TOML bytes).

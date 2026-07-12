@@ -16003,7 +16003,7 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Load and cache `field_map.bin` metadata for script field blobs.</summary>
+    /// <summary>Load and validate paired `field_map.bin` and `behavior_manifest.json` metadata for script field blobs.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_field_map_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_field_map_load_native(IntPtr path_ptr, int path_len);

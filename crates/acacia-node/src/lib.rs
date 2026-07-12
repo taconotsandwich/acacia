@@ -27,6 +27,11 @@ pub use load::{
 };
 pub use merge::{three_way_merge, MergeResult};
 pub use node_instance::expand_project_node_instances;
+#[cfg(feature = "scripting")]
+pub use node_instance::{
+    canonicalize_node_data_script_aliases, canonicalize_node_file_script_aliases,
+    expand_all_instances_with_field_map, expand_project_node_instances_with_field_map,
+};
 pub use node_instance::{
     expand_all_instances, expand_instance, remap_descendant_id, ExpandedNodeMeta, ExpandedSubtree,
     InstanceRootMeta, NodeInstanceResolver, OverrideDelta,

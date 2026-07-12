@@ -85,7 +85,7 @@ fn run_field_scanner(
     )))
 }
 
-/// Generate `field_map.bin` for a NativeAOT build.
+/// Generate the paired script metadata for a NativeAOT build.
 ///
 /// The NativeAOT publish only emits the native shared library into
 /// `output_dir`; the IL assembly that `Acacia.FieldScanner` reflects over lives
@@ -95,8 +95,8 @@ fn run_field_scanner(
 /// of the same csproj into a temp directory -- exactly what
 /// `build_coreclr_project` does for the dev profile -- which produces an IL
 /// `GameAssembly.dll` next to `Acacia.Engine.dll`, then point the scanner at it
-/// with `--bin-output` set to `output_dir` so `field_map.bin` lands where
-/// `step_link` stages it.
+/// with `--bin-output` set to `output_dir` so `field_map.bin` and
+/// `behavior_manifest.json` land where `step_link` stages them.
 pub(super) fn generate_field_map_for_nativeaot(
     csproj: &Path,
     output_dir: &Path,
@@ -159,14 +159,27 @@ pub(super) fn generate_field_map_from_debug_il(
     }
 
     run_field_scanner(csproj, il_build_dir, field_scan_output_dir, true)?;
-    let generated = il_build_dir.join("field_map.bin");
-    if !generated.exists() {
-        return Err(CliError::Other(format!(
-            "Acacia.FieldScanner did not produce {}",
-            generated.display()
-        )));
+    copy_generated_script_metadata(il_build_dir, output_dir)
+}
+
+pub(super) fn copy_generated_script_metadata(
+    generated_dir: &Path,
+    output_dir: &Path,
+) -> Result<(), CliError> {
+    const ARTIFACTS: [&str; 2] = ["field_map.bin", "behavior_manifest.json"];
+    for artifact in ARTIFACTS {
+        let generated = generated_dir.join(artifact);
+        if !generated.exists() {
+            return Err(CliError::Other(format!(
+                "Acacia.FieldScanner did not produce {}",
+                generated.display()
+            )));
+        }
     }
-    std::fs::copy(&generated, output_dir.join("field_map.bin"))?;
+    for artifact in ARTIFACTS {
+        let generated = generated_dir.join(artifact);
+        std::fs::copy(&generated, output_dir.join(artifact))?;
+    }
     Ok(())
 }
 

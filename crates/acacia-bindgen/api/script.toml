@@ -112,4 +112,4 @@ params = [
     { name = "path_ptr", type = "*const u8" },
     { name = "path_len", type = "i32" },
 ]
-doc = "Load and cache `field_map.bin` metadata for script field blobs."
+doc = "Load and validate paired `field_map.bin` and `behavior_manifest.json` metadata for script field blobs."

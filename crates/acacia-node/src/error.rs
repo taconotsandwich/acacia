@@ -17,6 +17,12 @@ pub enum NodeError {
     #[error("component deserialization error: {component}: {message}")]
     ComponentDeserialize { component: String, message: String },
 
+    #[error("script field alias normalization error for {script}: {message}")]
+    ScriptFieldAlias { script: String, message: String },
+
+    #[error("scripted node-instance expansion requires a loaded field map")]
+    ScriptFieldMapRequired,
+
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
 

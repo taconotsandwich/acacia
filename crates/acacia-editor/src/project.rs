@@ -152,8 +152,8 @@ pub use scripts::create_project_script_asset;
 #[cfg(test)]
 use scripts::project_script_namespace;
 use scripts::{
-    descriptor_status_console, load_script_behavior_manifest, report_descriptor_manifest_status,
-    script_manifest_console_level, EDITOR_SCRIPT_OUTPUT_DIR,
+    canonicalize_node_file_script_fields, descriptor_status_console, load_script_behavior_manifest,
+    report_descriptor_manifest_status, script_manifest_console_level, EDITOR_SCRIPT_OUTPUT_DIR,
 };
 #[cfg(test)]
 use scripts::{

@@ -46,6 +46,37 @@ fn two_root_world() -> NodeFile {
     .expect("world should serialize")
 }
 
+fn authored_script_world() -> NodeFile {
+    use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, Transform3DData};
+
+    let mut scripts = toml::Table::new();
+    scripts.insert(
+        "SomeScript".to_string(),
+        toml::Value::Table(toml::Table::new()),
+    );
+    NodeFile {
+        header: NodeHeader {
+            id: Uuid::new_v4(),
+            name: "ScriptedWorld".to_string(),
+            format_version: 1,
+            settings: NodeSettings::default(),
+        },
+        nodes: vec![NodeData {
+            id: Uuid::new_v4(),
+            name: "Scripted".to_string(),
+            order: 0,
+            parent: None,
+            dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
+            transform_3d: Some(Transform3DData::default()),
+            transform_2d: None,
+            components: toml::Table::new(),
+            scripts,
+            instance: None,
+            overrides: None,
+        }],
+    }
+}
+
 fn ui_canvas_world(document: AssetId) -> NodeFile {
     let mut app = RuntimePlayBackend::build_app();
     let entity = create_node(&mut app.world, acacia_node::NodeDimension::General);
@@ -816,34 +847,7 @@ fn authoring_world_drops_unknown_components_with_warnings() {
 
 #[test]
 fn authored_scripts_require_compiled_script_output() {
-    use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, Transform3DData};
-
-    let mut scripts = toml::Table::new();
-    scripts.insert(
-        "SomeScript".to_string(),
-        toml::Value::Table(toml::Table::new()),
-    );
-    let world = NodeFile {
-        header: NodeHeader {
-            id: Uuid::new_v4(),
-            name: "ScriptedWorld".to_string(),
-            format_version: 1,
-            settings: NodeSettings::default(),
-        },
-        nodes: vec![NodeData {
-            id: Uuid::new_v4(),
-            name: "Scripted".to_string(),
-            order: 0,
-            parent: None,
-            dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
-            transform_3d: Some(Transform3DData::default()),
-            transform_2d: None,
-            components: toml::Table::new(),
-            scripts,
-            instance: None,
-            overrides: None,
-        }],
-    };
+    let world = authored_script_world();
 
     let mut backend = RuntimePlayBackend::new();
     let err = backend
@@ -854,6 +858,86 @@ fn authored_scripts_require_compiled_script_output() {
         err.to_string()
             .contains("compiled scripts are not available"),
         "unexpected error: {err}"
+    );
+    assert!(!backend.is_active());
+}
+
+#[test]
+fn authored_scripts_reject_incomplete_compiled_metadata() {
+    let project = tempfile::tempdir().unwrap();
+    let scripts_dir = project.path().join(SCRIPTS_DIR);
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    std::fs::write(scripts_dir.join("Game.runtimeconfig.json"), "{}").unwrap();
+
+    let mut backend = RuntimePlayBackend::new();
+    let error = backend
+        .enter(&authored_script_world(), project.path())
+        .expect_err("play must reject a managed payload without strict field metadata");
+    assert!(
+        error.to_string().contains("compiled script metadata")
+            && error.to_string().contains("missing script field map"),
+        "unexpected error: {error}"
+    );
+    assert!(!backend.is_active());
+}
+
+#[test]
+fn scripts_in_nested_node_assets_require_compiled_output() {
+    let project = tempfile::tempdir().unwrap();
+    let asset_dir = project.path().join("assets/node-assets");
+    std::fs::create_dir_all(&asset_dir).unwrap();
+    std::fs::write(
+        asset_dir.join("scripted.acacia"),
+        r#"[node_file]
+id = "10000000-0000-0000-0000-000000000001"
+name = "ScriptedAsset"
+format_version = 1
+
+[[node]]
+id = "20000000-0000-0000-0000-000000000001"
+name = "ScriptedChild"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.scripts."Game.NestedScript"]
+"#,
+    )
+    .unwrap();
+    let world: NodeFile = toml::from_str(
+        r#"[node_file]
+id = "30000000-0000-0000-0000-000000000001"
+name = "InstanceWorld"
+format_version = 1
+
+[[node]]
+id = "40000000-0000-0000-0000-000000000001"
+name = "Instance"
+order = 0
+dimension = "3d"
+instance = "assets/node-assets/scripted.acacia"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#,
+    )
+    .unwrap();
+
+    let mut backend = RuntimePlayBackend::new();
+    let error = backend
+        .enter(&world, project.path())
+        .expect_err("nested authored scripts must not be dropped into physics-only play");
+    assert!(
+        error
+            .to_string()
+            .contains("compiled scripts are not available"),
+        "unexpected error: {error}"
     );
     assert!(!backend.is_active());
 }

@@ -50,6 +50,106 @@ fn setup_registry() -> NodeComponentRegistry {
     registry
 }
 
+#[cfg(feature = "scripting")]
+fn renamed_script_field_map() -> acacia_scripting_core::field_map::FieldMapResource {
+    use acacia_scripting_core::field_map::{FieldBlobEntry, FieldMapResource};
+
+    const CURRENT_NAME: &str = "Game.Current";
+    const LEGACY_NAME: &str = "Game.Legacy";
+    let current_id = xxhash_rust::xxh64::xxh64(CURRENT_NAME.as_bytes(), 0);
+    let legacy_id = xxhash_rust::xxh64::xxh64(LEGACY_NAME.as_bytes(), 0);
+    let mut field_map = FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: current_id,
+        type_aliases: vec![legacy_id],
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: vec![],
+        dynamic_fields: vec![],
+        default_blob: vec![],
+        dynamic_defaults: vec![],
+    }]);
+    field_map.register_name(CURRENT_NAME.to_owned(), current_id);
+    field_map
+}
+
+#[cfg(feature = "scripting")]
+#[test]
+fn load_canonicalizes_historical_script_type_name_before_staging_pending_fields() {
+    const CURRENT_NAME: &str = "Game.Current";
+    const LEGACY_NAME: &str = "Game.Legacy";
+    let mut world = setup_world();
+    world.insert_resource(renamed_script_field_map());
+
+    let result = load_node(
+        &mut world,
+        &setup_registry(),
+        r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Renamed Script"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Root"
+order = 0
+dimension = "general"
+
+[node.scripts."Game.Legacy"]
+Value = 7
+"#,
+    )
+    .unwrap();
+
+    let pending = world
+        .get_component::<acacia_scripting_core::PendingScriptFields>(result.all_entities[0])
+        .expect("renamed script must be staged");
+    assert!(pending.scripts.contains_key(CURRENT_NAME));
+    assert!(!pending.scripts.contains_key(LEGACY_NAME));
+    assert_eq!(
+        std::str::from_utf8(&pending.scripts[CURRENT_NAME]).unwrap(),
+        "Value = 7\n"
+    );
+}
+
+#[cfg(feature = "scripting")]
+#[test]
+fn load_rejects_canonical_and_historical_names_for_the_same_script() {
+    let mut world = setup_world();
+    world.insert_resource(renamed_script_field_map());
+
+    let error = load_node(
+        &mut world,
+        &setup_registry(),
+        r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Renamed Script Collision"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Root"
+order = 0
+dimension = "general"
+
+[node.scripts."Game.Current"]
+Value = 1
+
+[node.scripts."Game.Legacy"]
+Value = 2
+"#,
+    )
+    .unwrap_err();
+
+    assert!(matches!(error, NodeError::ScriptFieldAlias { .. }));
+    assert!(error.to_string().contains("canonical and historical names"));
+    assert!(
+        world.lookup_by_id(Uuid::from_u128(0x10)).is_none(),
+        "name collision must fail before spawning the authored node"
+    );
+}
+
 struct StaticResolver(NodeFile);
 impl crate::node_instance::NodeInstanceResolver for StaticResolver {
     fn resolve(&mut self, _source_path: &str) -> Result<NodeFile, NodeError> {
@@ -146,6 +246,73 @@ max_hp = 50
     // Placement transform comes from the instance node, not the node_asset.
     let local = world.get_component::<LocalTransform3D>(entity).unwrap();
     assert_eq!(local.position, Vec3::new(10.0, 0.0, -5.0));
+}
+
+#[cfg(feature = "scripting")]
+#[test]
+fn load_node_with_resolver_rejects_scripted_instances_without_field_map() {
+    let mut world = setup_world();
+    let registry = setup_registry();
+    let mut source_scripts = toml::Table::new();
+    source_scripts.insert(
+        "Game.Script".into(),
+        toml::Value::Table(toml::Table::from_iter([(
+            "OldValue".into(),
+            toml::Value::Integer(1),
+        )])),
+    );
+    let source = NodeFile {
+        header: crate::file::NodeHeader {
+            id: Uuid::from_u128(0x700),
+            name: "scripted".into(),
+            format_version: 1,
+            settings: Default::default(),
+        },
+        nodes: vec![NodeData {
+            id: Uuid::from_u128(0x701),
+            name: "Scripted".into(),
+            order: 0,
+            parent: None,
+            dimension: Some("3d".into()),
+            transform_3d: Some(Transform3DData::default()),
+            transform_2d: None,
+            components: toml::Table::new(),
+            scripts: source_scripts,
+            instance: None,
+            overrides: None,
+        }],
+    };
+    let world_toml = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000702"
+name = "world"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000703"
+name = "Instance"
+dimension = "3d"
+instance = "node_asset://scripted"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+
+[node.overrides.scripts."Game.Script"]
+NewValue = 2
+"#;
+
+    let error = load_node_with_resolver(
+        &mut world,
+        &registry,
+        world_toml,
+        &mut StaticResolver(source),
+    )
+    .expect_err("scripted instance expansion without alias metadata must fail");
+    assert!(matches!(error, NodeError::ScriptFieldMapRequired));
+    assert!(
+        world.lookup_by_id(Uuid::from_u128(0x703)).is_none(),
+        "failure must be atomic"
+    );
 }
 
 #[test]
@@ -1070,12 +1237,14 @@ fn instantiate_remaps_node_ref_to_freshly_spawned_sibling() {
     // occupying a 16-byte UUID slot (tag 18), mirroring the C# generator.
     let entry = FieldBlobEntry {
         type_id: 0xF00D_0001_u64, // arbitrary; only the name mapping is exercised here
+        type_aliases: vec![],
         blob_size: 16,
         blob_alignment: 1,
         fields: vec![FieldEntry {
             type_tag: FIELD_TAG_NODE_REF,
             ecs_offset: 0,
             name: "TargetNode".to_owned(),
+            aliases: vec![],
         }],
         dynamic_fields: Vec::new(),
         default_blob: vec![0; 16],
@@ -1168,12 +1337,14 @@ fn instantiate_leaves_external_node_ref_untouched() {
 
     let entry = FieldBlobEntry {
         type_id: 0xF00D_0002_u64,
+        type_aliases: vec![],
         blob_size: 16,
         blob_alignment: 1,
         fields: vec![FieldEntry {
             type_tag: FIELD_TAG_NODE_REF,
             ecs_offset: 0,
             name: "TargetNode".to_owned(),
+            aliases: vec![],
         }],
         dynamic_fields: Vec::new(),
         default_blob: vec![0; 16],
@@ -1246,6 +1417,7 @@ fn instantiate_remaps_node_ref_collection_elements() {
     // C# generator's classification of `List<Node>`.
     let entry = FieldBlobEntry {
         type_id: 0xF00D_0003_u64,
+        type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
@@ -1255,6 +1427,7 @@ fn instantiate_remaps_node_ref_collection_elements() {
             key_tag: 0,
             value_tag: 0,
             name: "Targets".to_owned(),
+            aliases: vec![],
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -1378,18 +1551,21 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
         key_tag,
         value_tag,
         name: name.to_owned(),
+        aliases: vec![],
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
     };
     let entry = FieldBlobEntry {
         type_id: 0xF00D_0004,
+        type_aliases: vec![],
         blob_size: 16,
         blob_alignment: 1,
         fields: vec![FieldEntry {
             type_tag: FIELD_TAG_NODE_REF,
             ecs_offset: 0,
             name: "Nested.Target".to_owned(),
+            aliases: vec![],
         }],
         dynamic_fields: vec![
             dynamic("NodeSet", DynamicFieldKind::Set, FIELD_TAG_NODE_REF, 0, 0),
@@ -1421,14 +1597,17 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
                 key_tag: 0,
                 value_tag: 0,
                 name: "AggregateArray".to_owned(),
+                aliases: vec![],
                 element_layout: vec![
                     AggregateLeaf {
                         path: "Target".to_owned(),
                         tag: FIELD_TAG_NODE_REF,
+                        aliases: vec![],
                     },
                     AggregateLeaf {
                         path: "Weight".to_owned(),
                         tag: DYNAMIC_TAG_F32,
+                        aliases: vec![],
                     },
                 ],
                 key_layout: Vec::new(),
@@ -1440,9 +1619,11 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
                 key_tag: 0,
                 value_tag: 0,
                 name: "AggregateSet".to_owned(),
+                aliases: vec![],
                 element_layout: vec![AggregateLeaf {
                     path: "Nested.Target".to_owned(),
                     tag: FIELD_TAG_NODE_REF,
+                    aliases: vec![],
                 }],
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -1453,14 +1634,17 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
                 key_tag: DYNAMIC_TAG_AGGREGATE,
                 value_tag: DYNAMIC_TAG_AGGREGATE,
                 name: "AggregateMap".to_owned(),
+                aliases: vec![],
                 element_layout: Vec::new(),
                 key_layout: vec![AggregateLeaf {
                     path: "Target".to_owned(),
                     tag: FIELD_TAG_NODE_REF,
+                    aliases: vec![],
                 }],
                 value_layout: vec![AggregateLeaf {
                     path: "Nested.Target".to_owned(),
                     tag: FIELD_TAG_NODE_REF,
+                    aliases: vec![],
                 }],
             },
         ],

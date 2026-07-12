@@ -6,9 +6,10 @@ use acacia_project::{manifest::ProjectManifest, scaffold};
 use crate::state::{AssetLifecycleState, ConsoleLevel, EditorState, Node};
 
 use super::{
-    existing_project_relative_file, load_asset_registry, load_script_behavior_manifest,
-    refresh_data_asset_type_names, report_descriptor_manifest_status, resolve_engine_paths,
-    script_manifest_console_level, writable_project_relative_file, EditorProjectError,
+    canonicalize_node_file_script_fields, existing_project_relative_file, load_asset_registry,
+    load_script_behavior_manifest, refresh_data_asset_type_names,
+    report_descriptor_manifest_status, resolve_engine_paths, script_manifest_console_level,
+    writable_project_relative_file, EditorProjectError,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -92,7 +93,8 @@ pub fn save_project_world_from_state(state: &EditorState) -> Result<(), EditorPr
 
     let (_, world_file) =
         writable_project_relative_file(Path::new(state.project_path()), world_path)?;
-    let node_file = state.to_node_file()?;
+    let mut node_file = state.to_node_file()?;
+    canonicalize_node_file_script_fields(Path::new(state.project_path()), &mut node_file)?;
     write_node_file(&world_file, &node_file)?;
     Ok(())
 }
@@ -169,7 +171,8 @@ fn load_startup_world(
 
     let (world_path, world_file) = existing_project_relative_file(project_dir, world_path)?;
     let content = read_node_file(&world_file)?;
-    let node_file: NodeFile = toml::from_str(&content).map_err(acacia_node::NodeError::from)?;
+    let mut node_file: NodeFile = toml::from_str(&content).map_err(acacia_node::NodeError::from)?;
+    canonicalize_node_file_script_fields(project_dir, &mut node_file)?;
     Ok(Some(LoadedWorld {
         relative_path: world_path,
         node_file,
@@ -184,7 +187,8 @@ pub fn load_project_world_file(
 ) -> Result<(String, NodeFile), EditorProjectError> {
     let (world_path, world_file) = existing_project_relative_file(project_dir, relative_path)?;
     let content = read_node_file(&world_file)?;
-    let node_file: NodeFile = toml::from_str(&content).map_err(acacia_node::NodeError::from)?;
+    let mut node_file: NodeFile = toml::from_str(&content).map_err(acacia_node::NodeError::from)?;
+    canonicalize_node_file_script_fields(project_dir, &mut node_file)?;
     Ok((world_path, node_file))
 }
 

@@ -8,9 +8,9 @@ use super::paths::{
     write_project_file_atomically,
 };
 use super::{
-    asset_entries_from_registry, import_project_file, normalize_asset_stem, read_asset_registry,
-    write_asset_registry, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
-    EditorProjectError, ProjectImportOptions,
+    asset_entries_from_registry, canonicalize_node_file_script_fields, import_project_file,
+    normalize_asset_stem, read_asset_registry, write_asset_registry, AssetFileRewrite,
+    AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
 };
 
 /// Edit one authoring field on a local node inside a Node asset source file.
@@ -43,6 +43,7 @@ pub fn edit_node_asset_node_field_journaled(
     let content = String::from_utf8(before_bytes.clone())
         .map_err(|_| EditorProjectError::NotEditableNodeAsset(asset_id.to_string()))?;
     let mut node_file: NodeFile = toml::from_str(&content).map_err(acacia_node::NodeError::from)?;
+    canonicalize_node_file_script_fields(&project_dir, &mut node_file)?;
     let format_version = node_file.header.format_version;
     let Some(index) = node_file
         .nodes
@@ -156,7 +157,9 @@ pub fn write_node_asset(
     if let Some(parent) = node_asset_path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    write_node_file(&node_asset_path, node_asset)?;
+    let mut node_asset = node_asset.clone();
+    canonicalize_node_file_script_fields(&project_dir, &mut node_asset)?;
+    write_node_file(&node_asset_path, &node_asset)?;
     let registry_path = project_dir.join("assets.registry");
     let mut registry = read_asset_registry(&registry_path)?;
     registry.register_with_type(&relative_path, "Node");
@@ -182,7 +185,9 @@ pub fn write_existing_node_asset(
         .unwrap_or(relative_path)
         .trim_start_matches('/');
     let (normalized, node_asset_path) = writable_project_relative_file(&project_dir, stripped)?;
-    write_node_file(&node_asset_path, node_asset)?;
+    let mut node_asset = node_asset.clone();
+    canonicalize_node_file_script_fields(&project_dir, &mut node_asset)?;
+    write_node_file(&node_asset_path, &node_asset)?;
     let registry_path = project_dir.join("assets.registry");
     let mut registry = read_asset_registry(&registry_path)?;
     registry.register_with_type(&normalized, "Node");

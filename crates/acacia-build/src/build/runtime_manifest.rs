@@ -44,7 +44,7 @@ pub(super) struct RuntimeManifest {
 }
 
 pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 8/14: writing runtime metadata...");
+    eprintln!("step 10/14: writing runtime metadata...");
 
     let data_dir = ctx.build_dir.join("data");
     std::fs::create_dir_all(&data_dir)?;
@@ -150,7 +150,7 @@ fn collect_project_settings_manifest_paths(ctx: &BuildContext) -> Result<Vec<Str
 /// `.acaciadata` files are copied; other ProjectSettings artifacts (e.g.
 /// `audio_mixer.toml`) are consumed by their own build steps.
 pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 9/14: staging project settings...");
+    eprintln!("step 11/14: staging project settings...");
 
     let src_dir = ctx.project_dir.join("ProjectSettings");
     if !src_dir.is_dir() {

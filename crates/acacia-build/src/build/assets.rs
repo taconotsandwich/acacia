@@ -2,6 +2,8 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use acacia_import::ImporterRegistry;
+use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
+use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
 
 use super::runtime_manifest::validated_startup_world_path;
 use super::{fs::walk_files, BuildContext, CliError};
@@ -18,11 +20,11 @@ pub(super) fn reset_build_data_dir(ctx: &BuildContext) -> Result<(), CliError> {
 pub(super) fn step_generate_project_audio_buses(ctx: &BuildContext) -> Result<(), CliError> {
     let config_path = ctx.project_dir.join("ProjectSettings/audio_mixer.toml");
     if !config_path.exists() {
-        eprintln!("step 10/14: generating project audio buses... no audio_mixer.toml, skipping");
+        eprintln!("step 4/14: generating project audio buses... no audio_mixer.toml, skipping");
         return Ok(());
     }
 
-    eprintln!("step 10/14: generating project audio buses...");
+    eprintln!("step 4/14: generating project audio buses...");
     let namespace = csharp_namespace_from_project_name(&ctx.manifest.project.name);
     let output_path =
         acacia_project::scaffold::generate_project_audio_buses(&ctx.project_dir, &namespace)
@@ -165,8 +167,9 @@ pub(super) fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliErr
 }
 
 pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
-    eprintln!("step 4/14: packing nodes...");
+    eprintln!("step 6/14: packing nodes...");
 
+    let field_map = load_build_field_map(ctx)?;
     let mut packed_outputs: HashSet<PathBuf> = HashSet::new();
     let mut count = 0;
 
@@ -174,7 +177,7 @@ pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
     if trees_dir.exists() {
         for entry in walk_files(&trees_dir)? {
             if entry.extension().and_then(|e| e.to_str()) == Some("acacia") {
-                let out_path = pack_node_file(ctx, &entry)?;
+                let out_path = pack_node_file(ctx, &entry, field_map.as_ref())?;
                 if packed_outputs.insert(out_path) {
                     count += 1;
                 }
@@ -186,7 +189,7 @@ pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
 
     if let Some(startup_world) = ctx.manifest.build.startup_world.as_deref() {
         let startup_path = startup_world_source_path(ctx, startup_world)?;
-        let out_path = pack_node_file(ctx, &startup_path)?;
+        let out_path = pack_node_file(ctx, &startup_path, field_map.as_ref())?;
         if packed_outputs.insert(out_path) {
             count += 1;
         }
@@ -196,12 +199,29 @@ pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
     Ok(())
 }
 
-fn pack_node_file(ctx: &BuildContext, source_path: &Path) -> Result<PathBuf, CliError> {
+fn pack_node_file(
+    ctx: &BuildContext,
+    source_path: &Path,
+    field_map: Option<&FieldMapResource>,
+) -> Result<PathBuf, CliError> {
     let content = std::fs::read_to_string(source_path)?;
     let tree_file = acacia_node::parse_node_file(&content)
         .map_err(|e| CliError::Other(format!("failed to parse {}: {e}", source_path.display())))?;
-    let (tree_file, _) = acacia_node::expand_project_node_instances(tree_file, &ctx.project_dir)
-        .map_err(|e| CliError::Other(format!("failed to expand {}: {e}", source_path.display())))?;
+    let (tree_file, _) = match field_map {
+        Some(field_map) => acacia_node::expand_project_node_instances_with_field_map(
+            tree_file,
+            &ctx.project_dir,
+            field_map,
+        ),
+        None => acacia_node::expand_project_node_instances(tree_file, &ctx.project_dir),
+    }
+    .map_err(|e| CliError::Other(format!("failed to expand {}: {e}", source_path.display())))?;
+    if field_map.is_none() && tree_file.nodes.iter().any(|node| !node.scripts.is_empty()) {
+        return Err(CliError::Other(format!(
+            "cannot pack scripted node file {} without compiled field_map.bin; compile the project scripts first",
+            source_path.display()
+        )));
+    }
     let mut out_path = ctx
         .build_dir
         .join("data")
@@ -214,6 +234,37 @@ fn pack_node_file(ctx: &BuildContext, source_path: &Path) -> Result<PathBuf, Cli
         .map_err(|e| CliError::Other(format!("failed to pack {}: {e}", source_path.display())))?;
     std::fs::write(&out_path, &bin)?;
     Ok(out_path)
+}
+
+fn load_build_field_map(ctx: &BuildContext) -> Result<Option<FieldMapResource>, CliError> {
+    let output_dir = if ctx.target == crate::platform::TargetPlatform::Web {
+        ctx.build_dir.join("scripts-web")
+    } else {
+        ctx.build_dir.join("scripts-native")
+    };
+    let field_map_path = output_dir.join("field_map.bin");
+    let behavior_path = output_dir.join("behavior_manifest.json");
+    let has_entry_project = match resolve_entry_csproj(
+        &ctx.asset_dir.join("scripts"),
+        ctx.manifest.scripting.entry_assembly.as_deref(),
+    ) {
+        Ok(_) => true,
+        Err(EntryProjectError::NoCsproj(_)) => false,
+        Err(err) => return Err(CliError::Other(err.to_string())),
+    };
+
+    if !has_entry_project {
+        if field_map_path.exists() || behavior_path.exists() {
+            return Err(CliError::Other(format!(
+                "stale compiled script metadata exists in {} but the project has no C# entry assembly",
+                output_dir.display()
+            )));
+        }
+        return Ok(None);
+    }
+    load_named_field_map(&output_dir)
+        .map(Some)
+        .map_err(|err| CliError::Other(format!("invalid compiled script metadata: {err}")))
 }
 
 fn startup_world_source_path(ctx: &BuildContext, path: &str) -> Result<PathBuf, CliError> {

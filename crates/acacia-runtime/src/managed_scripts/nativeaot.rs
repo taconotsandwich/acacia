@@ -102,15 +102,14 @@ fn first_native_script_library(scripts_dir: &std::path::Path) -> Option<std::pat
     // (staged into the APK's `jniLibs/`), not the extracted, writable scripts
     // dir, because API 29+ refuses to `dlopen` executable code from app
     // storage. Load it by the fixed soname the bundler uses and let the dynamic
-    // linker resolve it from `nativeLibraryDir`. `field_map.bin`, co-located in
-    // the extracted scripts dir, marks a managed payload: it is only produced
-    // when the project actually has scripts.
+    // linker resolve it from `nativeLibraryDir`. The paired `field_map.bin` and
+    // `behavior_manifest.json` in the extracted scripts dir mark a managed
+    // payload: they are only produced when the project actually has scripts.
     #[cfg(target_os = "android")]
     {
-        scripts_dir
-            .join("field_map.bin")
-            .exists()
-            .then(|| std::path::PathBuf::from(ANDROID_MANAGED_SONAME))
+        (scripts_dir.join("field_map.bin").exists()
+            || scripts_dir.join("behavior_manifest.json").exists())
+        .then(|| std::path::PathBuf::from(ANDROID_MANAGED_SONAME))
     }
 
     #[cfg(not(target_os = "android"))]

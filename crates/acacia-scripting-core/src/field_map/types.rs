@@ -15,6 +15,8 @@ pub struct FieldEntry {
     pub ecs_offset: u16,
     /// Original C# field name.
     pub name: String,
+    /// Historical authored paths accepted when loading older data.
+    pub aliases: Vec<String>,
 }
 
 /// Variable-size serialized field kind.
@@ -83,6 +85,8 @@ pub const FIELD_TAG_NODE_REF: u8 = 18;
 pub struct AggregateLeaf {
     pub path: String,
     pub tag: u8,
+    /// Historical relative paths accepted for this aggregate leaf.
+    pub aliases: Vec<String>,
 }
 
 /// Variable-width serializable aggregate. Its standalone wire is an `i32`
@@ -102,6 +106,8 @@ pub struct DynamicFieldEntry {
     pub value_tag: u8,
     /// Original C# field name.
     pub name: String,
+    /// Historical authored paths accepted when loading older data.
+    pub aliases: Vec<String>,
     /// Flattened aggregate layout when `element_tag == DYNAMIC_TAG_AGGREGATE`.
     pub element_layout: Vec<AggregateLeaf>,
     /// Flattened aggregate layout when `key_tag == DYNAMIC_TAG_AGGREGATE`.
@@ -122,6 +128,8 @@ pub struct DynamicFieldDefault {
 pub struct FieldBlobEntry {
     /// xxHash64 of the fully-qualified type name.
     pub type_id: u64,
+    /// xxHash64 IDs of historical fully-qualified type names.
+    pub type_aliases: Vec<u64>,
     /// Total blob size in bytes (including padding).
     pub blob_size: u32,
     /// Blob alignment in bytes.
@@ -136,8 +144,8 @@ pub struct FieldBlobEntry {
     pub dynamic_defaults: Vec<DynamicFieldDefault>,
 }
 
-/// Version 4 appends aggregate role layouts to each dynamic-field record.
-pub const VERSION: u16 = 4;
+/// Version 5 adds type, field, and aggregate-leaf rename aliases.
+pub const VERSION: u16 = 5;
 
 pub(crate) fn u64_to_toml(value: u64) -> toml::Value {
     match i64::try_from(value) {

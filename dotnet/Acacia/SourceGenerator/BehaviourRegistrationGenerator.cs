@@ -123,6 +123,17 @@ namespace Acacia.SourceGenerator
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
+        private static readonly DiagnosticDescriptor InvalidRenamedFromAliasRule = new DiagnosticDescriptor(
+            id: "ACACIA011",
+            title: "Invalid RenamedFrom alias",
+            messageFormat: "RenamedFrom alias on '{0}' is invalid: {1}",
+            category: "Acacia.Usage",
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
+        private const int MaxExpandedAliasPaths = 4096;
+        private const string ReservedScriptMetadataPath = "__acacia";
+
         // FullyQualifiedFormat includes UseSpecialTypes, which returns "float"
         // instead of "global::System.Single". We need the CLR name for lookup.
         private static readonly SymbolDisplayFormat ClrTypeFormat = new SymbolDisplayFormat(
@@ -220,6 +231,19 @@ namespace Acacia.SourceGenerator
             context.RegisterSourceOutput(collected, static (spc, behavioursArray) =>
             {
                 List<BehaviourInfo> behaviours = DedupBehaviours(behavioursArray);
+
+                foreach (BehaviourInfo behaviour in behaviours)
+                {
+                    foreach (RenamedFromViolation violation in behaviour.RenamedFromViolations)
+                    {
+                        spc.ReportDiagnostic(Diagnostic.Create(
+                            InvalidRenamedFromAliasRule,
+                            violation.Location,
+                            violation.Owner,
+                            violation.Message));
+                    }
+                }
+                ReportTypeAliasCollisions(spc, behaviours);
 
                 spc.AddSource("ScriptRegistration.g.cs", SourceText.From(BuildRegistration(behaviours), Encoding.UTF8));
                 spc.AddSource("ScriptFactory.g.cs", SourceText.From(BuildFactory(behaviours), Encoding.UTF8));
@@ -460,8 +484,12 @@ namespace Acacia.SourceGenerator
             List<SerializableFieldInfo> serializableFields = CollectSerializableFields(symbol, compilation);
             List<AggregateFieldInfo> aggregateFields = CollectAggregateFields(symbol);
 
+            var aliasAnalysis = new RenamedFromAnalysis(symbol, fullyQualifiedName);
+            IReadOnlyList<string> typeAliases = aliasAnalysis.ReadTypeAliases();
+            aliasAnalysis.ApplyFieldAliases(fixedNativeFields, dynamicFields, aggregateFields);
+
             bool isPartial = classDecl.Modifiers.Any(SyntaxKind.PartialKeyword);
-            return new BehaviourInfo(fullyQualifiedName, codeQualifiedName, AccessibilityKeyword(symbol.DeclaredAccessibility), typeId, callbackMask, executionOrder, dimension, fixedNativeFields, dynamicFields, serializableFields, aggregateFields, isPartial, classDecl.Identifier.GetLocation(), requiredComponentTypeIds, requiredComponentNames, disallowMultiple);
+            return new BehaviourInfo(fullyQualifiedName, codeQualifiedName, AccessibilityKeyword(symbol.DeclaredAccessibility), typeId, callbackMask, executionOrder, dimension, fixedNativeFields, dynamicFields, serializableFields, aggregateFields, isPartial, classDecl.Identifier.GetLocation(), requiredComponentTypeIds, requiredComponentNames, disallowMultiple, typeAliases, aliasAnalysis.Violations);
         }
 
         /// <summary>
@@ -1137,6 +1165,461 @@ namespace Acacia.SourceGenerator
                 memberPath.Add(field.Name);
                 AddAggregateFieldInfos(aggregateFields, seenPaths, nestedType, memberPath);
                 memberPath.RemoveAt(memberPath.Count - 1);
+            }
+        }
+
+        private static void ReportTypeAliasCollisions(
+            SourceProductionContext context,
+            IReadOnlyList<BehaviourInfo> behaviours)
+        {
+            var ownersById = new Dictionary<ulong, string>();
+            var reported = new HashSet<string>(StringComparer.Ordinal);
+            foreach (BehaviourInfo behaviour in behaviours.OrderBy(
+                behaviour => behaviour.FullyQualifiedName,
+                StringComparer.Ordinal))
+            {
+                Add(behaviour.TypeId, behaviour.FullyQualifiedName, behaviour);
+                foreach (string alias in behaviour.TypeAliases)
+                {
+                    Add(
+                        XxHash64.Hash(Encoding.UTF8.GetBytes(alias)),
+                        $"alias '{alias}' for {behaviour.FullyQualifiedName}",
+                        behaviour);
+                }
+            }
+
+            void Add(ulong typeId, string owner, BehaviourInfo behaviour)
+            {
+                if (!ownersById.TryGetValue(typeId, out string? previous))
+                {
+                    ownersById.Add(typeId, owner);
+                    return;
+                }
+                string message =
+                    $"type ID 0x{typeId:X16} is claimed by both {previous} and {owner}";
+                if (!reported.Add(message))
+                    return;
+                context.ReportDiagnostic(Diagnostic.Create(
+                    InvalidRenamedFromAliasRule,
+                    behaviour.Location ?? Location.None,
+                    behaviour.FullyQualifiedName,
+                    message));
+            }
+        }
+
+        private sealed class RenamedFromAnalysis
+        {
+            private const string AttributeFullName = "global::Acacia.Engine.RenamedFromAttribute";
+            private readonly INamedTypeSymbol _scriptType;
+            private readonly string _scriptName;
+            private readonly Dictionary<IFieldSymbol, IReadOnlyList<string>> _fieldAliases =
+                new Dictionary<IFieldSymbol, IReadOnlyList<string>>(SymbolEqualityComparer.Default);
+            private readonly HashSet<string> _reported = new HashSet<string>(StringComparer.Ordinal);
+
+            public List<RenamedFromViolation> Violations { get; } =
+                new List<RenamedFromViolation>();
+
+            public RenamedFromAnalysis(INamedTypeSymbol scriptType, string scriptName)
+            {
+                _scriptType = scriptType;
+                _scriptName = scriptName;
+            }
+
+            public IReadOnlyList<string> ReadTypeAliases()
+            {
+                var aliases = ReadAliases(_scriptType, _scriptName, typeAlias: true);
+                ulong canonicalId = XxHash64.Hash(Encoding.UTF8.GetBytes(_scriptName));
+                var ids = new Dictionary<ulong, string>();
+                foreach (string alias in aliases)
+                {
+                    ulong aliasId = XxHash64.Hash(Encoding.UTF8.GetBytes(alias));
+                    if (aliasId == canonicalId)
+                    {
+                        Report(
+                            _scriptName,
+                            $"type alias '{alias}' hashes to the current type ID 0x{canonicalId:X16}",
+                            SymbolLocation(_scriptType));
+                    }
+                    else if (ids.TryGetValue(aliasId, out string? previous))
+                    {
+                        Report(
+                            _scriptName,
+                            $"type aliases '{previous}' and '{alias}' hash to the same type ID 0x{aliasId:X16}",
+                            SymbolLocation(_scriptType));
+                    }
+                    else
+                    {
+                        ids.Add(aliasId, alias);
+                    }
+                }
+                return aliases;
+            }
+
+            public void ApplyFieldAliases(
+                IReadOnlyList<FixedNativeFieldInfo> fixedFields,
+                IReadOnlyList<SerializableFieldInfo> dynamicFields,
+                IReadOnlyList<AggregateFieldInfo> aggregateFields)
+            {
+                foreach (FixedNativeFieldInfo field in fixedFields)
+                    field.SetAliases(ExpandMemberPath(field.MemberPath, field.Name));
+
+                foreach (SerializableFieldInfo field in dynamicFields)
+                {
+                    field.SetAliases(ExpandMemberPath(field.MemberPath, field.Name));
+                    ApplyRoleAliases(field);
+                }
+
+                foreach (AggregateFieldInfo field in aggregateFields)
+                    field.SetAliases(ExpandMemberPath(field.MemberPath, field.Name));
+
+                ValidateStoredLeafPaths(fixedFields, dynamicFields);
+                ValidateAggregatePaths(aggregateFields);
+            }
+
+            private IReadOnlyList<string> ExpandMemberPath(
+                IReadOnlyList<string> memberPath,
+                string owner)
+            {
+                if (!TryResolveMemberPath(_scriptType, memberPath, scriptRoot: true, out List<IFieldSymbol> fields))
+                {
+                    Report(owner, "canonical memberPath does not resolve to compiled fields", SymbolLocation(_scriptType));
+                    return Array.Empty<string>();
+                }
+                return ExpandFieldPath(fields, owner);
+            }
+
+            private IReadOnlyList<string> ExpandFieldPath(
+                IReadOnlyList<IFieldSymbol> fields,
+                string owner)
+            {
+                long acceptedCount = 1;
+                var options = new List<IReadOnlyList<string>>(fields.Count);
+                foreach (IFieldSymbol field in fields)
+                {
+                    IReadOnlyList<string> aliases = FieldAliases(field);
+                    acceptedCount = checked(acceptedCount * (aliases.Count + 1L));
+                    if (acceptedCount > MaxExpandedAliasPaths)
+                    {
+                        Report(
+                            owner,
+                            $"Cartesian alias expansion has {acceptedCount} accepted paths; the maximum is {MaxExpandedAliasPaths}",
+                            SymbolLocation(field));
+                        return Array.Empty<string>();
+                    }
+                    var segmentOptions = new List<string>(aliases.Count + 1) { field.Name };
+                    segmentOptions.AddRange(aliases);
+                    options.Add(segmentOptions);
+                }
+
+                var paths = new List<string[]> { Array.Empty<string>() };
+                foreach (IReadOnlyList<string> segmentOptions in options)
+                {
+                    var next = new List<string[]>(paths.Count * segmentOptions.Count);
+                    foreach (string[] prefix in paths)
+                    {
+                        foreach (string segment in segmentOptions)
+                        {
+                            var path = new string[prefix.Length + 1];
+                            Array.Copy(prefix, path, prefix.Length);
+                            path[path.Length - 1] = segment;
+                            next.Add(path);
+                        }
+                    }
+                    paths = next;
+                }
+
+                string canonical = string.Join(".", fields.Select(field => field.Name));
+                return paths
+                    .Select(path => string.Join(".", path))
+                    .Where(path => !string.Equals(path, canonical, StringComparison.Ordinal))
+                    .Distinct(StringComparer.Ordinal)
+                    .OrderBy(path => path, StringComparer.Ordinal)
+                    .ToArray();
+            }
+
+            private IReadOnlyList<string> FieldAliases(IFieldSymbol field)
+            {
+                if (_fieldAliases.TryGetValue(field, out IReadOnlyList<string>? aliases))
+                    return aliases;
+                aliases = ReadAliases(field, field.Name, typeAlias: false);
+                _fieldAliases.Add(field, aliases);
+                return aliases;
+            }
+
+            private IReadOnlyList<string> ReadAliases(ISymbol symbol, string owner, bool typeAlias)
+            {
+                var aliases = new List<string>();
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                foreach (AttributeData attribute in symbol.GetAttributes())
+                {
+                    if (!string.Equals(
+                        attribute.AttributeClass?.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                        AttributeFullName,
+                        StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    Location location = AttributeLocation(attribute, symbol);
+                    if (attribute.ConstructorArguments.Length != 1 ||
+                        attribute.ConstructorArguments[0].Value is not string alias)
+                    {
+                        Report(owner, "the alias must be a non-null constant string", location);
+                        continue;
+                    }
+                    if (alias.Length == 0 || !string.Equals(alias, alias.Trim(), StringComparison.Ordinal))
+                    {
+                        Report(owner, "the alias must not be empty or surrounded by whitespace", location);
+                        continue;
+                    }
+                    if (typeAlias ? !IsValidTypeName(alias) : !IsValidIdentifierSegment(alias))
+                    {
+                        Report(
+                            owner,
+                            typeAlias
+                                ? $"'{alias}' is not a prior fully-qualified Acacia type name"
+                                : $"'{alias}' is not a single prior CLR field-name segment",
+                            location);
+                        continue;
+                    }
+                    string current = typeAlias ? _scriptName : symbol.Name;
+                    if (string.Equals(alias, current, StringComparison.Ordinal))
+                    {
+                        Report(owner, $"'{alias}' is already the current name", location);
+                        continue;
+                    }
+                    if (!seen.Add(alias))
+                    {
+                        Report(owner, $"'{alias}' is declared more than once", location);
+                        continue;
+                    }
+                    aliases.Add(alias);
+                }
+                aliases.Sort(StringComparer.Ordinal);
+                return aliases;
+            }
+
+            private void ApplyRoleAliases(SerializableFieldInfo field)
+            {
+                IFieldSymbol? storageField = ResolveMemberPathLeaf(field.MemberPath);
+                if (storageField == null)
+                    return;
+
+                ITypeSymbol? elementType = null;
+                ITypeSymbol? keyType = null;
+                ITypeSymbol? valueType = null;
+                if (storageField.Type is IArrayTypeSymbol array)
+                {
+                    elementType = array.ElementType;
+                }
+                else if (storageField.Type is INamedTypeSymbol named && named.IsGenericType)
+                {
+                    if (field.Category is "list" or "hashSet")
+                        elementType = named.TypeArguments[0];
+                    else if (field.Category == "dictionary")
+                    {
+                        keyType = named.TypeArguments[0];
+                        valueType = named.TypeArguments[1];
+                    }
+                }
+
+                field.SetLayoutAliases(
+                    BuildRoleAliasMap(elementType, field.ElementSubFields, field.Name, "element"),
+                    BuildRoleAliasMap(keyType, field.KeySubFields, field.Name, "key"),
+                    BuildRoleAliasMap(valueType, field.ValueSubFields, field.Name, "value"));
+            }
+
+            private IReadOnlyDictionary<string, IReadOnlyList<string>> BuildRoleAliasMap(
+                ITypeSymbol? roleType,
+                List<SerializableFieldInfo>? fields,
+                string owner,
+                string role)
+            {
+                var result = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+                if (roleType is not INamedTypeSymbol named || fields == null)
+                    return result;
+
+                foreach (string path in AggregateLayoutLeafPaths(fields, string.Empty))
+                {
+                    string[] segments = path.Split('.');
+                    if (!TryResolveMemberPath(named, segments, scriptRoot: false, out List<IFieldSymbol> resolved))
+                    {
+                        Report(owner, $"{role} layout path '{path}' does not resolve", SymbolLocation(named));
+                        continue;
+                    }
+                    result.Add(path, ExpandFieldPath(resolved, $"{owner}.{role}.{path}"));
+                }
+                ValidateAcceptedPaths(
+                    result.SelectMany(pair => new[] { pair.Key }.Concat(pair.Value)
+                        .Select(path => (Path: path, Owner: $"{owner}.{role}.{pair.Key}"))),
+                    rejectPrefixes: true);
+                return result;
+            }
+
+            private static IEnumerable<string> AggregateLayoutLeafPaths(
+                IReadOnlyList<SerializableFieldInfo> fields,
+                string prefix)
+            {
+                foreach (SerializableFieldInfo field in fields)
+                {
+                    string path = prefix.Length == 0 ? field.Name : prefix + "." + field.Name;
+                    if (field.Category == "serializable" && field.SubFields != null)
+                    {
+                        foreach (string nested in AggregateLayoutLeafPaths(field.SubFields, path))
+                            yield return nested;
+                    }
+                    else
+                    {
+                        yield return path;
+                    }
+                }
+            }
+
+            private void ValidateStoredLeafPaths(
+                IReadOnlyList<FixedNativeFieldInfo> fixedFields,
+                IReadOnlyList<SerializableFieldInfo> dynamicFields)
+            {
+                (string Path, string Owner)[] paths = fixedFields
+                    .SelectMany(field => new[] { field.Name }.Concat(field.Aliases)
+                        .Select(path => (path, field.Name)))
+                    .Concat(dynamicFields.SelectMany(field =>
+                        new[] { field.Name }.Concat(field.Aliases)
+                            .Select(path => (path, field.Name))))
+                    .ToArray();
+                foreach ((string path, string owner) in paths)
+                {
+                    if (!UsesReservedScriptMetadataPath(path))
+                        continue;
+                    Report(
+                        owner,
+                        $"accepted path '{path}' uses the reserved script metadata namespace " +
+                            $"'{ReservedScriptMetadataPath}'",
+                        SymbolLocation(_scriptType));
+                }
+                ValidateAcceptedPaths(paths, rejectPrefixes: true);
+            }
+
+            private static bool UsesReservedScriptMetadataPath(string path)
+                => string.Equals(path, ReservedScriptMetadataPath, StringComparison.Ordinal) ||
+                   path.StartsWith(ReservedScriptMetadataPath + ".", StringComparison.Ordinal);
+
+            private void ValidateAggregatePaths(IReadOnlyList<AggregateFieldInfo> aggregateFields)
+            {
+                IEnumerable<(string Path, string Owner)> paths = aggregateFields.SelectMany(field =>
+                    new[] { field.Name }.Concat(field.Aliases)
+                        .Select(path => (path, field.Name)));
+                ValidateAcceptedPaths(paths, rejectPrefixes: false);
+            }
+
+            private void ValidateAcceptedPaths(
+                IEnumerable<(string Path, string Owner)> paths,
+                bool rejectPrefixes)
+            {
+                var ordered = paths
+                    .OrderBy(item => item.Path, StringComparer.Ordinal)
+                    .ThenBy(item => item.Owner, StringComparer.Ordinal)
+                    .ToArray();
+                for (int i = 0; i < ordered.Length; i++)
+                {
+                    for (int j = i + 1; j < ordered.Length; j++)
+                    {
+                        bool equal = string.Equals(
+                            ordered[i].Path,
+                            ordered[j].Path,
+                            StringComparison.Ordinal);
+                        bool prefix = rejectPrefixes &&
+                            (ordered[j].Path.StartsWith(ordered[i].Path + ".", StringComparison.Ordinal) ||
+                             ordered[i].Path.StartsWith(ordered[j].Path + ".", StringComparison.Ordinal));
+                        if (!equal && !prefix)
+                            continue;
+                        if (string.Equals(ordered[i].Owner, ordered[j].Owner, StringComparison.Ordinal))
+                            continue;
+                        Report(
+                            ordered[j].Owner,
+                            $"accepted path '{ordered[j].Path}' conflicts with '{ordered[i].Path}' from '{ordered[i].Owner}'",
+                            SymbolLocation(_scriptType));
+                    }
+                }
+            }
+
+            private IFieldSymbol? ResolveMemberPathLeaf(IReadOnlyList<string> path)
+            {
+                return TryResolveMemberPath(_scriptType, path, scriptRoot: true, out List<IFieldSymbol> fields)
+                    ? fields[fields.Count - 1]
+                    : null;
+            }
+
+            private static bool TryResolveMemberPath(
+                INamedTypeSymbol root,
+                IReadOnlyList<string> path,
+                bool scriptRoot,
+                out List<IFieldSymbol> fields)
+            {
+                fields = new List<IFieldSymbol>(path.Count);
+                INamedTypeSymbol current = root;
+                for (int i = 0; i < path.Count; i++)
+                {
+                    IFieldSymbol? field = scriptRoot && i == 0
+                        ? FindScriptField(current, path[i])
+                        : GetSerializableAggregateFields(current)
+                            .FirstOrDefault(candidate => candidate.Name == path[i]);
+                    if (field == null)
+                        return false;
+                    fields.Add(field);
+                    if (i + 1 < path.Count)
+                    {
+                        if (field.Type is not INamedTypeSymbol next)
+                            return false;
+                        current = next;
+                    }
+                }
+                return fields.Count > 0;
+            }
+
+            private static IFieldSymbol? FindScriptField(INamedTypeSymbol script, string name)
+            {
+                INamedTypeSymbol? current = script;
+                while (current != null && current.Name != "AcaciaScript")
+                {
+                    IFieldSymbol? field = current.GetMembers(name).OfType<IFieldSymbol>().FirstOrDefault();
+                    if (field != null)
+                        return field;
+                    current = current.BaseType;
+                }
+                return null;
+            }
+
+            private static bool IsValidTypeName(string name)
+            {
+                return !name.StartsWith("global::", StringComparison.Ordinal) &&
+                    name.Split('.').All(IsValidIdentifierSegment);
+            }
+
+            private static bool IsValidIdentifierSegment(string name)
+            {
+                if (name.Length == 0 || name.Contains('.'))
+                    return false;
+                return SyntaxFacts.IsValidIdentifier(name) ||
+                    SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None ||
+                    SyntaxFacts.GetContextualKeywordKind(name) != SyntaxKind.None;
+            }
+
+            private static Location AttributeLocation(AttributeData attribute, ISymbol symbol)
+            {
+                return attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation() ??
+                    SymbolLocation(symbol);
+            }
+
+            private static Location SymbolLocation(ISymbol symbol)
+            {
+                return symbol.Locations.FirstOrDefault(location => location.IsInSource) ?? Location.None;
+            }
+
+            private void Report(string owner, string message, Location location)
+            {
+                string key = owner + "\u001f" + message;
+                if (_reported.Add(key))
+                    Violations.Add(new RenamedFromViolation(owner, message, location));
             }
         }
 
@@ -4773,6 +5256,10 @@ namespace Acacia.SourceGenerator
             foreach (BehaviourInfo b in behaviours)
             {
                 string runtimeName = b.FullyQualifiedName;
+                foreach (string alias in b.TypeAliases)
+                {
+                    sb.AppendLine($"            ScriptRuntime.RegisterManagedScriptFactory(0x{b.TypeId:X16}UL, {JsonString(alias)}, 0x{b.CallbackMask:X2}, static () => new {b.CodeQualifiedName}());");
+                }
                 sb.AppendLine($"            ScriptRuntime.RegisterManagedScriptFactory<{b.CodeQualifiedName}>(0x{b.TypeId:X16}UL, {JsonString(runtimeName)}, 0x{b.CallbackMask:X2}, static () => new {b.CodeQualifiedName}());");
             }
             sb.AppendLine("        }");
@@ -5033,6 +5520,10 @@ namespace Acacia.SourceGenerator
 
             foreach (BehaviourInfo b in behaviours)
             {
+                foreach (string alias in b.TypeAliases)
+                {
+                    sb.AppendLine($"                case {JsonString(alias)}:");
+                }
                 sb.AppendLine($"                case {JsonString(b.FullyQualifiedName)}:");
                 sb.AppendLine($"                    id = 0x{b.TypeId:X16}UL;");
                 sb.AppendLine($"                    callbackMask = 0x{b.CallbackMask:X2};");
@@ -5634,15 +6125,10 @@ namespace Acacia.SourceGenerator
         private static string BuildEcsFieldManifestJson(List<BehaviourInfo> behaviours)
         {
             StringBuilder sb = new StringBuilder();
-            sb.Append("{\"schemaVersion\":3,\"types\":[");
+            sb.Append("{\"schemaVersion\":4,\"types\":[");
             bool firstType = true;
             foreach (BehaviourInfo behaviour in behaviours)
             {
-                if (behaviour.FixedNativeFields.Count == 0 &&
-                    behaviour.DynamicFields.Count == 0 &&
-                    behaviour.AggregateFields.Count == 0)
-                    continue;
-
                 if (!firstType)
                     sb.Append(',');
                 firstType = false;
@@ -5651,6 +6137,8 @@ namespace Acacia.SourceGenerator
                 AppendJsonProperty(sb, "fullName", behaviour.FullyQualifiedName);
                 sb.Append(",\"typeId\":");
                 sb.Append(behaviour.TypeId.ToString(CultureInfo.InvariantCulture));
+                sb.Append(",\"typeAliases\":");
+                AppendStringArrayJson(sb, behaviour.TypeAliases);
                 sb.Append(",\"fixedFields\":[");
                 for (int i = 0; i < behaviour.FixedNativeFields.Count; i++)
                 {
@@ -5674,6 +6162,8 @@ namespace Acacia.SourceGenerator
                     sb.Append(field.DefaultValueJson);
                     sb.Append(",\"memberPath\":");
                     AppendStringArrayJson(sb, field.MemberPath);
+                    sb.Append(",\"aliases\":");
+                    AppendStringArrayJson(sb, field.Aliases);
                     sb.Append('}');
                 }
                 sb.Append("],\"dynamicFields\":[");
@@ -5699,12 +6189,26 @@ namespace Acacia.SourceGenerator
                     sb.Append(field.DefaultValueJson ?? GetDefaultValueJson(field));
                     sb.Append(",\"memberPath\":");
                     AppendStringArrayJson(sb, field.MemberPath);
+                    sb.Append(",\"aliases\":");
+                    AppendStringArrayJson(sb, field.Aliases);
                     sb.Append(",\"elementLayout\":");
-                    AppendAggregateLayoutJson(sb, field.ElementCategory, field.ElementSubFields);
+                    AppendAggregateLayoutJson(
+                        sb,
+                        field.ElementCategory,
+                        field.ElementSubFields,
+                        field.ElementLayoutAliases);
                     sb.Append(",\"keyLayout\":");
-                    AppendAggregateLayoutJson(sb, field.KeyCategory, field.KeySubFields);
+                    AppendAggregateLayoutJson(
+                        sb,
+                        field.KeyCategory,
+                        field.KeySubFields,
+                        field.KeyLayoutAliases);
                     sb.Append(",\"valueLayout\":");
-                    AppendAggregateLayoutJson(sb, field.ValueCategory, field.ValueSubFields);
+                    AppendAggregateLayoutJson(
+                        sb,
+                        field.ValueCategory,
+                        field.ValueSubFields,
+                        field.ValueLayoutAliases);
                     sb.Append('}');
                 }
                 sb.Append("],\"aggregateFields\":[");
@@ -5717,6 +6221,8 @@ namespace Acacia.SourceGenerator
                     AppendJsonProperty(sb, "name", aggregate.Name);
                     sb.Append(",\"memberPath\":");
                     AppendStringArrayJson(sb, aggregate.MemberPath);
+                    sb.Append(",\"aliases\":");
+                    AppendStringArrayJson(sb, aggregate.Aliases);
                     sb.Append(',');
                     AppendJsonProperty(sb, "typeName", aggregate.TypeName);
                     sb.Append(",\"isValueType\":");
@@ -5732,13 +6238,14 @@ namespace Acacia.SourceGenerator
         private static void AppendAggregateLayoutJson(
             StringBuilder sb,
             string? category,
-            List<SerializableFieldInfo>? fields)
+            List<SerializableFieldInfo>? fields,
+            IReadOnlyDictionary<string, IReadOnlyList<string>> aliases)
         {
             sb.Append('[');
             if (category == "serializable" && fields != null)
             {
                 bool first = true;
-                AppendAggregateLayoutLeavesJson(sb, fields, string.Empty, ref first);
+                AppendAggregateLayoutLeavesJson(sb, fields, string.Empty, aliases, ref first);
             }
             sb.Append(']');
         }
@@ -5747,6 +6254,7 @@ namespace Acacia.SourceGenerator
             StringBuilder sb,
             List<SerializableFieldInfo> fields,
             string prefix,
+            IReadOnlyDictionary<string, IReadOnlyList<string>> aliases,
             ref bool first)
         {
             foreach (SerializableFieldInfo field in fields)
@@ -5754,7 +6262,7 @@ namespace Acacia.SourceGenerator
                 string path = prefix.Length == 0 ? field.Name : prefix + "." + field.Name;
                 if (field.Category == "serializable" && field.SubFields != null)
                 {
-                    AppendAggregateLayoutLeavesJson(sb, field.SubFields, path, ref first);
+                    AppendAggregateLayoutLeavesJson(sb, field.SubFields, path, aliases, ref first);
                     continue;
                 }
 
@@ -5766,6 +6274,12 @@ namespace Acacia.SourceGenerator
                 sb.Append(",\"tag\":");
                 sb.Append(DynamicElementTag(field.Category, field.EnumUnderlyingType)
                     .ToString(CultureInfo.InvariantCulture));
+                sb.Append(",\"aliases\":");
+                AppendStringArrayJson(
+                    sb,
+                    aliases.TryGetValue(path, out IReadOnlyList<string>? leafAliases)
+                        ? leafAliases
+                        : Array.Empty<string>());
                 sb.Append('}');
             }
         }
@@ -7321,6 +7835,7 @@ namespace Acacia.SourceGenerator
     {
         public string Name { get; }
         public IReadOnlyList<string> MemberPath { get; }
+        public IReadOnlyList<string> Aliases { get; private set; } = Array.Empty<string>();
         /// <summary>The blob struct field type name (e.g., "float", "int", "bool").</summary>
         public string TypeName { get; }
         /// <summary>
@@ -7363,12 +7878,24 @@ namespace Acacia.SourceGenerator
             HasInitializer = hasInitializer;
             DefaultValueJson = defaultValueJson;
         }
+
+        public void SetAliases(IReadOnlyList<string> aliases)
+        {
+            Aliases = aliases;
+        }
     }
 
     internal sealed class SerializableFieldInfo
     {
         public string Name { get; }
         public IReadOnlyList<string> MemberPath { get; private set; }
+        public IReadOnlyList<string> Aliases { get; private set; } = Array.Empty<string>();
+        public IReadOnlyDictionary<string, IReadOnlyList<string>> ElementLayoutAliases { get; private set; } =
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        public IReadOnlyDictionary<string, IReadOnlyList<string>> KeyLayoutAliases { get; private set; } =
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        public IReadOnlyDictionary<string, IReadOnlyList<string>> ValueLayoutAliases { get; private set; } =
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         public string TypeName { get; }
         public string Category { get; }
         public string? ElementTypeName { get; }
@@ -7485,12 +8012,28 @@ namespace Acacia.SourceGenerator
         {
             MemberPath = memberPath;
         }
+
+        public void SetAliases(IReadOnlyList<string> aliases)
+        {
+            Aliases = aliases;
+        }
+
+        public void SetLayoutAliases(
+            IReadOnlyDictionary<string, IReadOnlyList<string>> element,
+            IReadOnlyDictionary<string, IReadOnlyList<string>> key,
+            IReadOnlyDictionary<string, IReadOnlyList<string>> value)
+        {
+            ElementLayoutAliases = element;
+            KeyLayoutAliases = key;
+            ValueLayoutAliases = value;
+        }
     }
 
     internal sealed class AggregateFieldInfo
     {
         public string Name { get; }
         public IReadOnlyList<string> MemberPath { get; }
+        public IReadOnlyList<string> Aliases { get; private set; } = Array.Empty<string>();
         public string TypeName { get; }
         public bool IsValueType { get; }
 
@@ -7505,11 +8048,17 @@ namespace Acacia.SourceGenerator
             TypeName = typeName;
             IsValueType = isValueType;
         }
+
+        public void SetAliases(IReadOnlyList<string> aliases)
+        {
+            Aliases = aliases;
+        }
     }
 
     internal sealed class BehaviourInfo
     {
         public string FullyQualifiedName { get; }
+        public IReadOnlyList<string> TypeAliases { get; }
         public string CodeQualifiedName { get; }
         public string AccessibilityKeyword { get; }
         public ulong TypeId { get; }
@@ -7525,10 +8074,12 @@ namespace Acacia.SourceGenerator
         public List<string> RequiredComponentNames { get; }
         public bool DisallowMultiple { get; }
         public bool IsPartial { get; }
+        public IReadOnlyList<RenamedFromViolation> RenamedFromViolations { get; }
 
-        public BehaviourInfo(string fullyQualifiedName, string codeQualifiedName, string accessibilityKeyword, ulong typeId, byte callbackMask, int executionOrder, string dimension, List<FixedNativeFieldInfo> fixedNativeFields, List<SerializableFieldInfo> dynamicFields, List<SerializableFieldInfo> serializableFields, List<AggregateFieldInfo> aggregateFields, bool isPartial, Location? location = null, List<ulong>? requiredComponentTypeIds = null, List<string>? requiredComponentNames = null, bool disallowMultiple = false)
+        public BehaviourInfo(string fullyQualifiedName, string codeQualifiedName, string accessibilityKeyword, ulong typeId, byte callbackMask, int executionOrder, string dimension, List<FixedNativeFieldInfo> fixedNativeFields, List<SerializableFieldInfo> dynamicFields, List<SerializableFieldInfo> serializableFields, List<AggregateFieldInfo> aggregateFields, bool isPartial, Location? location = null, List<ulong>? requiredComponentTypeIds = null, List<string>? requiredComponentNames = null, bool disallowMultiple = false, IReadOnlyList<string>? typeAliases = null, IReadOnlyList<RenamedFromViolation>? renamedFromViolations = null)
         {
             FullyQualifiedName = fullyQualifiedName;
+            TypeAliases = typeAliases ?? Array.Empty<string>();
             CodeQualifiedName = codeQualifiedName;
             AccessibilityKeyword = accessibilityKeyword;
             TypeId = typeId;
@@ -7544,6 +8095,21 @@ namespace Acacia.SourceGenerator
             RequiredComponentNames = requiredComponentNames ?? new List<string>();
             DisallowMultiple = disallowMultiple;
             IsPartial = isPartial;
+            RenamedFromViolations = renamedFromViolations ?? Array.Empty<RenamedFromViolation>();
+        }
+    }
+
+    internal sealed class RenamedFromViolation
+    {
+        public string Owner { get; }
+        public string Message { get; }
+        public Location Location { get; }
+
+        public RenamedFromViolation(string owner, string message, Location location)
+        {
+            Owner = owner;
+            Message = message;
+            Location = location;
         }
     }
 

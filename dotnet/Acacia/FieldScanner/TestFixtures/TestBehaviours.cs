@@ -5,9 +5,14 @@ using Acacia.Engine;
 namespace Acacia.FieldScanner.TestFixtures;
 
 /// <summary>Simple script with two ECS-backed serialized fields (float and int).</summary>
+[RenamedFrom("Acacia.FieldScanner.TestFixtures.LegacySimpleScript")]
+[RenamedFrom("Acacia.FieldScanner.TestFixtures.OldSimpleScript")]
 public partial class SimpleScript : AcaciaScript
 {
+    [RenamedFrom("Velocity")]
+    [RenamedFrom("WalkSpeed")]
     public float Speed = 12.5f;
+    [RenamedFrom("HitPoints")]
     public int Health = 42;
 }
 
@@ -83,24 +88,32 @@ public partial class AssetRefScript : AcaciaScript
 [Serializable]
 public struct AggregatePair
 {
+    [RenamedFrom("OldX")]
     public int X;
+    [RenamedFrom("LegacyLabel")]
     public string Label;
 }
 
 [Serializable]
 public struct NestedAggregatePair
 {
+    [RenamedFrom("OldNested")]
     public AggregatePair Nested;
+    [RenamedFrom("Active")]
     public bool Enabled;
 }
 
 /// <summary>Script exercising aggregate element, dictionary key/value, and set layouts.</summary>
+[RenamedFrom("Acacia.FieldScanner.TestFixtures.LegacyAggregateCollectionScript")]
+[RenamedFrom("Acacia.FieldScanner.TestFixtures.OldAggregateCollectionScript")]
 public partial class AggregateCollectionScript : AcaciaScript
 {
+    [RenamedFrom("OldPoints")]
     public AggregatePair[] Points =
     [
         new AggregatePair { X = 1, Label = "a" },
     ];
+    [RenamedFrom("OldTrail")]
     public List<NestedAggregatePair> Trail =
     [
         new NestedAggregatePair
@@ -109,10 +122,12 @@ public partial class AggregateCollectionScript : AcaciaScript
             Enabled = true,
         },
     ];
+    [RenamedFrom("OldLookup")]
     public Dictionary<AggregatePair, AggregatePair> Lookup = new()
     {
         [new AggregatePair { X = 3, Label = "k" }] = new AggregatePair { X = 4, Label = "v" },
     };
+    [RenamedFrom("OldUnique")]
     public HashSet<AggregatePair> Unique =
     [
         new AggregatePair { X = 5, Label = "s" },
@@ -122,20 +137,26 @@ public partial class AggregateCollectionScript : AcaciaScript
 [Serializable]
 public sealed class AggregateRootSettings
 {
+    [RenamedFrom("HitPoints")]
     public int Health = 7;
+    [RenamedFrom("Name")]
     public string Label = "scanner";
+    [RenamedFrom("Stages")]
     public List<int> Levels = [1, 2];
 }
 
 [Serializable]
 public struct AggregateRootMotion
 {
+    [RenamedFrom("Velocity")]
     public float Speed;
 }
 
 public partial class AggregateRootScript : AcaciaScript
 {
+    [RenamedFrom("Config")]
     public AggregateRootSettings Stats = new();
+    [RenamedFrom("Movement")]
     public AggregateRootMotion Motion = new() { Speed = 2.5f };
     public int stats__health = 11;
 }

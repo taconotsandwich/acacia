@@ -9,7 +9,11 @@ use acacia_ecs::transform2d::LocalTransform2D;
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::World;
 #[cfg(feature = "scripting")]
-use acacia_scripting_core::field_map::{blob_to_toml, dynamic_binary_to_toml, FieldMapResource};
+use acacia_scripting_core::field_map::{
+    blob_to_toml, canonicalize_authored_script_table, dynamic_binary_to_toml,
+    dynamic_toml_to_binary, AggregateLeaf, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
+    FieldMapResource, DYNAMIC_TAG_AGGREGATE,
+};
 #[cfg(feature = "scripting")]
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 #[cfg(feature = "scripting")]
@@ -200,7 +204,7 @@ pub(crate) fn save_node_with_root_policy(
         }
 
         #[cfg(feature = "scripting")]
-        let scripts = collect_script_tables(world, entity);
+        let scripts = collect_script_tables(world, entity)?;
         // Without the `scripting` feature no managed-script state can exist in
         // the world (the staging component types are not even linked), so the
         // serialized `scripts` table is exactly empty.
@@ -240,7 +244,10 @@ pub(crate) fn save_node_with_root_policy(
 }
 
 #[cfg(feature = "scripting")]
-pub(crate) fn collect_script_tables(world: &World, entity: Entity) -> toml::Table {
+pub(crate) fn collect_script_tables(
+    world: &World,
+    entity: Entity,
+) -> Result<toml::Table, NodeError> {
     let mut scripts = toml::Table::new();
 
     if let Some(stm) = world.get_resource::<ScriptTypeMap>() {
@@ -299,14 +306,31 @@ pub(crate) fn collect_script_tables(world: &World, entity: Entity) -> toml::Tabl
     }
 
     if let Some(pending) = world.get_component::<PendingScriptFields>(entity) {
-        for (script_name, blob) in &pending.scripts {
-            if scripts.contains_key(script_name) {
-                continue;
+        let field_map = world.get_resource::<FieldMapResource>();
+        let mut pending_entries = pending.scripts.iter().collect::<Vec<_>>();
+        pending_entries.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
+        let mut canonical_sources = HashMap::<String, String>::new();
+        for (authored_name, blob) in pending_entries {
+            let script_name = field_map
+                .and_then(|map| map.canonical_name_for_authored(authored_name))
+                .unwrap_or(authored_name);
+            if let Some(previous) =
+                canonical_sources.insert(script_name.to_owned(), authored_name.clone())
+            {
+                return Err(NodeError::ScriptFieldAlias {
+                    script: script_name.to_owned(),
+                    message: format!(
+                        "script type appears more than once through canonical and historical names {previous:?} and {authored_name:?}"
+                    ),
+                });
             }
-            if pending.origin(script_name) == Some(PendingScriptFieldOrigin::MaterializedBlob) {
-                let Some(entry) = world
-                    .get_resource::<FieldMapResource>()
-                    .and_then(|field_map| field_map.get_by_name(script_name))
+
+            if pending.origin(authored_name) == Some(PendingScriptFieldOrigin::MaterializedBlob) {
+                if scripts.contains_key(script_name) {
+                    continue;
+                }
+                let Some(entry) =
+                    field_map.and_then(|field_map| field_map.get_by_name(script_name))
                 else {
                     continue;
                 };
@@ -324,17 +348,305 @@ pub(crate) fn collect_script_tables(world: &World, entity: Entity) -> toml::Tabl
                         }
                     }
                 }
-                scripts.insert(script_name.clone(), toml::Value::Table(fields));
+                scripts.insert(script_name.to_owned(), toml::Value::Table(fields));
                 continue;
             }
             let toml_str = String::from_utf8_lossy(blob);
-            if let Ok(table) = toml::from_str::<toml::Value>(&toml_str) {
-                scripts.insert(script_name.clone(), table);
+            if let Ok(mut value) = toml::from_str::<toml::Value>(&toml_str) {
+                let entry = field_map.and_then(|field_map| field_map.get_by_name(script_name));
+                if let (Some(entry), Some(table)) = (entry, value.as_table()) {
+                    let normalized =
+                        canonicalize_authored_script_table(table, entry).map_err(|message| {
+                            NodeError::ScriptFieldAlias {
+                                script: script_name.to_owned(),
+                                message,
+                            }
+                        })?;
+                    value = toml::Value::Table(normalized);
+                }
+                if let Some(active) = scripts.get_mut(script_name) {
+                    if let (Some(active), Some(authored)) =
+                        (active.as_table_mut(), value.as_table())
+                    {
+                        match entry {
+                            Some(entry) => {
+                                merge_active_authored_script_table(active, authored, entry)
+                            }
+                            None => merge_unknown_table_entries(active, authored),
+                        }
+                    }
+                    continue;
+                }
+                scripts.insert(script_name.to_owned(), value);
             }
         }
     }
 
-    scripts
+    Ok(scripts)
+}
+
+#[cfg(feature = "scripting")]
+fn merge_active_authored_script_table(
+    live: &mut toml::Table,
+    authored: &toml::Table,
+    entry: &FieldBlobEntry,
+) {
+    for field in &entry.dynamic_fields {
+        let (Some(live_value), Some(authored_value)) =
+            (live.get_mut(&field.name), authored.get(&field.name))
+        else {
+            continue;
+        };
+        merge_dynamic_authored_value(live_value, authored_value, field);
+    }
+
+    for (name, value) in authored {
+        let recognized = entry.fields.iter().any(|field| field.name == name.as_str())
+            || entry
+                .dynamic_fields
+                .iter()
+                .any(|field| field.name == name.as_str());
+        if !recognized {
+            live.entry(name.clone()).or_insert_with(|| value.clone());
+        }
+    }
+}
+
+#[cfg(feature = "scripting")]
+fn merge_unknown_table_entries(live: &mut toml::Table, authored: &toml::Table) {
+    for (name, value) in authored {
+        live.entry(name.clone()).or_insert_with(|| value.clone());
+    }
+}
+
+#[cfg(feature = "scripting")]
+fn merge_dynamic_authored_value(
+    live: &mut toml::Value,
+    authored: &toml::Value,
+    field: &DynamicFieldEntry,
+) {
+    match field.kind {
+        DynamicFieldKind::Scalar => {
+            merge_dynamic_role_unknowns(live, authored, field.value_tag, &field.value_layout)
+        }
+        DynamicFieldKind::Array | DynamicFieldKind::List => {
+            let (Some(live_items), Some(authored_items)) =
+                (live.as_array_mut(), authored.as_array())
+            else {
+                return;
+            };
+            for (live_item, authored_item) in live_items.iter_mut().zip(authored_items) {
+                merge_dynamic_role_unknowns(
+                    live_item,
+                    authored_item,
+                    field.element_tag,
+                    &field.element_layout,
+                );
+            }
+        }
+        DynamicFieldKind::Dictionary => merge_dictionary_authored_value(live, authored, field),
+        DynamicFieldKind::Set => merge_set_authored_value(live, authored, field),
+    }
+}
+
+#[cfg(feature = "scripting")]
+fn merge_set_authored_value(
+    live: &mut toml::Value,
+    authored: &toml::Value,
+    field: &DynamicFieldEntry,
+) {
+    let (Some(live_items), Some(authored_items)) = (live.as_array_mut(), authored.as_array())
+    else {
+        return;
+    };
+    let authored_identities = authored_items
+        .iter()
+        .map(|item| dynamic_role_identity(item, field.element_tag, &field.element_layout))
+        .collect::<Vec<_>>();
+    let mut used = vec![false; authored_items.len()];
+
+    for live_item in live_items {
+        let Some(live_identity) =
+            dynamic_role_identity(live_item, field.element_tag, &field.element_layout)
+        else {
+            continue;
+        };
+        let Some(index) = authored_identities
+            .iter()
+            .enumerate()
+            .find_map(|(index, identity)| {
+                (!used[index] && identity.as_ref() == Some(&live_identity)).then_some(index)
+            })
+        else {
+            continue;
+        };
+        used[index] = true;
+        merge_dynamic_role_unknowns(
+            live_item,
+            &authored_items[index],
+            field.element_tag,
+            &field.element_layout,
+        );
+    }
+}
+
+#[cfg(feature = "scripting")]
+fn merge_dictionary_authored_value(
+    live: &mut toml::Value,
+    authored: &toml::Value,
+    field: &DynamicFieldEntry,
+) {
+    let (Some(live_rows), Some(authored_rows)) = (live.as_array_mut(), authored.as_array()) else {
+        return;
+    };
+    let authored_identities = authored_rows
+        .iter()
+        .map(|row| {
+            dictionary_row_parts(row)
+                .and_then(|(key, _)| dynamic_role_identity(key, field.key_tag, &field.key_layout))
+        })
+        .collect::<Vec<_>>();
+    let mut used = vec![false; authored_rows.len()];
+
+    for live_row in live_rows.iter_mut() {
+        let Some((live_key, _)) = dictionary_row_parts(live_row) else {
+            continue;
+        };
+        let Some(live_identity) = dynamic_role_identity(live_key, field.key_tag, &field.key_layout)
+        else {
+            continue;
+        };
+        let Some(index) =
+            authored_identities
+                .iter()
+                .enumerate()
+                .rev()
+                .find_map(|(index, identity)| {
+                    (!used[index] && identity.as_ref() == Some(&live_identity)).then_some(index)
+                })
+        else {
+            continue;
+        };
+        used[index] = true;
+        merge_dictionary_row_unknowns(live_row, &authored_rows[index], field);
+    }
+}
+
+#[cfg(feature = "scripting")]
+fn dictionary_row_parts(row: &toml::Value) -> Option<(&toml::Value, &toml::Value)> {
+    let row = row.as_table()?;
+    Some((row.get("Key")?, row.get("Value")?))
+}
+
+#[cfg(feature = "scripting")]
+fn merge_dictionary_row_unknowns(
+    live: &mut toml::Value,
+    authored: &toml::Value,
+    field: &DynamicFieldEntry,
+) {
+    let Some(live_row) = live.as_table_mut() else {
+        return;
+    };
+    let Some((authored_key, authored_value)) = dictionary_row_parts(authored) else {
+        return;
+    };
+
+    if let Some(live_key) = live_row.get_mut("Key") {
+        merge_dynamic_role_unknowns(live_key, authored_key, field.key_tag, &field.key_layout);
+    }
+    if let Some(live_value) = live_row.get_mut("Value") {
+        merge_dynamic_role_unknowns(
+            live_value,
+            authored_value,
+            field.value_tag,
+            &field.value_layout,
+        );
+    }
+
+    if let Some(authored_row) = authored.as_table() {
+        for (name, value) in authored_row {
+            if name != "Key" && name != "Value" {
+                live_row
+                    .entry(name.clone())
+                    .or_insert_with(|| value.clone());
+            }
+        }
+    }
+}
+
+#[cfg(feature = "scripting")]
+fn merge_dynamic_role_unknowns(
+    live: &mut toml::Value,
+    authored: &toml::Value,
+    tag: u8,
+    layout: &[AggregateLeaf],
+) {
+    if tag != DYNAMIC_TAG_AGGREGATE {
+        return;
+    }
+    let (Some(live), Some(authored)) = (live.as_table_mut(), authored.as_table()) else {
+        return;
+    };
+    for (name, value) in authored {
+        if !layout.iter().any(|leaf| leaf.path == name.as_str()) {
+            live.entry(name.clone()).or_insert_with(|| value.clone());
+        }
+    }
+}
+
+#[cfg(feature = "scripting")]
+fn dynamic_role_identity(
+    value: &toml::Value,
+    tag: u8,
+    layout: &[AggregateLeaf],
+) -> Option<Vec<u8>> {
+    let projected;
+    let value = if tag == DYNAMIC_TAG_AGGREGATE {
+        projected = project_dynamic_aggregate(value, layout)?;
+        &projected
+    } else {
+        value
+    };
+    dynamic_toml_to_binary(
+        value,
+        &DynamicFieldEntry {
+            kind: DynamicFieldKind::Scalar,
+            element_tag: 0,
+            key_tag: 0,
+            value_tag: tag,
+            name: String::new(),
+            aliases: Vec::new(),
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: layout.to_vec(),
+        },
+    )
+}
+
+#[cfg(feature = "scripting")]
+fn project_dynamic_aggregate(value: &toml::Value, layout: &[AggregateLeaf]) -> Option<toml::Value> {
+    let table = value.as_table()?;
+    let mut projected = toml::Table::new();
+    for leaf in layout {
+        projected.insert(
+            leaf.path.clone(),
+            aggregate_leaf_value(table, &leaf.path)?.clone(),
+        );
+    }
+    Some(toml::Value::Table(projected))
+}
+
+#[cfg(feature = "scripting")]
+fn aggregate_leaf_value<'a>(table: &'a toml::Table, path: &str) -> Option<&'a toml::Value> {
+    if let Some(value) = table.get(path) {
+        return Some(value);
+    }
+    let mut segments = path.split('.');
+    let mut value = table.get(segments.next()?)?;
+    for segment in segments {
+        value = value.as_table()?.get(segment)?;
+    }
+    Some(value)
 }
 
 /// Sort nodes in BFS order: roots first, then their children, etc.
@@ -621,7 +933,8 @@ mod tests {
     use acacia_ecs::World;
     #[cfg(feature = "scripting")]
     use acacia_scripting_core::field_map::{
-        DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry, DYNAMIC_TAG_STRING,
+        dynamic_toml_to_binary, AggregateLeaf, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
+        FieldEntry, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING,
     };
     #[cfg(feature = "scripting")]
     use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
@@ -656,6 +969,156 @@ mod tests {
         world.add_component(entity, NodeDimension::D3);
         world.add_component(entity, transform);
         entity
+    }
+
+    #[cfg(feature = "scripting")]
+    fn aggregate_value(known_name: &str, known_value: i64) -> toml::Value {
+        toml::Value::Table(toml::Table::from_iter([(
+            known_name.to_string(),
+            toml::Value::Integer(known_value),
+        )]))
+    }
+
+    #[cfg(feature = "scripting")]
+    fn aggregate_value_with_unknown(
+        known_name: &str,
+        known_value: i64,
+        unknown_value: &str,
+    ) -> toml::Value {
+        let mut value = aggregate_value(known_name, known_value)
+            .as_table()
+            .cloned()
+            .unwrap();
+        value.insert(
+            "Future".to_string(),
+            toml::Value::Table(toml::Table::from_iter([(
+                "Label".to_string(),
+                toml::Value::String(unknown_value.to_string()),
+            )])),
+        );
+        toml::Value::Table(value)
+    }
+
+    #[cfg(feature = "scripting")]
+    fn dictionary_row(key: i64, value: toml::Value) -> toml::Value {
+        toml::Value::Table(toml::Table::from_iter([
+            ("Key".to_string(), toml::Value::Integer(key)),
+            ("Value".to_string(), value),
+        ]))
+    }
+
+    #[cfg(feature = "scripting")]
+    fn aggregate_layout(path: &str) -> Vec<AggregateLeaf> {
+        vec![AggregateLeaf {
+            path: path.to_string(),
+            tag: DYNAMIC_TAG_I32,
+            aliases: vec![],
+        }]
+    }
+
+    #[cfg(feature = "scripting")]
+    fn dynamic_field(kind: DynamicFieldKind, name: &str) -> DynamicFieldEntry {
+        DynamicFieldEntry {
+            kind,
+            element_tag: 0,
+            key_tag: 0,
+            value_tag: 0,
+            name: name.to_string(),
+            aliases: vec![],
+            element_layout: vec![],
+            key_layout: vec![],
+            value_layout: vec![],
+        }
+    }
+
+    #[cfg(feature = "scripting")]
+    fn save_active_dynamic_script(
+        fields: Vec<DynamicFieldEntry>,
+        live: toml::Table,
+        authored: toml::Table,
+    ) -> toml::Table {
+        let mut world = setup_world();
+        let entity = spawn_3d(&mut world, LocalTransform3D::default());
+        world.assign_id(entity);
+
+        let script_type_id = ScriptTypeId(0xD1A0_0001);
+        let script_component_id = ComponentTypeId::next_dynamic();
+        world.component_registry_mut().register_by_id(
+            script_component_id,
+            Layout::new::<u8>(),
+            None,
+            None,
+            "ScriptSlot",
+        );
+
+        let mut script_types = ScriptTypeMap::new();
+        script_types.register(
+            script_type_id,
+            "DynamicScript".to_string(),
+            CallbackMask::ALL,
+            script_component_id,
+        );
+        world.insert_resource(script_types);
+
+        let mut dynamic = DynamicScriptFields::default();
+        for field in &fields {
+            let Some(value) = live.get(&field.name) else {
+                continue;
+            };
+            let bytes = dynamic_toml_to_binary(value, field).unwrap();
+            dynamic.set(
+                script_type_id.0,
+                field.name.clone(),
+                DynamicFieldValue::binary(bytes),
+            );
+        }
+        world.register_component::<DynamicScriptFields>("DynamicScriptFields");
+        world.add_component(entity, dynamic);
+
+        let mut field_map = FieldMapResource::from_entries(vec![FieldBlobEntry {
+            type_id: script_type_id.0,
+            type_aliases: vec![],
+            blob_size: 0,
+            blob_alignment: 1,
+            fields: vec![],
+            dynamic_fields: fields,
+            default_blob: vec![],
+            dynamic_defaults: vec![],
+        }]);
+        field_map.register_name("DynamicScript".to_string(), script_type_id.0);
+        world.insert_resource(field_map);
+
+        let script_marker = 1u8;
+        unsafe {
+            world
+                .add_component_by_id(entity, script_component_id, &script_marker as *const u8, 1)
+                .unwrap();
+        }
+
+        let mut pending = PendingScriptFields::default();
+        pending.insert_authored(
+            "DynamicScript".to_string(),
+            toml::to_string(&authored).unwrap().into_bytes(),
+        );
+        PendingScriptFields::register(&mut world);
+        world.add_component(entity, pending);
+
+        save_node(
+            &world,
+            &NodeComponentRegistry::new(),
+            Uuid::new_v4(),
+            "Dynamic",
+            &[entity],
+        )
+        .unwrap()
+        .nodes
+        .remove(0)
+        .scripts
+        .remove("DynamicScript")
+        .unwrap()
+        .as_table()
+        .unwrap()
+        .clone()
     }
 
     #[test]
@@ -867,14 +1330,16 @@ mod tests {
         script_types.register_field_blob(script_type_id, blob_component_id, 4, 4);
         world.insert_resource(script_types);
 
-        world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        let mut field_map = FieldMapResource::from_entries(vec![FieldBlobEntry {
             type_id: script_type_id.0,
+            type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
                 type_tag: 0,
                 ecs_offset: 0,
-                name: "speed".to_string(),
+                name: "New.Speed".to_string(),
+                aliases: vec!["Old.Speed".to_string()],
             }],
             dynamic_fields: vec![DynamicFieldEntry {
                 kind: DynamicFieldKind::Scalar,
@@ -882,13 +1347,16 @@ mod tests {
                 key_tag: 0,
                 value_tag: DYNAMIC_TAG_STRING,
                 name: "label".to_string(),
+                aliases: vec![],
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
             }],
             default_blob: vec![0; 4],
             dynamic_defaults: Vec::new(),
-        }]));
+        }]);
+        field_map.register_name("EnemyAI".to_string(), script_type_id.0);
+        world.insert_resource(field_map);
 
         let script_marker = 1u8;
         let speed = 2.5f32.to_le_bytes();
@@ -911,6 +1379,13 @@ mod tests {
         }
         world.register_component::<DynamicScriptFields>("DynamicScriptFields");
         world.add_component(entity, dynamic_fields);
+        let mut pending = PendingScriptFields::default();
+        pending.insert_authored(
+            "EnemyAI".to_string(),
+            b"\"Old.Speed\" = 1.0\nUnknown = \"preserved\"\n".to_vec(),
+        );
+        PendingScriptFields::register(&mut world);
+        world.add_component(entity, pending);
 
         let tree = save_node(&world, &registry, Uuid::new_v4(), "ScriptBlob", &[entity]).unwrap();
 
@@ -920,13 +1395,189 @@ mod tests {
             .and_then(toml::Value::as_table)
             .expect("active script blob should save as a script table");
         assert_eq!(
-            script.get("speed").and_then(toml::Value::as_float),
+            script.get("New.Speed").and_then(toml::Value::as_float),
             Some(2.5)
+        );
+        assert!(!script.contains_key("Old.Speed"));
+        assert_eq!(
+            script.get("Unknown").and_then(toml::Value::as_str),
+            Some("preserved")
         );
         assert_eq!(
             script.get("label").and_then(toml::Value::as_str),
             Some("brute")
         );
+    }
+
+    #[cfg(feature = "scripting")]
+    #[test]
+    fn save_active_aggregate_and_list_keep_unknowns_at_live_values_only() {
+        let fields = vec![
+            DynamicFieldEntry {
+                value_tag: DYNAMIC_TAG_AGGREGATE,
+                value_layout: aggregate_layout("Id"),
+                ..dynamic_field(DynamicFieldKind::Scalar, "Profile")
+            },
+            DynamicFieldEntry {
+                element_tag: DYNAMIC_TAG_AGGREGATE,
+                element_layout: aggregate_layout("Id"),
+                ..dynamic_field(DynamicFieldKind::List, "Items")
+            },
+            DynamicFieldEntry {
+                element_tag: DYNAMIC_TAG_AGGREGATE,
+                element_layout: aggregate_layout("Id"),
+                ..dynamic_field(DynamicFieldKind::List, "Removed")
+            },
+        ];
+        let live = toml::Table::from_iter([
+            ("Profile".to_string(), aggregate_value("Id", 20)),
+            (
+                "Items".to_string(),
+                toml::Value::Array(vec![aggregate_value("Id", 2)]),
+            ),
+        ]);
+        let authored = toml::Table::from_iter([
+            (
+                "Profile".to_string(),
+                aggregate_value_with_unknown("Id", 10, "profile"),
+            ),
+            (
+                "Items".to_string(),
+                toml::Value::Array(vec![
+                    aggregate_value_with_unknown("Id", 1, "first"),
+                    aggregate_value_with_unknown("Id", 99, "discarded"),
+                ]),
+            ),
+            (
+                "Removed".to_string(),
+                toml::Value::Array(vec![aggregate_value_with_unknown("Id", 7, "discarded")]),
+            ),
+        ]);
+
+        let script = save_active_dynamic_script(fields, live, authored);
+        assert_eq!(script["Profile"]["Id"].as_integer(), Some(20));
+        assert_eq!(
+            script["Profile"]["Future"]["Label"].as_str(),
+            Some("profile")
+        );
+        let items = script["Items"].as_array().unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0]["Id"].as_integer(), Some(2));
+        assert_eq!(items[0]["Future"]["Label"].as_str(), Some("first"));
+        assert!(!script.contains_key("Removed"));
+    }
+
+    #[cfg(feature = "scripting")]
+    #[test]
+    fn save_active_dictionary_and_set_match_unknowns_by_live_identity() {
+        let fields = vec![
+            DynamicFieldEntry {
+                key_tag: DYNAMIC_TAG_I32,
+                value_tag: DYNAMIC_TAG_AGGREGATE,
+                value_layout: aggregate_layout("Amount"),
+                ..dynamic_field(DynamicFieldKind::Dictionary, "Map")
+            },
+            DynamicFieldEntry {
+                element_tag: DYNAMIC_TAG_AGGREGATE,
+                element_layout: aggregate_layout("Id"),
+                ..dynamic_field(DynamicFieldKind::Set, "Set")
+            },
+        ];
+        let live = toml::Table::from_iter([
+            (
+                "Map".to_string(),
+                toml::Value::Array(vec![
+                    dictionary_row(2, aggregate_value("Amount", 200)),
+                    dictionary_row(1, aggregate_value("Amount", 100)),
+                    dictionary_row(4, aggregate_value("Amount", 400)),
+                ]),
+            ),
+            (
+                "Set".to_string(),
+                toml::Value::Array(vec![
+                    aggregate_value("Id", 2),
+                    aggregate_value("Id", 1),
+                    aggregate_value("Id", 4),
+                ]),
+            ),
+        ]);
+        let mut row_one =
+            dictionary_row(1, aggregate_value_with_unknown("Amount", 10, "value-one"));
+        row_one.as_table_mut().unwrap().insert(
+            "FutureRow".to_string(),
+            toml::Value::String("row-one".to_string()),
+        );
+        let mut row_two =
+            dictionary_row(2, aggregate_value_with_unknown("Amount", 20, "value-two"));
+        row_two.as_table_mut().unwrap().insert(
+            "FutureRow".to_string(),
+            toml::Value::String("row-two".to_string()),
+        );
+        let authored = toml::Table::from_iter([
+            (
+                "Map".to_string(),
+                toml::Value::Array(vec![
+                    row_one,
+                    row_two,
+                    dictionary_row(3, aggregate_value_with_unknown("Amount", 30, "discarded")),
+                ]),
+            ),
+            (
+                "Set".to_string(),
+                toml::Value::Array(vec![
+                    aggregate_value_with_unknown("Id", 1, "set-one"),
+                    aggregate_value_with_unknown("Id", 2, "set-two"),
+                    aggregate_value_with_unknown("Id", 3, "discarded"),
+                ]),
+            ),
+        ]);
+
+        let script = save_active_dynamic_script(fields, live, authored);
+        let rows = script["Map"].as_array().unwrap();
+        assert_eq!(rows.len(), 3);
+        let row_one = rows
+            .iter()
+            .find(|row| row["Key"].as_integer() == Some(1))
+            .unwrap();
+        let row_two = rows
+            .iter()
+            .find(|row| row["Key"].as_integer() == Some(2))
+            .unwrap();
+        let row_four = rows
+            .iter()
+            .find(|row| row["Key"].as_integer() == Some(4))
+            .unwrap();
+        assert_eq!(row_one["Value"]["Amount"].as_integer(), Some(100));
+        assert_eq!(
+            row_one["Value"]["Future"]["Label"].as_str(),
+            Some("value-one")
+        );
+        assert_eq!(row_one["FutureRow"].as_str(), Some("row-one"));
+        assert_eq!(row_two["Value"]["Amount"].as_integer(), Some(200));
+        assert_eq!(
+            row_two["Value"]["Future"]["Label"].as_str(),
+            Some("value-two")
+        );
+        assert_eq!(row_two["FutureRow"].as_str(), Some("row-two"));
+        assert!(row_four["Value"].get("Future").is_none());
+
+        let set = script["Set"].as_array().unwrap();
+        assert_eq!(set.len(), 3);
+        let set_one = set
+            .iter()
+            .find(|value| value["Id"].as_integer() == Some(1))
+            .unwrap();
+        let set_two = set
+            .iter()
+            .find(|value| value["Id"].as_integer() == Some(2))
+            .unwrap();
+        let set_four = set
+            .iter()
+            .find(|value| value["Id"].as_integer() == Some(4))
+            .unwrap();
+        assert_eq!(set_one["Future"]["Label"].as_str(), Some("set-one"));
+        assert_eq!(set_two["Future"]["Label"].as_str(), Some("set-two"));
+        assert!(set_four.get("Future").is_none());
     }
 
     #[cfg(feature = "scripting")]
@@ -940,12 +1591,14 @@ mod tests {
         let type_id = 0xC10E_u64;
         let mut field_map = FieldMapResource::from_entries(vec![FieldBlobEntry {
             type_id,
+            type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
                 type_tag: 0,
                 ecs_offset: 0,
                 name: "speed".to_string(),
+                aliases: vec![],
             }],
             dynamic_fields: vec![DynamicFieldEntry {
                 kind: DynamicFieldKind::Scalar,
@@ -953,6 +1606,7 @@ mod tests {
                 key_tag: 0,
                 value_tag: DYNAMIC_TAG_STRING,
                 name: "label".to_string(),
+                aliases: vec![],
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -983,6 +1637,59 @@ mod tests {
         let script = tree.nodes[0].scripts["EnemyAI"].as_table().unwrap();
         assert_eq!(script["speed"].as_float(), Some(2.5));
         assert_eq!(script["label"].as_str(), Some("brute"));
+    }
+
+    #[cfg(feature = "scripting")]
+    #[test]
+    fn save_canonicalizes_known_pending_aliases_and_preserves_unknown_scripts() {
+        let mut world = setup_world();
+        let registry = NodeComponentRegistry::new();
+        let entity = spawn_3d(&mut world, LocalTransform3D::default());
+        world.assign_id(entity);
+
+        let type_id = 0xA11A5_u64;
+        let mut field_map = FieldMapResource::from_entries(vec![FieldBlobEntry {
+            type_id,
+            type_aliases: vec![xxhash_rust::xxh64::xxh64(b"OldEnemyAI", 0)],
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                type_tag: 0,
+                ecs_offset: 0,
+                name: "New.Speed".into(),
+                aliases: vec!["Old.Speed".into()],
+            }],
+            dynamic_fields: vec![],
+            default_blob: vec![0; 4],
+            dynamic_defaults: vec![],
+        }]);
+        field_map.register_name("EnemyAI".into(), type_id);
+        world.insert_resource(field_map);
+
+        let mut pending = PendingScriptFields::default();
+        pending.insert_authored("OldEnemyAI".into(), b"\"Old.Speed\" = 2.5\n".to_vec());
+        pending.insert_authored("Unknown".into(), b"Legacy = 7\n".to_vec());
+        PendingScriptFields::register(&mut world);
+        world.add_component(entity, pending);
+
+        let tree = save_node(&world, &registry, Uuid::new_v4(), "Aliases", &[entity]).unwrap();
+        let known = tree.nodes[0].scripts["EnemyAI"].as_table().unwrap();
+        assert_eq!(known["New.Speed"].as_float(), Some(2.5));
+        assert!(!known.contains_key("Old.Speed"));
+        assert!(!tree.nodes[0].scripts.contains_key("OldEnemyAI"));
+        assert_eq!(
+            tree.nodes[0].scripts["Unknown"]["Legacy"].as_integer(),
+            Some(7)
+        );
+
+        world
+            .get_component_mut::<PendingScriptFields>(entity)
+            .unwrap()
+            .insert_authored("EnemyAI".into(), b"\"New.Speed\" = 3.5\n".to_vec());
+        let error = save_node(&world, &registry, Uuid::new_v4(), "Aliases", &[entity]).unwrap_err();
+        assert!(matches!(error, NodeError::ScriptFieldAlias { .. }));
+        assert!(error.to_string().contains("OldEnemyAI"));
+        assert!(error.to_string().contains("EnemyAI"));
     }
 
     #[test]

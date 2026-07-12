@@ -123,14 +123,14 @@ pub fn cmd_build(
     reset_build_data_dir(&ctx)?;
     step_import(&ctx)?;
     step_merge_package_assets(&ctx)?;
+    step_generate_project_audio_buses(&ctx)?;
+    let scripts_dir = step_compile_csharp(&ctx)?;
     step_pack_nodes(&ctx)?;
     step_pack_content_groups(&ctx)?;
     step_generate_catalog(&ctx)?;
     step_build_native_plugins(&mut ctx)?;
     step_write_runtime_manifest(&ctx)?;
     step_copy_project_settings(&ctx)?;
-    step_generate_project_audio_buses(&ctx)?;
-    let scripts_dir = step_compile_csharp(&ctx)?;
     let runtime_dir = step_compile_runtime(&ctx)?;
     let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir)?;
     step_bundle(&ctx, &linked_dir)?;

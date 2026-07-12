@@ -8,8 +8,7 @@ use acacia_scripting_core::DynamicScriptFields;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiGCHandle, FfiScriptTypeId, StatusCode};
 
 use super::fields::{
-    hydrate_resolved_dynamic_fields, resolve_pending_blob, resolve_pending_dynamic_fields,
-    script_has_dynamic_fields,
+    hydrate_resolved_dynamic_fields, resolve_pending_script_fields, script_has_dynamic_fields,
 };
 
 struct AttachDispatch {
@@ -87,19 +86,29 @@ fn attach_script_storage(
     let bits = (e.generation() as u64) << 32 | e.index() as u64;
     let gc = gc_handle.0;
 
-    let resolved_blob = if let Some(blob_cid) = field_blob_comp_id {
-        if world.has_component_by_id(e, blob_cid) {
-            None
-        } else {
-            Some(resolve_pending_blob(world, e, tid, field_blob_size)?)
-        }
+    let fixed_blob_size = field_blob_comp_id
+        .filter(|blob_cid| !world.has_component_by_id(e, *blob_cid))
+        .map(|_| field_blob_size);
+    let has_dynamic_fields = script_has_dynamic_fields(world, tid);
+    let has_field_map_entry = world
+        .get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
+        .and_then(|field_map| field_map.get_by_id(tid.0))
+        .is_some();
+    let resolved_fields = if fixed_blob_size.is_some() || has_dynamic_fields || has_field_map_entry
+    {
+        Some(resolve_pending_script_fields(
+            world,
+            e,
+            tid,
+            fixed_blob_size,
+            has_dynamic_fields,
+        )?)
     } else {
         None
     };
-    let resolved_dynamic = if script_has_dynamic_fields(world, tid) {
-        Some(resolve_pending_dynamic_fields(world, e, tid)?)
-    } else {
-        None
+    let (resolved_blob, resolved_dynamic) = match resolved_fields {
+        Some(resolved) => (resolved.fixed_blob, resolved.dynamic),
+        None => (None, None),
     };
 
     let slot = ScriptSlot::new(GCHandle::from(gc_handle), bits, mask);
