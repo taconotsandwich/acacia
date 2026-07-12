@@ -23,6 +23,12 @@ pub enum NodeError {
     #[error("scripted node-instance expansion requires a loaded field map")]
     ScriptFieldMapRequired,
 
+    #[error("node {node} serialized reference table requires a loaded scripting field map")]
+    ReferenceFieldMapRequired { node: uuid::Uuid },
+
+    #[error("node {node} serialized reference table is invalid: {message}")]
+    ReferenceTable { node: uuid::Uuid, message: String },
+
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
 

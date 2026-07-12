@@ -1,12 +1,272 @@
-use std::collections::HashSet;
+#[cfg(feature = "scripting")]
+use std::collections::BTreeSet;
+use std::collections::{BTreeMap, HashSet};
+use std::fmt;
 
 use acacia_api_desc::{ComponentDescriptor, DescriptorId, FieldDescriptor, FieldId, FieldType};
-use serde::{Deserialize, Serialize};
+use serde::de::{Error as DeError, MapAccess, Visitor};
+use serde::ser::SerializeMap;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use uuid::Uuid;
+
+#[cfg(feature = "scripting")]
+use acacia_scripting_core::{
+    ReferenceId, ReferencePayload, ReferenceSchema, ReferenceTableError, ScriptReferenceTable,
+};
 
 pub const COMPONENT_FIELDS_FIELD: &str = "fields";
 pub const SCRIPT_METADATA_TABLE: &str = "__acacia";
 pub const SCRIPT_ENABLED_FIELD: &str = "enabled";
+pub const MAX_SERIALIZED_REFERENCE_ID: u64 = i64::MAX as u64;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SerializedReferenceEntry {
+    #[serde(with = "canonical_u64_string")]
+    type_id: u64,
+    fixed: Vec<u8>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    dynamic: BTreeMap<String, Vec<u8>>,
+}
+
+impl SerializedReferenceEntry {
+    pub fn new(
+        type_id: u64,
+        fixed: Vec<u8>,
+        dynamic: BTreeMap<String, Vec<u8>>,
+    ) -> Result<Self, String> {
+        let entry = Self {
+            type_id,
+            fixed,
+            dynamic,
+        };
+        entry.validate()?;
+        Ok(entry)
+    }
+
+    pub const fn type_id(&self) -> u64 {
+        self.type_id
+    }
+
+    pub fn fixed(&self) -> &[u8] {
+        &self.fixed
+    }
+
+    pub fn dynamic(&self) -> &BTreeMap<String, Vec<u8>> {
+        &self.dynamic
+    }
+
+    fn validate(&self) -> Result<(), String> {
+        if self.type_id == 0 {
+            return Err("serialized reference type ID zero is invalid".to_string());
+        }
+        if let Some(name) = self.dynamic.keys().find(|name| name.is_empty()) {
+            return Err(format!(
+                "serialized reference dynamic field name {name:?} is empty"
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SerializedReferenceTable {
+    entries: BTreeMap<u64, SerializedReferenceEntry>,
+}
+
+impl SerializedReferenceTable {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn entries(&self) -> impl ExactSizeIterator<Item = (u64, &SerializedReferenceEntry)> {
+        self.entries.iter().map(|(rid, entry)| (*rid, entry))
+    }
+
+    pub fn get(&self, rid: u64) -> Option<&SerializedReferenceEntry> {
+        self.entries.get(&rid)
+    }
+
+    pub fn insert(&mut self, rid: u64, entry: SerializedReferenceEntry) -> Result<(), String> {
+        validate_serialized_rid(rid)?;
+        entry.validate()?;
+        if self.entries.contains_key(&rid) {
+            return Err(format!("duplicate serialized reference RID {rid}"));
+        }
+        self.entries.insert(rid, entry);
+        Ok(())
+    }
+
+    #[cfg(feature = "scripting")]
+    pub fn from_script_reference_table(
+        table: &ScriptReferenceTable,
+    ) -> Result<Self, ReferenceTableError> {
+        table.validate_graph()?;
+        let mut serialized = Self::new();
+        for (rid, entry) in table.iter() {
+            serialized.entries.insert(
+                rid.get(),
+                SerializedReferenceEntry {
+                    type_id: entry.concrete_type_id(),
+                    fixed: entry.fixed().to_vec(),
+                    dynamic: entry.dynamic().clone(),
+                },
+            );
+        }
+        Ok(serialized)
+    }
+
+    #[cfg(feature = "scripting")]
+    pub(crate) fn materialize(
+        &self,
+        schema: std::sync::Arc<ReferenceSchema>,
+    ) -> Result<(ScriptReferenceTable, Vec<(u64, u64)>), ReferenceTableError> {
+        let mut dropped = BTreeSet::new();
+        let mut dropped_entries = Vec::new();
+        for (rid, entry) in self.entries() {
+            if schema.reference_layout_id(entry.type_id).is_some() {
+                continue;
+            }
+            dropped.insert(ReferenceId::new(rid)?);
+            dropped_entries.push((rid, entry.type_id));
+        }
+
+        let mut table = ScriptReferenceTable::new(schema.clone());
+        let mut transaction = table.transaction();
+        for (rid, entry) in self.entries() {
+            let reference_id = ReferenceId::new(rid)?;
+            if dropped.contains(&reference_id) {
+                continue;
+            }
+            let (canonical_type_id, canonical_payload) = schema.canonicalize_reference_payload(
+                entry.type_id,
+                &ReferencePayload::new(entry.fixed.clone(), entry.dynamic.clone()),
+            )?;
+            let payload = schema.remap_owner_payload_references(
+                acacia_scripting_core::field_map::SerializedTypeOwnerKind::Reference,
+                canonical_type_id,
+                &canonical_payload,
+                |target| {
+                    Ok(if dropped.contains(&target) {
+                        ReferenceId::NULL
+                    } else {
+                        target
+                    })
+                },
+            )?;
+            transaction.insert_loaded(reference_id, canonical_type_id, payload)?;
+        }
+        transaction.commit()?;
+        Ok((table, dropped_entries))
+    }
+}
+
+impl Serialize for SerializedReferenceTable {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let mut map = serializer.serialize_map(Some(self.entries.len()))?;
+        for (rid, entry) in &self.entries {
+            map.serialize_entry(&rid.to_string(), entry)?;
+        }
+        map.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for SerializedReferenceTable {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        struct TableVisitor;
+
+        impl<'de> Visitor<'de> for TableVisitor {
+            type Value = SerializedReferenceTable;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a table keyed by canonical nonzero decimal reference IDs")
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: MapAccess<'de>,
+            {
+                let mut table = SerializedReferenceTable::new();
+                while let Some((key, entry)) =
+                    map.next_entry::<String, SerializedReferenceEntry>()?
+                {
+                    let rid = parse_canonical_u64(&key, MAX_SERIALIZED_REFERENCE_ID)
+                        .map_err(A::Error::custom)?;
+                    table.insert(rid, entry).map_err(A::Error::custom)?;
+                }
+                Ok(table)
+            }
+        }
+
+        deserializer.deserialize_map(TableVisitor)
+    }
+}
+
+fn validate_serialized_rid(rid: u64) -> Result<(), String> {
+    if rid == 0 {
+        return Err("serialized reference RID zero is reserved for null".to_string());
+    }
+    if rid > MAX_SERIALIZED_REFERENCE_ID {
+        return Err(format!(
+            "serialized reference RID {rid} exceeds the signed 64-bit wire range"
+        ));
+    }
+    Ok(())
+}
+
+fn parse_canonical_u64(value: &str, maximum: u64) -> Result<u64, String> {
+    let parsed = value
+        .parse::<u64>()
+        .map_err(|_| format!("{value:?} is not an unsigned decimal integer"))?;
+    if parsed.to_string() != value {
+        return Err(format!("{value:?} is not a canonical decimal integer"));
+    }
+    if parsed > maximum {
+        return Err(format!("integer {parsed} exceeds maximum {maximum}"));
+    }
+    Ok(parsed)
+}
+
+mod canonical_u64_string {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    use super::parse_canonical_u64;
+
+    pub fn serialize<S>(value: &u64, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        serializer.serialize_str(&value.to_string())
+    }
+
+    pub fn deserialize<'de, D>(deserializer: D) -> Result<u64, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let value = String::deserialize(deserializer)?;
+        let parsed = parse_canonical_u64(&value, u64::MAX).map_err(serde::de::Error::custom)?;
+        if parsed == 0 {
+            return Err(serde::de::Error::custom(
+                "serialized reference type ID zero is invalid",
+            ));
+        }
+        Ok(parsed)
+    }
+}
 
 pub fn script_table_enabled(script: &toml::Table) -> bool {
     script
@@ -130,6 +390,8 @@ pub struct NodeData {
     /// Empty table omitted from TOML output.
     #[serde(default, skip_serializing_if = "toml::Table::is_empty")]
     pub scripts: toml::Table,
+    #[serde(default, skip_serializing_if = "SerializedReferenceTable::is_empty")]
+    pub refs: SerializedReferenceTable,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instance: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -324,6 +586,111 @@ fn encode_component_fields(
         &mut encoded,
     )?;
     Ok(encoded)
+}
+
+#[cfg(test)]
+mod serialized_reference_tests {
+    use super::*;
+
+    fn entry(type_id: u64, fixed: Vec<u8>) -> SerializedReferenceEntry {
+        let mut dynamic = BTreeMap::new();
+        dynamic.insert("Zeta".to_string(), vec![9, 8]);
+        dynamic.insert("Alpha".to_string(), vec![1, 2, 3]);
+        SerializedReferenceEntry::new(type_id, fixed, dynamic).unwrap()
+    }
+
+    #[test]
+    fn toml_reference_table_round_trips_null_sharing_and_cycle_payloads() {
+        let mut refs = SerializedReferenceTable::new();
+        let mut first = Vec::new();
+        first.extend_from_slice(&2u64.to_le_bytes());
+        first.extend_from_slice(&2u64.to_le_bytes());
+        first.extend_from_slice(&0u64.to_le_bytes());
+        refs.insert(1, entry(u64::MAX, first)).unwrap();
+        refs.insert(2, entry(7, 1u64.to_le_bytes().to_vec()))
+            .unwrap();
+
+        let encoded = toml::to_string(&refs).unwrap();
+        let decoded: SerializedReferenceTable = toml::from_str(&encoded).unwrap();
+        assert_eq!(decoded, refs);
+        assert!(encoded.find("[1]").unwrap() < encoded.find("[2]").unwrap());
+        assert!(encoded.find("Alpha").unwrap() < encoded.find("Zeta").unwrap());
+        assert!(encoded.contains(&format!("type_id = {:?}", u64::MAX.to_string())));
+    }
+
+    #[test]
+    fn toml_reference_table_rejects_noncanonical_or_out_of_range_rids_and_missing_types() {
+        for source in [
+            "[0]\ntype_id = \"1\"\nfixed = []\n",
+            "[01]\ntype_id = \"1\"\nfixed = []\n",
+            "[9223372036854775808]\ntype_id = \"1\"\nfixed = []\n",
+            "[1]\ntype_id = \"0\"\nfixed = []\n",
+        ] {
+            assert!(toml::from_str::<SerializedReferenceTable>(source).is_err());
+        }
+    }
+
+    #[test]
+    fn node_text_format_stays_v1_and_omits_empty_refs() {
+        let node = NodeData {
+            id: Uuid::from_u128(2),
+            name: "Root".to_string(),
+            order: 0,
+            parent: None,
+            dimension: Some("general".to_string()),
+            transform_3d: None,
+            transform_2d: None,
+            components: toml::Table::new(),
+            scripts: toml::Table::new(),
+            refs: SerializedReferenceTable::new(),
+            instance: None,
+            overrides: None,
+        };
+        let file = NodeFile {
+            header: NodeHeader {
+                id: Uuid::from_u128(1),
+                name: "v1".to_string(),
+                format_version: 1,
+                settings: NodeSettings::default(),
+            },
+            nodes: vec![node],
+        };
+        let encoded = toml::to_string(&file).unwrap();
+        assert!(encoded.contains("format_version = 1"));
+        assert!(!encoded.contains("refs"));
+    }
+
+    #[test]
+    fn node_text_v1_round_trips_an_optional_reference_table() {
+        let mut refs = SerializedReferenceTable::new();
+        refs.insert(1, entry(9, 0u64.to_le_bytes().to_vec()))
+            .unwrap();
+        let file = NodeFile {
+            header: NodeHeader {
+                id: Uuid::from_u128(1),
+                name: "v1 refs".to_string(),
+                format_version: 1,
+                settings: NodeSettings::default(),
+            },
+            nodes: vec![NodeData {
+                id: Uuid::from_u128(2),
+                name: "Root".to_string(),
+                order: 0,
+                parent: None,
+                dimension: Some("general".to_string()),
+                transform_3d: None,
+                transform_2d: None,
+                components: toml::Table::new(),
+                scripts: toml::Table::new(),
+                refs,
+                instance: None,
+                overrides: None,
+            }],
+        };
+        let encoded = toml::to_string(&file).unwrap();
+        assert!(encoded.contains("[node.refs.1]"));
+        assert_eq!(toml::from_str::<NodeFile>(&encoded).unwrap(), file);
+    }
 }
 
 fn encode_field_table(

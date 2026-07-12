@@ -1,12 +1,14 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::field_map::{
-    element_fixed_size, validate_dynamic_field_payload, FieldMapResource,
+    element_fixed_size, validate_dynamic_field_payload, FieldMapResource, FIELD_TAG_REFERENCE_RID,
 };
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{DynamicFieldValue, DynamicScriptFields};
 use acacia_scripting_core::{FfiEntity, FfiScriptTypeId, StatusCode};
+
+use super::reject_generic_reference_write;
 
 const TRANSACTION_HEADER_LEN: usize = 12;
 const ENTRY_HEADER_LEN: usize = 16;
@@ -240,6 +242,11 @@ pub unsafe extern "C" fn acacia_script_commit_aggregate_root_fields(
                             "aggregate-root fixed-field signature does not match the field map",
                         );
                     }
+                    if field.type_tag == FIELD_TAG_REFERENCE_RID {
+                        return invalid_transaction(
+                            "serialized-reference fields must be written through the atomic reference mutation API",
+                        );
+                    }
                     let Some(width) = element_fixed_size(field.type_tag) else {
                         return invalid_transaction(
                             "aggregate-root fixed field has an unsupported type tag",
@@ -287,6 +294,9 @@ pub unsafe extern "C" fn acacia_script_commit_aggregate_root_fields(
                         return invalid_transaction(
                             "aggregate-root dynamic-field signature does not match the field map",
                         );
+                    }
+                    if let Err(status) = reject_generic_reference_write(field) {
+                        return status;
                     }
                     if !validate_dynamic_field_payload(write.payload, field) {
                         return invalid_transaction(

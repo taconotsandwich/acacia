@@ -1,3 +1,5 @@
+#[cfg(feature = "scripting")]
+use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::fs;
@@ -13,7 +15,7 @@ use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
 
 #[cfg(feature = "scripting")]
-use acacia_scripting_core::PendingScriptFields;
+use acacia_scripting_core::{PendingScriptFields, ReferenceId, ScriptReferenceTable};
 
 use crate::error::NodeError;
 use crate::file::{
@@ -67,6 +69,119 @@ fn despawn_entities(world: &mut World, entities: &[Entity]) {
     for &entity in entities.iter().rev() {
         world.despawn(entity);
     }
+}
+
+#[cfg(feature = "scripting")]
+struct PreparedReferenceTables {
+    tables: HashMap<Uuid, ScriptReferenceTable>,
+    warnings: Vec<String>,
+}
+
+#[cfg(feature = "scripting")]
+fn prepare_reference_tables(
+    world: &World,
+    registry: &NodeComponentRegistry,
+    nodes: &mut [NodeData],
+) -> Result<PreparedReferenceTables, NodeError> {
+    let field_map = match world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
+    {
+        Some(field_map) => field_map,
+        None => {
+            let Some(node) = nodes.iter().find(|node| !node.refs.is_empty()) else {
+                return Ok(PreparedReferenceTables {
+                    tables: HashMap::new(),
+                    warnings: Vec::new(),
+                });
+            };
+            return Err(NodeError::ReferenceFieldMapRequired { node: node.id });
+        }
+    };
+    let schema = field_map.reference_schema();
+    let mut tables = HashMap::new();
+    let mut dropped_warnings = Vec::new();
+    for node in nodes {
+        if node.refs.is_empty() {
+            continue;
+        }
+        let (table, dropped_entries) =
+            node.refs
+                .materialize(schema.clone())
+                .map_err(|error| NodeError::ReferenceTable {
+                    node: node.id,
+                    message: error.to_string(),
+                })?;
+        let dropped = dropped_entries
+            .iter()
+            .map(|(rid, _)| ReferenceId::new(*rid))
+            .collect::<Result<BTreeSet<_>, _>>()
+            .map_err(|error| NodeError::ReferenceTable {
+                node: node.id,
+                message: error.to_string(),
+            })?;
+        let table = crate::reference_persistence::repair_and_sweep_node_references(
+            node, field_map, registry, table, &dropped,
+        )
+        .map_err(|message| NodeError::ReferenceTable {
+            node: node.id,
+            message,
+        })?;
+        dropped_warnings.extend(
+            dropped_entries
+                .into_iter()
+                .map(|(rid, type_id)| (node.id, rid, type_id)),
+        );
+        if !table.is_empty() {
+            tables.insert(node.id, table);
+        }
+    }
+    dropped_warnings.sort_unstable();
+    let warnings = dropped_warnings
+        .into_iter()
+        .map(|(node, rid, type_id)| {
+            format!(
+                "Node {node} dropped serialized reference RID {rid} because concrete type ID {type_id:#018x} is absent from the authoritative reference schema"
+            )
+        })
+        .collect();
+    Ok(PreparedReferenceTables { tables, warnings })
+}
+
+#[cfg(not(feature = "scripting"))]
+fn reject_reference_tables_without_scripting(nodes: &[NodeData]) -> Result<(), NodeError> {
+    if let Some(node) = nodes.iter().find(|node| !node.refs.is_empty()) {
+        return Err(NodeError::ReferenceTable {
+            node: node.id,
+            message: "this build has no scripting support".to_string(),
+        });
+    }
+    Ok(())
+}
+
+#[cfg(feature = "scripting")]
+fn attach_reference_tables(
+    world: &mut World,
+    nodes: &[&NodeData],
+    uuid_to_entity: &HashMap<Uuid, Entity>,
+    tables: &mut HashMap<Uuid, ScriptReferenceTable>,
+) -> Result<(), NodeError> {
+    if tables.is_empty() {
+        return Ok(());
+    }
+    ScriptReferenceTable::register(world);
+    for node in nodes {
+        let Some(mut table) = tables.remove(&node.id) else {
+            continue;
+        };
+        let entity = spawned_entity(uuid_to_entity, node.id)?;
+        table
+            .bind_entity(entity)
+            .map_err(|error| NodeError::ReferenceTable {
+                node: node.id,
+                message: error.to_string(),
+            })?;
+        world.add_component(entity, table);
+    }
+    Ok(())
 }
 
 fn validate_sorted_node_count(sorted_count: usize, source_count: usize) -> Result<(), NodeError> {
@@ -627,7 +742,7 @@ fn load_parsed(
     instance_meta: Option<Vec<crate::node_instance::InstanceRootMeta>>,
 ) -> Result<NodeLoadResult, NodeError> {
     #[cfg(feature = "scripting")]
-    let node_file = {
+    let mut node_file = {
         let mut node_file = node_file;
         if let Some(field_map) =
             world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
@@ -636,6 +751,15 @@ fn load_parsed(
         }
         node_file
     };
+    #[cfg(feature = "scripting")]
+    let prepared_reference_tables =
+        prepare_reference_tables(world, registry, &mut node_file.nodes)?;
+    #[cfg(feature = "scripting")]
+    let mut reference_tables = prepared_reference_tables.tables;
+    #[cfg(feature = "scripting")]
+    let reference_warnings = prepared_reference_tables.warnings;
+    #[cfg(not(feature = "scripting"))]
+    reject_reference_tables_without_scripting(&node_file.nodes)?;
     // Validate UUID uniqueness within the file before spawning anything.
     validate_unique_node_ids(&node_file.nodes)?;
 
@@ -660,6 +784,9 @@ fn load_parsed(
     let mut uuid_to_entity: HashMap<Uuid, Entity> = HashMap::new();
     let mut all_entities = Vec::with_capacity(sorted_nodes.len());
     let mut root_entities = Vec::new();
+    #[cfg(feature = "scripting")]
+    let mut warnings = reference_warnings;
+    #[cfg(not(feature = "scripting"))]
     let mut warnings: Vec<String> = Vec::new();
 
     // First pass: spawn entities and assign UUIDs.
@@ -715,7 +842,7 @@ fn load_parsed(
             }
         }
 
-        world.register_component::<Name>("Name");
+        Name::register(world);
         if let Err(err) = validate_node_name(node.id, &node.name) {
             despawn_entities(world, &all_entities);
             return Err(err);
@@ -762,6 +889,15 @@ fn load_parsed(
             despawn_entities(world, &all_entities);
             return Err(err);
         }
+    }
+
+    // Fourth pass: attach PendingScriptFields for nodes with script data.
+    #[cfg(feature = "scripting")]
+    if let Err(err) =
+        attach_reference_tables(world, &sorted_nodes, &uuid_to_entity, &mut reference_tables)
+    {
+        despawn_entities(world, &all_entities);
+        return Err(err);
     }
 
     // Fourth pass: attach PendingScriptFields for nodes with script data.
@@ -830,8 +966,8 @@ fn load_parsed(
         // NodeInstanceSource on every expanded member.
         Some(metas) => {
             if !metas.is_empty() {
-                world.register_component::<NodeInstance>("NodeInstance");
-                world.register_component::<NodeInstanceSource>("NodeInstanceSource");
+                NodeInstance::register(world);
+                NodeInstanceSource::register(world);
             }
             for meta in metas {
                 let root_entity = match spawned_entity(&uuid_to_entity, meta.instance_root_id) {
@@ -878,7 +1014,7 @@ fn load_parsed(
                             return Err(err);
                         }
                     };
-                    world.register_component::<NodeInstance>("NodeInstance");
+                    NodeInstance::register(world);
                     world.add_component(
                         entity,
                         NodeInstance {
@@ -999,7 +1135,7 @@ fn instantiate_node_file_internal(
     source_path: Option<&str>,
 ) -> Result<NodeInstantiationResult, NodeError> {
     #[cfg(feature = "scripting")]
-    let node_file = {
+    let mut node_file = {
         let mut node_file = node_file;
         if let Some(field_map) =
             world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
@@ -1008,6 +1144,15 @@ fn instantiate_node_file_internal(
         }
         node_file
     };
+    #[cfg(feature = "scripting")]
+    let prepared_reference_tables =
+        prepare_reference_tables(world, registry, &mut node_file.nodes)?;
+    #[cfg(feature = "scripting")]
+    let mut reference_tables = prepared_reference_tables.tables;
+    #[cfg(feature = "scripting")]
+    let reference_warnings = prepared_reference_tables.warnings;
+    #[cfg(not(feature = "scripting"))]
+    reject_reference_tables_without_scripting(&node_file.nodes)?;
     validate_unique_node_ids(&node_file.nodes)?;
     validate_parent_refs(&node_file.nodes)?;
     // Resolve authoritative per-node dimensions and reject strict-hierarchy edge
@@ -1022,6 +1167,9 @@ fn instantiate_node_file_internal(
     let mut uuid_to_entity: HashMap<Uuid, Entity> = HashMap::new();
     let mut all_entities = Vec::with_capacity(sorted_nodes.len());
     let mut root_entities = Vec::new();
+    #[cfg(feature = "scripting")]
+    let mut warnings = reference_warnings;
+    #[cfg(not(feature = "scripting"))]
     let mut warnings: Vec<String> = Vec::new();
 
     // First pass: spawn entities and assign fresh UUIDs.
@@ -1111,7 +1259,7 @@ fn instantiate_node_file_internal(
             }
         }
 
-        world.register_component::<Name>("Name");
+        Name::register(world);
         if let Err(err) = validate_node_name(node.id, &node.name) {
             despawn_entities(world, &all_entities);
             return Err(err);
@@ -1145,7 +1293,7 @@ fn instantiate_node_file_internal(
 
     if let Some(source_path) = source_path {
         let instance_root = root_entities[0];
-        world.register_component::<NodeInstanceSource>("NodeInstanceSource");
+        NodeInstanceSource::register(world);
         for node in &sorted_nodes {
             let entity = match spawned_entity(&uuid_to_entity, node.id) {
                 Ok(entity) => entity,
@@ -1195,6 +1343,15 @@ fn instantiate_node_file_internal(
                 .map(|new_id| (*authoring_id, new_id))
         })
         .collect();
+
+    // Fourth pass: attach PendingScriptFields for nodes with script data.
+    #[cfg(feature = "scripting")]
+    if let Err(err) =
+        attach_reference_tables(world, &sorted_nodes, &uuid_to_entity, &mut reference_tables)
+    {
+        despawn_entities(world, &all_entities);
+        return Err(err);
+    }
 
     // Fourth pass: attach PendingScriptFields for nodes with script data.
     #[cfg(feature = "scripting")]

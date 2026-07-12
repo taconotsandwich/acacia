@@ -116,7 +116,7 @@ pub(super) fn node_scripts_value(
             rest.iter()
                 .all(|node| node.scripts.contains_key(name.as_str()))
         })
-        .map(|(name, fields)| script_state_value(snapshot, name, fields))
+        .map(|(name, fields)| script_state_value(snapshot, name, fields, &first.refs))
         .collect();
     EditorHostValue::List(scripts)
 }
@@ -132,6 +132,7 @@ fn script_state_value(
     snapshot: &EditorPanelSnapshot,
     script_name: &str,
     fields: &toml::Value,
+    refs: &acacia_node::SerializedReferenceTable,
 ) -> EditorHostValue {
     let behavior = snapshot
         .script_behaviors
@@ -149,6 +150,7 @@ fn script_state_value(
                         &field.ty,
                         table.and_then(|table| table.get(&field.name)),
                         field.default_value.as_ref(),
+                        Some(refs),
                     );
                     object([("schema", property_schema_value(field)), ("value", value)])
                 })

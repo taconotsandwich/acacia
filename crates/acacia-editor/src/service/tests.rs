@@ -755,6 +755,9 @@ fn apply_script_build_result_success_marks_scripts_saved_and_reports_info() {
             dimension: crate::state::ScriptDimension::General,
             fields: Vec::new(),
         }],
+        reference_metadata: crate::state::SerializedReferenceEditorMetadata::from_field_map(
+            &acacia_scripting_core::field_map::FieldMapResource::new(),
+        ),
         info_message: "C# scripts built to /tmp/out.".to_string(),
         descriptor_warning: None,
         script_assembly_path: std::path::PathBuf::from("/tmp/out/GameAssembly.dll"),
@@ -781,6 +784,9 @@ fn apply_script_build_result_surfaces_descriptor_warning() {
     let outcome = project::BuildOutcome {
         output_dir: std::path::PathBuf::from("/tmp/out"),
         behaviors: Vec::new(),
+        reference_metadata: crate::state::SerializedReferenceEditorMetadata::from_field_map(
+            &acacia_scripting_core::field_map::FieldMapResource::new(),
+        ),
         info_message: "C# scripts built to /tmp/out.".to_string(),
         descriptor_warning: Some(
             "script field descriptors (descriptor_manifest.json) were not found; run \

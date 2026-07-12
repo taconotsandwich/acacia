@@ -343,6 +343,7 @@ pub fn register_schema_components(
                 })?;
 
             if world.get_component::<DynamicComponents>(entity).is_none() {
+                DynamicComponents::register(world);
                 world.add_component(entity, DynamicComponents::default());
             }
             let dc = world

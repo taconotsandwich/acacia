@@ -3,6 +3,7 @@ use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{
     DynamicFieldEncoding, DynamicFieldValue, DynamicScriptFields, PendingScriptFields,
+    ScriptReferenceTable,
 };
 
 use super::*;
@@ -66,10 +67,58 @@ fn pending_script_blob_matches_full_or_simple_type_name() {
     );
 }
 
+#[test]
+fn existing_native_intent_accepts_absent_nullable_dynamic_storage() {
+    let mut world = setup_world();
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        type_aliases: Vec::new(),
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![DynamicFieldEntry {
+            kind: DynamicFieldKind::Scalar,
+            element_tag: 0,
+            key_tag: 0,
+            value_tag: DYNAMIC_TAG_STRING,
+            name: "optional".to_string(),
+            aliases: Vec::new(),
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
+        }],
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
+    }]));
+    set_world_ptr(&mut world as *mut World);
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let entity = world.spawn();
+    let mut pending = PendingScriptFields::default();
+    pending.insert_existing_native(FIELD_MAP_SCRIPT_NAME.to_string());
+    PendingScriptFields::register(&mut world);
+    world.add_component(entity, pending);
+
+    assert_eq!(
+        acacia_script_attach(FfiEntity::from(entity), TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    assert!(world.get_component::<DynamicScriptFields>(entity).is_none());
+    assert_eq!(
+        world
+            .get_component::<PendingScriptFields>(entity)
+            .and_then(|pending| pending.origin(FIELD_MAP_SCRIPT_NAME)),
+        Some(acacia_scripting_core::PendingScriptFieldOrigin::ExistingNativeStorage)
+    );
+
+    clear_world_ptr();
+}
+
 fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
     let mut data = Vec::new();
     data.extend_from_slice(b"ACSF");
     data.extend_from_slice(&VERSION.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&(entries.len() as u16).to_le_bytes());
 
     for entry in entries {
@@ -84,6 +133,7 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
 
         for field in &entry.fields {
             data.push(field.type_tag);
+            data.extend_from_slice(&u16::MAX.to_le_bytes());
             data.extend_from_slice(&field.ecs_offset.to_le_bytes());
             let name_bytes = field.name.as_bytes();
             data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
@@ -97,6 +147,7 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             data.push(field.element_tag);
             data.push(field.key_tag);
             data.push(field.value_tag);
+            data.extend_from_slice(&u16::MAX.to_le_bytes());
             let name_bytes = field.name.as_bytes();
             data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
             data.extend_from_slice(name_bytes);
@@ -110,6 +161,7 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
         data.extend_from_slice(b"{}");
     }
 
+    data.extend_from_slice(&0u16.to_le_bytes());
     data
 }
 
@@ -117,6 +169,7 @@ fn write_aggregate_layout(data: &mut Vec<u8>, layout: &[AggregateLeaf]) {
     data.extend_from_slice(&(layout.len() as u16).to_le_bytes());
     for leaf in layout {
         data.push(leaf.tag);
+        data.extend_from_slice(&u16::MAX.to_le_bytes());
         data.extend_from_slice(&(leaf.path.len() as u16).to_le_bytes());
         data.extend_from_slice(leaf.path.as_bytes());
         write_alias_vector(data, &leaf.aliases);
@@ -261,6 +314,113 @@ fn register_field_blob_zero_size_registers_no_component() {
 }
 
 #[test]
+fn identical_type_reregistration_reuses_native_storage_metadata() {
+    let mut world = setup_world();
+    world.insert_resource(empty_blob_field_map(8, 8));
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = world.spawn();
+    let type_id = ScriptTypeId::from(TYPE_ID);
+    let blob_component_id = world
+        .resource::<ScriptTypeMap>()
+        .field_blob_component_id(type_id)
+        .expect("field blob component");
+    let fixed = 0x0123_4567_89ab_cdefu64.to_le_bytes();
+    unsafe {
+        let _ = world.add_component_by_id(entity, blob_component_id, fixed.as_ptr(), fixed.len());
+    }
+    let schema = world.resource::<FieldMapResource>().reference_schema();
+    ScriptReferenceTable::register(&mut world);
+    world.add_component(entity, ScriptReferenceTable::new(schema));
+    let reference_owner = world
+        .get_component::<ScriptReferenceTable>(entity)
+        .expect("reference table")
+        .owner();
+    let registry_len = world.component_registry().iter().count();
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let script_types = world.resource::<ScriptTypeMap>();
+    assert_eq!(
+        script_types.field_blob_component_id(type_id),
+        Some(blob_component_id)
+    );
+    assert_eq!(script_types.field_blob_size(type_id), fixed.len());
+    assert_eq!(world.component_registry().iter().count(), registry_len);
+    let mut actual = [0u8; 8];
+    assert_eq!(
+        unsafe {
+            world.get_component_bytes_by_id(
+                entity,
+                blob_component_id,
+                actual.as_mut_ptr(),
+                actual.len(),
+            )
+        },
+        Some(actual.len())
+    );
+    assert_eq!(actual, fixed);
+    assert_eq!(
+        world
+            .get_component::<ScriptReferenceTable>(entity)
+            .expect("reference table after re-registration")
+            .owner(),
+        reference_owner
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn mismatched_blob_reregistration_fails_without_mutating_native_storage() {
+    let mut world = setup_world();
+    world.insert_resource(empty_blob_field_map(8, 8));
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = world.spawn();
+    let type_id = ScriptTypeId::from(TYPE_ID);
+    let blob_component_id = world
+        .resource::<ScriptTypeMap>()
+        .field_blob_component_id(type_id)
+        .expect("field blob component");
+    let fixed = 0xfedc_ba98_7654_3210u64.to_le_bytes();
+    unsafe {
+        let _ = world.add_component_by_id(entity, blob_component_id, fixed.as_ptr(), fixed.len());
+    }
+    let registry_len = world.component_registry().iter().count();
+
+    assert_eq!(
+        acacia_script_register_field_blob(TYPE_ID, 16, 8),
+        StatusCode::InvalidArgument
+    );
+
+    let script_types = world.resource::<ScriptTypeMap>();
+    assert_eq!(
+        script_types.field_blob_component_id(type_id),
+        Some(blob_component_id)
+    );
+    assert_eq!(script_types.field_blob_size(type_id), fixed.len());
+    assert_eq!(world.component_registry().iter().count(), registry_len);
+    let mut actual = [0u8; 8];
+    assert_eq!(
+        unsafe {
+            world.get_component_bytes_by_id(
+                entity,
+                blob_component_id,
+                actual.as_mut_ptr(),
+                actual.len(),
+            )
+        },
+        Some(actual.len())
+    );
+    assert_eq!(actual, fixed);
+
+    clear_world_ptr();
+}
+
+#[test]
 fn register_type_null_ptr_returns_invalid_argument() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
@@ -324,11 +484,11 @@ fn field_map_load_after_register_updates_layout() {
     let entry = FieldBlobEntry {
         type_id: type_id.0,
         type_aliases: vec![],
-        blob_size: 7,
+        blob_size: 32,
         blob_alignment: 32,
         fields: Vec::new(),
         dynamic_fields: Vec::new(),
-        default_blob: vec![0; 7],
+        default_blob: vec![0; 32],
         dynamic_defaults: Vec::new(),
     };
     let path = write_field_map(
@@ -337,11 +497,16 @@ fn field_map_load_after_register_updates_layout() {
     );
     let status = call_field_map_load(&path);
     remove_field_map_pair(&path);
-    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(
+        status,
+        StatusCode::Ok,
+        "{}",
+        acacia_scripting_core::error_buffer::peek_last_error()
+    );
 
-    let (_, expected_total) = field_map_layout(7, 32);
+    let (_, expected_total) = field_map_layout(32, 32);
     let map = world.resource::<ScriptTypeMap>();
-    assert_eq!(map.user_field_size(tid), 7);
+    assert_eq!(map.user_field_size(tid), 32);
     assert_eq!(map.field_blob_size(tid), expected_total);
     assert!(world
         .resource::<FieldMapResource>()

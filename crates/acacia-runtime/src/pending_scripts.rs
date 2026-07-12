@@ -12,6 +12,12 @@ struct PendingScriptNameCollision {
     authored_names: Vec<String>,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct PendingScriptRecordKey {
+    entity_bits: u64,
+    script_name: String,
+}
+
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct ManagedScriptAttachReport {
     pub(crate) attempted: usize,
@@ -26,8 +32,7 @@ pub(crate) struct ManagedScriptAttachReport {
 /// once at boot after `load_startup_node`, and again every frame at
 /// `Phase::PostRender` so node assets spawned at runtime (`World.Spawn` from a
 /// script) get their authored scripts too; Awake/Start then fire on the next
-/// script dispatch. Failures are log-and-move-on: the pending fields are
-/// consumed up front so a bad entry is reported once, not retried every frame.
+/// script dispatch.
 pub(crate) fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
     let _ = attach_pending_managed_scripts_report(world);
 }
@@ -43,8 +48,8 @@ pub(crate) fn attach_pending_managed_scripts_report(
     };
 
     let name_collisions = canonicalize_pending_script_names(world);
-    let entries = collect_pending_managed_script_entries(world);
-    if entries.is_empty() && name_collisions.is_empty() {
+    let (entries, skipped) = collect_pending_managed_script_entries(world, &name_collisions);
+    if entries.is_empty() && name_collisions.is_empty() && skipped.is_empty() {
         return ManagedScriptAttachReport::default();
     }
     let name_collision_count = name_collisions
@@ -81,8 +86,7 @@ pub(crate) fn attach_pending_managed_scripts_report(
         failed_details,
     };
 
-    if entries.is_empty() {
-        consume_pending_script_fields(world);
+    if entries.is_empty() && skipped.is_empty() {
         return report;
     }
 
@@ -92,8 +96,12 @@ pub(crate) fn attach_pending_managed_scripts_report(
             "managed script attach buffer is too large: {} bytes",
             buffer.len()
         );
-        report.failed = report.attempted;
-        consume_pending_script_fields(world);
+        report.failed += entries.len();
+        record_pending_script_attach_failures(
+            &mut report,
+            &entries,
+            "managed script attach buffer is too large",
+        );
         return report;
     }
 
@@ -106,11 +114,27 @@ pub(crate) fn attach_pending_managed_scripts_report(
             acacia_scripting::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
         else {
             tracing::error!("failed to enter world pointer while attaching managed scripts");
-            unsafe { (play.free)(out_ptr) };
-            report.failed = report.attempted;
-            consume_pending_script_fields(world);
+            report.failed += entries.len().max(usize::from(entries.is_empty()));
+            if entries.is_empty() {
+                report.failed_details.push(
+                    "failed to enter world pointer while finalizing pending scripts".to_owned(),
+                );
+            } else {
+                record_pending_script_attach_failures(
+                    &mut report,
+                    &entries,
+                    "failed to enter world pointer",
+                );
+            }
             return report;
         };
+
+        let finalized = consume_pending_script_records(world, &skipped);
+        collect_finalized_script_references(world, finalized, &mut report);
+
+        if entries.is_empty() {
+            return report;
+        }
 
         let created = unsafe {
             (play.enter)(
@@ -125,13 +149,12 @@ pub(crate) fn attach_pending_managed_scripts_report(
             if !out_ptr.is_null() {
                 unsafe { (play.free)(out_ptr) };
             }
-            report.failed = report.attempted;
+            report.failed += entries.len();
             record_pending_script_attach_failures(
                 &mut report,
                 &entries,
                 "managed play enter failed",
             );
-            consume_pending_script_fields(world);
             return report;
         }
         if out_ptr.is_null() || out_len <= 0 {
@@ -148,24 +171,27 @@ pub(crate) fn attach_pending_managed_scripts_report(
             if !out_ptr.is_null() {
                 unsafe { (play.free)(out_ptr) };
             }
-            report.failed = report.attempted;
+            report.failed += entries.len();
             record_pending_script_attach_failures(
                 &mut report,
                 &entries,
                 "managed play enter did not return an instance",
             );
-            consume_pending_script_fields(world);
             return report;
         }
 
         let response =
             unsafe { std::slice::from_raw_parts(out_ptr as *const u8, out_len as usize) };
         let mut pending = pending_script_attach_keys(&entries);
+        let mut successful = Vec::new();
         for chunk in response.chunks_exact(32) {
             let entity_bits = u64::from_le_bytes(chunk[0..8].try_into().unwrap());
             let type_id = u64::from_le_bytes(chunk[8..16].try_into().unwrap());
             let gc_handle = u64::from_le_bytes(chunk[16..24].try_into().unwrap());
-            let script_name = take_pending_script_name(&mut pending, entity_bits, type_id)
+            let pending_key = take_pending_script_key(&mut pending, entity_bits, type_id);
+            let script_name = pending_key
+                .as_ref()
+                .map(|key| key.script_name.clone())
                 .unwrap_or_else(|| format!("script type {type_id:#x} on entity {entity_bits:#x}"));
             let status = unsafe {
                 acacia_scripting::ffi::script::acacia_script_attach_to_world(
@@ -176,7 +202,15 @@ pub(crate) fn attach_pending_managed_scripts_report(
                 )
             };
             if status == acacia_scripting::StatusCode::Ok {
-                attached += 1;
+                if let Some(pending_key) = pending_key {
+                    attached += 1;
+                    successful.push(pending_key.record_key());
+                } else {
+                    failed += 1;
+                    report.failed_details.push(format!(
+                        "{script_name}: managed play enter returned an unrequested instance"
+                    ));
+                }
             } else {
                 failed += 1;
                 let detail = acacia_last_error_detail();
@@ -208,9 +242,10 @@ pub(crate) fn attach_pending_managed_scripts_report(
                 "{script_name} on entity {entity_bits:#x}: managed play enter did not return an instance"
             ));
         }
+        let finalized = consume_pending_script_records(world, &successful);
+        collect_finalized_script_references(world, finalized, &mut report);
     }
     unsafe { (play.free)(out_ptr) };
-    consume_pending_script_fields(world);
 
     report.attached = attached;
     report.failed += failed;
@@ -314,10 +349,27 @@ fn canonicalize_pending_script_component(
     for (canonical_name, mut scripts) in grouped {
         scripts.sort_unstable_by(|left, right| left.0.cmp(&right.0));
         if scripts.len() > 1 {
+            let authored_names = scripts
+                .iter()
+                .map(|(name, _, _)| name.clone())
+                .collect::<Vec<_>>();
+            for (authored_name, bytes, origin) in scripts {
+                match origin {
+                    acacia_scripting_core::PendingScriptFieldOrigin::AuthoredToml => {
+                        normalized.insert_authored(authored_name, bytes);
+                    }
+                    acacia_scripting_core::PendingScriptFieldOrigin::MaterializedBlob => {
+                        normalized.insert_materialized(authored_name, bytes);
+                    }
+                    acacia_scripting_core::PendingScriptFieldOrigin::ExistingNativeStorage => {
+                        normalized.insert_existing_native(authored_name);
+                    }
+                }
+            }
             collisions.push(PendingScriptNameCollision {
                 entity_bits,
                 canonical_name,
-                authored_names: scripts.into_iter().map(|(name, _, _)| name).collect(),
+                authored_names,
             });
             continue;
         }
@@ -335,37 +387,41 @@ fn canonicalize_pending_script_component(
             acacia_scripting_core::PendingScriptFieldOrigin::MaterializedBlob => {
                 normalized.insert_materialized(canonical_name, bytes);
             }
+            acacia_scripting_core::PendingScriptFieldOrigin::ExistingNativeStorage => {
+                normalized.insert_existing_native(canonical_name);
+            }
         }
     }
     (normalized, collisions)
 }
 
-/// Remove `PendingScriptFields` from every entity that carries it. The attach
-/// pass runs once per frame; without this the same authored scripts would be
-/// re-instantiated every frame.
-fn consume_pending_script_fields(world: &mut acacia_ecs::World) {
-    let type_id = acacia_core::ComponentTypeId::of::<acacia_scripting_core::PendingScriptFields>();
-    let entities: Vec<_> = world
-        .iter_component_by_id(type_id)
-        .map(|(entity, _)| entity)
-        .collect();
-    for entity in entities {
-        world.remove_component::<acacia_scripting_core::PendingScriptFields>(entity);
-    }
-}
-
 fn collect_pending_managed_script_entries(
     world: &acacia_ecs::World,
-) -> Vec<PendingManagedScriptEntry> {
+    collisions: &[PendingScriptNameCollision],
+) -> (Vec<PendingManagedScriptEntry>, Vec<PendingScriptRecordKey>) {
     let type_id = acacia_core::ComponentTypeId::of::<acacia_scripting_core::PendingScriptFields>();
     let mut entries = Vec::new();
+    let mut skipped = Vec::new();
 
     for (entity, ptr) in world.iter_component_by_id(type_id) {
         let pending = unsafe { &*(ptr as *const acacia_scripting_core::PendingScriptFields) };
         let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
         for (script_name, field_toml) in &pending.scripts {
+            if collisions.iter().any(|collision| {
+                collision.entity_bits == entity_bits
+                    && collision
+                        .authored_names
+                        .iter()
+                        .any(|name| name == script_name)
+            }) {
+                continue;
+            }
             let field_toml = normalized_pending_script_toml(script_name, field_toml);
             let Some(field_toml) = field_toml else {
+                skipped.push(PendingScriptRecordKey {
+                    entity_bits,
+                    script_name: script_name.clone(),
+                });
                 continue;
             };
             entries.push(PendingManagedScriptEntry {
@@ -381,7 +437,12 @@ fn collect_pending_managed_script_entries(
             .cmp(&b.entity_bits)
             .then_with(|| a.script_name.cmp(&b.script_name))
     });
-    entries
+    skipped.sort_unstable_by(|left, right| {
+        left.entity_bits
+            .cmp(&right.entity_bits)
+            .then_with(|| left.script_name.cmp(&right.script_name))
+    });
+    (entries, skipped)
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -389,6 +450,15 @@ struct PendingScriptAttachKey {
     entity_bits: u64,
     type_id: u64,
     script_name: String,
+}
+
+impl PendingScriptAttachKey {
+    fn record_key(&self) -> PendingScriptRecordKey {
+        PendingScriptRecordKey {
+            entity_bits: self.entity_bits,
+            script_name: self.script_name.clone(),
+        }
+    }
 }
 
 fn pending_script_attach_keys(
@@ -417,15 +487,70 @@ fn record_pending_script_attach_failures(
     }));
 }
 
-fn take_pending_script_name(
+fn take_pending_script_key(
     pending: &mut Vec<PendingScriptAttachKey>,
     entity_bits: u64,
     type_id: u64,
-) -> Option<String> {
+) -> Option<PendingScriptAttachKey> {
     let index = pending
         .iter()
         .position(|entry| entry.entity_bits == entity_bits && entry.type_id == type_id)?;
-    Some(pending.swap_remove(index).script_name)
+    Some(pending.swap_remove(index))
+}
+
+fn consume_pending_script_records(
+    world: &mut acacia_ecs::World,
+    records: &[PendingScriptRecordKey],
+) -> Vec<acacia_core::Entity> {
+    let mut grouped = std::collections::BTreeMap::<u64, Vec<&str>>::new();
+    for record in records {
+        grouped
+            .entry(record.entity_bits)
+            .or_default()
+            .push(&record.script_name);
+    }
+
+    let mut finalized = Vec::new();
+    for (entity_bits, names) in grouped {
+        let entity = acacia_core::Entity::from(acacia_scripting_core::FfiEntity(entity_bits));
+        if !world.is_alive(entity) {
+            continue;
+        }
+        let remove_component = world
+            .get_component_mut::<acacia_scripting_core::PendingScriptFields>(entity)
+            .is_some_and(|pending| {
+                for name in names {
+                    pending.remove(name);
+                }
+                pending.is_empty()
+            });
+        if remove_component
+            && world.remove_component::<acacia_scripting_core::PendingScriptFields>(entity)
+        {
+            finalized.push(entity);
+        }
+    }
+    finalized
+}
+
+fn collect_finalized_script_references(
+    world: &mut acacia_ecs::World,
+    entities: Vec<acacia_core::Entity>,
+    report: &mut ManagedScriptAttachReport,
+) {
+    for entity in entities {
+        if let Err(error) =
+            acacia_scripting::ffi::script::collect_deferred_script_references_from_world(
+                world, entity,
+            )
+        {
+            let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
+            report.failed += 1;
+            report.failed_details.push(format!(
+                "deferred reference collection on entity {entity_bits:#x}: {error}"
+            ));
+        }
+    }
 }
 
 pub(crate) fn script_type_id_from_name(name: &str) -> u64 {

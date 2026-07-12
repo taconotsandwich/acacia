@@ -172,6 +172,7 @@ fn default_field_toml(ty: &acacia_api_desc::FieldType) -> String {
         | FieldType::AssetRef { .. }
         | FieldType::EntityRef
         | FieldType::ComponentRef { .. } => "\"\"".to_string(),
+        FieldType::Reference { .. } => "0".to_string(),
         FieldType::Vec2 => "[0.0, 0.0]".to_string(),
         FieldType::Vec3 => "[0.0, 0.0, 0.0]".to_string(),
         FieldType::Vec4 | FieldType::Quat => "[0.0, 0.0, 0.0, 0.0]".to_string(),

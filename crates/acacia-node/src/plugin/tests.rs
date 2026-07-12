@@ -219,6 +219,7 @@ fn minimal_node_file(name: &str) -> NodeFile {
             transform_2d: None,
             components: toml::Table::new(),
             scripts: toml::Table::new(),
+            refs: crate::file::SerializedReferenceTable::new(),
             instance: None,
             overrides: None,
         }],
@@ -301,6 +302,7 @@ fn parsed_world_load_allows_multiple_roots_and_preserves_ids() {
         transform_2d: None,
         components: toml::Table::new(),
         scripts: toml::Table::new(),
+        refs: crate::file::SerializedReferenceTable::new(),
         instance: None,
         overrides: None,
     });

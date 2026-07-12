@@ -9,7 +9,7 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
     IDictionary
     where TKey : notnull
 {
-    private readonly AcaciaScript _owner;
+    private readonly IScriptCollectionStorageBackend _storage;
     private readonly string _name;
     private readonly ScriptCollectionCodec<TKey> _keyCodec;
     private readonly ScriptCollectionCodec<TValue> _valueCodec;
@@ -22,17 +22,30 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
         string name,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec)
+        : this(AcaciaScriptCollectionStorageBackend.For(owner), name, keyCodec, valueCodec)
     {
-        _owner = owner;
+    }
+
+    internal AcaciaScriptDictionary(
+        IScriptCollectionStorageBackend storage,
+        string name,
+        ScriptCollectionCodec<TKey> keyCodec,
+        ScriptCollectionCodec<TValue> valueCodec)
+    {
+        ArgumentNullException.ThrowIfNull(storage);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(keyCodec);
+        ArgumentNullException.ThrowIfNull(valueCodec);
+        _storage = storage;
         _name = name;
         _keyCodec = keyCodec;
         _valueCodec = valueCodec;
-        _comparer = keyCodec.CreateGuardedComparer(owner.RequireCollectionThread);
+        _comparer = keyCodec.CreateGuardedComparer(storage.RequireThread);
         _keys = new KeyCollection(this);
         _values = new ValueCollection(this);
     }
 
-    public int Count => _owner.DictionaryCount(_name, _keyCodec.Tag, _valueCodec.Tag);
+    public int Count => _storage.GetDictionaryCount(_name, _keyCodec, _valueCodec);
 
     public bool IsReadOnly => false;
 
@@ -64,14 +77,13 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
         }
         set
         {
-            byte[] encodedKey = EncodeKey(key);
-            byte[] encodedValue = _valueCodec.Encode(value);
-            _owner.DictionaryUpsert(
+            ValidateKey(key);
+            _storage.UpsertDictionary(
                 _name,
-                _keyCodec.Tag,
-                _valueCodec.Tag,
-                encodedKey,
-                encodedValue,
+                _keyCodec,
+                _valueCodec,
+                key,
+                value,
                 addOnly: false);
         }
     }
@@ -100,14 +112,13 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
 
     public bool TryAdd(TKey key, TValue value)
     {
-        byte[] encodedKey = EncodeKey(key);
-        byte[] encodedValue = _valueCodec.Encode(value);
-        DictionaryWriteResult result = _owner.DictionaryUpsert(
+        ValidateKey(key);
+        DictionaryWriteResult result = _storage.UpsertDictionary(
             _name,
-            _keyCodec.Tag,
-            _valueCodec.Tag,
-            encodedKey,
-            encodedValue,
+            _keyCodec,
+            _valueCodec,
+            key,
+            value,
             addOnly: true);
         return result == DictionaryWriteResult.Inserted;
     }
@@ -115,34 +126,34 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
     void IDictionary.Add(object key, object? value) => Add(CastKey(key), CastValue<TValue>(value, nameof(value)));
 
     public bool ContainsKey(TKey key)
-        => _owner.DictionaryTryGet(
+    {
+        ValidateKey(key);
+        return _storage.TryGetDictionaryValue(
             _name,
-            _keyCodec.Tag,
-            _valueCodec.Tag,
-            EncodeKey(key),
+            _keyCodec,
+            _valueCodec,
+            key,
             out _);
+    }
 
     public bool ContainsValue(TValue value) => _values.Contains(value);
 
     public bool TryGetValue(TKey key, out TValue value)
     {
-        if (_owner.DictionaryTryGet(
-                _name,
-                _keyCodec.Tag,
-                _valueCodec.Tag,
-                EncodeKey(key),
-                out byte[] encodedValue))
-        {
-            value = _valueCodec.Decode(encodedValue);
-            return true;
-        }
-
-        value = default!;
-        return false;
+        ValidateKey(key);
+        return _storage.TryGetDictionaryValue(
+            _name,
+            _keyCodec,
+            _valueCodec,
+            key,
+            out value);
     }
 
     public bool Remove(TKey key)
-        => _owner.DictionaryRemove(_name, _keyCodec.Tag, _valueCodec.Tag, EncodeKey(key));
+    {
+        ValidateKey(key);
+        return _storage.RemoveDictionaryValue(_name, _keyCodec, _valueCodec, key);
+    }
 
     public bool Remove(TKey key, out TValue value)
     {
@@ -162,7 +173,7 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
 
     bool IDictionary.Contains(object key) => IsCompatibleKey(key) && ContainsKey((TKey)key);
 
-    public void Clear() => _owner.DictionaryClear(_name, _keyCodec.Tag, _valueCodec.Tag);
+    public void Clear() => _storage.ClearDictionary(_name, _keyCodec, _valueCodec);
 
     public void Add(KeyValuePair<TKey, TValue> item) => Add(item.Key, item.Value);
 
@@ -228,25 +239,21 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
 
     object ICollection.SyncRoot => this;
 
-    internal ulong FieldVersion => _owner.CollectionVersion(_name);
+    internal ulong FieldVersion => _storage.GetHashCollectionVersion(_name);
 
     internal KeyValuePair<TKey, TValue> GetEntry(int index)
-    {
-        (byte[] key, byte[] value) = _owner.DictionaryEntry(
+        => _storage.GetDictionaryEntry(
             _name,
-            _keyCodec.Tag,
-            _valueCodec.Tag,
+            _keyCodec,
+            _valueCodec,
             index);
-        return new KeyValuePair<TKey, TValue>(_keyCodec.Decode(key), _valueCodec.Decode(value));
-    }
 
-    private byte[] EncodeKey(TKey key)
+    private void ValidateKey(TKey key)
     {
         if (_keyCodec.IsAggregate || _valueCodec.IsAggregate)
-            _owner.RequireCollectionThread();
+            _storage.RequireThread();
         if (key is null)
             throw new ArgumentNullException(nameof(key));
-        return _keyCodec.Encode(key);
     }
 
     private static bool IsCompatibleKey(object? key)

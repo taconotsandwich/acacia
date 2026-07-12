@@ -3,8 +3,8 @@ use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn
 use crate::dispatch::{
     DispatchBatchFn, ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn,
     ManagedPlayExitFn, ManagedPlayFreeFn, OnAwakeFn, OnCollision2DFn, OnCollision3DFn, OnDestroyFn,
-    OnDisableFn, OnEnableFn, OnTrigger2DFn, OnTrigger3DFn, ScriptDispatcher, ScriptFrameFn,
-    SwapEventsFn,
+    OnDisableFn, OnEnableFn, OnReferencesCollectedFn, OnTrigger2DFn, OnTrigger3DFn,
+    ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
 };
 
 #[cfg(not(target_os = "ios"))]
@@ -41,11 +41,12 @@ pub struct NativeAotRuntime {
     /// iOS links the managed runtime into the executable, so there is no
     /// library handle to retain there.
     #[cfg(not(target_os = "ios"))]
-    _library: acacia_dylib::DynamicLibrary,
+    _library: std::mem::ManuallyDrop<acacia_dylib::DynamicLibrary>,
     pub init: ManagedInitFn,
     pub version: ManagedVersionFn,
     pub dispatch_batch: DispatchBatchFn,
     pub on_destroy: OnDestroyFn,
+    pub on_references_collected: OnReferencesCollectedFn,
     pub on_awake: OnAwakeFn,
     pub begin_script_frame: ScriptFrameFn,
     pub end_script_frame: ScriptFrameFn,
@@ -102,6 +103,7 @@ impl NativeAotRuntime {
             ScriptDispatcher {
                 dispatch_batch: Some(self.dispatch_batch),
                 on_destroy: Some(self.on_destroy),
+                on_references_collected: Some(self.on_references_collected),
                 on_awake: Some(self.on_awake),
                 begin_script_frame: Some(self.begin_script_frame),
                 end_script_frame: Some(self.end_script_frame),

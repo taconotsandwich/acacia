@@ -2,8 +2,8 @@ use super::{ManagedInitFn, ManagedVersionFn, NativeAotRuntime};
 use crate::data_dispatch::{DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
     DispatchBatchFn, ManagedApplyProjectRendererFn, ManagedPlayEnterFn, ManagedPlayExitFn,
-    ManagedPlayFreeFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, ScriptFrameFn,
-    SwapEventsFn,
+    ManagedPlayFreeFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnReferencesCollectedFn,
+    ScriptFrameFn, SwapEventsFn,
 };
 #[cfg(feature = "acacia-physics2d")]
 use crate::dispatch::{OnCollision2DFn, OnTrigger2DFn};
@@ -36,6 +36,7 @@ impl NativeAotRuntime {
             fn acacia_managed_version();
             fn managed_dispatch_batch();
             fn managed_on_destroy();
+            fn managed_on_references_collected();
             fn managed_on_awake();
             fn managed_begin_script_frame();
             fn managed_end_script_frame();
@@ -79,6 +80,9 @@ impl NativeAotRuntime {
                 version: bind!(acacia_managed_version as ManagedVersionFn),
                 dispatch_batch: bind!(managed_dispatch_batch as DispatchBatchFn),
                 on_destroy: bind!(managed_on_destroy as OnDestroyFn),
+                on_references_collected: bind!(
+                    managed_on_references_collected as OnReferencesCollectedFn
+                ),
                 on_awake: bind!(managed_on_awake as OnAwakeFn),
                 begin_script_frame: bind!(managed_begin_script_frame as ScriptFrameFn),
                 end_script_frame: bind!(managed_end_script_frame as ScriptFrameFn),

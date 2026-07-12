@@ -9,6 +9,7 @@ use acacia_scripting_core::{FfiBool, FfiEntity, FfiGCHandle, FfiScriptTypeId, St
 
 use super::fields::{
     hydrate_resolved_dynamic_fields, resolve_pending_script_fields, script_has_dynamic_fields,
+    validate_existing_native_script_storage,
 };
 
 struct AttachDispatch {
@@ -85,6 +86,8 @@ fn attach_script_storage(
 
     let bits = (e.generation() as u64) << 32 | e.index() as u64;
     let gc = gc_handle.0;
+
+    validate_existing_native_script_storage(world, e, tid)?;
 
     let fixed_blob_size = field_blob_comp_id
         .filter(|blob_cid| !world.has_component_by_id(e, *blob_cid))
@@ -238,65 +241,92 @@ pub extern "C" fn acacia_script_detach(entity: FfiEntity, type_id: FfiScriptType
         entity,
         type_id
     );
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+    match with_world_mut(|world| detach_script_storage(world, entity, type_id, true)) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
         }
-        let tid = ScriptTypeId::from(type_id);
+    }
+}
 
-        let (comp_id, mask) = {
-            let stm = match world.get_resource::<ScriptTypeMap>() {
-                Some(m) => m,
-                None => {
-                    set_last_error("script not found on entity");
-                    return StatusCode::ScriptNotFound;
-                }
-            };
-            match stm.component_id(tid) {
-                Some(cid) => (cid, stm.callback_mask(tid).unwrap_or(CallbackMask::ALL)),
-                None => {
-                    set_last_error("script not found on entity");
-                    return StatusCode::ScriptNotFound;
-                }
+pub unsafe fn acacia_script_detach_for_reload_from_world(
+    world: *mut acacia_ecs::World,
+    entity: FfiEntity,
+    type_id: FfiScriptTypeId,
+) -> StatusCode {
+    if world.is_null() {
+        set_last_error("no world pointer set");
+        return StatusCode::InternalError;
+    }
+    detach_script_storage(unsafe { &mut *world }, entity, type_id, false)
+}
+
+fn detach_script_storage(
+    world: &mut acacia_ecs::World,
+    entity: FfiEntity,
+    type_id: FfiScriptTypeId,
+    remove_native_fields: bool,
+) -> StatusCode {
+    let e = acacia_core::Entity::from(entity);
+    if !world.is_alive(e) {
+        set_last_error("entity is not alive");
+        return StatusCode::EntityDead;
+    }
+    let tid = ScriptTypeId::from(type_id);
+
+    let (comp_id, mask) = {
+        let stm = match world.get_resource::<ScriptTypeMap>() {
+            Some(m) => m,
+            None => {
+                set_last_error("script not found on entity");
+                return StatusCode::ScriptNotFound;
             }
         };
-
-        let (gc, was_enabled) = unsafe {
-            match world.get_component_ptr_mut_by_id(e, comp_id) {
-                Some(ptr) => {
-                    let slot = &*(ptr as *const ScriptSlot);
-                    (slot.gc_handle, slot.enabled != 0)
-                }
-                None => {
-                    set_last_error("script not found on entity");
-                    return StatusCode::ScriptNotFound;
-                }
-            }
-        };
-        let dispatcher = world.resource::<ScriptDispatcher>();
-        let on_disable = dispatcher.on_disable;
-        let on_destroy = dispatcher.on_destroy;
-        let bits = (e.generation() as u64) << 32 | e.index() as u64;
-
-        if was_enabled && mask.has(CallbackMask::CB_ON_DISABLE) {
-            if let Some(f) = on_disable {
-                unsafe { f(gc, bits) };
+        match stm.component_id(tid) {
+            Some(cid) => (cid, stm.callback_mask(tid).unwrap_or(CallbackMask::ALL)),
+            None => {
+                set_last_error("script not found on entity");
+                return StatusCode::ScriptNotFound;
             }
         }
+    };
 
-        if mask.has(CallbackMask::CB_DESTROY) {
-            if let Some(f) = on_destroy {
-                unsafe { f(gc, bits) };
+    let (gc, was_enabled) = unsafe {
+        match world.get_component_ptr_mut_by_id(e, comp_id) {
+            Some(ptr) => {
+                let slot = &*(ptr as *const ScriptSlot);
+                (slot.gc_handle, slot.enabled != 0)
+            }
+            None => {
+                set_last_error("script not found on entity");
+                return StatusCode::ScriptNotFound;
             }
         }
+    };
+    let dispatcher = world.resource::<ScriptDispatcher>();
+    let on_disable = dispatcher.on_disable;
+    let on_destroy = dispatcher.on_destroy;
+    let bits = (e.generation() as u64) << 32 | e.index() as u64;
 
-        let field_blob_comp_id = world
-            .get_resource::<ScriptTypeMap>()
-            .and_then(|m| m.field_blob_component_id(tid));
+    if was_enabled && mask.has(CallbackMask::CB_ON_DISABLE) {
+        if let Some(f) = on_disable {
+            unsafe { f(gc, bits) };
+        }
+    }
 
-        let _ = world.remove_component_by_id(e, comp_id);
+    if mask.has(CallbackMask::CB_DESTROY) {
+        if let Some(f) = on_destroy {
+            unsafe { f(gc, bits) };
+        }
+    }
+
+    let field_blob_comp_id = world
+        .get_resource::<ScriptTypeMap>()
+        .and_then(|m| m.field_blob_component_id(tid));
+
+    let _ = world.remove_component_by_id(e, comp_id);
+    if remove_native_fields {
         if let Some(blob_cid) = field_blob_comp_id {
             let _ = world.remove_component_by_id(e, blob_cid);
         }
@@ -310,15 +340,9 @@ pub extern "C" fn acacia_script_detach(entity: FfiEntity, type_id: FfiScriptType
         if remove_dynamic_component {
             let _ = world.remove_component::<DynamicScriptFields>(e);
         }
-
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
     }
+
+    StatusCode::Ok
 }
 
 /// Enable or disable a script instance on an entity.

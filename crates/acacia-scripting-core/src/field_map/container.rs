@@ -1,6 +1,6 @@
 //! `field_map.bin` container: the versioned header (`ACSF` magic + version)
 //! and the per-type blob table that the post-build FieldScanner emits. Parsing
-//! yields the [`FieldBlobEntry`] list registered at engine startup.
+//! yields the complete [`FieldMapMetadata`] document registered at engine startup.
 
 use std::collections::HashSet;
 use std::io::{self, Read};
@@ -12,23 +12,31 @@ use super::dynamic_field::{
     dictionary_row, dynamic_toml_to_binary, null_toml_value, validate_dynamic_field_payload,
 };
 use super::types::{
-    AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
-    FieldEntry, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32,
-    DYNAMIC_TAG_F64, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8,
-    DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64,
-    DYNAMIC_TAG_U8, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
-    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, VERSION,
+    AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole,
+    FieldBlobEntry, FieldEntry, FieldMapMetadata, ReferenceBinding, ReferenceContract,
+    ReferenceContractId, ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry,
+    SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR,
+    DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64,
+    DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32,
+    DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
+    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID, VERSION,
 };
 
 pub(crate) const MAGIC: &[u8; 4] = b"ACSF";
 const MAX_FIELD_BLOB_SIZE: u32 = u16::MAX as u32 + 17;
 const RESERVED_SCRIPT_METADATA_PATH: &str = "__acacia";
+const NO_REFERENCE_CONTRACT: u16 = u16::MAX;
 
 /// Load `field_map.bin` from the given path.
-/// Returns an empty vec if the file does not exist.
-pub fn load_field_map(path: &Path) -> io::Result<Vec<FieldBlobEntry>> {
+/// Returns empty metadata if the file does not exist.
+pub fn load_field_map(path: &Path) -> io::Result<FieldMapMetadata> {
     if !path.exists() {
-        return Ok(Vec::new());
+        return Ok(FieldMapMetadata {
+            script_types: Vec::new(),
+            reference_types: Vec::new(),
+            reference_contracts: Vec::new(),
+            reference_bindings: Vec::new(),
+        });
     }
 
     let data = std::fs::read(path)?;
@@ -36,7 +44,7 @@ pub fn load_field_map(path: &Path) -> io::Result<Vec<FieldBlobEntry>> {
 }
 
 /// Parse a `field_map.bin` from a byte slice.
-pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
+pub fn parse_field_map(data: &[u8]) -> io::Result<FieldMapMetadata> {
     let mut cursor = io::Cursor::new(data);
 
     let mut magic = [0u8; 4];
@@ -56,157 +64,63 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
         ));
     }
 
-    let entry_count = read_u16_le(&mut cursor)? as usize;
-    let mut entries = Vec::with_capacity(entry_count);
-    let mut type_ids = HashSet::with_capacity(entry_count);
+    let reference_contracts = read_reference_contracts(&mut cursor)?;
+    let script_count = read_u16_le(&mut cursor)? as usize;
+    let mut script_types = Vec::with_capacity(script_count);
+    let mut reference_bindings = Vec::new();
+    let mut type_ids = HashSet::new();
 
-    for _ in 0..entry_count {
-        let type_id = read_u64_le(&mut cursor)?;
-        let type_alias_count = read_u16_le(&mut cursor)? as usize;
-        let mut type_aliases = Vec::with_capacity(type_alias_count);
-        for _ in 0..type_alias_count {
-            type_aliases.push(read_u64_le(&mut cursor)?);
-        }
-        validate_type_ids(type_id, &type_aliases, &mut type_ids)?;
-        let blob_size = read_u32_le(&mut cursor)?;
-        let blob_alignment = read_u32_le(&mut cursor)?;
-        if blob_size > MAX_FIELD_BLOB_SIZE {
-            return Err(invalid_data(format!(
-                "field-map blob size {blob_size} exceeds the u16-offset layout range"
-            )));
-        }
-        if blob_alignment == 0 || !blob_alignment.is_power_of_two() {
-            return Err(invalid_data(format!(
-                "field-map blob alignment {blob_alignment} is not a nonzero power of two"
-            )));
-        }
-        let field_count = read_u16_le(&mut cursor)? as usize;
+    for _ in 0..script_count {
+        script_types.push(read_field_blob_entry(
+            &mut cursor,
+            data,
+            &reference_contracts,
+            SerializedTypeOwnerKind::Script,
+            &mut type_ids,
+            &mut reference_bindings,
+        )?);
+    }
 
-        let mut fields = Vec::with_capacity(field_count);
-        for _ in 0..field_count {
-            let mut tag = [0u8; 1];
-            cursor.read_exact(&mut tag)?;
-            let type_tag = tag[0];
-
-            let ecs_offset = read_u16_le(&mut cursor)?;
-
-            let name = read_string(&mut cursor)?;
-            let aliases = read_alias_vector(&mut cursor)?;
-
-            fields.push(FieldEntry {
-                type_tag,
-                ecs_offset,
-                name,
-                aliases,
-            });
-        }
-
-        let dynamic_count = read_u16_le(&mut cursor)? as usize;
-
-        let mut dynamic_fields = Vec::with_capacity(dynamic_count);
-        for _ in 0..dynamic_count {
-            let mut kind = [0u8; 1];
-            cursor.read_exact(&mut kind)?;
-            let kind = DynamicFieldKind::from_u8(kind[0])?;
-
-            let mut tags = [0u8; 3];
-            cursor.read_exact(&mut tags)?;
-
-            let name = read_string(&mut cursor)?;
-            let aliases = read_alias_vector(&mut cursor)?;
-
-            let element_layout = read_aggregate_layout(&mut cursor)?;
-            let key_layout = read_aggregate_layout(&mut cursor)?;
-            let value_layout = read_aggregate_layout(&mut cursor)?;
-
-            let field = DynamicFieldEntry {
-                kind,
-                element_tag: tags[0],
-                key_tag: tags[1],
-                value_tag: tags[2],
-                name,
-                aliases,
-                element_layout,
-                key_layout,
-                value_layout,
-            };
-            validate_dynamic_field_tags(&field)?;
-            dynamic_fields.push(field);
-        }
-        validate_script_paths(&fields, &dynamic_fields)?;
-
-        let defaults_len = read_u32_le(&mut cursor)? as usize;
-        let remaining = data
-            .len()
-            .checked_sub(cursor.position() as usize)
-            .ok_or_else(|| invalid_data("field-map cursor advanced beyond its input"))?;
-        if defaults_len > remaining {
+    let reference_type_count = read_u16_le(&mut cursor)? as usize;
+    let mut reference_types = Vec::with_capacity(reference_type_count);
+    let mut previous_name: Option<String> = None;
+    for _ in 0..reference_type_count {
+        let full_name = read_string(&mut cursor)?;
+        validate_type_name(&full_name, "reference type fullName")?;
+        if previous_name.as_deref().is_some_and(|previous| {
+            ordinal_compare(previous, &full_name) != std::cmp::Ordering::Less
+        }) {
             return Err(invalid_data(
-                "field-map declaration-default length exceeds the remaining input",
+                "reference types must be in strict ordinal fullName order",
             ));
         }
-        let mut defaults_bytes = vec![0u8; defaults_len];
-        cursor.read_exact(&mut defaults_bytes)?;
-        let defaults = serde_json::from_slice::<JsonValue>(&defaults_bytes)
-            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-        let defaults = defaults.as_object().ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                "field-map declaration defaults must be a JSON object",
-            )
-        })?;
-        validate_default_keys(defaults, &fields, &dynamic_fields)?;
-
-        let default_blob = encode_fixed_defaults(defaults, &fields, blob_size as usize)?;
-
-        let mut dynamic_defaults = Vec::with_capacity(dynamic_fields.len());
-        for field in &dynamic_fields {
-            let value = defaults.get(&field.name).ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    format!(
-                        "missing declaration default for dynamic field {}",
-                        field.name
-                    ),
-                )
-            })?;
-            if !has_native_declaration_default(field) {
-                continue;
-            }
-            let toml_value = dynamic_default_to_toml(value, field)?;
-            let bytes = dynamic_toml_to_binary(&toml_value, field).ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    format!(
-                        "invalid declaration default for dynamic field {}",
-                        field.name
-                    ),
-                )
-            })?;
-            if !validate_dynamic_field_payload(&bytes, field) {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    format!(
-                        "declaration default for dynamic field {} violates its wire layout",
-                        field.name
-                    ),
-                ));
-            }
-            dynamic_defaults.push(DynamicFieldDefault {
-                name: field.name.clone(),
-                bytes,
-            });
+        previous_name = Some(full_name.clone());
+        let mut factory_eligible = [0u8; 1];
+        cursor.read_exact(&mut factory_eligible)?;
+        if factory_eligible[0] != 1 {
+            return Err(invalid_data(format!(
+                "reference type {full_name:?} must be factory eligible"
+            )));
         }
-
-        entries.push(FieldBlobEntry {
-            type_id,
-            type_aliases,
-            blob_size,
-            blob_alignment,
-            fields,
-            dynamic_fields,
-            default_blob,
-            dynamic_defaults,
+        let field_blob = read_field_blob_entry(
+            &mut cursor,
+            data,
+            &reference_contracts,
+            SerializedTypeOwnerKind::Reference,
+            &mut type_ids,
+            &mut reference_bindings,
+        )?;
+        let expected_type_id = xxhash_rust::xxh64::xxh64(full_name.as_bytes(), 0);
+        if field_blob.type_id != expected_type_id {
+            return Err(invalid_data(format!(
+                "reference type {full_name:?} has type ID {:#018x}, but its canonical xxHash64 ID is {expected_type_id:#018x}",
+                field_blob.type_id
+            )));
+        }
+        reference_types.push(ReferenceTypeEntry {
+            full_name,
+            factory_eligible: true,
+            field_blob,
         });
     }
 
@@ -216,7 +130,353 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
             "field_map contains trailing bytes",
         ));
     }
-    Ok(entries)
+    validate_reference_graph(&reference_contracts, &reference_types, &reference_bindings)?;
+
+    Ok(FieldMapMetadata {
+        script_types,
+        reference_types,
+        reference_contracts,
+        reference_bindings,
+    })
+}
+
+fn read_reference_contracts(cursor: &mut io::Cursor<&[u8]>) -> io::Result<Vec<ReferenceContract>> {
+    let count = read_u16_le(cursor)?;
+    if count == NO_REFERENCE_CONTRACT {
+        return Err(invalid_data(
+            "field-map reference contract count must be below 65535",
+        ));
+    }
+    let mut contracts = Vec::with_capacity(usize::from(count));
+    let mut previous_declared: Option<String> = None;
+    for _ in 0..count {
+        let declared_type = read_string(cursor)?;
+        validate_type_name(&declared_type, "reference contract declaredType")?;
+        if previous_declared.as_deref().is_some_and(|previous| {
+            ordinal_compare(previous, &declared_type) != std::cmp::Ordering::Less
+        }) {
+            return Err(invalid_data(
+                "reference contracts must be in strict ordinal declaredType order",
+            ));
+        }
+        previous_declared = Some(declared_type.clone());
+
+        let implementer_count = read_u16_le(cursor)? as usize;
+        let mut implementers = Vec::with_capacity(implementer_count);
+        let mut previous_implementer: Option<String> = None;
+        let mut implementer_ids = HashSet::with_capacity(implementer_count);
+        for _ in 0..implementer_count {
+            let full_name = read_string(cursor)?;
+            validate_type_name(&full_name, "reference contract implementer fullName")?;
+            if previous_implementer.as_deref().is_some_and(|previous| {
+                ordinal_compare(previous, &full_name) != std::cmp::Ordering::Less
+            }) {
+                return Err(invalid_data(format!(
+                    "reference contract {declared_type:?} implementers must be in strict ordinal fullName order"
+                )));
+            }
+            previous_implementer = Some(full_name.clone());
+            let type_id = read_u64_le(cursor)?;
+            let expected_type_id = xxhash_rust::xxh64::xxh64(full_name.as_bytes(), 0);
+            if type_id != expected_type_id {
+                return Err(invalid_data(format!(
+                    "reference implementer {full_name:?} has type ID {type_id:#018x}, but its canonical xxHash64 ID is {expected_type_id:#018x}"
+                )));
+            }
+            if !implementer_ids.insert(type_id) {
+                return Err(invalid_data(format!(
+                    "reference contract {declared_type:?} repeats implementer type ID {type_id:#018x}"
+                )));
+            }
+            implementers.push(ReferenceImplementer { full_name, type_id });
+        }
+        contracts.push(ReferenceContract {
+            declared_type,
+            implementers,
+        });
+    }
+    Ok(contracts)
+}
+
+fn read_field_blob_entry(
+    cursor: &mut io::Cursor<&[u8]>,
+    data: &[u8],
+    contracts: &[ReferenceContract],
+    owner_kind: SerializedTypeOwnerKind,
+    global_type_ids: &mut HashSet<u64>,
+    bindings: &mut Vec<ReferenceBinding>,
+) -> io::Result<FieldBlobEntry> {
+    let type_id = read_u64_le(cursor)?;
+    let type_alias_count = read_u16_le(cursor)? as usize;
+    let mut type_aliases = Vec::with_capacity(type_alias_count);
+    for _ in 0..type_alias_count {
+        type_aliases.push(read_u64_le(cursor)?);
+    }
+    validate_type_ids(type_id, &type_aliases, global_type_ids)?;
+
+    let blob_size = read_u32_le(cursor)?;
+    let blob_alignment = read_u32_le(cursor)?;
+    if blob_size > MAX_FIELD_BLOB_SIZE {
+        return Err(invalid_data(format!(
+            "field-map blob size {blob_size} exceeds the u16-offset layout range"
+        )));
+    }
+    if blob_alignment == 0 || !blob_alignment.is_power_of_two() {
+        return Err(invalid_data(format!(
+            "field-map blob alignment {blob_alignment} is not a nonzero power of two"
+        )));
+    }
+
+    let field_count = read_u16_le(cursor)? as usize;
+    let mut fields = Vec::with_capacity(field_count);
+    for _ in 0..field_count {
+        let mut tag = [0u8; 1];
+        cursor.read_exact(&mut tag)?;
+        let type_tag = tag[0];
+        let contract_id = read_contract_id(cursor, type_tag, contracts.len(), "fixed field")?;
+        let ecs_offset = read_u16_le(cursor)?;
+        let name = read_string(cursor)?;
+        let aliases = read_alias_vector(cursor)?;
+        if let Some(contract_id) = contract_id {
+            bindings.push(ReferenceBinding {
+                owner_kind,
+                owner_type_id: type_id,
+                field_name: name.clone(),
+                role: ReferenceFieldRole::Fixed,
+                contract_id,
+            });
+        }
+        fields.push(FieldEntry {
+            type_tag,
+            ecs_offset,
+            name,
+            aliases,
+        });
+    }
+    validate_fixed_layout(&fields, blob_size, blob_alignment)?;
+
+    let dynamic_count = read_u16_le(cursor)? as usize;
+    let mut dynamic_fields = Vec::with_capacity(dynamic_count);
+    for _ in 0..dynamic_count {
+        let mut kind = [0u8; 1];
+        cursor.read_exact(&mut kind)?;
+        let kind = DynamicFieldKind::from_u8(kind[0])?;
+        let mut tags = [0u8; 3];
+        cursor.read_exact(&mut tags)?;
+        let direct_reference_tag = direct_dynamic_reference_tag(kind, tags)?;
+        let contract_id = read_contract_id(
+            cursor,
+            direct_reference_tag.unwrap_or(0),
+            contracts.len(),
+            "dynamic field",
+        )?;
+        let name = read_string(cursor)?;
+        let aliases = read_alias_vector(cursor)?;
+        let (element_layout, element_references) = read_aggregate_layout(cursor, contracts.len())?;
+        let (key_layout, key_references) = read_aggregate_layout(cursor, contracts.len())?;
+        let (value_layout, value_references) = read_aggregate_layout(cursor, contracts.len())?;
+
+        if !key_references.is_empty() {
+            return Err(invalid_data(format!(
+                "dynamic field {name} cannot contain reference RID leaves in a dictionary key layout"
+            )));
+        }
+        if let Some(contract_id) = contract_id {
+            let role = match kind {
+                DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => {
+                    DynamicReferenceRole::Element
+                }
+                DynamicFieldKind::Dictionary => DynamicReferenceRole::Value,
+                DynamicFieldKind::Scalar => {
+                    return Err(invalid_data(format!(
+                        "dynamic field {name} cannot use a direct reference RID scalar"
+                    )));
+                }
+            };
+            bindings.push(ReferenceBinding {
+                owner_kind,
+                owner_type_id: type_id,
+                field_name: name.clone(),
+                role: ReferenceFieldRole::Dynamic {
+                    role,
+                    aggregate_path: None,
+                },
+                contract_id,
+            });
+        }
+        append_aggregate_reference_bindings(
+            bindings,
+            owner_kind,
+            type_id,
+            &name,
+            DynamicReferenceRole::Element,
+            element_references,
+        );
+        append_aggregate_reference_bindings(
+            bindings,
+            owner_kind,
+            type_id,
+            &name,
+            DynamicReferenceRole::Value,
+            value_references,
+        );
+
+        let field = DynamicFieldEntry {
+            kind,
+            element_tag: tags[0],
+            key_tag: tags[1],
+            value_tag: tags[2],
+            name,
+            aliases,
+            element_layout,
+            key_layout,
+            value_layout,
+        };
+        validate_dynamic_field_tags(&field)?;
+        dynamic_fields.push(field);
+    }
+    validate_script_paths(&fields, &dynamic_fields)?;
+
+    let defaults_len = read_u32_le(cursor)? as usize;
+    let remaining = data
+        .len()
+        .checked_sub(cursor.position() as usize)
+        .ok_or_else(|| invalid_data("field-map cursor advanced beyond its input"))?;
+    if defaults_len > remaining {
+        return Err(invalid_data(
+            "field-map declaration-default length exceeds the remaining input",
+        ));
+    }
+    let mut defaults_bytes = vec![0u8; defaults_len];
+    cursor.read_exact(&mut defaults_bytes)?;
+    let defaults = serde_json::from_slice::<JsonValue>(&defaults_bytes)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+    let defaults = defaults
+        .as_object()
+        .ok_or_else(|| invalid_data("field-map declaration defaults must be a JSON object"))?;
+    validate_default_keys(defaults, &fields, &dynamic_fields)?;
+    validate_reference_defaults(
+        defaults,
+        &fields,
+        &dynamic_fields,
+        bindings,
+        owner_kind,
+        type_id,
+    )?;
+
+    let default_blob = encode_fixed_defaults(defaults, &fields, blob_size as usize)?;
+    let mut dynamic_defaults = Vec::with_capacity(dynamic_fields.len());
+    for field in &dynamic_fields {
+        let value = defaults.get(&field.name).ok_or_else(|| {
+            invalid_data(format!(
+                "missing declaration default for dynamic field {}",
+                field.name
+            ))
+        })?;
+        if !has_native_declaration_default(field) {
+            continue;
+        }
+        let toml_value = dynamic_default_to_toml(value, field)?;
+        let bytes = dynamic_toml_to_binary(&toml_value, field).ok_or_else(|| {
+            invalid_data(format!(
+                "invalid declaration default for dynamic field {}",
+                field.name
+            ))
+        })?;
+        if !validate_dynamic_field_payload(&bytes, field) {
+            return Err(invalid_data(format!(
+                "declaration default for dynamic field {} violates its wire layout",
+                field.name
+            )));
+        }
+        dynamic_defaults.push(DynamicFieldDefault {
+            name: field.name.clone(),
+            bytes,
+        });
+    }
+
+    Ok(FieldBlobEntry {
+        type_id,
+        type_aliases,
+        blob_size,
+        blob_alignment,
+        fields,
+        dynamic_fields,
+        default_blob,
+        dynamic_defaults,
+    })
+}
+
+fn direct_dynamic_reference_tag(kind: DynamicFieldKind, tags: [u8; 3]) -> io::Result<Option<u8>> {
+    let [element_tag, key_tag, value_tag] = tags;
+    if key_tag == FIELD_TAG_REFERENCE_RID {
+        return Err(invalid_data(
+            "reference RID cannot be used as a dictionary key",
+        ));
+    }
+    let direct = match kind {
+        DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set
+            if element_tag == FIELD_TAG_REFERENCE_RID =>
+        {
+            Some(element_tag)
+        }
+        DynamicFieldKind::Dictionary if value_tag == FIELD_TAG_REFERENCE_RID => Some(value_tag),
+        DynamicFieldKind::Scalar if value_tag == FIELD_TAG_REFERENCE_RID => Some(value_tag),
+        _ => None,
+    };
+    Ok(direct)
+}
+
+fn read_contract_id(
+    cursor: &mut io::Cursor<&[u8]>,
+    tag: u8,
+    contract_count: usize,
+    context: &str,
+) -> io::Result<Option<ReferenceContractId>> {
+    let raw = read_u16_le(cursor)?;
+    if tag == FIELD_TAG_REFERENCE_RID {
+        if raw == NO_REFERENCE_CONTRACT {
+            return Err(invalid_data(format!(
+                "{context} reference RID tag requires a reference contract"
+            )));
+        }
+        if usize::from(raw) >= contract_count {
+            return Err(invalid_data(format!(
+                "{context} reference contract index {raw} is out of range"
+            )));
+        }
+        return Ok(Some(ReferenceContractId(raw)));
+    }
+    if raw != NO_REFERENCE_CONTRACT {
+        return Err(invalid_data(format!(
+            "{context} non-RID tag {tag} must use the no-contract sentinel"
+        )));
+    }
+    Ok(None)
+}
+
+fn append_aggregate_reference_bindings(
+    bindings: &mut Vec<ReferenceBinding>,
+    owner_kind: SerializedTypeOwnerKind,
+    owner_type_id: u64,
+    field_name: &str,
+    role: DynamicReferenceRole,
+    references: Vec<(String, ReferenceContractId)>,
+) {
+    bindings.extend(
+        references
+            .into_iter()
+            .map(|(aggregate_path, contract_id)| ReferenceBinding {
+                owner_kind,
+                owner_type_id,
+                field_name: field_name.to_owned(),
+                role: ReferenceFieldRole::Dynamic {
+                    role,
+                    aggregate_path: Some(aggregate_path),
+                },
+                contract_id,
+            }),
+    );
 }
 
 fn validate_type_ids(
@@ -242,6 +502,292 @@ fn validate_type_ids(
         }
     }
     Ok(())
+}
+
+fn validate_fixed_layout(
+    fields: &[FieldEntry],
+    blob_size: u32,
+    blob_alignment: u32,
+) -> io::Result<()> {
+    let mut previous_offset = None;
+    let mut previous_end = 0u32;
+    let mut required_blob_alignment = 1u32;
+    for field in fields {
+        let (width, alignment) = fixed_tag_layout(field.type_tag).ok_or_else(|| {
+            invalid_data(format!(
+                "fixed field {:?} uses unsupported type tag {}",
+                field.name, field.type_tag
+            ))
+        })?;
+        let offset = u32::from(field.ecs_offset);
+        if previous_offset.is_some_and(|previous| offset < previous) {
+            return Err(invalid_data(format!(
+                "fixed field {:?} has non-monotonic offset {offset}",
+                field.name
+            )));
+        }
+        if offset < previous_end {
+            return Err(invalid_data(format!(
+                "fixed field {:?} at offset {offset} overlaps the previous field ending at {previous_end}",
+                field.name
+            )));
+        }
+        if offset % alignment != 0 {
+            return Err(invalid_data(format!(
+                "fixed field {:?} offset {offset} is not aligned to {alignment}",
+                field.name
+            )));
+        }
+        let end = offset
+            .checked_add(width)
+            .ok_or_else(|| invalid_data("fixed field layout end overflowed"))?;
+        if end > blob_size {
+            return Err(invalid_data(format!(
+                "fixed field {:?} ends at {end}, beyond blob size {blob_size}",
+                field.name
+            )));
+        }
+        previous_offset = Some(offset);
+        previous_end = end;
+        required_blob_alignment = required_blob_alignment.max(alignment);
+    }
+
+    if blob_alignment < required_blob_alignment {
+        return Err(invalid_data(format!(
+            "field-map blob alignment {blob_alignment} is less than required fixed layout alignment {required_blob_alignment}"
+        )));
+    }
+    if blob_size % blob_alignment != 0 {
+        return Err(invalid_data(format!(
+            "field-map blob size {blob_size} is not a multiple of blob alignment {blob_alignment}"
+        )));
+    }
+    Ok(())
+}
+
+fn fixed_tag_layout(tag: u8) -> Option<(u32, u32)> {
+    match tag {
+        DYNAMIC_TAG_BOOL | DYNAMIC_TAG_U8 | DYNAMIC_TAG_I8 => Some((1, 1)),
+        DYNAMIC_TAG_I16 | DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR => Some((2, 2)),
+        DYNAMIC_TAG_F32 | DYNAMIC_TAG_I32 | DYNAMIC_TAG_U32 => Some((4, 4)),
+        DYNAMIC_TAG_F64 | DYNAMIC_TAG_I64 | DYNAMIC_TAG_U64 | FIELD_TAG_REFERENCE_RID => {
+            Some((8, 8))
+        }
+        DYNAMIC_TAG_VECTOR2 => Some((8, 4)),
+        DYNAMIC_TAG_VECTOR3 => Some((12, 4)),
+        DYNAMIC_TAG_VECTOR4 | DYNAMIC_TAG_QUATERNION => Some((16, 4)),
+        FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => Some((16, 1)),
+        _ => None,
+    }
+}
+
+fn validate_reference_graph(
+    contracts: &[ReferenceContract],
+    reference_types: &[ReferenceTypeEntry],
+    bindings: &[ReferenceBinding],
+) -> io::Result<()> {
+    let used_contracts = bindings
+        .iter()
+        .map(|binding| binding.contract_id.0)
+        .collect::<HashSet<_>>();
+    if used_contracts.len() != contracts.len()
+        || (0..contracts.len()).any(|index| !used_contracts.contains(&(index as u16)))
+    {
+        return Err(invalid_data(
+            "field-map contains a reference contract that is not used by any RID role",
+        ));
+    }
+
+    let reference_names = reference_types
+        .iter()
+        .map(|entry| (entry.full_name.as_str(), entry.field_blob.type_id))
+        .collect::<std::collections::HashMap<_, _>>();
+    let implementers = contracts
+        .iter()
+        .flat_map(|contract| &contract.implementers)
+        .map(|implementer| (implementer.full_name.as_str(), implementer.type_id))
+        .collect::<HashSet<_>>();
+    let concrete_types = reference_names
+        .iter()
+        .map(|(name, type_id)| (*name, *type_id))
+        .collect::<HashSet<_>>();
+    if implementers != concrete_types {
+        return Err(invalid_data(
+            "reference types must exactly match the union of reference contract implementers",
+        ));
+    }
+
+    let mut binding_keys = HashSet::with_capacity(bindings.len());
+    for binding in bindings {
+        let key = (
+            binding.owner_kind,
+            binding.owner_type_id,
+            binding.field_name.as_str(),
+            &binding.role,
+        );
+        if !binding_keys.insert(key) {
+            return Err(invalid_data(format!(
+                "field-map repeats a reference binding for field {:?}",
+                binding.field_name
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn validate_type_name(value: &str, context: &str) -> io::Result<()> {
+    if !is_valid_dotted_path(value)
+        || value.split('.').any(|segment| {
+            let mut characters = segment.chars();
+            !characters
+                .next()
+                .is_some_and(|character| character == '_' || character.is_alphabetic())
+                || characters.any(|character| character != '_' && !character.is_alphanumeric())
+        })
+    {
+        return Err(invalid_data(format!(
+            "{context} has invalid dotted type name {value:?}"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_reference_defaults(
+    defaults: &serde_json::Map<String, JsonValue>,
+    fields: &[FieldEntry],
+    dynamic_fields: &[DynamicFieldEntry],
+    bindings: &[ReferenceBinding],
+    owner_kind: SerializedTypeOwnerKind,
+    owner_type_id: u64,
+) -> io::Result<()> {
+    for binding in bindings.iter().filter(|binding| {
+        binding.owner_kind == owner_kind && binding.owner_type_id == owner_type_id
+    }) {
+        let field_default = defaults.get(&binding.field_name).ok_or_else(|| {
+            invalid_data(format!(
+                "missing declaration default for reference field {}",
+                binding.field_name
+            ))
+        })?;
+        match &binding.role {
+            ReferenceFieldRole::Fixed => {
+                if !is_null_reference_default(field_default) {
+                    return Err(invalid_data(format!(
+                        "declaration default for reference field {} must be null or RID zero",
+                        binding.field_name
+                    )));
+                }
+                if !fields.iter().any(|field| {
+                    field.name == binding.field_name && field.type_tag == FIELD_TAG_REFERENCE_RID
+                }) {
+                    return Err(invalid_data(format!(
+                        "reference binding for {} does not match a fixed RID field",
+                        binding.field_name
+                    )));
+                }
+            }
+            ReferenceFieldRole::Dynamic {
+                role,
+                aggregate_path,
+            } => {
+                let field = dynamic_fields
+                    .iter()
+                    .find(|field| field.name == binding.field_name)
+                    .ok_or_else(|| {
+                        invalid_data(format!(
+                            "reference binding for {} does not match a dynamic field",
+                            binding.field_name
+                        ))
+                    })?;
+                validate_dynamic_reference_default(
+                    field_default,
+                    field,
+                    *role,
+                    aggregate_path.as_deref(),
+                )?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn validate_dynamic_reference_default(
+    value: &JsonValue,
+    field: &DynamicFieldEntry,
+    role: DynamicReferenceRole,
+    aggregate_path: Option<&str>,
+) -> io::Result<()> {
+    if aggregate_path.is_none() {
+        if value.is_null() {
+            return Ok(());
+        }
+        return Err(invalid_data(format!(
+            "declaration default for reference collection {} must be null",
+            field.name
+        )));
+    }
+    if value.is_null() {
+        return Ok(());
+    }
+    let path = aggregate_path.expect("checked above");
+    let values = match (field.kind, role) {
+        (
+            DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set,
+            DynamicReferenceRole::Element,
+        ) => value
+            .as_array()
+            .ok_or_else(|| invalid_reference_aggregate_default(field))?
+            .iter()
+            .collect::<Vec<_>>(),
+        (DynamicFieldKind::Dictionary, DynamicReferenceRole::Value) => value
+            .as_array()
+            .ok_or_else(|| invalid_reference_aggregate_default(field))?
+            .iter()
+            .map(|pair| {
+                pair.as_array()
+                    .filter(|pair| pair.len() == 2)
+                    .map(|pair| &pair[1])
+                    .ok_or_else(|| invalid_reference_aggregate_default(field))
+            })
+            .collect::<io::Result<Vec<_>>>()?,
+        (DynamicFieldKind::Scalar, DynamicReferenceRole::Value) => vec![value],
+        _ => return Err(invalid_reference_aggregate_default(field)),
+    };
+    for aggregate in values {
+        let leaf = json_dotted_value(aggregate, path)
+            .ok_or_else(|| invalid_reference_aggregate_default(field))?;
+        if !is_null_reference_default(leaf) {
+            return Err(invalid_data(format!(
+                "declaration default for reference leaf {}.{} must be null or RID zero",
+                field.name, path
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn json_dotted_value<'a>(value: &'a JsonValue, path: &str) -> Option<&'a JsonValue> {
+    if let Some(value) = value.as_object()?.get(path) {
+        return Some(value);
+    }
+    let (head, tail) = path.split_once('.').unwrap_or((path, ""));
+    let value = value.as_object()?.get(head)?;
+    if tail.is_empty() {
+        Some(value)
+    } else {
+        json_dotted_value(value, tail)
+    }
+}
+
+fn is_null_reference_default(value: &JsonValue) -> bool {
+    value.is_null() || value.as_u64() == Some(0)
+}
+
+fn invalid_reference_aggregate_default(field: &DynamicFieldEntry) -> io::Error {
+    invalid_data(format!(
+        "declaration default for reference-bearing aggregate field {} does not match its layout",
+        field.name
+    ))
 }
 
 fn validate_script_paths(
@@ -444,13 +990,17 @@ fn is_supported_dynamic_scalar_tag(tag: u8) -> bool {
             | DYNAMIC_TAG_CHAR
             | FIELD_TAG_ASSET_REF
             | FIELD_TAG_NODE_REF
+            | FIELD_TAG_REFERENCE_RID
     )
 }
 
 fn is_supported_dictionary_key_tag(tag: u8, layout: &[AggregateLeaf]) -> bool {
     (tag == DYNAMIC_TAG_AGGREGATE && !layout.is_empty())
         || (is_supported_dynamic_scalar_tag(tag)
-            && !matches!(tag, FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF))
+            && !matches!(
+                tag,
+                FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF | FIELD_TAG_REFERENCE_RID
+            ))
 }
 
 fn validate_dynamic_role(tag: u8, layout: &[AggregateLeaf]) -> Result<(), String> {
@@ -606,6 +1156,12 @@ fn encode_fixed_defaults(
                         write_fixed(&mut blob, offset, uuid.as_bytes(), field)?;
                     }
                 }
+            }
+            FIELD_TAG_REFERENCE_RID => {
+                if !is_null_reference_default(value) {
+                    return Err(invalid_default(field, "must be null or RID zero"));
+                }
+                write_fixed(&mut blob, offset, &0u64.to_le_bytes(), field)?;
             }
             tag => {
                 return Err(invalid_default(
@@ -808,7 +1364,7 @@ fn json_scalar_to_toml(value: &JsonValue, tag: u8) -> io::Result<toml::Value> {
     if value.is_null() {
         return if matches!(
             tag,
-            DYNAMIC_TAG_STRING | FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF
+            DYNAMIC_TAG_STRING | FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF | FIELD_TAG_REFERENCE_RID
         ) {
             Ok(null_toml_value())
         } else {
@@ -866,6 +1422,13 @@ fn json_scalar_to_toml(value: &JsonValue, tag: u8) -> io::Result<toml::Value> {
                     .map_err(|_| invalid_dynamic_scalar(tag, "contains an invalid UUID"))?;
             }
             Ok(toml::Value::String(text.to_owned()))
+        }
+        FIELD_TAG_REFERENCE_RID => {
+            let rid = value
+                .as_u64()
+                .filter(|rid| *rid <= MAX_REFERENCE_RID)
+                .ok_or_else(|| invalid_dynamic_scalar(tag, "must be a reference RID"))?;
+            Ok(toml::Value::Integer(rid as i64))
         }
         _ => Err(invalid_dynamic_scalar(tag, "uses an unsupported tag")),
     }
@@ -929,21 +1492,29 @@ fn invalid_dynamic_scalar(tag: u8, reason: &str) -> io::Error {
     )
 }
 
-fn read_aggregate_layout(r: &mut impl Read) -> io::Result<Vec<AggregateLeaf>> {
-    let leaf_count = read_u16_le(r)? as usize;
+fn read_aggregate_layout(
+    cursor: &mut io::Cursor<&[u8]>,
+    contract_count: usize,
+) -> io::Result<(Vec<AggregateLeaf>, Vec<(String, ReferenceContractId)>)> {
+    let leaf_count = read_u16_le(cursor)? as usize;
     let mut leaves = Vec::with_capacity(leaf_count);
+    let mut references = Vec::new();
     for _ in 0..leaf_count {
         let mut tag = [0u8; 1];
-        r.read_exact(&mut tag)?;
-        let path = read_string(r)?;
-        let aliases = read_alias_vector(r)?;
+        cursor.read_exact(&mut tag)?;
+        let contract_id = read_contract_id(cursor, tag[0], contract_count, "aggregate leaf")?;
+        let path = read_string(cursor)?;
+        let aliases = read_alias_vector(cursor)?;
+        if let Some(contract_id) = contract_id {
+            references.push((path.clone(), contract_id));
+        }
         leaves.push(AggregateLeaf {
             path,
             tag: tag[0],
             aliases,
         });
     }
-    Ok(leaves)
+    Ok((leaves, references))
 }
 
 fn read_alias_vector(r: &mut impl Read) -> io::Result<Vec<String>> {

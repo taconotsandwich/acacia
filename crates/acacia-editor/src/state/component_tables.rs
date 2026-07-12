@@ -166,6 +166,7 @@ fn field_type_default_toml(ty: &FieldType) -> Option<toml::Value> {
         FieldType::AssetRef { .. } | FieldType::EntityRef | FieldType::ComponentRef { .. } => {
             Some(toml::Value::String(String::new()))
         }
+        FieldType::Reference { .. } => Some(toml::Value::Integer(0)),
         FieldType::Table { fields } => {
             let mut table = toml::Table::new();
             for field in fields {

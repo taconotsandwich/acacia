@@ -9,8 +9,8 @@ use super::{
 use crate::data_dispatch::{DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
     DispatchBatchFn, ManagedApplyProjectRendererFn, ManagedPlayEnterFn, ManagedPlayExitFn,
-    ManagedPlayFreeFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, ScriptFrameFn,
-    SwapEventsFn,
+    ManagedPlayFreeFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnReferencesCollectedFn,
+    ScriptFrameFn, SwapEventsFn,
 };
 #[cfg(feature = "acacia-physics2d")]
 use crate::dispatch::{OnCollision2DFn, OnTrigger2DFn};
@@ -81,6 +81,12 @@ impl NativeAotRuntime {
             b"managed_on_destroy\0",
             "ScriptBridge",
             "managed_on_destroy",
+        )?;
+        let on_references_collected = load_symbol::<OnReferencesCollectedFn>(
+            &library,
+            b"managed_on_references_collected\0",
+            "ScriptBridge",
+            "managed_on_references_collected",
         )?;
         let on_awake = load_symbol::<OnAwakeFn>(
             &library,
@@ -209,12 +215,19 @@ impl NativeAotRuntime {
             "managed_unregister_plugin_library",
         )?;
 
+        // A successfully initialized NativeAOT runtime owns background threads
+        // and TLS destructors whose code lives in this library. `dlclose` while
+        // either survives leaves teardown callbacks pointing into unmapped
+        // memory, so successful loads remain mapped until process termination.
+        // Before this point `library` is still an ordinary owner, so every
+        // symbol-resolution failure above unloads it normally.
         Ok(Self {
-            _library: library,
+            _library: std::mem::ManuallyDrop::new(library),
             init,
             version,
             dispatch_batch,
             on_destroy,
+            on_references_collected,
             on_awake,
             begin_script_frame,
             end_script_frame,

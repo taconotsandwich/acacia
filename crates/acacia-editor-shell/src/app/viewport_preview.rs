@@ -605,6 +605,7 @@ fn ui_document_preview_world_with_settings(
         transform_2d: None,
         components,
         scripts: toml::Table::new(),
+        refs: Default::default(),
         instance: None,
         overrides: None,
     });
@@ -641,6 +642,7 @@ fn ui_preview_camera_node() -> NodeData {
         transform_2d: Some(Transform2DData::default()),
         components,
         scripts: toml::Table::new(),
+        refs: Default::default(),
         instance: None,
         overrides: None,
     }
@@ -659,6 +661,7 @@ fn ui_preview_world_placement_node() -> NodeData {
         transform_2d: Some(Transform2DData::default()),
         components: toml::Table::new(),
         scripts: toml::Table::new(),
+        refs: Default::default(),
         instance: None,
         overrides: None,
     }
@@ -684,6 +687,7 @@ fn empty_viewport_preview_world(context: &'static str) -> ViewportPreviewWorld {
                 transform_2d: None,
                 components: toml::Table::new(),
                 scripts: toml::Table::new(),
+                refs: Default::default(),
                 instance: None,
                 overrides: None,
             }],

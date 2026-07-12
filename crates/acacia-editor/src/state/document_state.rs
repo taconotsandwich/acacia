@@ -30,6 +30,9 @@ impl EditorState {
         self.assets.clear();
         self.saved_assets.clear();
         self.script_behaviors.clear();
+        self.reference_type_defaults.clear();
+        self.reference_owner_layouts.clear();
+        self.reference_schema = None;
         self.script_behavior_discovery_error = None;
         self.project_settings_dirty = false;
         self.scripts_dirty = false;
@@ -106,6 +109,7 @@ impl EditorState {
             },
             components: toml::Table::new(),
             scripts: toml::Table::new(),
+            refs: Default::default(),
             instance: None,
             overrides: None,
         };

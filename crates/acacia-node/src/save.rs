@@ -19,13 +19,15 @@ use acacia_scripting_core::script_type_map::ScriptTypeMap;
 #[cfg(feature = "scripting")]
 use acacia_scripting_core::DynamicScriptFields;
 #[cfg(feature = "scripting")]
-use acacia_scripting_core::{PendingScriptFieldOrigin, PendingScriptFields};
+use acacia_scripting_core::{
+    PendingScriptFieldOrigin, PendingScriptFields, ReferencePayload, ScriptReferenceTable,
+};
 use uuid::Uuid;
 
 use crate::error::NodeError;
 use crate::file::{
     component_storage_key, encode_component_payload, NodeData, NodeFile, NodeHeader, NodeSettings,
-    Transform2DData, Transform3DData,
+    SerializedReferenceTable, Transform2DData, Transform3DData,
 };
 use crate::instance::NodeInstance;
 use crate::plugin::{node_dimension, NodeDimension};
@@ -204,12 +206,17 @@ pub(crate) fn save_node_with_root_policy(
         }
 
         #[cfg(feature = "scripting")]
-        let scripts = collect_script_tables(world, entity)?;
+        let scripts = collect_script_tables(world, entity, uuid)?;
         // Without the `scripting` feature no managed-script state can exist in
         // the world (the staging component types are not even linked), so the
         // serialized `scripts` table is exactly empty.
         #[cfg(not(feature = "scripting"))]
         let scripts = toml::Table::new();
+
+        #[cfg(feature = "scripting")]
+        let refs = collect_reference_table(world, registry, entity, uuid, &components, &scripts)?;
+        #[cfg(not(feature = "scripting"))]
+        let refs = SerializedReferenceTable::new();
 
         // Persist node instance data if the entity is a node instance root.
         let instance = if let Some(inst) = world.get_component::<NodeInstance>(entity) {
@@ -230,6 +237,7 @@ pub(crate) fn save_node_with_root_policy(
             transform_2d: transform_2d_data,
             components,
             scripts,
+            refs,
             instance,
             overrides: None,
         });
@@ -244,11 +252,85 @@ pub(crate) fn save_node_with_root_policy(
 }
 
 #[cfg(feature = "scripting")]
+fn collect_reference_table(
+    world: &World,
+    registry: &NodeComponentRegistry,
+    entity: Entity,
+    node_id: Uuid,
+    components: &toml::Table,
+    scripts: &toml::Table,
+) -> Result<SerializedReferenceTable, NodeError> {
+    let Some(table) = world.get_component::<ScriptReferenceTable>(entity) else {
+        return Ok(SerializedReferenceTable::new());
+    };
+    if table.entity() != Some(entity) {
+        return Err(NodeError::ReferenceTable {
+            node: node_id,
+            message: format!(
+                "table owner {} is bound to {:?}, not entity {:?}",
+                table.owner().get(),
+                table.entity(),
+                entity
+            ),
+        });
+    }
+    if table.is_empty() {
+        return Ok(SerializedReferenceTable::new());
+    }
+    let field_map = world
+        .get_resource::<FieldMapResource>()
+        .ok_or(NodeError::ReferenceFieldMapRequired { node: node_id })?;
+    let mark = crate::reference_persistence::mark_reachable_node_references(
+        components, scripts, field_map, registry, table,
+    )
+    .map_err(|message| NodeError::ReferenceTable {
+        node: node_id,
+        message,
+    })?;
+    let mut serialized = SerializedReferenceTable::new();
+    for (rid, entry) in table.iter() {
+        if !mark.is_reachable(rid) {
+            continue;
+        }
+        let (type_id, payload) = table
+            .schema()
+            .canonicalize_reference_payload(
+                entry.concrete_type_id(),
+                &ReferencePayload::new(entry.fixed().to_vec(), entry.dynamic().clone()),
+            )
+            .map_err(|error| NodeError::ReferenceTable {
+                node: node_id,
+                message: error.to_string(),
+            })?;
+        let serialized_entry = crate::file::SerializedReferenceEntry::new(
+            type_id,
+            payload.fixed().to_vec(),
+            payload.dynamic().clone(),
+        )
+        .map_err(|message| NodeError::ReferenceTable {
+            node: node_id,
+            message,
+        })?;
+        serialized
+            .insert(rid.get(), serialized_entry)
+            .map_err(|message| NodeError::ReferenceTable {
+                node: node_id,
+                message,
+            })?;
+    }
+    Ok(serialized)
+}
+
+#[cfg(feature = "scripting")]
 pub(crate) fn collect_script_tables(
     world: &World,
     entity: Entity,
+    node_id: Uuid,
 ) -> Result<toml::Table, NodeError> {
     let mut scripts = toml::Table::new();
+    let strict_reference_graph = world
+        .get_component::<ScriptReferenceTable>(entity)
+        .is_some_and(|table| !table.is_empty());
 
     if let Some(stm) = world.get_resource::<ScriptTypeMap>() {
         let field_map = world.get_resource::<FieldMapResource>();
@@ -325,16 +407,39 @@ pub(crate) fn collect_script_tables(
                 });
             }
 
-            if pending.origin(authored_name) == Some(PendingScriptFieldOrigin::MaterializedBlob) {
+            if matches!(
+                pending.origin(authored_name),
+                Some(
+                    PendingScriptFieldOrigin::MaterializedBlob
+                        | PendingScriptFieldOrigin::ExistingNativeStorage
+                )
+            ) {
                 if scripts.contains_key(script_name) {
                     continue;
                 }
                 let Some(entry) =
                     field_map.and_then(|field_map| field_map.get_by_name(script_name))
                 else {
+                    if strict_reference_graph {
+                        return Err(NodeError::ReferenceTable {
+                            node: node_id,
+                            message: format!(
+                                "pending script owner {script_name:?} has no authoritative field-map layout; reference reachability is unknown"
+                            ),
+                        });
+                    }
                     continue;
                 };
                 if blob.len() != entry.blob_size as usize {
+                    if strict_reference_graph {
+                        return Err(NodeError::ReferenceTable {
+                            node: node_id,
+                            message: format!(
+                                "pending script owner {script_name:?} has {} fixed bytes; authoritative layout requires {}",
+                                blob.len(), entry.blob_size
+                            ),
+                        });
+                    }
                     continue;
                 }
                 let mut fields = blob_to_toml(blob, &entry.fields);
@@ -351,33 +456,54 @@ pub(crate) fn collect_script_tables(
                 scripts.insert(script_name.to_owned(), toml::Value::Table(fields));
                 continue;
             }
-            let toml_str = String::from_utf8_lossy(blob);
-            if let Ok(mut value) = toml::from_str::<toml::Value>(&toml_str) {
-                let entry = field_map.and_then(|field_map| field_map.get_by_name(script_name));
-                if let (Some(entry), Some(table)) = (entry, value.as_table()) {
-                    let normalized =
-                        canonicalize_authored_script_table(table, entry).map_err(|message| {
-                            NodeError::ScriptFieldAlias {
+            let toml_str = match std::str::from_utf8(blob) {
+                Ok(value) => std::borrow::Cow::Borrowed(value),
+                Err(error) if strict_reference_graph => {
+                    return Err(NodeError::ReferenceTable {
+                        node: node_id,
+                        message: format!(
+                            "pending script owner {script_name:?} is not valid UTF-8: {error}"
+                        ),
+                    });
+                }
+                Err(_) => String::from_utf8_lossy(blob),
+            };
+            match toml::from_str::<toml::Value>(&toml_str) {
+                Ok(mut value) => {
+                    let entry = field_map.and_then(|field_map| field_map.get_by_name(script_name));
+                    if let (Some(entry), Some(table)) = (entry, value.as_table()) {
+                        let normalized = canonicalize_authored_script_table(table, entry).map_err(
+                            |message| NodeError::ScriptFieldAlias {
                                 script: script_name.to_owned(),
                                 message,
-                            }
-                        })?;
-                    value = toml::Value::Table(normalized);
-                }
-                if let Some(active) = scripts.get_mut(script_name) {
-                    if let (Some(active), Some(authored)) =
-                        (active.as_table_mut(), value.as_table())
-                    {
-                        match entry {
-                            Some(entry) => {
-                                merge_active_authored_script_table(active, authored, entry)
-                            }
-                            None => merge_unknown_table_entries(active, authored),
-                        }
+                            },
+                        )?;
+                        value = toml::Value::Table(normalized);
                     }
-                    continue;
+                    if let Some(active) = scripts.get_mut(script_name) {
+                        if let (Some(active), Some(authored)) =
+                            (active.as_table_mut(), value.as_table())
+                        {
+                            match entry {
+                                Some(entry) => {
+                                    merge_active_authored_script_table(active, authored, entry)
+                                }
+                                None => merge_unknown_table_entries(active, authored),
+                            }
+                        }
+                        continue;
+                    }
+                    scripts.insert(script_name.to_owned(), value);
                 }
-                scripts.insert(script_name.to_owned(), value);
+                Err(error) if strict_reference_graph => {
+                    return Err(NodeError::ReferenceTable {
+                        node: node_id,
+                        message: format!(
+                            "pending script owner {script_name:?} has invalid TOML: {error}"
+                        ),
+                    });
+                }
+                Err(_) => {}
             }
         }
     }

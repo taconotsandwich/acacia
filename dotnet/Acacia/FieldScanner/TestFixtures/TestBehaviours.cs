@@ -161,6 +161,39 @@ public partial class AggregateRootScript : AcaciaScript
     public int stats__health = 11;
 }
 
+public interface IScannerAbility { }
+
+[Serializable]
+public sealed class FireScannerAbility : IScannerAbility
+{
+    public int Power = 9;
+    [Reference] public IScannerAbility? Next;
+}
+
+[Serializable]
+[RenamedFrom("Acacia.FieldScanner.TestFixtures.LegacyIceScannerAbility")]
+public sealed class IceScannerAbility : IScannerAbility
+{
+    public float Slow = 0.5f;
+}
+
+[Serializable]
+public struct ScannerAbilitySlot
+{
+    [Reference] public IScannerAbility? Ability;
+    public int Weight;
+}
+
+public partial class ReferenceScript : AcaciaScript
+{
+    [Reference] public IScannerAbility? Ability;
+    [Reference] public IScannerAbility[]? AbilityArray;
+    [Reference] public List<IScannerAbility>? Abilities;
+    [Reference] public HashSet<IScannerAbility>? UniqueAbilities;
+    [Reference] public Dictionary<string, IScannerAbility>? NamedAbilities;
+    public List<ScannerAbilitySlot>? Slots;
+}
+
 /// <summary>Data asset mirroring BrowserQuest's WeaponStatsData -- scalar fields.</summary>
 public class WeaponStatsData : AcaciaData
 {

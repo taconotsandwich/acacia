@@ -72,6 +72,7 @@ pub unsafe extern "C" fn acacia_entity_set_tag(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
+        acacia_ecs::tags::GameTag::register(world);
         world.add_component(e, acacia_ecs::tags::GameTag(tag_str));
         StatusCode::Ok
     }) {

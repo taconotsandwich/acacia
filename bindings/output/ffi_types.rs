@@ -650,6 +650,93 @@ pub struct FfiRigidbody2D {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiScriptReferenceView {
+    pub table_owner_id: u64,
+    pub reference_id: u64,
+    pub concrete_type_id: u64,
+    pub layout_id: u64,
+    pub gc_handle: u64,
+    pub canonical_type_name_ptr: *const u8,
+    pub canonical_type_name_len: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiScriptReferenceBlobView {
+    pub base: *mut u8,
+    pub len: u32,
+    pub revision: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiScriptReferenceAdoptNode {
+    pub concrete_type_id: u64,
+    pub fixed_ptr: *const u8,
+    pub fixed_len: i32,
+    pub dynamic_field_start: u32,
+    pub dynamic_field_count: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiScriptReferenceAdoptField {
+    pub name_ptr: *const u8,
+    pub name_len: i32,
+    pub data_ptr: *const u8,
+    pub data_len: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiScriptReferenceAdopted {
+    pub table_owner_id: u64,
+    pub reference_id: u64,
+    pub concrete_type_id: u64,
+    pub layout_id: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiScriptReferenceCollected {
+    pub table_owner_id: u64,
+    pub reference_id: u64,
+    pub concrete_type_id: u64,
+    pub layout_id: u64,
+    pub gc_handle: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiScriptReferenceMutationPatch {
+    pub name_ptr: *const u8,
+    pub name_len: i32,
+    pub expected_ptr: *const u8,
+    pub expected_len: i32,
+    pub replacement_ptr: *const u8,
+    pub replacement_len: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiScriptReferenceMutationToken {
+    pub table_owner_id: u64,
+    pub post_revision: u64,
+    pub source_owner_type_id: u64,
+    pub source_reference_id: u64,
+    pub pre_payload_fingerprint_low: u64,
+    pub pre_payload_fingerprint_high: u64,
+    pub post_payload_fingerprint_low: u64,
+    pub post_payload_fingerprint_high: u64,
+    pub first_reference_id: u64,
+    pub node_count: u32,
+    pub source_owner_kind: u32,
+    pub flags: u32,
+    pub reserved: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiTweenCompletedFfi {
     pub tween_id_index: u32,
     pub tween_id_generation: u32,

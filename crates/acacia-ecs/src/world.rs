@@ -93,6 +93,8 @@ pub struct World {
     /// the normal pending-attach machinery. Like `despawn_observers`, this is
     /// runtime wiring, not entity data, so it is not copied by `snapshot()`.
     clone_observers: Vec<CloneObserverFn>,
+    keyed_clone_observers: HashSet<ComponentTypeId>,
+    recursive_clone_scopes: Vec<HashMap<Entity, Entity>>,
     /// Monotonic counter bumped by every operation that can relocate component
     /// storage and thus invalidate a previously-handed-out raw component
     /// pointer: entity spawn, reserved-entity flush, despawn, and archetype
@@ -141,6 +143,8 @@ impl World {
             multi_instance_map: MultiInstanceMap::new(),
             despawn_observers: Vec::new(),
             clone_observers: Vec::new(),
+            keyed_clone_observers: HashSet::new(),
+            recursive_clone_scopes: Vec::new(),
             structural_epoch: 0,
         }
     }
@@ -562,6 +566,42 @@ impl World {
         observer: impl Fn(&mut World, Entity, Entity) + Send + Sync + 'static,
     ) {
         self.clone_observers.push(Arc::new(observer));
+    }
+
+    pub fn register_clone_observer_once(
+        &mut self,
+        key: ComponentTypeId,
+        observer: impl Fn(&mut World, Entity, Entity) + Send + Sync + 'static,
+    ) {
+        if self.keyed_clone_observers.insert(key) {
+            self.clone_observers.push(Arc::new(observer));
+        }
+    }
+
+    pub fn current_recursive_clone_target(&self, source: Entity) -> Option<Entity> {
+        self.recursive_clone_scopes
+            .last()
+            .and_then(|scope| scope.get(&source).copied())
+    }
+
+    pub(crate) fn begin_recursive_clone_scope(&mut self) {
+        self.recursive_clone_scopes.push(HashMap::new());
+    }
+
+    pub(crate) fn end_recursive_clone_scope(&mut self) {
+        self.recursive_clone_scopes
+            .pop()
+            .expect("recursive clone scope stack must not underflow");
+    }
+
+    fn record_recursive_clone(&mut self, source: Entity, cloned: Entity) {
+        let Some(scope) = self.recursive_clone_scopes.last_mut() else {
+            return;
+        };
+        assert!(
+            scope.insert(source, cloned).is_none(),
+            "one recursive clone scope cannot clone the same source entity twice"
+        );
     }
 
     /// Fire all registered clone observers for `(source, cloned)`.
@@ -1974,6 +2014,8 @@ impl World {
             }
         }
 
+        self.record_recursive_clone(source, cloned);
+
         // Let registered observers rewrite the freshly-populated clone (e.g. give
         // a cloned script a fresh managed shell). Hierarchy components are still
         // unset at this point; the caller rebuilds them next.
@@ -2021,6 +2063,8 @@ impl World {
             // snapshot starts with none and is re-wired by its owner if needed.
             despawn_observers: Vec::new(),
             clone_observers: Vec::new(),
+            keyed_clone_observers: HashSet::new(),
+            recursive_clone_scopes: Vec::new(),
             // The snapshot is a distinct set of allocations, so any raw pointer
             // into the source world is invalid against it. Carrying the source
             // epoch forward keeps the counter monotonic within this world's

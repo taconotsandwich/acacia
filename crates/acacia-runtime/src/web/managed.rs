@@ -40,6 +40,9 @@ extern "C" {
     #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnDestroy)]
     fn js_managed_on_destroy(gc_handle: u64, entity_bits: u64);
 
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnReferencesCollected)]
+    fn js_managed_on_references_collected(entity_bits: u64, entries_ptr: u32, count: i32) -> i32;
+
     #[cfg(feature = "acacia-physics3d")]
     #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnCollision3D)]
     fn js_managed_on_collision_3d(
@@ -192,6 +195,7 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
         .insert_resource(acacia_scripting::dispatch::ScriptDispatcher {
             dispatch_batch: Some(web_managed_dispatch_batch),
             on_destroy: Some(web_managed_on_destroy),
+            on_references_collected: Some(web_managed_on_references_collected),
             on_awake: Some(web_managed_on_awake),
             begin_script_frame: Some(web_managed_begin_script_frame),
             end_script_frame: Some(web_managed_end_script_frame),
@@ -328,6 +332,32 @@ fn web_dispatch_batch_passes(
 
 unsafe extern "C" fn web_managed_on_destroy(gc_handle: u64, entity_bits: u64) {
     js_managed_on_destroy(gc_handle, entity_bits);
+}
+
+unsafe extern "C" fn web_managed_on_references_collected(
+    entity: acacia_scripting_core::FfiEntity,
+    entries: *const acacia_scripting_core::FfiScriptReferenceCollected,
+    count: i32,
+) -> acacia_scripting_core::StatusCode {
+    match js_managed_on_references_collected(entity.0, entries as u32, count) {
+        0 => acacia_scripting_core::StatusCode::Ok,
+        1 => acacia_scripting_core::StatusCode::EntityDead,
+        2 => acacia_scripting_core::StatusCode::ComponentNotFound,
+        3 => acacia_scripting_core::StatusCode::ScriptNotFound,
+        4 => acacia_scripting_core::StatusCode::InvalidArgument,
+        5 => acacia_scripting_core::StatusCode::InternalError,
+        6 => acacia_scripting_core::StatusCode::AlreadyExists,
+        7 => acacia_scripting_core::StatusCode::MissingRequiredComponent,
+        8 => acacia_scripting_core::StatusCode::PoolFull,
+        9 => acacia_scripting_core::StatusCode::InvalidHandle,
+        10 => acacia_scripting_core::StatusCode::DimensionMismatch,
+        11 => acacia_scripting_core::StatusCode::ReferenceNotFound,
+        12 => acacia_scripting_core::StatusCode::ReferenceOwnerMismatch,
+        13 => acacia_scripting_core::StatusCode::ReferenceContractMismatch,
+        14 => acacia_scripting_core::StatusCode::ReferenceTypeMismatch,
+        15 => acacia_scripting_core::StatusCode::ReferenceLayoutMismatch,
+        _ => acacia_scripting_core::StatusCode::InternalError,
+    }
 }
 
 #[cfg(feature = "acacia-physics3d")]

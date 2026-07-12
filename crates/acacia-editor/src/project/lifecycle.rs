@@ -7,7 +7,7 @@ use crate::state::{AssetLifecycleState, ConsoleLevel, EditorState, Node};
 
 use super::{
     canonicalize_node_file_script_fields, existing_project_relative_file, load_asset_registry,
-    load_script_behavior_manifest, refresh_data_asset_type_names,
+    load_reference_editor_metadata, load_script_behavior_manifest, refresh_data_asset_type_names,
     report_descriptor_manifest_status, resolve_engine_paths, script_manifest_console_level,
     writable_project_relative_file, EditorProjectError,
 };
@@ -27,7 +27,11 @@ pub fn open_project_into_state(
     let project_name = manifest.project.name.clone();
     let loaded_world = load_startup_world(&project_dir, &manifest)?;
     let assets = load_asset_registry(&project_dir)?;
-    let script_behaviors = load_script_behavior_manifest(&project_dir);
+    let script_behaviors =
+        load_script_behavior_manifest(&project_dir).and_then(|(behaviors, descriptor_status)| {
+            load_reference_editor_metadata(&project_dir)
+                .map(|metadata| (behaviors, descriptor_status, metadata))
+        });
     let viewport_status = loaded_world
         .as_ref()
         .map(|world| format!("Loaded startup world: {}", world.node_file.header.name))
@@ -50,9 +54,11 @@ pub fn open_project_into_state(
     state.set_assets(assets);
     refresh_data_asset_type_names(state, &project_dir);
     match script_behaviors {
-        Ok((behaviors, descriptor_status)) => {
+        Ok((behaviors, descriptor_status, reference_metadata)) => {
             let has_behaviors = !behaviors.is_empty();
+            state.set_reference_editor_metadata(reference_metadata);
             state.set_script_behavior_manifest(behaviors, None);
+            state.validate_and_sweep_reference_graphs()?;
             // The behaviour manifest loaded, but its sibling descriptor manifest
             // (the script-field source of truth) may be missing or broken, which
             // leaves scripts field-less in the inspector. Tell the user once, with
@@ -64,6 +70,11 @@ pub fn open_project_into_state(
             // severity, but choose the console level by how actionable the
             // situation is: a never-built project is not a fault.
             let message = err.to_string();
+            state.set_reference_editor_metadata(
+                crate::state::SerializedReferenceEditorMetadata::from_field_map(
+                    &acacia_scripting_core::field_map::FieldMapResource::new(),
+                ),
+            );
             state.set_script_behavior_manifest(Vec::new(), Some(message.clone()));
             match script_manifest_console_level(project_has_scripts, &err) {
                 ConsoleLevel::Info => state.report_info(
@@ -82,17 +93,17 @@ pub fn open_project_into_state(
     })
 }
 
-pub fn save_project_world_from_state(state: &EditorState) -> Result<(), EditorProjectError> {
+pub fn save_project_world_from_state(state: &mut EditorState) -> Result<(), EditorProjectError> {
     if state.project_path().is_empty() {
         return Err(EditorProjectError::NoOpenProject);
     }
 
-    let Some(world_path) = state.world_document_path() else {
+    let Some(world_path) = state.world_document_path().map(str::to_string) else {
         return Err(EditorProjectError::NoStartupWorld);
     };
-
     let (_, world_file) =
-        writable_project_relative_file(Path::new(state.project_path()), world_path)?;
+        writable_project_relative_file(Path::new(state.project_path()), &world_path)?;
+    state.validate_and_sweep_reference_graphs()?;
     let mut node_file = state.to_node_file()?;
     canonicalize_node_file_script_fields(Path::new(state.project_path()), &mut node_file)?;
     write_node_file(&world_file, &node_file)?;

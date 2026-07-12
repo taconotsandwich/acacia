@@ -7,7 +7,10 @@ use crate::{
 
 #[path = "schema/value.rs"]
 mod value;
-pub(super) use value::{property_value_for_field, property_value_to_edit_string};
+pub(super) use value::{
+    property_reference_value, property_value_for_field, property_value_to_edit_string,
+    property_value_to_reference_type,
+};
 
 pub(super) fn component_descriptor<'a>(
     manifest: &'a DescriptorManifest,
@@ -87,23 +90,21 @@ fn inspector_component_state_value(
             let values = targets
                 .iter()
                 .filter_map(|target| {
-                    snapshot
-                        .nodes
-                        .iter()
-                        .find(|node| node.id == *target)
-                        .and_then(|node| node.components.get(&descriptor.name))
-                        .and_then(toml::Value::as_table)
-                        .map(|table| {
-                            property_value_for_field(
-                                &field.ty,
-                                table.get(&field.name),
-                                field.default_value.as_ref(),
-                            )
-                        })
+                    let node = snapshot.nodes.iter().find(|node| node.id == *target)?;
+                    let table = node
+                        .components
+                        .get(&descriptor.name)
+                        .and_then(toml::Value::as_table)?;
+                    Some(property_value_for_field(
+                        &field.ty,
+                        table.get(&field.name),
+                        field.default_value.as_ref(),
+                        Some(&node.refs),
+                    ))
                 })
                 .collect::<Vec<_>>();
             let first = values.first().cloned().unwrap_or_else(|| {
-                property_value_for_field(&field.ty, None, field.default_value.as_ref())
+                property_value_for_field(&field.ty, None, field.default_value.as_ref(), None)
             });
             let has_multiple_values = values.iter().any(|value| value != &first);
             // A property is overridden if any target's effective value differs
@@ -126,6 +127,7 @@ fn inspector_component_state_value(
                     &field.ty,
                     table.get(&field.name),
                     field.default_value.as_ref(),
+                    Some(&node.refs),
                 );
                 let baseline = property_value_for_field(
                     &field.ty,
@@ -134,6 +136,7 @@ fn inspector_component_state_value(
                         .and_then(toml::Value::as_table)
                         .and_then(|baseline| baseline.get(&field.name)),
                     field.default_value.as_ref(),
+                    Some(&node.refs),
                 );
                 value != baseline
             });
@@ -200,7 +203,10 @@ pub(super) fn property_schema_value(field: &FieldDescriptor) -> EditorHostValue 
         ("typeName", inspector_type_name(&field.ty).into()),
         ("source", "Generated".into()),
         ("isReadOnly", (!field_is_inline_editable(&field.ty)).into()),
-        ("isNullable", false.into()),
+        (
+            "isNullable",
+            matches!(&field.ty, FieldType::Reference { .. }).into(),
+        ),
         ("group", EditorHostValue::Null),
         ("tooltip", EditorHostValue::Null),
         ("min", EditorHostValue::Null),
@@ -231,6 +237,7 @@ fn inspector_field_kind(ty: &FieldType) -> &'static str {
         FieldType::Enum { .. } => "Enum",
         FieldType::AssetRef { .. } => "Asset",
         FieldType::EntityRef | FieldType::ComponentRef { .. } => "Node",
+        FieldType::Reference { .. } => "Object",
         FieldType::Table { .. } => "Object",
         FieldType::Array { .. } => "Array",
         FieldType::Bytes | FieldType::Custom { .. } => "Object",
@@ -259,6 +266,7 @@ fn inspector_type_name(ty: &FieldType) -> String {
             .unwrap_or_else(|| "Asset".to_string()),
         FieldType::EntityRef => "NodeRef".to_string(),
         FieldType::ComponentRef { component_type } => component_type.key.as_str().to_string(),
+        FieldType::Reference { contract } => contract.declared_type.clone(),
         FieldType::Table { .. } => "Table".to_string(),
         FieldType::Array { element } => format!("Array<{}>", inspector_type_name(element)),
         FieldType::Bytes => "bytes".to_string(),
@@ -278,6 +286,44 @@ fn property_options_value(ty: &FieldType) -> EditorHostValue {
                     ])
                 })
                 .collect(),
+        ),
+        FieldType::Reference { contract } => EditorHostValue::List(
+            std::iter::once(object([
+                (
+                    "value",
+                    object([
+                        ("kind", "ReferenceType".into()),
+                        ("typeId", EditorHostValue::U64(0)),
+                    ]),
+                ),
+                ("typeId", EditorHostValue::U64(0)),
+                ("fullName", EditorHostValue::Null),
+                ("displayName", "None".into()),
+            ]))
+            .chain(contract.implementers.iter().map(|implementer| {
+                object([
+                    (
+                        "value",
+                        object([
+                            ("kind", "ReferenceType".into()),
+                            ("typeId", implementer.type_id.into()),
+                        ]),
+                    ),
+                    ("typeId", implementer.type_id.into()),
+                    ("fullName", implementer.full_name.clone().into()),
+                    (
+                        "displayName",
+                        implementer
+                            .full_name
+                            .rsplit('.')
+                            .next()
+                            .unwrap_or(&implementer.full_name)
+                            .to_string()
+                            .into(),
+                    ),
+                ])
+            }))
+            .collect(),
         ),
         _ => EditorHostValue::List(Vec::new()),
     }
@@ -303,5 +349,6 @@ fn field_is_inline_editable(ty: &FieldType) -> bool {
             | FieldType::AssetRef { .. }
             | FieldType::EntityRef
             | FieldType::ComponentRef { .. }
+            | FieldType::Reference { .. }
     )
 }

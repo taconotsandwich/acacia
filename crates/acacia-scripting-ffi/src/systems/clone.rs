@@ -32,7 +32,7 @@ use acacia_ecs::world::World;
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{DynamicScriptFields, PendingScriptFields};
+use acacia_scripting_core::{DynamicScriptFields, PendingScriptFields, ScriptReferenceTable};
 
 /// Register the script-reshell clone observer on `world`.
 ///
@@ -46,6 +46,12 @@ pub fn install_script_clone_observer(world: &mut World) {
 /// pending-attach entry so the runtime attach pass gives it a fresh managed
 /// shell. See the module docs for the full rationale.
 fn reshell_cloned_scripts(world: &mut World, _source: Entity, cloned: Entity) {
+    if let Some(table) = world.get_component_mut::<ScriptReferenceTable>(cloned) {
+        table
+            .bind_entity(cloned)
+            .expect("cloned script reference table must bind to its cloned entity");
+    }
+
     // Gather the registered script component set up front so the ScriptTypeMap
     // borrow is released before we touch component storage. Absent map =>
     // no managed runtime, nothing to do.

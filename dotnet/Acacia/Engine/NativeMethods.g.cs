@@ -16025,6 +16025,225 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Resolve one entity-local script reference through the exact serialized field role contract. The canonical type-name pointer must be copied immediately and remains valid only while the entity retains that exact table-owner component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_reference_resolve")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_reference_resolve_native(Entity entity, byte source_owner_kind, ulong source_owner_type_id, ulong source_table_owner_id, ulong source_reference_id, IntPtr field_name_ptr, int field_name_len, byte role, IntPtr aggregate_path_ptr, int aggregate_path_len, ulong target_reference_id, IntPtr out_view);
+
+    internal static StatusCode acacia_script_reference_resolve(Entity entity, byte source_owner_kind, ulong source_owner_type_id, ulong source_table_owner_id, ulong source_reference_id, IntPtr field_name_ptr, int field_name_len, byte role, IntPtr aggregate_path_ptr, int aggregate_path_len, ulong target_reference_id, IntPtr out_view)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_reference_resolve_native(entity, source_owner_kind, source_owner_type_id, source_table_owner_id, source_reference_id, field_name_ptr, field_name_len, role, aggregate_path_ptr, aggregate_path_len, target_reference_id, out_view);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_reference_resolve_native(entity, source_owner_kind, source_owner_type_id, source_table_owner_id, source_reference_id, field_name_ptr, field_name_len, role, aggregate_path_ptr, aggregate_path_len, target_reference_id, out_view);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_reference_resolve", __ffiStart);
+        }
+    }
+
+    /// <summary>Install a managed GC handle on an exact script-reference identity, or return the existing winner.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_reference_try_install_gc_handle")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_reference_try_install_gc_handle_native(Entity entity, ulong table_owner_id, ulong reference_id, ulong concrete_type_id, ulong layout_id, ulong candidate_gc_handle, IntPtr out_winner_gc_handle);
+
+    internal static StatusCode acacia_script_reference_try_install_gc_handle(Entity entity, ulong table_owner_id, ulong reference_id, ulong concrete_type_id, ulong layout_id, ulong candidate_gc_handle, IntPtr out_winner_gc_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_reference_try_install_gc_handle_native(entity, table_owner_id, reference_id, concrete_type_id, layout_id, candidate_gc_handle, out_winner_gc_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_reference_try_install_gc_handle_native(entity, table_owner_id, reference_id, concrete_type_id, layout_id, candidate_gc_handle, out_winner_gc_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_reference_try_install_gc_handle", __ffiStart);
+        }
+    }
+
+    /// <summary>Get a writable, revision-bounded pointer view onto one reference entry's fixed field blob. The pointer is valid only while the entity retains that exact table owner and the table revision still matches; RID slots must use validated mutation APIs.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_reference_get_blob_ptr")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_reference_get_blob_ptr_native(Entity entity, ulong table_owner_id, ulong reference_id, ulong concrete_type_id, ulong layout_id, IntPtr out_view);
+
+    internal static StatusCode acacia_script_reference_get_blob_ptr(Entity entity, ulong table_owner_id, ulong reference_id, ulong concrete_type_id, ulong layout_id, IntPtr out_view)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_reference_get_blob_ptr_native(entity, table_owner_id, reference_id, concrete_type_id, layout_id, out_view);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_reference_get_blob_ptr_native(entity, table_owner_id, reference_id, concrete_type_id, layout_id, out_view);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_reference_get_blob_ptr", __ffiStart);
+        }
+    }
+
+    /// <summary>Read the payload revision for an exact entity-local script reference table owner so cached fixed-blob pointers can be validated cheaply.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_reference_get_table_revision")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_reference_get_table_revision_native(Entity entity, ulong table_owner_id, IntPtr out_revision);
+
+    internal static StatusCode acacia_script_reference_get_table_revision(Entity entity, ulong table_owner_id, IntPtr out_revision)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_reference_get_table_revision_native(entity, table_owner_id, out_revision);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_reference_get_table_revision_native(entity, table_owner_id, out_revision);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_reference_get_table_revision", __ffiStart);
+        }
+    }
+
+    /// <summary>Read one exact reference entry's dynamic field through a two-call length/fill contract.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_reference_get_dynamic_field")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_reference_get_dynamic_field_native(Entity entity, ulong table_owner_id, ulong reference_id, ulong concrete_type_id, ulong layout_id, IntPtr field_name_ptr, int field_name_len, IntPtr out_buf, int buf_len, IntPtr out_len);
+
+    internal static StatusCode acacia_script_reference_get_dynamic_field(Entity entity, ulong table_owner_id, ulong reference_id, ulong concrete_type_id, ulong layout_id, IntPtr field_name_ptr, int field_name_len, IntPtr out_buf, int buf_len, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_reference_get_dynamic_field_native(entity, table_owner_id, reference_id, concrete_type_id, layout_id, field_name_ptr, field_name_len, out_buf, buf_len, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_reference_get_dynamic_field_native(entity, table_owner_id, reference_id, concrete_type_id, layout_id, field_name_ptr, field_name_len, out_buf, buf_len, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_reference_get_dynamic_field", __ffiStart);
+        }
+    }
+
+    /// <summary>Atomically replace one reference entry's dynamic field and rederive its reference edges.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_reference_set_dynamic_field")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_reference_set_dynamic_field_native(Entity entity, ulong table_owner_id, ulong reference_id, ulong concrete_type_id, ulong layout_id, IntPtr field_name_ptr, int field_name_len, IntPtr data_ptr, int data_len);
+
+    internal static StatusCode acacia_script_reference_set_dynamic_field(Entity entity, ulong table_owner_id, ulong reference_id, ulong concrete_type_id, ulong layout_id, IntPtr field_name_ptr, int field_name_len, IntPtr data_ptr, int data_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_reference_set_dynamic_field_native(entity, table_owner_id, reference_id, concrete_type_id, layout_id, field_name_ptr, field_name_len, data_ptr, data_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_reference_set_dynamic_field_native(entity, table_owner_id, reference_id, concrete_type_id, layout_id, field_name_ptr, field_name_len, data_ptr, data_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_reference_set_dynamic_field", __ffiStart);
+        }
+    }
+
+    /// <summary>Read one attached script mutation field using the same authoritative current-or-default snapshot as atomic reference mutation.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_reference_get_script_mutation_field")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_reference_get_script_mutation_field_native(Entity entity, ulong source_owner_type_id, IntPtr field_name_ptr, int field_name_len, IntPtr out_buf, int buf_len, IntPtr out_len);
+
+    internal static StatusCode acacia_script_reference_get_script_mutation_field(Entity entity, ulong source_owner_type_id, IntPtr field_name_ptr, int field_name_len, IntPtr out_buf, int buf_len, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_reference_get_script_mutation_field_native(entity, source_owner_type_id, field_name_ptr, field_name_len, out_buf, buf_len, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_reference_get_script_mutation_field_native(entity, source_owner_type_id, field_name_ptr, field_name_len, out_buf, buf_len, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_reference_get_script_mutation_field", __ffiStart);
+        }
+    }
+
+    /// <summary>Atomically patch an exact script or reference owner payload while adopting zero or more detached reference nodes.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_reference_apply_mutation")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_reference_apply_mutation_native(Entity entity, byte source_owner_kind, ulong source_owner_type_id, ulong source_table_owner_id, ulong source_reference_id, IntPtr patches_ptr, int patch_count, IntPtr nodes_ptr, int node_count, IntPtr fields_ptr, int field_count, ulong external_table_owner_id, IntPtr out_adopted, int adopted_capacity, IntPtr out_adopted_count, IntPtr out_token);
+
+    internal static StatusCode acacia_script_reference_apply_mutation(Entity entity, byte source_owner_kind, ulong source_owner_type_id, ulong source_table_owner_id, ulong source_reference_id, IntPtr patches_ptr, int patch_count, IntPtr nodes_ptr, int node_count, IntPtr fields_ptr, int field_count, ulong external_table_owner_id, IntPtr out_adopted, int adopted_capacity, IntPtr out_adopted_count, IntPtr out_token)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_reference_apply_mutation_native(entity, source_owner_kind, source_owner_type_id, source_table_owner_id, source_reference_id, patches_ptr, patch_count, nodes_ptr, node_count, fields_ptr, field_count, external_table_owner_id, out_adopted, adopted_capacity, out_adopted_count, out_token);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_reference_apply_mutation_native(entity, source_owner_kind, source_owner_type_id, source_table_owner_id, source_reference_id, patches_ptr, patch_count, nodes_ptr, node_count, fields_ptr, field_count, external_table_owner_id, out_adopted, adopted_capacity, out_adopted_count, out_token);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_reference_apply_mutation", __ffiStart);
+        }
+    }
+
+    /// <summary>Conditionally roll back an exact owner-payload reference mutation and take adopted GC handles.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_reference_rollback_mutation")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_reference_rollback_mutation_native(Entity entity, byte source_owner_kind, ulong source_owner_type_id, ulong source_table_owner_id, ulong source_reference_id, IntPtr patches_ptr, int patch_count, IntPtr token, IntPtr out_collected, int collected_capacity, IntPtr out_collected_count);
+
+    internal static StatusCode acacia_script_reference_rollback_mutation(Entity entity, byte source_owner_kind, ulong source_owner_type_id, ulong source_table_owner_id, ulong source_reference_id, IntPtr patches_ptr, int patch_count, IntPtr token, IntPtr out_collected, int collected_capacity, IntPtr out_collected_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_reference_rollback_mutation_native(entity, source_owner_kind, source_owner_type_id, source_table_owner_id, source_reference_id, patches_ptr, patch_count, token, out_collected, collected_capacity, out_collected_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_reference_rollback_mutation_native(entity, source_owner_kind, source_owner_type_id, source_table_owner_id, source_reference_id, patches_ptr, patch_count, token, out_collected, collected_capacity, out_collected_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_reference_rollback_mutation", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_reference_collect")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_reference_collect_native(Entity entity, ulong table_owner_id, IntPtr out_collected, int collected_capacity, IntPtr out_collected_count);
+
+    internal static StatusCode acacia_script_reference_collect(Entity entity, ulong table_owner_id, IntPtr out_collected, int collected_capacity, IntPtr out_collected_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_reference_collect_native(entity, table_owner_id, out_collected, collected_capacity, out_collected_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_reference_collect_native(entity, table_owner_id, out_collected, collected_capacity, out_collected_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_reference_collect", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Replace the Sprite handle on an entity's SpriteRenderer2D component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer2d_set_sprite")]

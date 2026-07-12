@@ -1,6 +1,7 @@
 use std::path::Path;
 
-use acacia_api_desc::{FieldDescriptor, FieldType};
+use acacia_api_desc::{DescriptorValue, FieldDescriptor, FieldType};
+use acacia_node::SerializedReferenceTable;
 
 use super::value_format::{read_settings_table, settings_csv_slots};
 
@@ -28,11 +29,56 @@ pub(crate) fn editor_kind_for_field(ty: &FieldType) -> (&'static str, Vec<String
         FieldType::Color => ("color", Vec::new(), true),
         FieldType::AssetRef { .. } => ("asset", Vec::new(), true),
         FieldType::EntityRef | FieldType::ComponentRef { .. } => ("node", Vec::new(), true),
+        FieldType::Reference { .. } => ("none", Vec::new(), false),
         FieldType::Table { .. }
         | FieldType::Array { .. }
         | FieldType::Bytes
         | FieldType::Custom { .. } => ("none", Vec::new(), false),
     }
+}
+
+pub(crate) fn reference_type_option_values(ty: &FieldType) -> Vec<String> {
+    match ty {
+        FieldType::Reference { contract } => std::iter::once("0".to_string())
+            .chain(
+                contract
+                    .implementers
+                    .iter()
+                    .map(|implementer| implementer.type_id.to_string()),
+            )
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+pub(crate) fn reference_picker_display(
+    ty: &FieldType,
+    refs: &SerializedReferenceTable,
+    stored: Option<&toml::Value>,
+    default: Option<&DescriptorValue>,
+) -> Option<String> {
+    let FieldType::Reference { contract } = ty else {
+        return None;
+    };
+    let rid = stored
+        .and_then(toml::Value::as_integer)
+        .and_then(|value| u64::try_from(value).ok())
+        .or_else(|| default.and_then(|value| value.0.as_u64()))
+        .unwrap_or(0);
+    if rid == 0 {
+        return Some("None".to_string());
+    }
+    let Some(entry) = refs.get(rid) else {
+        return Some(format!("Missing RID {rid}"));
+    };
+    Some(
+        contract
+            .implementers
+            .iter()
+            .find(|implementer| implementer.type_id == entry.type_id())
+            .map(|implementer| implementer.full_name.clone())
+            .unwrap_or_else(|| format!("Unsupported type {}", entry.type_id())),
+    )
 }
 
 /// The number of distinct layers a 32-bit layer mask addresses, and the number
@@ -72,6 +118,20 @@ pub fn flags_attribute_names(field: &FieldDescriptor) -> Option<Vec<String>> {
 pub fn editor_kind_for_descriptor_field(
     field: &FieldDescriptor,
 ) -> (&'static str, Vec<String>, bool) {
+    if let FieldType::Reference { contract } = &field.ty {
+        return (
+            "reference-type",
+            std::iter::once("None".to_string())
+                .chain(
+                    contract
+                        .implementers
+                        .iter()
+                        .map(|implementer| implementer.full_name.clone()),
+                )
+                .collect(),
+            true,
+        );
+    }
     if matches!(field.ty, FieldType::U32 | FieldType::U64) && flags_attribute_names(field).is_some()
     {
         return ("flags", Vec::new(), true);

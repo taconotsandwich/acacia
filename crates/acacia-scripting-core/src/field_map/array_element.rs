@@ -21,7 +21,7 @@ use super::types::{
     DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION,
     DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8,
     DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF,
-    FIELD_TAG_NODE_REF,
+    FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID,
 };
 
 /// Fixed serialized width of one element with `tag`, or `None` when the element
@@ -32,7 +32,7 @@ pub fn element_fixed_size(tag: u8) -> Option<usize> {
         DYNAMIC_TAG_BOOL | DYNAMIC_TAG_U8 | DYNAMIC_TAG_I8 => Some(1),
         DYNAMIC_TAG_I16 | DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR => Some(2),
         DYNAMIC_TAG_F32 | DYNAMIC_TAG_I32 | DYNAMIC_TAG_U32 => Some(4),
-        DYNAMIC_TAG_F64 | DYNAMIC_TAG_I64 | DYNAMIC_TAG_U64 => Some(8),
+        DYNAMIC_TAG_F64 | DYNAMIC_TAG_I64 | DYNAMIC_TAG_U64 | FIELD_TAG_REFERENCE_RID => Some(8),
         DYNAMIC_TAG_VECTOR2 => Some(8),
         DYNAMIC_TAG_VECTOR3 => Some(12),
         DYNAMIC_TAG_VECTOR4 | DYNAMIC_TAG_QUATERNION => Some(16),
@@ -121,6 +121,13 @@ fn element_offset(payload: &[u8], element_tag: u8, index: i32) -> Option<usize> 
 /// fixed-width tag's exact width, or a string tag's self-delimiting
 /// length-prefixed run with no trailing bytes. Unknown tags are never well-formed.
 fn element_is_well_formed(element_tag: u8, element: &[u8]) -> bool {
+    if element_tag == FIELD_TAG_REFERENCE_RID {
+        return element
+            .try_into()
+            .ok()
+            .map(u64::from_le_bytes)
+            .is_some_and(|rid| rid <= MAX_REFERENCE_RID);
+    }
     if let Some(size) = element_fixed_size(element_tag) {
         element.len() == size
     } else if matches!(element_tag, DYNAMIC_TAG_STRING | DYNAMIC_TAG_AGGREGATE) {

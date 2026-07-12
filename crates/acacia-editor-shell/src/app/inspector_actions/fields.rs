@@ -203,6 +203,54 @@ pub(super) fn wire_inspector_field_actions(
         }
     });
 
+    bridge.on_edit_reference_type({
+        let host = Rc::clone(host);
+        let play_backend = Rc::clone(play_backend);
+        let weak = window.as_weak();
+        move |owner, field, type_id, script| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let node_id = window
+                .global::<EditorBridge>()
+                .get_inspector_target_id()
+                .to_string();
+            if node_id.is_empty() {
+                return;
+            }
+            let owner = owner.to_string();
+            let field = field.to_string();
+            let Ok(type_id) = type_id.as_str().parse::<u64>() else {
+                return;
+            };
+            let selected_type = (type_id != 0).then_some(type_id);
+            let live_node_id = node_id.clone();
+            let owner_for_report = owner.clone();
+            let field_for_report = field.clone();
+            let result = run_command(&host, &window, move |service| {
+                if script {
+                    service.set_node_script_reference_type(&node_id, &owner, &field, selected_type)
+                } else {
+                    service.set_node_component_reference_type(
+                        &node_id,
+                        &owner,
+                        &field,
+                        selected_type,
+                    )
+                }
+            });
+            report_field_commit(
+                &window,
+                &result,
+                &live_node_id,
+                "node",
+                &owner_for_report,
+                &field_for_report,
+            );
+            apply_live_node_edit(&window, &host, &play_backend, &live_node_id, &result);
+        }
+    });
+
     bridge.on_edit_asset_field({
         let host = Rc::clone(host);
         let weak = window.as_weak();

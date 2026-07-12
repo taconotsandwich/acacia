@@ -1,15 +1,14 @@
 use super::{
     args::{component_type_arg, property_path_arg},
     schema::{
-        component_descriptor, missing_component_manifest_response, property_value_for_field,
-        property_value_to_edit_string,
+        component_descriptor, missing_component_manifest_response, property_reference_value,
+        property_value_for_field, property_value_to_edit_string, property_value_to_reference_type,
     },
 };
 use crate::host::{
     command_response, request_number, string_arg, EditorHost, EditorHostErrorKind,
     EditorHostRequest, EditorHostResponse,
 };
-
 impl EditorHost {
     pub(super) fn inspector_get_value_route(
         &mut self,
@@ -37,10 +36,11 @@ impl EditorHost {
                 format!("Component '{component}' is not in the descriptor manifest."),
             );
         };
-        let Some(field) = descriptor.fields.iter().find(|field| field.name == path) else {
+        let root = path.split(['.', '[']).next().unwrap_or(path.as_str());
+        let Some(field) = descriptor.fields.iter().find(|field| field.name == root) else {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
-                format!("Component '{}' has no field '{path}'.", descriptor.name),
+                format!("Component '{}' has no field '{root}'.", descriptor.name),
             );
         };
         let Some(node) = snapshot.nodes.iter().find(|node| node.id == entity) else {
@@ -62,10 +62,36 @@ impl EditorHost {
                 ),
             );
         };
+        if field.ty.contains_reference() {
+            return match self
+                .service
+                .component_reference_value(&entity, &descriptor.name, &path)
+            {
+                Ok(value) => EditorHostResponse::success(Some(property_reference_value(
+                    value.reference_id,
+                    value.concrete_type_id,
+                    &value.declared_type,
+                ))),
+                Err(error) => EditorHostResponse::error(
+                    EditorHostErrorKind::State,
+                    format!("Reference value unavailable: {error}"),
+                ),
+            };
+        }
+        if path != root {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!(
+                    "Component '{}' has no scalar field '{path}'.",
+                    descriptor.name
+                ),
+            );
+        }
         EditorHostResponse::success(Some(property_value_for_field(
             &field.ty,
             table.get(&field.name),
             field.default_value.as_ref(),
+            Some(&node.refs),
         )))
     }
 
@@ -135,27 +161,16 @@ impl EditorHost {
             Ok(path) => path,
             Err(response) => return response,
         };
-        let edit_value = match request
-            .arguments
-            .get("value")
-            .map(property_value_to_edit_string)
-            .transpose()
-        {
-            Ok(Some(value)) => value,
-            Ok(None) => {
-                return EditorHostResponse::error(
-                    EditorHostErrorKind::InvalidArguments,
-                    format!(
-                        "Route '{}' requires property value argument 'value'.",
-                        request.api
-                    ),
-                );
-            }
-            Err(message) => {
-                return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message);
-            }
+        let Some(requested_value) = request.arguments.get("value") else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!(
+                    "Route '{}' requires property value argument 'value'.",
+                    request.api
+                ),
+            );
         };
-        let descriptor_name = {
+        let (descriptor_name, root_ty) = {
             let snapshot = self.service.snapshot();
             let Some(manifest) = self.service.component_manifest() else {
                 return missing_component_manifest_response();
@@ -169,12 +184,12 @@ impl EditorHost {
             // `path` may be nested (`waypoints[2].speed`); validate the root field
             // here and let the service resolve and check the remaining segments.
             let root = path.split(['.', '[']).next().unwrap_or(path.as_str());
-            if !descriptor.fields.iter().any(|field| field.name == root) {
+            let Some(field) = descriptor.fields.iter().find(|field| field.name == root) else {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::State,
                     format!("Component '{}' has no field '{root}'.", descriptor.name),
                 );
-            }
+            };
             let Some(node) = snapshot.nodes.iter().find(|node| node.id == entity) else {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::State,
@@ -190,7 +205,33 @@ impl EditorHost {
                     ),
                 );
             }
-            descriptor.name.clone()
+            (descriptor.name.clone(), field.ty.clone())
+        };
+        if root_ty.contains_reference() {
+            let selected_type = match property_value_to_reference_type(requested_value) {
+                Ok(selected_type) => selected_type,
+                Err(message) => {
+                    return EditorHostResponse::error(
+                        EditorHostErrorKind::InvalidArguments,
+                        message,
+                    )
+                }
+            };
+            return command_response(
+                self.service.set_node_component_reference_type(
+                    &entity,
+                    &descriptor_name,
+                    &path,
+                    selected_type,
+                ),
+                None,
+            );
+        }
+        let edit_value = match property_value_to_edit_string(requested_value) {
+            Ok(value) => value,
+            Err(message) => {
+                return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message)
+            }
         };
         self.service.select_node(&entity);
         command_response(

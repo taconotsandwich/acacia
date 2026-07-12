@@ -945,6 +945,8 @@ class AcaciaManagedBridge {
       this.invokeManagedVoid("BrowserOnLateUpdate", () => this.exports.BrowserOnLateUpdate(toManagedI64Bits(gc), toManagedI64Bits(entity), Number(dt)));
     globalThis.__acaciaManagedOnDestroy = (gc, entity) =>
       this.invokeManagedVoid("BrowserOnDestroy", () => this.exports.BrowserOnDestroy(toManagedI64Bits(gc), toManagedI64Bits(entity)));
+    globalThis.__acaciaManagedOnReferencesCollected = (entity, entriesPtr, count) =>
+      this.invokeReferencesCollected(entity, entriesPtr, count);
     globalThis.__acaciaManagedOnTrigger3D = (gc, entity, other, kind) =>
       this.invokeManagedVoid("BrowserOnTrigger3D", () =>
         this.exports.BrowserOnTrigger3D(toManagedI64Bits(gc), toManagedI64Bits(entity), toManagedI64Bits(other), Number(kind)));
@@ -973,6 +975,22 @@ class AcaciaManagedBridge {
       callback();
     } catch (error) {
       reportManagedBridgeError(name, error);
+    }
+  }
+
+  invokeReferencesCollected(entity, entriesPtr, count) {
+    const byteLength = Number(count) * 40;
+    const managedPtr = this.copyRustToManaged(entriesPtr, byteLength);
+    try {
+      return Number(this.exports.BrowserOnReferencesCollected(
+        toManagedI64Bits(entity),
+        Number(managedPtr),
+        Number(count)));
+    } catch (error) {
+      reportManagedBridgeError("BrowserOnReferencesCollected", error);
+      return 5;
+    } finally {
+      this.managedFree(managedPtr);
     }
   }
 
@@ -1221,6 +1239,7 @@ function resolveManagedExports(exportsRoot) {
     "BrowserOnFixedUpdate",
     "BrowserOnLateUpdate",
     "BrowserOnDestroy",
+    "BrowserOnReferencesCollected",
     "BrowserSwapEvents",
     "BrowserPlayEnter",
     "BrowserPlayExit",
@@ -1610,6 +1629,13 @@ assert(dotView.getBigUint64(hitOutPtr, true) === 0x30000000en, "hit-test output 
         assert!(content.contains(
             r#"this.invokeManagedVoid("BrowserOnUpdate", () => this.exports.BrowserOnUpdate"#
         ));
+        assert!(content.contains("globalThis.__acaciaManagedOnReferencesCollected"));
+        assert!(content.contains("const byteLength = Number(count) * 40;"));
+        assert!(content.contains("this.exports.BrowserOnReferencesCollected("));
+        assert!(
+            content.contains(r#"reportManagedBridgeError("BrowserOnReferencesCollected", error);"#)
+        );
+        assert!(content.contains("this.managedFree(managedPtr);"));
         assert!(content.contains("function reportManagedBridgeError(name, error)"));
         assert!(content.contains("globalThis.__acaciaManagedBridgeLastError = text;"));
         assert!(content.contains("globalThis.__acaciaShowError(text);"));

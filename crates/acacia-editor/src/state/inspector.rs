@@ -23,6 +23,7 @@ pub struct InspectorField {
     pub editor_kind: String,
     /// Variant labels for an "enum" row; empty otherwise.
     pub enum_variants: Vec<String>,
+    pub option_values: Vec<String>,
     /// Whether this row edits a serialized C# script field rather than a
     /// component field. Script rows route commits through `edit-script-field`
     /// instead of `edit-component-field`; the `component` slot carries the
@@ -69,6 +70,7 @@ impl InspectorField {
             component: String::new(),
             editor_kind: "none".to_string(),
             enum_variants: Vec::new(),
+            option_values: Vec::new(),
             is_script: false,
             is_overridden: false,
             revert_value: None,

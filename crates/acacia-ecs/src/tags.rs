@@ -1,4 +1,4 @@
-use crate::Resource;
+use crate::{Resource, World};
 use acacia_derive::Component;
 
 /// Bitmask layers for rendering/physics filtering.
@@ -134,6 +134,20 @@ impl Name {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    pub fn register(world: &mut World) -> acacia_core::ComponentTypeId {
+        let id = world.register_clonable_component::<Self>("Name");
+        assert!(
+            world
+                .component_registry()
+                .get(id)
+                .unwrap()
+                .clone_fn
+                .is_some(),
+            "Name must be clonable from its first registration"
+        );
+        id
+    }
 }
 
 impl std::fmt::Display for Name {
@@ -156,6 +170,20 @@ impl GameTag {
 
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+
+    pub fn register(world: &mut World) -> acacia_core::ComponentTypeId {
+        let id = world.register_clonable_component::<Self>("GameTag");
+        assert!(
+            world
+                .component_registry()
+                .get(id)
+                .unwrap()
+                .clone_fn
+                .is_some(),
+            "GameTag must be clonable from its first registration"
+        );
+        id
     }
 }
 

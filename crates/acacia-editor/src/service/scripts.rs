@@ -98,7 +98,19 @@ impl EditorService {
                     self.state.report_warn(warning, "scripting");
                 }
                 self.state
+                    .set_reference_editor_metadata(outcome.reference_metadata);
+                self.state
                     .set_script_behavior_manifest(outcome.behaviors, None);
+                if let Err(error) = self.state.validate_and_sweep_reference_graphs() {
+                    let message = format!("Script metadata refresh blocked: {error}");
+                    self.state.report_error(&message, "scripting");
+                    return EditorCommandResult::failed(
+                        message,
+                        "scripting",
+                        EditorCommandErrorKind::State,
+                        vec![EditorRefreshHint::Console, EditorRefreshHint::World],
+                    );
+                }
                 self.state.mark_scripts_saved();
                 // The build also (re)wrote data_manifest.json, so reload asset
                 // entries to pick up the freshly harvested data-asset schemas into

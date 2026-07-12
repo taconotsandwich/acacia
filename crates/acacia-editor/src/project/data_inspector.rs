@@ -158,6 +158,7 @@ fn data_inspector_field(
         component: String::new(),
         editor_kind: editor_kind.to_string(),
         enum_variants,
+        option_values: Vec::new(),
         is_script: false,
         is_overridden: false,
         revert_value: None,

@@ -1528,6 +1528,29 @@ component FieldEditorRow inherits Rectangle {
         }
     }
 
+    if root.item.editor-kind == "reference-type": ComboField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        icon-y-nudge: 0px;
+        options: root.item.variants;
+        current-value: root.item.value;
+        selected-index: root.item.selected-index;
+        enabled: root.row-editable;
+        tooltip: root.row-editable ? "Choose " + root.item.name : root.item.name;
+        selected(value, index) => {
+            if (index >= 0 && index < root.item.option-values.length) {
+                EditorBridge.edit-reference-type(
+                    root.item.component,
+                    root.item.field-key,
+                    root.item.option-values[index],
+                    root.item.script);
+            }
+        }
+    }
+
     if root.item.editor-kind == "text": FlatField {
         x: root.value-x;
         y: root.control-y;

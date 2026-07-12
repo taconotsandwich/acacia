@@ -23,6 +23,8 @@ pub(super) struct ExpansionMeta {
     pub(super) source_node_id: String,
     /// The node_asset's authored component table for this node (pre-merge baseline).
     pub(super) source_baseline_components: toml::Table,
+    pub(super) source_baseline_scripts: toml::Table,
+    pub(super) source_baseline_refs: acacia_node::SerializedReferenceTable,
     /// The node_asset's authored transform baseline for this node (pre-merge).
     pub(super) source_baseline_dimension: NodeDimension,
     pub(super) source_baseline_position: [f32; 3],
@@ -205,6 +207,14 @@ pub(super) fn build_expansion(
                 .as_ref()
                 .map(|node| node.components.clone())
                 .unwrap_or_default();
+            let baseline_scripts = baseline_node
+                .as_ref()
+                .map(|node| node.scripts.clone())
+                .unwrap_or_default();
+            let baseline_refs = baseline_node
+                .as_ref()
+                .map(|node| node.refs.clone())
+                .unwrap_or_default();
             let baseline_dimension = baseline_node
                 .as_ref()
                 .map(Node::dimension)
@@ -236,6 +246,8 @@ pub(super) fn build_expansion(
                     },
                     source_node_id: member.source_node_id.to_string(),
                     source_baseline_components: baseline_components,
+                    source_baseline_scripts: baseline_scripts,
+                    source_baseline_refs: baseline_refs,
                     source_baseline_dimension: baseline_dimension,
                     source_baseline_position: baseline_position,
                     source_baseline_rotation: baseline_rotation,

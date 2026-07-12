@@ -10,6 +10,49 @@ namespace Acacia.Engine;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class ScriptBridge
 {
+    [UnmanagedCallersOnly(EntryPoint = "managed_on_references_collected")]
+    public static unsafe int OnReferencesCollected(
+        ulong entityBits,
+        nint collectedPtr,
+        int count) =>
+        InvokeReferencesCollected(entityBits, collectedPtr, count);
+
+    public static unsafe int InvokeReferencesCollected(
+        ulong entityBits,
+        nint collectedPtr,
+        int count)
+    {
+        ScriptThread.MarkCurrent();
+        if (count < 0 || (count != 0 && collectedPtr == 0))
+            return (int)StatusCode.InvalidArgument;
+        if (count == 0)
+            return (int)StatusCode.Ok;
+
+        try
+        {
+            var identities = new ScriptReferenceCollectedIdentity[count];
+            var collected = (FfiScriptReferenceCollected*)collectedPtr;
+            for (int index = 0; index < count; index++)
+            {
+                FfiScriptReferenceCollected item = collected[index];
+                identities[index] = new ScriptReferenceCollectedIdentity(
+                    item.TableOwnerId,
+                    item.ReferenceId,
+                    item.ConcreteTypeId,
+                    item.LayoutId,
+                    item.GcHandle);
+            }
+            ScriptReferenceRuntime.DrainCollected(entityBits, identities);
+            return (int)StatusCode.Ok;
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(
+                $"[Acacia] Managed script-reference collection drainage failed: {error}");
+            return (int)StatusCode.InternalError;
+        }
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "managed_begin_script_frame")]
     public static void BeginScriptFrame()
     {

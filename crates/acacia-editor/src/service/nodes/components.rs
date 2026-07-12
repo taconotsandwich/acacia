@@ -2,7 +2,7 @@ use acacia_api_desc::DescriptorManifest;
 
 use crate::{
     service::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorService},
-    state::{ComponentArrayOp, EditorStateError},
+    state::{ComponentArrayOp, EditorStateError, SerializedReferenceFieldValue},
 };
 
 impl EditorService {
@@ -126,6 +126,32 @@ impl EditorService {
             Ok(()) => self.component_field_success(component, field),
             Err(err) => self.component_field_failure(err),
         }
+    }
+
+    pub fn set_node_component_reference_type(
+        &mut self,
+        node_id: &str,
+        component: &str,
+        field: &str,
+        type_id: Option<u64>,
+    ) -> EditorCommandResult {
+        match self
+            .state
+            .set_node_component_reference_type(node_id, component, field, type_id)
+        {
+            Ok(()) => self.component_field_success(component, field),
+            Err(err) => self.component_field_failure(err),
+        }
+    }
+
+    pub(crate) fn component_reference_value(
+        &self,
+        node_id: &str,
+        component: &str,
+        field: &str,
+    ) -> Result<SerializedReferenceFieldValue, EditorStateError> {
+        self.state
+            .component_reference_value(node_id, component, field)
     }
 
     fn component_field_success(&self, component: &str, field: &str) -> EditorCommandResult {

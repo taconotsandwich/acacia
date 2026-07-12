@@ -237,6 +237,14 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
         field,
         value
     );
+    forward4!(
+        on_edit_reference_type,
+        invoke_edit_reference_type,
+        owner,
+        field,
+        type_id,
+        script
+    );
     forward2!(on_edit_asset_field, invoke_edit_asset_field, field, value);
     #[cfg(feature = "editor-package-acacia-animation")]
     forward1!(

@@ -319,6 +319,10 @@ fn web_browser_exports_guard_script_boundaries() {
     assert!(!generated.contains("=>\n            ScriptBridge.InvokeStart"));
     assert!(!generated.contains("=>\n            ScriptBridge.InvokeUpdate"));
     assert!(generated.contains("public static int BrowserManagedVersion() => 2;"));
+    assert!(generated.contains("public static int BrowserOnReferencesCollected("));
+    assert!(generated.contains(
+        "ScriptBridge.InvokeReferencesCollected(U64(entityBits), (nint)collectedPtr, count);"
+    ));
     assert!(!generated.contains("BrowserSyncToEcs"));
     assert!(!generated.contains("BrowserSyncFromEcs"));
     assert!(!generated.contains("unsafe"));
@@ -957,7 +961,8 @@ order = 0
     let output = ctx.build_dir.join("scripts-native");
     std::fs::create_dir_all(&output).unwrap();
     let mut field_map = b"ACSF".to_vec();
-    field_map.extend_from_slice(&5u16.to_le_bytes());
+    field_map.extend_from_slice(&6u16.to_le_bytes());
+    field_map.extend_from_slice(&0u16.to_le_bytes());
     field_map.extend_from_slice(&1u16.to_le_bytes());
     field_map.extend_from_slice(&8616584889046387480u64.to_le_bytes());
     field_map.extend_from_slice(&0u16.to_le_bytes());
@@ -967,6 +972,7 @@ order = 0
     field_map.extend_from_slice(&0u16.to_le_bytes());
     field_map.extend_from_slice(&2u32.to_le_bytes());
     field_map.extend_from_slice(b"{}");
+    field_map.extend_from_slice(&0u16.to_le_bytes());
     std::fs::write(output.join("field_map.bin"), field_map).unwrap();
     std::fs::write(
         output.join("behavior_manifest.json"),

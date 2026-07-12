@@ -181,24 +181,6 @@ impl EditorState {
                 "field path must start with a field name",
             ));
         };
-        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
-            self.console_entries.push(ConsoleEntry::warn(
-                format!("Node '{node_id}' no longer exists."),
-                "inspector",
-            ));
-            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-        };
-        if self.nodes[index]
-            .scripts
-            .get(script)
-            .and_then(toml::Value::as_table)
-            .is_none()
-        {
-            return Err(EditorStateError::UnknownScript {
-                script: script.to_string(),
-            });
-        }
-
         let element_ty = {
             let behavior = self.find_script_behavior(script).ok_or_else(|| {
                 invalid_script_field(
@@ -229,6 +211,34 @@ impl EditorState {
                 }
             }
         };
+
+        if element_ty.contains_reference() {
+            return self.mutate_node_script_reference_collection(
+                node_id,
+                script,
+                path,
+                &element_ty,
+                op,
+            );
+        }
+
+        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{node_id}' no longer exists."),
+                "inspector",
+            ));
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
+        };
+        if self.nodes[index]
+            .scripts
+            .get(script)
+            .and_then(toml::Value::as_table)
+            .is_none()
+        {
+            return Err(EditorStateError::UnknownScript {
+                script: script.to_string(),
+            });
+        }
 
         let mut next_node = self.nodes[index].clone();
         {

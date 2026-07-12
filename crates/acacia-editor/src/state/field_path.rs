@@ -163,6 +163,7 @@ pub(super) fn default_toml_for_type(ty: &FieldType) -> toml::Value {
         | FieldType::AssetRef { .. }
         | FieldType::EntityRef
         | FieldType::ComponentRef { .. } => toml::Value::String(String::new()),
+        FieldType::Reference { .. } => toml::Value::Integer(0),
         FieldType::Enum { variants } => {
             toml::Value::String(variants.first().cloned().unwrap_or_default())
         }

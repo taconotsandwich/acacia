@@ -144,13 +144,10 @@ public class Tier1FieldWeaveTests
 
             foreach (var woven in ParseWovenTable(type))
             {
-                // Dynamic string fields (tag 13), dynamic single-dimension arrays
-                // (tag 19), List<T> (tag 20), Dictionary<K,V> (tag 21), and
-                // HashSet<T> (tag 22) fields are not fixed-blob
-                // fields, so they carry no repr(C) offset and are absent from the
-                // manifest's fixedFields — the offset reconstruction below is only over
-                // those.
-                if (woven.Tag is 13 or 19 or 20 or 21 or 22)
+                // Dynamic strings (tag 13) and the four dynamic collection markers
+                // (240..243) carry no fixed-blob offset. Aggregate leaves retain their
+                // scalar/reference tags, including the fixed RID tag 20.
+                if (woven.Tag is 13 or 240 or 241 or 242 or 243)
                 {
                     continue;
                 }
@@ -166,7 +163,7 @@ public class Tier1FieldWeaveTests
     public void Engine_manifest_preserves_virtual_camera_declaration_defaults()
     {
         using var document = JsonDocument.Parse(ReadManifestJson());
-        Assert.Equal(4, document.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(5, document.RootElement.GetProperty("schemaVersion").GetInt32());
         var camera = document.RootElement.GetProperty("types").EnumerateArray()
             .Single(type => type.GetProperty("fullName").GetString() == typeof(VirtualCamera3D).FullName);
         var fields = camera.GetProperty("fixedFields").EnumerateArray()

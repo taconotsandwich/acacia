@@ -31,7 +31,7 @@ use acacia_scripting_core::{FfiEntity, FfiScriptTypeId, StatusCode};
 use super::array::{
     field_name_from_raw, resolve_attached_script, validate_declared_sequence_field,
 };
-use super::ensure_dynamic_script_fields;
+use super::{ensure_dynamic_script_fields, reject_generic_reference_write};
 
 /// The sentinel `index` that means "append at the current end" — the woven
 /// `List<T>.Add` passes it so a single FFI call can grow the list without first
@@ -98,6 +98,9 @@ pub unsafe extern "C" fn acacia_script_list_insert_element(
             Ok(field) => field,
             Err(status) => return status,
         };
+        if let Err(status) = reject_generic_reference_write(declared) {
+            return status;
+        }
         if !validate_dynamic_role_payload(new_element, element_tag, &declared.element_layout) {
             set_last_error("list element violates its field-map wire layout");
             return StatusCode::InvalidArgument;
@@ -189,13 +192,17 @@ pub unsafe extern "C" fn acacia_script_list_remove_element(
             Ok(tid) => tid,
             Err(status) => return status,
         };
-        if let Err(status) = validate_declared_sequence_field(
+        let declared = match validate_declared_sequence_field(
             world,
             tid.0,
             field_name,
             Some(DynamicFieldKind::List),
             Some(element_tag),
         ) {
+            Ok(field) => field,
+            Err(status) => return status,
+        };
+        if let Err(status) = reject_generic_reference_write(declared) {
             return status;
         }
 

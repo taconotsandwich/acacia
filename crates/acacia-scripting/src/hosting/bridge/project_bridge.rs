@@ -14,7 +14,7 @@ use crate::dispatch::OnTrigger3DFn;
 use crate::dispatch::{
     DispatchBatchFn, ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn,
     ManagedPlayExitFn, ManagedPlayFreeFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn,
-    ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
+    OnReferencesCollectedFn, ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
 };
 use crate::hosting::runtime::ScriptingError;
 
@@ -69,6 +69,12 @@ impl CoreClrHost {
             assembly,
             &bootstrap_type,
             "NativeOnDestroy",
+        )?;
+        let on_references_collected = resolve_callback::<OnReferencesCollectedFn>(
+            &self.runtime,
+            assembly,
+            &bootstrap_type,
+            "NativeOnReferencesCollected",
         )?;
         #[cfg(feature = "acacia-physics3d")]
         let on_collision_3d = resolve_callback::<OnCollision3DFn>(
@@ -155,6 +161,7 @@ impl CoreClrHost {
             ScriptDispatcher {
                 dispatch_batch: Some(dispatch_batch),
                 on_destroy: Some(on_destroy),
+                on_references_collected: Some(on_references_collected),
                 on_awake: Some(on_awake),
                 on_enable: Some(on_enable),
                 on_disable: Some(on_disable),

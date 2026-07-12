@@ -35,6 +35,22 @@ impl EditorService {
         }
     }
 
+    pub fn set_node_script_reference_type(
+        &mut self,
+        node_id: &str,
+        script: &str,
+        field: &str,
+        type_id: Option<u64>,
+    ) -> EditorCommandResult {
+        match self
+            .state
+            .set_node_script_reference_type(node_id, script, field, type_id)
+        {
+            Ok(()) => self.script_field_success(script, field),
+            Err(err) => self.script_field_failure(err),
+        }
+    }
+
     fn script_field_success(&self, script: &str, field: &str) -> EditorCommandResult {
         EditorCommandResult::succeeded(
             format!("Edited {script}.{field}."),

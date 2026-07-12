@@ -64,48 +64,83 @@ fn engine_dll_path() -> std::path::PathBuf {
         .join("Acacia.Engine.dll")
 }
 
+fn run_field_scanner(assembly_dll: &Path, output_name: &str) -> std::path::PathBuf {
+    let _guard = BUILD_LOCK
+        .get_or_init(|| Mutex::new(()))
+        .lock()
+        .expect("script test assembly build lock must not be poisoned");
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+    let scanner = workspace
+        .join("dotnet")
+        .join("Acacia")
+        .join("FieldScanner")
+        .join("FieldScanner.csproj");
+    let output = fixture_dir().join("obj").join(output_name);
+    let rust_output = output.join("rust");
+    let bin_output = output.join("bin");
+    let status = std::process::Command::new("dotnet")
+        .arg("run")
+        .arg("-c")
+        .arg("Release")
+        .arg("--project")
+        .arg(scanner)
+        .arg("--")
+        .arg("--assembly")
+        .arg(assembly_dll)
+        .arg("--rust-output")
+        .arg(&rust_output)
+        .arg("--bin-output")
+        .arg(&bin_output)
+        .status()
+        .expect("failed to run the field scanner");
+    assert!(
+        status.success(),
+        "field scanner must accept the woven fixture"
+    );
+    bin_output
+}
+
+fn scanned_field_map_dir(assembly_dll: &Path) -> std::path::PathBuf {
+    static BIN_OUTPUT: OnceLock<std::path::PathBuf> = OnceLock::new();
+    BIN_OUTPUT
+        .get_or_init(|| run_field_scanner(assembly_dll, "aggregate-lifecycle-field-map"))
+        .clone()
+}
+
 fn scanned_field_map_entries(assembly_dll: &Path) -> Vec<FieldBlobEntry> {
     static ENTRIES: OnceLock<Vec<FieldBlobEntry>> = OnceLock::new();
     ENTRIES
         .get_or_init(|| {
-            let _guard = BUILD_LOCK
-                .get_or_init(|| Mutex::new(()))
-                .lock()
-                .expect("script test assembly build lock must not be poisoned");
-            let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
-            let scanner = workspace
-                .join("dotnet")
-                .join("Acacia")
-                .join("FieldScanner")
-                .join("FieldScanner.csproj");
-            let output = fixture_dir()
-                .join("obj")
-                .join("aggregate-lifecycle-field-map");
-            let rust_output = output.join("rust");
-            let bin_output = output.join("bin");
-            let status = std::process::Command::new("dotnet")
-                .arg("run")
-                .arg("-c")
-                .arg("Release")
-                .arg("--project")
-                .arg(scanner)
-                .arg("--")
-                .arg("--assembly")
-                .arg(assembly_dll)
-                .arg("--rust-output")
-                .arg(&rust_output)
-                .arg("--bin-output")
-                .arg(&bin_output)
-                .status()
-                .expect("failed to run the field scanner");
-            assert!(
-                status.success(),
-                "field scanner must accept the woven fixture"
-            );
-            acacia_scripting_core::field_map::load_field_map(&bin_output.join("field_map.bin"))
-                .expect("field_map.bin emitted for the woven fixture must load")
+            acacia_scripting_core::field_map::load_field_map(
+                &scanned_field_map_dir(assembly_dll).join("field_map.bin"),
+            )
+            .expect("field_map.bin emitted for the woven fixture must load")
+            .script_types
         })
         .clone()
+}
+
+struct ScopedEnvironmentVariable {
+    name: &'static str,
+    previous: Option<std::ffi::OsString>,
+}
+
+impl ScopedEnvironmentVariable {
+    fn set(name: &'static str, value: &std::ffi::OsStr) -> Self {
+        let previous = std::env::var_os(name);
+        std::env::set_var(name, value);
+        Self { name, previous }
+    }
+}
+
+impl Drop for ScopedEnvironmentVariable {
+    fn drop(&mut self) {
+        if let Some(previous) = &self.previous {
+            std::env::set_var(self.name, previous);
+        } else {
+            std::env::remove_var(self.name);
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -449,6 +484,24 @@ fn retain_managed_pinvoke_exports() {
         acacia_scripting::ffi::script::acacia_script_collect_handles
             as unsafe extern "C" fn(FfiEntity, *mut u64, i32, *mut i32) -> StatusCode,
     );
+    std::hint::black_box([
+        acacia_scripting::ffi::script::acacia_script_reference_resolve as *const () as usize,
+        acacia_scripting::ffi::script::acacia_script_reference_try_install_gc_handle as *const ()
+            as usize,
+        acacia_scripting::ffi::script::acacia_script_reference_get_blob_ptr as *const () as usize,
+        acacia_scripting::ffi::script::acacia_script_reference_get_table_revision as *const ()
+            as usize,
+        acacia_scripting::ffi::script::acacia_script_reference_get_dynamic_field as *const ()
+            as usize,
+        acacia_scripting::ffi::script::acacia_script_reference_set_dynamic_field as *const ()
+            as usize,
+        acacia_scripting::ffi::script::acacia_script_reference_get_script_mutation_field
+            as *const () as usize,
+        acacia_scripting::ffi::script::acacia_script_reference_apply_mutation as *const () as usize,
+        acacia_scripting::ffi::script::acacia_script_reference_rollback_mutation as *const ()
+            as usize,
+        acacia_scripting::ffi::script::acacia_script_reference_collect as *const () as usize,
+    ]);
 }
 
 /// Register a script type in ScriptTypeMap and the component registry.
@@ -2097,6 +2150,19 @@ fn nativeaot_parity_scenario() {
     use acacia_scripting::hosting::nativeaot::NativeAotRuntime;
     use acacia_scripting_build::NativeAotBuilder;
 
+    retain_managed_pinvoke_exports();
+    let _ = build_and_get_paths();
+    let field_map_dir = run_field_scanner(&engine_dll_path(), "nativeaot-parity-field-map");
+    let field_map_path = field_map_dir.join("field_map.bin");
+    assert!(field_map_path.is_file(), "scanner must emit field_map.bin");
+    assert!(
+        field_map_dir.join("behavior_manifest.json").is_file(),
+        "scanner must emit the paired behavior manifest"
+    );
+    let _serial = serial();
+    let _field_map_path =
+        ScopedEnvironmentVariable::set("ACACIA_MANAGED_FIELD_MAP_PATH", field_map_path.as_os_str());
+
     let engine_project = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("..")
@@ -2109,9 +2175,21 @@ fn nativeaot_parity_scenario() {
     let lib_path = builder.build().expect("NativeAOT build must succeed");
 
     let nativeaot_runtime = NativeAotRuntime::load(&lib_path).expect("NativeAOT library must load");
+    let mut world = World::new();
+    world.insert_resource(ScriptTypeMap::new());
+    let world_guard = acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+        .expect("NativeAOT initialization world context");
     let (dispatcher, data_dispatcher) = nativeaot_runtime
         .initialize()
         .expect("NativeAOT initialize must succeed");
+    drop(world_guard);
+
+    assert!(
+        world
+            .get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
+            .is_some(),
+        "NativeAOT initialization must load the scanner-authored field map"
+    );
 
     assert!(
         dispatcher.dispatch_batch.is_some(),

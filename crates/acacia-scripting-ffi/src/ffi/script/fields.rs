@@ -4,12 +4,14 @@ use acacia_core::ComponentTypeId;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::field_map::{
-    canonicalize_authored_script_table, validate_dynamic_field_payload, FieldMapResource,
+    canonicalize_authored_script_table, validate_dynamic_field_payload, DynamicFieldEntry,
+    FieldMapResource, SerializedTypeOwnerKind,
 };
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{
     DynamicFieldValue, DynamicScriptFields, PendingScriptFieldOrigin, PendingScriptFields,
+    ReferencePayload, ScriptReferenceTable,
 };
 use acacia_scripting_core::{FfiScriptTypeId, StatusCode};
 
@@ -39,6 +41,39 @@ pub(super) fn register_field_blob_layout(
     if total_blob_size > u32::MAX as usize {
         set_last_error("blob layout exceeds FFI size range");
         return StatusCode::InvalidArgument;
+    }
+
+    let existing = world
+        .get_resource::<ScriptTypeMap>()
+        .and_then(|script_types| script_types.get(type_id))
+        .map(|info| {
+            (
+                info.field_blob_component_id,
+                info.field_blob_size,
+                info.user_field_size,
+            )
+        });
+    if let Some((Some(component_id), existing_blob_size, existing_user_field_size)) = existing {
+        let existing_layout = world
+            .component_registry()
+            .get(component_id)
+            .map(|info| info.layout);
+        let matches = existing_blob_size == total_blob_size
+            && existing_user_field_size == user_field_size
+            && existing_layout.is_some_and(|layout| {
+                layout.size() == total_blob_size && layout.align() == requested_alignment
+            });
+        if matches {
+            return StatusCode::Ok;
+        }
+        set_last_error("script field blob layout changed while native field storage is registered");
+        return StatusCode::InvalidArgument;
+    }
+    if let Some((None, existing_blob_size, existing_user_field_size)) = existing {
+        if existing_blob_size != 0 || existing_user_field_size != 0 {
+            set_last_error("registered script field metadata is internally inconsistent");
+            return StatusCode::InternalError;
+        }
     }
 
     // Scripts with no serialized user fields need no field blob component.
@@ -90,6 +125,16 @@ pub(super) fn script_has_dynamic_fields(world: &acacia_ecs::World, type_id: Scri
         .get_resource::<FieldMapResource>()
         .and_then(|fmr| fmr.get_by_id(type_id.0))
         .is_some_and(|entry| !entry.dynamic_fields.is_empty())
+}
+
+pub(super) fn reject_generic_reference_write(field: &DynamicFieldEntry) -> Result<(), StatusCode> {
+    if field.contains_reference_rid() {
+        set_last_error(
+            "serialized-reference fields must be written through the atomic reference mutation API",
+        );
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(())
 }
 
 mod array;
@@ -185,6 +230,125 @@ fn pending_script_payload(
     ))
 }
 
+fn pending_script_origin(
+    world: &acacia_ecs::World,
+    entity: acacia_core::Entity,
+    type_name: &str,
+) -> Option<PendingScriptFieldOrigin> {
+    let pending = world.get_component::<PendingScriptFields>(entity)?;
+    if let Some(origin) = pending.origin(type_name) {
+        return Some(origin);
+    }
+    pending.origin(type_name.rsplit('.').next()?)
+}
+
+pub(super) fn validate_existing_native_script_storage(
+    world: &acacia_ecs::World,
+    entity: acacia_core::Entity,
+    script_type_id: ScriptTypeId,
+) -> Result<(), StatusCode> {
+    let Some((type_name, field_blob_component_id, field_blob_size)) = world
+        .get_resource::<ScriptTypeMap>()
+        .and_then(|script_types| {
+            Some((
+                script_types.type_name(script_type_id)?.to_owned(),
+                script_types.field_blob_component_id(script_type_id),
+                script_types.field_blob_size(script_type_id),
+            ))
+        })
+    else {
+        set_last_error("registered script type has incomplete native field metadata");
+        return Err(StatusCode::InternalError);
+    };
+    if pending_script_origin(world, entity, &type_name)
+        != Some(PendingScriptFieldOrigin::ExistingNativeStorage)
+    {
+        return Ok(());
+    }
+
+    let Some(field_entry) = world
+        .get_resource::<FieldMapResource>()
+        .and_then(|field_map| field_map.get_by_id(script_type_id.0))
+    else {
+        set_last_error("existing-native reload intent has no field-map entry");
+        return Err(StatusCode::InternalError);
+    };
+    if field_blob_size != field_entry.blob_size as usize {
+        set_last_error("existing-native reload intent has mismatched fixed field metadata");
+        return Err(StatusCode::InternalError);
+    }
+
+    let fixed = if field_blob_size == 0 {
+        Vec::new()
+    } else {
+        let Some(component_id) = field_blob_component_id else {
+            set_last_error("existing-native reload intent has no fixed field component id");
+            return Err(StatusCode::InternalError);
+        };
+        if !world.has_component_by_id(entity, component_id) {
+            set_last_error("existing-native reload intent lost its fixed field component");
+            return Err(StatusCode::InternalError);
+        }
+        let mut bytes = vec![0u8; field_blob_size];
+        let copied = unsafe {
+            world.get_component_bytes_by_id(entity, component_id, bytes.as_mut_ptr(), bytes.len())
+        };
+        if copied != Some(field_blob_size) {
+            set_last_error(
+                "existing-native reload intent could not read its fixed field component",
+            );
+            return Err(StatusCode::InternalError);
+        }
+        bytes
+    };
+
+    let mut dynamic = std::collections::BTreeMap::new();
+    if let Some(fields) = world.get_component::<DynamicScriptFields>(entity) {
+        for field in &field_entry.dynamic_fields {
+            if let Some(value) = fields.get(script_type_id.0, &field.name) {
+                dynamic.insert(field.name.clone(), value.bytes.clone());
+            }
+        }
+    }
+
+    let payload = ReferencePayload::new(fixed, dynamic);
+    let schema = world
+        .get_resource::<FieldMapResource>()
+        .expect("field map was checked above")
+        .reference_schema();
+    let targets = schema
+        .present_owner_reference_targets(
+            SerializedTypeOwnerKind::Script,
+            script_type_id.0,
+            &payload,
+        )
+        .map_err(|error| {
+            set_last_error(&format!(
+                "existing-native reload intent has invalid native field storage: {error}"
+            ));
+            StatusCode::InternalError
+        })?;
+    if targets.is_empty() {
+        return Ok(());
+    }
+    let Some(table) = world.get_component::<ScriptReferenceTable>(entity) else {
+        set_last_error("existing-native reload intent lost its script reference table");
+        return Err(StatusCode::InternalError);
+    };
+    if let Some(missing) = targets
+        .into_iter()
+        .find(|target| table.get(*target).is_none())
+    {
+        set_last_error(&format!(
+            "existing-native reload intent references missing RID {}",
+            missing.get()
+        ));
+        return Err(StatusCode::InternalError);
+    }
+
+    Ok(())
+}
+
 #[cfg(test)]
 pub(super) fn pending_script_blob(
     world: &acacia_ecs::World,
@@ -208,6 +372,7 @@ enum PendingLayer {
     None,
     Materialized(Vec<u8>),
     Authored(toml::Table),
+    ExistingNative,
 }
 
 pub(super) fn resolve_pending_script_fields(
@@ -238,6 +403,7 @@ pub(super) fn resolve_pending_script_fields(
         Some((bytes, PendingScriptFieldOrigin::MaterializedBlob)) => {
             PendingLayer::Materialized(bytes)
         }
+        Some((_, PendingScriptFieldOrigin::ExistingNativeStorage)) => PendingLayer::ExistingNative,
         Some((toml_bytes, PendingScriptFieldOrigin::AuthoredToml)) => {
             let toml_str = String::from_utf8(toml_bytes).map_err(|_| {
                 set_last_error("authored script fields are not valid UTF-8 TOML");
@@ -286,12 +452,18 @@ pub(super) fn resolve_pending_script_fields(
                 Some(resolved)
             }
             PendingLayer::None => Some(entry.default_blob.clone()),
+            PendingLayer::ExistingNative => {
+                set_last_error("existing-native reload intent lost its fixed field component");
+                return Err(StatusCode::InternalError);
+            }
         }
     } else {
         None
     };
 
-    let dynamic = if resolve_dynamic {
+    let dynamic = if matches!(pending, PendingLayer::ExistingNative) {
+        None
+    } else if resolve_dynamic {
         let mut overlays = Vec::new();
         if let PendingLayer::Authored(table) = &pending {
             for dynamic_entry in &entry.dynamic_fields {

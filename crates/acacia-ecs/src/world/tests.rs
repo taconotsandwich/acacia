@@ -1343,6 +1343,95 @@ fn clone_observer_fires_per_entity_in_recursive_clone() {
 }
 
 #[test]
+fn recursive_clone_scope_restores_across_nested_observer_clone() {
+    use crate::hierarchy::{Children, Parent};
+    use std::sync::Mutex;
+
+    let mut world = World::new();
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+
+    let outer_root = world.spawn();
+    let outer_child = world.spawn();
+    world.set_parent(outer_child, outer_root);
+    let nested_root = world.spawn();
+    let nested_child = world.spawn();
+    world.set_parent(nested_child, nested_root);
+
+    let nested_clone = Arc::new(Mutex::new(None));
+    let captured_nested_clone = Arc::clone(&nested_clone);
+    world.register_clone_observer(move |world, source, cloned| {
+        assert_eq!(world.current_recursive_clone_target(source), Some(cloned));
+        if source == outer_root {
+            assert_eq!(
+                world.current_recursive_clone_target(outer_root),
+                Some(cloned)
+            );
+            let nested = world
+                .clone_entity_recursive(nested_root, None, None)
+                .expect("nested observer clone must succeed");
+            assert_eq!(
+                world.current_recursive_clone_target(outer_root),
+                Some(cloned),
+                "outer scope must be restored after nested clone"
+            );
+            assert_eq!(world.current_recursive_clone_target(nested_root), None);
+            *captured_nested_clone.lock().unwrap() = Some(nested);
+        } else if source == nested_root {
+            assert_eq!(world.current_recursive_clone_target(outer_root), None);
+            assert_eq!(
+                world.current_recursive_clone_target(nested_root),
+                Some(cloned)
+            );
+        }
+    });
+
+    let outer_clone = world
+        .clone_entity_recursive(outer_root, None, None)
+        .expect("outer clone must succeed");
+    assert_ne!(outer_clone, outer_root);
+    assert!(nested_clone.lock().unwrap().is_some());
+    assert_eq!(world.current_recursive_clone_target(outer_root), None);
+    assert_eq!(world.current_recursive_clone_target(nested_root), None);
+}
+
+#[test]
+fn recursive_clone_scope_is_cleared_when_observer_panics() {
+    let mut world = World::new();
+    let source = world.spawn();
+    world.register_clone_observer(move |world, observed, cloned| {
+        assert_eq!(observed, source);
+        assert_eq!(world.current_recursive_clone_target(source), Some(cloned));
+        panic!("forced clone observer panic");
+    });
+
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        world.clone_entity_recursive(source, None, None)
+    }));
+    assert!(result.is_err());
+    assert_eq!(world.current_recursive_clone_target(source), None);
+}
+
+#[test]
+fn keyed_clone_observer_registration_is_idempotent() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let mut world = world_with_components();
+    let source = world.spawn();
+    world.add_component(source, Health { hp: 9 });
+    let calls = Arc::new(AtomicUsize::new(0));
+    for _ in 0..2 {
+        let calls = Arc::clone(&calls);
+        world.register_clone_observer_once(ComponentTypeId::of::<Health>(), move |_, _, _| {
+            calls.fetch_add(1, Ordering::SeqCst);
+        });
+    }
+
+    let _ = world.clone_single_entity(source);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+}
+
+#[test]
 fn clone_observers_not_carried_by_snapshot() {
     use std::sync::atomic::{AtomicUsize, Ordering};
 

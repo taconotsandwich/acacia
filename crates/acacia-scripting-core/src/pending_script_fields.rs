@@ -14,32 +14,54 @@ pub struct PendingScriptFields {
     /// Script type name -> byte blob (e.g. "EnemyAI" -> serialized field data)
     pub scripts: HashMap<String, Vec<u8>>,
     materialized_scripts: HashSet<String>,
+    existing_native_scripts: HashSet<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PendingScriptFieldOrigin {
     AuthoredToml,
     MaterializedBlob,
+    ExistingNativeStorage,
 }
 
 impl PendingScriptFields {
     pub fn insert_authored(&mut self, name: String, bytes: Vec<u8>) {
         self.materialized_scripts.remove(&name);
+        self.existing_native_scripts.remove(&name);
         self.scripts.insert(name, bytes);
     }
 
     pub fn insert_materialized(&mut self, name: String, bytes: Vec<u8>) {
+        self.existing_native_scripts.remove(&name);
         self.materialized_scripts.insert(name.clone());
         self.scripts.insert(name, bytes);
     }
 
+    pub fn insert_existing_native(&mut self, name: String) {
+        self.materialized_scripts.remove(&name);
+        self.existing_native_scripts.insert(name.clone());
+        self.scripts.insert(name, Vec::new());
+    }
+
     pub fn origin(&self, name: &str) -> Option<PendingScriptFieldOrigin> {
         self.scripts.get(name)?;
-        Some(if self.materialized_scripts.contains(name) {
+        Some(if self.existing_native_scripts.contains(name) {
+            PendingScriptFieldOrigin::ExistingNativeStorage
+        } else if self.materialized_scripts.contains(name) {
             PendingScriptFieldOrigin::MaterializedBlob
         } else {
             PendingScriptFieldOrigin::AuthoredToml
         })
+    }
+
+    pub fn remove(&mut self, name: &str) -> Option<Vec<u8>> {
+        self.materialized_scripts.remove(name);
+        self.existing_native_scripts.remove(name);
+        self.scripts.remove(name)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.scripts.is_empty()
     }
 
     /// Register `PendingScriptFields` on `world` with deep-clone glue.
@@ -81,10 +103,23 @@ mod tests {
             p.origin("EnemyAI"),
             Some(PendingScriptFieldOrigin::AuthoredToml)
         );
-        p.insert_materialized("Clone".to_string(), blob);
+        p.insert_materialized("Clone".to_string(), blob.clone());
         assert_eq!(
             p.origin("Clone"),
             Some(PendingScriptFieldOrigin::MaterializedBlob)
         );
+        p.insert_existing_native("Reload".to_string());
+        assert!(p.scripts["Reload"].is_empty());
+        assert_eq!(
+            p.origin("Reload"),
+            Some(PendingScriptFieldOrigin::ExistingNativeStorage)
+        );
+        assert_eq!(p.remove("Reload"), Some(Vec::new()));
+        assert_eq!(p.origin("Reload"), None);
+        assert_eq!(p.remove("Clone"), Some(blob));
+        assert_eq!(p.origin("Clone"), None);
+        assert!(!p.is_empty());
+        assert_eq!(p.remove("EnemyAI"), Some(vec![0x42, 0x00, 0x80, 0xBF]));
+        assert!(p.is_empty());
     }
 }

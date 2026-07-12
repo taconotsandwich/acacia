@@ -15,7 +15,7 @@ use super::types::{
     DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION,
     DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8,
     DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF,
-    FIELD_TAG_NODE_REF,
+    FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID,
 };
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
@@ -237,7 +237,7 @@ fn scalar_fixed_size(tag: u8) -> Result<Option<usize>, HashCollectionError> {
         DYNAMIC_TAG_BOOL | DYNAMIC_TAG_U8 | DYNAMIC_TAG_I8 => Some(1),
         DYNAMIC_TAG_I16 | DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR => Some(2),
         DYNAMIC_TAG_F32 | DYNAMIC_TAG_I32 | DYNAMIC_TAG_U32 => Some(4),
-        DYNAMIC_TAG_F64 | DYNAMIC_TAG_I64 | DYNAMIC_TAG_U64 => Some(8),
+        DYNAMIC_TAG_F64 | DYNAMIC_TAG_I64 | DYNAMIC_TAG_U64 | FIELD_TAG_REFERENCE_RID => Some(8),
         DYNAMIC_TAG_VECTOR2 => Some(8),
         DYNAMIC_TAG_VECTOR3 => Some(12),
         DYNAMIC_TAG_VECTOR4 | DYNAMIC_TAG_QUATERNION => Some(16),
@@ -265,6 +265,15 @@ fn scalar_range(
             .checked_add(width)
             .filter(|end| *end <= payload.len())
             .ok_or(HashCollectionError::MalformedPayload)?;
+        if tag == FIELD_TAG_REFERENCE_RID
+            && u64::from_le_bytes(
+                payload[position..end]
+                    .try_into()
+                    .map_err(|_| HashCollectionError::MalformedPayload)?,
+            ) > MAX_REFERENCE_RID
+        {
+            return Err(HashCollectionError::MalformedPayload);
+        }
         return Ok(position..end);
     }
 
@@ -319,9 +328,18 @@ fn scalar_equal(tag: u8, left: &[u8], right: &[u8]) -> Result<bool, HashCollecti
             }
         }
         DYNAMIC_TAG_AGGREGATE => Ok(left == right),
-        DYNAMIC_TAG_I32 | DYNAMIC_TAG_I64 | DYNAMIC_TAG_I16 | DYNAMIC_TAG_U32 | DYNAMIC_TAG_U64
-        | DYNAMIC_TAG_U8 | DYNAMIC_TAG_I8 | DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR
-        | FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => Ok(left == right),
+        DYNAMIC_TAG_I32
+        | DYNAMIC_TAG_I64
+        | DYNAMIC_TAG_I16
+        | DYNAMIC_TAG_U32
+        | DYNAMIC_TAG_U64
+        | DYNAMIC_TAG_U8
+        | DYNAMIC_TAG_I8
+        | DYNAMIC_TAG_U16
+        | DYNAMIC_TAG_CHAR
+        | FIELD_TAG_ASSET_REF
+        | FIELD_TAG_NODE_REF
+        | FIELD_TAG_REFERENCE_RID => Ok(left == right),
         _ => Err(HashCollectionError::InvalidTag(tag)),
     }
 }
@@ -344,9 +362,18 @@ fn scalar_hash(tag: u8, bytes: &[u8]) -> Result<u64, HashCollectionError> {
             }
         },
         DYNAMIC_TAG_AGGREGATE => hash_bytes(&mut hash, bytes),
-        DYNAMIC_TAG_I32 | DYNAMIC_TAG_I64 | DYNAMIC_TAG_I16 | DYNAMIC_TAG_U32 | DYNAMIC_TAG_U64
-        | DYNAMIC_TAG_U8 | DYNAMIC_TAG_I8 | DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR
-        | FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => hash_bytes(&mut hash, bytes),
+        DYNAMIC_TAG_I32
+        | DYNAMIC_TAG_I64
+        | DYNAMIC_TAG_I16
+        | DYNAMIC_TAG_U32
+        | DYNAMIC_TAG_U64
+        | DYNAMIC_TAG_U8
+        | DYNAMIC_TAG_I8
+        | DYNAMIC_TAG_U16
+        | DYNAMIC_TAG_CHAR
+        | FIELD_TAG_ASSET_REF
+        | FIELD_TAG_NODE_REF
+        | FIELD_TAG_REFERENCE_RID => hash_bytes(&mut hash, bytes),
         _ => return Err(HashCollectionError::InvalidTag(tag)),
     }
     Ok(hash)

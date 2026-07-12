@@ -95,6 +95,7 @@ mod tests {
                 transform_2d: None,
                 components,
                 scripts,
+                refs: Default::default(),
                 instance: None,
                 overrides: None,
             }],

@@ -567,6 +567,77 @@ typedef struct acacia_rigidbody2_d {
     uint8_t interpolation;
 } acacia_rigidbody2_d;
 
+typedef struct acacia_script_reference_view {
+    uint64_t table_owner_id;
+    uint64_t reference_id;
+    uint64_t concrete_type_id;
+    uint64_t layout_id;
+    uint64_t gc_handle;
+    const uint8_t* canonical_type_name_ptr;
+    uint32_t canonical_type_name_len;
+} acacia_script_reference_view;
+
+typedef struct acacia_script_reference_blob_view {
+    uint8_t* base;
+    uint32_t len;
+    uint64_t revision;
+} acacia_script_reference_blob_view;
+
+typedef struct acacia_script_reference_adopt_node {
+    uint64_t concrete_type_id;
+    const uint8_t* fixed_ptr;
+    int32_t fixed_len;
+    uint32_t dynamic_field_start;
+    uint32_t dynamic_field_count;
+} acacia_script_reference_adopt_node;
+
+typedef struct acacia_script_reference_adopt_field {
+    const uint8_t* name_ptr;
+    int32_t name_len;
+    const uint8_t* data_ptr;
+    int32_t data_len;
+} acacia_script_reference_adopt_field;
+
+typedef struct acacia_script_reference_adopted {
+    uint64_t table_owner_id;
+    uint64_t reference_id;
+    uint64_t concrete_type_id;
+    uint64_t layout_id;
+} acacia_script_reference_adopted;
+
+typedef struct acacia_script_reference_collected {
+    uint64_t table_owner_id;
+    uint64_t reference_id;
+    uint64_t concrete_type_id;
+    uint64_t layout_id;
+    uint64_t gc_handle;
+} acacia_script_reference_collected;
+
+typedef struct acacia_script_reference_mutation_patch {
+    const uint8_t* name_ptr;
+    int32_t name_len;
+    const uint8_t* expected_ptr;
+    int32_t expected_len;
+    const uint8_t* replacement_ptr;
+    int32_t replacement_len;
+} acacia_script_reference_mutation_patch;
+
+typedef struct acacia_script_reference_mutation_token {
+    uint64_t table_owner_id;
+    uint64_t post_revision;
+    uint64_t source_owner_type_id;
+    uint64_t source_reference_id;
+    uint64_t pre_payload_fingerprint_low;
+    uint64_t pre_payload_fingerprint_high;
+    uint64_t post_payload_fingerprint_low;
+    uint64_t post_payload_fingerprint_high;
+    uint64_t first_reference_id;
+    uint32_t node_count;
+    uint32_t source_owner_kind;
+    uint32_t flags;
+    uint32_t reserved;
+} acacia_script_reference_mutation_token;
+
 typedef struct acacia_tween_completed_ffi {
     uint32_t tween_id_index;
     uint32_t tween_id_generation;
@@ -663,6 +734,11 @@ typedef enum acacia_status_code {
     ACACIA_STATUS_CODE_POOL_FULL = 8,
     ACACIA_STATUS_CODE_INVALID_HANDLE = 9,
     ACACIA_STATUS_CODE_DIMENSION_MISMATCH = 10,
+    ACACIA_STATUS_CODE_REFERENCE_NOT_FOUND = 11,
+    ACACIA_STATUS_CODE_REFERENCE_OWNER_MISMATCH = 12,
+    ACACIA_STATUS_CODE_REFERENCE_CONTRACT_MISMATCH = 13,
+    ACACIA_STATUS_CODE_REFERENCE_TYPE_MISMATCH = 14,
+    ACACIA_STATUS_CODE_REFERENCE_LAYOUT_MISMATCH = 15,
 } acacia_status_code;
 
 typedef struct acacia_ffi_color {
@@ -1462,6 +1538,16 @@ acacia_status_code acacia_script_set_execution_order(acacia_script_type_id type_
 acacia_status_code acacia_script_set_required_components(acacia_script_type_id type_id, const uint64_t* component_ids, int32_t count);
 acacia_status_code acacia_script_set_disallow_multiple(acacia_script_type_id type_id, uint8_t disallow);
 acacia_status_code acacia_field_map_load(const uint8_t* path_ptr, int32_t path_len);
+acacia_status_code acacia_script_reference_resolve(acacia_entity entity, uint8_t source_owner_kind, uint64_t source_owner_type_id, uint64_t source_table_owner_id, uint64_t source_reference_id, const uint8_t* field_name_ptr, int32_t field_name_len, uint8_t role, const uint8_t* aggregate_path_ptr, int32_t aggregate_path_len, uint64_t target_reference_id, acacia_script_reference_view* out_view);
+acacia_status_code acacia_script_reference_try_install_gc_handle(acacia_entity entity, uint64_t table_owner_id, uint64_t reference_id, uint64_t concrete_type_id, uint64_t layout_id, uint64_t candidate_gc_handle, uint64_t* out_winner_gc_handle);
+acacia_status_code acacia_script_reference_get_blob_ptr(acacia_entity entity, uint64_t table_owner_id, uint64_t reference_id, uint64_t concrete_type_id, uint64_t layout_id, acacia_script_reference_blob_view* out_view);
+acacia_status_code acacia_script_reference_get_table_revision(acacia_entity entity, uint64_t table_owner_id, uint64_t* out_revision);
+acacia_status_code acacia_script_reference_get_dynamic_field(acacia_entity entity, uint64_t table_owner_id, uint64_t reference_id, uint64_t concrete_type_id, uint64_t layout_id, const uint8_t* field_name_ptr, int32_t field_name_len, uint8_t* out_buf, int32_t buf_len, int32_t* out_len);
+acacia_status_code acacia_script_reference_set_dynamic_field(acacia_entity entity, uint64_t table_owner_id, uint64_t reference_id, uint64_t concrete_type_id, uint64_t layout_id, const uint8_t* field_name_ptr, int32_t field_name_len, const uint8_t* data_ptr, int32_t data_len);
+acacia_status_code acacia_script_reference_get_script_mutation_field(acacia_entity entity, uint64_t source_owner_type_id, const uint8_t* field_name_ptr, int32_t field_name_len, uint8_t* out_buf, int32_t buf_len, int32_t* out_len);
+acacia_status_code acacia_script_reference_apply_mutation(acacia_entity entity, uint8_t source_owner_kind, uint64_t source_owner_type_id, uint64_t source_table_owner_id, uint64_t source_reference_id, const acacia_script_reference_mutation_patch* patches_ptr, int32_t patch_count, const acacia_script_reference_adopt_node* nodes_ptr, int32_t node_count, const acacia_script_reference_adopt_field* fields_ptr, int32_t field_count, uint64_t external_table_owner_id, acacia_script_reference_adopted* out_adopted, int32_t adopted_capacity, int32_t* out_adopted_count, acacia_script_reference_mutation_token* out_token);
+acacia_status_code acacia_script_reference_rollback_mutation(acacia_entity entity, uint8_t source_owner_kind, uint64_t source_owner_type_id, uint64_t source_table_owner_id, uint64_t source_reference_id, const acacia_script_reference_mutation_patch* patches_ptr, int32_t patch_count, const acacia_script_reference_mutation_token* token, acacia_script_reference_collected* out_collected, int32_t collected_capacity, int32_t* out_collected_count);
+acacia_status_code acacia_script_reference_collect(acacia_entity entity, uint64_t table_owner_id, acacia_script_reference_collected* out_collected, int32_t collected_capacity, int32_t* out_collected_count);
 acacia_status_code acacia_render2d_sprite_renderer2d_set_sprite(acacia_entity entity, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_render2d_sprite_renderer2d_get_sprite(acacia_entity entity, uint8_t* out_asset_id_ptr);
 acacia_status_code acacia_terrain_try_sample_height(acacia_entity entity, float world_x, float world_z, float* out_height);

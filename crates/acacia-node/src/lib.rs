@@ -8,6 +8,8 @@ pub mod merge;
 pub mod node_instance;
 pub mod operation;
 pub mod plugin;
+#[cfg(feature = "scripting")]
+mod reference_persistence;
 pub mod registry;
 pub mod save;
 pub mod schema;
@@ -15,7 +17,8 @@ pub mod schema;
 pub use error::NodeError;
 pub use file::{
     script_fields_without_metadata, script_table_enabled, set_script_table_enabled, NodeData,
-    NodeFile, NodeHeader, NodeSettings, Transform2DData, Transform3DData, SCRIPT_ENABLED_FIELD,
+    NodeFile, NodeHeader, NodeSettings, SerializedReferenceEntry, SerializedReferenceTable,
+    Transform2DData, Transform3DData, MAX_SERIALIZED_REFERENCE_ID, SCRIPT_ENABLED_FIELD,
     SCRIPT_METADATA_TABLE,
 };
 pub use instance::{NodeAsset, NodeAssetLoader};

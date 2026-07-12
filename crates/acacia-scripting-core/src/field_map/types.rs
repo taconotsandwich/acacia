@@ -9,7 +9,8 @@ use std::io;
 pub struct FieldEntry {
     /// Type tag (0=f32, 1=i32, 2=bool/u8, 3=f64, 4=i64, 5=i16, 6=u32, 7=u64,
     /// 8=vec2, 9=vec3, 10=vec4, 11=quat, 12=u8, 14=i8, 15=u16,
-    /// 16=char/u16, 17=asset ref UUID bytes, 18=node/component ref UUID bytes).
+    /// 16=char/u16, 17=asset ref UUID bytes, 18=node/component ref UUID bytes,
+    /// 20=serialized-reference RID/u64).
     pub type_tag: u8,
     /// Byte offset of this field within the blob.
     pub ecs_offset: u16,
@@ -78,6 +79,11 @@ pub const FIELD_TAG_ASSET_REF: u8 = 17;
 /// `UuidConvert.FromBigEndian`/`ToBigEndian`.
 pub const FIELD_TAG_NODE_REF: u8 = 18;
 
+/// An entity-local serialized-reference ID. Zero is null and the high bit is
+/// reserved so RIDs always have an exact signed TOML integer representation.
+pub const FIELD_TAG_REFERENCE_RID: u8 = 20;
+pub const MAX_REFERENCE_RID: u64 = i64::MAX as u64;
+
 /// A recursively-flattened leaf inside a serializable aggregate collection
 /// element, dictionary key/value, or dynamic scalar. Paths are relative to the
 /// aggregate root and use canonical dotted member names.
@@ -87,6 +93,57 @@ pub struct AggregateLeaf {
     pub tag: u8,
     /// Historical relative paths accepted for this aggregate leaf.
     pub aliases: Vec<String>,
+}
+
+/// One concrete, factory-eligible implementation accepted by a reference
+/// contract.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReferenceImplementer {
+    pub full_name: String,
+    pub type_id: u64,
+}
+
+/// Closed implementer set for one declared class or interface reference type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReferenceContract {
+    pub declared_type: String,
+    pub implementers: Vec<ReferenceImplementer>,
+}
+
+/// Stable index into [`FieldMapMetadata::reference_contracts`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ReferenceContractId(pub u16);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DynamicReferenceRole {
+    Element,
+    Value,
+}
+
+/// Location of a RID-bearing serialized role inside one field layout.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum ReferenceFieldRole {
+    Fixed,
+    Dynamic {
+        role: DynamicReferenceRole,
+        aggregate_path: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SerializedTypeOwnerKind {
+    Script,
+    Reference,
+}
+
+/// Associates one RID-bearing role with its normalized contract.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReferenceBinding {
+    pub owner_kind: SerializedTypeOwnerKind,
+    pub owner_type_id: u64,
+    pub field_name: String,
+    pub role: ReferenceFieldRole,
+    pub contract_id: ReferenceContractId,
 }
 
 /// Variable-width serializable aggregate. Its standalone wire is an `i32`
@@ -114,6 +171,29 @@ pub struct DynamicFieldEntry {
     pub key_layout: Vec<AggregateLeaf>,
     /// Flattened aggregate layout when `value_tag == DYNAMIC_TAG_AGGREGATE`.
     pub value_layout: Vec<AggregateLeaf>,
+}
+
+impl DynamicFieldEntry {
+    pub fn contains_reference_rid(&self) -> bool {
+        fn role_contains(tag: u8, layout: &[AggregateLeaf]) -> bool {
+            tag == FIELD_TAG_REFERENCE_RID
+                || (tag == DYNAMIC_TAG_AGGREGATE
+                    && layout
+                        .iter()
+                        .any(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID))
+        }
+
+        match self.kind {
+            DynamicFieldKind::Scalar => role_contains(self.value_tag, &self.value_layout),
+            DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => {
+                role_contains(self.element_tag, &self.element_layout)
+            }
+            DynamicFieldKind::Dictionary => {
+                role_contains(self.key_tag, &self.key_layout)
+                    || role_contains(self.value_tag, &self.value_layout)
+            }
+        }
+    }
 }
 
 /// Encoded declaration default for one variable-size field.
@@ -144,8 +224,39 @@ pub struct FieldBlobEntry {
     pub dynamic_defaults: Vec<DynamicFieldDefault>,
 }
 
-/// Version 5 adds type, field, and aggregate-leaf rename aliases.
-pub const VERSION: u16 = 5;
+/// Serializable layout for one concrete class that can live in an entity's
+/// reference table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReferenceTypeEntry {
+    pub full_name: String,
+    pub factory_eligible: bool,
+    pub field_blob: FieldBlobEntry,
+}
+
+/// Complete versioned field-map document.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FieldMapMetadata {
+    pub script_types: Vec<FieldBlobEntry>,
+    pub reference_types: Vec<ReferenceTypeEntry>,
+    pub reference_contracts: Vec<ReferenceContract>,
+    pub reference_bindings: Vec<ReferenceBinding>,
+}
+
+impl FieldMapMetadata {
+    pub fn reference_contract(&self, id: ReferenceContractId) -> Option<&ReferenceContract> {
+        self.reference_contracts.get(usize::from(id.0))
+    }
+
+    pub fn reference_type_by_id(&self, type_id: u64) -> Option<&ReferenceTypeEntry> {
+        self.reference_types.iter().find(|entry| {
+            entry.field_blob.type_id == type_id || entry.field_blob.type_aliases.contains(&type_id)
+        })
+    }
+}
+
+/// Version 6 adds normalized serialized-reference contracts, RID-bearing
+/// roles, and concrete reference-type mini-layouts.
+pub const VERSION: u16 = 6;
 
 pub(crate) fn u64_to_toml(value: u64) -> toml::Value {
     match i64::try_from(value) {

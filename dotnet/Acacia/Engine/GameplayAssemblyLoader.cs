@@ -20,6 +20,8 @@ internal static class GameplayAssemblyLoader
         AddAssemblyFieldMapPath(assemblyPath);
         _context = new GameplayAssemblyLoadContext(assemblyPath);
         ScriptRuntime.ClearManagedScriptFactories();
+        ScriptReferenceRuntime.ResetForReload();
+        GeneratedReferenceFactoryRegistration.RegisterAll();
         ScriptRuntime.ResetFieldMapLoadState();
         ScriptSerializer.ClearGeneratedBindings();
         _loadedAssembly = _context.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
@@ -43,6 +45,8 @@ internal static class GameplayAssemblyLoader
         _context = new GameplayAssemblyLoadContext(_assemblyPath);
         AddAssemblyFieldMapPath(_assemblyPath);
         ScriptRuntime.ClearManagedScriptFactories();
+        ScriptReferenceRuntime.ResetForReload();
+        GeneratedReferenceFactoryRegistration.RegisterAll();
         ScriptRuntime.ResetFieldMapLoadState();
         ScriptSerializer.ClearGeneratedBindings();
         _loadedAssembly = _context.LoadFromAssemblyPath(Path.GetFullPath(_assemblyPath));
@@ -54,6 +58,8 @@ internal static class GameplayAssemblyLoader
         _loadedAssembly = null;
         _assemblyPath = null;
         ScriptRuntime.ClearManagedScriptFactories();
+        ScriptReferenceRuntime.ResetForReload();
+        GeneratedReferenceFactoryRegistration.RegisterAll();
         ScriptRuntime.ResetFieldMapLoadState();
         ScriptRuntime.ClearFieldMapCandidatePaths();
         ScriptSerializer.ClearGeneratedBindings();

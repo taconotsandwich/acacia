@@ -1,12 +1,20 @@
 //! The ECS world resource that holds every loaded [`FieldBlobEntry`], indexed
 //! both by type id and by script type name for the script-attach path.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io;
 use std::path::Path;
+use std::sync::Arc;
+
+use crate::reference_table::ReferenceSchema;
 
 use super::container::parse_field_map;
-use super::types::FieldBlobEntry;
+use super::types::{
+    FieldBlobEntry, FieldMapMetadata, ReferenceBinding, ReferenceContract, ReferenceContractId,
+    ReferenceTypeEntry,
+};
+#[cfg(test)]
+use super::types::{ReferenceFieldRole, SerializedTypeOwnerKind};
 
 /// World resource storing loaded field map data for all registered script types.
 ///
@@ -22,6 +30,12 @@ pub struct FieldMapResource {
     /// True when names came from a validated behavior-manifest pair. Once
     /// sealed, runtime registration cannot rewrite or extend this table.
     canonical_names_sealed: bool,
+    reference_types: BTreeMap<u64, ReferenceTypeEntry>,
+    reference_alias_to_id: HashMap<u64, u64>,
+    reference_name_to_id: HashMap<String, u64>,
+    reference_contracts: Vec<ReferenceContract>,
+    reference_bindings: Vec<ReferenceBinding>,
+    reference_schema: Arc<ReferenceSchema>,
 }
 
 impl FieldMapResource {
@@ -32,6 +46,12 @@ impl FieldMapResource {
             alias_to_id: HashMap::new(),
             name_to_id: HashMap::new(),
             canonical_names_sealed: false,
+            reference_types: BTreeMap::new(),
+            reference_alias_to_id: HashMap::new(),
+            reference_name_to_id: HashMap::new(),
+            reference_contracts: Vec::new(),
+            reference_bindings: Vec::new(),
+            reference_schema: Arc::new(ReferenceSchema::empty()),
         }
     }
 
@@ -44,7 +64,27 @@ impl FieldMapResource {
             }
             res.entries.insert(entry.type_id, entry);
         }
+        res.reference_schema = Arc::new(ReferenceSchema::from_field_map(&res));
         res
+    }
+
+    /// Create from a complete v6 field-map document.
+    pub fn from_metadata(metadata: FieldMapMetadata) -> Self {
+        let mut resource = Self::from_entries(metadata.script_types);
+        resource.reference_contracts = metadata.reference_contracts;
+        resource.reference_bindings = metadata.reference_bindings;
+        for entry in metadata.reference_types {
+            let type_id = entry.field_blob.type_id;
+            for alias in &entry.field_blob.type_aliases {
+                resource.reference_alias_to_id.insert(*alias, type_id);
+            }
+            resource
+                .reference_name_to_id
+                .insert(entry.full_name.clone(), type_id);
+            resource.reference_types.insert(type_id, entry);
+        }
+        resource.reference_schema = Arc::new(ReferenceSchema::from_field_map(&resource));
+        resource
     }
 
     /// Register a name -> type_id mapping. Called after script type registration
@@ -85,6 +125,85 @@ impl FieldMapResource {
     /// Look up field blob entry by script type name.
     pub fn get_by_name(&self, name: &str) -> Option<&FieldBlobEntry> {
         self.name_to_id.get(name).and_then(|id| self.get_by_id(*id))
+    }
+
+    /// Resolve a concrete reference type by canonical or historical type ID.
+    pub fn reference_type_by_id(&self, type_id: u64) -> Option<&ReferenceTypeEntry> {
+        self.reference_types.get(&type_id).or_else(|| {
+            self.reference_alias_to_id
+                .get(&type_id)
+                .and_then(|canonical| self.reference_types.get(canonical))
+        })
+    }
+
+    /// Resolve a concrete reference type by canonical or historical FQN.
+    pub fn reference_type_by_name(&self, full_name: &str) -> Option<&ReferenceTypeEntry> {
+        if let Some(type_id) = self.reference_name_to_id.get(full_name) {
+            return self.reference_type_by_id(*type_id);
+        }
+        let type_id = xxhash_rust::xxh64::xxh64(full_name.as_bytes(), 0);
+        self.reference_type_by_id(type_id)
+    }
+
+    pub fn reference_types(&self) -> impl ExactSizeIterator<Item = &ReferenceTypeEntry> {
+        self.reference_types.values()
+    }
+
+    pub fn script_types(&self) -> impl ExactSizeIterator<Item = &FieldBlobEntry> {
+        self.entries.values()
+    }
+
+    pub(crate) fn reference_contracts(&self) -> impl ExactSizeIterator<Item = &ReferenceContract> {
+        self.reference_contracts.iter()
+    }
+
+    pub(crate) fn reference_bindings(&self) -> &[ReferenceBinding] {
+        &self.reference_bindings
+    }
+
+    pub fn reference_schema(&self) -> Arc<ReferenceSchema> {
+        Arc::clone(&self.reference_schema)
+    }
+
+    pub(crate) fn reference_contract_by_id(
+        &self,
+        contract_id: ReferenceContractId,
+    ) -> Option<&ReferenceContract> {
+        self.reference_contracts.get(usize::from(contract_id.0))
+    }
+
+    /// Look up the contract for one fixed RID slot.
+    #[cfg(test)]
+    pub(crate) fn fixed_reference_contract(
+        &self,
+        owner_kind: SerializedTypeOwnerKind,
+        owner_type_id: u64,
+        field_name: &str,
+    ) -> Option<&ReferenceContract> {
+        self.reference_binding_contract(
+            owner_kind,
+            owner_type_id,
+            field_name,
+            &ReferenceFieldRole::Fixed,
+        )
+    }
+
+    #[cfg(test)]
+    fn reference_binding_contract(
+        &self,
+        owner_kind: SerializedTypeOwnerKind,
+        owner_type_id: u64,
+        field_name: &str,
+        role: &ReferenceFieldRole,
+    ) -> Option<&ReferenceContract> {
+        let binding = self.reference_bindings.iter().find(|binding| {
+            binding.owner_kind == owner_kind
+                && binding.owner_type_id == owner_type_id
+                && binding.field_name == field_name
+                && &binding.role == role
+        })?;
+        self.reference_contracts
+            .get(usize::from(binding.contract_id.0))
     }
 
     /// Resolve an authored script type name to the canonical name registered by
@@ -199,7 +318,7 @@ pub fn parse_named_field_map(
     field_map_bytes: &[u8],
     behavior_manifest_bytes: &[u8],
 ) -> io::Result<FieldMapResource> {
-    let entries = parse_field_map(field_map_bytes)?;
+    let metadata = parse_field_map(field_map_bytes)?;
     let manifest: serde_json::Value = serde_json::from_slice(behavior_manifest_bytes)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
     let root = manifest.as_object().ok_or_else(|| {
@@ -234,11 +353,13 @@ pub fn parse_named_field_map(
             )
         })?;
 
-    let field_ids = entries
+    let field_ids = metadata
+        .script_types
         .iter()
         .map(|entry| entry.type_id)
         .collect::<std::collections::HashSet<_>>();
-    let field_alias_ids = entries
+    let field_alias_ids = metadata
+        .script_types
         .iter()
         .flat_map(|entry| entry.type_aliases.iter().copied())
         .collect::<std::collections::HashSet<_>>();
@@ -310,7 +431,7 @@ pub fn parse_named_field_map(
         ));
     }
 
-    let mut resource = FieldMapResource::from_entries(entries);
+    let mut resource = FieldMapResource::from_metadata(metadata);
     for (name, type_id) in registrations {
         resource.register_name(name, type_id);
     }

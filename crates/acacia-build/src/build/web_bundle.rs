@@ -166,6 +166,7 @@ function installDefaultManagedBridge() {{
   globalThis.__acaciaManagedOnFixedUpdate = missingManagedCallback("OnFixedUpdate");
   globalThis.__acaciaManagedOnLateUpdate = missingManagedCallback("OnLateUpdate");
   globalThis.__acaciaManagedOnDestroy = missingManagedCallback("OnDestroy");
+  globalThis.__acaciaManagedOnReferencesCollected = missingManagedCallback("OnReferencesCollected");
   globalThis.__acaciaManagedOnCollision3D = missingManagedCallback("OnCollision3D");
   globalThis.__acaciaManagedOnTrigger3D = missingManagedCallback("OnTrigger3D");
   globalThis.__acaciaManagedOnCollision2D = missingManagedCallback("OnCollision2D");

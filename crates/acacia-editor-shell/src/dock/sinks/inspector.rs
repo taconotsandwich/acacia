@@ -352,6 +352,13 @@ pub(super) fn inspector_row(field: &InspectorField, options: &InspectorOptions) 
         editor_kind: SharedString::from(editor_kind.as_str()),
         script: field.is_script,
         variants: vec_model(variants),
+        option_values: vec_model(
+            field
+                .option_values
+                .iter()
+                .map(|value| SharedString::from(value.as_str()))
+                .collect(),
+        ),
         value_x: SharedString::from(values[0].as_str()),
         value_y: SharedString::from(values[1].as_str()),
         value_z: SharedString::from(values[2].as_str()),
@@ -405,6 +412,7 @@ pub(super) fn section_header_row(section: &InspectorSection) -> InspectorRow {
         editor_kind: SharedString::from("section-header"),
         script: matches!(section.kind, SectionKind::Script),
         variants: vec_model(Vec::new()),
+        option_values: vec_model(Vec::new()),
         value_x: SharedString::new(),
         value_y: SharedString::new(),
         value_z: SharedString::new(),
@@ -442,6 +450,7 @@ pub(super) fn blank_inspector_row(editor_kind: &str) -> InspectorRow {
         editor_kind: SharedString::from(editor_kind),
         script: false,
         variants: vec_model(Vec::new()),
+        option_values: vec_model(Vec::new()),
         value_x: SharedString::new(),
         value_y: SharedString::new(),
         value_z: SharedString::new(),

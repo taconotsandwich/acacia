@@ -6,6 +6,30 @@ namespace Acacia.Engine.Tests;
 public sealed class ScriptCollectionLiveViewTests
 {
     [Fact]
+    public void LiveViewsShareOneScriptBackendAndRetainNoConcreteOwner()
+    {
+        var owner = new FakeCollectionScript();
+        var list = new AcaciaScriptList<int>(owner, "Numbers", 1, isStringElement: false);
+        var dictionary = new AcaciaScriptDictionary<int, string>(
+            owner,
+            "Values",
+            ScriptCollectionCodec<int>.CreateValue(1),
+            ScriptCollectionCodec<string>.CreateValue(13));
+        var set = new AcaciaScriptHashSet<int>(
+            owner,
+            "Tags",
+            ScriptCollectionCodec<int>.CreateValue(1));
+
+        IScriptCollectionStorageBackend backend = GetBackend(list);
+        Assert.Same(backend, GetBackend(dictionary));
+        Assert.Same(backend, GetBackend(set));
+
+        AssertNoConcreteOwnerField(list);
+        AssertNoConcreteOwnerField(dictionary);
+        AssertNoConcreteOwnerField(set);
+    }
+
+    [Fact]
     public void Dictionary_ExposesLiveViewsAndCompleteMutationSurface()
     {
         var owner = new FakeCollectionScript();
@@ -299,6 +323,22 @@ public sealed class ScriptCollectionLiveViewTests
         Assert.Throws<InvalidOperationException>(() => enumerator.Entry);
         Assert.Throws<InvalidOperationException>(() => enumerator.Key);
         Assert.Throws<InvalidOperationException>(() => enumerator.Value);
+    }
+
+    private static IScriptCollectionStorageBackend GetBackend(object view)
+    {
+        System.Reflection.FieldInfo? field = view.GetType().GetField(
+            "_storage",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Assert.NotNull(field);
+        return Assert.IsAssignableFrom<IScriptCollectionStorageBackend>(field.GetValue(view));
+    }
+
+    private static void AssertNoConcreteOwnerField(object view)
+    {
+        System.Reflection.FieldInfo[] fields = view.GetType().GetFields(
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Assert.DoesNotContain(fields, field => typeof(AcaciaScript).IsAssignableFrom(field.FieldType));
     }
 }
 

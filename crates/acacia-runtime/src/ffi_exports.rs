@@ -21,8 +21,34 @@ pub fn retain_managed_pinvoke_exports() {
     super::retain_generated_ffi_exports();
 
     retain_script_blob_exports();
+    retain_script_reference_exports();
 
     legacy::retain_legacy_ffi_exports();
+}
+
+fn retain_script_reference_exports() {
+    extern "C" {
+        fn acacia_script_reference_resolve();
+        fn acacia_script_reference_try_install_gc_handle();
+        fn acacia_script_reference_get_blob_ptr();
+        fn acacia_script_reference_get_table_revision();
+        fn acacia_script_reference_get_dynamic_field();
+        fn acacia_script_reference_set_dynamic_field();
+        fn acacia_script_reference_get_script_mutation_field();
+        fn acacia_script_reference_apply_mutation();
+        fn acacia_script_reference_rollback_mutation();
+        fn acacia_script_reference_collect();
+    }
+    retain_ffi_symbol(acacia_script_reference_resolve as *const () as usize);
+    retain_ffi_symbol(acacia_script_reference_try_install_gc_handle as *const () as usize);
+    retain_ffi_symbol(acacia_script_reference_get_blob_ptr as *const () as usize);
+    retain_ffi_symbol(acacia_script_reference_get_table_revision as *const () as usize);
+    retain_ffi_symbol(acacia_script_reference_get_dynamic_field as *const () as usize);
+    retain_ffi_symbol(acacia_script_reference_set_dynamic_field as *const () as usize);
+    retain_ffi_symbol(acacia_script_reference_get_script_mutation_field as *const () as usize);
+    retain_ffi_symbol(acacia_script_reference_apply_mutation as *const () as usize);
+    retain_ffi_symbol(acacia_script_reference_rollback_mutation as *const () as usize);
+    retain_ffi_symbol(acacia_script_reference_collect as *const () as usize);
 }
 
 /// Retain the script field-blob accessor, the structural-epoch probe, the

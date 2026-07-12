@@ -11,6 +11,7 @@ mod schedule;
 use crate::systems::ScriptActiveStates;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::time::TimeResource;
+use acacia_scripting_core::ScriptReferenceTable;
 
 /// The scripting plugin. Registers the `ScriptDispatcher` resource and wires
 /// dispatch systems into the scheduler for each lifecycle phase.
@@ -32,6 +33,7 @@ impl Plugin for ScriptingPlugin {
         camera2d::install_projection_adapters();
 
         app.add_resource(ScriptDispatcher::new());
+        ScriptReferenceTable::register(&mut app.world);
         // Register the single despawn observer that fires managed script
         // teardown (OnDisable/OnDestroy) for every despawned entity, on every
         // despawn path -- including timer-delayed destroys ticked by the ECS
@@ -79,6 +81,16 @@ mod tests {
         let dispatcher = app.world.resource::<ScriptDispatcher>();
         assert!(dispatcher.dispatch_batch.is_none());
         assert!(dispatcher.on_destroy.is_none());
+    }
+
+    #[test]
+    fn plugin_registers_clone_safe_reference_table_component() {
+        let mut app = App::new();
+        app.add_plugin(ScriptingPlugin);
+        assert_eq!(
+            ScriptReferenceTable::register(&mut app.world),
+            acacia_core::ComponentTypeId::of::<ScriptReferenceTable>()
+        );
     }
 
     #[test]

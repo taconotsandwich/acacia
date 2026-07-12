@@ -8,7 +8,7 @@ use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{DynamicFieldEncoding, DynamicFieldValue, DynamicScriptFields};
 use acacia_scripting_core::{FfiEntity, FfiScriptTypeId, StatusCode};
 
-use super::ensure_dynamic_script_fields;
+use super::{ensure_dynamic_script_fields, reject_generic_reference_write};
 
 /// Store one variable-size serialized field for a script instance.
 ///
@@ -93,6 +93,9 @@ pub unsafe extern "C" fn acacia_script_set_dynamic_field(
                     .find(|field| field.name == field_name)
             });
         if let Some(field) = field {
+            if let Err(status) = reject_generic_reference_write(field) {
+                return status;
+            }
             let carries_aggregate = field.element_tag == DYNAMIC_TAG_AGGREGATE
                 || field.key_tag == DYNAMIC_TAG_AGGREGATE
                 || field.value_tag == DYNAMIC_TAG_AGGREGATE;

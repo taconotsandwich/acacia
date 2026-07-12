@@ -1,13 +1,16 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use acacia_api_desc::FieldDescriptor;
+use acacia_api_desc::{DescriptorManifest, FieldDescriptor};
 use acacia_node::{canonicalize_node_file_script_aliases, NodeFile};
 use acacia_project::{manifest::ProjectManifest, scaffold};
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
 use serde::Deserialize;
 
-use crate::state::{ConsoleLevel, EditorState, ScriptBehaviorEntry, ScriptDimension};
+use crate::state::{
+    ConsoleLevel, EditorState, ScriptBehaviorEntry, ScriptDimension,
+    SerializedReferenceEditorMetadata,
+};
 
 use super::paths::{display_relative, open_project_dir_from_state};
 use super::{register_project_asset, write_directory_build_props_if_available, EditorProjectError};
@@ -41,6 +44,23 @@ pub(super) fn load_optional_script_field_map(
             scripts_dir.display()
         ))
     })
+}
+
+pub(super) fn load_reference_editor_metadata(
+    project_dir: &Path,
+) -> Result<SerializedReferenceEditorMetadata, EditorProjectError> {
+    let Some(field_map) = load_optional_script_field_map(project_dir)? else {
+        return Ok(reference_editor_metadata_from_field_map(
+            &FieldMapResource::new(),
+        ));
+    };
+    Ok(reference_editor_metadata_from_field_map(&field_map))
+}
+
+pub(super) fn reference_editor_metadata_from_field_map(
+    field_map: &FieldMapResource,
+) -> SerializedReferenceEditorMetadata {
+    SerializedReferenceEditorMetadata::from_field_map(field_map)
 }
 
 pub(super) fn canonicalize_node_file_script_fields(
@@ -241,20 +261,6 @@ struct BehaviorManifestFile {
     behaviors: Vec<BehaviorManifestEntry>,
 }
 
-/// Tolerant view of `descriptor_manifest.json` for harvesting script fields.
-#[derive(Debug, Deserialize)]
-struct DescriptorManifestFile {
-    #[serde(default)]
-    components: Vec<DescriptorManifestComponent>,
-}
-
-#[derive(Debug, Deserialize)]
-struct DescriptorManifestComponent {
-    key: String,
-    #[serde(default)]
-    fields: Vec<serde_json::Value>,
-}
-
 #[derive(Debug, Deserialize)]
 struct BehaviorManifestEntry {
     #[serde(rename = "fullName")]
@@ -351,15 +357,14 @@ pub(super) fn load_script_behavior_manifest(
 /// How the sibling `descriptor_manifest.json` load went. Tracked alongside the
 /// harvested fields so the caller can emit one clear console message: every
 /// non-`Loaded` state leaves scripts field-less in the inspector, and the user
-/// deserves to know why. Rendering stays forward-compatible regardless: the
-/// status drives only the console, never the field map.
+/// deserves to know why. The status drives only the console, never the field map.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) enum DescriptorManifestStatus {
     /// The manifest was read and parsed. Scripts carry their fields.
     Loaded,
     /// No `descriptor_manifest.json` next to the behaviour manifest. Normal for a
-    /// never-built project or an older `FieldScanner`; only worth a console note
-    /// when behaviours nonetheless exist.
+    /// never-built project; only worth a console note when behaviours nonetheless
+    /// exist.
     Absent,
     /// The file exists but could not be read or parsed.
     Broken(PathBuf),
@@ -383,34 +388,40 @@ pub(super) fn load_script_field_descriptors(
             DescriptorManifestStatus::Broken(manifest_path),
         );
     };
-    let fields = parse_script_field_descriptors(&text);
-    if fields.is_empty() && serde_json::from_str::<DescriptorManifestFile>(&text).is_err() {
-        return (fields, DescriptorManifestStatus::Broken(manifest_path));
-    }
+    let Ok(fields) = parse_validated_script_field_descriptors(&text) else {
+        return (
+            HashMap::new(),
+            DescriptorManifestStatus::Broken(manifest_path),
+        );
+    };
     (fields, DescriptorManifestStatus::Loaded)
 }
 
 /// Parse the script field descriptors out of a `descriptor_manifest.json` body.
 /// Split from `load_script_field_descriptors` so it can be exercised without a
-/// filesystem fixture. Tolerant: a manifest that does not parse, a non-script
-/// descriptor, or an individual field with an undecodable type are all skipped.
+/// filesystem fixture. Invalid or non-current manifests produce no fields.
+#[cfg(test)]
 pub(super) fn parse_script_field_descriptors(text: &str) -> HashMap<String, Vec<FieldDescriptor>> {
-    let Ok(manifest) = serde_json::from_str::<DescriptorManifestFile>(text) else {
-        return HashMap::new();
-    };
+    parse_validated_script_field_descriptors(text).unwrap_or_default()
+}
+
+fn parse_validated_script_field_descriptors(
+    text: &str,
+) -> Result<HashMap<String, Vec<FieldDescriptor>>, ()> {
+    let manifest = serde_json::from_str::<DescriptorManifest>(text).map_err(|_| ())?;
+    manifest.validate().map_err(|_| ())?;
     let mut by_full_name = HashMap::new();
     for descriptor in manifest.components {
-        let Some(full_name) = descriptor.key.strip_prefix(SCRIPT_DESCRIPTOR_KEY_PREFIX) else {
+        let Some(full_name) = descriptor
+            .key
+            .as_str()
+            .strip_prefix(SCRIPT_DESCRIPTOR_KEY_PREFIX)
+        else {
             continue;
         };
-        let fields = descriptor
-            .fields
-            .into_iter()
-            .filter_map(|field| serde_json::from_value::<FieldDescriptor>(field).ok())
-            .collect();
-        by_full_name.insert(full_name.to_string(), fields);
+        by_full_name.insert(full_name.to_string(), descriptor.fields);
     }
-    by_full_name
+    Ok(by_full_name)
 }
 
 pub(super) fn script_manifest_console_level(

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -195,6 +196,66 @@ public abstract class AcaciaScript : Component
         unsafe
         {
             return new Span<byte>((void*)_blobPtr, _blobLen);
+        }
+    }
+
+    protected T? ReadSerializedReferenceField<T>(int offset, string storageName)
+        where T : class
+    {
+        Span<byte> blob = GetScriptFieldBlobSpan();
+        ValidateSerializedReferenceSlot(blob, offset);
+        ulong referenceId = BinaryPrimitives.ReadUInt64LittleEndian(
+            blob.Slice(offset, sizeof(ulong)));
+        if (referenceId > ReferenceAttachment.MaxReferenceId)
+        {
+            throw new InvalidOperationException(
+                $"Serialized reference field '{storageName}' contains invalid RID {referenceId}.");
+        }
+
+        IAcaciaReferenceObject? resolved = ScriptReferenceRuntime.ResolveScriptField(
+            Entity.Inner.Bits,
+            ScriptTypeId,
+            storageName,
+            ReferenceFieldRole.Fixed,
+            aggregatePath: null,
+            referenceId);
+        if (resolved is null)
+            return null;
+        if (resolved is T typed)
+            return typed;
+        throw new InvalidOperationException(
+            $"Native reference contract validation returned a managed object incompatible with serialized field '{storageName}'.");
+    }
+
+    protected void WriteSerializedReferenceField<T>(
+        int offset,
+        string storageName,
+        T? value)
+        where T : class
+    {
+        Span<byte> blob = GetScriptFieldBlobSpan();
+        ValidateSerializedReferenceSlot(blob, offset);
+        ulong expectedPreviousReferenceId = BinaryPrimitives.ReadUInt64LittleEndian(
+            blob.Slice(offset, sizeof(ulong)));
+        if (expectedPreviousReferenceId > ReferenceAttachment.MaxReferenceId)
+        {
+            throw new InvalidOperationException(
+                $"Serialized reference field '{storageName}' contains invalid RID {expectedPreviousReferenceId}.");
+        }
+        ScriptReferenceRuntime.WriteScriptReferenceField(
+            this,
+            storageName,
+            expectedPreviousReferenceId,
+            value);
+    }
+
+    private static void ValidateSerializedReferenceSlot(Span<byte> blob, int offset)
+    {
+        if (offset < 0 || blob.Length < sizeof(ulong) || offset > blob.Length - sizeof(ulong))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(offset),
+                $"Serialized RID slot [{offset}, {checked((long)offset + sizeof(ulong))}) exceeds script blob length {blob.Length}.");
         }
     }
 
@@ -462,6 +523,19 @@ public abstract class AcaciaScript : Component
                 return payload;
             }
         }
+    }
+
+    internal byte[] ReadReferenceCollectionPayload(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return ScriptReferenceRuntime.ReadScriptMutationFieldBytes(this, name);
+    }
+
+    internal ulong ReferenceCollectionVersion(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        RequireCollectionThread();
+        return FetchDynamicFieldVersion(name);
     }
 
     /// <summary>Store a string field's bytes in native storage, advancing its stamp.</summary>
@@ -1206,6 +1280,241 @@ public abstract class AcaciaScript : Component
         Func<byte[], T> decode)
         => new(this, name, ScriptCollectionCodec<T>.CreateAggregate(encode, decode));
 
+    protected AcaciaScriptList<T> CreateSerializedReferenceListShim<T>(string name)
+        where T : class
+        => new(
+            ScriptReferenceCollectionStorageBackend.For(this),
+            name,
+            ScriptCollectionCodec<T>.CreateReferenceRid());
+
+    protected void WriteWholeSerializedReferenceList<T>(
+        string name,
+        System.Collections.Generic.List<T>? value)
+        where T : class
+        => ScriptReferenceCollectionStorageBackend.For(this)
+            .ReplaceWholeList(name, value, ScriptCollectionCodec<T>.CreateReferenceRid());
+
+    protected T? ReadSerializedReferenceArrayElement<T>(string name, int index)
+        where T : class
+        => ScriptReferenceCollectionStorageBackend.For(this)
+            .ReadReferenceArrayElement<T>(name, index);
+
+    protected void WriteSerializedReferenceArrayElement<T>(
+        string name,
+        int index,
+        T? value)
+        where T : class
+        => ScriptReferenceCollectionStorageBackend.For(this)
+            .WriteReferenceArrayElement(name, index, value);
+
+    protected void WriteWholeSerializedReferenceArray<T>(string name, T[]? value)
+        where T : class
+        => ScriptReferenceCollectionStorageBackend.For(this)
+            .ReplaceWholeReferenceArray(name, value);
+
+    protected AcaciaScriptDictionary<TKey, TValue> CreateSerializedReferenceDictionaryValueShim<TKey, TValue>(
+        string name,
+        byte keyTag,
+        Func<TKey, byte[]>? encodeKey,
+        Func<byte[], TKey>? decodeKey)
+        where TKey : notnull
+        where TValue : class
+        => new(
+            ScriptReferenceCollectionStorageBackend.For(this),
+            name,
+            CreateCollectionRoleCodec(
+                keyTag,
+                encodeKey,
+                decodeKey,
+                isHashRole: true),
+            ScriptCollectionCodec<TValue>.CreateReferenceRid());
+
+    protected void WriteWholeSerializedReferenceDictionary<TKey, TValue>(
+        string name,
+        byte keyTag,
+        Func<TKey, byte[]>? encodeKey,
+        Func<byte[], TKey>? decodeKey,
+        System.Collections.Generic.Dictionary<TKey, TValue>? value)
+        where TKey : notnull
+        where TValue : class
+        => ScriptReferenceCollectionStorageBackend.For(this)
+            .ReplaceWholeDictionary(
+                name,
+                value,
+                CreateCollectionRoleCodec(
+                    keyTag,
+                    encodeKey,
+                    decodeKey,
+                    isHashRole: true),
+                ScriptCollectionCodec<TValue>.CreateReferenceRid());
+
+    protected AcaciaScriptHashSet<T> CreateSerializedReferenceHashSetShim<T>(string name)
+        where T : class
+        => new(
+            ScriptReferenceCollectionStorageBackend.For(this),
+            name,
+            ScriptCollectionCodec<T>.CreateReferenceRid());
+
+    protected void WriteWholeSerializedReferenceHashSet<T>(
+        string name,
+        System.Collections.Generic.HashSet<T>? value)
+        where T : class
+        => ScriptReferenceCollectionStorageBackend.For(this)
+            .ReplaceWholeSet(name, value, ScriptCollectionCodec<T>.CreateReferenceRid());
+
+    protected int ReadReferenceAggregateArrayLength<T>(
+        string name,
+        AcaciaReferenceValueEncoder<T> encode,
+        AcaciaReferenceAggregateDecoder<T> decode)
+        => ScriptReferenceCollectionStorageBackend.For(this)
+            .ReadArrayLength(
+                name,
+                CreateReferenceAggregateCollectionRoleCodec(
+                    encode,
+                    decode,
+                    isHashRole: false));
+
+    protected T ReadReferenceAggregateArrayElement<T>(
+        string name,
+        int index,
+        AcaciaReferenceValueEncoder<T> encode,
+        AcaciaReferenceAggregateDecoder<T> decode)
+        => ScriptReferenceCollectionStorageBackend.For(this)
+            .ReadArrayElement(
+                name,
+                index,
+                CreateReferenceAggregateCollectionRoleCodec(
+                    encode,
+                    decode,
+                    isHashRole: false));
+
+    protected void WriteReferenceAggregateArrayElement<T>(
+        string name,
+        int index,
+        T value,
+        AcaciaReferenceValueEncoder<T> encode,
+        AcaciaReferenceAggregateDecoder<T> decode)
+        => ScriptReferenceCollectionStorageBackend.For(this)
+            .WriteArrayElement(
+                name,
+                index,
+                value,
+                CreateReferenceAggregateCollectionRoleCodec(
+                    encode,
+                    decode,
+                    isHashRole: false));
+
+    protected void WriteWholeReferenceAggregateArray<T>(
+        string name,
+        T[]? value,
+        AcaciaReferenceValueEncoder<T> encode,
+        AcaciaReferenceAggregateDecoder<T> decode)
+        => ScriptReferenceCollectionStorageBackend.For(this)
+            .ReplaceWholeArray(
+                name,
+                value,
+                CreateReferenceAggregateCollectionRoleCodec(
+                    encode,
+                    decode,
+                    isHashRole: false));
+
+    protected AcaciaScriptList<T> CreateReferenceAggregateListShim<T>(
+        string name,
+        AcaciaReferenceValueEncoder<T> encode,
+        AcaciaReferenceAggregateDecoder<T> decode)
+        => new(
+            ScriptReferenceCollectionStorageBackend.For(this),
+            name,
+            CreateReferenceAggregateCollectionRoleCodec(
+                encode,
+                decode,
+                isHashRole: false));
+
+    protected void WriteWholeReferenceAggregateList<T>(
+        string name,
+        System.Collections.Generic.List<T>? value,
+        AcaciaReferenceValueEncoder<T> encode,
+        AcaciaReferenceAggregateDecoder<T> decode)
+        => ScriptReferenceCollectionStorageBackend.For(this)
+            .ReplaceWholeList(
+                name,
+                value,
+                CreateReferenceAggregateCollectionRoleCodec(
+                    encode,
+                    decode,
+                    isHashRole: false));
+
+    protected AcaciaScriptDictionary<TKey, TValue>
+        CreateReferenceAggregateDictionaryValueShim<TKey, TValue>(
+            string name,
+            byte keyTag,
+            Func<TKey, byte[]>? encodeKey,
+            Func<byte[], TKey>? decodeKey,
+            AcaciaReferenceValueEncoder<TValue> encodeValue,
+            AcaciaReferenceAggregateDecoder<TValue> decodeValue)
+        where TKey : notnull
+        => new(
+            ScriptReferenceCollectionStorageBackend.For(this),
+            name,
+            CreateCollectionRoleCodec(
+                keyTag,
+                encodeKey,
+                decodeKey,
+                isHashRole: true),
+            CreateReferenceAggregateCollectionRoleCodec(
+                encodeValue,
+                decodeValue,
+                isHashRole: false));
+
+    protected void WriteWholeReferenceAggregateDictionary<TKey, TValue>(
+        string name,
+        byte keyTag,
+        Func<TKey, byte[]>? encodeKey,
+        Func<byte[], TKey>? decodeKey,
+        System.Collections.Generic.Dictionary<TKey, TValue>? value,
+        AcaciaReferenceValueEncoder<TValue> encodeValue,
+        AcaciaReferenceAggregateDecoder<TValue> decodeValue)
+        where TKey : notnull
+        => ScriptReferenceCollectionStorageBackend.For(this)
+            .ReplaceWholeDictionary(
+                name,
+                value,
+                CreateCollectionRoleCodec(
+                    keyTag,
+                    encodeKey,
+                    decodeKey,
+                    isHashRole: true),
+                CreateReferenceAggregateCollectionRoleCodec(
+                    encodeValue,
+                    decodeValue,
+                    isHashRole: false));
+
+    protected AcaciaScriptHashSet<T> CreateReferenceAggregateHashSetShim<T>(
+        string name,
+        AcaciaReferenceValueEncoder<T> encode,
+        AcaciaReferenceAggregateDecoder<T> decode)
+        => new(
+            ScriptReferenceCollectionStorageBackend.For(this),
+            name,
+            CreateReferenceAggregateCollectionRoleCodec(
+                encode,
+                decode,
+                isHashRole: true));
+
+    protected void WriteWholeReferenceAggregateHashSet<T>(
+        string name,
+        System.Collections.Generic.HashSet<T>? value,
+        AcaciaReferenceValueEncoder<T> encode,
+        AcaciaReferenceAggregateDecoder<T> decode)
+        => ScriptReferenceCollectionStorageBackend.For(this)
+            .ReplaceWholeSet(
+                name,
+                value,
+                CreateReferenceAggregateCollectionRoleCodec(
+                    encode,
+                    decode,
+                    isHashRole: true));
+
     // ------------------------------------------------------------------
     // List reference-element entry points (Tier-4 ref elements)
     //
@@ -1918,8 +2227,8 @@ public abstract class AcaciaScript : Component
         => new(
             this,
             name,
-            CreateAggregateRoleCodec(keyTag, keyEncode, keyDecode, isHashRole: true),
-            CreateAggregateRoleCodec(valueTag, valueEncode, valueDecode, isHashRole: false));
+            CreateCollectionRoleCodec(keyTag, keyEncode, keyDecode, isHashRole: true),
+            CreateCollectionRoleCodec(valueTag, valueEncode, valueDecode, isHashRole: false));
 
     protected AcaciaScriptDictionary<TKey, TValue> CreateAssetRefDictionaryShim<TKey, TValue>(
         string name,
@@ -2016,8 +2325,8 @@ public abstract class AcaciaScript : Component
         => WriteWholeDictionary(
             name,
             value,
-            CreateAggregateRoleCodec(keyTag, keyEncode, keyDecode, isHashRole: true),
-            CreateAggregateRoleCodec(valueTag, valueEncode, valueDecode, isHashRole: false));
+            CreateCollectionRoleCodec(keyTag, keyEncode, keyDecode, isHashRole: true),
+            CreateCollectionRoleCodec(valueTag, valueEncode, valueDecode, isHashRole: false));
 
     protected void WriteWholeDictionaryAssetRefs<TKey, TValue>(
         string name,
@@ -2100,7 +2409,7 @@ public abstract class AcaciaScript : Component
                 ExtractComponentElement,
                 requireResolvedHashReferences: true));
 
-    private static ScriptCollectionCodec<T> CreateAggregateRoleCodec<T>(
+    internal static ScriptCollectionCodec<T> CreateCollectionRoleCodec<T>(
         byte tag,
         Func<T, byte[]>? encode,
         Func<byte[], T>? decode,
@@ -2160,6 +2469,15 @@ public abstract class AcaciaScript : Component
         }
         return ScriptCollectionCodec<T>.CreateValue(tag);
     }
+
+    internal static ScriptCollectionCodec<T> CreateReferenceAggregateCollectionRoleCodec<T>(
+        AcaciaReferenceValueEncoder<T> encode,
+        AcaciaReferenceAggregateDecoder<T> decode,
+        bool isHashRole) =>
+        ScriptCollectionCodec<T>.CreateReferenceAggregate(
+            encode,
+            decode,
+            requireResolvedHashReferences: isHashRole);
 
     private void WriteWholeDictionary<TKey, TValue>(
         string name,
@@ -2290,8 +2608,15 @@ public abstract class AcaciaScript : Component
     {
         ArgumentNullException.ThrowIfNull(batch);
         RequireCollectionThread();
-        if (!ReferenceEquals(batch.Owner, this))
+        if (!batch.IsOwnedBy(this))
             throw new InvalidOperationException("An aggregate-root batch can only be committed by its owning script instance.");
+
+        if (batch.RequiresReferenceMutation)
+        {
+            ScriptReferenceCapturedMutation mutation = batch.FinishReferenceMutation();
+            _ = ScriptReferenceRuntime.SubmitCapturedMutation(this, mutation);
+            return;
+        }
 
         byte[] transaction = batch.Finish();
         unsafe
@@ -2310,7 +2635,8 @@ public abstract class AcaciaScript : Component
         }
     }
 
-    protected sealed class AggregateRootWriteBatch
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed class AggregateRootWriteBatch
     {
         private const byte FixedStorage = 0;
         private const byte DynamicStorage = 1;
@@ -2327,10 +2653,28 @@ public abstract class AcaciaScript : Component
 
         internal AggregateRootWriteBatch(AcaciaScript owner)
         {
-            Owner = owner;
+            _scriptOwner = owner;
         }
 
-        internal AcaciaScript Owner { get; }
+        internal AggregateRootWriteBatch(IAcaciaReferenceObject owner)
+        {
+            _referenceOwner = owner;
+        }
+
+        private readonly AcaciaScript? _scriptOwner;
+        private readonly IAcaciaReferenceObject? _referenceOwner;
+
+        internal bool IsOwnedBy(AcaciaScript owner) =>
+            ReferenceEquals(_scriptOwner, owner);
+
+        internal bool IsOwnedBy(IAcaciaReferenceObject owner) =>
+            ReferenceEquals(_referenceOwner, owner);
+
+        internal bool HasSerializedReferences =>
+            _entries.Any(static entry => entry.WriteReferenceReplacement is not null);
+
+        internal bool RequiresReferenceMutation =>
+            _referenceOwner is not null || HasSerializedReferences;
 
         public void StageValue<T>(string name, int offset, byte tag, T value)
             => StageFixed(name, offset, tag, ScriptCollectionCodec<T>.CreateValue(tag).Encode(value));
@@ -2354,6 +2698,135 @@ public abstract class AcaciaScript : Component
                 offset,
                 18,
                 EncodeGuid(value is { IsAlive: true } ? value.Node.Id.Value : Guid.Empty));
+
+        public void StageSerializedReference<T>(string name, int offset, T? value)
+            where T : class
+        {
+            RequireSerializedReferenceValue(value, name);
+            Add(new Entry(
+                FixedStorage,
+                FixedKind,
+                ScriptReferenceWireEncoding.FixedTagReferenceRid,
+                0,
+                0,
+                checked((ushort)offset),
+                name,
+                Array.Empty<byte>(),
+                writer => writer.WriteReference(value)));
+        }
+
+        public void StageArraySerializedReferences<T>(string name, T[]? value)
+            where T : class
+        {
+            T[]? snapshot = value?.ToArray();
+            ValidateSerializedReferenceSequence(snapshot, name);
+            StageDynamicReference(
+                name,
+                ArrayKind,
+                elementTag: ScriptReferenceWireEncoding.FixedTagReferenceRid,
+                keyTag: 0,
+                valueTag: 0,
+                writer => WriteSerializedReferenceSequence(writer, snapshot));
+        }
+
+        public void StageListSerializedReferences<T>(
+            string name,
+            System.Collections.Generic.List<T>? value)
+            where T : class
+        {
+            T[]? snapshot = value?.ToArray();
+            ValidateSerializedReferenceSequence(snapshot, name);
+            StageDynamicReference(
+                name,
+                ListKind,
+                elementTag: ScriptReferenceWireEncoding.FixedTagReferenceRid,
+                keyTag: 0,
+                valueTag: 0,
+                writer => WriteSerializedReferenceSequence(writer, snapshot));
+        }
+
+        public void StageDictionarySerializedReferences<TKey, TValue>(
+            string name,
+            byte keyTag,
+            System.Collections.Generic.Dictionary<TKey, TValue>? value,
+            Func<TKey, byte[]>? keyEncode,
+            Func<byte[], TKey>? keyDecode)
+            where TKey : notnull
+            where TValue : class
+        {
+            ScriptCollectionCodec<TKey> keyCodec = CreateSerializedReferenceKeyCodec(
+                keyTag,
+                keyEncode,
+                keyDecode);
+            SerializedReferenceDictionaryEntry<TValue>[]? snapshot = null;
+            if (value is not null)
+            {
+                ScriptCollectionComparer.RequireSupported(value.Comparer, nameof(value));
+                var entries = new System.Collections.Generic.List<SerializedReferenceDictionaryEntry<TValue>>(
+                    value.Count);
+                foreach ((TKey key, TValue itemValue) in value)
+                {
+                    if (key is null)
+                        throw new ArgumentNullException(nameof(value), "Dictionary keys cannot be null.");
+                    RequireSerializedReferenceValue(itemValue, name);
+                    entries.Add(new SerializedReferenceDictionaryEntry<TValue>(
+                        keyCodec.Encode(key),
+                        itemValue));
+                }
+                entries.Sort(static (left, right) =>
+                    left.EncodedKey.AsSpan().SequenceCompareTo(right.EncodedKey));
+                for (int left = 0; left < entries.Count; left++)
+                {
+                    for (int right = left + 1; right < entries.Count; right++)
+                    {
+                        if (keyCodec.WireEquals(
+                                entries[left].EncodedKey,
+                                entries[right].EncodedKey))
+                        {
+                            throw new InvalidOperationException(
+                                $"Dictionary field '{name}' contains duplicate serialized keys.");
+                        }
+                    }
+                }
+                snapshot = entries.ToArray();
+            }
+
+            StageDynamicReference(
+                name,
+                DictionaryKind,
+                elementTag: 0,
+                keyTag,
+                valueTag: ScriptReferenceWireEncoding.FixedTagReferenceRid,
+                writer => WriteSerializedReferenceDictionary(writer, snapshot));
+        }
+
+        public void StageHashSetSerializedReferences<T>(
+            string name,
+            System.Collections.Generic.HashSet<T>? value)
+            where T : class
+        {
+            T[]? snapshot = null;
+            if (value is not null)
+            {
+                ScriptCollectionComparer.RequireSupported(value.Comparer, nameof(value));
+                ScriptCollectionCodec<T> codec = ScriptCollectionCodec<T>.CreateReferenceRid();
+                var normalized = new System.Collections.Generic.HashSet<T>(codec.Comparer);
+                foreach (T item in value)
+                {
+                    RequireSerializedReferenceValue(item, name);
+                    _ = normalized.Add(item);
+                }
+                snapshot = OrderSerializedReferenceSet(normalized);
+            }
+
+            StageDynamicReference(
+                name,
+                SetKind,
+                elementTag: ScriptReferenceWireEncoding.FixedTagReferenceRid,
+                keyTag: 0,
+                valueTag: 0,
+                writer => WriteSerializedReferenceSequence(writer, snapshot));
+        }
 
         public void StageString(string name, string? value)
             => StageDynamic(name, ScalarKind, 0, 0, 13, EncodeStringPayload(value));
@@ -2386,6 +2859,27 @@ public abstract class AcaciaScript : Component
         public void StageArrayAggregate<T>(string name, T[]? value, Func<T, byte[]> encode)
             => StageDynamic(name, ArrayKind, 19, 0, 0, EncodeAggregateSequence(value, encode));
 
+        public void StageArrayReferenceAggregate<T>(
+            string name,
+            T[]? value,
+            AcaciaReferenceValueEncoder<T> encode,
+            AcaciaReferenceAggregateDecoder<T> decode)
+        {
+            T[]? snapshot = value?.ToArray();
+            ScriptCollectionCodec<T> codec =
+                CreateReferenceAggregateCollectionRoleCodec(
+                    encode,
+                    decode,
+                    isHashRole: false);
+            StageDynamicReference(
+                name,
+                ArrayKind,
+                elementTag: ScriptReferenceWireEncoding.DynamicTagAggregate,
+                keyTag: 0,
+                valueTag: 0,
+                writer => WriteCollectionSequence(writer, snapshot, codec));
+        }
+
         public void StageListValue<T>(
             string name,
             byte elementTag,
@@ -2417,6 +2911,27 @@ public abstract class AcaciaScript : Component
             System.Collections.Generic.List<T>? value,
             Func<T, byte[]> encode)
             => StageDynamic(name, ListKind, 19, 0, 0, EncodeAggregateSequence(value, encode));
+
+        public void StageListReferenceAggregate<T>(
+            string name,
+            System.Collections.Generic.List<T>? value,
+            AcaciaReferenceValueEncoder<T> encode,
+            AcaciaReferenceAggregateDecoder<T> decode)
+        {
+            T[]? snapshot = value?.ToArray();
+            ScriptCollectionCodec<T> codec =
+                CreateReferenceAggregateCollectionRoleCodec(
+                    encode,
+                    decode,
+                    isHashRole: false);
+            StageDynamicReference(
+                name,
+                ListKind,
+                elementTag: ScriptReferenceWireEncoding.DynamicTagAggregate,
+                keyTag: 0,
+                valueTag: 0,
+                writer => WriteCollectionSequence(writer, snapshot, codec));
+        }
 
         public void StageDictionaryValue<TKey, TValue>(
             string name,
@@ -2488,8 +3003,72 @@ public abstract class AcaciaScript : Component
                 keyTag,
                 valueTag,
                 value,
-                CreateAggregateRoleCodec(keyTag, keyEncode, keyDecode, isHashRole: true),
-                CreateAggregateRoleCodec(valueTag, valueEncode, valueDecode, isHashRole: false));
+                CreateCollectionRoleCodec(keyTag, keyEncode, keyDecode, isHashRole: true),
+                CreateCollectionRoleCodec(valueTag, valueEncode, valueDecode, isHashRole: false));
+
+        public void StageDictionaryReferenceAggregate<TKey, TValue>(
+            string name,
+            byte keyTag,
+            System.Collections.Generic.Dictionary<TKey, TValue>? value,
+            Func<TKey, byte[]>? keyEncode,
+            Func<byte[], TKey>? keyDecode,
+            AcaciaReferenceValueEncoder<TValue> valueEncode,
+            AcaciaReferenceAggregateDecoder<TValue> valueDecode)
+            where TKey : notnull
+        {
+            ScriptCollectionCodec<TKey> keyCodec = CreateCollectionRoleCodec(
+                keyTag,
+                keyEncode,
+                keyDecode,
+                isHashRole: true);
+            ScriptCollectionCodec<TValue> valueCodec =
+                CreateReferenceAggregateCollectionRoleCodec(
+                    valueEncode,
+                    valueDecode,
+                    isHashRole: false);
+            SerializedReferenceDictionaryEntry<TValue>[]? snapshot = null;
+            if (value is not null)
+            {
+                ScriptCollectionComparer.RequireSupported(value.Comparer, nameof(value));
+                var entries = new System.Collections.Generic.List<SerializedReferenceDictionaryEntry<TValue>>(
+                    value.Count);
+                foreach ((TKey key, TValue itemValue) in value)
+                {
+                    if (key is null)
+                        throw new ArgumentNullException(nameof(value), "Dictionary keys cannot be null.");
+                    entries.Add(new SerializedReferenceDictionaryEntry<TValue>(
+                        keyCodec.Encode(key),
+                        itemValue));
+                }
+                entries.Sort(static (left, right) =>
+                    left.EncodedKey.AsSpan().SequenceCompareTo(right.EncodedKey));
+                for (int left = 0; left < entries.Count; left++)
+                {
+                    for (int right = left + 1; right < entries.Count; right++)
+                    {
+                        if (keyCodec.WireEquals(
+                                entries[left].EncodedKey,
+                                entries[right].EncodedKey))
+                        {
+                            throw new InvalidOperationException(
+                                $"Dictionary field '{name}' contains duplicate serialized keys.");
+                        }
+                    }
+                }
+                snapshot = entries.ToArray();
+            }
+
+            StageDynamicReference(
+                name,
+                DictionaryKind,
+                elementTag: 0,
+                keyTag,
+                valueTag: ScriptReferenceWireEncoding.DynamicTagAggregate,
+                writer => WriteReferenceAggregateDictionary(
+                    writer,
+                    snapshot,
+                    valueCodec));
+        }
 
         public void StageHashSetValue<T>(
             string name,
@@ -2541,9 +3120,125 @@ public abstract class AcaciaScript : Component
                     _ => throw new InvalidOperationException("Aggregate-root set staging does not decode elements."),
                     requireResolvedHashReferences: true));
 
+        public void StageHashSetReferenceAggregate<T>(
+            string name,
+            System.Collections.Generic.HashSet<T>? value,
+            AcaciaReferenceValueEncoder<T> encode,
+            AcaciaReferenceAggregateDecoder<T> decode)
+        {
+            T[]? snapshot = null;
+            if (value is not null)
+            {
+                ScriptCollectionComparer.RequireSupported(value.Comparer, nameof(value));
+                snapshot = value.ToArray();
+            }
+            ScriptCollectionCodec<T> codec =
+                CreateReferenceAggregateCollectionRoleCodec(
+                    encode,
+                    decode,
+                    isHashRole: true);
+            StageDynamicReference(
+                name,
+                SetKind,
+                elementTag: ScriptReferenceWireEncoding.DynamicTagAggregate,
+                keyTag: 0,
+                valueTag: 0,
+                writer => WriteReferenceAggregateSet(writer, snapshot, codec, name));
+        }
+
+        internal ScriptReferenceCapturedMutation FinishReferenceMutation()
+        {
+            RequireOpen();
+            if (!RequiresReferenceMutation)
+            {
+                throw new InvalidOperationException(
+                    "An aggregate-root batch without RID-bearing leaves must use the native aggregate transaction.");
+            }
+            _finished = true;
+
+            ulong entityBits;
+            ulong requiredTableOwnerId;
+            if (_scriptOwner is not null)
+            {
+                entityBits = _scriptOwner.Entity.Inner.Bits;
+                requiredTableOwnerId = 0;
+            }
+            else
+            {
+                ReferenceAttachment attachment = _referenceOwner!.AcaciaReferenceAttachment;
+                if (!attachment.IsAttached)
+                {
+                    throw new InvalidOperationException(
+                        $"An aggregate-root batch requires an attached reference owner; its state is {attachment.State}.");
+                }
+                entityBits = attachment.EntityBits;
+                requiredTableOwnerId = attachment.TableOwnerId;
+            }
+            var writer = new ScriptReferenceMutationWriter(entityBits, requiredTableOwnerId);
+            foreach (Entry entry in _entries)
+            {
+                int replacementLength = entry.WriteReferenceReplacement is null
+                    ? entry.Payload.Length
+                    : sizeof(ulong);
+                byte[] expected = _scriptOwner is not null
+                    ? ScriptReferenceRuntime.ReadScriptMutationFieldBytes(
+                        _scriptOwner,
+                        entry.Name)
+                    : entry.Storage == FixedStorage
+                        ? ScriptReferenceRuntime.ReadFixedFieldBytes(
+                            _referenceOwner!,
+                            entry.ExpectedOffset,
+                            replacementLength)
+                        : ScriptReferenceRuntime.ReadDynamicFieldBytes(
+                            _referenceOwner!,
+                            entry.Name);
+                if (entry.Storage == FixedStorage)
+                {
+                    if (expected.Length != replacementLength)
+                    {
+                        throw new InvalidOperationException(
+                            $"Aggregate-root fixed field '{entry.Name}' expected {expected.Length} bytes, but its declared tag encodes {replacementLength} bytes.");
+                    }
+                    if (_scriptOwner is not null)
+                    {
+                        Span<byte> blob = _scriptOwner.GetScriptFieldBlobSpan();
+                        int offset = entry.ExpectedOffset;
+                        if (expected.Length == 0 ||
+                            blob.Length < expected.Length ||
+                            offset > blob.Length - expected.Length)
+                        {
+                            throw new InvalidOperationException(
+                                $"Aggregate-root fixed field '{entry.Name}' declares an invalid offset {offset} for width {expected.Length} in blob length {blob.Length}.");
+                        }
+                        if (!blob.Slice(offset, expected.Length).SequenceEqual(expected))
+                        {
+                            throw new InvalidOperationException(
+                                $"Aggregate-root fixed field '{entry.Name}' does not match its declared offset {offset}.");
+                        }
+                    }
+                }
+
+                Action<AcaciaReferenceValueWriter> writeReplacement =
+                    entry.WriteReferenceReplacement ??
+                    (valueWriter => valueWriter.WriteSerializedBytes(entry.Payload));
+                writer.AddPatch(entry.Name, expected, writeReplacement);
+            }
+            return writer.Finish();
+        }
+
         internal byte[] Finish()
         {
             RequireOpen();
+            if (_scriptOwner is null)
+            {
+                throw new InvalidOperationException(
+                    "Reference-object aggregate-root batches must use the generalized reference mutation path.");
+            }
+            if (HasSerializedReferences)
+            {
+                throw new InvalidOperationException(
+                    "RID-bearing aggregate-root batches must use the generalized reference mutation path.");
+            }
             _finished = true;
             int length = 12;
             var names = new byte[_entries.Count][];
@@ -2590,7 +3285,8 @@ public abstract class AcaciaScript : Component
                 0,
                 checked((ushort)offset),
                 name,
-                payload));
+                payload,
+                WriteReferenceReplacement: null));
 
         private void StageDynamic(
             string name,
@@ -2599,7 +3295,37 @@ public abstract class AcaciaScript : Component
             byte keyTag,
             byte valueTag,
             byte[] payload)
-            => Add(new Entry(DynamicStorage, kind, elementTag, keyTag, valueTag, 0, name, payload));
+            => Add(new Entry(
+                DynamicStorage,
+                kind,
+                elementTag,
+                keyTag,
+                valueTag,
+                0,
+                name,
+                payload,
+                WriteReferenceReplacement: null));
+
+        private void StageDynamicReference(
+            string name,
+            byte kind,
+            byte elementTag,
+            byte keyTag,
+            byte valueTag,
+            Action<AcaciaReferenceValueWriter> writeReplacement)
+        {
+            ArgumentNullException.ThrowIfNull(writeReplacement);
+            Add(new Entry(
+                DynamicStorage,
+                kind,
+                elementTag,
+                keyTag,
+                valueTag,
+                0,
+                name,
+                Array.Empty<byte>(),
+                writeReplacement));
+        }
 
         private void StageDictionary<TKey, TValue>(
             string name,
@@ -2632,11 +3358,211 @@ public abstract class AcaciaScript : Component
             StageDynamic(name, SetKind, elementTag, 0, 0, EncodeHashSetPayload(value, codec));
         }
 
+        private static ScriptCollectionCodec<TKey> CreateSerializedReferenceKeyCodec<TKey>(
+            byte keyTag,
+            Func<TKey, byte[]>? keyEncode,
+            Func<byte[], TKey>? keyDecode)
+            where TKey : notnull
+        {
+            if (keyTag == 19)
+            {
+                if (keyEncode is null || keyDecode is null)
+                {
+                    throw new InvalidOperationException(
+                        "An aggregate dictionary key requires both generated codec delegates.");
+                }
+                return ScriptCollectionCodec<TKey>.CreateAggregate(
+                    keyEncode,
+                    keyDecode,
+                    requireResolvedHashReferences: true);
+            }
+            if (keyEncode is not null || keyDecode is not null)
+            {
+                throw new InvalidOperationException(
+                    $"Non-aggregate dictionary key tag {keyTag} cannot carry aggregate codec delegates.");
+            }
+            return CreateCollectionRoleCodec<TKey>(
+                keyTag,
+                encode: null,
+                decode: null,
+                isHashRole: true);
+        }
+
+        private static void WriteSerializedReferenceSequence<T>(
+            AcaciaReferenceValueWriter writer,
+            System.Collections.Generic.IReadOnlyList<T>? values)
+            where T : class
+        {
+            writer.WriteUnmanaged(
+                values?.Count ?? -1,
+                ScriptReferenceWireEncoding.FixedTagI32);
+            if (values is null)
+                return;
+            for (int index = 0; index < values.Count; index++)
+                writer.WriteReference(values[index]);
+        }
+
+        private static void WriteCollectionSequence<T>(
+            AcaciaReferenceValueWriter writer,
+            System.Collections.Generic.IReadOnlyList<T>? values,
+            ScriptCollectionCodec<T> codec)
+        {
+            writer.WriteUnmanaged(
+                values?.Count ?? -1,
+                ScriptReferenceWireEncoding.FixedTagI32);
+            if (values is null)
+                return;
+            for (int index = 0; index < values.Count; index++)
+                codec.WriteDetachedValue(writer, values[index]);
+        }
+
+        private static void WriteSerializedReferenceDictionary<T>(
+            AcaciaReferenceValueWriter writer,
+            System.Collections.Generic.IReadOnlyList<SerializedReferenceDictionaryEntry<T>>? entries)
+            where T : class
+        {
+            writer.WriteUnmanaged(
+                entries?.Count ?? -1,
+                ScriptReferenceWireEncoding.FixedTagI32);
+            if (entries is null)
+                return;
+            for (int index = 0; index < entries.Count; index++)
+            {
+                SerializedReferenceDictionaryEntry<T> entry = entries[index];
+                writer.WriteSerializedBytes(entry.EncodedKey);
+                writer.WriteReference(entry.Value);
+            }
+        }
+
+        private static void WriteReferenceAggregateDictionary<T>(
+            AcaciaReferenceValueWriter writer,
+            System.Collections.Generic.IReadOnlyList<SerializedReferenceDictionaryEntry<T>>? entries,
+            ScriptCollectionCodec<T> valueCodec)
+        {
+            writer.WriteUnmanaged(
+                entries?.Count ?? -1,
+                ScriptReferenceWireEncoding.FixedTagI32);
+            if (entries is null)
+                return;
+            for (int index = 0; index < entries.Count; index++)
+            {
+                SerializedReferenceDictionaryEntry<T> entry = entries[index];
+                writer.WriteSerializedBytes(entry.EncodedKey);
+                valueCodec.WriteDetachedValue(writer, entry.Value!);
+            }
+        }
+
+        private static void WriteReferenceAggregateSet<T>(
+            AcaciaReferenceValueWriter writer,
+            System.Collections.Generic.IReadOnlyList<T>? values,
+            ScriptCollectionCodec<T> codec,
+            string fieldName)
+        {
+            if (values is null)
+            {
+                writer.WriteUnmanaged(-1, ScriptReferenceWireEncoding.FixedTagI32);
+                return;
+            }
+
+            var encoded = new byte[values.Count][];
+            for (int index = 0; index < values.Count; index++)
+                encoded[index] = codec.EncodeDetachedValue(writer, values[index]);
+            Array.Sort(encoded, ScriptReferenceWireEncoding.ByteArrayComparer.Instance);
+            for (int index = 1; index < encoded.Length; index++)
+            {
+                if (codec.WireEquals(encoded[index - 1], encoded[index]))
+                {
+                    throw new InvalidOperationException(
+                        $"HashSet field '{fieldName}' contains duplicate serialized elements.");
+                }
+            }
+            writer.WriteUnmanaged(encoded.Length, ScriptReferenceWireEncoding.FixedTagI32);
+            for (int index = 0; index < encoded.Length; index++)
+                writer.WriteSerializedBytes(encoded[index]);
+        }
+
+        private static void ValidateSerializedReferenceSequence<T>(
+            System.Collections.Generic.IReadOnlyList<T>? values,
+            string fieldName)
+            where T : class
+        {
+            if (values is null)
+                return;
+            for (int index = 0; index < values.Count; index++)
+                RequireSerializedReferenceValue(values[index], fieldName);
+        }
+
+        private static void RequireSerializedReferenceValue<T>(T? value, string fieldName)
+            where T : class
+        {
+            if (value is null)
+                return;
+            if (value is not IAcaciaReferenceObject reference)
+            {
+                throw new InvalidOperationException(
+                    $"Aggregate-root field '{fieldName}' contains a reference value that was not processed by the Acacia reference weaver.");
+            }
+            if (reference.AcaciaReferenceAttachment.IsCollected)
+            {
+                throw new InvalidOperationException(
+                    $"Collected RID {reference.AcaciaReferenceAttachment.ReferenceId} cannot be staged in aggregate-root field '{fieldName}'.");
+            }
+        }
+
+        private static T[] OrderSerializedReferenceSet<T>(
+            System.Collections.Generic.IEnumerable<T> values)
+            where T : class
+        {
+            bool hasNull = false;
+            var detached = new System.Collections.Generic.List<T>();
+            var attached = new System.Collections.Generic.List<SerializedReferenceSetEntry<T>>();
+            foreach (T value in values)
+            {
+                if (value is null)
+                {
+                    hasNull = true;
+                    continue;
+                }
+                var reference = (IAcaciaReferenceObject)value;
+                ReferenceAttachment attachment = reference.AcaciaReferenceAttachment;
+                if (attachment.IsDetached)
+                    detached.Add(value);
+                else if (attachment.IsAttached)
+                    attached.Add(new SerializedReferenceSetEntry<T>(value, attachment));
+                else
+                    throw new InvalidOperationException("A collected reference cannot be serialized in a set.");
+            }
+            attached.Sort(static (left, right) =>
+            {
+                int comparison = left.Attachment.TableOwnerId.CompareTo(right.Attachment.TableOwnerId);
+                if (comparison != 0)
+                    return comparison;
+                comparison = left.Attachment.ReferenceId.CompareTo(right.Attachment.ReferenceId);
+                if (comparison != 0)
+                    return comparison;
+                comparison = left.Attachment.TypeId.CompareTo(right.Attachment.TypeId);
+                return comparison != 0
+                    ? comparison
+                    : left.Attachment.LayoutId.CompareTo(right.Attachment.LayoutId);
+            });
+
+            var ordered = new System.Collections.Generic.List<T>(
+                checked((hasNull ? 1 : 0) + detached.Count + attached.Count));
+            if (hasNull)
+                ordered.Add(null!);
+            ordered.AddRange(detached);
+            foreach (SerializedReferenceSetEntry<T> entry in attached)
+                ordered.Add(entry.Value);
+            return ordered.ToArray();
+        }
+
         private void Add(Entry entry)
         {
             RequireOpen();
-            ArgumentException.ThrowIfNullOrEmpty(entry.Name);
+            ArgumentException.ThrowIfNullOrWhiteSpace(entry.Name);
             _ = StrictUtf8.GetByteCount(entry.Name);
+            if (entry.Name.IndexOf('\0') >= 0)
+                throw new ArgumentException("Aggregate-root field names cannot contain NUL characters.", nameof(entry));
             if (!_names.Add(entry.Name))
                 throw new InvalidOperationException($"Aggregate-root field '{entry.Name}' was staged more than once.");
             _entries.Add(entry);
@@ -2679,22 +3605,54 @@ public abstract class AcaciaScript : Component
             byte ValueTag,
             ushort ExpectedOffset,
             string Name,
-            byte[] Payload);
+            byte[] Payload,
+            Action<AcaciaReferenceValueWriter>? WriteReferenceReplacement);
+
+        private readonly record struct SerializedReferenceDictionaryEntry<T>(
+            byte[] EncodedKey,
+            T? Value);
+
+        private readonly record struct SerializedReferenceSetEntry<T>(
+            T Value,
+            ReferenceAttachment Attachment)
+            where T : class;
     }
 
-    protected static AggregateFieldWriter BeginAggregateWrite() => new();
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public static AggregateFieldWriter BeginAggregateWrite() => new();
 
-    protected static AggregateFieldReader BeginAggregateRead(byte[] payload) => new(payload);
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public static AggregateFieldReader BeginAggregateRead(byte[] payload) => new(payload);
 
-    protected sealed class AggregateFieldWriter
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public static AggregateFieldWriter BeginAggregateReferenceWrite(
+        AcaciaReferenceValueWriter writer) => new(writer);
+
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public static AggregateFieldReader BeginAggregateReferenceRead(
+        byte[] payload,
+        AcaciaReferenceValueResolver resolver) => new(payload, resolver);
+
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed class AggregateFieldWriter
     {
-        private readonly System.IO.MemoryStream _body = new();
-        private readonly System.IO.BinaryWriter _writer;
+        private readonly System.IO.MemoryStream? _body;
+        private readonly System.IO.BinaryWriter? _writer;
+        private readonly AcaciaReferenceValueWriter? _referenceOwner;
+        private readonly AcaciaReferenceValueWriter? _referenceWriter;
         private bool _finished;
 
         internal AggregateFieldWriter()
         {
+            _body = new System.IO.MemoryStream();
             _writer = new System.IO.BinaryWriter(_body);
+        }
+
+        internal AggregateFieldWriter(AcaciaReferenceValueWriter writer)
+        {
+            ArgumentNullException.ThrowIfNull(writer);
+            _referenceOwner = writer;
+            _referenceWriter = writer.CreateNested();
         }
 
         public void Write<T>(byte tag, T value)
@@ -2702,7 +3660,12 @@ public abstract class AcaciaScript : Component
             RequireOpen();
             byte[] encoded = ScriptCollectionCodec<T>.CreateValue(tag).Encode(value);
             CanonicalizeAggregateScalar(tag, encoded);
-            _writer.Write(encoded);
+            if (_referenceWriter is not null)
+            {
+                _referenceWriter.WriteSerializedBytes(encoded);
+                return;
+            }
+            _writer!.Write(encoded);
         }
 
         public void WriteAssetRef<TAsset>(AssetRef<TAsset> value) where TAsset : Asset
@@ -2728,18 +3691,46 @@ public abstract class AcaciaScript : Component
             WriteGuid(value is { IsAlive: true } ? value.Node.Id.Value : Guid.Empty);
         }
 
+        public void WriteSerializedReference<T>(T? value) where T : class
+        {
+            RequireOpen();
+            if (_referenceWriter is null)
+            {
+                throw new InvalidOperationException(
+                    "A serialized RID aggregate leaf requires a reference-owner writer.");
+            }
+            _referenceWriter.WriteReference(value);
+        }
+
         public byte[] Finish()
         {
             RequireOpen();
+            if (_referenceWriter is not null)
+            {
+                throw new InvalidOperationException(
+                    "A reference-bearing aggregate writer must be finished through FinishReference.");
+            }
             _finished = true;
-            _writer.Flush();
-            byte[] body = _body.ToArray();
+            _writer!.Flush();
+            byte[] body = _body!.ToArray();
             byte[] payload = new byte[checked(sizeof(int) + body.Length)];
             System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, body.Length);
             body.CopyTo(payload, sizeof(int));
             _writer.Dispose();
             _body.Dispose();
             return payload;
+        }
+
+        public void FinishReference()
+        {
+            RequireOpen();
+            if (_referenceWriter is null || _referenceOwner is null)
+            {
+                throw new InvalidOperationException(
+                    "A byte-only aggregate writer must be finished through Finish.");
+            }
+            _finished = true;
+            _referenceOwner.AppendNestedAggregate(_referenceWriter);
         }
 
         private void WriteGuid(Guid value)
@@ -2751,7 +3742,12 @@ public abstract class AcaciaScript : Component
                 fixed (byte* pointer = bytes)
                     UuidConvert.ToBigEndian(value, pointer);
             }
-            _writer.Write(bytes);
+            if (_referenceWriter is not null)
+            {
+                _referenceWriter.WriteSerializedBytes(bytes);
+                return;
+            }
+            _writer!.Write(bytes);
         }
 
         private void RequireOpen()
@@ -2761,13 +3757,22 @@ public abstract class AcaciaScript : Component
         }
     }
 
-    protected sealed class AggregateFieldReader
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed class AggregateFieldReader
     {
         private readonly System.IO.MemoryStream _body;
         private readonly System.IO.BinaryReader _reader;
+        private readonly AcaciaReferenceValueResolver? _referenceResolver;
         private bool _finished;
 
         internal AggregateFieldReader(byte[] payload)
+            : this(payload, referenceResolver: null)
+        {
+        }
+
+        internal AggregateFieldReader(
+            byte[] payload,
+            AcaciaReferenceValueResolver? referenceResolver)
         {
             ArgumentNullException.ThrowIfNull(payload);
             if (payload.Length < sizeof(int))
@@ -2780,6 +3785,7 @@ public abstract class AcaciaScript : Component
             }
             _body = new System.IO.MemoryStream(payload, sizeof(int), bodyLength, writable: false);
             _reader = new System.IO.BinaryReader(_body);
+            _referenceResolver = referenceResolver;
         }
 
         public T Read<T>(byte tag)
@@ -2839,6 +3845,33 @@ public abstract class AcaciaScript : Component
                     "An unresolved component identity cannot be decoded from an aggregate hash role.");
             }
             return value;
+        }
+
+        public T? ReadSerializedReference<T>(string aggregatePath) where T : class
+        {
+            RequireOpen();
+            ArgumentException.ThrowIfNullOrWhiteSpace(aggregatePath);
+            if (_referenceResolver is null)
+            {
+                throw new InvalidOperationException(
+                    "A serialized RID aggregate leaf requires a reference-owner resolver.");
+            }
+
+            Span<byte> bytes = stackalloc byte[sizeof(ulong)];
+            ReadExactly(bytes);
+            ulong referenceId = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(bytes);
+            if (referenceId > ReferenceAttachment.MaxReferenceId)
+            {
+                throw new InvalidOperationException(
+                    $"A serialized RID aggregate leaf contains invalid RID {referenceId}.");
+            }
+            object? resolved = _referenceResolver(aggregatePath, referenceId);
+            if (resolved is null)
+                return null;
+            if (resolved is T typed)
+                return typed;
+            throw new InvalidOperationException(
+                $"Native reference contract validation returned an object incompatible with aggregate leaf '{aggregatePath}'.");
         }
 
         public void Finish()

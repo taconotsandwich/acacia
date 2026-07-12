@@ -13,7 +13,9 @@
 use acacia_core::Entity;
 use acacia_ecs::world::World;
 use acacia_scripting_core::ffi::world_ptr;
-use acacia_scripting_core::script_teardown::fire_entity_script_teardown;
+use acacia_scripting_core::script_teardown::{
+    fire_entity_reference_teardown, fire_entity_script_teardown,
+};
 
 use super::guards::DeferredDispatchGuard;
 
@@ -54,6 +56,7 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
             {
                 let _deferred = DeferredDispatchGuard::enter();
                 fire_entity_script_teardown(world, entity);
+                fire_entity_reference_teardown(world, entity);
             }
             // Close the dispatch window (clear the world pointer, exit deferred)
             // before flushing so any despawns triggered by the flush re-enter
@@ -66,6 +69,7 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
             // pointer under an exclusive borrow. Fire directly; re-entrant world
             // access is blocked by that borrow, matching detach.
             fire_entity_script_teardown(world, entity);
+            fire_entity_reference_teardown(world, entity);
         }
     }
 }

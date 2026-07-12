@@ -15,6 +15,7 @@ use acacia_scripting_core::{
 };
 
 use super::array::{field_name_from_raw, resolve_attached_script};
+use super::reject_generic_reference_write;
 
 fn validate_declared_field<'a>(
     world: &'a acacia_ecs::World,
@@ -318,6 +319,9 @@ pub unsafe extern "C" fn acacia_script_dictionary_upsert(
             Ok(field) => field,
             Err(status) => return status,
         };
+        if let Err(status) = reject_generic_reference_write(declared) {
+            return status;
+        }
         if let Err(status) = validate_role(key, key_tag, &declared.key_layout, "dictionary key") {
             return status;
         }
@@ -402,6 +406,9 @@ pub unsafe extern "C" fn acacia_script_dictionary_remove(
             Ok(field) => field,
             Err(status) => return status,
         };
+        if let Err(status) = reject_generic_reference_write(declared) {
+            return status;
+        }
         if let Err(status) = validate_role(key, key_tag, &declared.key_layout, "dictionary key") {
             return status;
         }
@@ -559,7 +566,7 @@ fn collection_clear_dictionary(
             Ok(tid) => tid,
             Err(status) => return status,
         };
-        if let Err(status) = validate_declared_field(
+        let declared = match validate_declared_field(
             world,
             tid.0,
             field_name,
@@ -568,6 +575,10 @@ fn collection_clear_dictionary(
             key_tag,
             value_tag,
         ) {
+            Ok(field) => field,
+            Err(status) => return status,
+        };
+        if let Err(status) = reject_generic_reference_write(declared) {
             return status;
         }
         let Some(fields) = world.get_component_mut::<DynamicScriptFields>(entity.into()) else {
@@ -686,6 +697,11 @@ unsafe fn hash_set_membership(
             Ok(field) => field,
             Err(status) => return status,
         };
+        if !matches!(operation, HashSetOperation::Contains) {
+            if let Err(status) = reject_generic_reference_write(declared) {
+                return status;
+            }
+        }
         if let Err(status) = validate_role(
             element,
             element_tag,
@@ -894,7 +910,7 @@ pub unsafe extern "C" fn acacia_script_hash_set_clear(
             Ok(tid) => tid,
             Err(status) => return status,
         };
-        if let Err(status) = validate_declared_field(
+        let declared = match validate_declared_field(
             world,
             tid.0,
             field_name,
@@ -903,6 +919,10 @@ pub unsafe extern "C" fn acacia_script_hash_set_clear(
             0,
             0,
         ) {
+            Ok(field) => field,
+            Err(status) => return status,
+        };
+        if let Err(status) = reject_generic_reference_write(declared) {
             return status;
         }
         let Some(fields) = world.get_component_mut::<DynamicScriptFields>(entity.into()) else {

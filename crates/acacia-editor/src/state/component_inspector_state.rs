@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use acacia_api_desc::FieldType;
@@ -5,9 +6,14 @@ use acacia_api_desc::FieldType;
 use super::field_display::{format_component_field, format_component_toml};
 use super::inspector::InspectorField;
 use super::inspector_rows::raw_component_rows;
+use super::reference_field_commands::{
+    reference_role_display, reference_role_option_values, reference_role_variants,
+    EditorReferenceRole,
+};
 use super::{
     asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field,
-    flags_attribute_names, resolve_layer_names, EditorState, Node, DISABLED_COMPONENT_KEY,
+    flags_attribute_names, reference_picker_display, reference_type_option_values,
+    resolve_layer_names, EditorState, Node, DISABLED_COMPONENT_KEY,
 };
 
 impl EditorState {
@@ -28,12 +34,37 @@ impl EditorState {
                 descriptor.display_name.as_str()
             };
             let stored_table = component_value.as_table();
+            let reference_roles = self
+                .component_reference_roles(node, component_name)
+                .unwrap_or_default();
+            let reference_collection_paths = self
+                .component_reference_collection_paths(component_name)
+                .unwrap_or_default();
+            let baseline_reference_roles = self
+                .expansion
+                .get(&node.id)
+                .map(|meta| {
+                    let mut baseline = node.clone();
+                    baseline.components = meta.source_baseline_components.clone();
+                    baseline.refs = meta.source_baseline_refs.clone();
+                    self.component_reference_roles(&baseline, component_name)
+                        .unwrap_or_default()
+                })
+                .unwrap_or_default();
             for field in &descriptor.fields {
                 if !field.visibility.editor_visible {
                     continue;
                 }
                 let stored = stored_table.and_then(|table| table.get(&field.name));
-                let value = format_component_field(&field.ty, stored, field.default_value.as_ref());
+                let value = reference_picker_display(
+                    &field.ty,
+                    &node.refs,
+                    stored,
+                    field.default_value.as_ref(),
+                )
+                .unwrap_or_else(|| {
+                    format_component_field(&field.ty, stored, field.default_value.as_ref())
+                });
                 let name = if field.display_name.is_empty() {
                     field.name.as_str()
                 } else {
@@ -51,6 +82,104 @@ impl EditorState {
                     );
                 }
 
+                if field.ty.contains_reference() {
+                    let roles = reference_roles
+                        .iter()
+                        .filter(|role| role_belongs_to_root(role, &field.name))
+                        .collect::<Vec<_>>();
+                    let had_roles = !roles.is_empty();
+                    let mut collection_counts = reference_collection_counts(&roles);
+                    for path in reference_collection_paths
+                        .iter()
+                        .filter(|path| role_path_belongs_to_root(path, &field.name))
+                    {
+                        collection_counts.entry(path.clone()).or_insert(0);
+                    }
+                    if let FieldType::Array { .. } = &field.ty {
+                        let count = stored.and_then(toml::Value::as_array).map_or(0, Vec::len);
+                        fields.push(InspectorField {
+                            group: group.to_string(),
+                            name: name.to_string(),
+                            value: count.to_string(),
+                            editable: true,
+                            field_key: field.name.clone(),
+                            component: component_name.clone(),
+                            editor_kind: "array-header".to_string(),
+                            enum_variants: Vec::new(),
+                            option_values: Vec::new(),
+                            is_script: false,
+                            is_overridden: false,
+                            revert_value: None,
+                            array_index: -1,
+                            fixed_size: false,
+                            asset_type: None,
+                        });
+                    }
+                    for (collection_path, count) in collection_counts
+                        .iter()
+                        .filter(|(collection_path, _)| collection_path.as_str() != field.name)
+                    {
+                        fields.push(InspectorField {
+                            group: group.to_string(),
+                            name: collection_path.clone(),
+                            value: count.to_string(),
+                            editable: true,
+                            field_key: collection_path.clone(),
+                            component: component_name.clone(),
+                            editor_kind: "array-header".to_string(),
+                            enum_variants: Vec::new(),
+                            option_values: Vec::new(),
+                            is_script: false,
+                            is_overridden: false,
+                            revert_value: None,
+                            array_index: -1,
+                            fixed_size: false,
+                            asset_type: None,
+                        });
+                    }
+                    for role in roles {
+                        let baseline_role = baseline_reference_roles
+                            .iter()
+                            .find(|baseline| baseline.path == role.path);
+                        let current_value = reference_role_display(role, &node.refs);
+                        let baseline_value = baseline_role.map(|baseline| {
+                            reference_role_display(baseline, &meta_refs(self, node))
+                        });
+                        let is_overridden = baseline_role.is_some_and(|baseline| {
+                            baseline.target != role.target
+                                || reference_entry_type(&node.refs, role.target)
+                                    != reference_entry_type(
+                                        &self
+                                            .expansion
+                                            .get(&node.id)
+                                            .map(|meta| &meta.source_baseline_refs)
+                                            .unwrap_or(&node.refs),
+                                        baseline.target,
+                                    )
+                        });
+                        fields.push(InspectorField {
+                            group: group.to_string(),
+                            name: reference_role_label(role, &field.name, name),
+                            value: current_value,
+                            editable: true,
+                            field_key: role.path.clone(),
+                            component: component_name.clone(),
+                            editor_kind: "reference-type".to_string(),
+                            enum_variants: reference_role_variants(role),
+                            option_values: reference_role_option_values(role),
+                            is_script: false,
+                            is_overridden,
+                            revert_value: baseline_value,
+                            array_index: reference_role_array_index(&role.path),
+                            fixed_size: false,
+                            asset_type: None,
+                        });
+                    }
+                    if had_roles || matches!(&field.ty, FieldType::Array { .. }) {
+                        continue;
+                    }
+                }
+
                 // An array of an inline-editable element type expands into one
                 // header row (element count) plus one editable row per element,
                 // so each element can be edited in place via `name[i]`. This is
@@ -61,7 +190,10 @@ impl EditorState {
                 // keep the single read-only summary row below.
                 if let FieldType::Array { element } = &field.ty {
                     let (elem_kind, elem_variants, elem_editable) = editor_kind_for_field(element);
-                    if elem_editable && !self.expansion.contains_key(&node.id) {
+                    if elem_editable
+                        && !element.contains_reference()
+                        && !self.expansion.contains_key(&node.id)
+                    {
                         let elements = stored.and_then(toml::Value::as_array);
                         let count = elements.map(Vec::len).unwrap_or(0);
                         fields.push(InspectorField {
@@ -73,6 +205,7 @@ impl EditorState {
                             component: component_name.clone(),
                             editor_kind: "array-header".to_string(),
                             enum_variants: Vec::new(),
+                            option_values: Vec::new(),
                             is_script: false,
                             is_overridden: false,
                             revert_value: None,
@@ -91,6 +224,7 @@ impl EditorState {
                                     component: component_name.clone(),
                                     editor_kind: elem_kind.to_string(),
                                     enum_variants: elem_variants.clone(),
+                                    option_values: Vec::new(),
                                     is_script: false,
                                     is_overridden: false,
                                     revert_value: None,
@@ -117,11 +251,19 @@ impl EditorState {
                             .get(component_name)
                             .and_then(toml::Value::as_table)
                             .and_then(|table| table.get(&field.name));
-                        let baseline = format_component_field(
+                        let baseline = reference_picker_display(
                             &field.ty,
+                            &node.refs,
                             baseline_stored,
                             field.default_value.as_ref(),
-                        );
+                        )
+                        .unwrap_or_else(|| {
+                            format_component_field(
+                                &field.ty,
+                                baseline_stored,
+                                field.default_value.as_ref(),
+                            )
+                        });
                         if baseline == value {
                             (false, None)
                         } else {
@@ -140,6 +282,7 @@ impl EditorState {
                     component: component_name.clone(),
                     editor_kind: editor_kind.to_string(),
                     enum_variants,
+                    option_values: reference_type_option_values(&field.ty),
                     is_script: false,
                     is_overridden,
                     revert_value,
@@ -151,4 +294,73 @@ impl EditorState {
         }
         fields
     }
+}
+
+fn role_belongs_to_root(role: &EditorReferenceRole, root: &str) -> bool {
+    role_path_belongs_to_root(&role.path, root)
+}
+
+fn role_path_belongs_to_root(path: &str, root: &str) -> bool {
+    path == root
+        || path
+            .strip_prefix(root)
+            .is_some_and(|tail| tail.starts_with('.') || tail.starts_with('['))
+}
+
+fn reference_role_label(role: &EditorReferenceRole, root: &str, root_label: &str) -> String {
+    if role.path == root {
+        root_label.to_string()
+    } else {
+        role.path.clone()
+    }
+}
+
+fn reference_entry_type(refs: &acacia_node::SerializedReferenceTable, rid: u64) -> Option<u64> {
+    (rid != 0)
+        .then(|| {
+            refs.get(rid)
+                .map(acacia_node::SerializedReferenceEntry::type_id)
+        })
+        .flatten()
+}
+
+fn reference_role_array_index(path: &str) -> i32 {
+    path.find('[')
+        .and_then(|open| path.get(open + 1..)?.split_once(']')?.0.parse::<i32>().ok())
+        .unwrap_or(-1)
+}
+
+fn reference_collection_counts(roles: &[&EditorReferenceRole]) -> BTreeMap<String, usize> {
+    let mut counts = BTreeMap::<String, usize>::new();
+    for role in roles {
+        let Some(open) = role.path.find('[') else {
+            continue;
+        };
+        let Some((index, _)) = role
+            .path
+            .get(open + 1..)
+            .and_then(|tail| tail.split_once(']'))
+        else {
+            continue;
+        };
+        let Ok(index) = index.parse::<usize>() else {
+            continue;
+        };
+        counts
+            .entry(role.path[..open].to_string())
+            .and_modify(|count| *count = (*count).max(index + 1))
+            .or_insert(index + 1);
+    }
+    counts
+}
+
+fn meta_refs<'a>(
+    state: &'a EditorState,
+    node: &'a Node,
+) -> &'a acacia_node::SerializedReferenceTable {
+    state
+        .expansion
+        .get(&node.id)
+        .map(|meta| &meta.source_baseline_refs)
+        .unwrap_or(&node.refs)
 }

@@ -35,6 +35,7 @@ use crate::dispatch::ScriptDispatcher;
 use crate::script_host::CallbackMask;
 use crate::script_slot::ScriptSlot;
 use crate::script_type_map::ScriptTypeMap;
+use crate::{FfiEntity, FfiScriptReferenceCollected, ScriptReferenceTable, StatusCode};
 
 /// Snapshot of one script slot, taken before any callback fires so the managed
 /// callbacks cannot observe a half-torn-down entity.
@@ -113,6 +114,86 @@ pub fn fire_entity_script_teardown(world: &mut World, entity: Entity) {
             }
         }
     }
+}
+
+pub fn fire_entity_reference_teardown(world: &mut World, entity: Entity) {
+    let Some(table) = world.get_component_mut::<ScriptReferenceTable>(entity) else {
+        return;
+    };
+    let owner = table.owner().get();
+    let records = table
+        .drain_gc_handles()
+        .into_iter()
+        .map(|drained| FfiScriptReferenceCollected {
+            table_owner_id: owner,
+            reference_id: drained.id().get(),
+            concrete_type_id: drained.concrete_type_id(),
+            layout_id: drained.layout_id().get(),
+            gc_handle: drained.gc_handle().0,
+        })
+        .collect::<Vec<_>>();
+    if !world.remove_component::<ScriptReferenceTable>(entity) {
+        panic!("script reference table disappeared during entity teardown");
+    }
+    dispatch_reference_batches(world, vec![(entity, records)]);
+}
+
+pub fn drain_all_reference_handles(world: &mut World) -> usize {
+    let mut batches = Vec::new();
+    for (entity, pointer) in
+        world.iter_component_by_id_mut(ComponentTypeId::of::<ScriptReferenceTable>())
+    {
+        let table = unsafe { &mut *(pointer as *mut ScriptReferenceTable) };
+        let owner = table.owner().get();
+        let records = table
+            .drain_gc_handles()
+            .into_iter()
+            .map(|drained| FfiScriptReferenceCollected {
+                table_owner_id: owner,
+                reference_id: drained.id().get(),
+                concrete_type_id: drained.concrete_type_id(),
+                layout_id: drained.layout_id().get(),
+                gc_handle: drained.gc_handle().0,
+            })
+            .collect::<Vec<_>>();
+        if !records.is_empty() {
+            batches.push((entity, records));
+        }
+    }
+    let count = batches.iter().map(|(_, records)| records.len()).sum();
+    dispatch_reference_batches(world, batches);
+    count
+}
+
+fn dispatch_reference_batches(
+    world: &World,
+    batches: Vec<(Entity, Vec<FfiScriptReferenceCollected>)>,
+) {
+    if batches.iter().all(|(_, records)| records.is_empty()) {
+        return;
+    }
+    let callback = world
+        .get_resource::<ScriptDispatcher>()
+        .and_then(|dispatcher| dispatcher.on_references_collected)
+        .unwrap_or_else(|| {
+            panic!("nonzero script reference handles have no managed collection callback")
+        });
+    let mut first_failure = None;
+    for (entity, records) in batches {
+        if records.is_empty() {
+            continue;
+        }
+        let count = i32::try_from(records.len())
+            .expect("script reference collection batch exceeds the C ABI range");
+        let status = unsafe { callback(FfiEntity::from(entity), records.as_ptr(), count) };
+        if status != StatusCode::Ok && first_failure.is_none() {
+            first_failure = Some(status);
+        }
+    }
+    if let Some(status) = first_failure {
+        panic!("managed script reference collection callback failed with {status:?}");
+    }
+    crate::script_fatal::bail_if_fatal();
 }
 
 /// Fire managed teardown for `root` and every descendant, immediately before a

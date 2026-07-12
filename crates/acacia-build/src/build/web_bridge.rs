@@ -81,6 +81,13 @@ namespace Acacia.Engine
         public static void BrowserOnDestroy([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits) =>
             ScriptBridge.Guard(nameof(BrowserOnDestroy), U64(gcHandle), () => ScriptBridge.InvokeDestroy(U64(gcHandle), U64(entityBits)));
 
+        [JSExport]
+        public static int BrowserOnReferencesCollected(
+            [JSMarshalAs<JSType.BigInt>] long entityBits,
+            int collectedPtr,
+            int count) =>
+            ScriptBridge.InvokeReferencesCollected(U64(entityBits), (nint)collectedPtr, count);
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
         [JSExport]
         public static void BrowserOnCollision3D(

@@ -31,7 +31,7 @@ use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{DynamicFieldValue, DynamicScriptFields};
 use acacia_scripting_core::{FfiEntity, FfiScriptTypeId, StatusCode};
 
-use super::ensure_dynamic_script_fields;
+use super::{ensure_dynamic_script_fields, reject_generic_reference_write};
 
 /// Verify that the field baked into the managed sequence accessor still agrees
 /// with the runtime field map. Array element/length FFI is shared by arrays and
@@ -348,6 +348,9 @@ pub unsafe extern "C" fn acacia_script_set_array_element(
             Ok(field) => field,
             Err(status) => return status,
         };
+        if let Err(status) = reject_generic_reference_write(declared) {
+            return status;
+        }
         if !validate_dynamic_role_payload(new_element, element_tag, &declared.element_layout) {
             set_last_error("array element violates its field-map wire layout");
             return StatusCode::InvalidArgument;

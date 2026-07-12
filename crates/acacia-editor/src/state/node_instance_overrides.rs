@@ -16,16 +16,26 @@ fn ensure_table<'a>(parent: &'a mut toml::Table, key: &str) -> &'a mut toml::Tab
 
 /// Navigate to (creating) the `components` table for `node_key` inside an
 /// instance `overrides` delta (`"self"` => root level, else `nodes.<uuid>`).
-fn override_components_table<'a>(
+fn override_section_table<'a>(
     overrides: &'a mut toml::Table,
     node_key: &str,
+    section: &str,
 ) -> &'a mut toml::Table {
     if node_key == "self" {
-        ensure_table(overrides, "components")
+        ensure_table(overrides, section)
     } else {
         let nodes = ensure_table(overrides, "nodes");
         let node = ensure_table(nodes, node_key);
-        ensure_table(node, "components")
+        ensure_table(node, section)
+    }
+}
+
+fn override_node_table<'a>(overrides: &'a mut toml::Table, node_key: &str) -> &'a mut toml::Table {
+    if node_key == "self" {
+        overrides
+    } else {
+        let nodes = ensure_table(overrides, "nodes");
+        ensure_table(nodes, node_key)
     }
 }
 
@@ -36,9 +46,93 @@ pub(super) fn set_override_field(
     field: &str,
     value: toml::Value,
 ) {
-    let components = override_components_table(overrides, node_key);
-    let component_table = ensure_table(components, component);
+    set_override_owner_field(overrides, node_key, "components", component, field, value);
+}
+
+pub(super) fn set_override_owner_field(
+    overrides: &mut toml::Table,
+    node_key: &str,
+    section: &str,
+    owner: &str,
+    field: &str,
+    value: toml::Value,
+) {
+    let owners = override_section_table(overrides, node_key, section);
+    let component_table = ensure_table(owners, owner);
     component_table.insert(field.to_string(), value);
+}
+
+pub(super) fn set_override_owner_table(
+    overrides: &mut toml::Table,
+    node_key: &str,
+    section: &str,
+    owner: &str,
+    value: toml::Table,
+) {
+    override_section_table(overrides, node_key, section)
+        .insert(owner.to_string(), toml::Value::Table(value));
+}
+
+pub(super) fn remove_override_owner(
+    overrides: &mut toml::Table,
+    node_key: &str,
+    section: &str,
+    owner: &str,
+) {
+    let owners = if node_key == "self" {
+        overrides
+            .get_mut(section)
+            .and_then(toml::Value::as_table_mut)
+    } else {
+        overrides
+            .get_mut("nodes")
+            .and_then(toml::Value::as_table_mut)
+            .and_then(|nodes| nodes.get_mut(node_key))
+            .and_then(toml::Value::as_table_mut)
+            .and_then(|node| node.get_mut(section))
+            .and_then(toml::Value::as_table_mut)
+    };
+    if let Some(owners) = owners {
+        owners.remove(owner);
+    }
+}
+
+pub(super) fn set_override_owner_removed(
+    overrides: &mut toml::Table,
+    node_key: &str,
+    structural_field: &str,
+    owner: &str,
+    removed: bool,
+) {
+    let structural = overrides
+        .entry("structural".to_string())
+        .or_insert_with(|| toml::Value::Table(toml::Table::new()))
+        .as_table_mut()
+        .expect("structural override is always a table");
+    let removals = structural
+        .entry(structural_field.to_string())
+        .or_insert_with(|| toml::Value::Table(toml::Table::new()))
+        .as_table_mut()
+        .expect("structural owner removals are always a table");
+    let mut values = removals
+        .get(node_key)
+        .and_then(toml::Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    values.retain(|value| value.as_str() != Some(owner));
+    if removed {
+        values.push(toml::Value::String(owner.to_string()));
+        values.sort_by(|left, right| left.as_str().cmp(&right.as_str()));
+    }
+    if values.is_empty() {
+        removals.remove(node_key);
+    } else {
+        removals.insert(node_key.to_string(), toml::Value::Array(values));
+    }
+}
+
+pub(super) fn set_override_refs(overrides: &mut toml::Table, node_key: &str, refs: toml::Value) {
+    override_node_table(overrides, node_key).insert("refs".to_string(), refs);
 }
 
 pub(super) fn set_override_transform(
@@ -109,9 +203,19 @@ pub(super) fn remove_override_field(
     component: &str,
     field: &str,
 ) {
-    let components = if node_key == "self" {
+    remove_override_owner_field(overrides, node_key, "components", component, field);
+}
+
+pub(super) fn remove_override_owner_field(
+    overrides: &mut toml::Table,
+    node_key: &str,
+    section: &str,
+    owner: &str,
+    field: &str,
+) {
+    let owners = if node_key == "self" {
         overrides
-            .get_mut("components")
+            .get_mut(section)
             .and_then(toml::Value::as_table_mut)
     } else {
         overrides
@@ -119,19 +223,31 @@ pub(super) fn remove_override_field(
             .and_then(toml::Value::as_table_mut)
             .and_then(|nodes| nodes.get_mut(node_key))
             .and_then(toml::Value::as_table_mut)
-            .and_then(|node| node.get_mut("components"))
+            .and_then(|node| node.get_mut(section))
             .and_then(toml::Value::as_table_mut)
     };
-    if let Some(components) = components {
-        if let Some(component_table) = components
-            .get_mut(component)
-            .and_then(toml::Value::as_table_mut)
-        {
-            component_table.remove(field);
-            if component_table.is_empty() {
-                components.remove(component);
+    if let Some(owners) = owners {
+        if let Some(owner_table) = owners.get_mut(owner).and_then(toml::Value::as_table_mut) {
+            owner_table.remove(field);
+            if owner_table.is_empty() {
+                owners.remove(owner);
             }
         }
+    }
+}
+
+pub(super) fn remove_override_refs(overrides: &mut toml::Table, node_key: &str) {
+    if node_key == "self" {
+        overrides.remove("refs");
+        return;
+    }
+    if let Some(node) = overrides
+        .get_mut("nodes")
+        .and_then(toml::Value::as_table_mut)
+        .and_then(|nodes| nodes.get_mut(node_key))
+        .and_then(toml::Value::as_table_mut)
+    {
+        node.remove("refs");
     }
 }
 
@@ -144,6 +260,13 @@ pub(super) fn prune_overrides(overrides: &mut toml::Table) {
         .is_some_and(toml::Table::is_empty)
     {
         overrides.remove("components");
+    }
+    if overrides
+        .get("scripts")
+        .and_then(toml::Value::as_table)
+        .is_some_and(toml::Table::is_empty)
+    {
+        overrides.remove("scripts");
     }
     if let Some(nodes) = overrides
         .get_mut("nodes")
@@ -160,10 +283,37 @@ pub(super) fn prune_overrides(overrides: &mut toml::Table) {
             {
                 node.remove("components");
             }
+            if node
+                .get("scripts")
+                .and_then(toml::Value::as_table)
+                .is_some_and(toml::Table::is_empty)
+            {
+                node.remove("scripts");
+            }
             !node.is_empty()
         });
         if nodes.is_empty() {
             overrides.remove("nodes");
+        }
+    }
+    if let Some(structural) = overrides
+        .get_mut("structural")
+        .and_then(toml::Value::as_table_mut)
+    {
+        for field in ["removed_components", "removed_scripts"] {
+            if let Some(removals) = structural
+                .get_mut(field)
+                .and_then(toml::Value::as_table_mut)
+            {
+                removals
+                    .retain(|_, value| value.as_array().is_some_and(|values| !values.is_empty()));
+                if removals.is_empty() {
+                    structural.remove(field);
+                }
+            }
+        }
+        if structural.is_empty() {
+            overrides.remove("structural");
         }
     }
 }
@@ -198,6 +348,13 @@ pub(super) fn apply_node_asset_overrides_to_node_file(
             merge_toml_table(&mut root.scripts, scripts);
         }
     }
+    if let Some(refs) = overrides.get("refs") {
+        if let Some(root) = node_asset.nodes.iter_mut().find(|node| node.id == *root_id) {
+            root.refs = refs.clone().try_into().map_err(|error| {
+                format!("invalid serialized-reference override for node {root_id}: {error}")
+            })?;
+        }
+    }
 
     if let Some(nodes) = overrides.get("nodes").and_then(toml::Value::as_table) {
         for (node_key, delta) in nodes {
@@ -216,6 +373,11 @@ pub(super) fn apply_node_asset_overrides_to_node_file(
             if let Some(scripts) = delta.get("scripts").and_then(toml::Value::as_table) {
                 merge_toml_table(&mut node.scripts, scripts);
             }
+            if let Some(refs) = delta.get("refs") {
+                node.refs = refs.clone().try_into().map_err(|error| {
+                    format!("invalid serialized-reference override for node {node_id}: {error}")
+                })?;
+            }
             if let Some(transform) = delta.get("transform_3d").and_then(toml::Value::as_table) {
                 apply_transform_3d_table(&mut node.transform_3d, transform)?;
             }
@@ -227,10 +389,39 @@ pub(super) fn apply_node_asset_overrides_to_node_file(
 
     if let Some(structural) = overrides.get("structural").and_then(toml::Value::as_table) {
         apply_removed_components(node_asset, *root_id, structural);
+        apply_removed_scripts(node_asset, *root_id, structural);
         apply_removed_nodes(node_asset, structural);
     }
 
     Ok(())
+}
+
+fn apply_removed_scripts(node_asset: &mut NodeFile, root_id: Uuid, structural: &toml::Table) {
+    let Some(removed) = structural
+        .get("removed_scripts")
+        .and_then(toml::Value::as_table)
+    else {
+        return;
+    };
+    for (node_key, scripts) in removed {
+        let node_id = if node_key == "self" {
+            Some(root_id)
+        } else {
+            node_key.parse::<Uuid>().ok()
+        };
+        let Some(node_id) = node_id else {
+            continue;
+        };
+        let Some(node) = node_asset.nodes.iter_mut().find(|node| node.id == node_id) else {
+            continue;
+        };
+        let Some(scripts) = scripts.as_array() else {
+            continue;
+        };
+        for script in scripts.iter().filter_map(toml::Value::as_str) {
+            node.scripts.remove(script);
+        }
+    }
 }
 
 fn merge_toml_table(target: &mut toml::Table, delta: &toml::Table) {

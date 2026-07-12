@@ -45,23 +45,9 @@ namespace Acacia.Engine;
 /// </typeparam>
 public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
 {
-    private readonly AcaciaScript _owner;
+    private readonly IScriptCollectionStorageBackend _storage;
     private readonly string _name;
-    private readonly byte _elementTag;
-    private readonly bool _isStringElement;
-
-    /// <summary>
-    /// Materialize an element from its stored 16-byte GUID (a reference element:
-    /// <see cref="AssetRef{T}"/>, Node, or Component). Null for value/string lists.
-    /// </summary>
-    private readonly Func<Guid, T>? _refResolve;
-
-    /// <summary>
-    /// Extract a reference element's stored 16-byte GUID from the live object. Null
-    /// for value/string lists. Paired with <see cref="_refResolve"/>.
-    /// </summary>
-    private readonly Func<T, Guid>? _refExtract;
-    private readonly ScriptCollectionCodec<T>? _aggregateCodec;
+    private readonly ScriptCollectionCodec<T> _codec;
 
     /// <summary>
     /// Bind a shim to one woven value/string list field. Called only by weaver-
@@ -69,11 +55,16 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
     /// string-vs-value discriminant as constants.
     /// </summary>
     internal AcaciaScriptList(AcaciaScript owner, string name, byte elementTag, bool isStringElement)
+        : this(
+            AcaciaScriptCollectionStorageBackend.For(owner),
+            name,
+            ScriptCollectionCodec<T>.CreateValue(elementTag))
     {
-        _owner = owner;
-        _name = name;
-        _elementTag = elementTag;
-        _isStringElement = isStringElement;
+        if (isStringElement != _codec.IsString)
+        {
+            throw new InvalidOperationException(
+                $"List field '{name}' string discriminant does not match element tag {elementTag}.");
+        }
     }
 
     /// <summary>
@@ -84,29 +75,33 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
     /// stays unconstrained. Called only by weaver-generated per-field getters.
     /// </summary>
     internal AcaciaScriptList(AcaciaScript owner, string name, byte elementTag, Func<Guid, T> refResolve, Func<T, Guid> refExtract)
+        : this(
+            AcaciaScriptCollectionStorageBackend.For(owner),
+            name,
+            ScriptCollectionCodec<T>.CreateReference(elementTag, refResolve, refExtract))
     {
-        _owner = owner;
-        _name = name;
-        _elementTag = elementTag;
-        _isStringElement = false;
-        _refResolve = refResolve;
-        _refExtract = refExtract;
     }
 
     internal AcaciaScriptList(AcaciaScript owner, string name, ScriptCollectionCodec<T> aggregateCodec)
+        : this(AcaciaScriptCollectionStorageBackend.For(owner), name, aggregateCodec)
     {
-        _owner = owner;
-        _name = name;
-        _elementTag = aggregateCodec.Tag;
-        _isStringElement = false;
-        _aggregateCodec = aggregateCodec;
     }
 
-    /// <summary>True when this shim marshals reference elements through a stored GUID.</summary>
-    private bool IsRefElement => _refResolve != null;
+    internal AcaciaScriptList(
+        IScriptCollectionStorageBackend storage,
+        string name,
+        ScriptCollectionCodec<T> codec)
+    {
+        ArgumentNullException.ThrowIfNull(storage);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(codec);
+        _storage = storage;
+        _name = name;
+        _codec = codec;
+    }
 
     /// <summary>The element count, or a <see cref="NullReferenceException"/> for a null list.</summary>
-    public int Count => _owner.ListCount(_name);
+    public int Count => _storage.GetListCount(_name, _codec);
 
     public bool IsReadOnly => false;
 
@@ -141,7 +136,7 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
     {
         if ((uint)index >= (uint)Count)
             throw new ArgumentOutOfRangeException(nameof(index));
-        _owner.ListRemoveElement(_name, index, _elementTag);
+        _storage.RemoveListElement(_name, index, _codec);
     }
 
     public bool Remove(T item)
@@ -149,7 +144,7 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
         int index = IndexOf(item);
         if (index < 0)
             return false;
-        _owner.ListRemoveElement(_name, index, _elementTag);
+        _storage.RemoveListElement(_name, index, _codec);
         return true;
     }
 
@@ -228,99 +223,24 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
     IEnumerator IEnumerable.GetEnumerator() => new Enumerator(this);
 
     // ------------------------------------------------------------------
-    // Native element marshaling (string vs. fixed-width value split)
+    // Backend element operations
     // ------------------------------------------------------------------
 
     /// <summary>The append sentinel the native insert reads as "grow at the end".</summary>
     private const int AppendSentinel = -1;
 
-    private T GetAt(int index)
-    {
-        if (_aggregateCodec != null)
-            return _owner.ListGetAggregateElement(_name, index, _aggregateCodec);
-        if (IsRefElement)
-            return _refResolve!(_owner.ListGetRefElement(_name, index, _elementTag));
-        if (_isStringElement)
-            return (T)(object?)_owner.ListGetStringElement(_name, index)!;
-        return _owner.ListGetValueElement<T>(_name, index, _elementTag);
-    }
+    private T GetAt(int index) => _storage.GetListElement(_name, index, _codec);
 
     private void SetAt(int index, T value)
-    {
-        if (_aggregateCodec != null)
-        {
-            _owner.ListSetAggregateElement(_name, index, value, _aggregateCodec);
-            return;
-        }
-
-        if (IsRefElement)
-        {
-            _owner.ListSetRefElement(_name, index, _elementTag, _refExtract!(value));
-            return;
-        }
-
-        if (_isStringElement)
-        {
-            _owner.ListSetStringElement(_name, index, (string?)(object?)value);
-            return;
-        }
-
-        _owner.ListSetValueElement(_name, index, _elementTag, value);
-    }
+        => _storage.SetListElement(_name, index, value, _codec);
 
     private void InsertNative(int index, T item)
-    {
-        if (_aggregateCodec != null)
-        {
-            _owner.ListInsertAggregateElement(_name, index, item, _aggregateCodec);
-            return;
-        }
-
-        if (IsRefElement)
-        {
-            _owner.ListInsertRefElement(_name, index, _elementTag, _refExtract!(item));
-            return;
-        }
-
-        if (_isStringElement)
-        {
-            _owner.ListInsertStringElement(_name, index, (string?)(object?)item);
-            return;
-        }
-
-        _owner.ListInsertValueElement(_name, index, _elementTag, item);
-    }
+        => _storage.InsertListElement(_name, index, item, _codec);
 
     private void ReplaceAll(T[] values)
-    {
-        if (_aggregateCodec != null)
-        {
-            _owner.ListReplaceAggregates(_name, values, _aggregateCodec);
-            return;
-        }
+        => _storage.ReplaceList(_name, values, _codec);
 
-        if (IsRefElement)
-        {
-            var guids = new Guid[values.Length];
-            for (int i = 0; i < values.Length; i++)
-                guids[i] = _refExtract!(values[i]);
-            _owner.ListReplaceRefs(_name, guids);
-            return;
-        }
-
-        if (_isStringElement)
-        {
-            var strings = new string[values.Length];
-            for (int i = 0; i < values.Length; i++)
-                strings[i] = (string)(object)values[i]!;
-            _owner.ListReplaceStrings(_name, strings);
-            return;
-        }
-
-        _owner.ListReplaceValues(_name, _elementTag, values);
-    }
-
-    internal ulong FieldVersion => _owner.ListVersion(_name);
+    internal ulong FieldVersion => _storage.GetListVersion(_name);
 
     // ------------------------------------------------------------------
     // Non-generic IList / ICollection (the interfaces List<T> also satisfies)

@@ -16,6 +16,7 @@ fn main() {
     println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
         println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-dynamic");
+        println!("cargo:rustc-link-arg=-Wl,--export-dynamic");
     }
 
     link_android_cxx_runtime();

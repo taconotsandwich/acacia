@@ -8,7 +8,15 @@ use acacia_editor::state::ComponentArrayOp;
 pub(super) fn array_path_from_field_key(field_key: &str) -> &str {
     match field_key.rfind('[') {
         Some(open) if field_key.ends_with(']') => &field_key[..open],
-        _ => field_key,
+        _ => field_key
+            .find('[')
+            .and_then(|open| {
+                field_key
+                    .get(open..)?
+                    .find("].")
+                    .map(|_| &field_key[..open])
+            })
+            .unwrap_or(field_key),
     }
 }
 

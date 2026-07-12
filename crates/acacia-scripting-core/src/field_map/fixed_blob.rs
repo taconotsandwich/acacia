@@ -4,7 +4,7 @@
 
 use super::types::{
     toml_to_u64, u64_to_toml, FieldEntry, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_I8, DYNAMIC_TAG_U16,
-    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
+    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID,
 };
 
 /// Serialize a field blob to a TOML table using field metadata.
@@ -165,6 +165,17 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
                     } else {
                         toml::Value::String(uuid::Uuid::from_bytes(bytes).to_string())
                     }
+                } else {
+                    continue;
+                }
+            }
+            FIELD_TAG_REFERENCE_RID => {
+                if offset + 8 <= blob.len() {
+                    let rid = u64::from_le_bytes(blob[offset..offset + 8].try_into().unwrap());
+                    if rid > MAX_REFERENCE_RID {
+                        continue;
+                    }
+                    toml::Value::Integer(rid as i64)
                 } else {
                     continue;
                 }
@@ -352,6 +363,17 @@ pub fn apply_toml_to_blob(table: &toml::Table, fields: &[FieldEntry], blob: &mut
                     }
                 }
             }
+            FIELD_TAG_REFERENCE_RID => {
+                if let Some(rid) = value
+                    .as_integer()
+                    .and_then(|rid| u64::try_from(rid).ok())
+                    .filter(|rid| *rid <= MAX_REFERENCE_RID)
+                {
+                    if offset + 8 <= blob.len() {
+                        blob[offset..offset + 8].copy_from_slice(&rid.to_le_bytes());
+                    }
+                }
+            }
             _ => {}
         }
     }
@@ -456,6 +478,16 @@ pub fn try_apply_toml_to_blob(
                         .as_bytes()
                 };
                 write_strict(blob, offset, &bytes, field)?;
+            }
+            FIELD_TAG_REFERENCE_RID => {
+                let rid = value
+                    .as_integer()
+                    .and_then(|rid| u64::try_from(rid).ok())
+                    .filter(|rid| *rid <= MAX_REFERENCE_RID)
+                    .ok_or_else(|| {
+                        field_error(field, "must be a reference RID between 0 and i64::MAX")
+                    })?;
+                write_strict(blob, offset, &rid.to_le_bytes(), field)?;
             }
             tag => {
                 return Err(field_error(

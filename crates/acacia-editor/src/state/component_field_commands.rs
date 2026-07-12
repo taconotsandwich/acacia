@@ -159,22 +159,6 @@ impl EditorState {
                 "field path must start with a field name",
             ));
         };
-        if self.expansion.contains_key(node_id) {
-            return Err(invalid_component_input(
-                component,
-                path,
-                "",
-                "array editing on node instances is not supported yet",
-            ));
-        }
-        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
-            self.console_entries.push(ConsoleEntry::warn(
-                format!("Node '{node_id}' no longer exists."),
-                "inspector",
-            ));
-            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-        };
-
         let element_ty = {
             let descriptor = self
                 .find_component_descriptor(component)
@@ -199,6 +183,31 @@ impl EditorState {
                     ))
                 }
             }
+        };
+
+        if element_ty.contains_reference() {
+            return self.mutate_node_component_reference_collection(
+                node_id,
+                component,
+                path,
+                &element_ty,
+                op,
+            );
+        }
+        if self.expansion.contains_key(node_id) {
+            return Err(invalid_component_input(
+                component,
+                path,
+                "",
+                "array editing on node instances is not supported yet",
+            ));
+        }
+        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{node_id}' no longer exists."),
+                "inspector",
+            ));
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
         };
 
         let mut next_node = self.nodes[index].clone();

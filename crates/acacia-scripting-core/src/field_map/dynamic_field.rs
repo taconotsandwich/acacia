@@ -16,7 +16,7 @@ use super::types::{
     DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION,
     DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8,
     DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF,
-    FIELD_TAG_NODE_REF,
+    FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID,
 };
 
 pub(crate) const NULL_MARKER_KEY: &str = "__acacia_null";
@@ -297,6 +297,7 @@ fn validate_dynamic_scalar_wire(
         DYNAMIC_TAG_F64 => read_u64(cursor)
             .is_some_and(|bits| !require_canonical || bits == canonical_f64_bits(bits)),
         DYNAMIC_TAG_I64 | DYNAMIC_TAG_U64 => read_exact::<8>(cursor).is_some(),
+        FIELD_TAG_REFERENCE_RID => read_u64(cursor).is_some_and(|rid| rid <= MAX_REFERENCE_RID),
         DYNAMIC_TAG_I16 | DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR => read_exact::<2>(cursor).is_some(),
         DYNAMIC_TAG_VECTOR2 => validate_float_lanes(cursor, 2, require_canonical),
         DYNAMIC_TAG_VECTOR3 => validate_float_lanes(cursor, 3, require_canonical),
@@ -708,6 +709,17 @@ fn write_dynamic_scalar(out: &mut Vec<u8>, tag: u8, value: &toml::Value) -> Opti
         FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => {
             write_dynamic_ref(out, value)?;
         }
+        FIELD_TAG_REFERENCE_RID => {
+            let rid = if is_null_toml_value(value) {
+                0
+            } else {
+                u64::try_from(value.as_integer()?).ok()?
+            };
+            if rid > MAX_REFERENCE_RID {
+                return None;
+            }
+            out.extend_from_slice(&rid.to_le_bytes());
+        }
         _ => return None,
     }
     Some(())
@@ -735,6 +747,10 @@ fn read_dynamic_scalar(cursor: &mut Cursor<&[u8]>, tag: u8) -> Option<toml::Valu
         DYNAMIC_TAG_U16 => Some(toml::Value::Integer(read_u16(cursor)? as i64)),
         DYNAMIC_TAG_CHAR => Some(toml::Value::Integer(read_u16(cursor)? as i64)),
         FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => read_dynamic_ref(cursor),
+        FIELD_TAG_REFERENCE_RID => {
+            let rid = read_u64(cursor)?;
+            (rid <= MAX_REFERENCE_RID).then_some(toml::Value::Integer(rid as i64))
+        }
         _ => None,
     }
 }

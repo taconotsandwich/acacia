@@ -16,7 +16,7 @@ internal static class NativeErrors
         return string.IsNullOrEmpty(detail) ? message : $"{message} ({detail})";
     }
 
-    private static string? TakeLastError()
+    internal static string? TakeLastError()
     {
         unsafe
         {

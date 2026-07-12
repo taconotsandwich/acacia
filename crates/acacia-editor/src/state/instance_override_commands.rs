@@ -74,6 +74,9 @@ impl EditorState {
         component: &str,
         field: &str,
     ) -> Result<(), EditorStateError> {
+        if self.try_revert_instance_component_reference(entity, component, field)? {
+            return Ok(());
+        }
         let meta = self
             .expansion
             .get(entity)

@@ -124,6 +124,12 @@ pub(crate) fn parse_component_field_value(
         FieldType::AssetRef { .. } | FieldType::EntityRef | FieldType::ComponentRef { .. } => {
             Ok(toml::Value::String(value.trim().to_string()))
         }
+        FieldType::Reference { .. } => Err(invalid_component_input(
+            component,
+            field,
+            value,
+            "reference fields require a RID/reference-table operation and cannot be edited inline",
+        )),
         FieldType::Table { .. }
         | FieldType::Array { .. }
         | FieldType::Bytes

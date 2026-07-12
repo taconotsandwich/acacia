@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use acacia_api_desc::{DescriptorValue, FieldType};
+use acacia_node::SerializedReferenceTable;
 
 use crate::host::{
     object_bool_field, object_f64_field, object_i64_field, object_string_field, EditorHostValue,
@@ -10,14 +11,19 @@ pub(in crate::host::routes::inspection) fn property_value_for_field(
     ty: &FieldType,
     stored: Option<&toml::Value>,
     default: Option<&DescriptorValue>,
+    refs: Option<&SerializedReferenceTable>,
 ) -> EditorHostValue {
     stored
-        .map(|value| property_value_from_toml(ty, value))
+        .map(|value| property_value_from_toml(ty, value, refs))
         .or_else(|| default.map(|value| property_value_from_json(ty, &value.0)))
         .unwrap_or_else(|| property_default_value(ty))
 }
 
-fn property_value_from_toml(ty: &FieldType, value: &toml::Value) -> EditorHostValue {
+fn property_value_from_toml(
+    ty: &FieldType,
+    value: &toml::Value,
+    refs: Option<&SerializedReferenceTable>,
+) -> EditorHostValue {
     match ty {
         FieldType::Bool => {
             property_scalar_value("Bool", "boolValue", value.as_bool().unwrap_or(false).into())
@@ -77,6 +83,18 @@ fn property_value_from_toml(ty: &FieldType, value: &toml::Value) -> EditorHostVa
             value.as_str().unwrap_or_default(),
             component_type.key.as_str(),
         ),
+        FieldType::Reference { contract } => {
+            let reference_id = value
+                .as_integer()
+                .and_then(|value| u64::try_from(value).ok())
+                .unwrap_or(0);
+            property_reference_value(
+                reference_id,
+                refs.and_then(|refs| refs.get(reference_id))
+                    .map(|entry| entry.type_id()),
+                &contract.declared_type,
+            )
+        }
         FieldType::Table { .. }
         | FieldType::Array { .. }
         | FieldType::Bytes
@@ -149,6 +167,9 @@ fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> Editor
             value.as_str().unwrap_or_default(),
             component_type.key.as_str(),
         ),
+        FieldType::Reference { contract } => {
+            property_reference_value(value.as_u64().unwrap_or(0), None, &contract.declared_type)
+        }
         FieldType::Table { .. }
         | FieldType::Array { .. }
         | FieldType::Bytes
@@ -201,6 +222,9 @@ fn property_default_value(ty: &FieldType) -> EditorHostValue {
         FieldType::ComponentRef { component_type } => {
             property_component_ref_value("", component_type.key.as_str())
         }
+        FieldType::Reference { contract } => {
+            property_reference_value(0, None, &contract.declared_type)
+        }
         FieldType::Table { .. }
         | FieldType::Array { .. }
         | FieldType::Bytes
@@ -237,6 +261,47 @@ fn property_component_ref_value(value: &str, component_type: &str) -> EditorHost
     fields.insert("nodeValue".to_string(), value.to_string().into());
     fields.insert("typeName".to_string(), component_type.to_string().into());
     EditorHostValue::Object(fields)
+}
+
+pub(in crate::host::routes::inspection) fn property_reference_value(
+    reference_id: u64,
+    concrete_type_id: Option<u64>,
+    declared_type: &str,
+) -> EditorHostValue {
+    let mut fields = property_value_fields("Reference");
+    fields.insert("referenceId".to_string(), reference_id.into());
+    fields.insert(
+        "concreteTypeId".to_string(),
+        concrete_type_id
+            .map(EditorHostValue::U64)
+            .unwrap_or(EditorHostValue::Null),
+    );
+    fields.insert("typeName".to_string(), declared_type.to_string().into());
+    EditorHostValue::Object(fields)
+}
+
+pub(in crate::host::routes::inspection) fn property_value_to_reference_type(
+    value: &EditorHostValue,
+) -> Result<Option<u64>, String> {
+    let EditorHostValue::Object(fields) = value else {
+        return Err(
+            "Reference selection requires a ReferenceType property value object.".to_string(),
+        );
+    };
+    let kind = object_string_field(fields, "kind")
+        .ok_or_else(|| "Reference selection requires field 'kind'.".to_string())?;
+    if kind != "ReferenceType" {
+        return Err(format!(
+            "Reference selection requires kind 'ReferenceType', got '{kind}'; referenceId is a RID and cannot be used as a concrete type ID."
+        ));
+    }
+    let type_id = fields
+        .get("typeId")
+        .and_then(EditorHostValue::as_u64)
+        .ok_or_else(|| {
+            "ReferenceType property value requires non-negative 'typeId'.".to_string()
+        })?;
+    Ok((type_id != 0).then_some(type_id))
 }
 
 fn property_vector_value(
@@ -310,6 +375,10 @@ pub(in crate::host::routes::inspection) fn property_value_to_edit_string(
                     .ok_or_else(|| "Node property value requires 'nodeValue'.".to_string()),
                 "Asset" => object_string_field(fields, "assetValue")
                     .ok_or_else(|| "Asset property value requires 'assetValue'.".to_string()),
+                "Reference" => Err(
+                    "Reference field edits require a RID/reference-table operation and are not supported yet."
+                        .to_string(),
+                ),
                 _ => Err(format!("Unsupported property value kind '{kind}'.")),
             }
         }

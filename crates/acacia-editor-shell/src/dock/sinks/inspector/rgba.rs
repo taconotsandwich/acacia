@@ -45,6 +45,7 @@ pub(super) fn rgba_row(prefix: &str, fields: &[&InspectorField]) -> Option<Inspe
         editor_kind: SharedString::from("rgba"),
         script: r.is_script,
         variants: vec_model(Vec::new()),
+        option_values: vec_model(Vec::new()),
         value_x: SharedString::from(r.value.as_str()),
         value_y: SharedString::from(g.value.as_str()),
         value_z: SharedString::from(b.value.as_str()),

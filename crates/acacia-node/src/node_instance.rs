@@ -363,6 +363,14 @@ impl<'a> OverrideDelta<'a> {
         }
     }
 
+    pub fn value_for(&self, is_root: bool, node_id: Uuid, name: &str) -> Option<&'a toml::Value> {
+        if is_root {
+            self.table?.get(name)
+        } else {
+            self.node_table(node_id)?.get(name)
+        }
+    }
+
     /// Descendant transform_3d override (root placement is the node's own transform).
     pub fn transform_3d_for(&self, is_root: bool, node_id: Uuid) -> Option<&'a toml::Table> {
         if is_root {
@@ -389,6 +397,20 @@ impl<'a> OverrideDelta<'a> {
     pub fn removed_components(&self, node_key: &str) -> Vec<String> {
         self.structural()
             .and_then(|s| s.get("removed_components"))
+            .and_then(toml::Value::as_table)
+            .and_then(|m| m.get(node_key))
+            .and_then(toml::Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    pub fn removed_scripts(&self, node_key: &str) -> Vec<String> {
+        self.structural()
+            .and_then(|s| s.get("removed_scripts"))
             .and_then(toml::Value::as_table)
             .and_then(|m| m.get(node_key))
             .and_then(toml::Value::as_array)
@@ -741,8 +763,14 @@ fn expand_body(
                 if let Some(s) = delta.section_for(is_root, node.id, "scripts") {
                     deep_merge(&mut root_node.scripts, s);
                 }
+                if let Some(refs) = delta.value_for(is_root, node.id, "refs") {
+                    root_node.refs = refs.clone().try_into()?;
+                }
                 for removed_comp in delta.removed_components(&node_key) {
                     root_node.components.remove(&removed_comp);
+                }
+                for removed_script in delta.removed_scripts(&node_key) {
+                    root_node.scripts.remove(&removed_script);
                 }
             }
             out.source_to_expanded.insert(node.id, expanded_id);
@@ -789,8 +817,14 @@ fn expand_body(
         if let Some(s) = delta.section_for(is_root, node.id, "scripts") {
             deep_merge(&mut expanded.scripts, s);
         }
+        if let Some(refs) = delta.value_for(is_root, node.id, "refs") {
+            expanded.refs = refs.clone().try_into()?;
+        }
         for removed_comp in delta.removed_components(&node_key) {
             expanded.components.remove(&removed_comp);
+        }
+        for removed_script in delta.removed_scripts(&node_key) {
+            expanded.scripts.remove(&removed_script);
         }
 
         out.source_to_expanded.insert(node.id, expanded_id);
@@ -964,6 +998,7 @@ mod tests {
             transform_2d: None,
             components: toml::Table::new(),
             scripts: toml::Table::new(),
+            refs: crate::file::SerializedReferenceTable::new(),
             instance: None,
             overrides: None,
         }
@@ -1421,6 +1456,35 @@ scale = [1.0, 1.0]
         let result =
             expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
         assert!(!result.nodes[0].components.contains_key("Speed"));
+    }
+
+    #[test]
+    fn expand_structural_remove_script() {
+        let mut root = node(0x10, "Root", None);
+        root.scripts.insert(
+            "Game.OwnerScript".to_string(),
+            toml::Value::Table(toml::Table::new()),
+        );
+        let source = NodeFile {
+            header: header(),
+            nodes: vec![root],
+        };
+        let mut inst = instance_of("p", 0xF0);
+        let mut overrides = toml::Table::new();
+        overrides.insert(
+            "structural".into(),
+            toml::Value::Table(table(&[(
+                "removed_scripts",
+                toml::Value::Table(table(&[(
+                    SELF_KEY,
+                    toml::Value::Array(vec!["Game.OwnerScript".into()]),
+                )])),
+            )])),
+        );
+        inst.overrides = Some(overrides);
+        let result =
+            expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
+        assert!(!result.nodes[0].scripts.contains_key("Game.OwnerScript"));
     }
 
     #[test]

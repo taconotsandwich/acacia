@@ -4,8 +4,8 @@ use super::callback::{require_managed_abi_version, resolve_callback};
 use super::CoreClrHost;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    DispatchBatchFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, ScriptDispatcher,
-    ScriptFrameFn, SwapEventsFn,
+    DispatchBatchFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnReferencesCollectedFn,
+    ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
 };
 use crate::hosting::runtime::{CoreClrRuntime, ScriptingError};
 
@@ -35,6 +35,12 @@ fn resolve_dispatchers(
         resolve_callback::<DispatchBatchFn>(runtime, engine_dll, bridge_type, "DispatchBatch")?;
     let on_destroy =
         resolve_callback::<OnDestroyFn>(runtime, engine_dll, bridge_type, "OnDestroy")?;
+    let on_references_collected = resolve_callback::<OnReferencesCollectedFn>(
+        runtime,
+        engine_dll,
+        bridge_type,
+        "OnReferencesCollected",
+    )?;
     let on_awake = resolve_callback::<OnAwakeFn>(runtime, engine_dll, bridge_type, "OnAwake")?;
     let begin_script_frame =
         resolve_callback::<ScriptFrameFn>(runtime, engine_dll, bridge_type, "BeginScriptFrame")?;
@@ -59,6 +65,7 @@ fn resolve_dispatchers(
         ScriptDispatcher {
             dispatch_batch: Some(dispatch_batch),
             on_destroy: Some(on_destroy),
+            on_references_collected: Some(on_references_collected),
             on_awake: Some(on_awake),
             on_enable: Some(on_enable),
             on_disable: Some(on_disable),

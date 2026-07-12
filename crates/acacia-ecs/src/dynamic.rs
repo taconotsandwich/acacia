@@ -11,6 +11,20 @@ pub struct DynamicComponents {
 
 #[allow(dead_code)]
 impl DynamicComponents {
+    pub fn register(world: &mut crate::World) -> acacia_core::ComponentTypeId {
+        let id = world.register_clonable_component::<Self>("DynamicComponents");
+        assert!(
+            world
+                .component_registry()
+                .get(id)
+                .unwrap()
+                .clone_fn
+                .is_some(),
+            "DynamicComponents must be clonable from its first registration"
+        );
+        id
+    }
+
     /// Check if a component with the given name is stored.
     pub fn has(&self, name: &str) -> bool {
         self.data.contains_key(name)

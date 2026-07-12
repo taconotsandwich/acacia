@@ -67,6 +67,64 @@ public sealed class ScriptCollectionCodecTests
     }
 
     [Fact]
+    public void Aggregate_weaver_api_is_hidden_and_keeps_one_canonical_codec_surface()
+    {
+        System.Reflection.MethodInfo beginWrite = typeof(AcaciaScript).GetMethod(
+            nameof(AcaciaScript.BeginAggregateWrite),
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)!;
+        System.Reflection.MethodInfo beginRead = typeof(AcaciaScript).GetMethod(
+            nameof(AcaciaScript.BeginAggregateRead),
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)!;
+        Assert.Equal(
+            System.ComponentModel.EditorBrowsableState.Never,
+            beginWrite.GetCustomAttributes(
+                    typeof(System.ComponentModel.EditorBrowsableAttribute),
+                    inherit: false)
+                .Cast<System.ComponentModel.EditorBrowsableAttribute>()
+                .Single().State);
+        Assert.Equal(
+            System.ComponentModel.EditorBrowsableState.Never,
+            beginRead.GetCustomAttributes(
+                    typeof(System.ComponentModel.EditorBrowsableAttribute),
+                    inherit: false)
+                .Cast<System.ComponentModel.EditorBrowsableAttribute>()
+                .Single().State);
+        Assert.Equal(
+            System.ComponentModel.EditorBrowsableState.Never,
+            typeof(AcaciaScript.AggregateFieldWriter).GetCustomAttributes(
+                    typeof(System.ComponentModel.EditorBrowsableAttribute),
+                    inherit: false)
+                .Cast<System.ComponentModel.EditorBrowsableAttribute>()
+                .Single().State);
+        Assert.Equal(
+            System.ComponentModel.EditorBrowsableState.Never,
+            typeof(AcaciaScript.AggregateFieldReader).GetCustomAttributes(
+                    typeof(System.ComponentModel.EditorBrowsableAttribute),
+                    inherit: false)
+                .Cast<System.ComponentModel.EditorBrowsableAttribute>()
+                .Single().State);
+        Assert.DoesNotContain(
+            typeof(ScriptReferenceRuntime).GetMethods(
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static),
+            method => method.Name.Contains("AggregateKey", StringComparison.Ordinal));
+
+        AcaciaScript.AggregateFieldWriter writer = AcaciaScript.BeginAggregateWrite();
+        writer.Write(0, -0.0f);
+        writer.Write(0, float.NaN);
+        writer.Write(13, "canonical");
+        byte[] payload = writer.Finish();
+        Assert.Equal(
+            AggregateWireHarness.Encode(-0.0f, float.NaN, "canonical"),
+            payload);
+
+        AcaciaScript.AggregateFieldReader reader = AcaciaScript.BeginAggregateRead(payload);
+        Assert.Equal(0.0f, reader.Read<float>(0));
+        Assert.True(float.IsNaN(reader.Read<float>(0)));
+        Assert.Equal("canonical", reader.Read<string>(13));
+        reader.Finish();
+    }
+
+    [Fact]
     public void ReferenceCodec_RoundTripsRfc4122BytesThroughDelegates()
     {
         Guid expected = Guid.Parse("00112233-4455-6677-8899-aabbccddeeff");
@@ -362,7 +420,7 @@ public sealed class ScriptCollectionCodecTests
     {
         System.Reflection.MethodInfo factory = typeof(AcaciaScript)
             .GetMethod(
-                "CreateAggregateRoleCodec",
+                "CreateCollectionRoleCodec",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
             .MakeGenericMethod(typeof(T));
         return factory.Invoke(null, new object?[] { tag, null, null, false })!;

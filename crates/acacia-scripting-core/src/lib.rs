@@ -10,6 +10,7 @@ pub mod generated;
 pub mod host_marker;
 pub mod node_guard;
 pub mod pending_script_fields;
+pub mod reference_table;
 pub mod script_commands;
 pub mod script_fatal;
 pub mod script_host;
@@ -26,6 +27,16 @@ pub use error_buffer::{acacia_clear_error, acacia_get_last_error};
 pub use field_map::{DictionaryUpsertOutcome, HashCollectionError};
 pub use host_marker::acacia_ffi_main_program_marker;
 pub use pending_script_fields::{PendingScriptFieldOrigin, PendingScriptFields};
+pub use reference_table::{
+    encode_owner_payload_from_toml, AdoptedReference, CollectedReference, DetachedReferenceNode,
+    DrainedReferenceHandle, ReferenceEdgeSlot, ReferenceEdgeStorage, ReferenceEntry, ReferenceId,
+    ReferenceImplementation, ReferenceLayoutId, ReferenceLink, ReferenceMark, ReferenceMutation,
+    ReferenceMutationPatch, ReferenceMutationRollback, ReferenceMutationSource, ReferenceOwnerId,
+    ReferenceOwnerRoleContract, ReferencePayload, ReferencePayloadFingerprint,
+    ReferencePayloadRole, ReferenceRoleContract, ReferenceRoleReplacement, ReferenceRoot,
+    ReferenceSchema, ReferenceTableError, ReferenceTableTransaction, ScriptReferenceTable,
+    DETACHED_REFERENCE_EXTERNAL_FLAG, MAX_REFERENCE_ID,
+};
 pub use script_host::{CallbackMask, GCHandle, ScriptTypeId};
 pub use script_slot::ScriptSlot;
 pub use script_type_map::ScriptTypeMap;

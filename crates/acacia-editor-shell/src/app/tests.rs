@@ -1899,6 +1899,14 @@ fn array_path_strips_only_a_trailing_index_suffix() {
         array_path_from_field_key("path[0].points[3]"),
         "path[0].points"
     );
+    assert_eq!(
+        array_path_from_field_key("dictionary_targets[2].Value"),
+        "dictionary_targets"
+    );
+    assert_eq!(
+        array_path_from_field_key("aggregate_targets[1].Holder.Target"),
+        "aggregate_targets"
+    );
 }
 
 #[test]
@@ -2906,6 +2914,20 @@ fn reference_picker_actions_are_split_from_inspector_mutations() {
             "generic inspector action module must not own `{callback}`"
         );
     }
+}
+
+#[test]
+fn serialized_reference_type_picker_commits_exact_type_id_for_script_or_component() {
+    let inspector = include_str!("../../ui/panels/inspector.slint");
+    assert!(inspector.contains("root.item.option-values[index]"));
+    assert!(inspector.contains("EditorBridge.edit-reference-type("));
+    assert!(inspector.contains("root.item.script"));
+
+    let fields = include_str!("inspector_actions/fields.rs");
+    assert!(fields.contains("bridge.on_edit_reference_type"));
+    assert!(fields.contains("service.set_node_script_reference_type("));
+    assert!(fields.contains("service.set_node_component_reference_type("));
+    assert!(fields.contains("(type_id != 0).then_some(type_id)"));
 }
 
 #[test]

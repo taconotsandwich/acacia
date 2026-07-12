@@ -50,7 +50,8 @@ fn write_behavior_manifest(project_dir: &std::path::Path, full_name: &str, name:
     let type_id = xxhash_rust::xxh64::xxh64(full_name.as_bytes(), 0);
     let mut field_map = Vec::new();
     field_map.extend_from_slice(b"ACSF");
-    field_map.extend_from_slice(&5u16.to_le_bytes());
+    field_map.extend_from_slice(&6u16.to_le_bytes());
+    field_map.extend_from_slice(&0u16.to_le_bytes());
     field_map.extend_from_slice(&1u16.to_le_bytes());
     field_map.extend_from_slice(&type_id.to_le_bytes());
     field_map.extend_from_slice(&0u16.to_le_bytes());
@@ -60,6 +61,7 @@ fn write_behavior_manifest(project_dir: &std::path::Path, full_name: &str, name:
     field_map.extend_from_slice(&0u16.to_le_bytes());
     field_map.extend_from_slice(&2u32.to_le_bytes());
     field_map.extend_from_slice(b"{}");
+    field_map.extend_from_slice(&0u16.to_le_bytes());
     std::fs::write(manifest_dir.join("field_map.bin"), field_map).unwrap();
     std::fs::write(
         manifest_dir.join("behavior_manifest.json"),

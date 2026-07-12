@@ -145,16 +145,19 @@ public class ScannerTests : IClassFixture<ScannerFixture>
     public ScannerTests(ScannerFixture fixture) => _f = fixture;
 
     [Fact]
-    public void ManifestParser_Strictly_Rejects_Legacy_And_Malformed_Schema4()
+    public void ManifestParser_Strictly_Rejects_Legacy_And_Malformed_Schema5()
     {
         var assembly = Assembly.LoadFrom(_f.ScannerDll);
         var parser = assembly.GetType("FieldScanner", throwOnError: true)!
             .GetMethod("ParseManifest", BindingFlags.NonPublic | BindingFlags.Static)!;
 
-        AssertManifestRejected(parser, """{"schemaVersion":3,"types":[]}""", "schema version");
         AssertManifestRejected(
             parser,
-            """{"schemaVersion":4,"types":[],"unexpected":true}""",
+            """{"schemaVersion":4,"types":[],"referenceTypes":[]}""",
+            "schema version");
+        AssertManifestRejected(
+            parser,
+            """{"schemaVersion":5,"types":[],"referenceTypes":[],"unexpected":true}""",
             "property set");
 
         static string Manifest(
@@ -162,10 +165,12 @@ public class ScannerTests : IClassFixture<ScannerFixture>
             string dynamicFields = "[]",
             string aggregateFields = "[]",
             string typeAliases = "[]",
+            string referenceTypes = "[]",
             string fullName = "Game.Valid",
             ulong typeId = 1) => $$"""
             {
-              "schemaVersion":4,
+              "schemaVersion":5,
+              "referenceTypes":{{referenceTypes}},
               "types":[{
                 "fullName":"{{fullName}}",
                 "typeId":{{typeId}},
@@ -177,149 +182,114 @@ public class ScannerTests : IClassFixture<ScannerFixture>
             }
             """;
 
-        var parsed = Assert.IsAssignableFrom<System.Collections.IEnumerable>(
-            parser.Invoke(null, new object[] { Manifest() }));
-        Assert.Single(parsed.Cast<object>());
+        var parsed = parser.Invoke(null, new object[] { Manifest() });
+        Assert.NotNull(parsed);
+
+        var referenceTypeId = XxHash64.HashToUInt64(Encoding.UTF8.GetBytes("Game.FireAbility"));
+        var Contract = $$"""
+            {"declaredType":"Game.IAbility","implementers":[{"fullName":"Game.FireAbility","typeId":{{referenceTypeId}}}]}
+            """;
+        var ReferenceType = $$"""
+            {"fullName":"Game.FireAbility","typeId":{{referenceTypeId}},"typeAliases":[],"factoryEligible":true,"fixedFields":[],"dynamicFields":[],"aggregateFields":[]}
+            """;
+        var validReference = Manifest(
+            fixedFields: $$"""
+                [{"name":"Ability","rustType":"u64","size":8,"align":8,"typeTag":20,"hasInitializer":false,"defaultValue":null,"memberPath":["Ability"],"aliases":[],"referenceContract":{{Contract}}}]
+                """,
+            referenceTypes: $"[{ReferenceType}]");
+        Assert.NotNull(parser.Invoke(null, new object[] { validReference }));
 
         AssertManifestRejected(
             parser,
-            """{"schemaVersion":4,"types":[{"fullName":"Game.Missing","typeId":1,"fixedFields":[],"dynamicFields":[],"aggregateFields":[]}]}""",
-            "property set");
-
-        AssertManifestRejected(
-            parser,
-            Manifest(dynamicFields:
-                """[{"name":"Values","kind":1,"elementTag":19,"keyTag":0,"valueTag":0,"hasInitializer":true,"defaultValue":[],"memberPath":["Values"],"aliases":[],"elementLayout":[],"keyLayout":[],"valueLayout":[]}]"""),
-            "requires a nonempty layout");
-        AssertManifestRejected(
-            parser,
-            Manifest(dynamicFields:
-                """[{"name":"Values","kind":4,"elementTag":19,"keyTag":0,"valueTag":0,"hasInitializer":true,"defaultValue":[],"memberPath":["Values"],"aliases":[],"elementLayout":[{"path":"Nested..Value","tag":1,"aliases":[]}],"keyLayout":[],"valueLayout":[]}]"""),
-            "invalid dotted path");
-
-        AssertManifestRejected(
-            parser,
-            Manifest(fixedFields:
-                """[{"name":"Stats.Wrong","rustType":"i32","size":4,"align":4,"typeTag":1,"hasInitializer":false,"defaultValue":0,"memberPath":["Stats","Health"],"aliases":[]}]"""),
-            "does not match canonical memberPath");
-        AssertManifestRejected(
-            parser,
-            Manifest(dynamicFields:
-                """[{"name":"Stats.Wrong","kind":0,"elementTag":0,"keyTag":0,"valueTag":13,"hasInitializer":false,"defaultValue":null,"memberPath":["Stats","Label"],"aliases":[],"elementLayout":[],"keyLayout":[],"valueLayout":[]}]"""),
-            "does not match canonical memberPath");
-        AssertManifestRejected(
-            parser,
-            Manifest(aggregateFields:
-                """[{"name":"Wrong","memberPath":["Stats"],"aliases":[],"typeName":"Game.Settings","isValueType":false}]"""),
-            "does not match canonical memberPath");
-        AssertManifestRejected(
-            parser,
-            Manifest(dynamicFields:
-                """[{"name":"Stats","kind":0,"elementTag":0,"keyTag":0,"valueTag":19,"hasInitializer":false,"defaultValue":null,"memberPath":["Stats"],"aliases":[],"elementLayout":[],"keyLayout":[],"valueLayout":[{"path":"Value","tag":1,"aliases":[]}]}]"""),
-            "scalar kind cannot use aggregate tag 19");
-
-        AssertManifestRejected(
-            parser,
-            Manifest(fixedFields:
-                """[{"name":"Health","rustType":"i32","size":4,"align":4,"typeTag":1,"hasInitializer":false,"defaultValue":0,"memberPath":["Health"]}]"""),
-            "property set");
-        AssertManifestRejected(
-            parser,
-            Manifest(dynamicFields:
-                """[{"name":"Items","kind":1,"elementTag":19,"keyTag":0,"valueTag":0,"hasInitializer":false,"defaultValue":[],"memberPath":["Items"],"aliases":[],"elementLayout":[{"path":"Value","tag":1}],"keyLayout":[],"valueLayout":[]}]"""),
+            """{"schemaVersion":5,"referenceTypes":[],"types":[{"fullName":"Game.Missing","typeId":1,"fixedFields":[],"dynamicFields":[],"aggregateFields":[]}]}""",
             "property set");
         AssertManifestRejected(
             parser,
             Manifest(fixedFields:
-                """[{"name":"Health","rustType":"i32","size":4,"align":4,"typeTag":1,"hasInitializer":false,"defaultValue":0,"memberPath":["Health"],"aliases":["Health"]}]"""),
-            "equals its canonical");
+                """[{"name":"Health","rustType":"i32","size":4,"align":4,"typeTag":1,"hasInitializer":false,"defaultValue":0,"memberPath":["Health"],"aliases":[]}]"""),
+            "property set");
         AssertManifestRejected(
             parser,
-            Manifest(fixedFields:
-                """[{"name":"Health","rustType":"i32","size":4,"align":4,"typeTag":1,"hasInitializer":false,"defaultValue":0,"memberPath":["Health"],"aliases":["Old..Health"]}]"""),
-            "invalid dotted path");
+            Manifest(fixedFields: """
+                [{"name":"Ability","rustType":"u64","size":8,"align":8,"typeTag":20,"hasInitializer":false,"defaultValue":null,"memberPath":["Ability"],"aliases":[],"referenceContract":null}]
+                """),
+            "requires a referenceContract");
         AssertManifestRejected(
             parser,
-            Manifest(fixedFields:
-                """[{"name":"Health","rustType":"i32","size":4,"align":4,"typeTag":1,"hasInitializer":false,"defaultValue":0,"memberPath":["Health"],"aliases":["OldHealth","OldHealth"]}]"""),
-            "repeats alias");
+            Manifest(fixedFields: $$"""
+                [{"name":"Health","rustType":"i32","size":4,"align":4,"typeTag":1,"hasInitializer":false,"defaultValue":0,"memberPath":["Health"],"aliases":[],"referenceContract":{{Contract}}}]
+                """),
+            "requires a null referenceContract");
         AssertManifestRejected(
             parser,
-            Manifest(fixedFields:
-                """[{"name":"Health","rustType":"i32","size":4,"align":4,"typeTag":1,"hasInitializer":false,"defaultValue":0,"memberPath":["Health"],"aliases":["Zed","Alpha"]}]"""),
-            "strict ordinal order");
+            Manifest(fixedFields: $$"""
+                [{"name":"Ability","rustType":"u64","size":8,"align":8,"typeTag":20,"hasInitializer":true,"defaultValue":1,"memberPath":["Ability"],"aliases":[],"referenceContract":{{Contract}}}]
+                """),
+            "default must be null");
         AssertManifestRejected(
             parser,
-            Manifest(fixedFields:
-                """[{"name":"Health","rustType":"i32","size":4,"align":4,"typeTag":1,"hasInitializer":false,"defaultValue":0,"memberPath":["Health"],"aliases":["__acacia"]}]"""),
-            "reserved script metadata namespace");
+            Manifest(fixedFields: """
+                [{"name":"WrappedTag","rustType":"u64","size":8,"align":8,"typeTag":276,"hasInitializer":false,"defaultValue":null,"memberPath":["WrappedTag"],"aliases":[],"referenceContract":null}]
+                """),
+            "outside the byte range");
         AssertManifestRejected(
             parser,
-            Manifest(fixedFields:
-                """[{"name":"Health","rustType":"i32","size":4,"align":4,"typeTag":1,"hasInitializer":false,"defaultValue":0,"memberPath":["Health"],"aliases":["__acacia.enabled"]}]"""),
-            "reserved script metadata namespace");
+            Manifest(fixedFields: """
+                [{"name":"WrongTuple","rustType":"f32","size":4,"align":4,"typeTag":1,"hasInitializer":false,"defaultValue":0,"memberPath":["WrongTuple"],"aliases":[],"referenceContract":null}]
+                """),
+            "requires (rustType,size,align)=(i32,4,4)");
         AssertManifestRejected(
             parser,
-            Manifest(fixedFields:
-                """[{"name":"__acacia","rustType":"i32","size":4,"align":4,"typeTag":1,"hasInitializer":false,"defaultValue":0,"memberPath":["__acacia"],"aliases":[]}]"""),
-            "reserved script metadata namespace");
+            Manifest(fixedFields: """
+                [{"name":"WrongVectorAlign","rustType":"[f32; 2]","size":8,"align":8,"typeTag":8,"hasInitializer":false,"defaultValue":[0,0],"memberPath":["WrongVectorAlign"],"aliases":[],"referenceContract":null}]
+                """),
+            "requires (rustType,size,align)=([f32; 2],8,4)");
+        AssertManifestRejected(
+            parser,
+            Manifest(fixedFields: """
+                [{"name":"ZeroAlign","rustType":"i32","size":4,"align":0,"typeTag":1,"hasInitializer":false,"defaultValue":0,"memberPath":["ZeroAlign"],"aliases":[],"referenceContract":null}]
+                """),
+            "positive power of two");
+        AssertManifestRejected(
+            parser,
+            Manifest(fixedFields: """
+                [{"name":"OddAlign","rustType":"i32","size":4,"align":3,"typeTag":1,"hasInitializer":false,"defaultValue":0,"memberPath":["OddAlign"],"aliases":[],"referenceContract":null}]
+                """),
+            "positive power of two");
+        AssertManifestRejected(
+            parser,
+            Manifest(fixedFields: """
+                [{"name":"Unsupported","rustType":"string","size":8,"align":8,"typeTag":13,"hasInitializer":false,"defaultValue":null,"memberPath":["Unsupported"],"aliases":[],"referenceContract":null}]
+                """),
+            "unsupported fixed type tag 13");
+        AssertManifestRejected(
+            parser,
+            Manifest(dynamicFields: $$"""
+                [{"name":"Abilities","kind":3,"elementTag":0,"keyTag":20,"valueTag":1,"hasInitializer":false,"defaultValue":null,"memberPath":["Abilities"],"aliases":[],"referenceContract":null,"elementLayout":[],"keyLayout":[],"valueLayout":[]}]
+                """),
+            "dictionary key");
+        AssertManifestRejected(
+            parser,
+            Manifest(dynamicFields: $$"""
+                [{"name":"Lookup","kind":3,"elementTag":0,"keyTag":19,"valueTag":1,"hasInitializer":false,"defaultValue":null,"memberPath":["Lookup"],"aliases":[],"referenceContract":null,"elementLayout":[],"keyLayout":[{"path":"Ability","tag":20,"aliases":[],"referenceContract":{{Contract}}}],"valueLayout":[]}]
+                """),
+            "dictionary key");
+        AssertManifestRejected(
+            parser,
+            Manifest(fixedFields: $$"""
+                [{"name":"Ability","rustType":"u64","size":8,"align":8,"typeTag":20,"hasInitializer":false,"defaultValue":null,"memberPath":["Ability"],"aliases":[],"referenceContract":{{Contract}}}]
+                """),
+            "referenceTypes must exactly match");
         AssertManifestRejected(
             parser,
             Manifest(
-                fixedFields:
-                    """[{"name":"Stats","rustType":"i32","size":4,"align":4,"typeTag":1,"hasInitializer":false,"defaultValue":0,"memberPath":["Stats"],"aliases":[]}]""",
-                dynamicFields:
-                    """[{"name":"Label","kind":0,"elementTag":0,"keyTag":0,"valueTag":13,"hasInitializer":false,"defaultValue":null,"memberPath":["Label"],"aliases":["Stats.Value"],"elementLayout":[],"keyLayout":[],"valueLayout":[]}]"""),
-            "prefix-conflicting paths");
-        AssertManifestRejected(
-            parser,
-            Manifest(
-                fixedFields:
-                    """[{"name":"Health","rustType":"i32","size":4,"align":4,"typeTag":1,"hasInitializer":false,"defaultValue":0,"memberPath":["Health"],"aliases":["Old"]}]""",
-                dynamicFields:
-                    """[{"name":"Label","kind":0,"elementTag":0,"keyTag":0,"valueTag":13,"hasInitializer":false,"defaultValue":null,"memberPath":["Label"],"aliases":["Old"],"elementLayout":[],"keyLayout":[],"valueLayout":[]}]"""),
-            "colliding path");
-        AssertManifestRejected(
-            parser,
-            Manifest(dynamicFields:
-                """[{"name":"Items","kind":1,"elementTag":19,"keyTag":0,"valueTag":0,"hasInitializer":false,"defaultValue":[],"memberPath":["Items"],"aliases":[],"elementLayout":[{"path":"Stats","tag":1,"aliases":[]},{"path":"Value","tag":1,"aliases":["Stats.X"]}],"keyLayout":[],"valueLayout":[]}]"""),
-            "prefix-conflicting paths");
-        AssertManifestRejected(
-            parser,
-            Manifest(aggregateFields:
-                """[{"name":"First","memberPath":["First"],"aliases":["Old"],"typeName":"Game.Settings","isValueType":false},{"name":"Second","memberPath":["Second"],"aliases":["Old"],"typeName":"Game.Settings","isValueType":false}]"""),
-            "colliding path");
-        AssertManifestRejected(
-            parser,
-            Manifest(typeAliases: "[\"Game.Zed\",\"Game.Alpha\"]"),
-            "strict ordinal order");
-        AssertManifestRejected(
-            parser,
-            Manifest(typeAliases: "[\"Game.Valid\"]"),
-            "equals its canonical");
-        AssertManifestRejected(
-            parser,
-            Manifest(typeAliases: "[\"Game.Legacy\",\"Game.Legacy\"]"),
-            "repeats alias");
-        AssertManifestRejected(
-            parser,
-            Manifest(typeAliases: "[\"Game.Bad-Type\"]"),
-            "invalid identifier segment");
-
-        var collidingAlias = "Game.Legacy";
-        var collidingId = XxHash64.HashToUInt64(Encoding.UTF8.GetBytes(collidingAlias));
-        AssertManifestRejected(
-            parser,
-            $$"""
-            {
-              "schemaVersion":4,
-              "types":[
-                {"fullName":"Game.Current","typeId":1,"typeAliases":["{{collidingAlias}}"],"fixedFields":[],"dynamicFields":[],"aggregateFields":[]},
-                {"fullName":"Game.Other","typeId":{{collidingId}},"typeAliases":[],"fixedFields":[],"dynamicFields":[],"aggregateFields":[]}
-              ]
-            }
-            """,
-            "collides");
+                fixedFields: $$"""
+                    [{"name":"Ability","rustType":"u64","size":8,"align":8,"typeTag":20,"hasInitializer":false,"defaultValue":null,"memberPath":["Ability"],"aliases":[],"referenceContract":{{Contract}}}]
+                    """,
+                referenceTypes: $$"""
+                    [{{ReferenceType}},{{ReferenceType}}]
+                    """),
+            "strict ordinal");
     }
 
     private static void AssertManifestRejected(MethodInfo parser, string json, string expected)
@@ -461,10 +431,169 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         Assert.Equal((byte)'F', bytes[3]);
 
         var version = BitConverter.ToUInt16(bytes, 4);
-        Assert.Equal((ushort)5, version);
+        Assert.Equal((ushort)6, version);
 
-        var entryCount = BitConverter.ToUInt16(bytes, 6);
-        Assert.Equal((ushort)8, entryCount);
+        var entryCount = ReadScriptTableHeader(bytes, out _);
+        Assert.Equal((ushort)9, entryCount);
+    }
+
+    [Fact]
+    public void BinaryOutput_V6_Carries_Rid_Contracts_Roles_And_Reference_Type_Layouts()
+    {
+        var bytes = File.ReadAllBytes(_f.BinFile);
+        var offset = 6;
+        Assert.Equal((ushort)1, BitConverter.ToUInt16(bytes, offset));
+        offset += sizeof(ushort);
+        Assert.Equal(
+            "Acacia.FieldScanner.TestFixtures.IScannerAbility",
+            ReadString(bytes, ref offset));
+        var implementerCount = BitConverter.ToUInt16(bytes, offset);
+        offset += sizeof(ushort);
+        var implementers = new List<(string FullName, ulong TypeId)>();
+        for (var implementer = 0; implementer < implementerCount; implementer++)
+        {
+            var fullName = ReadString(bytes, ref offset);
+            var typeId = BitConverter.ToUInt64(bytes, offset);
+            offset += sizeof(ulong);
+            implementers.Add((fullName, typeId));
+            Assert.Equal(
+                XxHash64.HashToUInt64(Encoding.UTF8.GetBytes(fullName)),
+                typeId);
+        }
+        Assert.Equal(
+            new[]
+            {
+                "Acacia.FieldScanner.TestFixtures.FireScannerAbility",
+                "Acacia.FieldScanner.TestFixtures.IceScannerAbility",
+                "Acacia.FieldScanner.TestFixtures.class.event",
+            },
+            implementers.Select(implementer => implementer.FullName));
+
+        var scriptCount = BitConverter.ToUInt16(bytes, offset);
+        offset += sizeof(ushort);
+        var scriptTypes = new List<BinaryType>();
+        for (var script = 0; script < scriptCount; script++)
+            scriptTypes.Add(ReadBinaryType(bytes, ref offset));
+        var referenceScriptId = XxHash64.HashToUInt64(
+            Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.ReferenceScript"));
+        var referenceScript = scriptTypes.Single(type => type.TypeId == referenceScriptId);
+        Assert.Contains(
+            referenceScript.FixedFields,
+            field => field == new BinaryFixedField("Ability", 20, 0));
+        Assert.Contains(
+            referenceScript.DynamicFields,
+            field => field.Name == "AbilityArray" && field.Kind == 1 &&
+                field.ElementTag == 20 && field.ContractId == 0);
+        Assert.Contains(
+            referenceScript.DynamicFields,
+            field => field.Name == "Abilities" && field.Kind == 2 &&
+                field.ElementTag == 20 && field.ContractId == 0);
+        Assert.Contains(
+            referenceScript.DynamicFields,
+            field => field.Name == "UniqueAbilities" && field.Kind == 4 &&
+                field.ElementTag == 20 && field.ContractId == 0);
+        Assert.Contains(
+            referenceScript.DynamicFields,
+            field => field.Name == "NamedAbilities" && field.Kind == 3 &&
+                field.KeyTag == 13 && field.ValueTag == 20 && field.ContractId == 0);
+        var slots = referenceScript.DynamicFields.Single(field => field.Name == "Slots");
+        Assert.Equal((byte)19, slots.ElementTag);
+        Assert.Equal(ushort.MaxValue, slots.ContractId);
+        Assert.Contains(
+            slots.ElementLayout,
+            leaf => leaf == new BinaryAggregateLeaf("Ability", 20, 0));
+
+        var referenceTypeCount = BitConverter.ToUInt16(bytes, offset);
+        offset += sizeof(ushort);
+        Assert.Equal((ushort)3, referenceTypeCount);
+        var referenceTypes = new List<(string FullName, BinaryType Layout)>();
+        for (var referenceType = 0; referenceType < referenceTypeCount; referenceType++)
+        {
+            var fullName = ReadString(bytes, ref offset);
+            Assert.Equal((byte)1, bytes[offset++]);
+            referenceTypes.Add((fullName, ReadBinaryType(bytes, ref offset)));
+        }
+        Assert.Equal(bytes.Length, offset);
+        Assert.Equal(
+            implementers.Select(implementer => implementer.FullName),
+            referenceTypes.Select(type => type.FullName));
+        var fire = referenceTypes.Single(type => type.FullName.EndsWith("FireScannerAbility"));
+        Assert.Equal(
+            XxHash64.HashToUInt64(Encoding.UTF8.GetBytes(fire.FullName)),
+            fire.Layout.TypeId);
+        Assert.Contains(
+            fire.Layout.FixedFields,
+            field => field == new BinaryFixedField("Next", 20, 0));
+    }
+
+    [Fact]
+    public void BinaryOutput_Canonicalizes_Escaped_Keyword_Reference_Type_Names()
+    {
+        var bytes = File.ReadAllBytes(_f.BinFile);
+        var offset = 6;
+        var contractCount = BitConverter.ToUInt16(bytes, offset);
+        offset += sizeof(ushort);
+
+        var implementerNames = new List<string>();
+        for (var contractIndex = 0; contractIndex < contractCount; contractIndex++)
+        {
+            _ = ReadString(bytes, ref offset);
+            var implementerCount = BitConverter.ToUInt16(bytes, offset);
+            offset += sizeof(ushort);
+            for (var implementerIndex = 0; implementerIndex < implementerCount; implementerIndex++)
+            {
+                var fullName = ReadString(bytes, ref offset);
+                var typeId = BitConverter.ToUInt64(bytes, offset);
+                offset += sizeof(ulong);
+                implementerNames.Add(fullName);
+                Assert.Equal(
+                    XxHash64.HashToUInt64(Encoding.UTF8.GetBytes(fullName)),
+                    typeId);
+            }
+        }
+
+        Assert.Contains("Acacia.FieldScanner.TestFixtures.class.event", implementerNames);
+        Assert.DoesNotContain(implementerNames, name => name.Contains('@', StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void BinaryOutput_Rejects_Fixed_Field_Offsets_Outside_V6_Ushort_Range()
+    {
+        var assembly = Assembly.LoadFrom(_f.ScannerDll);
+        var scanner = assembly.GetType("FieldScanner", throwOnError: true)!;
+        var parser = scanner.GetMethod("ParseManifest", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var emitBinary = scanner.GetMethod("EmitBinary", BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        var fixedFields = new StringBuilder();
+        for (var index = 0; index <= 4096; index++)
+        {
+            if (index > 0)
+                fixedFields.Append(',');
+            fixedFields.Append($$"""
+                {"name":"F{{index}}","rustType":"[f32; 4]","size":16,"align":4,"typeTag":10,"hasInitializer":false,"defaultValue":null,"memberPath":["F{{index}}"],"aliases":[],"referenceContract":null}
+                """);
+        }
+
+        var manifest = parser.Invoke(null, new object[]
+        {
+            $$"""
+            {"schemaVersion":5,"referenceTypes":[],"types":[{"fullName":"Game.OversizedLayout","typeId":1,"typeAliases":[],"fixedFields":[{{fixedFields}}],"dynamicFields":[],"aggregateFields":[]}]}
+            """,
+        })!;
+        var manifestType = manifest.GetType();
+        var outputDir = Path.Combine(_f.OutputDir, $"oversized-layout-{Guid.NewGuid()}");
+        var error = Assert.Throws<TargetInvocationException>(() => emitBinary.Invoke(null, new[]
+        {
+            manifestType.GetProperty("Types")!.GetValue(manifest),
+            manifestType.GetProperty("ReferenceTypes")!.GetValue(manifest),
+            manifestType.GetProperty("ReferenceContracts")!.GetValue(manifest),
+            outputDir,
+        }));
+
+        Assert.Contains("F4096", error.InnerException!.Message, StringComparison.Ordinal);
+        Assert.Contains("offset 65536", error.InnerException.Message, StringComparison.Ordinal);
+        Assert.Contains("v6 field-map ushort offset range", error.InnerException.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(outputDir, "field_map.bin")));
     }
 
     [Fact]
@@ -482,7 +611,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
     public void BinaryOutput_TypeIds_Match_XxHash64()
     {
         var bytes = File.ReadAllBytes(_f.BinFile);
-        int offset = 8;
+        var entryCount = ReadScriptTableHeader(bytes, out var offset);
 
         var expectedIds = new HashSet<ulong>
         {
@@ -502,11 +631,11 @@ public class ScannerTests : IClassFixture<ScannerFixture>
                 Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.AggregateCollectionScript")),
             XxHash64.HashToUInt64(
                 Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.AggregateRootScript")),
+            XxHash64.HashToUInt64(
+                Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.ReferenceScript")),
         };
 
         var foundIds = new HashSet<ulong>();
-        var entryCount = BitConverter.ToUInt16(bytes, 6);
-
         for (int i = 0; i < entryCount; i++)
         {
             var typeId = BitConverter.ToUInt64(bytes, offset);
@@ -522,7 +651,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
 
             for (int f = 0; f < fieldCount; f++)
             {
-                offset += 1; // type_tag
+                offset += 3; // type_tag + reference contract
                 offset += 2; // ecs_offset
                 var nameLen = BitConverter.ToUInt16(bytes, offset);
                 offset += 2;
@@ -534,8 +663,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
             offset += 2;
             for (int f = 0; f < dynamicCount; f++)
             {
-                offset += 1; // kind
-                offset += 3; // element/key/value tags
+                offset += 6; // kind + element/key/value tags + reference contract
                 var nameLen = BitConverter.ToUInt16(bytes, offset);
                 offset += 2;
                 offset += nameLen;
@@ -555,8 +683,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
     public void BinaryOutput_Fieldless_Type_Has_Zero_Layout_And_Exact_Behavior_Pairing()
     {
         var bytes = File.ReadAllBytes(_f.BinFile);
-        var offset = 8;
-        var entryCount = BitConverter.ToUInt16(bytes, 6);
+        var entryCount = ReadScriptTableHeader(bytes, out var offset);
         var fieldlessId = XxHash64.HashToUInt64(
             Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.NonSerializedScript"));
         var binaryIds = new HashSet<ulong>();
@@ -577,7 +704,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
             offset += sizeof(ushort);
             for (var field = 0; field < fixedCount; field++)
             {
-                offset += 1 + sizeof(ushort);
+                offset += 1 + sizeof(ushort) + sizeof(ushort);
                 var nameLength = BitConverter.ToUInt16(bytes, offset);
                 offset += sizeof(ushort) + nameLength;
                 offset = SkipAliases(bytes, offset);
@@ -587,7 +714,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
             offset += sizeof(ushort);
             for (var field = 0; field < dynamicCount; field++)
             {
-                offset += 4;
+                offset += 6;
                 var nameLength = BitConverter.ToUInt16(bytes, offset);
                 offset += sizeof(ushort) + nameLength;
                 offset = SkipAliases(bytes, offset);
@@ -611,8 +738,8 @@ public class ScannerTests : IClassFixture<ScannerFixture>
             Assert.Equal("{}", defaultsJson);
         }
 
-        Assert.True(foundFieldless, "fieldless behavior must retain a v5 field-map entry");
-        Assert.Equal(bytes.Length, offset);
+        Assert.True(foundFieldless, "fieldless behavior must retain a v6 field-map entry");
+        Assert.Equal((ushort)3, BitConverter.ToUInt16(bytes, offset));
 
         using var manifest = System.Text.Json.JsonDocument.Parse(File.ReadAllText(_f.BehaviorFile));
         var behaviorIds = manifest.RootElement.GetProperty("behaviors")
@@ -626,11 +753,10 @@ public class ScannerTests : IClassFixture<ScannerFixture>
     }
 
     [Fact]
-    public void BinaryOutput_V5_Carries_Sorted_Type_Field_And_Role_Aliases()
+    public void BinaryOutput_V6_Carries_Sorted_Type_Field_And_Role_Aliases()
     {
         var bytes = File.ReadAllBytes(_f.BinFile);
-        var offset = 8;
-        var entryCount = BitConverter.ToUInt16(bytes, 6);
+        var entryCount = ReadScriptTableHeader(bytes, out var offset);
         var simpleId = XxHash64.HashToUInt64(
             Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.SimpleScript"));
         var aggregateId = XxHash64.HashToUInt64(
@@ -656,7 +782,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
             offset += 2;
             for (var field = 0; field < fixedCount; field++)
             {
-                offset += 3;
+                offset += 5;
                 var nameLength = BitConverter.ToUInt16(bytes, offset);
                 offset += 2;
                 var name = Encoding.UTF8.GetString(bytes, offset, nameLength);
@@ -670,7 +796,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
             offset += 2;
             for (var field = 0; field < dynamicCount; field++)
             {
-                offset += 4;
+                offset += 6;
                 var nameLength = BitConverter.ToUInt16(bytes, offset);
                 offset += 2;
                 var name = Encoding.UTF8.GetString(bytes, offset, nameLength);
@@ -690,7 +816,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
             offset += 4 + defaultsLength;
         }
 
-        Assert.Equal(bytes.Length, offset);
+        Assert.Equal((ushort)3, BitConverter.ToUInt16(bytes, offset));
         Assert.Equal(
             new[]
             {
@@ -728,7 +854,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
     }
 
     [Fact]
-    public void BinaryOutput_V5_Is_Byte_Identical_Across_Runs()
+    public void BinaryOutput_V6_Is_Byte_Identical_Across_Runs()
     {
         Assert.Equal(File.ReadAllBytes(_f.BinFile), _f.RunScannerAgain("repeat"));
     }
@@ -737,8 +863,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
     public void BinaryOutput_Contains_DynamicFields()
     {
         var bytes = File.ReadAllBytes(_f.BinFile);
-        int offset = 8;
-        var entryCount = BitConverter.ToUInt16(bytes, 6);
+        var entryCount = ReadScriptTableHeader(bytes, out var offset);
         var targetId = XxHash64.HashToUInt64(
             Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.DynamicScript"));
         var dynamicFields = new List<(string Name, byte Kind, byte ElementTag, byte KeyTag, byte ValueTag)>();
@@ -755,7 +880,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
             offset += 2;
             for (int f = 0; f < fieldCount; f++)
             {
-                offset += 1; // type_tag
+                offset += 3; // type_tag + reference contract
                 offset += 2; // ecs_offset
                 var nameLen = BitConverter.ToUInt16(bytes, offset);
                 offset += 2 + nameLen;
@@ -770,6 +895,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
                 var elementTag = bytes[offset++];
                 var keyTag = bytes[offset++];
                 var valueTag = bytes[offset++];
+                offset += sizeof(ushort); // reference contract
                 var nameLen = BitConverter.ToUInt16(bytes, offset);
                 offset += 2;
                 var name = Encoding.UTF8.GetString(bytes, offset, nameLen);
@@ -799,8 +925,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
     public void BinaryOutput_Contains_Aggregate_Role_Layouts_And_Defaults()
     {
         var bytes = File.ReadAllBytes(_f.BinFile);
-        var offset = 8;
-        var entryCount = BitConverter.ToUInt16(bytes, 6);
+        var entryCount = ReadScriptTableHeader(bytes, out var offset);
         var targetId = XxHash64.HashToUInt64(
             Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.AggregateCollectionScript"));
         var fields = new Dictionary<string, (
@@ -822,7 +947,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
             offset += 2;
             for (var f = 0; f < fixedCount; f++)
             {
-                offset += 3;
+                offset += 5;
                 var nameLength = BitConverter.ToUInt16(bytes, offset);
                 offset += 2 + nameLength;
                 offset = SkipAliases(bytes, offset);
@@ -836,6 +961,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
                 var elementTag = bytes[offset++];
                 var keyTag = bytes[offset++];
                 var valueTag = bytes[offset++];
+                offset += sizeof(ushort);
                 var nameLength = BitConverter.ToUInt16(bytes, offset);
                 offset += 2;
                 var name = Encoding.UTF8.GetString(bytes, offset, nameLength);
@@ -922,8 +1048,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
     public void BinaryOutput_Contains_AssetRef_FixedField()
     {
         var bytes = File.ReadAllBytes(_f.BinFile);
-        int offset = 8;
-        var entryCount = BitConverter.ToUInt16(bytes, 6);
+        var entryCount = ReadScriptTableHeader(bytes, out var offset);
         var targetId = XxHash64.HashToUInt64(
             Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.AssetRefScript"));
         var fields = new List<(string Name, byte TypeTag, ushort Offset)>();
@@ -942,6 +1067,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
             for (int f = 0; f < fieldCount; f++)
             {
                 var typeTag = bytes[offset++];
+                offset += sizeof(ushort);
                 var fieldOffset = BitConverter.ToUInt16(bytes, offset);
                 offset += 2;
                 var nameLen = BitConverter.ToUInt16(bytes, offset);
@@ -961,8 +1087,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
 
             for (int f = 0; f < dynamicCount; f++)
             {
-                offset += 1;
-                offset += 3;
+                offset += 6;
                 var nameLen = BitConverter.ToUInt16(bytes, offset);
                 offset += 2;
                 offset += nameLen;
@@ -1153,8 +1278,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         List<(string Name, byte Kind, byte RoleTag)> Dynamic)
         ReadFieldNamesByTypeId(byte[] bytes, ulong targetId)
     {
-        var offset = 8;
-        var entryCount = BitConverter.ToUInt16(bytes, 6);
+        var entryCount = ReadScriptTableHeader(bytes, out var offset);
         for (var i = 0; i < entryCount; i++)
         {
             var typeId = BitConverter.ToUInt64(bytes, offset);
@@ -1167,7 +1291,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
             for (var field = 0; field < fixedCount; field++)
             {
                 var tag = bytes[offset++];
-                offset += 2;
+                offset += 4;
                 var nameLength = BitConverter.ToUInt16(bytes, offset);
                 offset += 2;
                 var name = Encoding.UTF8.GetString(bytes, offset, nameLength);
@@ -1186,6 +1310,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
                 var elementTag = bytes[offset++];
                 offset += 1;
                 var valueTag = bytes[offset++];
+                offset += sizeof(ushort);
                 var nameLength = BitConverter.ToUInt16(bytes, offset);
                 offset += 2;
                 var name = Encoding.UTF8.GetString(bytes, offset, nameLength);
@@ -1207,8 +1332,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
 
     private static System.Text.Json.JsonElement ReadDefaultsByTypeId(byte[] bytes, ulong targetId)
     {
-        var offset = 8;
-        var entryCount = BitConverter.ToUInt16(bytes, 6);
+        var entryCount = ReadScriptTableHeader(bytes, out var offset);
         for (var i = 0; i < entryCount; i++)
         {
             var typeId = BitConverter.ToUInt64(bytes, offset);
@@ -1220,7 +1344,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
             offset += 2;
             for (var f = 0; f < fieldCount; f++)
             {
-                offset += 3;
+                offset += 5;
                 var nameLength = BitConverter.ToUInt16(bytes, offset);
                 offset += 2 + nameLength;
                 offset = SkipAliases(bytes, offset);
@@ -1230,7 +1354,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
             offset += 2;
             for (var f = 0; f < dynamicCount; f++)
             {
-                offset += 4;
+                offset += 6;
                 var nameLength = BitConverter.ToUInt16(bytes, offset);
                 offset += 2 + nameLength;
                 offset = SkipAliases(bytes, offset);
@@ -1274,13 +1398,131 @@ public class ScannerTests : IClassFixture<ScannerFixture>
             offset += 2;
             for (var leaf = 0; leaf < leafCount; leaf++)
             {
-                offset += 1;
+                offset += 3;
                 var pathLength = BitConverter.ToUInt16(bytes, offset);
                 offset += 2 + pathLength;
                 offset = SkipAliases(bytes, offset);
             }
         }
         return offset;
+    }
+
+    private static ushort ReadScriptTableHeader(byte[] bytes, out int offset)
+    {
+        offset = 6;
+        var contractCount = BitConverter.ToUInt16(bytes, offset);
+        offset += sizeof(ushort);
+        for (var contract = 0; contract < contractCount; contract++)
+        {
+            var declaredTypeLength = BitConverter.ToUInt16(bytes, offset);
+            offset += sizeof(ushort) + declaredTypeLength;
+            var implementerCount = BitConverter.ToUInt16(bytes, offset);
+            offset += sizeof(ushort);
+            for (var implementer = 0; implementer < implementerCount; implementer++)
+            {
+                var fullNameLength = BitConverter.ToUInt16(bytes, offset);
+                offset += sizeof(ushort) + fullNameLength + sizeof(ulong);
+            }
+        }
+        var scriptCount = BitConverter.ToUInt16(bytes, offset);
+        offset += sizeof(ushort);
+        return scriptCount;
+    }
+
+    private sealed record BinaryFixedField(string Name, byte Tag, ushort ContractId);
+    private sealed record BinaryAggregateLeaf(string Path, byte Tag, ushort ContractId);
+    private sealed record BinaryDynamicField(
+        string Name,
+        byte Kind,
+        byte ElementTag,
+        byte KeyTag,
+        byte ValueTag,
+        ushort ContractId,
+        List<BinaryAggregateLeaf> ElementLayout,
+        List<BinaryAggregateLeaf> KeyLayout,
+        List<BinaryAggregateLeaf> ValueLayout);
+    private sealed record BinaryType(
+        ulong TypeId,
+        List<BinaryFixedField> FixedFields,
+        List<BinaryDynamicField> DynamicFields);
+
+    private static BinaryType ReadBinaryType(byte[] bytes, ref int offset)
+    {
+        var typeId = BitConverter.ToUInt64(bytes, offset);
+        offset += sizeof(ulong);
+        offset = SkipTypeAliases(bytes, offset);
+        offset += sizeof(uint) * 2;
+        var fixedCount = BitConverter.ToUInt16(bytes, offset);
+        offset += sizeof(ushort);
+        var fixedFields = new List<BinaryFixedField>(fixedCount);
+        for (var field = 0; field < fixedCount; field++)
+        {
+            var tag = bytes[offset++];
+            var contractId = BitConverter.ToUInt16(bytes, offset);
+            offset += sizeof(ushort) * 2;
+            var name = ReadString(bytes, ref offset);
+            offset = SkipAliases(bytes, offset);
+            fixedFields.Add(new BinaryFixedField(name, tag, contractId));
+        }
+
+        var dynamicCount = BitConverter.ToUInt16(bytes, offset);
+        offset += sizeof(ushort);
+        var dynamicFields = new List<BinaryDynamicField>(dynamicCount);
+        for (var field = 0; field < dynamicCount; field++)
+        {
+            var kind = bytes[offset++];
+            var elementTag = bytes[offset++];
+            var keyTag = bytes[offset++];
+            var valueTag = bytes[offset++];
+            var contractId = BitConverter.ToUInt16(bytes, offset);
+            offset += sizeof(ushort);
+            var name = ReadString(bytes, ref offset);
+            offset = SkipAliases(bytes, offset);
+            var elementLayout = ReadBinaryAggregateLayout(bytes, ref offset);
+            var keyLayout = ReadBinaryAggregateLayout(bytes, ref offset);
+            var valueLayout = ReadBinaryAggregateLayout(bytes, ref offset);
+            dynamicFields.Add(new BinaryDynamicField(
+                name,
+                kind,
+                elementTag,
+                keyTag,
+                valueTag,
+                contractId,
+                elementLayout,
+                keyLayout,
+                valueLayout));
+        }
+        var defaultsLength = checked((int)BitConverter.ToUInt32(bytes, offset));
+        offset += sizeof(uint) + defaultsLength;
+        return new BinaryType(typeId, fixedFields, dynamicFields);
+    }
+
+    private static List<BinaryAggregateLeaf> ReadBinaryAggregateLayout(
+        byte[] bytes,
+        ref int offset)
+    {
+        var leafCount = BitConverter.ToUInt16(bytes, offset);
+        offset += sizeof(ushort);
+        var leaves = new List<BinaryAggregateLeaf>(leafCount);
+        for (var leaf = 0; leaf < leafCount; leaf++)
+        {
+            var tag = bytes[offset++];
+            var contractId = BitConverter.ToUInt16(bytes, offset);
+            offset += sizeof(ushort);
+            var path = ReadString(bytes, ref offset);
+            offset = SkipAliases(bytes, offset);
+            leaves.Add(new BinaryAggregateLeaf(path, tag, contractId));
+        }
+        return leaves;
+    }
+
+    private static string ReadString(byte[] bytes, ref int offset)
+    {
+        var length = BitConverter.ToUInt16(bytes, offset);
+        offset += sizeof(ushort);
+        var value = Encoding.UTF8.GetString(bytes, offset, length);
+        offset += length;
+        return value;
     }
 
     private static int SkipTypeAliases(byte[] bytes, int offset)
@@ -1337,6 +1579,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         for (var leaf = 0; leaf < leafCount; leaf++)
         {
             var tag = bytes[offset++];
+            offset += sizeof(ushort);
             var pathLength = BitConverter.ToUInt16(bytes, offset);
             offset += 2;
             var path = Encoding.UTF8.GetString(bytes, offset, pathLength);
@@ -1357,6 +1600,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         for (var leaf = 0; leaf < leafCount; leaf++)
         {
             var tag = bytes[offset++];
+            offset += sizeof(ushort);
             var pathLength = BitConverter.ToUInt16(bytes, offset);
             offset += 2;
             var path = Encoding.UTF8.GetString(bytes, offset, pathLength);

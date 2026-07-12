@@ -7,6 +7,25 @@ use crate::disable::{Disabled, DisabledByParent};
 use crate::transform3d::LocalTransform3D;
 use crate::world::World;
 
+struct RecursiveCloneScopeGuard {
+    world: *mut World,
+}
+
+impl RecursiveCloneScopeGuard {
+    fn new(world: &mut World) -> Self {
+        world.begin_recursive_clone_scope();
+        Self { world }
+    }
+}
+
+impl Drop for RecursiveCloneScopeGuard {
+    fn drop(&mut self) {
+        unsafe {
+            (*self.world).end_recursive_clone_scope();
+        }
+    }
+}
+
 /// Marks an entity as a child of another entity.
 #[derive(Component)]
 pub struct Parent(pub Entity);
@@ -114,6 +133,20 @@ impl World {
             return None;
         }
 
+        let _scope = RecursiveCloneScopeGuard::new(self);
+        self.clone_entity_recursive_in_scope(source, parent, transform_override)
+    }
+
+    fn clone_entity_recursive_in_scope(
+        &mut self,
+        source: Entity,
+        parent: Option<Entity>,
+        transform_override: Option<(Vec3, Quat)>,
+    ) -> Option<Entity> {
+        if !self.is_alive(source) {
+            return None;
+        }
+
         let cloned_root = self.clone_single_entity(source);
 
         // Apply transform override on the root clone.
@@ -138,7 +171,7 @@ impl World {
             .unwrap_or_default();
 
         for child in source_children {
-            self.clone_entity_recursive(child, Some(cloned_root), None);
+            self.clone_entity_recursive_in_scope(child, Some(cloned_root), None);
         }
 
         Some(cloned_root)

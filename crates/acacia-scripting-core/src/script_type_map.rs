@@ -62,24 +62,28 @@ impl ScriptTypeMap {
         callback_mask: CallbackMask,
         component_id: ComponentTypeId,
     ) {
-        let is_new = !self.type_map.contains_key(&script_type_id);
-
-        self.type_map.insert(
-            script_type_id,
-            ScriptTypeInfo {
-                name,
-                callback_mask,
-                execution_order: 0,
-                component_id,
-                field_blob_component_id: None,
-                field_blob_size: 0,
-                user_field_size: 0,
-                required_components: Vec::new(),
-                disallow_multiple: false,
-            },
-        );
-
-        if is_new {
+        if let Some(existing) = self.type_map.get_mut(&script_type_id) {
+            debug_assert_eq!(
+                existing.component_id, component_id,
+                "re-registering a script type must preserve its component id"
+            );
+            existing.name = name;
+            existing.callback_mask = callback_mask;
+        } else {
+            self.type_map.insert(
+                script_type_id,
+                ScriptTypeInfo {
+                    name,
+                    callback_mask,
+                    execution_order: 0,
+                    component_id,
+                    field_blob_component_id: None,
+                    field_blob_size: 0,
+                    user_field_size: 0,
+                    required_components: Vec::new(),
+                    disallow_multiple: false,
+                },
+            );
             self.script_component_ids
                 .push((component_id, script_type_id));
         }
@@ -244,15 +248,26 @@ mod tests {
     }
 
     #[test]
-    fn register_overwrites_name_keeps_component_id() {
+    fn register_overwrites_dispatch_metadata_and_preserves_native_metadata() {
         let mut map = ScriptTypeMap::new();
         let comp_id = ComponentTypeId(100);
+        let blob_id = ComponentTypeId(200);
         map.register(make_id(1), "Old".to_owned(), CallbackMask::ALL, comp_id);
+        map.set_execution_order(make_id(1), 17);
+        map.set_required_components(make_id(1), vec![make_id(2)]);
+        map.set_disallow_multiple(make_id(1), true);
+        map.register_field_blob(make_id(1), blob_id, 24, 20);
         map.register(make_id(1), "New".to_owned(), CallbackMask::NONE, comp_id);
 
         assert_eq!(map.type_name(make_id(1)), Some("New"));
         assert_eq!(map.callback_mask(make_id(1)), Some(CallbackMask::NONE));
         assert_eq!(map.component_id(make_id(1)), Some(comp_id));
+        assert_eq!(map.execution_order(make_id(1)), 17);
+        assert_eq!(map.required_components(make_id(1)), &[make_id(2)]);
+        assert!(map.disallow_multiple(make_id(1)));
+        assert_eq!(map.field_blob_component_id(make_id(1)), Some(blob_id));
+        assert_eq!(map.field_blob_size(make_id(1)), 24);
+        assert_eq!(map.user_field_size(make_id(1)), 20);
         assert_eq!(map.script_component_ids.len(), 1);
     }
 
@@ -367,8 +382,12 @@ mod tests {
         map.register_field_blob(make_id(1), ComponentTypeId(200), 20, 16);
 
         map.register(make_id(1), "New".to_owned(), CallbackMask::NONE, comp_id);
-        // register() resets field_blob to None since it creates a new ScriptTypeInfo
-        assert_eq!(map.field_blob_component_id(make_id(1)), None);
+        assert_eq!(
+            map.field_blob_component_id(make_id(1)),
+            Some(ComponentTypeId(200))
+        );
+        assert_eq!(map.field_blob_size(make_id(1)), 20);
+        assert_eq!(map.user_field_size(make_id(1)), 16);
     }
 
     #[test]

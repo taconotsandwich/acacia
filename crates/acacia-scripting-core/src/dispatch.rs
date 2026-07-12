@@ -1,5 +1,7 @@
 use acacia_ecs::resource::Resource;
 
+use crate::{FfiEntity, FfiScriptReferenceCollected, StatusCode};
+
 /// One script's record in a phase dispatch batch, ordered by execution order.
 ///
 /// # Layout and lifetime contract
@@ -42,6 +44,12 @@ pub type DispatchBatchFn =
 
 /// Callback invoked when a script is destroyed (entity despawned or script detached).
 pub type OnDestroyFn = unsafe extern "C" fn(gc_handle: u64, entity_bits: u64);
+
+pub type OnReferencesCollectedFn = unsafe extern "C" fn(
+    entity: FfiEntity,
+    entries: *const FfiScriptReferenceCollected,
+    count: i32,
+) -> StatusCode;
 
 /// Callback invoked immediately when a script is attached to an entity.
 pub type OnAwakeFn = unsafe extern "C" fn(gc_handle: u64, entity_bits: u64);
@@ -149,6 +157,7 @@ pub struct ScriptDispatcher {
     /// LateUpdate for every live script.
     pub dispatch_batch: Option<DispatchBatchFn>,
     pub on_destroy: Option<OnDestroyFn>,
+    pub on_references_collected: Option<OnReferencesCollectedFn>,
     pub on_awake: Option<OnAwakeFn>,
     pub on_enable: Option<OnEnableFn>,
     pub on_disable: Option<OnDisableFn>,
@@ -166,6 +175,7 @@ impl ScriptDispatcher {
         Self {
             dispatch_batch: None,
             on_destroy: None,
+            on_references_collected: None,
             on_awake: None,
             on_enable: None,
             on_disable: None,
@@ -197,6 +207,7 @@ mod tests {
         let d = ScriptDispatcher::new();
         assert!(d.dispatch_batch.is_none());
         assert!(d.on_destroy.is_none());
+        assert!(d.on_references_collected.is_none());
         assert!(d.on_awake.is_none());
         assert!(d.on_enable.is_none());
         assert!(d.on_disable.is_none());
@@ -212,6 +223,7 @@ mod tests {
     #[test]
     fn dispatcher_default_matches_new() {
         let d: ScriptDispatcher = Default::default();
+        assert!(d.on_references_collected.is_none());
         assert!(d.dispatch_batch.is_none());
         assert!(d.on_awake.is_none());
         assert!(d.on_enable.is_none());

@@ -52,6 +52,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 {
     private const string EngineAssemblyName = "Acacia.Engine";
     private const string AcaciaScriptFullName = "Acacia.Engine.AcaciaScript";
+    private const string AcaciaReferenceObjectFullName =
+        "Acacia.Engine.IAcaciaReferenceObject";
     private const string ManifestTypeFullName = "Acacia.Generated.EcsFieldManifest";
     private const string ManifestConstName = "Json";
     private const string ReservedScriptMetadataPath = "__acacia";
@@ -69,6 +71,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     private const byte LastExtendedValueTypeTag = 16;
     private const byte AssetRefTypeTag = 17;
     private const byte WorldRefTypeTag = 18;
+    private const byte SerializedReferenceRidTypeTag = 20;
 
     /// <summary>
     /// Dynamic (variable-size) scalar-string tag. A string is not a fixed blob
@@ -127,22 +130,23 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     /// distinct from the dynamic-string tag (13), so the metadata readers skip it
     /// when summing fixed blob widths — an array carries no fixed blob slot.
     /// </summary>
-    private const byte WovenArrayTableTag = 19;
+    private const byte WovenArrayTableTag = 240;
 
     /// <summary>
     /// The woven-fields attribute tag stamped for a dynamic <c>List&lt;T&gt;</c>
     /// field. Like the array tag it sits outside the fixed-blob tag range and is
-    /// distinct from the dynamic-string (13) and array (19) tags, so the metadata
+    /// distinct from the dynamic-string (13), aggregate (19), RID (20), and array
+    /// (240) tags, so the metadata
     /// readers skip it when summing fixed blob widths — a list carries no fixed
     /// blob slot.
     /// </summary>
-    private const byte WovenListTableTag = 20;
+    private const byte WovenListTableTag = 241;
 
     /// <summary>The woven-fields attribute tag for a dynamic dictionary field.</summary>
-    private const byte WovenDictionaryTableTag = 21;
+    private const byte WovenDictionaryTableTag = 242;
 
     /// <summary>The woven-fields attribute tag for a dynamic set field.</summary>
-    private const byte WovenSetTableTag = 22;
+    private const byte WovenSetTableTag = 243;
 
     private const string NodeFullName = "Acacia.Engine.Node";
     private const string ComponentFullName = "Acacia.Engine.Component";
@@ -183,6 +187,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         /// <summary>Component world ref (tag 18): <c>ReadComponentRefField&lt;T&gt;</c> / <c>WriteComponentRefField</c>.</summary>
         ComponentRef,
 
+        SerializedReference,
+
         /// <summary>
         /// Dynamic scalar string (tag 13): native-storage-backed through
         /// <c>ReadStringField</c>/<c>WriteStringField</c> and a per-field
@@ -193,7 +199,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
     /// <summary>
     /// How one woven array/list element is marshaled: a fixed-width value, a string,
-    /// or one of the three reference kinds (each a 16-byte GUID element). The
+    /// or a reference kind (16-byte GUID or 8-byte serialized RID). The
     /// asset-vs-world split comes from the element tag (17 vs 18); the node-vs-
     /// component split (both tag 18) comes from the element type through Cecil, just
     /// as it does for a fixed reference field.
@@ -205,18 +211,22 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         AssetRef,
         NodeRef,
         ComponentRef,
+        SerializedReference,
         Aggregate,
     }
 
     /// <summary>
     /// Classify a collection element from its dynamic tag and compiled type. Value
-    /// and string elements keep the existing scalar path; tags 17/18 are reference
+    /// and string elements keep the existing scalar path; tags 17/18/20 are reference
     /// elements whose kind and generic argument are re-derived from the element type
     /// (the asset argument of an <c>AssetRef&lt;T&gt;</c>, or the Node/Component type
     /// itself), exactly like <see cref="ClassifyField"/> does for a fixed ref field.
     /// </summary>
     private static (ElementMarshalKind Kind, TypeReference RefTypeArg) ClassifyElement(
-        byte elementTag, TypeReference elementType, FieldReference field)
+        byte elementTag,
+        TypeReference elementType,
+        FieldReference field,
+        ManifestReferenceContract? referenceContract = null)
     {
         if (elementTag == DynamicStringTypeTag)
         {
@@ -248,6 +258,15 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             return (ElementMarshalKind.AssetRef, asset.GenericArguments[0]);
         }
 
+        if (elementTag == SerializedReferenceRidTypeTag)
+        {
+            ValidateCompiledReferenceContract(
+                elementType,
+                referenceContract,
+                $"dynamic collection field '{field.FullName}'");
+            return (ElementMarshalKind.SerializedReference, elementType);
+        }
+
         if (elementTag == WorldRefTypeTag)
         {
             if (InheritsFrom(elementType, NodeFullName))
@@ -271,6 +290,26 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             "generator and the weaver are out of step.");
     }
 
+    private static void ValidateCompiledReferenceContract(
+        TypeReference compiledType,
+        ManifestReferenceContract? referenceContract,
+        string site)
+    {
+        TypeDefinition? definition = SafeResolve(compiledType);
+        if (referenceContract is null || definition is null || definition.IsValueType ||
+            !string.Equals(
+                CanonicalCecilTypeName(definition),
+                referenceContract.DeclaredType,
+                StringComparison.Ordinal))
+        {
+            throw new WeaverException(
+                $"{site} carries serialized-reference RID tag {SerializedReferenceRidTypeTag}, but " +
+                $"compiled type '{compiledType.FullName}' does not exactly match manifest contract " +
+                $"'{referenceContract?.DeclaredType ?? "<missing>"}'. The generated manifest and " +
+                "compiled assembly are out of step; rebuild.");
+        }
+    }
+
     public string Name => "tier1-field-weave";
 
     public bool Apply(WeaveContext context)
@@ -286,8 +325,11 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             return false;
         }
 
-        var manifestTypes = ParseManifest(manifestJson);
-        if (manifestTypes.Count == 0)
+        ParsedManifest manifest = ParseManifest(module, manifestJson);
+        List<ManifestType> manifestTypes = manifest.ScriptTypes;
+        List<ReferenceObjectWeavePlan> referenceObjectPlans =
+            BuildReferenceObjectPlans(module, manifest.ReferenceTypes);
+        if (manifestTypes.Count == 0 && referenceObjectPlans.Count == 0)
         {
             return false;
         }
@@ -299,7 +341,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         var setPlan = BuildSetPlan(context, module, manifestTypes);
         var aggregatePlan = BuildAggregatePlan(module, manifestTypes);
         if (plan.Count == 0 && arrayPlan.Count == 0 && listPlan.Count == 0 &&
-            dictionaryPlan.Count == 0 && setPlan.Count == 0 && aggregatePlan.Count == 0)
+            dictionaryPlan.Count == 0 && setPlan.Count == 0 && aggregatePlan.Count == 0 &&
+            referenceObjectPlans.Count == 0)
         {
             return false;
         }
@@ -316,6 +359,21 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             .Where(m => m.HasBody)
             .ToList();
 
+        var allArrayPlans = new Dictionary<FieldDefinition, WovenArrayField>(arrayPlan);
+        var allAggregatePlans = new Dictionary<FieldDefinition, WovenAggregateField>(
+            aggregatePlan);
+        foreach (ReferenceObjectWeavePlan referencePlan in referenceObjectPlans)
+        {
+            foreach (ReferenceArrayFieldPlan field in referencePlan.Arrays)
+            {
+                allArrayPlans.TryAdd(field.Woven.Field, field.Woven);
+            }
+            foreach (WovenAggregateField aggregate in referencePlan.Aggregates)
+            {
+                allAggregatePlans.TryAdd(aggregate.Field, aggregate);
+            }
+        }
+
         ValidateConstructorFieldStores(
             methodsToRewrite,
             plan.Values,
@@ -326,7 +384,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             aggregatePlan.Values);
 
         List<AggregateMutationRewrite> aggregateMutationRewrites =
-            PlanAggregateMutations(methodsToRewrite, aggregatePlan);
+            PlanAggregateMutations(methodsToRewrite, allAggregatePlans);
 
         // Managed-address lowering must be proven against the pristine compiler
         // IL. The ordinary field/collection rewrites below preserve aggregate
@@ -335,7 +393,19 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         List<ScalarAddressRewrite> scalarAddressRewrites =
             PlanScalarAddressRewrites(methodsToRewrite, plan);
         List<ArrayAddressRewrite> arrayAddressRewrites =
-            PlanArrayAddressRewrites(methodsToRewrite, arrayPlan);
+            PlanArrayAddressRewrites(methodsToRewrite, allArrayPlans);
+        var referenceScratchPlan = new Dictionary<FieldDefinition, WovenField>();
+        foreach (WovenField field in referenceObjectPlans
+                     .SelectMany(owner => owner.Fields.Select(item => item.Woven)
+                         .Concat(owner.DynamicStrings.Select(item => item.Woven))))
+        {
+            referenceScratchPlan.TryAdd(field.Field, field);
+        }
+        List<MethodDefinition> nonConstructorMethods = methodsToRewrite
+            .Where(method => !method.IsConstructor || method.IsStatic)
+            .ToList();
+        List<ScalarAddressRewrite> referenceScratchAddressRewrites =
+            PlanScalarAddressRewrites(nonConstructorMethods, referenceScratchPlan);
 
         foreach (WovenField woven in plan.Values)
         {
@@ -367,19 +437,45 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             CreateAggregateField(module, api, woven);
         }
 
+        ApplyReferenceAttachmentPlans(module, api, referenceObjectPlans);
+
+        var allListPlans = new Dictionary<FieldDefinition, WovenListField>(listPlan);
+        var allDictionaryPlans =
+            new Dictionary<FieldDefinition, WovenDictionaryField>(dictionaryPlan);
+        var allSetPlans = new Dictionary<FieldDefinition, WovenSetField>(setPlan);
+        foreach (ReferenceObjectWeavePlan referencePlan in referenceObjectPlans)
+        {
+            foreach (ReferenceListFieldPlan field in referencePlan.Lists)
+            {
+                allListPlans.TryAdd(field.Woven.Field, field.Woven);
+            }
+            foreach (ReferenceDictionaryFieldPlan field in referencePlan.Dictionaries)
+            {
+                allDictionaryPlans.TryAdd(field.Woven.Field, field.Woven);
+            }
+            foreach (ReferenceSetFieldPlan field in referencePlan.Sets)
+            {
+                allSetPlans.TryAdd(field.Woven.Field, field.Woven);
+            }
+        }
+
         // Rewrite array element/length/whole-array access first (it fuses the
         // ldfld+ldelem/stelem/ldlen pairs by stack simulation over the pristine
         // stream), then the List<T> live-view access (also stack-simulated), then the
         // scalar/reference/string field access. The three rewrites touch disjoint
         // fields, and each mutation preserves per-instruction net stack effects, so
         // their order does not affect the others' analysis.
-        RewriteArrayFieldAccess(methodsToRewrite, arrayPlan, arrayAddressRewrites);
-        RewriteListFieldAccess(module, api, methodsToRewrite, listPlan);
-        RewriteDictionaryFieldAccess(module, api, methodsToRewrite, dictionaryPlan);
-        RewriteSetFieldAccess(module, api, methodsToRewrite, setPlan);
+        RewriteArrayFieldAccess(methodsToRewrite, allArrayPlans, arrayAddressRewrites);
+        RewriteListFieldAccess(module, api, methodsToRewrite, allListPlans);
+        RewriteDictionaryFieldAccess(module, api, methodsToRewrite, allDictionaryPlans);
+        RewriteSetFieldAccess(module, api, methodsToRewrite, allSetPlans);
         RewriteFieldAccess(methodsToRewrite, plan, scalarAddressRewrites);
+        RewriteReferenceScratchFieldAccess(
+            methodsToRewrite,
+            referenceScratchPlan,
+            referenceScratchAddressRewrites);
         RewriteAggregateFieldAccess(
-            module, api, methodsToRewrite, aggregatePlan, aggregateMutationRewrites);
+            module, api, methodsToRewrite, allAggregatePlans, aggregateMutationRewrites);
         List<MethodDefinition> rewrittenAndGeneratedMethods = module.GetTypes()
             .SelectMany(type => type.Methods)
             .Where(method => method.HasBody)
@@ -593,18 +689,23 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         return jsonField?.Constant as string;
     }
 
-    private static List<ManifestType> ParseManifest(string json)
+    private static ParsedManifest ParseManifest(ModuleDefinition module, string json)
     {
         using var document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
-        RequireExactProperties(root, "ECS field manifest root", "schemaVersion", "types");
+        RequireExactProperties(
+            root,
+            "ECS field manifest root",
+            "schemaVersion",
+            "referenceTypes",
+            "types");
 
         int schemaVersion = root.GetProperty("schemaVersion").GetInt32();
-        if (schemaVersion != 4)
+        if (schemaVersion != 5)
         {
             throw new WeaverException(
                 $"unsupported ECS field manifest schema version {schemaVersion}; the weaver targets " +
-                "schema version 4. The source generator and the weaver are out of step.");
+                "schema version 5. The source generator and the weaver are out of step.");
         }
 
         JsonElement typeList = root.GetProperty("types");
@@ -612,21 +713,60 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         {
             throw new WeaverException("ECS field manifest property 'types' must be an array.");
         }
-        var types = new List<ManifestType>();
-        var typeNames = new HashSet<string>(StringComparer.Ordinal);
-        foreach (JsonElement typeElement in typeList.EnumerateArray())
+        JsonElement referenceTypeList = root.GetProperty("referenceTypes");
+        if (referenceTypeList.ValueKind != JsonValueKind.Array)
         {
-            RequireExactProperties(
-                typeElement,
-                "ECS field manifest type",
-                "fullName",
-                "typeId",
-                "typeAliases",
-                "fixedFields",
-                "dynamicFields",
-                "aggregateFields");
+            throw new WeaverException(
+                "ECS field manifest property 'referenceTypes' must be an array.");
+        }
+        var types = new List<ManifestType>();
+        var referenceTypes = new List<ManifestType>();
+        var allTypes = new List<ManifestType>();
+        var typeNames = new HashSet<string>(StringComparer.Ordinal);
+        var referenceContracts = new Dictionary<string, ManifestReferenceContract>(
+            StringComparer.Ordinal);
+        var ridSites = new List<string>();
+        string? previousReferenceType = null;
+        IEnumerable<(JsonElement Element, bool IsReferenceType)> typeElements =
+            typeList.EnumerateArray()
+                .Select(element => (element, false))
+                .Concat(referenceTypeList.EnumerateArray().Select(element => (element, true)));
+        foreach ((JsonElement typeElement, bool isReferenceType) in typeElements)
+        {
+            if (isReferenceType)
+            {
+                RequireExactProperties(
+                    typeElement,
+                    "ECS reference type",
+                    "fullName",
+                    "typeId",
+                    "typeAliases",
+                    "factoryEligible",
+                    "fixedFields",
+                    "dynamicFields",
+                    "aggregateFields");
+                JsonElement factoryEligible = typeElement.GetProperty("factoryEligible");
+                if (factoryEligible.ValueKind is not JsonValueKind.True)
+                {
+                    throw new WeaverException(
+                        "ECS reference type property 'factoryEligible' must be true.");
+                }
+            }
+            else
+            {
+                RequireExactProperties(
+                    typeElement,
+                    "ECS field manifest type",
+                    "fullName",
+                    "typeId",
+                    "typeAliases",
+                    "fixedFields",
+                    "dynamicFields",
+                    "aggregateFields");
+            }
             string fullName = typeElement.GetProperty("fullName").GetString()
                 ?? throw new WeaverException("ECS field manifest type is missing fullName.");
+            ValidateTypeFullName(fullName, "ECS field manifest type fullName");
             if (fullName.Length == 0 ||
                 typeElement.GetProperty("typeId").ValueKind != JsonValueKind.Number ||
                 !typeElement.GetProperty("typeId").TryGetUInt64(out ulong typeId))
@@ -638,6 +778,24 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             {
                 throw new WeaverException(
                     $"ECS field manifest repeats type '{fullName}'.");
+            }
+            if (isReferenceType)
+            {
+                if (previousReferenceType is not null &&
+                    string.CompareOrdinal(previousReferenceType, fullName) >= 0)
+                {
+                    throw new WeaverException(
+                        "ECS referenceTypes must be in strict ordinal fullName order.");
+                }
+                previousReferenceType = fullName;
+                ulong expectedTypeId = Acacia.Weaver.XxHash64.Hash(
+                    Encoding.UTF8.GetBytes(fullName));
+                if (typeId != expectedTypeId)
+                {
+                    throw new WeaverException(
+                        $"ECS reference type '{fullName}' has noncanonical typeId " +
+                        $"0x{typeId:X16}; expected xxHash64 0x{expectedTypeId:X16}.");
+                }
             }
             IReadOnlyList<string> typeAliases = ReadAliases(
                 typeElement,
@@ -661,10 +819,11 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     "typeTag",
                     "hasInitializer",
                     "defaultValue",
-                    "aliases");
+                    "aliases",
+                    "referenceContract");
                 string name = fieldElement.GetProperty("name").GetString()
                     ?? throw new WeaverException($"ECS fixed field in {fullName} is missing name.");
-                _ = fieldElement.GetProperty("rustType").GetString()
+                string rustType = fieldElement.GetProperty("rustType").GetString()
                     ?? throw new WeaverException(
                         $"ECS fixed field '{fullName}.{name}' is missing rustType.");
                 IReadOnlyList<string> memberPath = ReadMemberPath(
@@ -672,11 +831,37 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 ValidateManifestMemberName(fullName, "fixed field", name, memberPath);
                 byte typeTag = ReadByteProperty(
                     fieldElement, "typeTag", $"ECS fixed field '{fullName}.{name}'");
-                if (typeTag > WorldRefTypeTag)
+                if (typeTag > WorldRefTypeTag && typeTag != SerializedReferenceRidTypeTag)
                 {
                     throw new WeaverException(
                         $"ECS fixed field '{fullName}.{name}' carries unsupported typeTag {typeTag}; " +
-                        $"fixed leaves allow tags 0 through {WorldRefTypeTag} only.");
+                        $"fixed leaves allow tags 0 through {WorldRefTypeTag} or " +
+                        $"RID tag {SerializedReferenceRidTypeTag} only.");
+                }
+                int size = ReadInt32Property(
+                    fieldElement, "size", $"ECS fixed field '{fullName}.{name}'");
+                int align = ReadInt32Property(
+                    fieldElement, "align", $"ECS fixed field '{fullName}.{name}'");
+                ManifestReferenceContract? referenceContract = ParseReferenceContract(
+                    fieldElement.GetProperty("referenceContract"),
+                    typeTag == SerializedReferenceRidTypeTag,
+                    referenceContracts,
+                    $"ECS fixed field '{fullName}.{name}'");
+                JsonElement defaultValue = fieldElement.GetProperty("defaultValue").Clone();
+                ValidateReferenceDefault(
+                    defaultValue,
+                    typeTag == SerializedReferenceRidTypeTag,
+                    $"ECS fixed field '{fullName}.{name}'",
+                    requireNull: false);
+                if (typeTag == SerializedReferenceRidTypeTag)
+                {
+                    if (rustType != "u64" || size != 8 || align != 8)
+                    {
+                        throw new WeaverException(
+                            $"ECS fixed RID field '{fullName}.{name}' must use rustType 'u64', " +
+                            "size 8, and alignment 8.");
+                    }
+                    ridSites.Add($"{fullName}.{name}");
                 }
                 fixedFields.Add(new ManifestField(
                     name,
@@ -687,11 +872,12 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                         name,
                         $"ECS fixed field '{fullName}.{name}'",
                         typeName: false),
-                    fieldElement.GetProperty("size").GetInt32(),
-                    fieldElement.GetProperty("align").GetInt32(),
+                    size,
+                    align,
                     typeTag,
                     fieldElement.GetProperty("hasInitializer").GetBoolean(),
-                    fieldElement.GetProperty("defaultValue").Clone()));
+                    defaultValue,
+                    referenceContract));
             }
 
             var dynamicFields = new List<ManifestDynamicField>();
@@ -710,6 +896,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     "hasInitializer",
                     "defaultValue",
                     "aliases",
+                    "referenceContract",
                     "elementLayout",
                     "keyLayout",
                     "valueLayout");
@@ -737,10 +924,47 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                         fieldElement, "keyTag", $"ECS dynamic field '{fullName}.{name}'"),
                     fieldElement.GetProperty("hasInitializer").GetBoolean(),
                     fieldElement.GetProperty("defaultValue").Clone(),
-                    ReadAggregateLayout(fieldElement, "elementLayout", fullName),
-                    ReadAggregateLayout(fieldElement, "keyLayout", fullName),
-                    ReadAggregateLayout(fieldElement, "valueLayout", fullName));
+                    ReadAggregateLayout(
+                        fieldElement,
+                        "elementLayout",
+                        fullName,
+                        name,
+                        referenceContracts,
+                        ridSites),
+                    ReadAggregateLayout(
+                        fieldElement,
+                        "keyLayout",
+                        fullName,
+                        name,
+                        referenceContracts,
+                        ridSites),
+                    ReadAggregateLayout(
+                        fieldElement,
+                        "valueLayout",
+                        fullName,
+                        name,
+                        referenceContracts,
+                        ridSites),
+                    ReferenceContract: null);
                 ValidateDynamicLayoutShape(fullName, dynamicField);
+                bool directReferenceRole = HasDirectReferenceRole(dynamicField);
+                dynamicField = dynamicField with
+                {
+                    ReferenceContract = ParseReferenceContract(
+                        fieldElement.GetProperty("referenceContract"),
+                        directReferenceRole,
+                        referenceContracts,
+                        $"ECS dynamic field '{fullName}.{name}'"),
+                };
+                if (directReferenceRole)
+                {
+                    ValidateReferenceDefault(
+                        dynamicField.DefaultValue,
+                        isReference: true,
+                        $"ECS dynamic field '{fullName}.{name}'",
+                        requireNull: true);
+                    ridSites.Add($"{fullName}.{name}");
+                }
                 dynamicFields.Add(dynamicField);
             }
 
@@ -794,18 +1018,29 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
             ValidateStoredAliasPaths(fullName, fixedFields, dynamicFields);
             ValidateAggregateAliasPaths(fullName, aggregateFields);
-            types.Add(new ManifestType(
+            var manifestType = new ManifestType(
                 fullName,
                 typeId,
                 typeAliases,
                 fixedFields,
                 dynamicFields,
-                aggregateFields));
+                aggregateFields);
+            allTypes.Add(manifestType);
+            if (isReferenceType)
+            {
+                referenceTypes.Add(manifestType);
+            }
+            else
+            {
+                types.Add(manifestType);
+            }
         }
 
-        ValidateTypeAliasIds(types);
+        ValidateTypeAliasIds(allTypes);
+        ValidateReferenceTypeUnion(referenceTypes, referenceContracts.Values);
+        ValidateReferenceContractsAgainstIl(module, referenceTypes, referenceContracts.Values);
 
-        return types;
+        return new ParsedManifest(types, referenceTypes);
     }
 
     private static void RequireExactProperties(
@@ -824,13 +1059,13 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             if (!actual.Add(property.Name))
             {
                 throw new WeaverException(
-                    $"{site} repeats property '{property.Name}'; schema version 4 requires exact, " +
+                    $"{site} repeats property '{property.Name}'; schema version 5 requires exact, " +
                     "duplicate-free objects.");
             }
             if (!expected.Contains(property.Name))
             {
                 throw new WeaverException(
-                    $"{site} contains unexpected property '{property.Name}'; schema version 4 " +
+                    $"{site} contains unexpected property '{property.Name}'; schema version 5 " +
                     $"allows exactly: {string.Join(", ", expectedProperties)}.");
             }
         }
@@ -854,6 +1089,20 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 $"{site} property '{propertyName}' must be an integer from 0 through 255.");
         }
         return checked((byte)value);
+    }
+
+    private static int ReadInt32Property(
+        JsonElement element,
+        string propertyName,
+        string site)
+    {
+        JsonElement property = element.GetProperty(propertyName);
+        if (property.ValueKind != JsonValueKind.Number || !property.TryGetInt32(out int value))
+        {
+            throw new WeaverException(
+                $"{site} property '{propertyName}' must be a signed 32-bit integer.");
+        }
+        return value;
     }
 
     private static JsonElement ReadRequiredArray(
@@ -917,7 +1166,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             pathElement.ValueKind != JsonValueKind.Array)
         {
             throw new WeaverException(
-                $"ECS {role} in {fullName} is missing memberPath; schema version 4 requires an " +
+                $"ECS {role} in {fullName} is missing memberPath; schema version 5 requires an " +
                 "exact CLR member path.");
         }
 
@@ -965,6 +1214,19 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         return true;
     }
 
+    private static void ValidateTypeFullName(string fullName, string site)
+    {
+        try
+        {
+            _ = CanonicalTypeNameParser.Parse(fullName);
+        }
+        catch (WeaverException)
+        {
+            throw new WeaverException(
+                $"{site} '{fullName}' must be a closed canonical CLR type name.");
+        }
+    }
+
     private static void ValidateManifestMemberName(
         string fullName,
         string role,
@@ -975,20 +1237,25 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         if (!string.Equals(name, expected, StringComparison.Ordinal))
         {
             throw new WeaverException(
-                $"ECS {role} in {fullName} has name '{name}', but schema version 4 requires name " +
+                $"ECS {role} in {fullName} has name '{name}', but schema version 5 requires name " +
                 $"to equal its exact memberPath '{expected}'. The generated manifest and compiled " +
                 "assembly are out of step; rebuild.");
         }
     }
 
     private static IReadOnlyList<ManifestLayoutLeaf> ReadAggregateLayout(
-        JsonElement fieldElement, string propertyName, string fullName)
+        JsonElement fieldElement,
+        string propertyName,
+        string fullName,
+        string fieldName,
+        Dictionary<string, ManifestReferenceContract> referenceContracts,
+        List<string> ridSites)
     {
         if (!fieldElement.TryGetProperty(propertyName, out JsonElement layoutElement) ||
             layoutElement.ValueKind != JsonValueKind.Array)
         {
             throw new WeaverException(
-                $"ECS dynamic field in {fullName} is missing {propertyName}; schema version 4 requires " +
+                $"ECS dynamic field in {fullName} is missing {propertyName}; schema version 5 requires " +
                 "all aggregate role layouts to be explicit arrays.");
         }
 
@@ -1000,7 +1267,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 $"ECS {propertyName} leaf in {fullName}",
                 "path",
                 "tag",
-                "aliases");
+                "aliases",
+                "referenceContract");
             string pathText = leafElement.GetProperty("path").GetString()
                 ?? throw new WeaverException(
                     $"ECS {propertyName} leaf in {fullName} is missing path.");
@@ -1014,11 +1282,21 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 leafElement,
                 "tag",
                 $"ECS {propertyName} leaf '{pathText}' in {fullName}");
-            if (tag > WorldRefTypeTag)
+            if (tag > SerializedReferenceRidTypeTag || tag == AggregateCollectionTypeTag)
             {
                 throw new WeaverException(
                     $"ECS {propertyName} leaf '{pathText}' in {fullName} carries unsupported tag " +
-                    $"{tag}; aggregate layout leaves allow tags 0 through {WorldRefTypeTag} only.");
+                    $"{tag}; aggregate layout leaves allow tags 0 through {WorldRefTypeTag} or " +
+                    $"RID tag {SerializedReferenceRidTypeTag} only.");
+            }
+            ManifestReferenceContract? referenceContract = ParseReferenceContract(
+                leafElement.GetProperty("referenceContract"),
+                tag == SerializedReferenceRidTypeTag,
+                referenceContracts,
+                $"ECS {propertyName} leaf '{pathText}' in {fullName}");
+            if (tag == SerializedReferenceRidTypeTag)
+            {
+                ridSites.Add($"{fullName}.{fieldName}:{propertyName}:{pathText}");
             }
             layout.Add(new ManifestLayoutLeaf(
                 path,
@@ -1028,7 +1306,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     "aliases",
                     pathText,
                     $"ECS {propertyName} leaf '{pathText}' in {fullName}",
-                    typeName: false)));
+                    typeName: false),
+                referenceContract));
         }
         ValidateAggregateLayoutPaths(layout, propertyName, fullName);
         return layout;
@@ -1045,6 +1324,682 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     .Select(path => (Path: path, Owner: string.Join(".", leaf.Path)))),
             $"ECS {propertyName} in {fullName}",
             rejectPrefixes: true);
+    }
+
+    private static ManifestReferenceContract? ParseReferenceContract(
+        JsonElement element,
+        bool required,
+        Dictionary<string, ManifestReferenceContract> registry,
+        string site)
+    {
+        if (!required)
+        {
+            if (element.ValueKind != JsonValueKind.Null)
+            {
+                throw new WeaverException(
+                    $"{site} non-RID role requires a null referenceContract.");
+            }
+            return null;
+        }
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            throw new WeaverException(
+                $"{site} RID role requires a referenceContract object.");
+        }
+
+        RequireExactProperties(
+            element,
+            $"{site} referenceContract",
+            "declaredType",
+            "implementers");
+        string declaredType = element.GetProperty("declaredType").GetString()
+            ?? throw new WeaverException(
+                $"{site} referenceContract is missing declaredType.");
+        ValidateTypeFullName(declaredType, $"{site} referenceContract declaredType");
+        JsonElement implementerElements = element.GetProperty("implementers");
+        if (implementerElements.ValueKind != JsonValueKind.Array)
+        {
+            throw new WeaverException(
+                $"{site} referenceContract implementers must be an array.");
+        }
+
+        var implementers = new List<ManifestReferenceImplementer>();
+        var ids = new HashSet<ulong>();
+        string? previousFullName = null;
+        foreach (JsonElement implementerElement in implementerElements.EnumerateArray())
+        {
+            RequireExactProperties(
+                implementerElement,
+                $"{site} reference implementer",
+                "fullName",
+                "typeId");
+            string fullName = implementerElement.GetProperty("fullName").GetString()
+                ?? throw new WeaverException(
+                    $"{site} reference implementer is missing fullName.");
+            ValidateTypeFullName(fullName, $"{site} reference implementer fullName");
+            if (previousFullName is not null &&
+                string.CompareOrdinal(previousFullName, fullName) >= 0)
+            {
+                throw new WeaverException(
+                    $"{site} reference implementers must be in strict ordinal fullName order.");
+            }
+            previousFullName = fullName;
+            JsonElement typeIdElement = implementerElement.GetProperty("typeId");
+            if (typeIdElement.ValueKind != JsonValueKind.Number ||
+                !typeIdElement.TryGetUInt64(out ulong typeId))
+            {
+                throw new WeaverException(
+                    $"{site} reference implementer '{fullName}' requires an unsigned 64-bit typeId.");
+            }
+            ulong expectedTypeId = Acacia.Weaver.XxHash64.Hash(Encoding.UTF8.GetBytes(fullName));
+            if (typeId != expectedTypeId)
+            {
+                throw new WeaverException(
+                    $"{site} reference implementer '{fullName}' has noncanonical typeId " +
+                    $"0x{typeId:X16}; expected xxHash64 0x{expectedTypeId:X16}.");
+            }
+            if (!ids.Add(typeId))
+            {
+                throw new WeaverException(
+                    $"{site} repeats reference implementer typeId 0x{typeId:X16}.");
+            }
+            implementers.Add(new ManifestReferenceImplementer(fullName, typeId));
+        }
+
+        var contract = new ManifestReferenceContract(declaredType, implementers);
+        if (registry.TryGetValue(declaredType, out ManifestReferenceContract? existing))
+        {
+            bool same = existing.Implementers.Count == implementers.Count &&
+                existing.Implementers.Zip(implementers).All(pair =>
+                    pair.First.FullName == pair.Second.FullName &&
+                    pair.First.TypeId == pair.Second.TypeId);
+            if (!same)
+            {
+                throw new WeaverException(
+                    $"reference contract '{declaredType}' has inconsistent implementer sets.");
+            }
+            return existing;
+        }
+        registry.Add(declaredType, contract);
+        return contract;
+    }
+
+    private static void ValidateReferenceDefault(
+        JsonElement value,
+        bool isReference,
+        string site,
+        bool requireNull)
+    {
+        if (!isReference)
+        {
+            return;
+        }
+        bool isZero = value.ValueKind == JsonValueKind.Number &&
+            value.TryGetUInt64(out ulong number) && number == 0;
+        if (value.ValueKind != JsonValueKind.Null && (requireNull || !isZero))
+        {
+            throw new WeaverException(
+                $"{site} reference declaration default must be null.");
+        }
+    }
+
+    private static bool HasDirectReferenceRole(ManifestDynamicField field) => field.Kind switch
+    {
+        DynamicArrayKind or DynamicListKind or DynamicSetKind =>
+            field.ElementTag == SerializedReferenceRidTypeTag,
+        DynamicDictionaryKind => field.ValueTag == SerializedReferenceRidTypeTag,
+        _ => false,
+    };
+
+    private static bool ContainsSerializedReferenceRole(ManifestDynamicField field) =>
+        HasDirectReferenceRole(field) ||
+        field.ElementLayout.Any(leaf => leaf.Tag == SerializedReferenceRidTypeTag) ||
+        field.KeyLayout.Any(leaf => leaf.Tag == SerializedReferenceRidTypeTag) ||
+        field.ValueLayout.Any(leaf => leaf.Tag == SerializedReferenceRidTypeTag);
+
+    private static void ValidateReferenceTypeUnion(
+        IReadOnlyList<ManifestType> referenceTypes,
+        IEnumerable<ManifestReferenceContract> contracts)
+    {
+        var expected = contracts
+            .SelectMany(contract => contract.Implementers)
+            .Select(implementer => (implementer.FullName, implementer.TypeId))
+            .ToHashSet();
+        var actual = referenceTypes
+            .Select(type => (type.FullName, type.TypeId))
+            .ToHashSet();
+        if (!expected.SetEquals(actual))
+        {
+            string expectedText = string.Join(
+                ", ",
+                expected.OrderBy(item => item.FullName, StringComparer.Ordinal)
+                    .Select(item => item.FullName));
+            string actualText = string.Join(
+                ", ",
+                actual.OrderBy(item => item.FullName, StringComparer.Ordinal)
+                    .Select(item => item.FullName));
+            throw new WeaverException(
+                "ECS referenceTypes must exactly match the reference-contract implementer union; " +
+                $"expected [{expectedText}], actual [{actualText}].");
+        }
+    }
+
+    private static void ValidateReferenceContractsAgainstIl(
+        ModuleDefinition module,
+        IReadOnlyList<ManifestType> referenceTypes,
+        IEnumerable<ManifestReferenceContract> contracts)
+    {
+        var localTypes = new Dictionary<string, ResolvedManifestType>(StringComparer.Ordinal);
+
+        foreach (ManifestType referenceType in referenceTypes)
+        {
+            ResolvedManifestType implementation = ResolveManifestType(
+                module,
+                referenceType.FullName);
+            if (implementation.Definition.Module != module)
+            {
+                throw new WeaverException(
+                    $"ECS reference type '{referenceType.FullName}' is not defined in assembly " +
+                    $"'{module.Assembly.Name.Name}'; a local factory/layout cannot be emitted.");
+            }
+            localTypes.Add(referenceType.FullName, implementation);
+            ValidateReferenceImplementationShape(implementation, referenceType.FullName);
+        }
+
+        foreach (ManifestReferenceContract contract in contracts
+                     .OrderBy(contract => contract.DeclaredType, StringComparer.Ordinal))
+        {
+            ResolvedManifestType declared = ResolveManifestType(module, contract.DeclaredType);
+            if ((!declared.Definition.IsInterface && !declared.Definition.IsClass) ||
+                declared.Definition.IsValueType)
+            {
+                throw new WeaverException(
+                    $"reference contract '{contract.DeclaredType}' resolves to " +
+                    $"'{declared.ClosedType.FullName}', " +
+                    "which is neither a class nor an interface.");
+            }
+
+            foreach (ManifestReferenceImplementer listed in contract.Implementers)
+            {
+                ResolvedManifestType implementation = localTypes[listed.FullName];
+                if (!IsIlAssignableTo(implementation.ClosedType, declared.ClosedType))
+                {
+                    throw new WeaverException(
+                        $"reference contract '{contract.DeclaredType}' lists implementation " +
+                        $"'{listed.FullName}', but the shipped IL type is not assignable to the " +
+                        "declared contract.");
+                }
+            }
+        }
+    }
+
+    private static void ValidateReferenceImplementationShape(
+        ResolvedManifestType implementation,
+        string manifestFullName)
+    {
+        TypeDefinition definition = implementation.Definition;
+        if (!definition.IsClass || definition.IsValueType || definition.IsInterface)
+        {
+            throw new WeaverException(
+                $"reference implementation '{manifestFullName}' must be a class in shipped IL.");
+        }
+        if (definition.IsAbstract)
+        {
+            throw new WeaverException(
+                $"reference implementation '{manifestFullName}' must be concrete in shipped IL.");
+        }
+        if (ContainsOpenCecilType(implementation.ClosedType))
+        {
+            throw new WeaverException(
+                $"reference implementation '{manifestFullName}' contains open or unbound generic arguments in shipped IL.");
+        }
+        if (!definition.IsSerializable)
+        {
+            throw new WeaverException(
+                $"reference implementation '{manifestFullName}' is not [Serializable] in shipped IL.");
+        }
+        if (!IsFactoryAccessibleType(definition))
+        {
+            throw new WeaverException(
+                $"reference implementation '{manifestFullName}' is not accessible to its generated factory.");
+        }
+        bool hasFactoryConstructor = definition.Methods.Any(method =>
+            method.IsConstructor &&
+            !method.IsStatic &&
+            method.Parameters.Count == 0 &&
+            (method.IsPublic || method.IsAssembly || method.IsFamilyOrAssembly));
+        if (!hasFactoryConstructor)
+        {
+            throw new WeaverException(
+                $"reference implementation '{manifestFullName}' has no parameterless constructor " +
+                "accessible to its generated factory.");
+        }
+        if (DerivesFromFullName(definition, ComponentFullName) ||
+            DerivesFromFullName(definition, AcaciaScriptFullName))
+        {
+            throw new WeaverException(
+                $"reference implementation '{manifestFullName}' cannot derive from Component or AcaciaScript.");
+        }
+        if (ImplementsInterfaceFullName(definition, AcaciaReferenceObjectFullName))
+        {
+            throw new WeaverException(
+                $"reference implementation '{manifestFullName}' already implements " +
+                $"{AcaciaReferenceObjectFullName}; that runtime attachment contract is Weaver-owned " +
+                "and cannot be authored by game code.");
+        }
+    }
+
+    private static ResolvedManifestType ResolveManifestType(
+        ModuleDefinition module,
+        string fullName)
+    {
+        CanonicalTypeName syntax = CanonicalTypeNameParser.Parse(fullName);
+        TypeReference? intrinsic = syntax.DefinitionName switch
+        {
+            "System.Boolean" => module.TypeSystem.Boolean,
+            "System.Byte" => module.TypeSystem.Byte,
+            "System.SByte" => module.TypeSystem.SByte,
+            "System.Char" => module.TypeSystem.Char,
+            "System.Int16" => module.TypeSystem.Int16,
+            "System.UInt16" => module.TypeSystem.UInt16,
+            "System.Int32" => module.TypeSystem.Int32,
+            "System.UInt32" => module.TypeSystem.UInt32,
+            "System.Int64" => module.TypeSystem.Int64,
+            "System.UInt64" => module.TypeSystem.UInt64,
+            "System.Single" => module.TypeSystem.Single,
+            "System.Double" => module.TypeSystem.Double,
+            "System.String" => module.TypeSystem.String,
+            "System.Object" => module.TypeSystem.Object,
+            _ => null,
+        };
+        if (intrinsic is not null && syntax.TypeArguments.Count == 0)
+        {
+            TypeDefinition definition = intrinsic.Resolve() ?? throw new WeaverException(
+                $"intrinsic canonical type '{fullName}' cannot be resolved from the shipped IL.");
+            return new ResolvedManifestType(definition, module.ImportReference(intrinsic));
+        }
+        var modules = new List<ModuleDefinition> { module };
+        foreach (AssemblyNameReference reference in module.AssemblyReferences)
+        {
+            try
+            {
+                modules.Add(module.AssemblyResolver.Resolve(reference).MainModule);
+            }
+            catch (AssemblyResolutionException)
+            {
+                continue;
+            }
+        }
+
+        ResolvedManifestType? found = null;
+        foreach (ModuleDefinition candidateModule in modules)
+        {
+            TypeDefinition? definition = candidateModule.GetTypes().FirstOrDefault(type =>
+                string.Equals(
+                    CanonicalCecilDefinitionName(type),
+                    syntax.DefinitionName,
+                    StringComparison.Ordinal) &&
+                TotalGenericArity(type) == syntax.TypeArguments.Count);
+            if (definition is null)
+                continue;
+            TypeReference closed = CloseManifestType(module, definition, syntax.TypeArguments);
+            var candidate = new ResolvedManifestType(definition, closed);
+            if (found is not null &&
+                found.Definition.Module.Assembly.FullName != definition.Module.Assembly.FullName)
+            {
+                throw new WeaverException(
+                    $"reference contract type '{fullName}' is ambiguous between assemblies " +
+                    $"'{found.Definition.Module.Assembly.Name.Name}' and " +
+                    $"'{definition.Module.Assembly.Name.Name}'.");
+            }
+            found = candidate;
+        }
+
+        return found ?? throw new WeaverException(
+            $"reference contract type '{fullName}' is absent from the shipped IL and its references.");
+    }
+
+    private static TypeDefinition ResolveLocalManifestTypeDefinition(
+        ModuleDefinition module,
+        string fullName)
+    {
+        ResolvedManifestType resolved = ResolveManifestType(module, fullName);
+        if (resolved.Definition.Module != module)
+        {
+            throw new WeaverException(
+                $"ECS reference type '{fullName}' is not local to assembly " +
+                $"'{module.Assembly.Name.Name}'.");
+        }
+        return resolved.Definition;
+    }
+
+    private static TypeReference CloseManifestType(
+        ModuleDefinition targetModule,
+        TypeDefinition definition,
+        IReadOnlyList<CanonicalTypeName> arguments)
+    {
+        TypeReference imported = definition.Module == targetModule
+            ? definition
+            : targetModule.ImportReference(definition);
+        if (arguments.Count == 0)
+            return imported;
+        if (TotalGenericArity(definition) != arguments.Count)
+        {
+            throw new WeaverException(
+                $"canonical generic type '{definition.FullName}' has mismatched arity.");
+        }
+        var instance = new GenericInstanceType(imported);
+        foreach (CanonicalTypeName argument in arguments)
+        {
+            ResolvedManifestType resolved = ResolveManifestType(
+                targetModule,
+                argument.ToString());
+            TypeReference value = resolved.ClosedType;
+            for (int rank = 0; rank < argument.ArrayDepth; rank++)
+                value = new ArrayType(value);
+            instance.GenericArguments.Add(value);
+        }
+        return instance;
+    }
+
+    private static string CanonicalCecilTypeName(TypeDefinition type) =>
+        type.FullName.Replace('/', '.');
+
+    private static string CanonicalCecilDefinitionName(TypeDefinition type)
+    {
+        string name = type.FullName.Replace('/', '.');
+        int tick;
+        while ((tick = name.IndexOf('`')) >= 0)
+        {
+            int end = tick + 1;
+            while (end < name.Length && char.IsDigit(name[end]))
+                end++;
+            name = name.Remove(tick, end - tick);
+        }
+        return name;
+    }
+
+    private static int TotalGenericArity(TypeDefinition type)
+        => type.GenericParameters.Count;
+
+    private static bool ContainsOpenCecilType(TypeReference type)
+    {
+        if (type is GenericParameter)
+            return true;
+        if (type is ArrayType array)
+            return ContainsOpenCecilType(array.ElementType);
+        if (type is GenericInstanceType instance)
+            return instance.GenericArguments.Any(ContainsOpenCecilType);
+        TypeDefinition? definition = SafeResolve(type);
+        return definition is not null && definition.HasGenericParameters;
+    }
+
+    private sealed record ResolvedManifestType(
+        TypeDefinition Definition,
+        TypeReference ClosedType);
+
+    private sealed record CanonicalTypeName(
+        string DefinitionName,
+        IReadOnlyList<CanonicalTypeName> TypeArguments,
+        int ArrayDepth,
+        string Text)
+    {
+        public override string ToString() => Text;
+    }
+
+    private sealed class CanonicalTypeNameParser
+    {
+        private readonly string _text;
+        private int _index;
+
+        private CanonicalTypeNameParser(string text)
+        {
+            _text = text;
+        }
+
+        internal static CanonicalTypeName Parse(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                throw new WeaverException("canonical type name is empty");
+            var parser = new CanonicalTypeNameParser(text);
+            CanonicalTypeName result = parser.ParseType();
+            if (parser._index != text.Length)
+                parser.Invalid();
+            return result;
+        }
+
+        private CanonicalTypeName ParseType()
+        {
+            int start = _index;
+            var segments = new List<string>();
+            var arguments = new List<CanonicalTypeName>();
+            ParseSegment(segments, arguments);
+            while (Take('.'))
+                ParseSegment(segments, arguments);
+            int arrayDepth = 0;
+            while (Take('['))
+            {
+                if (!Take(']'))
+                    Invalid();
+                arrayDepth++;
+            }
+            return new CanonicalTypeName(
+                string.Join(".", segments),
+                arguments,
+                arrayDepth,
+                _text.Substring(start, _index - start));
+        }
+
+        private void ParseSegment(
+            List<string> segments,
+            List<CanonicalTypeName> arguments)
+        {
+            int start = _index;
+            if (_index >= _text.Length ||
+                !(_text[_index] == '_' || char.IsLetter(_text[_index])))
+            {
+                Invalid();
+            }
+            _index++;
+            while (_index < _text.Length)
+            {
+                char character = _text[_index];
+                System.Globalization.UnicodeCategory category =
+                    char.GetUnicodeCategory(character);
+                if (character != '_' &&
+                    !char.IsLetterOrDigit(character) &&
+                    category is not System.Globalization.UnicodeCategory.ConnectorPunctuation and
+                        not System.Globalization.UnicodeCategory.NonSpacingMark and
+                        not System.Globalization.UnicodeCategory.SpacingCombiningMark and
+                        not System.Globalization.UnicodeCategory.Format)
+                {
+                    break;
+                }
+                _index++;
+            }
+            string segment = _text.Substring(start, _index - start);
+            if (!IsValidIdentifierSegment(segment))
+                Invalid();
+            segments.Add(segment);
+            if (!Take('<'))
+                return;
+            arguments.Add(ParseType());
+            while (Take(','))
+                arguments.Add(ParseType());
+            if (!Take('>'))
+                Invalid();
+        }
+
+        private bool Take(char expected)
+        {
+            if (_index >= _text.Length || _text[_index] != expected)
+                return false;
+            _index++;
+            return true;
+        }
+
+        private void Invalid() => throw new WeaverException(
+            $"invalid canonical type name '{_text}' at offset {_index}");
+    }
+
+    private static bool HasGenericTypeContext(TypeDefinition type)
+    {
+        for (TypeDefinition? current = type; current is not null; current = current.DeclaringType)
+        {
+            if (current.HasGenericParameters)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool IsFactoryAccessibleType(TypeDefinition type)
+    {
+        for (TypeDefinition? current = type; current is not null; current = current.DeclaringType)
+        {
+            if (!current.IsNested)
+            {
+                continue;
+            }
+            if (!current.IsNestedPublic &&
+                !current.IsNestedAssembly &&
+                !current.IsNestedFamilyOrAssembly)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool DerivesFromFullName(TypeDefinition type, string baseFullName)
+    {
+        for (TypeDefinition? current = type; current is not null; current = SafeResolve(current.BaseType))
+        {
+            if (string.Equals(current.FullName, baseFullName, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool IsIlAssignableTo(TypeReference implementation, TypeReference declared)
+    {
+        string declaredName = CanonicalClosedCecilTypeName(declared);
+        var pending = new Queue<TypeReference>();
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        pending.Enqueue(implementation);
+        while (pending.Count > 0)
+        {
+            TypeReference current = pending.Dequeue();
+            string currentName = CanonicalClosedCecilTypeName(current);
+            if (!visited.Add(currentName))
+                continue;
+            if (string.Equals(currentName, declaredName, StringComparison.Ordinal))
+                return true;
+            TypeDefinition? definition = SafeResolve(current);
+            if (definition is null)
+                continue;
+            GenericInstanceType? context = current as GenericInstanceType;
+            foreach (InterfaceImplementation @interface in definition.Interfaces)
+                pending.Enqueue(InflateTypeReference(@interface.InterfaceType, context));
+            if (definition.BaseType is not null)
+                pending.Enqueue(InflateTypeReference(definition.BaseType, context));
+        }
+        return false;
+    }
+
+    private static TypeReference InflateTypeReference(
+        TypeReference type,
+        GenericInstanceType? context)
+    {
+        if (type is GenericParameter parameter &&
+            parameter.Type == GenericParameterType.Type &&
+            context is not null &&
+            parameter.Position < context.GenericArguments.Count)
+        {
+            return context.GenericArguments[parameter.Position];
+        }
+        if (type is ArrayType array)
+            return new ArrayType(InflateTypeReference(array.ElementType, context), array.Rank);
+        if (type is GenericInstanceType instance)
+        {
+            var inflated = new GenericInstanceType(instance.ElementType);
+            foreach (TypeReference argument in instance.GenericArguments)
+                inflated.GenericArguments.Add(InflateTypeReference(argument, context));
+            return inflated;
+        }
+        return type;
+    }
+
+    private static string CanonicalClosedCecilTypeName(TypeReference type)
+    {
+        if (type is ArrayType array)
+            return CanonicalClosedCecilTypeName(array.ElementType) + "[]";
+        if (type is GenericParameter parameter)
+            return parameter.Name;
+        if (type is GenericInstanceType instance)
+        {
+            TypeDefinition? definition = SafeResolve(instance.ElementType);
+            string baseName = definition is null
+                ? StripCecilGenericArity(instance.ElementType.FullName.Replace('/', '.'))
+                : CanonicalCecilDefinitionName(definition);
+            return baseName + "<" + string.Join(",", instance.GenericArguments
+                .Select(CanonicalClosedCecilTypeName)) + ">";
+        }
+        TypeDefinition? resolved = SafeResolve(type);
+        return resolved is null
+            ? StripCecilGenericArity(type.FullName.Replace('/', '.'))
+            : CanonicalCecilDefinitionName(resolved);
+    }
+
+    private static string StripCecilGenericArity(string name)
+    {
+        int tick;
+        while ((tick = name.IndexOf('`')) >= 0)
+        {
+            int end = tick + 1;
+            while (end < name.Length && char.IsDigit(name[end]))
+                end++;
+            name = name.Remove(tick, end - tick);
+        }
+        return name;
+    }
+
+    private static bool ImplementsInterfaceFullName(TypeDefinition type, string interfaceFullName)
+    {
+        for (TypeDefinition? current = type; current is not null; current = SafeResolve(current.BaseType))
+        {
+            if (current.Interfaces.Any(@interface =>
+                    InterfaceExtends(
+                        @interface.InterfaceType,
+                        interfaceFullName,
+                        new HashSet<string>(StringComparer.Ordinal))))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool InterfaceExtends(
+        TypeReference candidate,
+        string targetFullName,
+        HashSet<string> visited)
+    {
+        string candidateName = candidate.FullName;
+        if (string.Equals(candidateName, targetFullName, StringComparison.Ordinal))
+        {
+            return true;
+        }
+        if (!visited.Add(candidateName))
+        {
+            return false;
+        }
+        TypeDefinition? definition = SafeResolve(candidate);
+        return definition is not null && definition.Interfaces.Any(@interface =>
+            InterfaceExtends(@interface.InterfaceType, targetFullName, visited));
     }
 
     private static void ValidateStoredAliasPaths(
@@ -1182,6 +2137,12 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                         $"{site} scalar kind cannot use aggregate value tag " +
                         $"{AggregateCollectionTypeTag}.");
                 }
+                if (field.ValueTag == SerializedReferenceRidTypeTag)
+                {
+                    throw new WeaverException(
+                        $"{site} scalar kind cannot use reference RID value tag " +
+                        $"{SerializedReferenceRidTypeTag}; direct [Reference] fields are fixed RID slots.");
+                }
                 ValidateAggregateRoleLayoutTag(site, "value", field.ValueTag, field.ValueLayout);
                 break;
 
@@ -1197,10 +2158,15 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             case DynamicDictionaryKind:
                 ValidateUnusedAggregateRole(
                     site, "element", field.ElementTag, field.ElementLayout);
-                if (field.KeyTag is AssetRefTypeTag or WorldRefTypeTag)
+                if (field.KeyTag is AssetRefTypeTag or WorldRefTypeTag or SerializedReferenceRidTypeTag)
                 {
                     throw new WeaverException(
                         $"{site} cannot use direct reference dictionary key tag {field.KeyTag}.");
+                }
+                if (field.KeyLayout.Any(leaf => leaf.Tag == SerializedReferenceRidTypeTag))
+                {
+                    throw new WeaverException(
+                        $"{site} cannot contain reference RID leaves in a dictionary key layout.");
                 }
                 ValidateAggregateRoleLayoutTag(site, "key", field.KeyTag, field.KeyLayout);
                 ValidateAggregateRoleLayoutTag(site, "value", field.ValueTag, field.ValueLayout);
@@ -1218,7 +2184,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         byte tag,
         IReadOnlyList<ManifestLayoutLeaf> layout)
     {
-        if (tag > AggregateCollectionTypeTag)
+        if (tag > SerializedReferenceRidTypeTag)
         {
             throw new WeaverException($"{site} uses unsupported {role} tag {tag}.");
         }
@@ -1518,7 +2484,11 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 ValidateScalarCollectionType(
                     definition, "array", "element", dynamicField.ElementTag, elementType);
                 (ElementMarshalKind elementKind, TypeReference refTypeArg) =
-                    ClassifyElement(dynamicField.ElementTag, elementType, definition);
+                    ClassifyElement(
+                        dynamicField.ElementTag,
+                        elementType,
+                        definition,
+                        dynamicField.ReferenceContract);
                 var woven = new WovenArrayField(
                     declaring,
                     definition,
@@ -1626,7 +2596,11 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 ValidateScalarCollectionType(
                     definition, "list", "element", dynamicField.ElementTag, elementType);
                 (ElementMarshalKind elementKind, TypeReference _) =
-                    ClassifyElement(dynamicField.ElementTag, elementType, definition);
+                    ClassifyElement(
+                        dynamicField.ElementTag,
+                        elementType,
+                        definition,
+                        dynamicField.ReferenceContract);
                 var woven = new WovenListField(
                     declaring,
                     definition,
@@ -1767,7 +2741,11 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 (ElementMarshalKind keyKind, TypeReference _) =
                     ClassifyElement(dynamicField.KeyTag, keyType, definition);
                 (ElementMarshalKind valueKind, TypeReference _) =
-                    ClassifyElement(dynamicField.ValueTag, valueType, definition);
+                    ClassifyElement(
+                        dynamicField.ValueTag,
+                        valueType,
+                        definition,
+                        dynamicField.ReferenceContract);
                 var woven = new WovenDictionaryField(
                     declaring,
                     definition,
@@ -1793,7 +2771,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         => tag <= 16 || tag == AggregateCollectionTypeTag;
 
     private static bool IsDefinedCollectionElementTag(byte tag)
-        => tag <= 18 || tag == AggregateCollectionTypeTag;
+        => tag <= SerializedReferenceRidTypeTag;
 
     private static AggregateRoleCodec? ValidateAggregateRole(
         ModuleDefinition module,
@@ -1836,6 +2814,12 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 $"dynamic collection field '{field.FullName}' marks its {role} as aggregate tag " +
                 $"{AggregateCollectionTypeTag}, but {role}Layout is empty.");
         }
+
+        ValidateAggregateReferenceLayoutContracts(
+            module,
+            compiledType,
+            layout,
+            $"dynamic collection field '{field.FullName}' {role}");
 
         return new AggregateRoleCodec(
             $"{field.Name}_{role}", module.ImportReference(compiledType), layout);
@@ -1983,7 +2967,11 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     }
                 }
                 (ElementMarshalKind elementKind, TypeReference _) =
-                    ClassifyElement(dynamicField.ElementTag, elementType, definition);
+                    ClassifyElement(
+                        dynamicField.ElementTag,
+                        elementType,
+                        definition,
+                        dynamicField.ReferenceContract);
                 var woven = new WovenSetField(
                     declaring,
                     definition,
@@ -2008,17 +2996,21 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     /// 18) and every generic argument come from Cecil, since the manifest does not
     /// record it. A tag/type disagreement is a loud generator/assembly skew.
     /// </summary>
-    private static (FieldWeaveKind, TypeReference?) ClassifyField(ManifestField field, FieldDefinition definition)
+    private static (FieldWeaveKind, TypeReference?) ClassifyField(
+        ManifestField field,
+        FieldDefinition definition,
+        TypeReference? effectiveFieldType = null)
     {
+        TypeReference compiledFieldType = effectiveFieldType ?? definition.FieldType;
         if (field.Tag <= MaxLegacyValueTypeTag ||
             field.Tag is >= FirstExtendedValueTypeTag and <= LastExtendedValueTypeTag)
         {
-            byte? compiledTag = ScalarTagForType(definition.FieldType);
+            byte? compiledTag = ScalarTagForType(compiledFieldType);
             if (compiledTag != field.Tag)
             {
                 throw new WeaverException(
                     $"fixed field '{definition.FullName}' carries tag {field.Tag}, but compiled type " +
-                    $"'{definition.FieldType.FullName}' maps to " +
+                    $"'{compiledFieldType.FullName}' maps to " +
                     $"{(compiledTag is null ? "no supported fixed scalar tag" : $"tag {compiledTag.Value}")}. " +
                     "The source generator and compiled assembly are out of step; rebuild.");
             }
@@ -2028,13 +3020,13 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
         if (field.Tag == AssetRefTypeTag)
         {
-            if (definition.FieldType is not GenericInstanceType asset ||
+            if (compiledFieldType is not GenericInstanceType asset ||
                 asset.ElementType.FullName != AssetRefOpenTypeName ||
                 asset.GenericArguments.Count != 1)
             {
                 throw new WeaverException(
                     $"field '{definition.FullName}' is tagged as an asset reference (tag {AssetRefTypeTag}) " +
-                    $"but its type is '{definition.FieldType.FullName}', not an AssetRef<T>. The generated " +
+                    $"but its type is '{compiledFieldType.FullName}', not an AssetRef<T>. The generated " +
                     "manifest and the compiled assembly are out of step; rebuild.");
             }
 
@@ -2044,22 +3036,51 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
         if (field.Tag == WorldRefTypeTag)
         {
-            if (InheritsFrom(definition.FieldType, NodeFullName))
+            if (InheritsFrom(compiledFieldType, NodeFullName))
             {
                 ValidateFixedStorageShape(field, definition.FullName);
-                return (FieldWeaveKind.NodeRef, definition.FieldType);
+                return (FieldWeaveKind.NodeRef, compiledFieldType);
             }
 
-            if (InheritsFrom(definition.FieldType, ComponentFullName))
+            if (InheritsFrom(compiledFieldType, ComponentFullName))
             {
                 ValidateFixedStorageShape(field, definition.FullName);
-                return (FieldWeaveKind.ComponentRef, definition.FieldType);
+                return (FieldWeaveKind.ComponentRef, compiledFieldType);
             }
 
             throw new WeaverException(
                 $"field '{definition.FullName}' is tagged as a world reference (tag {WorldRefTypeTag}) but its " +
-                $"type '{definition.FieldType.FullName}' is neither a Node nor a Component. The generated " +
+                $"type '{compiledFieldType.FullName}' is neither a Node nor a Component. The generated " +
                 "manifest and the compiled assembly are out of step; rebuild.");
+        }
+
+        if (field.Tag == SerializedReferenceRidTypeTag)
+        {
+            if (compiledFieldType.IsValueType || compiledFieldType is ByReferenceType)
+            {
+                throw new WeaverException(
+                    $"field '{definition.FullName}' is tagged as a serialized reference RID (tag " +
+                    $"{SerializedReferenceRidTypeTag}) but its compiled type " +
+                    $"'{compiledFieldType.FullName}' is not a reference type. The generated manifest " +
+                    "and the compiled assembly are out of step; rebuild.");
+            }
+
+            TypeDefinition? declaredType = SafeResolve(compiledFieldType);
+            if (field.ReferenceContract is null || declaredType is null ||
+                !string.Equals(
+                    CanonicalClosedCecilTypeName(compiledFieldType),
+                    field.ReferenceContract.DeclaredType,
+                    StringComparison.Ordinal))
+            {
+                throw new WeaverException(
+                    $"field '{definition.FullName}' is tagged as a serialized reference RID, but its " +
+                    $"compiled type '{compiledFieldType.FullName}' does not match manifest contract " +
+                    $"'{field.ReferenceContract?.DeclaredType ?? "<missing>"}'. The generated manifest " +
+                    "and the compiled assembly are out of step; rebuild.");
+            }
+
+            ValidateFixedStorageShape(field, definition.FullName);
+            return (FieldWeaveKind.SerializedReference, compiledFieldType);
         }
 
         throw new WeaverException(
@@ -2079,6 +3100,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             9 => (12, 4),
             10 or 11 => (16, 4),
             AssetRefTypeTag or WorldRefTypeTag => (16, 1),
+            SerializedReferenceRidTypeTag => (8, 8),
             _ => throw new WeaverException(
                 $"fixed field '{site}' carries unsupported storage tag {field.Tag}.")
         };
@@ -2184,6 +3206,16 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             return;
         }
 
+        if (woven.Kind == FieldWeaveKind.SerializedReference)
+        {
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldc_I4, woven.Offset);
+            il.Emit(OpCodes.Ldstr, woven.StorageName);
+            il.Emit(OpCodes.Call, ReferenceReadMethod(module, api, woven));
+            il.Emit(OpCodes.Ret);
+            return;
+        }
+
         if (woven.Kind != FieldWeaveKind.Value)
         {
             // Reference read: `return this.Read*RefField<T>(offset);`. The helper
@@ -2225,6 +3257,17 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             il.Emit(OpCodes.Ldstr, woven.StorageName);
             il.Emit(OpCodes.Ldarg_1);
             il.Emit(OpCodes.Call, api.WriteStringField);
+            il.Emit(OpCodes.Ret);
+            return;
+        }
+
+        if (woven.Kind == FieldWeaveKind.SerializedReference)
+        {
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldc_I4, woven.Offset);
+            il.Emit(OpCodes.Ldstr, woven.StorageName);
+            il.Emit(OpCodes.Ldarg_1);
+            il.Emit(OpCodes.Call, ReferenceWriteMethod(module, api, woven));
             il.Emit(OpCodes.Ret);
             return;
         }
@@ -2272,6 +3315,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             FieldWeaveKind.AssetRef => api.ReadAssetRefField,
             FieldWeaveKind.NodeRef => api.ReadNodeRefField,
             FieldWeaveKind.ComponentRef => api.ReadComponentRefField,
+            FieldWeaveKind.SerializedReference => api.ReadSerializedReferenceField,
             _ => throw new WeaverException($"non-reference field routed to reference read: {woven.Field.FullName}"),
         };
 
@@ -2297,6 +3341,10 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 return api.WriteNodeRefField;
             case FieldWeaveKind.ComponentRef:
                 return api.WriteComponentRefField;
+            case FieldWeaveKind.SerializedReference:
+                var serialized = new GenericInstanceMethod(api.WriteSerializedReferenceField);
+                serialized.GenericArguments.Add(module.ImportReference(woven.ReferenceElement));
+                return serialized;
             default:
                 throw new WeaverException($"non-reference field routed to reference write: {woven.Field.FullName}");
         }
@@ -2402,14 +3450,28 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         switch (woven.ElementKind)
         {
             case ElementMarshalKind.Aggregate:
-                EmitAggregateCodecDelegate(
-                    module,
-                    il,
-                    woven.AggregateCodec!.Decode,
-                    new ArrayType(module.TypeSystem.Byte),
-                    woven.ElementType);
-                il.Emit(OpCodes.Call, GenericMethodOver(
-                    api.ReadAggregateArrayElement, woven.ElementType));
+                if (woven.AggregateCodec!.ContainsSerializedReferences)
+                {
+                    EmitReferenceAggregateCodecDelegates(
+                        module,
+                        il,
+                        woven.AggregateCodec,
+                        woven.ElementType);
+                    il.Emit(OpCodes.Call, GenericMethodOver(
+                        api.ReadReferenceAggregateArrayElement,
+                        woven.ElementType));
+                }
+                else
+                {
+                    EmitAggregateCodecDelegate(
+                        module,
+                        il,
+                        woven.AggregateCodec.Decode,
+                        new ArrayType(module.TypeSystem.Byte),
+                        woven.ElementType);
+                    il.Emit(OpCodes.Call, GenericMethodOver(
+                        api.ReadAggregateArrayElement, woven.ElementType));
+                }
                 break;
             case ElementMarshalKind.String:
                 il.Emit(OpCodes.Call, api.ReadArrayElementString);
@@ -2422,6 +3484,11 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 break;
             case ElementMarshalKind.ComponentRef:
                 il.Emit(OpCodes.Call, GenericMethodOver(api.ReadArrayElementComponent, woven.RefTypeArg));
+                break;
+            case ElementMarshalKind.SerializedReference:
+                il.Emit(OpCodes.Call, GenericMethodOver(
+                    api.ReadSerializedReferenceArrayElement,
+                    woven.ElementType));
                 break;
             default:
                 il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
@@ -2442,14 +3509,28 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         {
             case ElementMarshalKind.Aggregate:
                 il.Emit(OpCodes.Ldarg_2);
-                EmitAggregateCodecDelegate(
-                    module,
-                    il,
-                    woven.AggregateCodec!.Encode,
-                    woven.ElementType,
-                    new ArrayType(module.TypeSystem.Byte));
-                il.Emit(OpCodes.Call, GenericMethodOver(
-                    api.WriteAggregateArrayElement, woven.ElementType));
+                if (woven.AggregateCodec!.ContainsSerializedReferences)
+                {
+                    EmitReferenceAggregateCodecDelegates(
+                        module,
+                        il,
+                        woven.AggregateCodec,
+                        woven.ElementType);
+                    il.Emit(OpCodes.Call, GenericMethodOver(
+                        api.WriteReferenceAggregateArrayElement,
+                        woven.ElementType));
+                }
+                else
+                {
+                    EmitAggregateCodecDelegate(
+                        module,
+                        il,
+                        woven.AggregateCodec.Encode,
+                        woven.ElementType,
+                        new ArrayType(module.TypeSystem.Byte));
+                    il.Emit(OpCodes.Call, GenericMethodOver(
+                        api.WriteAggregateArrayElement, woven.ElementType));
+                }
                 break;
             case ElementMarshalKind.String:
                 il.Emit(OpCodes.Ldarg_2);
@@ -2467,6 +3548,12 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 il.Emit(OpCodes.Ldarg_2);
                 il.Emit(OpCodes.Call, api.WriteArrayElementComponentRef);
                 break;
+            case ElementMarshalKind.SerializedReference:
+                il.Emit(OpCodes.Ldarg_2);
+                il.Emit(OpCodes.Call, GenericMethodOver(
+                    api.WriteSerializedReferenceArrayElement,
+                    woven.ElementType));
+                break;
             default:
                 il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
                 il.Emit(OpCodes.Ldarg_2);
@@ -2482,7 +3569,21 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         ILProcessor il = length.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Ldstr, woven.Field.Name);
-        il.Emit(OpCodes.Call, api.ReadArrayLength);
+        if (woven.AggregateCodec?.ContainsSerializedReferences == true)
+        {
+            EmitReferenceAggregateCodecDelegates(
+                module,
+                il,
+                woven.AggregateCodec,
+                woven.ElementType);
+            il.Emit(OpCodes.Call, GenericMethodOver(
+                api.ReadReferenceAggregateArrayLength,
+                woven.ElementType));
+        }
+        else
+        {
+            il.Emit(OpCodes.Call, api.ReadArrayLength);
+        }
         il.Emit(OpCodes.Ret);
     }
 
@@ -2495,14 +3596,28 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         {
             case ElementMarshalKind.Aggregate:
                 il.Emit(OpCodes.Ldarg_1);
-                EmitAggregateCodecDelegate(
-                    module,
-                    il,
-                    woven.AggregateCodec!.Encode,
-                    woven.ElementType,
-                    new ArrayType(module.TypeSystem.Byte));
-                il.Emit(OpCodes.Call, GenericMethodOver(
-                    api.WriteWholeAggregateArray, woven.ElementType));
+                if (woven.AggregateCodec!.ContainsSerializedReferences)
+                {
+                    EmitReferenceAggregateCodecDelegates(
+                        module,
+                        il,
+                        woven.AggregateCodec,
+                        woven.ElementType);
+                    il.Emit(OpCodes.Call, GenericMethodOver(
+                        api.WriteWholeReferenceAggregateArray,
+                        woven.ElementType));
+                }
+                else
+                {
+                    EmitAggregateCodecDelegate(
+                        module,
+                        il,
+                        woven.AggregateCodec.Encode,
+                        woven.ElementType,
+                        new ArrayType(module.TypeSystem.Byte));
+                    il.Emit(OpCodes.Call, GenericMethodOver(
+                        api.WriteWholeAggregateArray, woven.ElementType));
+                }
                 break;
             case ElementMarshalKind.String:
                 il.Emit(OpCodes.Ldarg_1);
@@ -2519,6 +3634,12 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             case ElementMarshalKind.ComponentRef:
                 il.Emit(OpCodes.Ldarg_1);
                 il.Emit(OpCodes.Call, api.WriteArrayComponentRefValue);
+                break;
+            case ElementMarshalKind.SerializedReference:
+                il.Emit(OpCodes.Ldarg_1);
+                il.Emit(OpCodes.Call, GenericMethodOver(
+                    api.WriteWholeSerializedReferenceArray,
+                    woven.ElementType));
                 break;
             default:
                 il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
@@ -2604,13 +3725,18 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         //   if (this.<cache> is null) this.<cache> = this.Create*ListShim<T>(name[, tag, isString]);
         //   return this.<cache>;
         bool isRef = woven.ElementKind is
-            ElementMarshalKind.AssetRef or ElementMarshalKind.NodeRef or ElementMarshalKind.ComponentRef;
+            ElementMarshalKind.AssetRef or ElementMarshalKind.NodeRef or
+            ElementMarshalKind.ComponentRef or ElementMarshalKind.SerializedReference;
         MethodReference open = woven.ElementKind switch
         {
+            ElementMarshalKind.Aggregate when
+                woven.AggregateCodec!.ContainsSerializedReferences =>
+                api.CreateReferenceAggregateListShim,
             ElementMarshalKind.Aggregate => api.CreateAggregateListShim,
             ElementMarshalKind.AssetRef => api.CreateAssetRefListShim,
             ElementMarshalKind.NodeRef => api.CreateNodeRefListShim,
             ElementMarshalKind.ComponentRef => api.CreateComponentRefListShim,
+            ElementMarshalKind.SerializedReference => api.CreateSerializedReferenceListShim,
             _ => api.CreateListShim,
         };
         MethodReference create = GenericMethodOver(open, woven.ElementType);
@@ -2625,18 +3751,29 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         il.Append(Instruction.Create(OpCodes.Ldstr, woven.Field.Name));
         if (woven.ElementKind == ElementMarshalKind.Aggregate)
         {
-            EmitAggregateCodecDelegate(
-                module,
-                il,
-                woven.AggregateCodec!.Encode,
-                woven.ElementType,
-                new ArrayType(module.TypeSystem.Byte));
-            EmitAggregateCodecDelegate(
-                module,
-                il,
-                woven.AggregateCodec.Decode,
-                new ArrayType(module.TypeSystem.Byte),
-                woven.ElementType);
+            if (woven.AggregateCodec!.ContainsSerializedReferences)
+            {
+                EmitReferenceAggregateCodecDelegates(
+                    module,
+                    il,
+                    woven.AggregateCodec,
+                    woven.ElementType);
+            }
+            else
+            {
+                EmitAggregateCodecDelegate(
+                    module,
+                    il,
+                    woven.AggregateCodec.Encode,
+                    woven.ElementType,
+                    new ArrayType(module.TypeSystem.Byte));
+                EmitAggregateCodecDelegate(
+                    module,
+                    il,
+                    woven.AggregateCodec.Decode,
+                    new ArrayType(module.TypeSystem.Byte),
+                    woven.ElementType);
+            }
         }
         else if (!isRef)
         {
@@ -2661,14 +3798,28 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         {
             case ElementMarshalKind.Aggregate:
                 il.Emit(OpCodes.Ldarg_1);
-                EmitAggregateCodecDelegate(
-                    module,
-                    il,
-                    woven.AggregateCodec!.Encode,
-                    woven.ElementType,
-                    new ArrayType(module.TypeSystem.Byte));
-                il.Emit(OpCodes.Call, GenericMethodOver(
-                    api.WriteWholeAggregateList, woven.ElementType));
+                if (woven.AggregateCodec!.ContainsSerializedReferences)
+                {
+                    EmitReferenceAggregateCodecDelegates(
+                        module,
+                        il,
+                        woven.AggregateCodec,
+                        woven.ElementType);
+                    il.Emit(OpCodes.Call, GenericMethodOver(
+                        api.WriteWholeReferenceAggregateList,
+                        woven.ElementType));
+                }
+                else
+                {
+                    EmitAggregateCodecDelegate(
+                        module,
+                        il,
+                        woven.AggregateCodec.Encode,
+                        woven.ElementType,
+                        new ArrayType(module.TypeSystem.Byte));
+                    il.Emit(OpCodes.Call, GenericMethodOver(
+                        api.WriteWholeAggregateList, woven.ElementType));
+                }
                 break;
             case ElementMarshalKind.String:
                 il.Emit(OpCodes.Ldarg_1);
@@ -2685,6 +3836,12 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             case ElementMarshalKind.ComponentRef:
                 il.Emit(OpCodes.Ldarg_1);
                 il.Emit(OpCodes.Call, GenericMethodOver(api.WriteWholeListComponentRefs, woven.ElementType));
+                break;
+            case ElementMarshalKind.SerializedReference:
+                il.Emit(OpCodes.Ldarg_1);
+                il.Emit(OpCodes.Call, GenericMethodOver(
+                    api.WriteWholeSerializedReferenceList,
+                    woven.ElementType));
                 break;
             default:
                 il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
@@ -2748,18 +3905,27 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     {
         bool isAggregate = woven.KeyKind == ElementMarshalKind.Aggregate ||
                            woven.ValueKind == ElementMarshalKind.Aggregate;
+        bool isSerializedReference =
+            woven.ValueKind == ElementMarshalKind.SerializedReference;
+        bool isReferenceAggregate =
+            woven.ValueAggregateCodec?.ContainsSerializedReferences == true;
         bool isReference = woven.ValueKind is
-            ElementMarshalKind.AssetRef or ElementMarshalKind.NodeRef or ElementMarshalKind.ComponentRef;
+            ElementMarshalKind.AssetRef or ElementMarshalKind.NodeRef or
+            ElementMarshalKind.ComponentRef or ElementMarshalKind.SerializedReference;
         MethodReference open = woven.ValueKind switch
         {
             ElementMarshalKind.AssetRef => api.CreateAssetRefDictionaryShim,
             ElementMarshalKind.NodeRef => api.CreateNodeRefDictionaryShim,
             ElementMarshalKind.ComponentRef => api.CreateComponentRefDictionaryShim,
+            ElementMarshalKind.SerializedReference =>
+                api.CreateSerializedReferenceDictionaryValueShim,
             _ => api.CreateDictionaryShim,
         };
-        if (isAggregate)
+        if (isAggregate && !isSerializedReference)
         {
-            open = api.CreateAggregateDictionaryShim;
+            open = isReferenceAggregate
+                ? api.CreateReferenceAggregateDictionaryValueShim
+                : api.CreateAggregateDictionaryShim;
         }
         MethodReference create = GenericMethodOver(open, woven.KeyType, woven.ValueType);
 
@@ -2772,7 +3938,22 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         il.Append(Instruction.Create(OpCodes.Ldarg_0));
         il.Append(Instruction.Create(OpCodes.Ldstr, woven.Field.Name));
         il.Append(Instruction.Create(OpCodes.Ldc_I4, (int)woven.KeyTag));
-        if (isAggregate)
+        if (isSerializedReference)
+        {
+            EmitOptionalAggregateCodecDelegates(
+                module, il, woven.KeyAggregateCodec, woven.KeyType);
+        }
+        else if (isReferenceAggregate)
+        {
+            EmitOptionalAggregateCodecDelegates(
+                module, il, woven.KeyAggregateCodec, woven.KeyType);
+            EmitReferenceAggregateCodecDelegates(
+                module,
+                il,
+                woven.ValueAggregateCodec!,
+                woven.ValueType);
+        }
+        else if (isAggregate)
         {
             il.Append(Instruction.Create(OpCodes.Ldc_I4, (int)woven.ValueTag));
             EmitOptionalAggregateCodecDelegates(
@@ -2796,25 +3977,51 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     {
         bool isAggregate = woven.KeyKind == ElementMarshalKind.Aggregate ||
                            woven.ValueKind == ElementMarshalKind.Aggregate;
+        bool isSerializedReference =
+            woven.ValueKind == ElementMarshalKind.SerializedReference;
+        bool isReferenceAggregate =
+            woven.ValueAggregateCodec?.ContainsSerializedReferences == true;
         bool isReference = woven.ValueKind is
-            ElementMarshalKind.AssetRef or ElementMarshalKind.NodeRef or ElementMarshalKind.ComponentRef;
+            ElementMarshalKind.AssetRef or ElementMarshalKind.NodeRef or
+            ElementMarshalKind.ComponentRef or ElementMarshalKind.SerializedReference;
         MethodReference open = woven.ValueKind switch
         {
             ElementMarshalKind.AssetRef => api.WriteWholeDictionaryAssetRefs,
             ElementMarshalKind.NodeRef => api.WriteWholeDictionaryNodeRefs,
             ElementMarshalKind.ComponentRef => api.WriteWholeDictionaryComponentRefs,
+            ElementMarshalKind.SerializedReference =>
+                api.WriteWholeSerializedReferenceDictionary,
             _ => api.WriteWholeDictionaryValue,
         };
-        if (isAggregate)
+        if (isAggregate && !isSerializedReference)
         {
-            open = api.WriteWholeAggregateDictionary;
+            open = isReferenceAggregate
+                ? api.WriteWholeReferenceAggregateDictionary
+                : api.WriteWholeAggregateDictionary;
         }
 
         ILProcessor il = setAll.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Ldstr, woven.Field.Name);
         il.Emit(OpCodes.Ldc_I4, (int)woven.KeyTag);
-        if (isAggregate)
+        if (isSerializedReference)
+        {
+            EmitOptionalAggregateCodecDelegates(
+                module, il, woven.KeyAggregateCodec, woven.KeyType);
+            il.Emit(OpCodes.Ldarg_1);
+        }
+        else if (isReferenceAggregate)
+        {
+            EmitOptionalAggregateCodecDelegates(
+                module, il, woven.KeyAggregateCodec, woven.KeyType);
+            il.Emit(OpCodes.Ldarg_1);
+            EmitReferenceAggregateCodecDelegates(
+                module,
+                il,
+                woven.ValueAggregateCodec!,
+                woven.ValueType);
+        }
+        else if (isAggregate)
         {
             il.Emit(OpCodes.Ldc_I4, (int)woven.ValueTag);
             il.Emit(OpCodes.Ldarg_1);
@@ -2875,13 +4082,18 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         WeaveApi api, MethodDefinition getter, WovenSetField woven, FieldDefinition cache)
     {
         bool isReference = woven.ElementKind is
-            ElementMarshalKind.AssetRef or ElementMarshalKind.NodeRef or ElementMarshalKind.ComponentRef;
+            ElementMarshalKind.AssetRef or ElementMarshalKind.NodeRef or
+            ElementMarshalKind.ComponentRef or ElementMarshalKind.SerializedReference;
         MethodReference open = woven.ElementKind switch
         {
+            ElementMarshalKind.Aggregate when
+                woven.AggregateCodec!.ContainsSerializedReferences =>
+                api.CreateReferenceAggregateHashSetShim,
             ElementMarshalKind.Aggregate => api.CreateAggregateHashSetShim,
             ElementMarshalKind.AssetRef => api.CreateAssetRefHashSetShim,
             ElementMarshalKind.NodeRef => api.CreateNodeRefHashSetShim,
             ElementMarshalKind.ComponentRef => api.CreateComponentRefHashSetShim,
+            ElementMarshalKind.SerializedReference => api.CreateSerializedReferenceHashSetShim,
             _ => api.CreateHashSetShim,
         };
         MethodReference create = GenericMethodOver(open, woven.ElementType);
@@ -2896,18 +4108,29 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         il.Append(Instruction.Create(OpCodes.Ldstr, woven.Field.Name));
         if (woven.ElementKind == ElementMarshalKind.Aggregate)
         {
-            EmitAggregateCodecDelegate(
-                module,
-                il,
-                woven.AggregateCodec!.Encode,
-                woven.ElementType,
-                new ArrayType(module.TypeSystem.Byte));
-            EmitAggregateCodecDelegate(
-                module,
-                il,
-                woven.AggregateCodec.Decode,
-                new ArrayType(module.TypeSystem.Byte),
-                woven.ElementType);
+            if (woven.AggregateCodec!.ContainsSerializedReferences)
+            {
+                EmitReferenceAggregateCodecDelegates(
+                    module,
+                    il,
+                    woven.AggregateCodec,
+                    woven.ElementType);
+            }
+            else
+            {
+                EmitAggregateCodecDelegate(
+                    module,
+                    il,
+                    woven.AggregateCodec.Encode,
+                    woven.ElementType,
+                    new ArrayType(module.TypeSystem.Byte));
+                EmitAggregateCodecDelegate(
+                    module,
+                    il,
+                    woven.AggregateCodec.Decode,
+                    new ArrayType(module.TypeSystem.Byte),
+                    woven.ElementType);
+            }
         }
         else if (!isReference)
         {
@@ -2924,13 +4147,18 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         ModuleDefinition module, WeaveApi api, MethodDefinition setAll, WovenSetField woven)
     {
         bool isReference = woven.ElementKind is
-            ElementMarshalKind.AssetRef or ElementMarshalKind.NodeRef or ElementMarshalKind.ComponentRef;
+            ElementMarshalKind.AssetRef or ElementMarshalKind.NodeRef or
+            ElementMarshalKind.ComponentRef or ElementMarshalKind.SerializedReference;
         MethodReference open = woven.ElementKind switch
         {
+            ElementMarshalKind.Aggregate when
+                woven.AggregateCodec!.ContainsSerializedReferences =>
+                api.WriteWholeReferenceAggregateHashSet,
             ElementMarshalKind.Aggregate => api.WriteWholeAggregateHashSet,
             ElementMarshalKind.AssetRef => api.WriteWholeHashSetAssetRefs,
             ElementMarshalKind.NodeRef => api.WriteWholeHashSetNodeRefs,
             ElementMarshalKind.ComponentRef => api.WriteWholeHashSetComponentRefs,
+            ElementMarshalKind.SerializedReference => api.WriteWholeSerializedReferenceHashSet,
             _ => api.WriteWholeHashSetValue,
         };
 
@@ -2940,12 +4168,23 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         if (woven.ElementKind == ElementMarshalKind.Aggregate)
         {
             il.Emit(OpCodes.Ldarg_1);
-            EmitAggregateCodecDelegate(
-                module,
-                il,
-                woven.AggregateCodec!.Encode,
-                woven.ElementType,
-                new ArrayType(module.TypeSystem.Byte));
+            if (woven.AggregateCodec!.ContainsSerializedReferences)
+            {
+                EmitReferenceAggregateCodecDelegates(
+                    module,
+                    il,
+                    woven.AggregateCodec,
+                    woven.ElementType);
+            }
+            else
+            {
+                EmitAggregateCodecDelegate(
+                    module,
+                    il,
+                    woven.AggregateCodec.Encode,
+                    woven.ElementType,
+                    new ArrayType(module.TypeSystem.Byte));
+            }
         }
         else
         {
@@ -4983,7 +6222,10 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     if (isConstructor && method.DeclaringType == woven.Field.DeclaringType &&
                         IsThisFieldReceiver(method, instruction))
                     {
-                        ctorDrops.Add(instruction);
+                        if (!woven.PreserveConstructorScratch)
+                        {
+                            ctorDrops.Add(instruction);
+                        }
                     }
                     else
                     {
@@ -5261,7 +6503,10 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     if (isConstructor && method.DeclaringType == woven.Field.DeclaringType &&
                         IsThisFieldReceiver(method, instruction))
                     {
-                        ctorDrops.Add(instruction);
+                        if (!woven.PreserveConstructorScratch)
+                        {
+                            ctorDrops.Add(instruction);
+                        }
                     }
                     else
                     {
@@ -6164,9 +7409,13 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                         continue;
                     }
 
-                    bool drop = isConstructor && method.DeclaringType == woven.Field.DeclaringType &&
+                    bool constructorScratch =
+                        isConstructor && method.DeclaringType == woven.Field.DeclaringType &&
                         IsThisFieldReceiver(method, instruction);
-                    stores.Add((instruction, woven, drop));
+                    if (!constructorScratch || !woven.PreserveConstructorScratch)
+                    {
+                        stores.Add((instruction, woven, constructorScratch));
+                    }
                 }
                 else if (instruction.OpCode == OpCodes.Ldflda)
                 {
@@ -6851,9 +8100,13 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                         continue;
                     }
 
-                    bool drop = isConstructor && method.DeclaringType == woven.Field.DeclaringType &&
+                    bool constructorScratch =
+                        isConstructor && method.DeclaringType == woven.Field.DeclaringType &&
                         IsThisFieldReceiver(method, instruction);
-                    stores.Add((instruction, woven, drop));
+                    if (!constructorScratch || !woven.PreserveConstructorScratch)
+                    {
+                        stores.Add((instruction, woven, constructorScratch));
+                    }
                 }
                 else if (instruction.OpCode == OpCodes.Ldflda)
                 {
@@ -7260,7 +8513,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     private sealed record ManifestField(
         string Name, IReadOnlyList<string> MemberPath, IReadOnlyList<string> Aliases,
         int Size, int Align, byte Tag,
-        bool HasInitializer, JsonElement DefaultValue);
+        bool HasInitializer, JsonElement DefaultValue,
+        ManifestReferenceContract? ReferenceContract);
 
     private sealed record ManifestDynamicField(
         string Name, IReadOnlyList<string> MemberPath, IReadOnlyList<string> Aliases,
@@ -7268,14 +8522,26 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         bool HasInitializer, JsonElement DefaultValue,
         IReadOnlyList<ManifestLayoutLeaf> ElementLayout,
         IReadOnlyList<ManifestLayoutLeaf> KeyLayout,
-        IReadOnlyList<ManifestLayoutLeaf> ValueLayout);
+        IReadOnlyList<ManifestLayoutLeaf> ValueLayout,
+        ManifestReferenceContract? ReferenceContract);
 
     private sealed record ManifestLayoutLeaf(
-        IReadOnlyList<string> Path, byte Tag, IReadOnlyList<string> Aliases);
+        IReadOnlyList<string> Path, byte Tag, IReadOnlyList<string> Aliases,
+        ManifestReferenceContract? ReferenceContract);
+
+    private sealed record ManifestReferenceImplementer(string FullName, ulong TypeId);
+
+    private sealed record ManifestReferenceContract(
+        string DeclaredType,
+        IReadOnlyList<ManifestReferenceImplementer> Implementers);
 
     private sealed record ManifestAggregateField(
         string Name, IReadOnlyList<string> MemberPath, IReadOnlyList<string> Aliases,
         string TypeName, bool IsValueType);
+
+    private sealed record ParsedManifest(
+        List<ManifestType> ScriptTypes,
+        List<ManifestType> ReferenceTypes);
 
     private sealed record ManifestType(
         string FullName, ulong TypeId, IReadOnlyList<string> TypeAliases,
@@ -7335,6 +8601,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         public MethodDefinition Length { get; set; } = null!;
         public MethodDefinition SetAll { get; set; } = null!;
         public AggregateRoleCodec? AggregateCodec { get; set; }
+        public bool PreserveConstructorScratch { get; set; }
     }
 
     /// <summary>
@@ -7377,6 +8644,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         public MethodDefinition ShimGetter { get; set; } = null!;
         public MethodDefinition SetAll { get; set; } = null!;
         public AggregateRoleCodec? AggregateCodec { get; set; }
+        public bool PreserveConstructorScratch { get; set; }
     }
 
     private sealed class WovenDictionaryField
@@ -7417,6 +8685,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         public MethodDefinition SetAll { get; set; } = null!;
         public AggregateRoleCodec? KeyAggregateCodec { get; set; }
         public AggregateRoleCodec? ValueAggregateCodec { get; set; }
+        public bool PreserveConstructorScratch { get; set; }
     }
 
     private sealed class WovenSetField
@@ -7447,6 +8716,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         public MethodDefinition ShimGetter { get; set; } = null!;
         public MethodDefinition SetAll { get; set; } = null!;
         public AggregateRoleCodec? AggregateCodec { get; set; }
+        public bool PreserveConstructorScratch { get; set; }
     }
 
     private sealed class AggregateRoleCodec
@@ -7464,6 +8734,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         public string RoleName { get; }
         public TypeReference ValueType { get; }
         public IReadOnlyList<ManifestLayoutLeaf> Layout { get; }
+        public bool ContainsSerializedReferences =>
+            Layout.Any(leaf => leaf.Tag == SerializedReferenceRidTypeTag);
         public MethodDefinition Encode { get; set; } = null!;
         public MethodDefinition Decode { get; set; } = null!;
     }
@@ -7577,6 +8849,10 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             WriteNodeRefField = ResolveScriptMethod(module, "WriteNodeRefField");
             ReadComponentRefField = ResolveScriptMethod(module, "ReadComponentRefField");
             WriteComponentRefField = ResolveScriptMethod(module, "WriteComponentRefField");
+            ReadSerializedReferenceField = ResolveScriptMethod(
+                module, "ReadSerializedReferenceField");
+            WriteSerializedReferenceField = ResolveScriptMethod(
+                module, "WriteSerializedReferenceField");
 
             // The string-field accessors and the cache struct that backs them.
             // Resolved eagerly like the reference helpers; a string weave threads
@@ -7613,6 +8889,20 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             WriteArrayAssetRefValue = ResolveScriptMethod(module, "WriteArrayAssetRefValue");
             WriteArrayNodeRefValue = ResolveScriptMethod(module, "WriteArrayNodeRefValue");
             WriteArrayComponentRefValue = ResolveScriptMethod(module, "WriteArrayComponentRefValue");
+            ReadSerializedReferenceArrayElement = ResolveScriptMethod(
+                module, "ReadSerializedReferenceArrayElement");
+            WriteSerializedReferenceArrayElement = ResolveScriptMethod(
+                module, "WriteSerializedReferenceArrayElement");
+            WriteWholeSerializedReferenceArray = ResolveScriptMethod(
+                module, "WriteWholeSerializedReferenceArray");
+            ReadReferenceAggregateArrayLength = ResolveScriptMethod(
+                module, "ReadReferenceAggregateArrayLength");
+            ReadReferenceAggregateArrayElement = ResolveScriptMethod(
+                module, "ReadReferenceAggregateArrayElement");
+            WriteReferenceAggregateArrayElement = ResolveScriptMethod(
+                module, "WriteReferenceAggregateArrayElement");
+            WriteWholeReferenceAggregateArray = ResolveScriptMethod(
+                module, "WriteWholeReferenceAggregateArray");
             ReadAggregateArrayElement = ResolveScriptMethod(module, "ReadAggregateArrayElement");
             WriteAggregateArrayElement = ResolveScriptMethod(module, "WriteAggregateArrayElement");
             WriteWholeAggregateArray = ResolveScriptMethod(module, "WriteWholeAggregateArray");
@@ -7620,6 +8910,10 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
             BeginAggregateWrite = ResolveScriptStaticMethod(module, "BeginAggregateWrite");
             BeginAggregateRead = ResolveScriptStaticMethod(module, "BeginAggregateRead");
+            BeginAggregateReferenceWrite = ResolveScriptStaticMethod(
+                module, "BeginAggregateReferenceWrite");
+            BeginAggregateReferenceRead = ResolveScriptStaticMethod(
+                module, "BeginAggregateReferenceRead");
             TypeDefinition scriptDefinition = ResolveEngineType(module, AcaciaScriptFullName, out _);
             AggregateFieldWriterDef = scriptDefinition.NestedTypes.FirstOrDefault(
                 type => type.Name == "AggregateFieldWriter")
@@ -7635,11 +8929,17 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             AggregateWriterWriteAssetRef = ImportNestedMethod(module, AggregateFieldWriterDef, "WriteAssetRef");
             AggregateWriterWriteNode = ImportNestedMethod(module, AggregateFieldWriterDef, "WriteNode");
             AggregateWriterWriteComponent = ImportNestedMethod(module, AggregateFieldWriterDef, "WriteComponent");
+            AggregateWriterWriteSerializedReference = ImportNestedMethod(
+                module, AggregateFieldWriterDef, "WriteSerializedReference");
             AggregateWriterFinish = ImportNestedMethod(module, AggregateFieldWriterDef, "Finish");
+            AggregateWriterFinishReference = ImportNestedMethod(
+                module, AggregateFieldWriterDef, "FinishReference");
             AggregateReaderRead = ImportNestedMethod(module, AggregateFieldReaderDef, "Read");
             AggregateReaderReadAssetRef = ImportNestedMethod(module, AggregateFieldReaderDef, "ReadAssetRef");
             AggregateReaderReadNode = ImportNestedMethod(module, AggregateFieldReaderDef, "ReadNode");
             AggregateReaderReadComponent = ImportNestedMethod(module, AggregateFieldReaderDef, "ReadComponent");
+            AggregateReaderReadSerializedReference = ImportNestedMethod(
+                module, AggregateFieldReaderDef, "ReadSerializedReference");
             AggregateReaderFinish = ImportNestedMethod(module, AggregateFieldReaderDef, "Finish");
 
             BeginAggregateRootWrite = ResolveScriptMethod(module, "BeginAggregateRootWrite");
@@ -7657,6 +8957,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 module, AggregateRootWriteBatchDef, "StageNodeRef");
             AggregateRootStageComponentRef = ImportNestedMethod(
                 module, AggregateRootWriteBatchDef, "StageComponentRef");
+            AggregateRootStageSerializedReference = ImportNestedMethod(
+                module, AggregateRootWriteBatchDef, "StageSerializedReference");
             AggregateRootStageString = ImportNestedMethod(
                 module, AggregateRootWriteBatchDef, "StageString");
             AggregateRootStageArrayValue = ImportNestedMethod(
@@ -7671,6 +8973,10 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 module, AggregateRootWriteBatchDef, "StageArrayComponentRefs");
             AggregateRootStageArrayAggregate = ImportNestedMethod(
                 module, AggregateRootWriteBatchDef, "StageArrayAggregate");
+            AggregateRootStageArrayReferenceAggregate = ImportNestedMethod(
+                module, AggregateRootWriteBatchDef, "StageArrayReferenceAggregate");
+            AggregateRootStageArraySerializedReferences = ImportNestedMethod(
+                module, AggregateRootWriteBatchDef, "StageArraySerializedReferences");
             AggregateRootStageListValue = ImportNestedMethod(
                 module, AggregateRootWriteBatchDef, "StageListValue");
             AggregateRootStageListStrings = ImportNestedMethod(
@@ -7683,6 +8989,10 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 module, AggregateRootWriteBatchDef, "StageListComponentRefs");
             AggregateRootStageListAggregate = ImportNestedMethod(
                 module, AggregateRootWriteBatchDef, "StageListAggregate");
+            AggregateRootStageListReferenceAggregate = ImportNestedMethod(
+                module, AggregateRootWriteBatchDef, "StageListReferenceAggregate");
+            AggregateRootStageListSerializedReferences = ImportNestedMethod(
+                module, AggregateRootWriteBatchDef, "StageListSerializedReferences");
             AggregateRootStageDictionaryValue = ImportNestedMethod(
                 module, AggregateRootWriteBatchDef, "StageDictionaryValue");
             AggregateRootStageDictionaryAssetRefs = ImportNestedMethod(
@@ -7693,6 +9003,10 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 module, AggregateRootWriteBatchDef, "StageDictionaryComponentRefs");
             AggregateRootStageDictionaryAggregate = ImportNestedMethod(
                 module, AggregateRootWriteBatchDef, "StageDictionaryAggregate");
+            AggregateRootStageDictionaryReferenceAggregate = ImportNestedMethod(
+                module, AggregateRootWriteBatchDef, "StageDictionaryReferenceAggregate");
+            AggregateRootStageDictionarySerializedReferences = ImportNestedMethod(
+                module, AggregateRootWriteBatchDef, "StageDictionarySerializedReferences");
             AggregateRootStageHashSetValue = ImportNestedMethod(
                 module, AggregateRootWriteBatchDef, "StageHashSetValue");
             AggregateRootStageHashSetAssetRefs = ImportNestedMethod(
@@ -7703,6 +9017,10 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 module, AggregateRootWriteBatchDef, "StageHashSetComponentRefs");
             AggregateRootStageHashSetAggregate = ImportNestedMethod(
                 module, AggregateRootWriteBatchDef, "StageHashSetAggregate");
+            AggregateRootStageHashSetReferenceAggregate = ImportNestedMethod(
+                module, AggregateRootWriteBatchDef, "StageHashSetReferenceAggregate");
+            AggregateRootStageHashSetSerializedReferences = ImportNestedMethod(
+                module, AggregateRootWriteBatchDef, "StageHashSetSerializedReferences");
 
             // The woven List<T> live view (AcaciaScriptList`1) and the AcaciaScript
             // helpers its shim getters and set-all forwarders call. The view type
@@ -7721,9 +9039,17 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             CreateAssetRefListShim = ResolveScriptMethod(module, "CreateAssetRefListShim");
             CreateNodeRefListShim = ResolveScriptMethod(module, "CreateNodeRefListShim");
             CreateComponentRefListShim = ResolveScriptMethod(module, "CreateComponentRefListShim");
+            CreateSerializedReferenceListShim = ResolveScriptMethod(
+                module, "CreateSerializedReferenceListShim");
+            CreateReferenceAggregateListShim = ResolveScriptMethod(
+                module, "CreateReferenceAggregateListShim");
             WriteWholeListAssetRefs = ResolveScriptMethod(module, "WriteWholeListAssetRefs");
             WriteWholeListNodeRefs = ResolveScriptMethod(module, "WriteWholeListNodeRefs");
             WriteWholeListComponentRefs = ResolveScriptMethod(module, "WriteWholeListComponentRefs");
+            WriteWholeSerializedReferenceList = ResolveScriptMethod(
+                module, "WriteWholeSerializedReferenceList");
+            WriteWholeReferenceAggregateList = ResolveScriptMethod(
+                module, "WriteWholeReferenceAggregateList");
             TypeDefinition listViewDef = ResolveEngineType(module, AcaciaScriptListOpenTypeName, out _);
             AcaciaScriptListDef = listViewDef;
             AcaciaScriptListEnumeratorDef = listViewDef.NestedTypes.First(t => t.Name == "Enumerator");
@@ -7739,11 +9065,19 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             CreateAssetRefDictionaryShim = ResolveScriptMethod(module, "CreateAssetRefDictionaryShim");
             CreateNodeRefDictionaryShim = ResolveScriptMethod(module, "CreateNodeRefDictionaryShim");
             CreateComponentRefDictionaryShim = ResolveScriptMethod(module, "CreateComponentRefDictionaryShim");
+            CreateSerializedReferenceDictionaryValueShim = ResolveScriptMethod(
+                module, "CreateSerializedReferenceDictionaryValueShim");
+            CreateReferenceAggregateDictionaryValueShim = ResolveScriptMethod(
+                module, "CreateReferenceAggregateDictionaryValueShim");
             WriteWholeDictionaryValue = ResolveScriptMethod(module, "WriteWholeDictionaryValue");
             WriteWholeAggregateDictionary = ResolveScriptMethod(module, "WriteWholeAggregateDictionary");
             WriteWholeDictionaryAssetRefs = ResolveScriptMethod(module, "WriteWholeDictionaryAssetRefs");
             WriteWholeDictionaryNodeRefs = ResolveScriptMethod(module, "WriteWholeDictionaryNodeRefs");
             WriteWholeDictionaryComponentRefs = ResolveScriptMethod(module, "WriteWholeDictionaryComponentRefs");
+            WriteWholeSerializedReferenceDictionary = ResolveScriptMethod(
+                module, "WriteWholeSerializedReferenceDictionary");
+            WriteWholeReferenceAggregateDictionary = ResolveScriptMethod(
+                module, "WriteWholeReferenceAggregateDictionary");
 
             TypeDefinition dictionaryViewDef = ResolveEngineType(
                 module, AcaciaScriptDictionaryOpenTypeName, out _);
@@ -7780,11 +9114,19 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             CreateAssetRefHashSetShim = ResolveScriptMethod(module, "CreateAssetRefHashSetShim");
             CreateNodeRefHashSetShim = ResolveScriptMethod(module, "CreateNodeRefHashSetShim");
             CreateComponentRefHashSetShim = ResolveScriptMethod(module, "CreateComponentRefHashSetShim");
+            CreateSerializedReferenceHashSetShim = ResolveScriptMethod(
+                module, "CreateSerializedReferenceHashSetShim");
+            CreateReferenceAggregateHashSetShim = ResolveScriptMethod(
+                module, "CreateReferenceAggregateHashSetShim");
             WriteWholeHashSetValue = ResolveScriptMethod(module, "WriteWholeHashSetValue");
             WriteWholeAggregateHashSet = ResolveScriptMethod(module, "WriteWholeAggregateHashSet");
             WriteWholeHashSetAssetRefs = ResolveScriptMethod(module, "WriteWholeHashSetAssetRefs");
             WriteWholeHashSetNodeRefs = ResolveScriptMethod(module, "WriteWholeHashSetNodeRefs");
             WriteWholeHashSetComponentRefs = ResolveScriptMethod(module, "WriteWholeHashSetComponentRefs");
+            WriteWholeSerializedReferenceHashSet = ResolveScriptMethod(
+                module, "WriteWholeSerializedReferenceHashSet");
+            WriteWholeReferenceAggregateHashSet = ResolveScriptMethod(
+                module, "WriteWholeReferenceAggregateHashSet");
 
             TypeDefinition hashSetViewDef = ResolveEngineType(module, AcaciaScriptHashSetOpenTypeName, out _);
             AcaciaScriptHashSetDef = hashSetViewDef;
@@ -7808,6 +9150,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         public MethodReference WriteNodeRefField { get; }
         public MethodReference ReadComponentRefField { get; }
         public MethodReference WriteComponentRefField { get; }
+        public MethodReference ReadSerializedReferenceField { get; }
+        public MethodReference WriteSerializedReferenceField { get; }
         public MethodReference ReadStringField { get; }
         public MethodReference WriteStringField { get; }
         public TypeReference ScriptStringFieldCache { get; }
@@ -7827,23 +9171,35 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         public MethodReference WriteArrayAssetRefValue { get; }
         public MethodReference WriteArrayNodeRefValue { get; }
         public MethodReference WriteArrayComponentRefValue { get; }
+        public MethodReference ReadSerializedReferenceArrayElement { get; }
+        public MethodReference WriteSerializedReferenceArrayElement { get; }
+        public MethodReference WriteWholeSerializedReferenceArray { get; }
+        public MethodReference ReadReferenceAggregateArrayLength { get; }
+        public MethodReference ReadReferenceAggregateArrayElement { get; }
+        public MethodReference WriteReferenceAggregateArrayElement { get; }
+        public MethodReference WriteWholeReferenceAggregateArray { get; }
         public MethodReference ReadAggregateArrayElement { get; }
         public MethodReference WriteAggregateArrayElement { get; }
         public MethodReference WriteWholeAggregateArray { get; }
         public MethodReference IsDynamicCollectionNull { get; }
         public MethodReference BeginAggregateWrite { get; }
         public MethodReference BeginAggregateRead { get; }
+        public MethodReference BeginAggregateReferenceWrite { get; }
+        public MethodReference BeginAggregateReferenceRead { get; }
         public TypeDefinition AggregateFieldWriterDef { get; }
         public TypeDefinition AggregateFieldReaderDef { get; }
         public MethodReference AggregateWriterWrite { get; }
         public MethodReference AggregateWriterWriteAssetRef { get; }
         public MethodReference AggregateWriterWriteNode { get; }
         public MethodReference AggregateWriterWriteComponent { get; }
+        public MethodReference AggregateWriterWriteSerializedReference { get; }
         public MethodReference AggregateWriterFinish { get; }
+        public MethodReference AggregateWriterFinishReference { get; }
         public MethodReference AggregateReaderRead { get; }
         public MethodReference AggregateReaderReadAssetRef { get; }
         public MethodReference AggregateReaderReadNode { get; }
         public MethodReference AggregateReaderReadComponent { get; }
+        public MethodReference AggregateReaderReadSerializedReference { get; }
         public MethodReference AggregateReaderFinish { get; }
         public MethodReference BeginAggregateRootWrite { get; }
         public MethodReference CommitAggregateRootWrite { get; }
@@ -7852,6 +9208,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         public MethodReference AggregateRootStageAssetRef { get; }
         public MethodReference AggregateRootStageNodeRef { get; }
         public MethodReference AggregateRootStageComponentRef { get; }
+        public MethodReference AggregateRootStageSerializedReference { get; }
         public MethodReference AggregateRootStageString { get; }
         public MethodReference AggregateRootStageArrayValue { get; }
         public MethodReference AggregateRootStageArrayStrings { get; }
@@ -7859,22 +9216,30 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         public MethodReference AggregateRootStageArrayNodeRefs { get; }
         public MethodReference AggregateRootStageArrayComponentRefs { get; }
         public MethodReference AggregateRootStageArrayAggregate { get; }
+        public MethodReference AggregateRootStageArrayReferenceAggregate { get; }
+        public MethodReference AggregateRootStageArraySerializedReferences { get; }
         public MethodReference AggregateRootStageListValue { get; }
         public MethodReference AggregateRootStageListStrings { get; }
         public MethodReference AggregateRootStageListAssetRefs { get; }
         public MethodReference AggregateRootStageListNodeRefs { get; }
         public MethodReference AggregateRootStageListComponentRefs { get; }
         public MethodReference AggregateRootStageListAggregate { get; }
+        public MethodReference AggregateRootStageListReferenceAggregate { get; }
+        public MethodReference AggregateRootStageListSerializedReferences { get; }
         public MethodReference AggregateRootStageDictionaryValue { get; }
         public MethodReference AggregateRootStageDictionaryAssetRefs { get; }
         public MethodReference AggregateRootStageDictionaryNodeRefs { get; }
         public MethodReference AggregateRootStageDictionaryComponentRefs { get; }
         public MethodReference AggregateRootStageDictionaryAggregate { get; }
+        public MethodReference AggregateRootStageDictionaryReferenceAggregate { get; }
+        public MethodReference AggregateRootStageDictionarySerializedReferences { get; }
         public MethodReference AggregateRootStageHashSetValue { get; }
         public MethodReference AggregateRootStageHashSetAssetRefs { get; }
         public MethodReference AggregateRootStageHashSetNodeRefs { get; }
         public MethodReference AggregateRootStageHashSetComponentRefs { get; }
         public MethodReference AggregateRootStageHashSetAggregate { get; }
+        public MethodReference AggregateRootStageHashSetReferenceAggregate { get; }
+        public MethodReference AggregateRootStageHashSetSerializedReferences { get; }
         public MethodReference CreateListShim { get; }
         public MethodReference CreateAggregateListShim { get; }
         public MethodReference WriteWholeListValue { get; }
@@ -7883,9 +9248,13 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         public MethodReference CreateAssetRefListShim { get; }
         public MethodReference CreateNodeRefListShim { get; }
         public MethodReference CreateComponentRefListShim { get; }
+        public MethodReference CreateSerializedReferenceListShim { get; }
+        public MethodReference CreateReferenceAggregateListShim { get; }
         public MethodReference WriteWholeListAssetRefs { get; }
         public MethodReference WriteWholeListNodeRefs { get; }
         public MethodReference WriteWholeListComponentRefs { get; }
+        public MethodReference WriteWholeSerializedReferenceList { get; }
+        public MethodReference WriteWholeReferenceAggregateList { get; }
 
         /// <summary>The open <c>AcaciaScriptList`1</c> view definition (member lookup source).</summary>
         public TypeDefinition AcaciaScriptListDef { get; }
@@ -7908,11 +9277,15 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         public MethodReference CreateAssetRefDictionaryShim { get; }
         public MethodReference CreateNodeRefDictionaryShim { get; }
         public MethodReference CreateComponentRefDictionaryShim { get; }
+        public MethodReference CreateSerializedReferenceDictionaryValueShim { get; }
+        public MethodReference CreateReferenceAggregateDictionaryValueShim { get; }
         public MethodReference WriteWholeDictionaryValue { get; }
         public MethodReference WriteWholeAggregateDictionary { get; }
         public MethodReference WriteWholeDictionaryAssetRefs { get; }
         public MethodReference WriteWholeDictionaryNodeRefs { get; }
         public MethodReference WriteWholeDictionaryComponentRefs { get; }
+        public MethodReference WriteWholeSerializedReferenceDictionary { get; }
+        public MethodReference WriteWholeReferenceAggregateDictionary { get; }
         public TypeDefinition AcaciaScriptDictionaryDef { get; }
         public TypeDefinition AcaciaScriptDictionaryEnumeratorDef { get; }
         public TypeDefinition AcaciaScriptDictionaryKeyCollectionDef { get; }
@@ -7930,11 +9303,15 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         public MethodReference CreateAssetRefHashSetShim { get; }
         public MethodReference CreateNodeRefHashSetShim { get; }
         public MethodReference CreateComponentRefHashSetShim { get; }
+        public MethodReference CreateSerializedReferenceHashSetShim { get; }
+        public MethodReference CreateReferenceAggregateHashSetShim { get; }
         public MethodReference WriteWholeHashSetValue { get; }
         public MethodReference WriteWholeAggregateHashSet { get; }
         public MethodReference WriteWholeHashSetAssetRefs { get; }
         public MethodReference WriteWholeHashSetNodeRefs { get; }
         public MethodReference WriteWholeHashSetComponentRefs { get; }
+        public MethodReference WriteWholeSerializedReferenceHashSet { get; }
+        public MethodReference WriteWholeReferenceAggregateHashSet { get; }
         public TypeDefinition AcaciaScriptHashSetDef { get; }
         public TypeDefinition AcaciaScriptHashSetEnumeratorDef { get; }
         public MethodDefinition HashSetGetEnumerator { get; }
@@ -8008,7 +9385,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         // The engine defines these types. When the engine weaves itself the types
         // live in the module being rewritten (no self-reference to resolve);
         // otherwise they come from the referenced engine implementation assembly.
-        private static TypeDefinition ResolveEngineType(
+        internal static TypeDefinition ResolveEngineType(
             ModuleDefinition module, string fullName, out bool local)
         {
             TypeDefinition? inModule = module.GetType(fullName);

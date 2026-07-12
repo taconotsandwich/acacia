@@ -33,6 +33,8 @@ public sealed partial class Tier1FieldWeavePass
         public IReadOnlyList<AggregateNode> Nodes { get; }
         public MethodDefinition Getter { get; set; } = null!;
         public MethodDefinition Setter { get; set; } = null!;
+        public MethodDefinition ReferenceCaptureHelper { get; set; } = null!;
+        public bool PreserveConstructorScratch { get; set; }
         public Dictionary<string, MethodDefinition> AtomicWritebacks { get; } =
             new(System.StringComparer.Ordinal);
     }
@@ -66,6 +68,9 @@ public sealed partial class Tier1FieldWeavePass
         public WovenDictionaryField? Dictionary { get; set; }
         public WovenSetField? Set { get; set; }
         public WovenField? Scalar { get; set; }
+        public MethodDefinition? CaptureElementEncoder { get; set; }
+        public MethodDefinition? CaptureKeyEncoder { get; set; }
+        public MethodDefinition? CaptureValueEncoder { get; set; }
     }
 
     private sealed record AggregateMutationRewrite(
@@ -79,15 +84,16 @@ public sealed partial class Tier1FieldWeavePass
         ModuleDefinition module,
         IReadOnlyList<ManifestType> manifestTypes)
     {
-        var typesByName = module.GetTypes().ToDictionary(
-            type => type.FullName.Replace('/', '.'),
-            type => type,
-            System.StringComparer.Ordinal);
         var plan = new Dictionary<FieldDefinition, WovenAggregateField>();
 
         foreach (ManifestType manifestType in manifestTypes)
         {
-            if (!typesByName.TryGetValue(manifestType.FullName, out TypeDefinition? scriptType))
+            TypeDefinition scriptType;
+            try
+            {
+                scriptType = ResolveLocalManifestTypeDefinition(module, manifestType.FullName);
+            }
+            catch (WeaverException)
             {
                 continue;
             }
@@ -150,6 +156,13 @@ public sealed partial class Tier1FieldWeavePass
                         rootField.FieldType,
                         relativePath,
                         $"aggregate root '{rootField.FullName}' fixed leaf '{fixedField.Name}'");
+                    if (fixedField.Tag == SerializedReferenceRidTypeTag)
+                    {
+                        _ = ClassifyAggregateFixedLeaf(
+                            fixedField,
+                            segments[^1].ValueType,
+                            rootField);
+                    }
                     AddAggregateNodes(nodes, segments);
                     leaves.Add(new AggregateRootLeaf(
                         fixedField.Name,
@@ -169,6 +182,14 @@ public sealed partial class Tier1FieldWeavePass
                         rootField.FieldType,
                         relativePath,
                         $"aggregate root '{rootField.FullName}' dynamic leaf '{dynamicField.Name}'");
+                    if (ContainsSerializedReferenceRole(dynamicField))
+                    {
+                        ValidateAggregateDynamicReferenceLeafPlan(
+                            module,
+                            rootField,
+                            dynamicField,
+                            segments[^1].ValueType);
+                    }
                     AddAggregateNodes(nodes, segments);
                     leaves.Add(new AggregateRootLeaf(
                         dynamicField.Name,
@@ -505,6 +526,88 @@ public sealed partial class Tier1FieldWeavePass
             attribute.AttributeType.Name is "SerializeField" or "SerializeFieldAttribute");
     }
 
+    private static void ValidateAggregateDynamicReferenceLeafPlan(
+        ModuleDefinition module,
+        FieldDefinition site,
+        ManifestDynamicField manifest,
+        TypeReference compiledType)
+    {
+        switch (manifest.Kind)
+        {
+            case DynamicArrayKind when compiledType is ArrayType { Rank: 1 } array:
+                ValidateAggregateReferenceCollectionRole(
+                    module,
+                    site,
+                    "element",
+                    manifest.ElementTag,
+                    array.ElementType,
+                    manifest.ElementLayout,
+                    manifest.ReferenceContract);
+                return;
+            case DynamicListKind when compiledType is GenericInstanceType list &&
+                                      list.ElementType.FullName == ListOpenTypeFullName &&
+                                      list.GenericArguments.Count == 1:
+                ValidateAggregateReferenceCollectionRole(
+                    module,
+                    site,
+                    "element",
+                    manifest.ElementTag,
+                    list.GenericArguments[0],
+                    manifest.ElementLayout,
+                    manifest.ReferenceContract);
+                return;
+            case DynamicSetKind when compiledType is GenericInstanceType set &&
+                                     set.ElementType.FullName == HashSetOpenTypeFullName &&
+                                     set.GenericArguments.Count == 1:
+                ValidateAggregateReferenceCollectionRole(
+                    module,
+                    site,
+                    "element",
+                    manifest.ElementTag,
+                    set.GenericArguments[0],
+                    manifest.ElementLayout,
+                    manifest.ReferenceContract);
+                return;
+            case DynamicDictionaryKind when compiledType is GenericInstanceType dictionary &&
+                                            dictionary.ElementType.FullName == DictionaryOpenTypeFullName &&
+                                            dictionary.GenericArguments.Count == 2:
+                ValidateAggregateReferenceCollectionRole(
+                    module,
+                    site,
+                    "key",
+                    manifest.KeyTag,
+                    dictionary.GenericArguments[0],
+                    manifest.KeyLayout,
+                    referenceContract: null);
+                ValidateAggregateReferenceCollectionRole(
+                    module,
+                    site,
+                    "value",
+                    manifest.ValueTag,
+                    dictionary.GenericArguments[1],
+                    manifest.ValueLayout,
+                    manifest.ReferenceContract);
+                return;
+            default:
+                throw new WeaverException(
+                    $"aggregate dynamic reference leaf '{manifest.Name}' has compiled type " +
+                    $"'{compiledType.FullName}' incompatible with dynamic kind {manifest.Kind}.");
+        }
+    }
+
+    private static void ValidateAggregateReferenceCollectionRole(
+        ModuleDefinition module,
+        FieldDefinition site,
+        string role,
+        byte tag,
+        TypeReference compiledType,
+        IReadOnlyList<ManifestLayoutLeaf> layout,
+        ManifestReferenceContract? referenceContract)
+    {
+        _ = ValidateAggregateRole(module, site, role, tag, compiledType, layout);
+        _ = ClassifyElement(tag, compiledType, site, referenceContract);
+    }
+
     private static void CreateAggregateField(
         ModuleDefinition module,
         WeaveApi api,
@@ -664,6 +767,15 @@ public sealed partial class Tier1FieldWeavePass
             ValidateFixedStorageShape(manifest, site.FullName);
             return (FieldWeaveKind.ComponentRef, valueType);
         }
+        if (manifest.Tag == SerializedReferenceRidTypeTag)
+        {
+            ValidateCompiledReferenceContract(
+                valueType,
+                manifest.ReferenceContract,
+                $"aggregate fixed leaf '{manifest.Name}'");
+            ValidateFixedStorageShape(manifest, site.FullName);
+            return (FieldWeaveKind.SerializedReference, valueType);
+        }
         throw new WeaverException(
             $"aggregate fixed leaf '{manifest.Name}' carries tag {manifest.Tag}, which does not match " +
             $"compiled type '{valueType.FullName}' at '{site.FullName}'.");
@@ -757,7 +869,11 @@ public sealed partial class Tier1FieldWeavePass
         ValidateScalarCollectionType(
             synthetic, "array", "element", manifest.ElementTag, elementType);
         (ElementMarshalKind kind, TypeReference refType) =
-            ClassifyElement(manifest.ElementTag, elementType, synthetic);
+            ClassifyElement(
+                manifest.ElementTag,
+                elementType,
+                synthetic,
+                manifest.ReferenceContract);
         var field = new WovenArrayField(
             owner,
             synthetic,
@@ -796,7 +912,11 @@ public sealed partial class Tier1FieldWeavePass
         ValidateScalarCollectionType(
             synthetic, "list", "element", manifest.ElementTag, elementType);
         (ElementMarshalKind kind, TypeReference _) =
-            ClassifyElement(manifest.ElementTag, elementType, synthetic);
+            ClassifyElement(
+                manifest.ElementTag,
+                elementType,
+                synthetic,
+                manifest.ReferenceContract);
         var field = new WovenListField(
             owner,
             synthetic,
@@ -846,7 +966,11 @@ public sealed partial class Tier1FieldWeavePass
         (ElementMarshalKind keyKind, TypeReference _) =
             ClassifyElement(manifest.KeyTag, keyType, synthetic);
         (ElementMarshalKind valueKind, TypeReference _) =
-            ClassifyElement(manifest.ValueTag, valueType, synthetic);
+            ClassifyElement(
+                manifest.ValueTag,
+                valueType,
+                synthetic,
+                manifest.ReferenceContract);
         var field = new WovenDictionaryField(
             owner,
             synthetic,
@@ -889,7 +1013,11 @@ public sealed partial class Tier1FieldWeavePass
         ValidateScalarCollectionType(
             synthetic, "set", "element", manifest.ElementTag, elementType);
         (ElementMarshalKind kind, TypeReference _) =
-            ClassifyElement(manifest.ElementTag, elementType, synthetic);
+            ClassifyElement(
+                manifest.ElementTag,
+                elementType,
+                synthetic,
+                manifest.ReferenceContract);
         var field = new WovenSetField(
             owner,
             synthetic,
@@ -1222,6 +1350,13 @@ public sealed partial class Tier1FieldWeavePass
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
                 method = GenericMethodOver(api.AggregateRootStageComponentRef, leaf.ValueType);
                 break;
+            case FieldWeaveKind.SerializedReference:
+                il.Emit(OpCodes.Ldc_I4, scalar.Offset);
+                EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
+                method = GenericMethodOver(
+                    api.AggregateRootStageSerializedReference,
+                    leaf.ValueType);
+                break;
             case FieldWeaveKind.StringDynamic:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
                 method = api.AggregateRootStageString;
@@ -1273,9 +1408,33 @@ public sealed partial class Tier1FieldWeavePass
                 break;
             case ElementMarshalKind.Aggregate:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-                EmitRequiredAggregateEncodeDelegate(module, il, array.AggregateCodec, array.ElementType);
+                if (array.AggregateCodec!.ContainsSerializedReferences)
+                {
+                    EmitReferenceAggregateCodecDelegates(
+                        module,
+                        il,
+                        array.AggregateCodec,
+                        array.ElementType);
+                    method = GenericMethodOver(
+                        api.AggregateRootStageArrayReferenceAggregate,
+                        array.ElementType);
+                }
+                else
+                {
+                    EmitRequiredAggregateEncodeDelegate(
+                        module,
+                        il,
+                        array.AggregateCodec,
+                        array.ElementType);
+                    method = GenericMethodOver(
+                        api.AggregateRootStageArrayAggregate,
+                        array.ElementType);
+                }
+                break;
+            case ElementMarshalKind.SerializedReference:
+                EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
                 method = GenericMethodOver(
-                    api.AggregateRootStageArrayAggregate,
+                    api.AggregateRootStageArraySerializedReferences,
                     array.ElementType);
                 break;
             default:
@@ -1325,9 +1484,33 @@ public sealed partial class Tier1FieldWeavePass
                 break;
             case ElementMarshalKind.Aggregate:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-                EmitRequiredAggregateEncodeDelegate(module, il, list.AggregateCodec, list.ElementType);
+                if (list.AggregateCodec!.ContainsSerializedReferences)
+                {
+                    EmitReferenceAggregateCodecDelegates(
+                        module,
+                        il,
+                        list.AggregateCodec,
+                        list.ElementType);
+                    method = GenericMethodOver(
+                        api.AggregateRootStageListReferenceAggregate,
+                        list.ElementType);
+                }
+                else
+                {
+                    EmitRequiredAggregateEncodeDelegate(
+                        module,
+                        il,
+                        list.AggregateCodec,
+                        list.ElementType);
+                    method = GenericMethodOver(
+                        api.AggregateRootStageListAggregate,
+                        list.ElementType);
+                }
+                break;
+            case ElementMarshalKind.SerializedReference:
+                EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
                 method = GenericMethodOver(
-                    api.AggregateRootStageListAggregate,
+                    api.AggregateRootStageListSerializedReferences,
                     list.ElementType);
                 break;
             default:
@@ -1349,9 +1532,30 @@ public sealed partial class Tier1FieldWeavePass
     {
         bool aggregate = dictionary.KeyKind == ElementMarshalKind.Aggregate ||
                          dictionary.ValueKind == ElementMarshalKind.Aggregate;
+        bool referenceAggregate =
+            dictionary.ValueAggregateCodec?.ContainsSerializedReferences == true;
         MethodReference open;
         il.Emit(OpCodes.Ldc_I4, (int)dictionary.KeyTag);
-        if (aggregate)
+        if (dictionary.ValueKind == ElementMarshalKind.SerializedReference)
+        {
+            EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
+            EmitOptionalAggregateCodecDelegates(
+                module, il, dictionary.KeyAggregateCodec, dictionary.KeyType);
+            open = api.AggregateRootStageDictionarySerializedReferences;
+        }
+        else if (referenceAggregate)
+        {
+            EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
+            EmitOptionalAggregateCodecDelegates(
+                module, il, dictionary.KeyAggregateCodec, dictionary.KeyType);
+            EmitReferenceAggregateCodecDelegates(
+                module,
+                il,
+                dictionary.ValueAggregateCodec!,
+                dictionary.ValueType);
+            open = api.AggregateRootStageDictionaryReferenceAggregate;
+        }
+        else if (aggregate)
         {
             il.Emit(OpCodes.Ldc_I4, (int)dictionary.ValueTag);
             EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
@@ -1404,10 +1608,28 @@ public sealed partial class Tier1FieldWeavePass
         {
             case ElementMarshalKind.Aggregate:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-                EmitRequiredAggregateEncodeDelegate(module, il, set.AggregateCodec, set.ElementType);
-                method = GenericMethodOver(
-                    api.AggregateRootStageHashSetAggregate,
-                    set.ElementType);
+                if (set.AggregateCodec!.ContainsSerializedReferences)
+                {
+                    EmitReferenceAggregateCodecDelegates(
+                        module,
+                        il,
+                        set.AggregateCodec,
+                        set.ElementType);
+                    method = GenericMethodOver(
+                        api.AggregateRootStageHashSetReferenceAggregate,
+                        set.ElementType);
+                }
+                else
+                {
+                    EmitRequiredAggregateEncodeDelegate(
+                        module,
+                        il,
+                        set.AggregateCodec,
+                        set.ElementType);
+                    method = GenericMethodOver(
+                        api.AggregateRootStageHashSetAggregate,
+                        set.ElementType);
+                }
                 break;
             case ElementMarshalKind.AssetRef:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
@@ -1425,6 +1647,12 @@ public sealed partial class Tier1FieldWeavePass
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
                 method = GenericMethodOver(
                     api.AggregateRootStageHashSetComponentRefs,
+                    set.ElementType);
+                break;
+            case ElementMarshalKind.SerializedReference:
+                EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
+                method = GenericMethodOver(
+                    api.AggregateRootStageHashSetSerializedReferences,
                     set.ElementType);
                 break;
             default:
@@ -1592,6 +1820,13 @@ public sealed partial class Tier1FieldWeavePass
                 if (instruction.Operand is not FieldReference reference ||
                     reference.Resolve() is not FieldDefinition definition ||
                     !plan.TryGetValue(definition, out WovenAggregateField? woven))
+                {
+                    continue;
+                }
+                if (woven.PreserveConstructorScratch &&
+                    method.IsConstructor &&
+                    !method.IsStatic &&
+                    method.DeclaringType == woven.Field.DeclaringType)
                 {
                     continue;
                 }
@@ -1911,6 +2146,12 @@ public sealed partial class Tier1FieldWeavePass
                 {
                     continue;
                 }
+                if (woven.PreserveConstructorScratch &&
+                    isConstructor &&
+                    method.DeclaringType == woven.Field.DeclaringType)
+                {
+                    continue;
+                }
                 if (instruction.OpCode == OpCodes.Ldfld)
                 {
                     instruction.OpCode = OpCodes.Call;
@@ -1970,7 +2211,8 @@ public sealed partial class Tier1FieldWeavePass
             return;
         }
 
-        if (rewrite.Analysis.WritePaths.Any(path => path.Length == 0))
+        if (rewrite.Woven.PreserveConstructorScratch ||
+            rewrite.Analysis.WritePaths.Any(path => path.Length == 0))
         {
             InsertAfterInOrder(
                 il,
@@ -2056,6 +2298,7 @@ public sealed partial class Tier1FieldWeavePass
         AssetRef,
         NodeRef,
         ComponentRef,
+        SerializedReference,
     }
 
     private sealed record AggregateAccessors(
@@ -2112,6 +2355,49 @@ public sealed partial class Tier1FieldWeavePass
         ResolvedAggregateLayout layout = ResolveAggregateLayout(module, codec);
         string safeRoleName = SafeGeneratedIdentifier(codec.RoleName);
 
+        if (codec.ContainsSerializedReferences)
+        {
+            TypeDefinition writerDefinition = WeaveApi.ResolveEngineType(
+                module,
+                "Acacia.Engine.AcaciaReferenceValueWriter",
+                out bool writerLocal);
+            TypeReference writerType = writerLocal
+                ? writerDefinition
+                : module.ImportReference(writerDefinition);
+            TypeDefinition resolverDefinition = WeaveApi.ResolveEngineType(
+                module,
+                "Acacia.Engine.AcaciaReferenceValueResolver",
+                out bool resolverLocal);
+            TypeReference resolverType = resolverLocal
+                ? resolverDefinition
+                : module.ImportReference(resolverDefinition);
+
+            var referenceEncode = new MethodDefinition(
+                $"<{safeRoleName}>k__AggregateReferenceEncode",
+                MethodAttributes.Private | MethodAttributes.Static | MethodAttributes.HideBySig,
+                module.TypeSystem.Void);
+            referenceEncode.Parameters.Add(new ParameterDefinition(
+                "writer", ParameterAttributes.None, writerType));
+            referenceEncode.Parameters.Add(new ParameterDefinition(
+                "value", ParameterAttributes.None, codec.ValueType));
+            EmitAggregateReferenceEncodeBody(module, api, referenceEncode, layout);
+            owner.Methods.Add(referenceEncode);
+            codec.Encode = referenceEncode;
+
+            var referenceDecode = new MethodDefinition(
+                $"<{safeRoleName}>k__AggregateReferenceDecode",
+                MethodAttributes.Private | MethodAttributes.Static | MethodAttributes.HideBySig,
+                codec.ValueType);
+            referenceDecode.Parameters.Add(new ParameterDefinition(
+                "payload", ParameterAttributes.None, new ArrayType(module.TypeSystem.Byte)));
+            referenceDecode.Parameters.Add(new ParameterDefinition(
+                "resolver", ParameterAttributes.None, resolverType));
+            EmitAggregateReferenceDecodeBody(module, api, referenceDecode, layout);
+            owner.Methods.Add(referenceDecode);
+            codec.Decode = referenceDecode;
+            return;
+        }
+
         var encode = new MethodDefinition(
             $"<{safeRoleName}>k__AggregateEncode",
             MethodAttributes.Private | MethodAttributes.Static | MethodAttributes.HideBySig,
@@ -2131,6 +2417,157 @@ public sealed partial class Tier1FieldWeavePass
         EmitAggregateDecodeBody(module, api, decode, layout);
         owner.Methods.Add(decode);
         codec.Decode = decode;
+    }
+
+    private static void EmitAggregateReferenceEncodeBody(
+        ModuleDefinition module,
+        WeaveApi api,
+        MethodDefinition method,
+        ResolvedAggregateLayout layout)
+    {
+        method.Body.InitLocals = true;
+        TypeReference writerType = module.ImportReference(api.AggregateFieldWriterDef);
+        var writer = new VariableDefinition(writerType);
+        var root = new VariableDefinition(layout.RootType);
+        method.Body.Variables.Add(writer);
+        method.Body.Variables.Add(root);
+
+        var nodeLocals = new Dictionary<string, VariableDefinition>(System.StringComparer.Ordinal);
+        foreach (AggregateNode node in layout.Nodes)
+        {
+            var local = new VariableDefinition(node.ValueType);
+            method.Body.Variables.Add(local);
+            nodeLocals.Add(node.Key, local);
+        }
+
+        ILProcessor il = method.Body.GetILProcessor();
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Call, api.BeginAggregateReferenceWrite);
+        il.Emit(OpCodes.Stloc, writer);
+        il.Emit(OpCodes.Ldarg_1);
+        il.Emit(OpCodes.Stloc, root);
+
+        foreach (AggregateNode node in layout.Nodes)
+        {
+            VariableDefinition parent = node.ParentKey.Length == 0
+                ? root
+                : nodeLocals[node.ParentKey];
+            EmitLoadAggregateField(module, il, parent, node.Segment);
+            il.Emit(OpCodes.Stloc, nodeLocals[node.Key]);
+            if (!IsValueType(node.ValueType))
+                EmitNormalizeAggregateClass(module, il, nodeLocals[node.Key], node.ValueType);
+        }
+
+        foreach (ResolvedAggregateLeaf leaf in layout.Leaves)
+        {
+            il.Emit(OpCodes.Ldloc, writer);
+            if (leaf.Kind == AggregateLeafKind.Scalar)
+                il.Emit(OpCodes.Ldc_I4, (int)leaf.Tag);
+            ResolvedAggregateSegment terminal = leaf.Segments[^1];
+            string parentKey = leaf.Segments.Count == 1
+                ? string.Empty
+                : string.Join("\u001f", leaf.Segments.Take(leaf.Segments.Count - 1)
+                    .Select(segment => segment.Field.Name));
+            VariableDefinition parent = parentKey.Length == 0 ? root : nodeLocals[parentKey];
+            EmitLoadAggregateField(module, il, parent, terminal);
+
+            MethodReference write = leaf.Kind switch
+            {
+                AggregateLeafKind.AssetRef => api.AggregateWriterWriteAssetRef,
+                AggregateLeafKind.NodeRef => api.AggregateWriterWriteNode,
+                AggregateLeafKind.ComponentRef => api.AggregateWriterWriteComponent,
+                AggregateLeafKind.SerializedReference =>
+                    api.AggregateWriterWriteSerializedReference,
+                _ => api.AggregateWriterWrite,
+            };
+            il.Emit(OpCodes.Call, GenericMethodOver(write, leaf.CodecType));
+        }
+
+        il.Emit(OpCodes.Ldloc, writer);
+        il.Emit(OpCodes.Callvirt, api.AggregateWriterFinishReference);
+        il.Emit(OpCodes.Ret);
+    }
+
+    private static void EmitAggregateReferenceDecodeBody(
+        ModuleDefinition module,
+        WeaveApi api,
+        MethodDefinition method,
+        ResolvedAggregateLayout layout)
+    {
+        method.Body.InitLocals = true;
+        TypeReference readerType = module.ImportReference(api.AggregateFieldReaderDef);
+        var reader = new VariableDefinition(readerType);
+        var root = new VariableDefinition(layout.RootType);
+        method.Body.Variables.Add(reader);
+        method.Body.Variables.Add(root);
+        var nodeLocals = new Dictionary<string, VariableDefinition>(System.StringComparer.Ordinal);
+        foreach (AggregateNode node in layout.Nodes)
+        {
+            var local = new VariableDefinition(node.ValueType);
+            method.Body.Variables.Add(local);
+            nodeLocals.Add(node.Key, local);
+        }
+
+        ILProcessor il = method.Body.GetILProcessor();
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldarg_1);
+        il.Emit(OpCodes.Call, api.BeginAggregateReferenceRead);
+        il.Emit(OpCodes.Stloc, reader);
+        EmitInitializeAggregateLocal(module, il, root, layout.RootType);
+        foreach (AggregateNode node in layout.Nodes)
+            EmitInitializeAggregateLocal(module, il, nodeLocals[node.Key], node.ValueType);
+
+        foreach (ResolvedAggregateLeaf leaf in layout.Leaves)
+        {
+            ResolvedAggregateSegment terminal = leaf.Segments[^1];
+            string parentKey = leaf.Segments.Count == 1
+                ? string.Empty
+                : string.Join("\u001f", leaf.Segments.Take(leaf.Segments.Count - 1)
+                    .Select(segment => segment.Field.Name));
+            VariableDefinition parent = parentKey.Length == 0 ? root : nodeLocals[parentKey];
+            EmitLoadAggregateReceiver(il, parent, terminal.OwnerType);
+            il.Emit(OpCodes.Ldloc, reader);
+            if (leaf.Kind == AggregateLeafKind.Scalar)
+                il.Emit(OpCodes.Ldc_I4, (int)leaf.Tag);
+            if (leaf.Kind == AggregateLeafKind.SerializedReference)
+            {
+                il.Emit(OpCodes.Ldstr, string.Join(
+                    ".",
+                    leaf.Segments.Select(segment => segment.Field.Name)));
+            }
+            MethodReference read = leaf.Kind switch
+            {
+                AggregateLeafKind.AssetRef => api.AggregateReaderReadAssetRef,
+                AggregateLeafKind.NodeRef => api.AggregateReaderReadNode,
+                AggregateLeafKind.ComponentRef => api.AggregateReaderReadComponent,
+                AggregateLeafKind.SerializedReference =>
+                    api.AggregateReaderReadSerializedReference,
+                _ => api.AggregateReaderRead,
+            };
+            il.Emit(OpCodes.Call, GenericMethodOver(read, leaf.CodecType));
+            il.Emit(OpCodes.Call, CloseAggregateAccessor(
+                module,
+                terminal.Accessors.Setter,
+                terminal.OwnerType));
+        }
+
+        foreach (AggregateNode node in layout.Nodes.OrderByDescending(candidate => candidate.Depth))
+        {
+            VariableDefinition parent = node.ParentKey.Length == 0
+                ? root
+                : nodeLocals[node.ParentKey];
+            EmitLoadAggregateReceiver(il, parent, node.Segment.OwnerType);
+            il.Emit(OpCodes.Ldloc, nodeLocals[node.Key]);
+            il.Emit(OpCodes.Call, CloseAggregateAccessor(
+                module,
+                node.Segment.Accessors.Setter,
+                node.Segment.OwnerType));
+        }
+
+        il.Emit(OpCodes.Ldloc, reader);
+        il.Emit(OpCodes.Callvirt, api.AggregateReaderFinish);
+        il.Emit(OpCodes.Ldloc, root);
+        il.Emit(OpCodes.Ret);
     }
 
     private static string SafeGeneratedIdentifier(string value)
@@ -2245,7 +2682,12 @@ public sealed partial class Tier1FieldWeavePass
             }
 
             (AggregateLeafKind kind, TypeReference codecType) =
-                ClassifyAggregateLayoutLeaf(manifestLeaf.Tag, currentType, codec.RoleName, manifestLeaf.Path);
+                ClassifyAggregateLayoutLeaf(
+                    manifestLeaf.Tag,
+                    currentType,
+                    codec.RoleName,
+                    manifestLeaf.Path,
+                    manifestLeaf.ReferenceContract);
             leaves.Add(new ResolvedAggregateLeaf(
                 manifestLeaf.Tag, kind, module.ImportReference(codecType), segments));
         }
@@ -2260,7 +2702,8 @@ public sealed partial class Tier1FieldWeavePass
         byte tag,
         TypeReference type,
         string roleName,
-        IReadOnlyList<string> path)
+        IReadOnlyList<string> path,
+        ManifestReferenceContract? referenceContract)
     {
         if (tag <= MaxDynamicScalarTag)
         {
@@ -2290,10 +2733,51 @@ public sealed partial class Tier1FieldWeavePass
         {
             return (AggregateLeafKind.ComponentRef, type);
         }
+        if (tag == SerializedReferenceRidTypeTag)
+        {
+            ValidateCompiledReferenceContract(
+                type,
+                referenceContract,
+                $"aggregate role '{roleName}' layout leaf '{string.Join(".", path)}'");
+            return (AggregateLeafKind.SerializedReference, type);
+        }
 
         throw new WeaverException(
             $"aggregate role '{roleName}' layout leaf '{string.Join(".", path)}' carries tag {tag}, " +
             $"which does not match compiled type '{type.FullName}'.");
+    }
+
+    private static void ValidateAggregateReferenceLayoutContracts(
+        ModuleDefinition module,
+        TypeReference rootType,
+        IReadOnlyList<ManifestLayoutLeaf> layout,
+        string site)
+    {
+        foreach (ManifestLayoutLeaf leaf in layout.Where(candidate =>
+                     candidate.Tag == SerializedReferenceRidTypeTag))
+        {
+            TypeReference currentType = module.ImportReference(rootType);
+            foreach (string memberName in leaf.Path)
+            {
+                (FieldDefinition Field, TypeReference OwnerType)? resolved =
+                    ResolveAggregateField(module, currentType, memberName);
+                if (resolved is null)
+                {
+                    throw new WeaverException(
+                        $"{site} RID layout path '{string.Join(".", leaf.Path)}' names missing " +
+                        $"serialized field '{memberName}' on compiled type '{currentType.FullName}'.");
+                }
+                currentType = CloseAggregateFieldType(
+                    module,
+                    resolved.Value.Field.FieldType,
+                    resolved.Value.Field.DeclaringType,
+                    resolved.Value.OwnerType);
+            }
+            ValidateCompiledReferenceContract(
+                currentType,
+                leaf.ReferenceContract,
+                $"{site} layout leaf '{string.Join(".", leaf.Path)}'");
+        }
     }
 
     private static AggregateAccessors EnsureAggregateAccessors(
@@ -2690,6 +3174,61 @@ public sealed partial class Tier1FieldWeavePass
         il.Emit(OpCodes.Newobj, ctor);
     }
 
+    private static void EmitReferenceAggregateCodecDelegates(
+        ModuleDefinition module,
+        ILProcessor il,
+        AggregateRoleCodec codec,
+        TypeReference valueType)
+    {
+        if (!codec.ContainsSerializedReferences)
+        {
+            throw new WeaverException(
+                $"aggregate role '{codec.RoleName}' does not contain serialized references.");
+        }
+        EmitEngineGenericDelegate(
+            module,
+            il,
+            "Acacia.Engine.AcaciaReferenceValueEncoder`1",
+            valueType,
+            codec.Encode);
+        EmitEngineGenericDelegate(
+            module,
+            il,
+            "Acacia.Engine.AcaciaReferenceAggregateDecoder`1",
+            valueType,
+            codec.Decode);
+    }
+
+    private static void EmitEngineGenericDelegate(
+        ModuleDefinition module,
+        ILProcessor il,
+        string delegateFullName,
+        TypeReference valueType,
+        MethodDefinition method)
+    {
+        TypeDefinition delegateDefinition = WeaveApi.ResolveEngineType(
+            module,
+            delegateFullName,
+            out bool delegateLocal);
+        TypeReference delegateOpen = delegateLocal
+            ? delegateDefinition
+            : module.ImportReference(delegateDefinition);
+        var delegateType = new GenericInstanceType(delegateOpen);
+        delegateType.GenericArguments.Add(valueType);
+        var constructor = new MethodReference(
+            ".ctor",
+            module.TypeSystem.Void,
+            delegateType)
+        {
+            HasThis = true,
+        };
+        constructor.Parameters.Add(new ParameterDefinition(module.TypeSystem.Object));
+        constructor.Parameters.Add(new ParameterDefinition(module.TypeSystem.IntPtr));
+        il.Emit(OpCodes.Ldnull);
+        il.Emit(OpCodes.Ldftn, method);
+        il.Emit(OpCodes.Newobj, constructor);
+    }
+
     private static void EmitOptionalAggregateCodecDelegates(
         ModuleDefinition module,
         ILProcessor il,
@@ -2701,6 +3240,12 @@ public sealed partial class Tier1FieldWeavePass
             il.Emit(OpCodes.Ldnull);
             il.Emit(OpCodes.Ldnull);
             return;
+        }
+
+        if (codec.ContainsSerializedReferences)
+        {
+            throw new WeaverException(
+                $"RID-bearing aggregate role '{codec.RoleName}' requires graph-aware codec delegates.");
         }
 
         EmitAggregateCodecDelegate(

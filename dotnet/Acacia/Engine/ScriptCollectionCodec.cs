@@ -18,8 +18,11 @@ internal sealed class ScriptCollectionCodec<T>
     private readonly Func<T, Guid>? _extractReference;
     private readonly Func<T, byte[]>? _encodeAggregate;
     private readonly Func<byte[], T>? _decodeAggregate;
+    private readonly AcaciaReferenceValueEncoder<T>? _encodeReferenceAggregate;
+    private readonly AcaciaReferenceAggregateDecoder<T>? _decodeReferenceAggregate;
     private readonly int _fixedSize;
     private readonly bool _requireResolvedHashReferences;
+    private readonly bool _isReferenceRid;
 
     private ScriptCollectionCodec(byte tag, int fixedSize)
     {
@@ -51,22 +54,61 @@ internal sealed class ScriptCollectionCodec<T>
         _requireResolvedHashReferences = requireResolvedHashReferences;
     }
 
+    private ScriptCollectionCodec(
+        AcaciaReferenceValueEncoder<T> encodeAggregate,
+        AcaciaReferenceAggregateDecoder<T> decodeAggregate,
+        bool requireResolvedHashReferences)
+    {
+        Tag = AggregateTag;
+        _encodeReferenceAggregate = encodeAggregate;
+        _decodeReferenceAggregate = decodeAggregate;
+        _requireResolvedHashReferences = requireResolvedHashReferences;
+    }
+
+    private ScriptCollectionCodec(bool isReferenceRid)
+    {
+        Tag = ScriptReferenceWireEncoding.FixedTagReferenceRid;
+        _fixedSize = sizeof(ulong);
+        _isReferenceRid = isReferenceRid;
+    }
+
     internal byte Tag { get; }
 
     internal bool IsString => Tag == StringTag;
 
     internal bool IsAggregate => Tag == AggregateTag;
 
-    internal IEqualityComparer<T> Comparer => _encodeAggregate == null
-        ? EqualityComparer<T>.Default
-        : new AggregateWireComparer(_encodeAggregate, null, _requireResolvedHashReferences);
+    internal bool IsReference => _resolveReference != null;
+
+    internal bool IsReferenceRid => _isReferenceRid;
+
+    internal bool RequiresReferenceContext =>
+        _isReferenceRid || _encodeReferenceAggregate is not null;
+
+    internal IEqualityComparer<T> Comparer => _isReferenceRid
+        ? new ReferenceIdentityComparer(null)
+        : _encodeReferenceAggregate is not null
+            ? new ReferenceAggregateWireComparer(
+                _encodeReferenceAggregate,
+                guard: null,
+                _requireResolvedHashReferences)
+        : _encodeAggregate == null
+            ? EqualityComparer<T>.Default
+            : new AggregateWireComparer(_encodeAggregate, null, _requireResolvedHashReferences);
 
     internal IEqualityComparer<T> CreateGuardedComparer(Action guard)
     {
         ArgumentNullException.ThrowIfNull(guard);
-        return _encodeAggregate == null
-            ? EqualityComparer<T>.Default
-            : new AggregateWireComparer(_encodeAggregate, guard, _requireResolvedHashReferences);
+        return _isReferenceRid
+            ? new ReferenceIdentityComparer(guard)
+            : _encodeReferenceAggregate is not null
+                ? new ReferenceAggregateWireComparer(
+                    _encodeReferenceAggregate,
+                    guard,
+                    _requireResolvedHashReferences)
+            : _encodeAggregate == null
+                ? EqualityComparer<T>.Default
+                : new AggregateWireComparer(_encodeAggregate, guard, _requireResolvedHashReferences);
     }
 
     internal static ScriptCollectionCodec<T> CreateValue(byte tag)
@@ -125,20 +167,43 @@ internal sealed class ScriptCollectionCodec<T>
             requireResolvedHashReferences);
     }
 
+    internal static ScriptCollectionCodec<T> CreateReferenceAggregate(
+        AcaciaReferenceValueEncoder<T> encodeAggregate,
+        AcaciaReferenceAggregateDecoder<T> decodeAggregate,
+        bool requireResolvedHashReferences = false)
+    {
+        ArgumentNullException.ThrowIfNull(encodeAggregate);
+        ArgumentNullException.ThrowIfNull(decodeAggregate);
+        RequireAggregateType();
+        return new ScriptCollectionCodec<T>(
+            encodeAggregate,
+            decodeAggregate,
+            requireResolvedHashReferences);
+    }
+
+    internal static ScriptCollectionCodec<T> CreateReferenceRid()
+    {
+        if (typeof(T).IsValueType)
+        {
+            throw new InvalidOperationException(
+                $"Serialized RID collections require a reference contract type, not {typeof(T).FullName}.");
+        }
+        return new ScriptCollectionCodec<T>(isReferenceRid: true);
+    }
+
     internal byte[] Encode(T value)
     {
+        if (RequiresReferenceContext)
+        {
+            throw new InvalidOperationException(
+                "RID-bearing collection values require a reference-owner mutation context.");
+        }
         if (_encodeAggregate != null)
             return EncodeAggregateValue(value);
 
         if (_extractReference != null)
         {
-            Guid id = _extractReference(value);
-            if (_requireResolvedHashReferences && id == Guid.Empty && value is not null)
-            {
-                throw new InvalidOperationException(
-                    "A dead node or component cannot be encoded in a hash-role collection.");
-            }
-            return EncodeGuid(id);
+            return EncodeGuid(ExtractReference(value));
         }
 
         if (IsString)
@@ -151,6 +216,11 @@ internal sealed class ScriptCollectionCodec<T>
 
     internal T Decode(ReadOnlySpan<byte> bytes)
     {
+        if (RequiresReferenceContext)
+        {
+            throw new InvalidOperationException(
+                "RID-bearing collection values require a reference-owner resolution context.");
+        }
         if (_decodeAggregate != null)
             return DecodeAggregateValue(bytes);
 
@@ -158,14 +228,7 @@ internal sealed class ScriptCollectionCodec<T>
         {
             if (bytes.Length != 16)
                 throw Malformed(bytes.Length, 16);
-            Guid id = DecodeGuid(bytes);
-            T resolved = _resolveReference(id);
-            if (_requireResolvedHashReferences && id != Guid.Empty && resolved is null)
-            {
-                throw new InvalidOperationException(
-                    "An unresolved node or component identity cannot be materialized from a hash-role collection.");
-            }
-            return resolved;
+            return ResolveReference(DecodeGuid(bytes));
         }
 
         if (IsString)
@@ -174,6 +237,201 @@ internal sealed class ScriptCollectionCodec<T>
         if (bytes.Length != _fixedSize)
             throw Malformed(bytes.Length, _fixedSize);
         return Unsafe.ReadUnaligned<T>(ref MemoryMarshal.GetReference(bytes));
+    }
+
+    internal T Decode(
+        ReadOnlySpan<byte> bytes,
+        AcaciaReferenceValueResolver resolver)
+    {
+        ArgumentNullException.ThrowIfNull(resolver);
+        if (_decodeReferenceAggregate is null)
+        {
+            throw new InvalidOperationException(
+                $"Collection codec for {typeof(T).FullName} is not a RID-bearing aggregate codec.");
+        }
+        byte[] payload = ValidateAggregatePayload(bytes.ToArray());
+        return _requireResolvedHashReferences
+            ? AcaciaScript.WithHashReferenceScope(() =>
+                _decodeReferenceAggregate(payload, resolver))
+            : _decodeReferenceAggregate(payload, resolver);
+    }
+
+    internal int GetStandaloneLength(ReadOnlySpan<byte> bytes)
+    {
+        if (_isReferenceRid)
+        {
+            RequireAvailable(bytes, sizeof(ulong));
+            ulong referenceId = BinaryPrimitives.ReadUInt64LittleEndian(bytes);
+            if (referenceId > ReferenceAttachment.MaxReferenceId)
+            {
+                throw new InvalidOperationException(
+                    $"A serialized RID collection element contains invalid RID {referenceId}.");
+            }
+            return sizeof(ulong);
+        }
+
+        if (IsString || IsAggregate)
+        {
+            RequireAvailable(bytes, sizeof(int));
+            int bodyLength = BinaryPrimitives.ReadInt32LittleEndian(bytes);
+            if (IsString && bodyLength == -1)
+                return sizeof(int);
+            if (bodyLength < 0)
+            {
+                throw new InvalidOperationException(
+                    $"Dynamic collection element tag {Tag} has invalid body length {bodyLength}.");
+            }
+            int totalLength = checked(sizeof(int) + bodyLength);
+            RequireAvailable(bytes, totalLength);
+            if (IsString)
+            {
+                try
+                {
+                    _ = StrictUtf8.GetCharCount(bytes.Slice(sizeof(int), bodyLength));
+                }
+                catch (DecoderFallbackException error)
+                {
+                    throw new InvalidOperationException(
+                        "Dynamic collection string is not valid UTF-8.",
+                        error);
+                }
+            }
+            return totalLength;
+        }
+
+        RequireAvailable(bytes, _fixedSize);
+        return _fixedSize;
+    }
+
+    internal void WriteDetachedValue(AcaciaReferenceValueWriter writer, T value)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        if (_isReferenceRid)
+        {
+            writer.WriteReference(value);
+            return;
+        }
+        if (_encodeReferenceAggregate is not null)
+        {
+            if (_requireResolvedHashReferences)
+            {
+                _ = AcaciaScript.WithHashReferenceScope(() =>
+                {
+                    _encodeReferenceAggregate(writer, value);
+                    return true;
+                });
+            }
+            else
+            {
+                _encodeReferenceAggregate(writer, value);
+            }
+            return;
+        }
+        writer.WriteSerializedBytes(Encode(value));
+    }
+
+    internal byte[] EncodeDetachedValue(
+        AcaciaReferenceValueWriter owner,
+        T value)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        AcaciaReferenceValueWriter nested = owner.CreateNested();
+        WriteDetachedValue(nested, value);
+        return nested.Finish();
+    }
+
+    internal bool WireEquals(ReadOnlySpan<byte> left, ReadOnlySpan<byte> right)
+    {
+        if (_isReferenceRid || IsAggregate || Tag is AssetRefTag or NodeRefTag)
+            return left.SequenceEqual(right);
+        if (Tag == 2)
+        {
+            return left.Length == 1 &&
+                   right.Length == 1 &&
+                   (left[0] != 0) == (right[0] != 0);
+        }
+        if (Tag == 0)
+        {
+            return left.Length == sizeof(float) &&
+                   right.Length == sizeof(float) &&
+                   CanonicalSingleBits(left) == CanonicalSingleBits(right);
+        }
+        if (Tag == 3)
+        {
+            return left.Length == sizeof(double) &&
+                   right.Length == sizeof(double) &&
+                   CanonicalDoubleBits(left) == CanonicalDoubleBits(right);
+        }
+        if (Tag is 8 or 9 or 10 or 11)
+        {
+            if (left.Length != right.Length || left.Length % sizeof(float) != 0)
+                return false;
+            for (int offset = 0; offset < left.Length; offset += sizeof(float))
+            {
+                if (CanonicalSingleBits(left.Slice(offset, sizeof(float))) !=
+                    CanonicalSingleBits(right.Slice(offset, sizeof(float))))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+        if (IsString)
+            return EqualityComparer<T>.Default.Equals(Decode(left), Decode(right));
+        return left.SequenceEqual(right);
+    }
+
+    private static uint CanonicalSingleBits(ReadOnlySpan<byte> bytes)
+    {
+        uint bits = BinaryPrimitives.ReadUInt32LittleEndian(bytes);
+        float value = BitConverter.Int32BitsToSingle(unchecked((int)bits));
+        if (value == 0f)
+            return 0;
+        return float.IsNaN(value) ? unchecked((uint)BitConverter.SingleToInt32Bits(float.NaN)) : bits;
+    }
+
+    private static ulong CanonicalDoubleBits(ReadOnlySpan<byte> bytes)
+    {
+        ulong bits = BinaryPrimitives.ReadUInt64LittleEndian(bytes);
+        double value = BitConverter.Int64BitsToDouble(unchecked((long)bits));
+        if (value == 0d)
+            return 0;
+        return double.IsNaN(value) ? unchecked((ulong)BitConverter.DoubleToInt64Bits(double.NaN)) : bits;
+    }
+
+    private static void RequireAvailable(ReadOnlySpan<byte> bytes, int required)
+    {
+        if (bytes.Length < required)
+        {
+            throw new InvalidOperationException(
+                $"Dynamic collection element is truncated: {bytes.Length} bytes remain, but {required} are required.");
+        }
+    }
+
+    internal Guid ExtractReference(T value)
+    {
+        if (_extractReference == null)
+            throw new InvalidOperationException($"Collection codec for {typeof(T).FullName} is not a reference codec.");
+        Guid id = _extractReference(value);
+        if (_requireResolvedHashReferences && id == Guid.Empty && value is not null)
+        {
+            throw new InvalidOperationException(
+                "A dead node or component cannot be encoded in a hash-role collection.");
+        }
+        return id;
+    }
+
+    internal T ResolveReference(Guid id)
+    {
+        if (_resolveReference == null)
+            throw new InvalidOperationException($"Collection codec for {typeof(T).FullName} is not a reference codec.");
+        T resolved = _resolveReference(id);
+        if (_requireResolvedHashReferences && id != Guid.Empty && resolved is null)
+        {
+            throw new InvalidOperationException(
+                "An unresolved node or component identity cannot be materialized from a hash-role collection.");
+        }
+        return resolved;
     }
 
     internal static byte[] EncodeAggregate(T value, Func<T, byte[]> encodeAggregate)
@@ -367,6 +625,103 @@ internal sealed class ScriptCollectionCodec<T>
                 ? AcaciaScript.WithHashReferenceScope(() => _encode(value))
                 : _encode(value);
             return ValidateAggregatePayload(payload);
+        }
+    }
+
+    private sealed class ReferenceAggregateWireComparer :
+        IEqualityComparer<T>,
+        IScriptCollectionWireComparer
+    {
+        private readonly AcaciaReferenceValueEncoder<T> _encode;
+        private readonly Action? _guard;
+        private readonly bool _requireResolvedHashReferences;
+
+        internal ReferenceAggregateWireComparer(
+            AcaciaReferenceValueEncoder<T> encode,
+            Action? guard,
+            bool requireResolvedHashReferences)
+        {
+            _encode = encode;
+            _guard = guard;
+            _requireResolvedHashReferences = requireResolvedHashReferences;
+        }
+
+        public bool Equals(T? left, T? right)
+        {
+            _guard?.Invoke();
+            return Canonicalize(left!).Equals(Canonicalize(right!));
+        }
+
+        public int GetHashCode(T value)
+        {
+            _guard?.Invoke();
+            return Canonicalize(value).GetHashCode();
+        }
+
+        private ScriptReferenceCanonicalValue Canonicalize(T value) =>
+            _requireResolvedHashReferences
+                ? AcaciaScript.WithHashReferenceScope(() =>
+                    AcaciaReferenceValueWriter.Canonicalize(value, _encode))
+                : AcaciaReferenceValueWriter.Canonicalize(value, _encode);
+    }
+
+    private sealed class ReferenceIdentityComparer : IEqualityComparer<T>, IScriptCollectionWireComparer
+    {
+        private readonly Action? _guard;
+
+        internal ReferenceIdentityComparer(Action? guard) => _guard = guard;
+
+        public bool Equals(T? left, T? right)
+        {
+            _guard?.Invoke();
+            IAcaciaReferenceObject? leftReference = RequireReference(left);
+            IAcaciaReferenceObject? rightReference = RequireReference(right);
+            if (leftReference is null || rightReference is null)
+                return leftReference is null && rightReference is null;
+
+            ReferenceAttachment leftAttachment = RequireUsable(leftReference);
+            ReferenceAttachment rightAttachment = RequireUsable(rightReference);
+            if (leftAttachment.IsDetached || rightAttachment.IsDetached)
+                return ReferenceEquals(leftReference, rightReference);
+            return leftAttachment.EntityBits == rightAttachment.EntityBits &&
+                   leftAttachment.TableOwnerId == rightAttachment.TableOwnerId &&
+                   leftAttachment.ReferenceId == rightAttachment.ReferenceId;
+        }
+
+        public int GetHashCode(T value)
+        {
+            _guard?.Invoke();
+            IAcaciaReferenceObject? reference = RequireReference(value);
+            if (reference is null)
+                return 0;
+            ReferenceAttachment attachment = RequireUsable(reference);
+            return attachment.IsDetached
+                ? RuntimeHelpers.GetHashCode(reference)
+                : HashCode.Combine(
+                    attachment.EntityBits,
+                    attachment.TableOwnerId,
+                    attachment.ReferenceId);
+        }
+
+        private static IAcaciaReferenceObject? RequireReference(T? value)
+        {
+            if (value is null)
+                return null;
+            if (value is IAcaciaReferenceObject reference)
+                return reference;
+            throw new InvalidOperationException(
+                "A serialized reference value was not processed by the Acacia reference weaver.");
+        }
+
+        private static ReferenceAttachment RequireUsable(IAcaciaReferenceObject reference)
+        {
+            ReferenceAttachment attachment = reference.AcaciaReferenceAttachment;
+            if (attachment.IsCollected)
+            {
+                throw new InvalidOperationException(
+                    $"Collected RID {attachment.ReferenceId} cannot participate in a serialized reference set.");
+            }
+            return attachment;
         }
     }
 }

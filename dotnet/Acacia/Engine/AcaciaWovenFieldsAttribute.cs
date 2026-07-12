@@ -12,6 +12,9 @@ namespace Acacia.Engine;
 /// layout the FieldScanner also computes from the generated
 /// <c>Acacia.Generated.EcsFieldManifest</c>); <c>size</c> is the field's byte
 /// width; <c>tag</c> is the ECS value type tag.
+/// Fixed RID slots use tag 20. Dynamic collection rows are metadata-only markers:
+/// array 240, list 241, dictionary 242, and set 243; aggregate wire roles retain
+/// tag 19 inside the generated manifest and are never confused with these rows.
 /// <para>
 /// The attribute is metadata only: it lets host tooling (the editor inspector,
 /// hot-reload, and the weaver's own equivalence tests) recover the woven-field

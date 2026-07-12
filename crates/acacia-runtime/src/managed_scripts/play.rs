@@ -21,6 +21,13 @@ pub struct ManagedPlayScriptReloadReport {
     pub reattached_scripts: usize,
 }
 
+struct ManagedReloadIntent {
+    entity: acacia_core::Entity,
+    entity_bits: u64,
+    script_type_id: u64,
+    script_type_name: String,
+}
+
 /// Load CoreCLR managed scripts from a built `scripts_dir` into `app` and attach
 /// the loaded world's pending managed scripts, for driving a headless play
 /// session outside the normal runtime boot path (e.g. the editor play backend).
@@ -113,6 +120,7 @@ pub fn setup_managed_play(
 }
 
 pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, String> {
+    drain_managed_reference_handles(world)?;
     let detached = detach_all_managed_scripts(world)?;
     let (host, engine_dll) = {
         let runtime = world
@@ -169,7 +177,20 @@ pub fn reload_managed_play(
         return Err(format!("reload serialize failed with code {serialize}"));
     }
 
-    let detached_scripts = match detach_all_managed_scripts(world) {
+    let reload_intents = match stage_managed_scripts_for_reload(world) {
+        Ok(intents) => intents,
+        Err(err) => {
+            clear_serialized_reload_snapshot(&callbacks);
+            return Err(err);
+        }
+    };
+
+    if let Err(err) = drain_managed_reference_handles(world) {
+        clear_serialized_reload_snapshot(&callbacks);
+        return Err(err);
+    }
+
+    let detached_scripts = match detach_managed_scripts_for_reload(world, &reload_intents) {
         Ok(count) => count,
         Err(err) => {
             clear_serialized_reload_snapshot(&callbacks);
@@ -177,7 +198,15 @@ pub fn reload_managed_play(
         }
     };
 
-    let complete = unsafe { (callbacks.complete_reload)() };
+    let complete = {
+        let Some(_world_guard) =
+            acacia_scripting::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
+        else {
+            clear_serialized_reload_snapshot(&callbacks);
+            return Err("failed to enter world pointer while completing script reload".to_string());
+        };
+        unsafe { (callbacks.complete_reload)() }
+    };
     if complete != 0 {
         clear_serialized_reload_snapshot(&callbacks);
         return Err(format!("reload complete failed with code {complete}"));
@@ -228,6 +257,125 @@ fn clear_serialized_reload_snapshot(
     unsafe {
         (callbacks.deserialize_all)(std::ptr::null(), 0);
     }
+}
+
+fn drain_managed_reference_handles(world: &mut acacia_ecs::World) -> Result<usize, String> {
+    let Some(_world_guard) =
+        acacia_scripting::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
+    else {
+        return Err("failed to enter world pointer while draining managed references".to_string());
+    };
+    let drained = acacia_scripting_core::script_teardown::drain_all_reference_handles(world);
+    Ok(drained)
+}
+
+fn stage_managed_scripts_for_reload(
+    world: &mut acacia_ecs::World,
+) -> Result<Vec<ManagedReloadIntent>, String> {
+    let script_components = {
+        let Some(script_types) = world.get_resource::<acacia_scripting_core::ScriptTypeMap>()
+        else {
+            return Ok(Vec::new());
+        };
+        script_types
+            .iter_script_components()
+            .map(|(component_id, script_type_id)| {
+                (
+                    *component_id,
+                    *script_type_id,
+                    script_types.type_name(*script_type_id).map(str::to_owned),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+
+    let mut intents = Vec::new();
+    for (component_id, script_type_id, script_type_name) in script_components {
+        let Some(script_type_name) = script_type_name else {
+            return Err(format!(
+                "registered script type {:#x} has no canonical name",
+                script_type_id.0
+            ));
+        };
+        let entities = world
+            .iter_component_by_id(component_id)
+            .filter_map(|(entity, pointer)| {
+                let slot =
+                    unsafe { &*(pointer as *const acacia_scripting_core::script_slot::ScriptSlot) };
+                (slot.gc_handle != 0).then_some(entity)
+            })
+            .collect::<Vec<_>>();
+        for entity in entities {
+            let entity_bits = (entity.generation() as u64) << 32 | u64::from(entity.index());
+            intents.push(ManagedReloadIntent {
+                entity,
+                entity_bits,
+                script_type_id: script_type_id.0,
+                script_type_name: script_type_name.clone(),
+            });
+        }
+    }
+    intents.sort_unstable_by(|left, right| {
+        left.entity_bits.cmp(&right.entity_bits).then_with(|| {
+            left.script_type_name
+                .cmp(&right.script_type_name)
+                .then_with(|| left.script_type_id.cmp(&right.script_type_id))
+        })
+    });
+
+    if intents.is_empty() {
+        return Ok(intents);
+    }
+    acacia_scripting_core::PendingScriptFields::register(world);
+    for intent in &intents {
+        if let Some(pending) =
+            world.get_component_mut::<acacia_scripting_core::PendingScriptFields>(intent.entity)
+        {
+            pending.insert_existing_native(intent.script_type_name.clone());
+        } else {
+            let mut pending = acacia_scripting_core::PendingScriptFields::default();
+            pending.insert_existing_native(intent.script_type_name.clone());
+            world.add_component(intent.entity, pending);
+        }
+    }
+
+    Ok(intents)
+}
+
+fn detach_managed_scripts_for_reload(
+    world: &mut acacia_ecs::World,
+    intents: &[ManagedReloadIntent],
+) -> Result<usize, String> {
+    let Some(_world_guard) =
+        acacia_scripting::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
+    else {
+        return Err("failed to enter world pointer while detaching managed scripts".to_string());
+    };
+
+    for intent in intents {
+        let status = unsafe {
+            acacia_scripting::ffi::script::acacia_script_detach_for_reload_from_world(
+                world as *mut acacia_ecs::World,
+                acacia_scripting::types::FfiEntity(intent.entity_bits),
+                acacia_scripting::types::FfiScriptTypeId(intent.script_type_id),
+            )
+        };
+        if status != acacia_scripting::StatusCode::Ok {
+            return Err(format!(
+                "failed to detach managed script entity={:#x} type={:#x}: {status:?}",
+                intent.entity_bits, intent.script_type_id
+            ));
+        }
+    }
+
+    if let Some(exit) = world
+        .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
+        .and_then(|play| play.exit)
+    {
+        unsafe { exit() };
+    }
+
+    Ok(intents.len())
 }
 
 fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Result<usize, String> {
@@ -283,4 +431,91 @@ fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Result<usize, St
     }
 
     Ok(slots.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::alloc::Layout;
+
+    use acacia_core::ComponentTypeId;
+    use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
+    use acacia_scripting_core::script_slot::ScriptSlot;
+    use acacia_scripting_core::{PendingScriptFieldOrigin, PendingScriptFields, ScriptTypeMap};
+
+    use super::stage_managed_scripts_for_reload;
+
+    #[test]
+    fn reload_staging_is_empty_without_live_scripts() {
+        let mut world = acacia_ecs::World::new();
+        world.insert_resource(ScriptTypeMap::new());
+
+        assert!(stage_managed_scripts_for_reload(&mut world)
+            .expect("empty reload staging")
+            .is_empty());
+        assert_eq!(
+            world
+                .iter_component_by_id(ComponentTypeId::of::<PendingScriptFields>())
+                .count(),
+            0
+        );
+    }
+
+    #[test]
+    fn reload_staging_preserves_multiple_scripts_on_one_entity() {
+        let mut world = acacia_ecs::World::new();
+        let entity = world.spawn();
+        let mut script_types = ScriptTypeMap::new();
+        for (type_id, name, handle) in [(2, "Game.Beta", 22), (1, "Game.Alpha", 11)] {
+            let component_id = ComponentTypeId::next_dynamic();
+            world.component_registry_mut().register_by_id(
+                component_id,
+                Layout::new::<ScriptSlot>(),
+                None,
+                Some(ScriptSlot::clone_into_ptr),
+                "ScriptSlot",
+            );
+            let script_type_id = ScriptTypeId(type_id);
+            script_types.register(
+                script_type_id,
+                name.to_string(),
+                CallbackMask::NONE,
+                component_id,
+            );
+            let slot = ScriptSlot::new(GCHandle(handle), entity_bits(entity), CallbackMask::NONE);
+            unsafe {
+                let _ = world.add_component_by_id(
+                    entity,
+                    component_id,
+                    (&slot as *const ScriptSlot).cast(),
+                    std::mem::size_of::<ScriptSlot>(),
+                );
+            }
+        }
+        world.insert_resource(script_types);
+
+        let intents = stage_managed_scripts_for_reload(&mut world).expect("reload staging");
+        assert_eq!(
+            intents
+                .iter()
+                .map(|intent| intent.script_type_name.as_str())
+                .collect::<Vec<_>>(),
+            ["Game.Alpha", "Game.Beta"]
+        );
+        let pending = world
+            .get_component::<PendingScriptFields>(entity)
+            .expect("pending reload intents");
+        assert_eq!(pending.scripts.len(), 2);
+        assert_eq!(
+            pending.origin("Game.Alpha"),
+            Some(PendingScriptFieldOrigin::ExistingNativeStorage)
+        );
+        assert_eq!(
+            pending.origin("Game.Beta"),
+            Some(PendingScriptFieldOrigin::ExistingNativeStorage)
+        );
+    }
+
+    fn entity_bits(entity: acacia_core::Entity) -> u64 {
+        (entity.generation() as u64) << 32 | u64::from(entity.index())
+    }
 }

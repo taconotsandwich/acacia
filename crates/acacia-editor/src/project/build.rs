@@ -6,8 +6,8 @@ use acacia_project::{manifest::ProjectManifest, scaffold};
 use crate::state::{EditorState, ScriptBehaviorEntry};
 
 use super::{
-    descriptor_status_console, load_script_behavior_manifest, EditorProjectError,
-    EDITOR_SCRIPT_OUTPUT_DIR,
+    descriptor_status_console, load_reference_editor_metadata, load_script_behavior_manifest,
+    EditorProjectError, EDITOR_SCRIPT_OUTPUT_DIR,
 };
 
 #[path = "build/managed.rs"]
@@ -136,6 +136,7 @@ pub struct BuildOutcome {
     pub output_dir: PathBuf,
     /// The compiled script behaviors discovered from the freshly built manifest.
     pub behaviors: Vec<ScriptBehaviorEntry>,
+    pub reference_metadata: crate::state::SerializedReferenceEditorMetadata,
     /// The informational console line the build reports on success.
     pub info_message: String,
     /// A console warning to surface alongside the success line when the build
@@ -267,6 +268,7 @@ pub fn run_build_scripts_blocking(
     )?;
 
     let (behaviors, descriptor_status) = load_script_behavior_manifest(project_dir)?;
+    let reference_metadata = load_reference_editor_metadata(project_dir)?;
     // The scanner just ran and would have failed the build above on a hard
     // descriptor-load error, but a behaviour-without-descriptor mismatch can still
     // slip through (e.g. a partial/older output). Surface it on the success line so
@@ -277,6 +279,7 @@ pub fn run_build_scripts_blocking(
         info_message: format!("C# scripts built to {}.", output_dir.display()),
         output_dir,
         behaviors,
+        reference_metadata,
         descriptor_warning,
         script_assembly_path,
     })
@@ -296,7 +299,9 @@ pub fn build_project_scripts(state: &mut EditorState) -> Result<(), EditorProjec
     if let Some(warning) = outcome.descriptor_warning {
         state.report_warn(warning, "scripting");
     }
+    state.set_reference_editor_metadata(outcome.reference_metadata);
     state.set_script_behavior_manifest(outcome.behaviors, None);
+    state.validate_and_sweep_reference_graphs()?;
     state.mark_scripts_saved();
     Ok(())
 }
