@@ -39,6 +39,10 @@ mod dock_floating;
 mod floating_forwarders;
 mod game_view;
 mod game_view_input;
+#[cfg(feature = "editor-package-acacia-graph")]
+mod graph_actions;
+#[cfg(feature = "editor-package-acacia-graph")]
+mod graph_surface;
 mod import_watcher;
 mod inspector_actions;
 mod inspector_component_actions;

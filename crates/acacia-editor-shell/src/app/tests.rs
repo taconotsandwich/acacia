@@ -583,6 +583,14 @@ fn package_owned_asset_and_build_menu_items_are_gated_in_every_menu_bar() {
         assert!(
             item_has_presence_condition(
                 source,
+                "New Shader Graph",
+                "EditorBridge.can-create-shader-graph"
+            ),
+            "Shader Graph creation must be absent without acacia-graph"
+        );
+        assert!(
+            item_has_presence_condition(
+                source,
                 "New Animation Clip",
                 "EditorBridge.can-create-animation-clip"
             ),
@@ -640,6 +648,7 @@ fn package_owned_asset_and_build_menu_items_are_gated_in_every_menu_bar() {
     let floating_forwarders_src = include_str!("floating_forwarders.rs");
     for (feature, callback) in [
         ("editor-package-acacia-render", "on_create_material"),
+        ("editor-package-acacia-graph", "on_create_shader_graph"),
         ("editor-package-acacia-render3d", "on_create_primitive_mesh"),
         ("editor-package-acacia-ui", "on_create_ui_document"),
     ] {
@@ -675,7 +684,10 @@ fn package_owned_asset_and_build_menu_items_are_gated_in_every_menu_bar() {
 #[test]
 fn package_capability_sync_sets_asset_creation_flags() {
     let temp = tempfile::tempdir().unwrap();
-    write_package_test_project(temp.path(), &["acacia-render2d", "acacia-ui"]);
+    write_package_test_project(
+        temp.path(),
+        &["acacia-render2d", "acacia-ui", "acacia-graph"],
+    );
 
     let capabilities = editor_package_capabilities_for_project(temp.path());
 
@@ -684,6 +696,7 @@ fn package_capability_sync_sets_asset_creation_flags() {
         EditorPackageCapabilities {
             can_open_build_window: false,
             can_create_material: true,
+            can_create_shader_graph: true,
             can_create_animation_clip: false,
             can_create_timeline: false,
             can_create_ui_document: true,
@@ -706,6 +719,7 @@ fn package_capability_sync_sets_asset_creation_flags() {
         EditorPackageCapabilities {
             can_open_build_window: true,
             can_create_material: true,
+            can_create_shader_graph: false,
             can_create_animation_clip: true,
             can_create_timeline: true,
             can_create_ui_document: false,
@@ -2413,6 +2427,7 @@ fn asset_actions_use_native_context_menus() {
     for title in [
         "New Folder",
         "New Material",
+        "New Shader Graph",
         "New Animation Clip",
         "New UI Document",
         "New Script",
@@ -2467,6 +2482,7 @@ fn asset_actions_use_native_context_menus() {
 
     for (title, condition) in [
         ("New Material", "EditorBridge.can-create-material"),
+        ("New Shader Graph", "EditorBridge.can-create-shader-graph"),
         (
             "New Animation Clip",
             "EditorBridge.can-create-animation-clip",
@@ -5392,6 +5408,7 @@ fn assets_browser_context_menu_groups_create_import_and_view_as_separate_submenu
     for callback in [
         "EditorBridge.create-folder();",
         "EditorBridge.create-material();",
+        "EditorBridge.create-shader-graph();",
         "EditorBridge.create-data-asset(type-name);",
         "EditorBridge.create-animation-clip();",
         "EditorBridge.create-timeline();",
@@ -5586,6 +5603,45 @@ fn floating_panel_tab_strip_streams_drag_back() {
         block.contains("EditorBridge.panel-drag-panel-id == root.panel-id"),
         "moved/dropped must only fire while THIS panel is the one being dragged"
     );
+}
+
+/// A Graph node drag must retain the Slint touch area's pointer capture until
+/// release. Calling the editor selection route on pointer-down synchronously
+/// rebuilds the Graph row model, destroys that touch area, and leaves the grab
+/// cursor looking interactive while every drag is inert.
+#[test]
+fn graph_node_drag_defers_refreshing_selection_until_release() {
+    let panel = include_str!("../../ui/panels/graph.slint");
+    let drag_start = panel
+        .find("// Keep pointer-down entirely local.")
+        .expect("Graph drag must document its pointer-capture boundary");
+    let release = panel[drag_start..]
+        .find("} else if (root.drag-node-id == node.id")
+        .map(|offset| drag_start + offset)
+        .expect("Graph drag must have a release branch");
+    let pointer_down = &panel[drag_start..release];
+    assert!(pointer_down.contains("root.drag-node-id = node.id;"));
+    assert!(
+        !pointer_down.contains("EditorBridge.graph-select-element("),
+        "pointer-down selection refreshes the Graph rows and loses capture"
+    );
+
+    let release = &panel[release..];
+    assert!(release.contains("EditorBridge.graph-move-node("));
+    assert!(release.contains("EditorBridge.graph-select-element("));
+
+    let actions = include_str!("graph_actions.rs");
+    let move_handler = actions
+        .find("bridge.on_graph_move_node")
+        .expect("Graph move handler must be wired");
+    let move_handler = &actions[move_handler..];
+    let move_call = move_handler
+        .find("service.move_graph_node")
+        .expect("Graph move handler must commit the authored move");
+    let select_call = move_handler
+        .find("service.select_graph_element_by_id")
+        .expect("Graph move handler must select during the same refresh");
+    assert!(move_call < select_call);
 }
 
 /// INVARIANT (finding E26): a floating window's TouchArea naturally reports

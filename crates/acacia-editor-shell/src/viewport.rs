@@ -84,6 +84,9 @@ mod ui_hit_test;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "viewport/ui_selection_highlight.rs"]
 mod ui_selection_highlight;
+#[cfg(feature = "editor-package-acacia-ui")]
+#[path = "viewport/ui_surface.rs"]
+mod ui_surface;
 #[path = "viewport/world_hydration.rs"]
 mod world_hydration;
 #[path = "viewport/world_loading.rs"]

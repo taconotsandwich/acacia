@@ -157,6 +157,11 @@ impl DockState {
         self.tree.is_selected(registry::ASSET_PREVIEW) || self.is_floating(registry::ASSET_PREVIEW)
     }
 
+    #[cfg(feature = "editor-package-acacia-graph")]
+    pub fn is_graph_visible(&self) -> bool {
+        self.tree.is_selected(registry::GRAPH) || self.is_floating(registry::GRAPH)
+    }
+
     pub fn selected_hierarchy_context(&self) -> Option<&'static str> {
         self.layout
             .leaves
@@ -207,8 +212,8 @@ mod tests {
     use crate::dock::persist;
     use crate::dock::projection::zone_to_int;
     use crate::dock::registry::{
-        ASSETS, ASSET_PREVIEW, GAME_VIEW, INSPECTOR, LOG, PROFILER, TASKS, TIMELINE, VIEWPORT,
-        WORLD_HIERARCHY,
+        ASSETS, ASSET_PREVIEW, GAME_VIEW, GRAPH, INSPECTOR, LOG, PROFILER, TASKS, TIMELINE,
+        VIEWPORT, WORLD_HIERARCHY,
     };
     use slint::Model;
     use std::fs;
@@ -589,7 +594,7 @@ mod tests {
             .layout
             .leaves
             .iter()
-            .position(|l| l.tabs == [VIEWPORT, ASSET_PREVIEW, GAME_VIEW])
+            .position(|l| l.tabs == [VIEWPORT, GRAPH, ASSET_PREVIEW, GAME_VIEW])
             .unwrap();
         state.drop_panel(target, INSPECTOR, 0.05, 0.5);
         assert_eq!(state.tree, before);
@@ -719,7 +724,7 @@ mod tests {
             .layout
             .leaves
             .iter()
-            .position(|l| l.tabs == [VIEWPORT, ASSET_PREVIEW, GAME_VIEW])
+            .position(|l| l.tabs == [VIEWPORT, GRAPH, ASSET_PREVIEW, GAME_VIEW])
             .unwrap();
         let r = a.layout.leaves[target].rect.clone();
         // A left-edge cursor in the body.
@@ -774,7 +779,7 @@ mod tests {
             .layout
             .leaves
             .iter()
-            .position(|l| l.tabs == [VIEWPORT, ASSET_PREVIEW, GAME_VIEW])
+            .position(|l| l.tabs == [VIEWPORT, GRAPH, ASSET_PREVIEW, GAME_VIEW])
             .unwrap();
         state.drop_panel_zone(
             target,

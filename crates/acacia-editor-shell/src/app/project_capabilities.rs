@@ -68,6 +68,7 @@ pub(super) fn panel_availability_for_project(
 pub(super) struct EditorPackageCapabilities {
     pub(super) can_open_build_window: bool,
     pub(super) can_create_material: bool,
+    pub(super) can_create_shader_graph: bool,
     pub(super) can_create_animation_clip: bool,
     pub(super) can_create_timeline: bool,
     pub(super) can_create_ui_document: bool,
@@ -83,6 +84,7 @@ pub(super) fn editor_package_capabilities_for_project(
     EditorPackageCapabilities {
         can_open_build_window: packages.contains(PLATFORM_BUILD_PACKAGE),
         can_create_material: packages.contains("acacia-render"),
+        can_create_shader_graph: packages.contains("acacia-graph"),
         can_create_animation_clip: packages.contains("acacia-animation"),
         can_create_timeline: packages.contains("acacia-timeline"),
         can_create_ui_document: packages.contains("acacia-ui"),
@@ -96,6 +98,7 @@ pub(super) fn sync_package_capabilities_for_project(bridge: &EditorBridge, proje
 
     let capabilities = editor_package_capabilities_for_project(project_root);
     bridge.set_can_create_material(capabilities.can_create_material);
+    bridge.set_can_create_shader_graph(capabilities.can_create_shader_graph);
     bridge.set_can_create_animation_clip(capabilities.can_create_animation_clip);
     bridge.set_can_create_timeline(capabilities.can_create_timeline);
     bridge.set_can_create_ui_document(capabilities.can_create_ui_document);

@@ -344,6 +344,12 @@ export component AssetsPanel inherits Rectangle {
                             EditorBridge.create-material();
                         }
                     }
+                    if EditorBridge.can-create-shader-graph: MenuItem {
+                        title: "New Shader Graph";
+                        activated => {
+                            EditorBridge.create-shader-graph();
+                        }
+                    }
                     // One item per harvested data type. When no schema is built
                     // the single disabled hint stands in, pointing at Build
                     // Scripts -- matching main.slint's Assets > Create submenu.

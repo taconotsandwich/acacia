@@ -1,0 +1,665 @@
+import { Theme } from "../theme.slint";
+import { EditorBridge } from "../bridge.slint";
+import { Icons } from "../icons.slint";
+import { FlatButton, FlatField, PanelEmptyState } from "../widgets.slint";
+
+// Editor-only Graph authoring surface. The image, when present, is produced by
+// the ordinary Acacia HTML renderer from the package-owned view template. Slint
+// only supplies dock chrome and stable-id manipulators around it; it never edits
+// the mounted DOM or serializes Graph source.
+export component GraphPanel inherits Rectangle {
+    property <length> toolbar-height: Theme.toolbar-height;
+    property <length> status-height: Theme.row-height;
+    property <length> canvas-height: Math.max(0px, root.height - root.toolbar-height - root.status-height);
+    property <float> zoom: Math.clamp(EditorBridge.graph-zoom, 0.2, 4.0);
+    property <length> pan-x: EditorBridge.graph-pan-x * 1px;
+    property <length> pan-y: EditorBridge.graph-pan-y * 1px;
+
+    property <bool> pan-active: false;
+    property <bool> pan-moved: false;
+    property <length> pan-pointer-x: 0px;
+    property <length> pan-pointer-y: 0px;
+    property <length> pan-origin-x: 0px;
+    property <length> pan-origin-y: 0px;
+
+    property <string> drag-node-id;
+    property <float> drag-node-authored-x: 0;
+    property <float> drag-node-authored-y: 0;
+    property <length> drag-anchor-x: 0px;
+    property <length> drag-anchor-y: 0px;
+    property <length> drag-dx: 0px;
+    property <length> drag-dy: 0px;
+    property <bool> drag-moved: false;
+    property <bool> drag-select-additive: false;
+
+    property <bool> create-open: false;
+    property <string> create-kind;
+    property <length> create-screen-x: root.width / 2;
+    property <length> create-screen-y: root.canvas-height / 2;
+
+    function commit-viewport() {
+        EditorBridge.graph-set-viewport(
+            EditorBridge.graph-pan-x,
+            EditorBridge.graph-pan-y,
+            EditorBridge.graph-zoom);
+    }
+
+    function set-zoom-at(value: float, sx: length, sy: length) {
+        if (!EditorBridge.graph-has-document) {
+            return;
+        }
+        if (Math.clamp(value, 0.2, 4.0) == root.zoom) {
+            return;
+        }
+        // Keep the graph coordinate under the cursor stationary.
+        EditorBridge.graph-pan-x = (sx - (sx - root.pan-x) * Math.clamp(value, 0.2, 4.0) / root.zoom) / 1px;
+        EditorBridge.graph-pan-y = (sy - (sy - root.pan-y) * Math.clamp(value, 0.2, 4.0) / root.zoom) / 1px;
+        EditorBridge.graph-zoom = Math.clamp(value, 0.2, 4.0);
+        root.commit-viewport();
+    }
+
+    function open-create-at(sx: length, sy: length) {
+        root.create-screen-x = sx;
+        root.create-screen-y = sy;
+        root.create-open = true;
+    }
+
+    function create-node(kind: string) {
+        if (kind == "") {
+            return;
+        }
+        EditorBridge.graph-create-node(
+            kind,
+            (root.create-screen-x - root.pan-x) / root.zoom / 1px - EditorBridge.graph-origin-x,
+            (root.create-screen-y - root.pan-y) / root.zoom / 1px - EditorBridge.graph-origin-y);
+        root.create-open = false;
+        root.create-kind = "";
+    }
+
+    background: Theme.window-bg;
+    clip: true;
+
+    // Dense Acacia toolbar: flat monochrome controls, one-pixel separator, and
+    // no gradient or rounded card treatment.
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: root.toolbar-height;
+        background: Theme.header-bg;
+
+        HorizontalLayout {
+            x: Theme.content-inset;
+            y: (parent.height - Theme.field-height) / 2;
+            width: Math.max(0px, parent.width - Theme.content-inset * 2);
+            height: Theme.field-height;
+            spacing: Theme.spacing-tight;
+
+            FlatButton {
+                icon: Icons.plus;
+                text: "Node";
+                prominent: true;
+                enabled: EditorBridge.graph-has-document;
+                tooltip: "Create a node at the view centre (Space)";
+                clicked => { root.open-create-at(root.width / 2, root.canvas-height / 2); }
+            }
+            FlatButton {
+                icon: Icons.trash;
+                destructive: true;
+                enabled: EditorBridge.graph-has-document;
+                tooltip: "Delete selected graph elements";
+                clicked => { EditorBridge.graph-delete-selection(); }
+            }
+            Rectangle { width: 1px; background: Theme.border; }
+            FlatButton {
+                icon: Icons.minus;
+                enabled: EditorBridge.graph-has-document;
+                tooltip: "Zoom out";
+                clicked => { root.set-zoom-at(root.zoom / 1.2, root.width / 2, root.canvas-height / 2); }
+            }
+            Text {
+                width: 48px;
+                text: "\{Math.round(root.zoom * 100)}%";
+                color: Theme.dim-text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            FlatButton {
+                icon: Icons.plus;
+                enabled: EditorBridge.graph-has-document;
+                tooltip: "Zoom in";
+                clicked => { root.set-zoom-at(root.zoom * 1.2, root.width / 2, root.canvas-height / 2); }
+            }
+            FlatButton {
+                icon: Icons.scale;
+                text: "Frame";
+                enabled: EditorBridge.graph-has-document;
+                tooltip: "Frame selection (F)";
+                clicked => { EditorBridge.graph-frame-selection(); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Text {
+                width: Math.min(260px, self.preferred-width);
+                text: EditorBridge.graph-domain-label;
+                color: Theme.dim-text;
+                font-size: Theme.font-caption;
+                font-family: Theme.ui-font;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+
+        Rectangle {
+            y: parent.height - 1px;
+            height: 1px;
+            width: 100%;
+            background: Theme.border;
+        }
+    }
+
+    canvas := Rectangle {
+        x: 0;
+        y: root.toolbar-height;
+        width: 100%;
+        height: root.canvas-height;
+        background: Theme.window-bg;
+        clip: true;
+
+        init => {
+            EditorBridge.graph-px-width = self.width;
+            EditorBridge.graph-px-height = self.height;
+        }
+        changed width => { EditorBridge.graph-px-width = self.width; }
+        changed height => { EditorBridge.graph-px-height = self.height; }
+
+        if EditorBridge.graph-has-document: Rectangle {
+            width: 100%;
+            height: 100%;
+
+            // Subtle axes make orientation readable without introducing a bright
+            // checkerboard that would fight the editor's near-black surfaces.
+            Rectangle {
+                x: root.pan-x;
+                width: 1px;
+                height: 100%;
+                background: Theme.soft-border;
+            }
+            Rectangle {
+                y: root.pan-y;
+                width: 100%;
+                height: 1px;
+                background: Theme.soft-border;
+            }
+
+            if EditorBridge.graph-frame-ready: Image {
+                x: root.pan-x;
+                y: root.pan-y;
+                width: EditorBridge.graph-surface-width * root.zoom * 1px;
+                height: EditorBridge.graph-surface-height * root.zoom * 1px;
+                source: EditorBridge.graph-frame;
+                image-fit: fill;
+            }
+
+            // Group/note fallback while the HTML raster is warming up (and in
+            // render-disabled editor builds). This uses the same projected
+            // geometry and theme, not an independent persisted representation.
+            if !EditorBridge.graph-frame-ready: Rectangle {
+                width: 100%;
+                height: 100%;
+                for group in EditorBridge.graph-group-rows: Rectangle {
+                    x: root.pan-x + group.x * root.zoom * 1px;
+                    y: root.pan-y + group.y * root.zoom * 1px;
+                    width: group.width * root.zoom * 1px;
+                    height: group.height * root.zoom * 1px;
+                    background: #080808;
+                    border-width: group.selected ? 2px : 1px;
+                    border-color: group.selected ? Theme.accent : Theme.border;
+                    border-radius: Theme.panel-radius;
+                    Text {
+                        x: 8px;
+                        y: 4px;
+                        width: Math.max(0px, parent.width - 16px);
+                        text: group.title;
+                        color: Theme.dim-text;
+                        font-size: Theme.font-caption;
+                        font-family: Theme.ui-font;
+                        overflow: elide;
+                    }
+                }
+                for note in EditorBridge.graph-note-rows: Rectangle {
+                    x: root.pan-x + note.x * root.zoom * 1px;
+                    y: root.pan-y + note.y * root.zoom * 1px;
+                    width: note.width * root.zoom * 1px;
+                    height: note.height * root.zoom * 1px;
+                    background: Theme.header-bg;
+                    border-width: note.selected ? 2px : 1px;
+                    border-color: note.selected ? Theme.accent : Theme.loud-border;
+                    border-radius: Theme.panel-radius;
+                    Text {
+                        x: 8px;
+                        y: 6px;
+                        width: Math.max(0px, parent.width - 16px);
+                        text: note.title;
+                        color: Theme.text;
+                        font-size: Theme.font-body;
+                        font-family: Theme.ui-font;
+                        font-weight: 700;
+                        overflow: elide;
+                    }
+                    Text {
+                        x: 8px;
+                        y: 25px;
+                        width: Math.max(0px, parent.width - 16px);
+                        height: Math.max(0px, parent.height - 31px);
+                        text: note.text;
+                        color: Theme.dim-text;
+                        font-size: Theme.font-caption;
+                        font-family: Theme.ui-font;
+                        wrap: word-wrap;
+                        overflow: elide;
+                    }
+                }
+            }
+
+            // Wires are stable-id overlays because SVG is intentionally not a
+            // special runtime HTML element. Paths scale in the same coordinate
+            // space as the HTML raster.
+            for wire in EditorBridge.graph-wire-rows: Path {
+                x: root.pan-x;
+                y: root.pan-y;
+                width: EditorBridge.graph-surface-width * root.zoom * 1px;
+                height: EditorBridge.graph-surface-height * root.zoom * 1px;
+                viewbox-width: EditorBridge.graph-surface-width;
+                viewbox-height: EditorBridge.graph-surface-height;
+                commands: wire.commands;
+                fill: transparent;
+                stroke: wire.selected ? Theme.accent : Theme.dim-text;
+                stroke-width: wire.selected ? 2px : 1px;
+            }
+
+            focus-scope := FocusScope {
+                width: 100%;
+                height: 100%;
+                key-pressed(event) => {
+                    if (EditorBridge.graph-html-text-focused) {
+                        EditorBridge.graph-html-key(
+                            event.text == Key.Backspace ? "Backspace"
+                            : event.text == Key.Delete ? "Delete"
+                            : event.text == Key.LeftArrow ? "ArrowLeft"
+                            : event.text == Key.RightArrow ? "ArrowRight"
+                            : event.text == Key.Home ? "Home"
+                            : event.text == Key.End ? "End"
+                            : event.text == Key.Return ? "Enter"
+                            : event.text);
+                        accept
+                    } else if (event.text == Key.Delete || event.text == Key.Backspace) {
+                        EditorBridge.graph-delete-selection();
+                        accept
+                    } else if (event.text == "f" || event.text == "F") {
+                        EditorBridge.graph-frame-selection();
+                        accept
+                    } else if (event.text == " ") {
+                        root.open-create-at(root.width / 2, root.canvas-height / 2);
+                        accept
+                    } else if (event.text == Key.Escape) {
+                        root.create-open = false;
+                        EditorBridge.graph-pending-port-id = "";
+                        accept
+                    } else {
+                        reject
+                    }
+                }
+            }
+
+            // Background navigation. Middle/right drag pans; wheel zooms around
+            // the pointer; an un-dragged primary click clears selection.
+            nav := TouchArea {
+                width: 100%;
+                height: 100%;
+                mouse-cursor: root.pan-active ? MouseCursor.grabbing : MouseCursor.default;
+                pointer-event(event) => {
+                    if (event.kind == PointerEventKind.down) {
+                        focus-scope.focus();
+                        if (event.button == PointerEventButton.middle
+                            || event.button == PointerEventButton.right) {
+                            root.pan-active = true;
+                            root.pan-moved = false;
+                            root.pan-pointer-x = self.mouse-x;
+                            root.pan-pointer-y = self.mouse-y;
+                            root.pan-origin-x = root.pan-x;
+                            root.pan-origin-y = root.pan-y;
+                        } else if (event.button == PointerEventButton.left) {
+                            EditorBridge.graph-html-pointer(
+                                "down",
+                                (self.mouse-x - root.pan-x)
+                                    / (EditorBridge.graph-surface-width * root.zoom * 1px),
+                                (self.mouse-y - root.pan-y)
+                                    / (EditorBridge.graph-surface-height * root.zoom * 1px),
+                                true);
+                        }
+                    } else if (event.kind == PointerEventKind.up
+                        || event.kind == PointerEventKind.cancel) {
+                        if (root.pan-active) {
+                            root.pan-active = false;
+                            root.commit-viewport();
+                        } else if (event.button == PointerEventButton.left) {
+                            EditorBridge.graph-html-pointer(
+                                event.kind == PointerEventKind.cancel ? "cancel" : "up",
+                                (self.mouse-x - root.pan-x)
+                                    / (EditorBridge.graph-surface-width * root.zoom * 1px),
+                                (self.mouse-y - root.pan-y)
+                                    / (EditorBridge.graph-surface-height * root.zoom * 1px),
+                                false);
+                        }
+                    }
+                }
+                moved => {
+                    if (root.pan-active) {
+                        root.pan-moved = true;
+                        EditorBridge.graph-pan-x = (root.pan-origin-x + self.mouse-x - root.pan-pointer-x) / 1px;
+                        EditorBridge.graph-pan-y = (root.pan-origin-y + self.mouse-y - root.pan-pointer-y) / 1px;
+                    } else {
+                        EditorBridge.graph-html-pointer(
+                            "move",
+                            (self.mouse-x - root.pan-x)
+                                / (EditorBridge.graph-surface-width * root.zoom * 1px),
+                            (self.mouse-y - root.pan-y)
+                                / (EditorBridge.graph-surface-height * root.zoom * 1px),
+                            self.pressed);
+                    }
+                }
+                scroll-event(event) => {
+                    root.set-zoom-at(
+                        event.delta-y < 0px ? root.zoom * 1.12 : root.zoom / 1.12,
+                        self.mouse-x,
+                        self.mouse-y);
+                    accept
+                }
+                double-clicked => {
+                    root.open-create-at(self.mouse-x, self.mouse-y);
+                }
+            }
+
+            // Native fallback nodes plus stable-id selection/drag handles over
+            // either backend. The HTML raster stays visually authoritative when
+            // present; these overlays are transparent except for selection.
+            for node in EditorBridge.graph-node-rows: Rectangle {
+                x: root.pan-x + node.x * root.zoom * 1px
+                    + (root.drag-node-id == node.id ? root.drag-dx : 0px);
+                y: root.pan-y + node.y * root.zoom * 1px
+                    + (root.drag-node-id == node.id ? root.drag-dy : 0px);
+                width: node.width * root.zoom * 1px;
+                height: node.height * root.zoom * 1px;
+                background: EditorBridge.graph-frame-ready ? transparent : Theme.panel-bg;
+                border-width: node.selected || root.drag-node-id == node.id ? 2px : 1px;
+                border-color: node.selected || root.drag-node-id == node.id
+                    ? Theme.accent
+                    : (EditorBridge.graph-frame-ready ? transparent : Theme.border);
+                border-radius: Theme.panel-radius;
+
+                if !EditorBridge.graph-frame-ready: Rectangle {
+                    x: 0;
+                    y: 0;
+                    width: 100%;
+                    height: Math.min(parent.height, 28px * root.zoom);
+                    background: Theme.header-bg;
+                    Rectangle {
+                        y: parent.height - 1px;
+                        width: 100%;
+                        height: 1px;
+                        background: Theme.border;
+                    }
+                    Text {
+                        x: 8px;
+                        width: Math.max(0px, parent.width - 16px);
+                        height: 100%;
+                        text: node.title;
+                        color: Theme.text;
+                        font-size: Theme.font-body;
+                        font-family: Theme.ui-font;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+
+                drag := TouchArea {
+                    x: 0;
+                    y: 0;
+                    width: 100%;
+                    height: Math.min(parent.height, 28px * root.zoom);
+                    mouse-cursor: root.drag-node-id == node.id ? MouseCursor.grabbing : MouseCursor.grab;
+                    pointer-event(event) => {
+                        if (event.button == PointerEventButton.left
+                            && event.kind == PointerEventKind.down) {
+                            focus-scope.focus();
+                            // Keep pointer-down entirely local. Selecting here
+                            // refreshes the Graph rows and destroys this
+                            // TouchArea's pointer capture before `moved` can
+                            // stream a preview. Selection is committed on an
+                            // un-dragged release; graph-move-node selects the
+                            // moved node inside the same service refresh.
+                            root.drag-node-id = node.id;
+                            root.drag-node-authored-x = node.x - EditorBridge.graph-origin-x;
+                            root.drag-node-authored-y = node.y - EditorBridge.graph-origin-y;
+                            root.drag-anchor-x = self.absolute-position.x + self.mouse-x;
+                            root.drag-anchor-y = self.absolute-position.y + self.mouse-y;
+                            root.drag-dx = 0px;
+                            root.drag-dy = 0px;
+                            root.drag-moved = false;
+                            root.drag-select-additive = event.modifiers.control
+                                || event.modifiers.shift;
+                        } else if (root.drag-node-id == node.id
+                            && (event.kind == PointerEventKind.up
+                                || event.kind == PointerEventKind.cancel)) {
+                            if (event.kind == PointerEventKind.up && root.drag-moved) {
+                                root.drag-node-authored-x += root.drag-dx / root.zoom / 1px;
+                                root.drag-node-authored-y += root.drag-dy / root.zoom / 1px;
+                                root.drag-node-id = "";
+                                root.drag-dx = 0px;
+                                root.drag-dy = 0px;
+                                root.drag-moved = false;
+                                EditorBridge.graph-move-node(
+                                    node.id,
+                                    root.drag-node-authored-x,
+                                    root.drag-node-authored-y);
+                            } else if (event.kind == PointerEventKind.up) {
+                                root.drag-node-id = "";
+                                root.drag-dx = 0px;
+                                root.drag-dy = 0px;
+                                root.drag-moved = false;
+                                EditorBridge.graph-select-element(
+                                    "node", node.id, root.drag-select-additive);
+                            } else {
+                                root.drag-node-id = "";
+                                root.drag-dx = 0px;
+                                root.drag-dy = 0px;
+                                root.drag-moved = false;
+                            }
+                        }
+                    }
+                    moved => {
+                        if (root.drag-node-id == node.id && self.pressed) {
+                            root.drag-dx = self.absolute-position.x + self.mouse-x - root.drag-anchor-x;
+                            root.drag-dy = self.absolute-position.y + self.mouse-y - root.drag-anchor-y;
+                            root.drag-moved = root.drag-dx > 2px || root.drag-dx < -2px
+                                || root.drag-dy > 2px || root.drag-dy < -2px;
+                        }
+                    }
+                }
+            }
+
+            // Ports sit above node drag handles. Click one port to arm a wire,
+            // then click another to request a validated domain connection.
+            for port in EditorBridge.graph-port-rows: Rectangle {
+                x: root.pan-x + port.x * root.zoom * 1px;
+                y: root.pan-y + port.y * root.zoom * 1px;
+                width: Math.max(10px, port.width * root.zoom * 1px);
+                height: Math.max(10px, port.height * root.zoom * 1px);
+                background: EditorBridge.graph-pending-port-id == port.id
+                    ? Theme.accent : Theme.field-bg;
+                border-width: 1px;
+                border-color: port.selected || port-touch.has-hover
+                    ? Theme.accent : Theme.dim-text;
+                border-radius: Theme.control-radius;
+                if !EditorBridge.graph-frame-ready: Text {
+                    x: port.direction == "input" ? 14px : -102px;
+                    y: -4px;
+                    width: 98px;
+                    height: 18px;
+                    text: port.label;
+                    color: Theme.dim-text;
+                    font-size: Theme.font-caption;
+                    font-family: Theme.ui-font;
+                    horizontal-alignment: port.direction == "input" ? left : right;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                port-touch := TouchArea {
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => {
+                        focus-scope.focus();
+                        EditorBridge.graph-select-element("port", port.id, false);
+                        if (EditorBridge.graph-pending-port-id == "") {
+                            EditorBridge.graph-pending-port-id = port.id;
+                        } else if (EditorBridge.graph-pending-port-id == port.id) {
+                            EditorBridge.graph-pending-port-id = "";
+                        } else {
+                            EditorBridge.graph-connect-ports(
+                                EditorBridge.graph-pending-port-id, port.id);
+                            EditorBridge.graph-pending-port-id = "";
+                        }
+                    }
+                }
+            }
+        }
+
+        if !EditorBridge.graph-has-document: PanelEmptyState {
+            width: 100%;
+            height: 100%;
+            message: "Select a type = \"Graph\" .acaciadata asset to begin authoring.";
+        }
+    }
+
+    Rectangle {
+        x: 0;
+        y: root.height - root.status-height;
+        width: 100%;
+        height: root.status-height;
+        background: Theme.status-bg;
+        Rectangle { width: 100%; height: 1px; background: Theme.border; }
+        HorizontalLayout {
+            x: Theme.content-inset;
+            width: Math.max(0px, parent.width - Theme.content-inset * 2);
+            height: 100%;
+            spacing: Theme.spacing-norm;
+            Text {
+                text: EditorBridge.graph-has-document
+                    ? EditorBridge.graph-asset-name : "No Graph selected";
+                color: Theme.text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Text {
+                width: Math.min(420px, self.preferred-width);
+                text: EditorBridge.graph-diagnostic-label != ""
+                    ? EditorBridge.graph-diagnostic-label
+                    : EditorBridge.graph-status-label;
+                color: EditorBridge.graph-diagnostic-label != ""
+                    ? Theme.warn-text : Theme.dim-text;
+                font-size: Theme.font-caption;
+                font-family: Theme.ui-font;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+
+    // Compact in-panel creation palette. Domain packages populate the typed
+    // rows; the exact-kind field remains as a deterministic fallback for custom
+    // descriptors, so the shell never hard-codes Shader Graph node kinds.
+    if root.create-open: Rectangle {
+        x: Math.clamp(root.create-screen-x, 8px, Math.max(8px, root.width - self.width - 8px));
+        y: Math.clamp(root.toolbar-height + root.create-screen-y, root.toolbar-height + 8px,
+            Math.max(root.toolbar-height + 8px, root.height - self.height - root.status-height - 8px));
+        width: 300px;
+        height: Math.min(360px, 76px + EditorBridge.graph-create-rows.length * Theme.row-height);
+        background: Theme.popup-bg;
+        border-width: 1px;
+        border-color: Theme.loud-border;
+        border-radius: Theme.panel-radius;
+        clip: true;
+
+        FlatField {
+            x: 8px;
+            y: 8px;
+            width: parent.width - 52px;
+            height: Theme.field-height;
+            text: root.create-kind;
+            placeholder: "Node descriptor kind";
+            commit-on-blur: false;
+            edited(value) => { root.create-kind = value; }
+            accepted(value) => { root.create-node(value); }
+        }
+        FlatButton {
+            x: parent.width - 38px;
+            y: 8px;
+            width: 30px;
+            icon: Icons.plus;
+            prominent: true;
+            enabled: root.create-kind != "";
+            tooltip: "Create exact descriptor kind";
+            clicked => { root.create-node(root.create-kind); }
+        }
+        Rectangle {
+            x: 8px;
+            y: 42px;
+            width: parent.width - 16px;
+            height: 1px;
+            background: Theme.border;
+        }
+        for option[index] in EditorBridge.graph-create-rows: Rectangle {
+            x: 8px;
+            y: 44px + index * Theme.row-height;
+            width: parent.width - 16px;
+            height: Theme.row-height;
+            background: option-touch.pressed
+                ? Theme.selection-bg
+                : (option-touch.has-hover ? Theme.hover-bg : transparent);
+            Text {
+                x: 4px;
+                width: parent.width * 0.62;
+                height: 100%;
+                text: option.label;
+                color: Theme.text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                x: parent.width * 0.62;
+                width: parent.width * 0.38 - 4px;
+                height: 100%;
+                text: option.category;
+                color: Theme.dim-text;
+                font-size: Theme.font-caption;
+                font-family: Theme.ui-font;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            option-touch := TouchArea {
+                mouse-cursor: MouseCursor.pointer;
+                clicked => { root.create-node(option.kind); }
+            }
+        }
+    }
+}

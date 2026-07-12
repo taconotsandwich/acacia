@@ -1,0 +1,1419 @@
+//! Editor-only projection of an authored Graph model into ordinary Acacia HTML.
+//!
+//! Graph semantics are expressed through `data-graph-role` and stable
+//! `data-acacia-id` attributes. Providers may use any element accepted by the
+//! UI document parser; there is deliberately no runtime `<graph-node>` widget
+//! or source-mutation surface.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
+
+use acacia_editor::ui_document::{
+    embedded_style_blocks, parse_ui_document, render_ui_element, UiDocumentElement,
+};
+use acacia_graph::{
+    DescriptorKey, EdgeId, GraphDocument, GraphElementId, GraphNode, GraphValue, GroupId, NodeId,
+    NoteId, PortDirection, PortId,
+};
+
+const NODE_WIDTH: f32 = 216.0;
+const NODE_HEADER_HEIGHT: f32 = 28.0;
+const PORT_ROW_HEIGHT: f32 = 22.0;
+const PROPERTY_ROW_HEIGHT: f32 = 30.0;
+const GRAPH_MARGIN: f32 = 240.0;
+const MIN_SURFACE_WIDTH: f32 = 1024.0;
+const MIN_SURFACE_HEIGHT: f32 = 720.0;
+const MAX_SURFACE_EXTENT: f32 = 4096.0;
+
+/// Exact editor theme values mirrored into the HTML surface. These are kept in
+/// one string so the rendered nodes and surrounding Slint dock use the same
+/// visual language: near-black flat surfaces, one-pixel neutral borders, 2px
+/// corners, compact spacing, and a monochrome accent.
+const GRAPH_EDITOR_CSS: &str = r#"
+html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background-color: #050505; color: #eeeeee; font-family: "JetBrains Mono"; font-size: 11px; }
+.graph-root { position: relative; width: 100%; height: 100%; background-color: #050505; }
+.graph-node { position: absolute; width: 216px; min-height: 74px; overflow: visible; background-color: #0a0a0a; border-width: 1px; border-color: #343434; border-radius: 2px; color: #eeeeee; }
+.graph-node:hover { border-color: #505050; }
+.graph-node.selected { border-color: #eeeeee; }
+.graph-node-header { position: absolute; left: 0; top: 0; width: 100%; height: 28px; padding-left: 8px; padding-right: 8px; background-color: #111111; border-bottom-width: 1px; border-bottom-color: #343434; color: #eeeeee; font-size: 11px; }
+.graph-node-kind { color: #9a9a9a; font-size: 10px; }
+.graph-port { position: absolute; width: 12px; height: 12px; padding: 0; background-color: #0c0c0c; border-width: 1px; border-color: #9a9a9a; border-radius: 2px; }
+.graph-port:hover { background-color: #181818; border-color: #eeeeee; }
+.graph-port.input { left: -7px; }
+.graph-port.output { right: -7px; }
+.graph-port-label { position: absolute; height: 20px; color: #9a9a9a; font-size: 10px; }
+.graph-port-label.input { left: 10px; text-align: left; }
+.graph-port-label.output { right: 10px; text-align: right; }
+.graph-properties { position: absolute; left: 8px; right: 8px; border-top-width: 1px; border-top-color: #202020; }
+.graph-property { position: relative; width: 100%; height: 30px; border-bottom-width: 1px; border-bottom-color: #202020; }
+.graph-property-label { position: absolute; left: 0; top: 0; width: 82px; height: 100%; color: #9a9a9a; font-size: 10px; }
+.graph-field { position: absolute; left: 86px; right: 0; top: 4px; height: 22px; background-color: #0c0c0c; border-width: 1px; border-color: #343434; border-radius: 2px; color: #eeeeee; font-family: "JetBrains Mono"; font-size: 10px; }
+.graph-field:hover { background-color: #181818; border-color: #505050; }
+.graph-note { position: absolute; overflow: hidden; padding: 8px; background-color: #111111; border-width: 1px; border-color: #505050; border-radius: 2px; color: #eeeeee; }
+.graph-group { position: absolute; background-color: #080808; border-width: 1px; border-color: #343434; border-radius: 2px; color: #9a9a9a; }
+.graph-empty { position: absolute; left: 24px; top: 24px; color: #9a9a9a; font-size: 11px; }
+"#;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct GraphRect {
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
+}
+
+/// Geometry and labels the Slint shell needs for hit targets and lightweight
+/// overlays around the actual HTML-rendered graph surface. These rows never
+/// become an alternate authoring model: their stable ids and coordinates are
+/// derived from the `GraphDocument` on every projection.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct GraphNodeProjection {
+    pub(crate) id: NodeId,
+    pub(crate) title: String,
+    pub(crate) kind: String,
+    pub(crate) rect: GraphRect,
+    pub(crate) selected: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct GraphPortProjection {
+    pub(crate) id: PortId,
+    pub(crate) node: NodeId,
+    pub(crate) label: String,
+    pub(crate) direction: PortDirection,
+    pub(crate) rect: GraphRect,
+    pub(crate) anchor: [f32; 2],
+    pub(crate) selected: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct GraphWireProjection {
+    pub(crate) id: EdgeId,
+    pub(crate) path: String,
+    pub(crate) start: [f32; 2],
+    pub(crate) end: [f32; 2],
+    pub(crate) selected: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct GraphGroupProjection {
+    pub(crate) id: GroupId,
+    pub(crate) title: String,
+    pub(crate) rect: GraphRect,
+    pub(crate) selected: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct GraphNoteProjection {
+    pub(crate) id: NoteId,
+    pub(crate) title: String,
+    pub(crate) text: String,
+    pub(crate) rect: GraphRect,
+    pub(crate) selected: bool,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct GraphHtmlProjection {
+    pub(crate) markup: String,
+    pub(crate) surface_size: [u32; 2],
+    pub(crate) origin: [f32; 2],
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) element_rects: BTreeMap<GraphElementId, GraphRect>,
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) port_anchors: BTreeMap<PortId, [f32; 2]>,
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) wire_path: String,
+    pub(crate) nodes: Vec<GraphNodeProjection>,
+    pub(crate) ports: Vec<GraphPortProjection>,
+    pub(crate) wires: Vec<GraphWireProjection>,
+    pub(crate) groups: Vec<GraphGroupProjection>,
+    pub(crate) notes: Vec<GraphNoteProjection>,
+}
+
+pub(crate) struct GraphNodeViewContext<'a> {
+    pub(crate) node: &'a GraphNode,
+    pub(crate) position: [f32; 2],
+    pub(crate) size: [f32; 2],
+    pub(crate) selected: bool,
+}
+
+/// Package-owned editor view provider. Returning HTML rather than a widget
+/// subclass is what makes arbitrary Acacia HTML elements authorable in nodes.
+pub(crate) trait GraphViewProvider: Send + Sync {
+    fn render_node(&self, context: &GraphNodeViewContext<'_>) -> Result<String, String>;
+
+    fn stylesheet(&self) -> &str {
+        ""
+    }
+}
+
+/// A project-authored Graph node view loaded from an ordinary UIDocument.
+///
+/// The source document remains a normal authoring asset. Projection clones its
+/// sole body subtree, namespaces every stable element id by the owning Graph
+/// node, resolves read-only bindings, and injects the model's ports into the
+/// authored input/output slots. None of these ephemeral changes are written
+/// back to the UIDocument or Graph source.
+#[derive(Debug)]
+pub(crate) struct AuthoredGraphViewProvider {
+    root: UiDocumentElement,
+    stylesheet: String,
+}
+
+impl AuthoredGraphViewProvider {
+    pub(crate) fn from_uidocument(
+        markup: &str,
+        linked_stylesheets: impl IntoIterator<Item = String>,
+    ) -> Result<Self, String> {
+        let document = parse_ui_document(markup)
+            .map_err(|error| format!("Graph view UIDocument is invalid: {error}"))?;
+        let body = document
+            .children
+            .iter()
+            .find(|element| element.tag.eq_ignore_ascii_case("body"))
+            .ok_or_else(|| "Graph view UIDocument has no <body>.".to_string())?;
+        if body.children.len() != 1 {
+            return Err(format!(
+                "Graph view UIDocument body must contain exactly one template root; found {}.",
+                body.children.len()
+            ));
+        }
+        let root = body.children[0].clone();
+        if graph_attr(&root, "data-graph-role") != Some("node") {
+            return Err(format!(
+                "Graph view template root '{}' must declare data-graph-role=\"node\".",
+                root.id
+            ));
+        }
+        let node_roles = graph_role_count(&root, "node");
+        if node_roles != 1 {
+            return Err(format!(
+                "Graph view template must contain exactly one data-graph-role=\"node\"; found {node_roles}."
+            ));
+        }
+
+        let mut stylesheet = embedded_style_blocks(markup)
+            .into_iter()
+            .map(|block| block.css)
+            .collect::<Vec<_>>();
+        stylesheet.extend(
+            linked_stylesheets
+                .into_iter()
+                .filter(|css| !css.trim().is_empty()),
+        );
+        Ok(Self {
+            root,
+            stylesheet: stylesheet.join("\n"),
+        })
+    }
+}
+
+impl GraphViewProvider for AuthoredGraphViewProvider {
+    fn render_node(&self, context: &GraphNodeViewContext<'_>) -> Result<String, String> {
+        let mut root = self.root.clone();
+        project_authored_element(&mut root, context, true)?;
+        inject_authored_ports(&mut root, context.node);
+        Ok(render_ui_element(&root))
+    }
+
+    fn stylesheet(&self) -> &str {
+        &self.stylesheet
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct GraphViewRegistry {
+    providers: HashMap<DescriptorKey, Arc<dyn GraphViewProvider>>,
+}
+
+impl GraphViewRegistry {
+    pub(crate) fn register(
+        &mut self,
+        kind: DescriptorKey,
+        provider: Arc<dyn GraphViewProvider>,
+    ) -> Result<(), String> {
+        if self.providers.contains_key(&kind) {
+            return Err(format!(
+                "Graph view provider conflict for node kind '{kind}'"
+            ));
+        }
+        self.providers.insert(kind, provider);
+        Ok(())
+    }
+
+    fn get(&self, kind: &DescriptorKey) -> Option<&Arc<dyn GraphViewProvider>> {
+        self.providers.get(kind)
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct GraphHtmlProjector {
+    views: GraphViewRegistry,
+    fallback: DefaultGraphViewProvider,
+}
+
+impl GraphHtmlProjector {
+    pub(crate) fn views_mut(&mut self) -> &mut GraphViewRegistry {
+        &mut self.views
+    }
+
+    pub(crate) fn project(
+        &self,
+        graph: &GraphDocument,
+        selected: &HashSet<GraphElementId>,
+    ) -> Result<GraphHtmlProjection, String> {
+        let bounds = graph_bounds(graph);
+        let origin = [GRAPH_MARGIN - bounds.x, GRAPH_MARGIN - bounds.y];
+        let surface_width = (bounds.width + GRAPH_MARGIN * 2.0)
+            .max(MIN_SURFACE_WIDTH)
+            .min(MAX_SURFACE_EXTENT)
+            .ceil() as u32;
+        let surface_height = (bounds.height + GRAPH_MARGIN * 2.0)
+            .max(MIN_SURFACE_HEIGHT)
+            .min(MAX_SURFACE_EXTENT)
+            .ceil() as u32;
+
+        let mut nodes = graph.nodes.iter().collect::<Vec<_>>();
+        nodes.sort_by_key(|node| node.id);
+        let mut node_html = String::new();
+        let mut view_stylesheets = BTreeMap::<DescriptorKey, String>::new();
+        let mut element_rects = BTreeMap::new();
+        let mut port_anchors = BTreeMap::new();
+        let mut node_views = Vec::with_capacity(nodes.len());
+        let mut port_views = Vec::new();
+
+        for node in nodes {
+            let layout = node_layout(node, origin);
+            let node_selected = selected.contains(&GraphElementId::Node(node.id));
+            let context = GraphNodeViewContext {
+                node,
+                position: [layout.x, layout.y],
+                size: [layout.width, layout.height],
+                selected: node_selected,
+            };
+            let provider = self
+                .views
+                .get(&node.kind.key)
+                .map(Arc::as_ref)
+                .unwrap_or(&self.fallback);
+            if !provider.stylesheet().trim().is_empty() {
+                view_stylesheets
+                    .entry(node.kind.key.clone())
+                    .or_insert_with(|| provider.stylesheet().to_string());
+            }
+            let rendered = provider.render_node(&context)?;
+            validate_node_projection(node, &rendered)?;
+            node_html.push_str(&rendered);
+            node_html.push('\n');
+            element_rects.insert(GraphElementId::Node(node.id), layout);
+            node_views.push(GraphNodeProjection {
+                id: node.id,
+                title: descriptor_label(&node.kind.key).to_string(),
+                kind: node.kind.key.to_string(),
+                rect: layout,
+                selected: node_selected,
+            });
+            collect_port_geometry(
+                node,
+                layout,
+                selected,
+                &mut element_rects,
+                &mut port_anchors,
+                &mut port_views,
+            );
+        }
+
+        let mut decoration_html = String::new();
+        let mut group_views = Vec::with_capacity(graph.groups.len());
+        let mut groups = graph.groups.iter().collect::<Vec<_>>();
+        groups.sort_by_key(|group| group.id);
+        for group in groups {
+            let x = group.bounds[0] + origin[0];
+            let y = group.bounds[1] + origin[1];
+            let width = group.bounds[2];
+            let height = group.bounds[3];
+            decoration_html.push_str(&format!(
+                "<section class=\"graph-group\" data-acacia-id=\"{}\" data-graph-role=\"group\" style=\"left:{}px;top:{}px;width:{}px;height:{}px\"><label data-acacia-id=\"{}/title\">{}</label></section>\n",
+                group.id,
+                css_number(x),
+                css_number(y),
+                css_number(width),
+                css_number(height),
+                group.id,
+                escape_text(&group.title),
+            ));
+            let rect = GraphRect {
+                x,
+                y,
+                width,
+                height,
+            };
+            let group_selected = selected.contains(&GraphElementId::Group(group.id));
+            element_rects.insert(GraphElementId::Group(group.id), rect);
+            group_views.push(GraphGroupProjection {
+                id: group.id,
+                title: group.title.clone(),
+                rect,
+                selected: group_selected,
+            });
+        }
+        let mut note_views = Vec::with_capacity(graph.notes.len());
+        let mut notes = graph.notes.iter().collect::<Vec<_>>();
+        notes.sort_by_key(|note| note.id);
+        for note in notes {
+            let x = note.position[0] + origin[0];
+            let y = note.position[1] + origin[1];
+            decoration_html.push_str(&format!(
+                "<article class=\"graph-note\" data-acacia-id=\"{}\" data-graph-role=\"note\" style=\"left:{}px;top:{}px;width:{}px;height:{}px\"><header data-acacia-id=\"{}/header\">{}</header><p data-acacia-id=\"{}/text\">{}</p></article>\n",
+                note.id,
+                css_number(x),
+                css_number(y),
+                css_number(note.size[0]),
+                css_number(note.size[1]),
+                note.id,
+                escape_text(note.title.as_deref().unwrap_or("Note")),
+                note.id,
+                escape_text(&note.text),
+            ));
+            let rect = GraphRect {
+                x,
+                y,
+                width: note.size[0],
+                height: note.size[1],
+            };
+            let note_selected = selected.contains(&GraphElementId::Note(note.id));
+            element_rects.insert(GraphElementId::Note(note.id), rect);
+            note_views.push(GraphNoteProjection {
+                id: note.id,
+                title: note.title.clone().unwrap_or_else(|| "Note".to_string()),
+                text: note.text.clone(),
+                rect,
+                selected: note_selected,
+            });
+        }
+
+        let mut wire_views = Vec::with_capacity(graph.edges.len());
+        let mut wire_paths = Vec::with_capacity(graph.edges.len());
+        let mut edges = graph.edges.iter().collect::<Vec<_>>();
+        edges.sort_by_key(|edge| edge.id);
+        for edge in edges {
+            if let (Some(from), Some(to)) = (edge.from.port, edge.to.port) {
+                if let (Some(start), Some(end)) = (port_anchors.get(&from), port_anchors.get(&to)) {
+                    let path = graph_wire_segment(*start, *end);
+                    wire_paths.push(path.clone());
+                    wire_views.push(GraphWireProjection {
+                        id: edge.id,
+                        path,
+                        start: *start,
+                        end: *end,
+                        selected: selected.contains(&GraphElementId::Edge(edge.id)),
+                    });
+                    element_rects.insert(
+                        GraphElementId::Edge(edge.id),
+                        GraphRect {
+                            x: start[0].min(end[0]),
+                            y: start[1].min(end[1]),
+                            width: (start[0] - end[0]).abs(),
+                            height: (start[1] - end[1]).abs(),
+                        },
+                    );
+                }
+            }
+        }
+        let wire_path = wire_paths.join(" ");
+
+        let empty = if graph.nodes.is_empty() {
+            "<p class=\"graph-empty\" data-acacia-id=\"graph-empty\">Press Space or use + to create a node.</p>"
+        } else {
+            ""
+        };
+        let view_css = view_stylesheets
+            .values()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join("\n");
+        let markup = format!(
+            "<!doctype html><html><head><style>{GRAPH_EDITOR_CSS}\n{view_css}</style></head><body><main class=\"graph-root\" data-acacia-id=\"graph-root\" data-graph-role=\"graph\" style=\"width:{surface_width}px;height:{surface_height}px\">{decoration_html}{node_html}{empty}</main></body></html>"
+        );
+        let (_, diagnostics) =
+            acacia_ui::document_loader::parse_ui_document_with_diagnostics(&markup);
+        if !diagnostics.is_empty() {
+            return Err(format!(
+                "Graph HTML projection contains unsupported CSS: {}",
+                diagnostics
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            ));
+        }
+
+        Ok(GraphHtmlProjection {
+            markup,
+            surface_size: [surface_width, surface_height],
+            origin,
+            element_rects,
+            port_anchors,
+            wire_path,
+            nodes: node_views,
+            ports: port_views,
+            wires: wire_views,
+            groups: group_views,
+            notes: note_views,
+        })
+    }
+}
+
+#[derive(Default)]
+struct DefaultGraphViewProvider;
+
+impl GraphViewProvider for DefaultGraphViewProvider {
+    fn render_node(&self, context: &GraphNodeViewContext<'_>) -> Result<String, String> {
+        let node = context.node;
+        let selected_class = if context.selected { " selected" } else { "" };
+        let title = descriptor_label(&node.kind.key);
+        let port_rows = node.ports.len().max(1) as f32;
+        let property_top = NODE_HEADER_HEIGHT + 10.0 + port_rows * PORT_ROW_HEIGHT;
+        let mut ports = node.ports.iter().collect::<Vec<_>>();
+        ports.sort_by_key(|port| (port.order, port.id));
+        let mut input_index = 0usize;
+        let mut output_index = 0usize;
+        let mut port_html = String::new();
+        for port in ports {
+            let (side, row) = match port.direction {
+                PortDirection::Input => {
+                    let row = input_index;
+                    input_index += 1;
+                    ("input", row)
+                }
+                PortDirection::Output => {
+                    let row = output_index;
+                    output_index += 1;
+                    ("output", row)
+                }
+            };
+            let top = NODE_HEADER_HEIGHT + 10.0 + row as f32 * PORT_ROW_HEIGHT;
+            let label = descriptor_label(&port.definition.key);
+            port_html.push_str(&format!(
+                "<button class=\"graph-port {side}\" data-acacia-id=\"{}\" data-graph-role=\"port\" data-graph-port-direction=\"{side}\" style=\"top:{}px\"></button><label class=\"graph-port-label {side}\" data-acacia-id=\"{}/label\" style=\"top:{}px\">{}</label>",
+                port.id,
+                css_number(top + 4.0),
+                port.id,
+                css_number(top),
+                escape_text(label),
+            ));
+        }
+
+        let mut property_html = String::new();
+        for (index, (key, value)) in node.properties.iter().enumerate() {
+            property_html.push_str(&property_row(node.id, index, key, value));
+        }
+        Ok(format!(
+            "<section class=\"graph-node{selected_class}\" data-acacia-id=\"{}\" data-graph-role=\"node\" data-graph-node-kind=\"{}\" style=\"left:{}px;top:{}px;width:{}px;height:{}px\"><header class=\"graph-node-header\" data-acacia-id=\"{}/header\" data-graph-role=\"drag-handle\"><label data-acacia-id=\"{}/title\">{}</label><small class=\"graph-node-kind\" data-acacia-id=\"{}/kind\">{}</small></header>{port_html}<panel class=\"graph-properties\" data-acacia-id=\"{}/properties\" data-graph-slot=\"body\" style=\"top:{}px\">{property_html}</panel></section>",
+            node.id,
+            escape_attr(node.kind.key.as_str()),
+            css_number(context.position[0]),
+            css_number(context.position[1]),
+            css_number(context.size[0]),
+            css_number(context.size[1]),
+            node.id,
+            node.id,
+            escape_text(title),
+            node.id,
+            escape_text(node.kind.key.as_str()),
+            node.id,
+            css_number(property_top),
+        ))
+    }
+}
+
+fn graph_attr<'a>(element: &'a UiDocumentElement, name: &str) -> Option<&'a str> {
+    element
+        .attrs
+        .iter()
+        .find(|(key, _)| key.eq_ignore_ascii_case(name))
+        .map(|(_, value)| value.as_str())
+}
+
+fn set_graph_attr(element: &mut UiDocumentElement, name: &str, value: impl Into<String>) {
+    let value = value.into();
+    if let Some((_, current)) = element
+        .attrs
+        .iter_mut()
+        .find(|(key, _)| key.eq_ignore_ascii_case(name))
+    {
+        *current = value;
+    } else {
+        element.attrs.push((name.to_string(), value));
+    }
+}
+
+fn graph_role_count(element: &UiDocumentElement, role: &str) -> usize {
+    usize::from(graph_attr(element, "data-graph-role") == Some(role))
+        + element
+            .children
+            .iter()
+            .map(|child| graph_role_count(child, role))
+            .sum::<usize>()
+}
+
+fn project_authored_element(
+    element: &mut UiDocumentElement,
+    context: &GraphNodeViewContext<'_>,
+    is_root: bool,
+) -> Result<(), String> {
+    if let Some(binding) = graph_attr(element, "data-graph-bind-text").map(str::to_string) {
+        element.text = resolve_graph_binding(context.node, &binding)?;
+    }
+
+    let attribute_bindings = element
+        .attrs
+        .iter()
+        .filter_map(|(name, binding)| {
+            name.strip_prefix("data-graph-bind-attr:")
+                .map(|target| (target.to_string(), binding.clone()))
+        })
+        .collect::<Vec<_>>();
+    for (target, binding) in attribute_bindings {
+        let value = resolve_graph_binding(context.node, &binding)?;
+        set_graph_attr(element, &target, value);
+    }
+
+    if let Some(property) = graph_attr(element, "data-graph-property").map(str::to_string) {
+        let value = context
+            .node
+            .properties
+            .iter()
+            .find(|(key, _)| key.as_str() == property)
+            .map(|(_, value)| value)
+            .ok_or_else(|| {
+                format!(
+                    "Graph view element '{}' binds missing property '{}' on node kind '{}'.",
+                    element.id, property, context.node.kind.key
+                )
+            })?;
+        set_graph_attr(element, "value", graph_value_text(value));
+        if let GraphValue::Bool(checked) = value {
+            set_graph_attr(element, "checked", checked.to_string());
+        }
+    }
+
+    let source_id = element.id.clone();
+    let projected_id = if is_root {
+        context.node.id.to_string()
+    } else {
+        format!("{}/{}", context.node.id, source_id)
+    };
+    element.id.clone_from(&projected_id);
+    set_graph_attr(element, "data-acacia-id", projected_id);
+
+    for child in &mut element.children {
+        project_authored_element(child, context, false)?;
+    }
+
+    if is_root {
+        let mut classes = graph_attr(element, "class").unwrap_or_default().to_string();
+        for class in [
+            "graph-node",
+            context.selected.then_some("selected").unwrap_or(""),
+        ] {
+            if !class.is_empty() && !classes.split_ascii_whitespace().any(|item| item == class) {
+                if !classes.is_empty() {
+                    classes.push(' ');
+                }
+                classes.push_str(class);
+            }
+        }
+        set_graph_attr(element, "class", classes);
+        set_graph_attr(
+            element,
+            "data-graph-node-kind",
+            context.node.kind.key.as_str(),
+        );
+        let authored_style = graph_attr(element, "style").unwrap_or_default().trim();
+        let separator = (!authored_style.is_empty() && !authored_style.ends_with(';'))
+            .then_some(';')
+            .unwrap_or_default();
+        set_graph_attr(
+            element,
+            "style",
+            format!(
+                "{authored_style}{separator}position:absolute;left:{}px;top:{}px;width:{}px;height:{}px",
+                css_number(context.position[0]),
+                css_number(context.position[1]),
+                css_number(context.size[0]),
+                css_number(context.size[1]),
+            ),
+        );
+    }
+    Ok(())
+}
+
+fn resolve_graph_binding(node: &GraphNode, binding: &str) -> Result<String, String> {
+    match binding {
+        "node.id" => Ok(node.id.to_string()),
+        "node.kind" => Ok(node.kind.key.to_string()),
+        "node.title" => Ok(descriptor_label(&node.kind.key).to_string()),
+        _ => {
+            let property = binding
+                .strip_prefix("node.")
+                .or_else(|| binding.strip_prefix("property."));
+            let Some(property) = property else {
+                return Err(format!("Unsupported Graph view binding '{binding}'."));
+            };
+            node.properties
+                .iter()
+                .find(|(key, _)| key.as_str() == property)
+                .map(|(_, value)| graph_value_text(value))
+                .ok_or_else(|| {
+                    format!(
+                        "Graph view binding '{binding}' targets a missing property on node kind '{}'.",
+                        node.kind.key
+                    )
+                })
+        }
+    }
+}
+
+fn inject_authored_ports(root: &mut UiDocumentElement, node: &GraphNode) {
+    let mut ports = node.ports.iter().collect::<Vec<_>>();
+    ports.sort_by_key(|port| (port.order, port.id));
+    let mut input_index = 0usize;
+    let mut output_index = 0usize;
+    let mut inputs = Vec::new();
+    let mut outputs = Vec::new();
+    for port in ports {
+        let (side, row, target) = match port.direction {
+            PortDirection::Input => {
+                let row = input_index;
+                input_index += 1;
+                ("input", row, &mut inputs)
+            }
+            PortDirection::Output => {
+                let row = output_index;
+                output_index += 1;
+                ("output", row, &mut outputs)
+            }
+        };
+        let top = NODE_HEADER_HEIGHT + 10.0 + row as f32 * PORT_ROW_HEIGHT;
+        let port_id = port.id.to_string();
+        target.push(UiDocumentElement {
+            id: port_id.clone(),
+            tag: "button".to_string(),
+            attrs: vec![
+                ("class".to_string(), format!("graph-port {side}")),
+                ("data-acacia-id".to_string(), port_id.clone()),
+                ("data-graph-role".to_string(), "port".to_string()),
+                ("data-graph-port-direction".to_string(), side.to_string()),
+                (
+                    "style".to_string(),
+                    format!("top:{}px", css_number(top + 4.0)),
+                ),
+            ],
+            text: String::new(),
+            children: Vec::new(),
+        });
+        let label_id = format!("{}/label", port.id);
+        target.push(UiDocumentElement {
+            id: label_id.clone(),
+            tag: "label".to_string(),
+            attrs: vec![
+                ("class".to_string(), format!("graph-port-label {side}")),
+                ("data-acacia-id".to_string(), label_id),
+                ("style".to_string(), format!("top:{}px", css_number(top))),
+            ],
+            text: descriptor_label(&port.definition.key).to_string(),
+            children: Vec::new(),
+        });
+    }
+
+    inject_graph_slot(root, "inputs", inputs);
+    inject_graph_slot(root, "outputs", outputs);
+}
+
+fn inject_graph_slot(root: &mut UiDocumentElement, slot: &str, children: Vec<UiDocumentElement>) {
+    if children.is_empty() {
+        return;
+    }
+    if let Some(target) = find_graph_slot_mut(root, slot) {
+        target.children.extend(children);
+    } else {
+        root.children.extend(children);
+    }
+}
+
+fn find_graph_slot_mut<'a>(
+    element: &'a mut UiDocumentElement,
+    slot: &str,
+) -> Option<&'a mut UiDocumentElement> {
+    if graph_attr(element, "data-graph-slot") == Some(slot) {
+        return Some(element);
+    }
+    element
+        .children
+        .iter_mut()
+        .find_map(|child| find_graph_slot_mut(child, slot))
+}
+
+fn property_row(node: NodeId, index: usize, key: &DescriptorKey, value: &GraphValue) -> String {
+    let id = format!("{node}/property/{}", key.as_str());
+    let label = descriptor_label(key);
+    let control = match value {
+        GraphValue::Bool(checked) => format!(
+            "<toggle class=\"graph-field\" data-acacia-id=\"{}/control\" data-graph-property=\"{}\" checked=\"{}\"></toggle>",
+            escape_attr(&id),
+            escape_attr(key.as_str()),
+            checked,
+        ),
+        GraphValue::F64(value) if (0.0..=1.0).contains(value) => format!(
+            "<slider class=\"graph-field\" data-acacia-id=\"{}/control\" data-graph-property=\"{}\" min=\"0\" max=\"1\" value=\"{}\"></slider>",
+            escape_attr(&id),
+            escape_attr(key.as_str()),
+            value,
+        ),
+        _ => format!(
+            "<input class=\"graph-field\" data-acacia-id=\"{}/control\" data-graph-property=\"{}\" value=\"{}\">{}</input>",
+            escape_attr(&id),
+            escape_attr(key.as_str()),
+            escape_attr(&graph_value_text(value)),
+            escape_text(&graph_value_text(value)),
+        ),
+    };
+    format!(
+        "<div class=\"graph-property\" data-acacia-id=\"{}\" data-graph-role=\"property\" style=\"top:{}px\"><label class=\"graph-property-label\" data-acacia-id=\"{}/label\">{}</label>{control}</div>",
+        escape_attr(&id),
+        css_number(index as f32 * PROPERTY_ROW_HEIGHT),
+        escape_attr(&id),
+        escape_text(label),
+    )
+}
+
+fn validate_node_projection(node: &GraphNode, html: &str) -> Result<(), String> {
+    let wrapped = format!("<html><body>{html}</body></html>");
+    let document = acacia_ui::parse_ui_document(&wrapped);
+    let node_id = node.id.to_string();
+    let roots = document
+        .dom
+        .nodes
+        .iter()
+        .filter(|candidate| {
+            candidate.attribute("data-graph-role") == Some("node")
+                && candidate.attribute("data-acacia-id") == Some(node_id.as_str())
+        })
+        .count();
+    if roots != 1 {
+        return Err(format!(
+            "Graph view for node {} must contain exactly one root with data-graph-role=node and its stable data-acacia-id",
+            node.id
+        ));
+    }
+    for port in &node.ports {
+        let port_id = port.id.to_string();
+        let matches = document.dom.nodes.iter().filter(|candidate| {
+            candidate.attribute("data-graph-role") == Some("port")
+                && candidate.attribute("data-acacia-id") == Some(port_id.as_str())
+        });
+        if matches.count() != 1 {
+            return Err(format!(
+                "Graph view for node {} must project port {} exactly once",
+                node.id, port.id
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn node_layout(node: &GraphNode, origin: [f32; 2]) -> GraphRect {
+    let inputs = node
+        .ports
+        .iter()
+        .filter(|port| port.direction == PortDirection::Input)
+        .count();
+    let outputs = node
+        .ports
+        .iter()
+        .filter(|port| port.direction == PortDirection::Output)
+        .count();
+    let port_rows = inputs.max(outputs).max(1) as f32;
+    let height = node.authored_size.map(|size| size[1]).unwrap_or_else(|| {
+        NODE_HEADER_HEIGHT
+            + 18.0
+            + port_rows * PORT_ROW_HEIGHT
+            + node.properties.len() as f32 * PROPERTY_ROW_HEIGHT
+            + 8.0
+    });
+    GraphRect {
+        x: node.position[0] + origin[0],
+        y: node.position[1] + origin[1],
+        width: node.authored_size.map(|size| size[0]).unwrap_or(NODE_WIDTH),
+        height: height.max(74.0),
+    }
+}
+
+fn collect_port_geometry(
+    node: &GraphNode,
+    layout: GraphRect,
+    selected: &HashSet<GraphElementId>,
+    element_rects: &mut BTreeMap<GraphElementId, GraphRect>,
+    anchors: &mut BTreeMap<PortId, [f32; 2]>,
+    port_views: &mut Vec<GraphPortProjection>,
+) {
+    let mut ports = node.ports.iter().collect::<Vec<_>>();
+    ports.sort_by_key(|port| (port.order, port.id));
+    let mut input_index = 0usize;
+    let mut output_index = 0usize;
+    for port in ports {
+        let (x, row) = match port.direction {
+            PortDirection::Input => {
+                let row = input_index;
+                input_index += 1;
+                (layout.x, row)
+            }
+            PortDirection::Output => {
+                let row = output_index;
+                output_index += 1;
+                (layout.x + layout.width, row)
+            }
+        };
+        let y = layout.y + NODE_HEADER_HEIGHT + 20.0 + row as f32 * PORT_ROW_HEIGHT;
+        let anchor = [x, y];
+        let rect = GraphRect {
+            x: x - 6.0,
+            y: y - 6.0,
+            width: 12.0,
+            height: 12.0,
+        };
+        anchors.insert(port.id, anchor);
+        element_rects.insert(GraphElementId::Port(port.id), rect);
+        port_views.push(GraphPortProjection {
+            id: port.id,
+            node: node.id,
+            label: descriptor_label(&port.definition.key).to_string(),
+            direction: port.direction,
+            rect,
+            anchor,
+            selected: selected.contains(&GraphElementId::Port(port.id)),
+        });
+    }
+}
+
+fn graph_wire_segment(start: [f32; 2], end: [f32; 2]) -> String {
+    let tangent = ((end[0] - start[0]).abs() * 0.5).clamp(48.0, 180.0);
+    format!(
+        "M {} {} C {} {}, {} {}, {} {}",
+        css_number(start[0]),
+        css_number(start[1]),
+        css_number(start[0] + tangent),
+        css_number(start[1]),
+        css_number(end[0] - tangent),
+        css_number(end[1]),
+        css_number(end[0]),
+        css_number(end[1]),
+    )
+}
+
+/// Pick the nearest projected cubic wire within `tolerance` canvas pixels.
+/// Sampling is deterministic and sufficiently dense for the compact editor
+/// curves; stable edge id breaks an exact-distance tie.
+pub(crate) fn graph_wire_at(
+    wires: &[GraphWireProjection],
+    point: [f32; 2],
+    tolerance: f32,
+) -> Option<EdgeId> {
+    let tolerance_sq = tolerance.max(0.0).powi(2);
+    wires
+        .iter()
+        .filter_map(|wire| {
+            let tangent = ((wire.end[0] - wire.start[0]).abs() * 0.5).clamp(48.0, 180.0);
+            let control_a = [wire.start[0] + tangent, wire.start[1]];
+            let control_b = [wire.end[0] - tangent, wire.end[1]];
+            let mut previous = wire.start;
+            let mut best = f32::INFINITY;
+            for step in 1..=24 {
+                let current = cubic_point(
+                    wire.start,
+                    control_a,
+                    control_b,
+                    wire.end,
+                    step as f32 / 24.0,
+                );
+                best = best.min(point_segment_distance_sq(point, previous, current));
+                previous = current;
+            }
+            (best <= tolerance_sq).then_some((best, wire.id))
+        })
+        .min_by(|(distance_a, id_a), (distance_b, id_b)| {
+            distance_a
+                .total_cmp(distance_b)
+                .then_with(|| id_a.cmp(id_b))
+        })
+        .map(|(_, id)| id)
+}
+
+fn cubic_point(
+    start: [f32; 2],
+    control_a: [f32; 2],
+    control_b: [f32; 2],
+    end: [f32; 2],
+    t: f32,
+) -> [f32; 2] {
+    let inverse = 1.0 - t;
+    let a = inverse.powi(3);
+    let b = 3.0 * inverse.powi(2) * t;
+    let c = 3.0 * inverse * t.powi(2);
+    let d = t.powi(3);
+    [
+        start[0] * a + control_a[0] * b + control_b[0] * c + end[0] * d,
+        start[1] * a + control_a[1] * b + control_b[1] * c + end[1] * d,
+    ]
+}
+
+fn point_segment_distance_sq(point: [f32; 2], start: [f32; 2], end: [f32; 2]) -> f32 {
+    let segment = [end[0] - start[0], end[1] - start[1]];
+    let length_sq = segment[0] * segment[0] + segment[1] * segment[1];
+    if length_sq <= f32::EPSILON {
+        return (point[0] - start[0]).powi(2) + (point[1] - start[1]).powi(2);
+    }
+    let t = (((point[0] - start[0]) * segment[0] + (point[1] - start[1]) * segment[1]) / length_sq)
+        .clamp(0.0, 1.0);
+    let closest = [start[0] + segment[0] * t, start[1] + segment[1] * t];
+    (point[0] - closest[0]).powi(2) + (point[1] - closest[1]).powi(2)
+}
+
+fn graph_bounds(graph: &GraphDocument) -> GraphRect {
+    let mut min_x = 0.0f32;
+    let mut min_y = 0.0f32;
+    let mut max_x = 0.0f32;
+    let mut max_y = 0.0f32;
+    let mut initialized = false;
+    for node in &graph.nodes {
+        let layout = node_layout(node, [0.0, 0.0]);
+        include_rect(
+            &mut min_x,
+            &mut min_y,
+            &mut max_x,
+            &mut max_y,
+            &mut initialized,
+            layout,
+        );
+    }
+    for group in &graph.groups {
+        include_rect(
+            &mut min_x,
+            &mut min_y,
+            &mut max_x,
+            &mut max_y,
+            &mut initialized,
+            GraphRect {
+                x: group.bounds[0],
+                y: group.bounds[1],
+                width: group.bounds[2],
+                height: group.bounds[3],
+            },
+        );
+    }
+    for note in &graph.notes {
+        include_rect(
+            &mut min_x,
+            &mut min_y,
+            &mut max_x,
+            &mut max_y,
+            &mut initialized,
+            GraphRect {
+                x: note.position[0],
+                y: note.position[1],
+                width: note.size[0],
+                height: note.size[1],
+            },
+        );
+    }
+    GraphRect {
+        x: min_x,
+        y: min_y,
+        width: (max_x - min_x).max(1.0),
+        height: (max_y - min_y).max(1.0),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn include_rect(
+    min_x: &mut f32,
+    min_y: &mut f32,
+    max_x: &mut f32,
+    max_y: &mut f32,
+    initialized: &mut bool,
+    rect: GraphRect,
+) {
+    if !*initialized {
+        *min_x = rect.x;
+        *min_y = rect.y;
+        *max_x = rect.x + rect.width;
+        *max_y = rect.y + rect.height;
+        *initialized = true;
+        return;
+    }
+    *min_x = min_x.min(rect.x);
+    *min_y = min_y.min(rect.y);
+    *max_x = max_x.max(rect.x + rect.width);
+    *max_y = max_y.max(rect.y + rect.height);
+}
+
+fn descriptor_label(key: &DescriptorKey) -> &str {
+    key.as_str()
+        .rsplit(['.', '/', ':'])
+        .next()
+        .unwrap_or(key.as_str())
+}
+
+fn graph_value_text(value: &GraphValue) -> String {
+    match value {
+        GraphValue::Bool(value) => value.to_string(),
+        GraphValue::I64(value) => value.to_string(),
+        GraphValue::U64(value) => value.to_string(),
+        GraphValue::F64(value) => value.to_string(),
+        GraphValue::String(value) => value.clone(),
+        GraphValue::Enum(value) => value.to_string(),
+        GraphValue::Flags(values) => values
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join(", "),
+        GraphValue::Vec2(value) => format!("{}, {}", value[0], value[1]),
+        GraphValue::Vec3(value) => format!("{}, {}, {}", value[0], value[1], value[2]),
+        GraphValue::Vec4(value) | GraphValue::Color(value) | GraphValue::Rect(value) => {
+            format!("{}, {}, {}, {}", value[0], value[1], value[2], value[3])
+        }
+        GraphValue::Asset(value) => value.asset.to_string(),
+        GraphValue::Graph(value) => value.to_string(),
+        GraphValue::Node(value) => value.to_string(),
+        GraphValue::Variable(value) => value.to_string(),
+        GraphValue::List(value) => format!("{} values", value.values.len()),
+        GraphValue::Map(value) => format!("{} entries", value.values.len()),
+        GraphValue::Opaque(value) => value.to_string(),
+    }
+}
+
+fn css_number(value: f32) -> String {
+    let value = if value.abs() < 0.000_01 { 0.0 } else { value };
+    let mut text = format!("{value:.3}");
+    while text.contains('.') && text.ends_with('0') {
+        text.pop();
+    }
+    if text.ends_with('.') {
+        text.pop();
+    }
+    text
+}
+
+fn escape_text(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+fn escape_attr(value: &str) -> String {
+    escape_text(value)
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_graph::{GraphSourceDocument, GRAPH_SCHEMA};
+
+    const RICH: &[u8] = include_bytes!("../../acacia-graph/tests/fixtures/rich.acaciadata");
+
+    fn rich_graph() -> GraphDocument {
+        GraphSourceDocument::parse(RICH).unwrap().into_graph()
+    }
+
+    #[test]
+    fn default_projection_uses_editor_theme_and_ordinary_html_controls() {
+        let graph = rich_graph();
+        let projection = GraphHtmlProjector::default()
+            .project(&graph, &HashSet::new())
+            .unwrap();
+
+        for token in [
+            "background-color: #050505",
+            "background-color: #0a0a0a",
+            "border-width: 1px",
+            "border-color: #343434",
+            "border-radius: 2px",
+            "JetBrains Mono",
+            "<section",
+            "<header",
+            "<button",
+            "<label",
+            "<panel",
+            "data-graph-role=\"node\"",
+            "data-graph-role=\"port\"",
+        ] {
+            assert!(projection.markup.contains(token), "missing {token}");
+        }
+        assert!(!projection.markup.contains("gradient"));
+        assert!(!projection.markup.contains("#3a6ea5"));
+        assert!(!projection.wire_path.is_empty());
+        assert_eq!(projection.port_anchors.len(), 3);
+        assert!(projection.surface_size[0] >= MIN_SURFACE_WIDTH as u32);
+        assert!(projection.surface_size[1] >= MIN_SURFACE_HEIGHT as u32);
+        assert!(projection.origin[0].is_finite() && projection.origin[1].is_finite());
+    }
+
+    struct ArbitraryHtmlProvider;
+
+    impl GraphViewProvider for ArbitraryHtmlProvider {
+        fn render_node(&self, context: &GraphNodeViewContext<'_>) -> Result<String, String> {
+            let node = context.node;
+            let mut ports = String::new();
+            for port in &node.ports {
+                ports.push_str(&format!(
+                    "<custom-port data-acacia-id=\"{}\" data-graph-role=\"port\"></custom-port>",
+                    port.id
+                ));
+            }
+            Ok(format!(
+                "<article data-acacia-id=\"{}\" data-graph-role=\"node\"><nav data-acacia-id=\"{}/nav\"></nav><video data-acacia-id=\"{}/video\"></video><custom-widget data-acacia-id=\"{}/custom\">{ports}</custom-widget></article>",
+                node.id, node.id, node.id, node.id
+            ))
+        }
+    }
+
+    #[test]
+    fn provider_can_author_any_html_element_the_ui_parser_accepts() {
+        let graph = rich_graph();
+        let mut projector = GraphHtmlProjector::default();
+        for node in &graph.nodes {
+            projector
+                .views_mut()
+                .register(node.kind.key.clone(), Arc::new(ArbitraryHtmlProvider))
+                .unwrap();
+        }
+        let projection = projector.project(&graph, &HashSet::new()).unwrap();
+        for tag in [
+            "<article",
+            "<nav",
+            "<video",
+            "<custom-widget",
+            "<custom-port",
+        ] {
+            assert!(
+                projection.markup.contains(tag),
+                "missing arbitrary tag {tag}"
+            );
+        }
+        let parsed = acacia_ui::parse_ui_document(&projection.markup);
+        assert!(parsed.dom.nodes.iter().any(|node| node.tag == "video"));
+        assert!(parsed
+            .dom
+            .nodes
+            .iter()
+            .any(|node| node.tag == "custom-widget"));
+    }
+
+    #[test]
+    fn authored_uidocument_provider_namespaces_ids_binds_values_and_injects_ports() {
+        let graph = rich_graph();
+        let authored_kind = graph.nodes[0].kind.key.clone();
+        let node_id = graph.nodes[0].id;
+        let provider = AuthoredGraphViewProvider::from_uidocument(
+            r#"<html>
+                <head><style>.authored-node { background-color: #101010; }</style></head>
+                <body>
+                    <article data-acacia-id="node" data-graph-role="node" class="authored-node">
+                        <nav data-acacia-id="header" data-graph-role="drag-handle">
+                            <label data-acacia-id="title" data-graph-bind-text="node.title"></label>
+                        </nav>
+                        <video data-acacia-id="preview"></video>
+                        <custom-widget data-acacia-id="content">
+                            <div data-acacia-id="outputs" data-graph-slot="outputs"></div>
+                        </custom-widget>
+                        <slider data-acacia-id="factor" data-graph-property="factor"></slider>
+                    </article>
+                </body>
+            </html>"#,
+            [".package-extra { color: #eeeeee; }".to_string()],
+        )
+        .unwrap();
+        let mut projector = GraphHtmlProjector::default();
+        projector
+            .views_mut()
+            .register(authored_kind, Arc::new(provider))
+            .unwrap();
+
+        let projection = projector.project(&graph, &HashSet::new()).unwrap();
+        for fragment in [
+            &format!("<article data-acacia-id=\"{node_id}\""),
+            &format!("data-acacia-id=\"{node_id}/header\""),
+            &format!("data-acacia-id=\"{node_id}/preview\""),
+            &format!("data-acacia-id=\"{node_id}/content\""),
+            "<video",
+            "<custom-widget",
+            ">source</label>",
+            "value=\"0.5\"",
+            ".authored-node { background-color: #101010; }",
+            ".package-extra { color: #eeeeee; }",
+        ] {
+            assert!(projection.markup.contains(fragment), "missing {fragment}");
+        }
+        for port in &graph.nodes[0].ports {
+            assert!(projection
+                .markup
+                .contains(&format!("data-acacia-id=\"{}\"", port.id)));
+        }
+        assert!(!projection.markup.contains("data-acacia-id=\"node\""));
+    }
+
+    #[test]
+    fn authored_uidocument_provider_requires_one_semantic_root() {
+        let error = AuthoredGraphViewProvider::from_uidocument(
+            r#"<html><body>
+                <section data-acacia-id="one" data-graph-role="node"></section>
+                <section data-acacia-id="two" data-graph-role="node"></section>
+            </body></html>"#,
+            Vec::new(),
+        )
+        .unwrap_err();
+        assert!(error.contains("exactly one template root"), "{error}");
+    }
+
+    struct MissingRolesProvider;
+
+    impl GraphViewProvider for MissingRolesProvider {
+        fn render_node(&self, context: &GraphNodeViewContext<'_>) -> Result<String, String> {
+            Ok(format!(
+                "<section data-acacia-id=\"{}\"></section>",
+                context.node.id
+            ))
+        }
+    }
+
+    #[test]
+    fn projection_rejects_templates_that_drop_graph_semantics() {
+        let graph = rich_graph();
+        let mut projector = GraphHtmlProjector::default();
+        projector
+            .views_mut()
+            .register(
+                graph.nodes[0].kind.key.clone(),
+                Arc::new(MissingRolesProvider),
+            )
+            .unwrap();
+        let error = projector.project(&graph, &HashSet::new()).unwrap_err();
+        assert!(error.contains("data-graph-role=node"), "{error}");
+    }
+
+    #[test]
+    fn projection_is_stable_when_source_node_and_edge_order_changes() {
+        let graph = rich_graph();
+        let first = GraphHtmlProjector::default()
+            .project(&graph, &HashSet::new())
+            .unwrap();
+        let mut reordered = graph;
+        reordered.nodes.reverse();
+        reordered.edges.reverse();
+        let second = GraphHtmlProjector::default()
+            .project(&reordered, &HashSet::new())
+            .unwrap();
+        assert_eq!(first.markup, second.markup);
+        assert_eq!(first.wire_path, second.wire_path);
+    }
+
+    #[test]
+    fn selected_node_uses_the_same_white_accent_as_editor_chrome() {
+        let graph = rich_graph();
+        let selected = HashSet::from([GraphElementId::Node(graph.nodes[0].id)]);
+        let projection = GraphHtmlProjector::default()
+            .project(&graph, &selected)
+            .unwrap();
+        assert!(projection.markup.contains("graph-node selected"));
+        assert!(projection
+            .markup
+            .contains(".graph-node.selected { border-color: #eeeeee; }"));
+    }
+
+    #[test]
+    fn projection_fixture_is_the_strict_graph_envelope() {
+        let source = String::from_utf8(RICH.to_vec()).unwrap();
+        assert!(source.contains(&format!("schema = \"{GRAPH_SCHEMA}\"")));
+    }
+
+    #[test]
+    fn edge_geometry_is_addressable_by_stable_edge_id() {
+        let graph = rich_graph();
+        let edge: EdgeId = graph.edges[0].id;
+        let projection = GraphHtmlProjector::default()
+            .project(&graph, &HashSet::new())
+            .unwrap();
+        assert!(projection
+            .element_rects
+            .contains_key(&GraphElementId::Edge(edge)));
+    }
+
+    #[test]
+    fn manipulator_rows_share_ids_and_geometry_with_the_html_projection() {
+        let graph = rich_graph();
+        let selected = HashSet::from([
+            GraphElementId::Node(graph.nodes[0].id),
+            GraphElementId::Port(graph.nodes[0].ports[0].id),
+            GraphElementId::Edge(graph.edges[0].id),
+            GraphElementId::Group(graph.groups[0].id),
+            GraphElementId::Note(graph.notes[0].id),
+        ]);
+        let projection = GraphHtmlProjector::default()
+            .project(&graph, &selected)
+            .unwrap();
+
+        assert_eq!(projection.nodes.len(), graph.nodes.len());
+        assert_eq!(projection.ports.len(), 3);
+        assert_eq!(projection.wires.len(), graph.edges.len());
+        assert_eq!(projection.groups.len(), graph.groups.len());
+        assert_eq!(projection.notes.len(), graph.notes.len());
+        assert!(projection.nodes.iter().any(|row| row.selected));
+        assert!(projection.ports.iter().any(|row| row.selected));
+        assert!(projection.wires.iter().any(|row| row.selected));
+        assert!(projection.groups.iter().any(|row| row.selected));
+        assert!(projection.notes.iter().any(|row| row.selected));
+
+        for node in &projection.nodes {
+            assert_eq!(
+                projection.element_rects[&GraphElementId::Node(node.id)],
+                node.rect
+            );
+        }
+        for port in &projection.ports {
+            assert_eq!(
+                projection.element_rects[&GraphElementId::Port(port.id)],
+                port.rect
+            );
+            assert_eq!(projection.port_anchors[&port.id], port.anchor);
+        }
+    }
+
+    #[test]
+    fn cubic_wire_hit_test_selects_nearby_wire_only() {
+        let graph = rich_graph();
+        let projection = GraphHtmlProjector::default()
+            .project(&graph, &HashSet::new())
+            .unwrap();
+        let wire = &projection.wires[0];
+        let tangent = ((wire.end[0] - wire.start[0]).abs() * 0.5).clamp(48.0, 180.0);
+        let midpoint = cubic_point(
+            wire.start,
+            [wire.start[0] + tangent, wire.start[1]],
+            [wire.end[0] - tangent, wire.end[1]],
+            wire.end,
+            0.5,
+        );
+        assert_eq!(
+            graph_wire_at(&projection.wires, midpoint, 6.0),
+            Some(wire.id)
+        );
+        assert_eq!(
+            graph_wire_at(&projection.wires, [midpoint[0], midpoint[1] + 40.0], 6.0),
+            None
+        );
+    }
+}

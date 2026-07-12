@@ -294,6 +294,67 @@ export struct AnimationKeyRow {
     duration-s: float,
 }
 
+// Editor-only Graph projection rows. They are derived from the stable-id Graph
+// document and mirror hit geometry around the ordinary HTML surface; they are
+// not a second serialized graph model and are never exposed to runtime code.
+export struct GraphNodeRow {
+    id: string,
+    title: string,
+    kind: string,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    selected: bool,
+}
+
+export struct GraphPortRow {
+    id: string,
+    node-id: string,
+    label: string,
+    direction: string,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    anchor-x: float,
+    anchor-y: float,
+    selected: bool,
+}
+
+export struct GraphWireRow {
+    id: string,
+    commands: string,
+    selected: bool,
+}
+
+export struct GraphGroupRow {
+    id: string,
+    title: string,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    selected: bool,
+}
+
+export struct GraphNoteRow {
+    id: string,
+    title: string,
+    text: string,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    selected: bool,
+}
+
+export struct GraphCreateRow {
+    kind: string,
+    label: string,
+    category: string,
+}
+
 // High-contrast palette shared across every panel. Kept monochrome except for
 // error-text/warn-text: those two colors carry real severity meaning (Log and
 // Debugger rows branch on level to pick them) and used to be indistinguishable

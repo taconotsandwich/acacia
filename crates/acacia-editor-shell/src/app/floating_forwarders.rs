@@ -443,6 +443,8 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
     forward0!(on_create_folder, invoke_create_folder);
     #[cfg(feature = "editor-package-acacia-render")]
     forward0!(on_create_material, invoke_create_material);
+    #[cfg(feature = "editor-package-acacia-graph")]
+    forward0!(on_create_shader_graph, invoke_create_shader_graph);
     forward1!(on_create_data_asset, invoke_create_data_asset, type_name);
     #[cfg(feature = "editor-package-acacia-animation")]
     forward0!(on_create_animation_clip, invoke_create_animation_clip);
@@ -485,6 +487,32 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
     forward1!(on_toggle_profiling, invoke_toggle_profiling, enabled);
     forward1!(on_toggle_follow_live, invoke_toggle_follow_live, enabled);
     forward0!(on_export_trace, invoke_export_trace);
+    #[cfg(feature = "editor-package-acacia-graph")]
+    {
+        forward3!(
+            on_graph_select_element,
+            invoke_graph_select_element,
+            kind,
+            id,
+            additive
+        );
+        forward0!(on_graph_delete_selection, invoke_graph_delete_selection);
+        forward3!(on_graph_create_node, invoke_graph_create_node, kind, x, y);
+        forward3!(on_graph_move_node, invoke_graph_move_node, id, x, y);
+        forward2!(on_graph_connect_ports, invoke_graph_connect_ports, from, to);
+        forward1!(on_graph_disconnect_edge, invoke_graph_disconnect_edge, id);
+        forward3!(on_graph_set_viewport, invoke_graph_set_viewport, x, y, zoom);
+        forward0!(on_graph_frame_selection, invoke_graph_frame_selection);
+        forward4!(
+            on_graph_html_pointer,
+            invoke_graph_html_pointer,
+            kind,
+            x,
+            y,
+            held
+        );
+        forward1!(on_graph_html_key, invoke_graph_html_key, key);
+    }
     // Panel-tab drag: a tab dragged in a FLOATING window (either its own
     // drag-back tab strip, finding E26, or -- for completeness -- any future
     // floating tab strip) streams its window-relative coordinates to MAIN, which

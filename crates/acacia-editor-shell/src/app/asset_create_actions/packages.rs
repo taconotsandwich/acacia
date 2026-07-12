@@ -71,6 +71,30 @@ pub(super) fn wire_package_asset_create_actions(
         }
     });
 
+    #[cfg(feature = "editor-package-acacia-graph")]
+    bridge.on_create_shader_graph({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            if !window
+                .global::<EditorBridge>()
+                .get_can_create_shader_graph()
+            {
+                tracing::warn!("Shader Graph creation is unavailable: acacia-graph is not enabled");
+                return;
+            }
+            let assets = host.borrow().service().snapshot().assets;
+            let name = unique_asset_stem(&assets, "graphs", "ShaderGraph");
+            run_command(&host, &window, move |service| {
+                let (result, asset_id) = service.create_shader_graph(&name);
+                reveal_created_asset(service, result, "graphs", &asset_id.unwrap_or_default())
+            });
+        }
+    });
+
     #[cfg(feature = "editor-package-acacia-ui")]
     bridge.on_create_ui_document({
         let host = Rc::clone(host);
