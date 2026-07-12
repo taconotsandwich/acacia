@@ -25,6 +25,7 @@ impl ImportPipeline {
                 continue;
             };
             let input_files = importer.input_files_for(&full_path, &self.asset_dir);
+            let fingerprint_salt = importer.fingerprint_salt(&full_path)?;
             // `compute_input_fingerprint` calls `hash_file` on the primary
             // source. If the source has been deleted, that call returns
             // `NotFound`, which propagates as an I/O error, matching the
@@ -32,7 +33,7 @@ impl ImportPipeline {
             let current_fp = compute_input_fingerprint(
                 &full_path,
                 &input_files,
-                importer.version(),
+                &fingerprint_salt,
                 &self.active_profile,
             )?;
             if self

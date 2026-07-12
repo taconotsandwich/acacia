@@ -153,7 +153,6 @@ mod tests {
             "register_render_importers",
             "register_render2d_importers",
             "register_render3d_importers",
-            "register_acaciadata_importers",
             "register_gltf_importer",
             "register_fbx_importer",
             "register_obj_importer",
@@ -171,6 +170,10 @@ mod tests {
                 "built-in importer registry root must not own `{token}`"
             );
         }
+        assert!(
+            packages_src.contains("AcaciaDataImporter::with_graph_compilers"),
+            "the common .acaciadata envelope must be registered independently of package filters"
+        );
     }
 
     #[test]
@@ -301,7 +304,7 @@ mod tests {
 
         assert!(registry.has_importer_for_file(Path::new("ui/hud.html")));
         assert!(registry.has_importer_for_file(Path::new("copy.txt")));
-        assert!(!registry.has_importer_for_file(Path::new("data.acaciadata")));
+        assert!(registry.has_importer_for_file(Path::new("data.acaciadata")));
         assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
         assert!(!registry.has_importer_for_file(Path::new("model.fbx")));
         assert!(!registry.has_importer_for_file(Path::new("sound.wav")));
@@ -315,7 +318,7 @@ mod tests {
         assert!(!ids.contains(&"tiled-map".to_string()));
         assert!(!ids.contains(&"fbx".to_string()));
         assert!(!ids.contains(&"audio".to_string()));
-        assert!(!ids.contains(&"acaciadata".to_string()));
+        assert!(ids.contains(&"acaciadata".to_string()));
         assert!(!ids.contains(&"terrain-data".to_string()));
     }
 

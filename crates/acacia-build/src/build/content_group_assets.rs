@@ -1,5 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::collections::HashSet;
+use std::path::{Component, Path, PathBuf};
 
+use acacia_asset::AssetRegistry;
 use acacia_core::AssetId;
 
 use crate::error::BuildError as CliError;
@@ -27,26 +29,32 @@ pub(super) fn type_name_for_registry_entry(
     explicit: Option<&str>,
     cache_file: &Path,
 ) -> Result<String, CliError> {
+    let source_path = path.split_once('#').map(|(path, _)| path).unwrap_or(path);
+    let cached_acaciadata_type = source_path
+        .ends_with(".acaciadata")
+        .then(|| acacia_asset::read_acaciadata_type_header(cache_file))
+        .flatten();
     if let Some(type_name) = explicit {
         if type_name.trim().is_empty() {
             return Err(CliError::Other(format!(
                 "asset '{path}' has an empty registry type_name"
             )));
         }
+        if type_name == "Graph" || cached_acaciadata_type.as_deref() == Some("Graph") {
+            return Err(raw_graph_product_error(path));
+        }
         return Ok(type_name.to_string());
     }
-    if path
-        .split_once('#')
-        .map(|(path, _)| path)
-        .unwrap_or(path)
-        .ends_with(".acaciadata")
-    {
+    if source_path.ends_with(".acaciadata") {
         // A registry entry may predate type_name capture (e.g. scaffold-written
         // path-only entries). The authoritative type is the `.acaciadata`
         // `type = "..."` header, which the copy importer also reads; the cache
         // file is a verbatim copy, so derive the type from it rather than failing.
-        if let Some(type_name) = acacia_asset::read_acaciadata_type_header(cache_file) {
+        if let Some(type_name) = cached_acaciadata_type {
             if !type_name.trim().is_empty() {
+                if type_name == "Graph" {
+                    return Err(raw_graph_product_error(path));
+                }
                 return Ok(type_name);
             }
         }
@@ -55,6 +63,134 @@ pub(super) fn type_name_for_registry_entry(
         )));
     }
     Ok(type_name_from_path(path).to_string())
+}
+
+/// Return every editor-only Graph node-view asset and the project-local CSS
+/// files linked by those views. These IDs are source-side editor presentation,
+/// never runtime UI, so content-group packing must omit them even when a broad
+/// project label explicitly includes them.
+pub(super) fn editor_only_graph_view_asset_ids(
+    project_dir: &Path,
+    registry: &AssetRegistry,
+    cache_index: &CacheFileIndex,
+) -> Result<HashSet<AssetId>, CliError> {
+    let mut excluded = HashSet::new();
+    for entry in registry.all_entries() {
+        if !entry
+            .labels
+            .iter()
+            .any(|label| label.starts_with("graph-view:"))
+        {
+            continue;
+        }
+        excluded.insert(entry.id);
+
+        let markup = if let Some(source_file) = registry_source_file(project_dir, &entry.path) {
+            std::fs::read_to_string(source_file)?
+        } else if let Some(cache_file) = cache_index.lookup(entry.id) {
+            // UIDocument import is copy-through, so a stale cache still lets us
+            // discover and exclude its linked editor stylesheet closure.
+            std::fs::read_to_string(cache_file)?
+        } else {
+            // The root itself remains excluded. With neither source nor cache,
+            // there is no markup from which a linked runtime candidate could be
+            // discovered and no template product that can enter the build.
+            continue;
+        };
+        let source_path = entry
+            .path
+            .split_once('#')
+            .map(|(path, _)| path)
+            .unwrap_or(&entry.path);
+        let source_dir = Path::new(source_path).parent().unwrap_or(Path::new(""));
+        for href in linked_stylesheet_hrefs(&markup) {
+            if href.contains("://") || Path::new(&href).is_absolute() {
+                return Err(CliError::Other(format!(
+                    "Graph view '{}' links non-project stylesheet '{href}'",
+                    entry.path
+                )));
+            }
+            let Some(linked_path) = normalize_project_path(&source_dir.join(&href)) else {
+                return Err(CliError::Other(format!(
+                    "Graph view '{}' links stylesheet outside the project: '{href}'",
+                    entry.path
+                )));
+            };
+            let linked_path = linked_path.to_string_lossy().replace('\\', "/");
+            if Path::new(&linked_path)
+                .extension()
+                .and_then(|extension| extension.to_str())
+                != Some("css")
+            {
+                return Err(CliError::Other(format!(
+                    "Graph view '{}' stylesheet '{href}' must resolve to .css",
+                    entry.path
+                )));
+            }
+            if let Some(linked) = registry
+                .lookup_by_path(&linked_path)
+                .or_else(|| {
+                    linked_path
+                        .strip_prefix("assets/")
+                        .and_then(|path| registry.lookup_by_path(path))
+                })
+                .or_else(|| registry.lookup_by_path(&format!("assets/{linked_path}")))
+            {
+                excluded.insert(linked.id);
+            }
+        }
+    }
+    Ok(excluded)
+}
+
+fn registry_source_file(project_dir: &Path, source: &str) -> Option<PathBuf> {
+    let source = source
+        .split_once('#')
+        .map(|(source, _)| source)
+        .unwrap_or(source);
+    [
+        project_dir.join(source),
+        project_dir.join("assets").join(source),
+    ]
+    .into_iter()
+    .find(|candidate| candidate.is_file())
+}
+
+fn normalize_project_path(path: &Path) -> Option<PathBuf> {
+    let mut normalized = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::Normal(part) => normalized.push(part),
+            Component::ParentDir => {
+                if !normalized.pop() {
+                    return None;
+                }
+            }
+            Component::RootDir | Component::Prefix(_) => return None,
+        }
+    }
+    Some(normalized)
+}
+
+fn linked_stylesheet_hrefs(markup: &str) -> Vec<String> {
+    acacia_ui_core::parse_html(markup)
+        .nodes
+        .into_iter()
+        .filter(|node| node.tag.eq_ignore_ascii_case("link"))
+        .filter(|node| {
+            node.attribute("rel")
+                .is_some_and(|value| value.eq_ignore_ascii_case("stylesheet"))
+        })
+        .filter_map(|node| node.attribute("href").map(str::trim).map(str::to_string))
+        .filter(|href| !href.is_empty())
+        .collect()
+}
+
+fn raw_graph_product_error(path: &str) -> CliError {
+    CliError::Other(format!(
+        "asset '{path}' still has runtime type 'Graph'; Graph .acaciadata is editor source and must be compiled to a domain runtime artifact before packing"
+    ))
 }
 
 /// Index of cache files by [`AssetId`]. Built with one `read_dir` per

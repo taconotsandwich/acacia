@@ -315,9 +315,9 @@ impl ImportResult {
 ///   pipeline must mix into the source hash (e.g. `.spriteimport` sidecars).
 ///   Editing such a sibling forces a reimport even though the primary source
 ///   file has not changed.
-/// - [`Importer::version`] declares the importer's logic version. Bump this
-///   when the import algorithm changes — every dependent asset will reimport
-///   on the next run without anyone having to touch source files.
+/// - [`Importer::fingerprint_salt`] declares the importer and selected handler
+///   logic that influences the output. Its default is [`Importer::version`],
+///   while dispatching importers may include source-selected compiler versions.
 pub trait Importer: Send + Sync + 'static {
     fn id(&self) -> &'static str {
         std::any::type_name::<Self>()
@@ -345,6 +345,16 @@ pub trait Importer: Send + Sync + 'static {
     /// produced by this importer. Default: `"1"`.
     fn version(&self) -> &'static str {
         "1"
+    }
+
+    /// Source-sensitive logic salt mixed into the composite input fingerprint.
+    ///
+    /// Most importers use one algorithm for all of their extensions and inherit
+    /// the static [`Self::version`] default. Container importers whose source
+    /// selects a handler or compiler override this method so changing that
+    /// implementation invalidates unchanged source files as well.
+    fn fingerprint_salt(&self, _source: &Path) -> Result<String, AssetRegistryError> {
+        Ok(self.version().to_owned())
     }
 }
 
@@ -388,6 +398,17 @@ mod tests {
     fn importer_default_version_is_one() {
         let importer = CopyImporter;
         assert_eq!(importer.version(), "1");
+    }
+
+    #[test]
+    fn importer_default_fingerprint_salt_is_version() {
+        let importer = CopyImporter;
+        assert_eq!(
+            importer
+                .fingerprint_salt(Path::new("/tmp/source.bin"))
+                .unwrap(),
+            "1"
+        );
     }
 
     #[test]

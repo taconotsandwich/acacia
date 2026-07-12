@@ -1,19 +1,20 @@
 use acacia_asset::PlatformProfile;
+#[cfg(feature = "acacia-graph")]
+use acacia_graph::GraphCompilerRegistry;
+#[cfg(all(feature = "acacia-graph", feature = "acacia-render"))]
+use std::sync::Arc;
 
 use crate::registry::ImporterRegistry;
 
-#[cfg(any(
-    feature = "acacia-animation",
-    feature = "acacia-render2d",
-    feature = "acacia-import-gltf",
-    feature = "acacia-import-fbx"
-))]
+#[cfg(any(feature = "acacia-import-gltf", feature = "acacia-import-fbx"))]
 const PACKAGE_ANIMATION: &str = "acacia-animation";
 #[cfg(feature = "acacia-audio")]
 const PACKAGE_AUDIO: &str = "acacia-audio";
 #[cfg(feature = "acacia-render")]
 const PACKAGE_RENDER: &str = "acacia-render";
-#[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
+#[cfg(feature = "acacia-graph")]
+const PACKAGE_GRAPH: &str = "acacia-graph";
+#[cfg(feature = "acacia-render2d")]
 const PACKAGE_RENDER2D: &str = "acacia-render2d";
 #[cfg(feature = "acacia-render3d")]
 const PACKAGE_RENDER3D: &str = "acacia-render3d";
@@ -35,6 +36,23 @@ pub(super) fn register_enabled_importers(
     profile: &PlatformProfile,
     package_enabled: impl Fn(&str) -> bool,
 ) {
+    // `.acaciadata` is the common authored-data envelope. Graph source uses it
+    // even in projects that enable neither animation nor render2d, so its
+    // importer is an unconditional authoring/build boundary.
+    #[cfg(feature = "acacia-graph")]
+    let mut graph_compilers = GraphCompilerRegistry::new();
+    #[cfg(all(feature = "acacia-graph", feature = "acacia-render"))]
+    if package_enabled(PACKAGE_GRAPH) && package_enabled(PACKAGE_RENDER) {
+        graph_compilers
+            .register(Arc::new(acacia_shader::ShaderGraphCompiler::new()))
+            .expect("the built-in Shader Graph compiler domain is unique and valid");
+    }
+    #[cfg(feature = "acacia-graph")]
+    registry.register(
+        crate::acaciadata_importer::AcaciaDataImporter::with_graph_compilers(graph_compilers),
+    );
+    #[cfg(not(feature = "acacia-graph"))]
+    registry.register(crate::acaciadata_importer::AcaciaDataImporter::default());
     #[cfg(feature = "acacia-render")]
     register_render_importers(registry, profile, &package_enabled);
     #[cfg(feature = "acacia-render3d")]
@@ -49,8 +67,6 @@ pub(super) fn register_enabled_importers(
     register_audio_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-video")]
     register_video_importers(registry, &package_enabled);
-    #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
-    register_acaciadata_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-render2d")]
     register_render2d_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-terrain")]
@@ -148,16 +164,6 @@ fn register_video_importers(
 ) {
     if package_enabled(PACKAGE_VIDEO) {
         registry.register(crate::video_importer::VideoImporter);
-    }
-}
-
-#[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
-fn register_acaciadata_importers(
-    registry: &mut ImporterRegistry,
-    package_enabled: impl Fn(&str) -> bool,
-) {
-    if package_enabled(PACKAGE_ANIMATION) || package_enabled(PACKAGE_RENDER2D) {
-        registry.register(crate::acaciadata_importer::AcaciaDataImporter);
     }
 }
 

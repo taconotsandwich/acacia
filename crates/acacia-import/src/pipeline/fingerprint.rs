@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{hash_bytes, hash_file, AssetRegistryError, PlatformProfile};
 
 /// Compute the composite input fingerprint for an import:
-/// `H(source_bytes || Σ input_file_bytes || importer_version || profile_fingerprint)`.
+/// `H(source_bytes || Σ input_file_bytes || importer_salt || profile_fingerprint)`.
 ///
 /// Missing input files are simply skipped (importers may declare optional
 /// siblings that do not exist yet). The pipeline still includes their absence
@@ -12,7 +12,7 @@ use acacia_asset::{hash_bytes, hash_file, AssetRegistryError, PlatformProfile};
 pub fn compute_input_fingerprint(
     source_path: &Path,
     input_files: &[PathBuf],
-    importer_version: &str,
+    importer_salt: &str,
     profile: &PlatformProfile,
 ) -> Result<String, AssetRegistryError> {
     let source_hash = hash_file(source_path)?;
@@ -32,7 +32,7 @@ pub fn compute_input_fingerprint(
         composite.push('|');
     }
     composite.push_str("ver:");
-    composite.push_str(importer_version);
+    composite.push_str(importer_salt);
     composite.push('|');
     composite.push_str("profile:");
     composite.push_str(&profile.fingerprint());

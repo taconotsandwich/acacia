@@ -114,6 +114,8 @@ mod tests {
     };
     use std::fs;
     use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
 
     fn make_temp_dir() -> PathBuf {
         let id = acacia_core::AssetId::new();
@@ -336,6 +338,36 @@ mod tests {
             let output_path = ctx.cache_path(ctx.asset_id);
             fs::write(output_path, b"partial").expect("write partial output");
             Err(AssetRegistryError::Import("forced failure".to_string()))
+        }
+    }
+
+    struct DynamicSaltImporter {
+        version: Arc<AtomicUsize>,
+    }
+
+    impl Importer for DynamicSaltImporter {
+        fn extensions(&self) -> &[&str] {
+            &["dynamic-salt"]
+        }
+
+        fn fingerprint_salt(&self, _source: &Path) -> Result<String, AssetRegistryError> {
+            Ok(format!("handler:{}", self.version.load(Ordering::SeqCst)))
+        }
+
+        fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+            let bytes = format!("compiled:{}", self.version.load(Ordering::SeqCst));
+            let output_path = ctx.cache_path(ctx.asset_id);
+            if let Some(parent) = Path::new(&output_path).parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(&output_path, bytes.as_bytes())?;
+            Ok(ImportResult::single(
+                ctx.asset_id,
+                "CompiledAsset",
+                output_path,
+                acacia_asset::hash_bytes(bytes.as_bytes()),
+                Vec::new(),
+            ))
         }
     }
 
@@ -702,6 +734,38 @@ type_name = "Material"
         let cached =
             fs::read(cache_dir.join("desktop").join(format!("{}.bin", id))).expect("read cache");
         assert_eq!(cached, b"modified content");
+
+        fs::remove_dir_all(&asset_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn reimport_triggered_when_source_selected_fingerprint_salt_changes() {
+        let asset_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+        let source_path = asset_dir.join("graph.dynamic-salt");
+        fs::write(&source_path, b"unchanged source").expect("write source");
+
+        let version = Arc::new(AtomicUsize::new(1));
+        let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+        pipeline.register_importer(DynamicSaltImporter {
+            version: version.clone(),
+        });
+
+        let first = pipeline
+            .import_file_with_options(&source_path, ImportOptions::default())
+            .expect("first import");
+        assert!(!first.skipped);
+        let cache_path = pipeline.cache_path(first.asset_id);
+        assert_eq!(fs::read(&cache_path).unwrap(), b"compiled:1");
+
+        version.store(2, Ordering::SeqCst);
+        assert_eq!(pipeline.stale_assets().unwrap(), vec![first.asset_id]);
+        let second = pipeline
+            .import_file_with_options(&source_path, ImportOptions::default())
+            .expect("second import");
+        assert!(!second.skipped);
+        assert_eq!(fs::read(&cache_path).unwrap(), b"compiled:2");
 
         fs::remove_dir_all(&asset_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();
@@ -1217,7 +1281,7 @@ base_color = [1.0, 0.0, 0.0, 1.0]
         fs::write(&source_path, mat_content).expect("write material");
 
         let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-        pipeline.register_importer(crate::AcaciaDataImporter);
+        pipeline.register_importer(crate::AcaciaDataImporter::default());
 
         let imported = pipeline.import_all().expect("import_all");
         assert_eq!(imported.len(), 1);

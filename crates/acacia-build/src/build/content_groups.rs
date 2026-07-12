@@ -4,7 +4,9 @@ use acacia_core::AssetId;
 use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
 use acacia_loader::BinaryCatalog;
 
-use super::content_group_assets::{type_name_for_registry_entry, CacheFileIndex};
+use super::content_group_assets::{
+    editor_only_graph_view_asset_ids, type_name_for_registry_entry, CacheFileIndex,
+};
 use super::content_group_format::write_group_file;
 use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
@@ -41,6 +43,8 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
 
     let platform_profile = ctx.target.platform_profile();
     let cache_index = CacheFileIndex::build(&ctx.cache_dir, &platform_profile.name)?;
+    let editor_only_graph_views =
+        editor_only_graph_view_asset_ids(&ctx.project_dir, &registry, &cache_index)?;
 
     let mut assigned: HashSet<AssetId> = HashSet::new();
     let mut all_entries: Vec<CatalogEntry> = Vec::new();
@@ -69,16 +73,20 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
 
         let mut assets: Vec<(AssetId, String, String, Vec<u8>)> = Vec::new();
         for asset_id in &group_asset_ids {
-            let Some(cache_file) = cache_index.lookup(*asset_id) else {
-                return Err(CliError::Other(format!(
-                    "content group '{group_name}' references asset {asset_id} but no imported cache file exists"
-                )));
-            };
             let entry = registry.lookup(*asset_id).ok_or_else(|| {
                 CliError::Other(format!(
                     "content group '{group_name}' references asset {asset_id} but assets.registry has no matching entry"
                 ))
             })?;
+            if editor_only_graph_views.contains(asset_id) {
+                assigned.insert(*asset_id);
+                continue;
+            }
+            let Some(cache_file) = cache_index.lookup(*asset_id) else {
+                return Err(CliError::Other(format!(
+                    "content group '{group_name}' references asset {asset_id} but no imported cache file exists"
+                )));
+            };
             let data = std::fs::read(&cache_file)?;
             let type_name =
                 type_name_for_registry_entry(&entry.path, entry.type_name.as_deref(), &cache_file)?;
@@ -118,7 +126,7 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
 
     let mut default_assets: Vec<(AssetId, String, String, Vec<u8>)> = Vec::new();
     for entry in registry.all_entries() {
-        if assigned.contains(&entry.id) {
+        if assigned.contains(&entry.id) || editor_only_graph_views.contains(&entry.id) {
             continue;
         }
         if let Some(cache_file) = cache_index.lookup(entry.id) {

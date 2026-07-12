@@ -95,11 +95,11 @@ impl ImportPipeline {
         let relative_path = self.relative_asset_path(path);
         let pre_declared_inputs =
             self.importers[importer_idx].input_files_for(path, &self.asset_dir);
-        let importer_version = self.importers[importer_idx].version();
+        let importer_fingerprint_salt = self.importers[importer_idx].fingerprint_salt(path)?;
         let input_fingerprint = compute_input_fingerprint(
             path,
             &pre_declared_inputs,
-            importer_version,
+            &importer_fingerprint_salt,
             &self.active_profile,
         )?;
 
@@ -153,7 +153,7 @@ impl ImportPipeline {
             let final_fingerprint = compute_input_fingerprint(
                 path,
                 &ctx.input_files,
-                importer_version,
+                &importer_fingerprint_salt,
                 &self.active_profile,
             )?;
 

@@ -1,4 +1,3 @@
-#[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
 pub mod acaciadata_importer;
 #[cfg(feature = "acacia-render2d")]
 pub mod aseprite_importer;
@@ -64,8 +63,10 @@ pub mod ui_document_importer;
 pub mod video_importer;
 pub mod watcher;
 
-#[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
-pub use acaciadata_importer::{AcaciaDataImporter, ACACIADATA_IMPORTER_VERSION};
+pub use acaciadata_importer::{
+    AcaciaDataHandler, AcaciaDataHandlerRegistry, AcaciaDataHandlerRegistryError,
+    AcaciaDataImporter, ACACIADATA_IMPORTER_VERSION,
+};
 #[cfg(feature = "acacia-render2d")]
 pub use aseprite_importer::AsepriteImporter;
 #[cfg(any(
