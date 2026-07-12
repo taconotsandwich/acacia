@@ -46,6 +46,7 @@ namespace Acacia.Engine;
 public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
 {
     private readonly IScriptCollectionStorageBackend _storage;
+    private readonly uint _fieldId;
     private readonly string _name;
     private readonly ScriptCollectionCodec<T> _codec;
 
@@ -54,9 +55,15 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
     /// generated per-field getters, which bake the field name, element tag, and
     /// string-vs-value discriminant as constants.
     /// </summary>
-    internal AcaciaScriptList(AcaciaScript owner, string name, byte elementTag, bool isStringElement)
+    internal AcaciaScriptList(
+        AcaciaScript owner,
+        uint fieldId,
+        string name,
+        byte elementTag,
+        bool isStringElement)
         : this(
             AcaciaScriptCollectionStorageBackend.For(owner),
+            fieldId,
             name,
             ScriptCollectionCodec<T>.CreateValue(elementTag))
     {
@@ -74,34 +81,49 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
     /// builds them closed over the concrete element type, so the shim's element type
     /// stays unconstrained. Called only by weaver-generated per-field getters.
     /// </summary>
-    internal AcaciaScriptList(AcaciaScript owner, string name, byte elementTag, Func<Guid, T> refResolve, Func<T, Guid> refExtract)
+    internal AcaciaScriptList(
+        AcaciaScript owner,
+        uint fieldId,
+        string name,
+        byte elementTag,
+        Func<Guid, T> refResolve,
+        Func<T, Guid> refExtract)
         : this(
             AcaciaScriptCollectionStorageBackend.For(owner),
+            fieldId,
             name,
             ScriptCollectionCodec<T>.CreateReference(elementTag, refResolve, refExtract))
     {
     }
 
-    internal AcaciaScriptList(AcaciaScript owner, string name, ScriptCollectionCodec<T> aggregateCodec)
-        : this(AcaciaScriptCollectionStorageBackend.For(owner), name, aggregateCodec)
+    internal AcaciaScriptList(
+        AcaciaScript owner,
+        uint fieldId,
+        string name,
+        ScriptCollectionCodec<T> aggregateCodec)
+        : this(AcaciaScriptCollectionStorageBackend.For(owner), fieldId, name, aggregateCodec)
     {
     }
 
     internal AcaciaScriptList(
         IScriptCollectionStorageBackend storage,
+        uint fieldId,
         string name,
         ScriptCollectionCodec<T> codec)
     {
         ArgumentNullException.ThrowIfNull(storage);
+        if (fieldId == 0)
+            throw new ArgumentOutOfRangeException(nameof(fieldId));
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(codec);
         _storage = storage;
+        _fieldId = fieldId;
         _name = name;
         _codec = codec;
     }
 
     /// <summary>The element count, or a <see cref="NullReferenceException"/> for a null list.</summary>
-    public int Count => _storage.GetListCount(_name, _codec);
+    public int Count => _storage.GetListCount(_fieldId, _name, _codec);
 
     public bool IsReadOnly => false;
 
@@ -136,7 +158,7 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
     {
         if ((uint)index >= (uint)Count)
             throw new ArgumentOutOfRangeException(nameof(index));
-        _storage.RemoveListElement(_name, index, _codec);
+        _storage.RemoveListElement(_fieldId, _name, index, _codec);
     }
 
     public bool Remove(T item)
@@ -144,7 +166,7 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
         int index = IndexOf(item);
         if (index < 0)
             return false;
-        _storage.RemoveListElement(_name, index, _codec);
+        _storage.RemoveListElement(_fieldId, _name, index, _codec);
         return true;
     }
 
@@ -229,18 +251,18 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
     /// <summary>The append sentinel the native insert reads as "grow at the end".</summary>
     private const int AppendSentinel = -1;
 
-    private T GetAt(int index) => _storage.GetListElement(_name, index, _codec);
+    private T GetAt(int index) => _storage.GetListElement(_fieldId, _name, index, _codec);
 
     private void SetAt(int index, T value)
-        => _storage.SetListElement(_name, index, value, _codec);
+        => _storage.SetListElement(_fieldId, _name, index, value, _codec);
 
     private void InsertNative(int index, T item)
-        => _storage.InsertListElement(_name, index, item, _codec);
+        => _storage.InsertListElement(_fieldId, _name, index, item, _codec);
 
     private void ReplaceAll(T[] values)
-        => _storage.ReplaceList(_name, values, _codec);
+        => _storage.ReplaceList(_fieldId, _name, values, _codec);
 
-    internal ulong FieldVersion => _storage.GetListVersion(_name);
+    internal ulong FieldVersion => _storage.GetListVersion(_fieldId, _name);
 
     // ------------------------------------------------------------------
     // Non-generic IList / ICollection (the interfaces List<T> also satisfies)

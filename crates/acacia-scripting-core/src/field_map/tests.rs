@@ -7,13 +7,45 @@ use super::{
     load_named_field_map, parse_field_map, parse_named_field_map, remap_dynamic_node_refs,
     toml_to_blob, try_apply_toml_to_blob, validate_dynamic_field_payload,
     validate_dynamic_role_payload, AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry,
-    DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry, FieldEntry, ReferenceFieldRole,
-    SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR,
-    DYNAMIC_TAG_F32, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION,
-    DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3,
-    DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID,
-    MAX_REFERENCE_RID, VERSION,
+    DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry, FieldEntry, FieldMapResource,
+    ReferenceFieldRole, SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL,
+    DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I8,
+    DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U64,
+    DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF,
+    FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID, VERSION,
 };
+
+#[test]
+fn script_packet_layout_and_field_metadata_are_built_once_and_reused() {
+    let entry = FieldBlobEntry {
+        type_id: 0x1234,
+        type_aliases: vec![0x5678],
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            type_tag: DYNAMIC_TAG_I32,
+            ecs_offset: 0,
+            name: "Value".to_owned(),
+            aliases: vec!["LegacyValue".to_owned()],
+        }],
+        dynamic_fields: vec![],
+        default_blob: vec![0; 4],
+        dynamic_defaults: vec![],
+    };
+    let resource = FieldMapResource::from_entries(vec![entry]);
+    assert_eq!(resource.script_packet_metadata_build_count(), 1);
+    let layout = resource.script_packet_layout_id(0x1234).unwrap();
+    let fields = resource.script_packet_field_ids(0x1234).unwrap();
+    let fields_pointer = std::ptr::from_ref(fields);
+    for _ in 0..1_024 {
+        assert_eq!(resource.script_packet_layout_id(0x5678).unwrap(), layout);
+        assert_eq!(
+            std::ptr::from_ref(resource.script_packet_field_ids(0x5678).unwrap()),
+            fields_pointer
+        );
+    }
+    assert_eq!(resource.script_packet_metadata_build_count(), 1);
+}
 
 fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
     let mut data = Vec::new();

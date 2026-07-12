@@ -26,12 +26,19 @@ public sealed class TestEventHandler : AcaciaScript, IHandle<TestEvent>
 {
     public int Count { get; private set; }
     public int LastValue { get; private set; }
+    public bool SawCurrent { get; private set; }
 
     public void Handle(TestEvent e)
     {
         Count++;
         LastValue = e.Value;
+        SawCurrent = ReferenceEquals(AcaciaScript.Current, this);
     }
+}
+
+public sealed class ThrowingEventHandler : AcaciaScript, IHandle<TestEvent>
+{
+    public void Handle(TestEvent e) => throw new InvalidOperationException(e.Value.ToString());
 }
 
 public sealed class ReferenceEventHandler : AcaciaScript, IHandle<ReferenceEvent>
@@ -56,6 +63,7 @@ public class EventTests
         EventBus_TestEvent.Clear();
         EventBus_OtherEvent.Clear();
         EventBus_ReferenceEvent.Clear();
+        AcaciaScript.Current = null;
     }
 
     [Fact]
@@ -136,6 +144,18 @@ public class EventTests
 
         Assert.Equal(1, handler.Count);
         Assert.Equal(42, handler.LastValue);
+        Assert.True(handler.SawCurrent);
+        Assert.Null(AcaciaScript.Current);
+    }
+
+    [Fact]
+    public void Swap_Restores_Current_After_Handler_Exception()
+    {
+        _ = new ThrowingEventHandler();
+        Send(new TestEvent { Value = 42 });
+
+        Assert.Throws<InvalidOperationException>(Swap);
+        Assert.Null(AcaciaScript.Current);
     }
 
     [Fact]
@@ -160,7 +180,9 @@ public class EventTests
 
         Assert.Equal(1, target.Count);
         Assert.Equal(7, target.LastValue);
+        Assert.True(target.SawCurrent);
         Assert.Equal(0, other.Count);
+        Assert.Null(AcaciaScript.Current);
 
         var events = Read<TestEvent>();
         Assert.Equal(0, events.Count);

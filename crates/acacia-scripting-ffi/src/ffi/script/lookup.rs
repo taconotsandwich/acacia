@@ -23,8 +23,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 /// `(execution_order, registration index)`, the same key dispatch sorts by, so
 /// plural lookups observe scripts in the order they run.
 ///
-/// The two-call contract mirrors `acacia_script_get_dynamic_field`: pass
-/// `out_handles = null` (or a too-small `capacity`) to learn the count via
+/// Pass `out_handles = null` (or a too-small `capacity`) to learn the count via
 /// `out_count`, then re-call with a buffer of at least that size. On success the
 /// first `min(count, capacity)` handles are written to `out_handles` and the
 /// total is written to `out_count`.

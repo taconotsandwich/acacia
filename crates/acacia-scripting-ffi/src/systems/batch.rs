@@ -1,6 +1,8 @@
 use acacia_ecs::world::World;
-use acacia_scripting_core::dispatch::{ScriptBatchEntry, BATCH_FLAG_INVOKE, BATCH_FLAG_START};
 use acacia_scripting_core::script_host::CallbackMask;
+use acacia_scripting_core::script_packet::{
+    DispatchPhaseEntry, PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START,
+};
 use acacia_scripting_core::script_slot::ScriptSlot;
 
 use super::slots::SlotSnapshot;
@@ -16,7 +18,7 @@ use super::slots::SlotSnapshot;
 // ---------------------------------------------------------------------------
 
 /// Build the ordered entry array for the Update phase (Start + Update).
-pub(super) fn build_update_batch(slots: &[SlotSnapshot], entries: &mut Vec<ScriptBatchEntry>) {
+pub(super) fn build_update_batch(slots: &[SlotSnapshot], entries: &mut Vec<DispatchPhaseEntry>) {
     entries.clear();
     for s in slots {
         if s.enabled == 0 {
@@ -26,20 +28,21 @@ pub(super) fn build_update_batch(slots: &[SlotSnapshot], entries: &mut Vec<Scrip
 
         let mut flags = 0u32;
         if s.started == 0 && mask.has(CallbackMask::CB_START) {
-            flags |= BATCH_FLAG_START;
+            flags |= PHASE_ENTRY_FLAG_START;
         }
         // Unstarted scripts are marked started between the start pass and the
         // update pass, so every enabled script is started by the update pass.
         if mask.has(CallbackMask::CB_UPDATE) {
-            flags |= BATCH_FLAG_INVOKE;
+            flags |= PHASE_ENTRY_FLAG_INVOKE;
         }
 
         if flags == 0 {
             continue;
         }
-        entries.push(ScriptBatchEntry {
+        entries.push(DispatchPhaseEntry {
             gc_handle: s.gc_handle,
             entity_bits: s.entity_bits,
+            script_type_id: s.script_type_id,
             flags,
         });
     }
@@ -48,7 +51,7 @@ pub(super) fn build_update_batch(slots: &[SlotSnapshot], entries: &mut Vec<Scrip
 /// Build the ordered entry array for a tick phase (FixedUpdate or LateUpdate).
 pub(super) fn build_tick_batch(
     slots: &[SlotSnapshot],
-    entries: &mut Vec<ScriptBatchEntry>,
+    entries: &mut Vec<DispatchPhaseEntry>,
     mask_bit: u8,
 ) {
     entries.clear();
@@ -59,15 +62,16 @@ pub(super) fn build_tick_batch(
 
         let mut flags = 0u32;
         if CallbackMask(s.callback_mask).has(mask_bit) {
-            flags |= BATCH_FLAG_INVOKE;
+            flags |= PHASE_ENTRY_FLAG_INVOKE;
         }
 
         if flags == 0 {
             continue;
         }
-        entries.push(ScriptBatchEntry {
+        entries.push(DispatchPhaseEntry {
             gc_handle: s.gc_handle,
             entity_bits: s.entity_bits,
+            script_type_id: s.script_type_id,
             flags,
         });
     }

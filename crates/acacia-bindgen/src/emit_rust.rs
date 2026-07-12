@@ -439,10 +439,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     {
         return Some("acacia-physics3d");
     }
-    if name.starts_with("acacia_script_register_collision")
-        || name.starts_with("acacia_script_register_trigger")
-        || name.starts_with("acacia_physics_debug")
-    {
+    if name.starts_with("acacia_physics_debug") {
         return Some("internal-physics");
     }
 

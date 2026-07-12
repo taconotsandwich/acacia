@@ -231,34 +231,6 @@ internal struct FfiEdgeCollider2D
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiContactPoint3D
-{
-    public float PositionX;
-    public float PositionY;
-    public float PositionZ;
-    public float NormalX;
-    public float NormalY;
-    public float NormalZ;
-    public float Penetration;
-    public float Impulse;
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiContactPoint2D
-{
-    public float PositionX;
-    public float PositionY;
-    public float NormalX;
-    public float NormalY;
-    public float Penetration;
-    public float Impulse;
-}
-
-#endif
 public enum ActionPhase : byte
 {
     Waiting = 0,
@@ -694,93 +666,6 @@ internal struct FfiRigidbody2D
 }
 
 #endif
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiScriptReferenceView
-{
-    public ulong TableOwnerId;
-    public ulong ReferenceId;
-    public ulong ConcreteTypeId;
-    public ulong LayoutId;
-    public ulong GcHandle;
-    public IntPtr CanonicalTypeNamePtr;
-    public uint CanonicalTypeNameLen;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiScriptReferenceBlobView
-{
-    public IntPtr Base;
-    public uint Len;
-    public ulong Revision;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiScriptReferenceAdoptNode
-{
-    public ulong ConcreteTypeId;
-    public IntPtr FixedPtr;
-    public int FixedLen;
-    public uint DynamicFieldStart;
-    public uint DynamicFieldCount;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiScriptReferenceAdoptField
-{
-    public IntPtr NamePtr;
-    public int NameLen;
-    public IntPtr DataPtr;
-    public int DataLen;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiScriptReferenceAdopted
-{
-    public ulong TableOwnerId;
-    public ulong ReferenceId;
-    public ulong ConcreteTypeId;
-    public ulong LayoutId;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiScriptReferenceCollected
-{
-    public ulong TableOwnerId;
-    public ulong ReferenceId;
-    public ulong ConcreteTypeId;
-    public ulong LayoutId;
-    public ulong GcHandle;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiScriptReferenceMutationPatch
-{
-    public IntPtr NamePtr;
-    public int NameLen;
-    public IntPtr ExpectedPtr;
-    public int ExpectedLen;
-    public IntPtr ReplacementPtr;
-    public int ReplacementLen;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiScriptReferenceMutationToken
-{
-    public ulong TableOwnerId;
-    public ulong PostRevision;
-    public ulong SourceOwnerTypeId;
-    public ulong SourceReferenceId;
-    public ulong PrePayloadFingerprintLow;
-    public ulong PrePayloadFingerprintHigh;
-    public ulong PostPayloadFingerprintLow;
-    public ulong PostPayloadFingerprintHigh;
-    public ulong FirstReferenceId;
-    public uint NodeCount;
-    public uint SourceOwnerKind;
-    public uint Flags;
-    public uint Reserved;
-}
-
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiTweenCompleted

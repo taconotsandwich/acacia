@@ -164,7 +164,7 @@ internal sealed record ScriptReferenceCapturedNode(
     IAcaciaReferenceObject Reference,
     ulong ConcreteTypeId,
     byte[] FixedBlob,
-    KeyValuePair<string, byte[]>[] DynamicFields);
+    ScriptReferenceCapturedDynamicField[] DynamicFields);
 
 internal sealed record ScriptReferenceCapturedGraph(
     ulong EncodedRoot,

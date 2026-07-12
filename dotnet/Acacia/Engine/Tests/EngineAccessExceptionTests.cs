@@ -1,6 +1,6 @@
 using System;
+using System.Buffers.Binary;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Threading;
 using Acacia.Engine;
 using Xunit;
@@ -66,49 +66,6 @@ public class EngineAccessExceptionTests
     }
 
     [Fact]
-    public void RefreshScriptFieldBlob_OffThread_ThrowsOffThreadBeforeAnyFfi()
-    {
-        var script = new EngineAccessProbeScript();
-        Exception? captured = null;
-
-        // A fresh thread is never marked as the script thread, so the thread check
-        // at the top of RefreshScriptFieldBlob throws before touching the FFI.
-        var worker = new Thread(() =>
-        {
-            try
-            {
-                script.RefreshScriptFieldBlob();
-            }
-            catch (Exception ex)
-            {
-                captured = ex;
-            }
-        });
-        worker.Start();
-        worker.Join();
-
-        var access = Assert.IsType<EngineAccessException>(captured);
-        Assert.Equal(EngineAccessViolation.OffThread, access.Violation);
-    }
-
-    [Fact]
-    public void ViolationForStatus_MapsBlobFailureStatus()
-    {
-        // StatusCode is internal, so the mapping is asserted in the method body
-        // rather than via public [Theory] data.
-        Assert.Equal(EngineAccessViolation.DeadEntity,
-            EngineAccessException.ViolationForStatus(StatusCode.EntityDead));
-        Assert.Equal(EngineAccessViolation.DetachedScript,
-            EngineAccessException.ViolationForStatus(StatusCode.ScriptNotFound));
-        Assert.Equal(EngineAccessViolation.DetachedScript,
-            EngineAccessException.ViolationForStatus(StatusCode.ComponentNotFound));
-        Assert.Equal(EngineAccessViolation.NoActiveWorld,
-            EngineAccessException.ViolationForStatus(StatusCode.InternalError));
-        Assert.Equal(EngineAccessViolation.DetachedScript,
-            EngineAccessException.ViolationForStatus(StatusCode.InvalidArgument));
-    }
-
-    [Fact]
     public void Guard_EngineAccessException_RoutedToFatalChannel_NotSwallowed()
     {
         var thrown = EngineAccessException.OffThread(typeof(EngineAccessProbeScript), entityBits: 5, scriptTypeId: 7);
@@ -155,55 +112,80 @@ public class EngineAccessExceptionTests
         Assert.Contains("threw and was contained", errorText.ToString());
     }
 
-    /// <summary>
-    /// The batched dispatch loop (<see cref="ScriptBridge.InvokeDispatchBatch"/>)
-    /// keys its stop-or-continue decision on <see cref="ScriptBridge.GuardWithFatalSignal"/>:
-    /// an ordinary script exception is contained and the loop continues with the
-    /// next script (sibling isolation), while an engine-access exception signals
-    /// fatal and the loop dispatches no further callbacks in that crossing.
-    /// </summary>
     [Fact]
-    public void GuardWithFatalSignal_SignalsFatalOnlyForEngineAccessException()
+    public void PacketGuard_ReturnsOnlyFatalExceptions()
     {
         var originalError = Console.Error;
         var errorText = new StringWriter();
 
-        EngineAccessFatal.TestSink = _ => { };
         Console.SetError(errorText);
         try
         {
-            Assert.False(
-                ScriptBridge.GuardWithFatalSignal("probe", 0, () => { }),
-                "a clean callback must not signal fatal");
-            Assert.False(
-                ScriptBridge.GuardWithFatalSignal("probe", 0,
-                    () => throw new InvalidOperationException("ordinary failure")),
-                "an ordinary exception is contained, not fatal: the batch loop continues with the next script");
-            Assert.True(
-                ScriptBridge.GuardWithFatalSignal("probe", 0,
+            Assert.Null(ScriptBridge.GuardForDispatchPacket("probe", 0, () => { }));
+            Assert.Null(
+                ScriptBridge.GuardForDispatchPacket("probe", 0,
+                    () => throw new InvalidOperationException("ordinary failure")));
+            EngineAccessException fatal = Assert.IsType<EngineAccessException>(
+                ScriptBridge.GuardForDispatchPacket("probe", 0,
                     () => throw EngineAccessException.OffThread(
-                        typeof(EngineAccessProbeScript), entityBits: 1, scriptTypeId: 2)),
-                "an engine-access exception must signal the batch loop to stop dispatching");
+                        typeof(EngineAccessProbeScript), entityBits: 1, scriptTypeId: 2)));
+            Assert.Equal(EngineAccessViolation.OffThread, fatal.Violation);
+            Assert.Null(
+                ScriptBridge.GuardForDispatchPacket("probe", 0,
+                    () => throw new ScriptPacketException(
+                        ScriptPacketStatus.NotFound,
+                        fatal: false,
+                        "ordinary packet miss")));
+            Assert.IsType<ScriptPacketException>(
+                ScriptBridge.GuardForDispatchPacket("probe", 0,
+                    () => throw new ScriptPacketException(
+                        ScriptPacketStatus.Internal,
+                        fatal: true,
+                        "fatal packet integrity failure")));
+            Assert.IsType<ScriptDispatchFatalException>(
+                ScriptBridge.GuardForDispatchPacket("probe", 0,
+                    () => throw new ScriptDispatchFatalException("poisoned cache")));
+
+            TransformFrameCache.EndFailureForTests =
+                new ScriptDispatchFatalException("fatal transform flush");
+            Assert.IsType<ScriptDispatchFatalException>(
+                ScriptBridge.GuardForDispatchPacket("probe", 0, () => { }));
+
+            var bodyFatal = new ScriptDispatchFatalException("first fatal");
+            TransformFrameCache.EndFailureForTests =
+                new ScriptDispatchFatalException("second fatal");
+            Assert.Same(
+                bodyFatal,
+                ScriptBridge.GuardForDispatchPacket("probe", 0, () => throw bodyFatal));
+
+            TransformFrameCache.EndFailureForTests =
+                new InvalidOperationException("ordinary flush failure");
+            Assert.Null(ScriptBridge.GuardForDispatchPacket("probe", 0, () => { }));
         }
         finally
         {
+            TransformFrameCache.EndFailureForTests = null;
             Console.SetError(originalError);
-            EngineAccessFatal.TestSink = null;
         }
     }
 
-    /// <summary>
-    /// Pins the managed mirror of the native <c>ScriptBatchEntry</c>
-    /// (<c>#[repr(C)]</c>, offsets 0/8/16, 24 bytes on 64-bit): the
-    /// batched crossing reinterprets the native array in place, so any drift
-    /// here silently corrupts every per-script dispatch.
-    /// </summary>
     [Fact]
-    public void ScriptBatchEntry_LayoutMatchesNativeContract()
+    public void DispatchPhaseEntry_WireLayoutMatchesNativeContract()
     {
-        Assert.Equal(24, Marshal.SizeOf<ScriptBridge.ScriptBatchEntry>());
-        Assert.Equal((nint)0, Marshal.OffsetOf<ScriptBridge.ScriptBatchEntry>("GcHandle"));
-        Assert.Equal((nint)8, Marshal.OffsetOf<ScriptBridge.ScriptBatchEntry>("EntityBits"));
-        Assert.Equal((nint)16, Marshal.OffsetOf<ScriptBridge.ScriptBatchEntry>("Flags"));
+        var bytes = new byte[ScriptPacketWire.DispatchPhaseEntrySize];
+        ScriptPacketWire.WriteDispatchPhaseEntry(
+            bytes,
+            new ScriptDispatchPhaseEntry(
+                0x0102_0304_0506_0708,
+                0x1112_1314_1516_1718,
+                0x2122_2324_2526_2728,
+                ScriptDispatchEntryFlags.Start | ScriptDispatchEntryFlags.Invoke));
+
+        Assert.Equal(32, bytes.Length);
+        Assert.Equal(0x0102_0304_0506_0708UL, BinaryPrimitives.ReadUInt64LittleEndian(bytes));
+        Assert.Equal(0x1112_1314_1516_1718UL, BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(8)));
+        Assert.Equal(0x2122_2324_2526_2728UL, BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(16)));
+        Assert.Equal(3U, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(24)));
+        Assert.Equal(0U, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(28)));
     }
 }

@@ -31,6 +31,25 @@ public sealed class WeaverTests
             System.Reflection.BindingFlags.NonPublic)!.Invoke(graph, new[] { root })!;
     }
 
+    private static Dictionary<string, byte[]> CapturedDynamicPayloads(object capturedNode)
+    {
+        Array fields = (Array)capturedNode.GetType()
+            .GetProperty("DynamicFields")!.GetValue(capturedNode)!;
+        var payloads = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        uint previousFieldId = 0;
+        foreach (object field in fields)
+        {
+            Type fieldType = field.GetType();
+            uint fieldId = (uint)fieldType.GetProperty("FieldId")!.GetValue(field)!;
+            string name = (string)fieldType.GetProperty("FieldName")!.GetValue(field)!;
+            byte[] data = (byte[])fieldType.GetProperty("Data")!.GetValue(field)!;
+            Assert.True(fieldId > previousFieldId);
+            Assert.True(payloads.TryAdd(name, data));
+            previousFieldId = fieldId;
+        }
+        return payloads;
+    }
+
     private static string WithSchema4Aliases(string json)
     {
         JsonObject root = JsonNode.Parse(json)!.AsObject();
@@ -1805,7 +1824,7 @@ public sealed class WeaverTests
         ReplaceManifestJsonRaw(dll, fieldlessManifest);
 
         var result = Weaver.Run(new WeaveOptions(dll, ReferencePaths));
-        Assert.DoesNotContain("tier1-field-weave", result.AppliedPasses);
+        Assert.Contains("tier1-field-weave", result.AppliedPasses);
 
         using var woven = AssemblyDefinition.ReadAssembly(dll);
         var manifest = woven.MainModule.GetType("Acacia.Generated.EcsFieldManifest");
@@ -1829,12 +1848,8 @@ public sealed class WeaverTests
         Assert.NotNull(property.GetMethod);
         Assert.NotNull(property.SetMethod);
 
-        // Accessor IL shape: fetch the blob span, index the baked offset, and
-        // read/write unaligned through it.
-        Assert.Equal(1, CountCalls(property.GetMethod.Body.Instructions, "GetScriptFieldBlobSpan"));
-        Assert.Equal(1, CountCalls(property.GetMethod.Body.Instructions, "ReadUnaligned"));
-        Assert.Equal(1, CountCalls(property.SetMethod.Body.Instructions, "GetScriptFieldBlobSpan"));
-        Assert.Equal(1, CountCalls(property.SetMethod.Body.Instructions, "WriteUnaligned"));
+        Assert.Equal(1, CountCalls(property.GetMethod.Body.Instructions, "ReadFixedField"));
+        Assert.Equal(1, CountCalls(property.SetMethod.Body.Instructions, "WriteFixedField"));
 
         // The constructor's field-initializer store was discarded: the blob is
         // authoritative and is not attached during construction.
@@ -1850,11 +1865,11 @@ public sealed class WeaverTests
         Assert.Equal(1, CountCalls(tick.Body.Instructions, "get_Speed"));
         Assert.Equal(1, CountCalls(tick.Body.Instructions, "set_Speed"));
 
-        // The per-type woven-field table records name:offset:size:tag.
+        // The per-type woven-field table records fieldId:name:offset:size:tag.
         var attribute = Assert.Single(
             type.CustomAttributes,
             a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
-        Assert.Equal("Speed:0:4:0", (string)attribute.ConstructorArguments[0].Value);
+        Assert.Equal("1:Speed:0:4:0", (string)attribute.ConstructorArguments[1].Value);
     }
 
     [Fact]
@@ -1869,16 +1884,16 @@ public sealed class WeaverTests
         {
             Assert.DoesNotContain(type.Fields, field => field.Name == name);
             var property = Assert.Single(type.Properties, property => property.Name == name);
-            Assert.Equal(1, CountCalls(property.GetMethod.Body.Instructions, "ReadUnaligned"));
-            Assert.Equal(1, CountCalls(property.SetMethod.Body.Instructions, "WriteUnaligned"));
+            Assert.Equal(1, CountCalls(property.GetMethod.Body.Instructions, "ReadFixedField"));
+            Assert.Equal(1, CountCalls(property.SetMethod.Body.Instructions, "WriteFixedField"));
         }
 
         var attribute = Assert.Single(
             type.CustomAttributes,
             candidate => candidate.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
         Assert.Equal(
-            "Speed:0:4:0;Bias:4:1:14;Capacity:6:2:15;Marker:8:2:16",
-            (string)attribute.ConstructorArguments[0].Value);
+            "1:Speed:0:4:0;2:Bias:4:1:14;3:Capacity:6:2:15;4:Marker:8:2:16",
+            (string)attribute.ConstructorArguments[1].Value);
     }
 
     [Theory]
@@ -2200,8 +2215,8 @@ public sealed class WeaverTests
             type.CustomAttributes,
             a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
         Assert.Equal(
-            "AssetField:0:16:17;NodeField:16:16:18;CameraField:32:16:18",
-            (string)attribute.ConstructorArguments[0].Value);
+            "1:AssetField:0:16:17;2:NodeField:16:16:18;3:CameraField:32:16:18",
+            (string)attribute.ConstructorArguments[1].Value);
     }
 
     [Fact]
@@ -2298,7 +2313,7 @@ public sealed class WeaverTests
         var attribute = Assert.Single(
             type.CustomAttributes,
             a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
-        Assert.Equal("Message:0:0:13", (string)attribute.ConstructorArguments[0].Value);
+        Assert.Equal("1:Message:0:0:13", (string)attribute.ConstructorArguments[1].Value);
     }
 
     [Fact]
@@ -2397,7 +2412,7 @@ public sealed class WeaverTests
         var attribute = Assert.Single(
             type.CustomAttributes,
             a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
-        Assert.Equal("Numbers:0:0:240", (string)attribute.ConstructorArguments[0].Value);
+        Assert.Equal("1:Numbers:0:0:240", (string)attribute.ConstructorArguments[1].Value);
     }
 
     [Fact]
@@ -2427,7 +2442,7 @@ public sealed class WeaverTests
         var attribute = Assert.Single(
             type.CustomAttributes,
             a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
-        Assert.Equal("Names:0:0:240", (string)attribute.ConstructorArguments[0].Value);
+        Assert.Equal("1:Names:0:0:240", (string)attribute.ConstructorArguments[1].Value);
     }
 
     [Fact]
@@ -3855,7 +3870,7 @@ public sealed class WeaverTests
         var attribute = Assert.Single(
             type.CustomAttributes,
             a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
-        Assert.Equal("Values:0:0:241", (string)attribute.ConstructorArguments[0].Value);
+        Assert.Equal("1:Values:0:0:241", (string)attribute.ConstructorArguments[1].Value);
     }
 
     [Fact]
@@ -3883,7 +3898,7 @@ public sealed class WeaverTests
         var attribute = Assert.Single(
             type.CustomAttributes,
             a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
-        Assert.Equal("Names:0:0:241", (string)attribute.ConstructorArguments[0].Value);
+        Assert.Equal("1:Names:0:0:241", (string)attribute.ConstructorArguments[1].Value);
     }
 
     [Fact]
@@ -4525,10 +4540,10 @@ public sealed class WeaverTests
         var attribute = Assert.Single(
             type.CustomAttributes,
             a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
-        var record = (string)attribute.ConstructorArguments[0].Value;
-        Assert.Contains("Assets:0:0:240", record);
-        Assert.Contains("Nodes:0:0:240", record);
-        Assert.Contains("Cameras:0:0:240", record);
+        var record = (string)attribute.ConstructorArguments[1].Value;
+        Assert.Contains(":Assets:0:0:240", record);
+        Assert.Contains(":Nodes:0:0:240", record);
+        Assert.Contains(":Cameras:0:0:240", record);
     }
 
     [Fact]
@@ -4605,10 +4620,10 @@ public sealed class WeaverTests
         var attribute = Assert.Single(
             type.CustomAttributes,
             a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
-        var record = (string)attribute.ConstructorArguments[0].Value;
-        Assert.Contains("Assets:0:0:241", record);
-        Assert.Contains("Nodes:0:0:241", record);
-        Assert.Contains("Cameras:0:0:241", record);
+        var record = (string)attribute.ConstructorArguments[1].Value;
+        Assert.Contains(":Assets:0:0:241", record);
+        Assert.Contains(":Nodes:0:0:241", record);
+        Assert.Contains(":Cameras:0:0:241", record);
     }
 
     [Fact]
@@ -5125,10 +5140,10 @@ public sealed class WeaverTests
         var table = Assert.Single(
             type.CustomAttributes,
             a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
-        string encoded = Assert.IsType<string>(table.ConstructorArguments[0].Value);
-        Assert.Contains("Lookup:0:0:242", encoded);
-        Assert.Contains("Names:0:0:242", encoded);
-        Assert.Contains("Seen:0:0:243", encoded);
+        string encoded = Assert.IsType<string>(table.ConstructorArguments[1].Value);
+        Assert.Contains(":Lookup:0:0:242", encoded);
+        Assert.Contains(":Names:0:0:242", encoded);
+        Assert.Contains(":Seen:0:0:243", encoded);
     }
 
     [Fact]
@@ -6326,12 +6341,7 @@ public sealed class WeaverTests
             Assert.Equal(31, BitConverter.ToInt32(fixedBlob, 0));
             Assert.Equal(2UL, BitConverter.ToUInt64(fixedBlob, 8));
             Assert.Equal(5, BitConverter.ToInt32(fixedBlob, 16));
-            var dynamicFields = (KeyValuePair<string, byte[]>[])rootNode.GetType()
-                .GetProperty("DynamicFields")!.GetValue(rootNode)!;
-            Dictionary<string, byte[]> payloads = dynamicFields.ToDictionary(
-                pair => pair.Key,
-                pair => pair.Value,
-                StringComparer.Ordinal);
+            Dictionary<string, byte[]> payloads = CapturedDynamicPayloads(rootNode);
             Assert.Equal(2, BitConverter.ToInt32(payloads["BaseLinks"], 0));
             Assert.Equal(2UL, BitConverter.ToUInt64(payloads["BaseLinks"], 4));
             Assert.Equal(1UL, BitConverter.ToUInt64(payloads["BaseLinks"], 12));
@@ -6638,12 +6648,7 @@ public sealed class WeaverTests
             Array nodes = (Array)captured.GetType().GetProperty("Nodes")!.GetValue(captured)!;
             Assert.Equal(2, nodes.Length);
             object rootNode = nodes.GetValue(0)!;
-            var dynamicFields = (KeyValuePair<string, byte[]>[])rootNode.GetType()
-                .GetProperty("DynamicFields")!.GetValue(rootNode)!;
-            Dictionary<string, byte[]> payloads = dynamicFields.ToDictionary(
-                pair => pair.Key,
-                pair => pair.Value,
-                StringComparer.Ordinal);
+            Dictionary<string, byte[]> payloads = CapturedDynamicPayloads(rootNode);
 
             Assert.Equal(1, BitConverter.ToInt32(payloads["Items"], 0));
             Assert.Equal(2UL, BitConverter.ToUInt64(payloads["Items"], sizeof(int)));
@@ -6875,12 +6880,7 @@ public sealed class WeaverTests
             Array nodes = (Array)captured.GetType().GetProperty("Nodes")!.GetValue(captured)!;
             Assert.Single(nodes.Cast<object>());
             object rootNode = nodes.GetValue(0)!;
-            var dynamicFields = (KeyValuePair<string, byte[]>[])rootNode.GetType()
-                .GetProperty("DynamicFields")!.GetValue(rootNode)!;
-            Dictionary<string, byte[]> payloads = dynamicFields.ToDictionary(
-                pair => pair.Key,
-                pair => pair.Value,
-                StringComparer.Ordinal);
+            Dictionary<string, byte[]> payloads = CapturedDynamicPayloads(rootNode);
             Assert.Equal(11, payloads.Count);
             Assert.Equal(5, BitConverter.ToInt32(payloads["Title"], 0));
             Assert.Equal(2, BitConverter.ToInt32(payloads["Numbers"], 0));
@@ -7061,12 +7061,7 @@ public sealed class WeaverTests
             byte[] fixedBlob = (byte[])rootNode.GetType()
                 .GetProperty("FixedBlob")!.GetValue(rootNode)!;
             Assert.Equal(2UL, BitConverter.ToUInt64(fixedBlob, 24));
-            var dynamicFields = (KeyValuePair<string, byte[]>[])rootNode.GetType()
-                .GetProperty("DynamicFields")!.GetValue(rootNode)!;
-            Dictionary<string, byte[]> payloads = dynamicFields.ToDictionary(
-                pair => pair.Key,
-                pair => pair.Value,
-                StringComparer.Ordinal);
+            Dictionary<string, byte[]> payloads = CapturedDynamicPayloads(rootNode);
             Assert.Equal(2, BitConverter.ToInt32(payloads["Nested.Array"], 0));
             Assert.Equal(2UL, BitConverter.ToUInt64(payloads["Nested.Array"], 8));
             Assert.Equal(1UL, BitConverter.ToUInt64(payloads["Nested.Array"], 20));
@@ -7533,12 +7528,7 @@ public sealed class WeaverTests
             Array nodes = (Array)captured.GetType().GetProperty("Nodes")!.GetValue(captured)!;
             Assert.Equal(2, nodes.Length);
             object rootNode = nodes.GetValue(0)!;
-            var dynamicFields = (KeyValuePair<string, byte[]>[])rootNode.GetType()
-                .GetProperty("DynamicFields")!.GetValue(rootNode)!;
-            Dictionary<string, byte[]> payloads = dynamicFields.ToDictionary(
-                pair => pair.Key,
-                pair => pair.Value,
-                StringComparer.Ordinal);
+            Dictionary<string, byte[]> payloads = CapturedDynamicPayloads(rootNode);
             Assert.Equal(1, BitConverter.ToInt32(payloads["AggregateReferenceArray"], 0));
             Assert.Equal(2UL, BitConverter.ToUInt64(payloads["AggregateReferenceArray"], 8));
             Assert.Equal(1, BitConverter.ToInt32(payloads["AggregateReferenceList"], 0));

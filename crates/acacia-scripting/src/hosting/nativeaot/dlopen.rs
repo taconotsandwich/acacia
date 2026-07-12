@@ -8,14 +8,9 @@ use super::{
 };
 use crate::data_dispatch::{DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    DispatchBatchFn, ManagedApplyProjectRendererFn, ManagedPlayEnterFn, ManagedPlayExitFn,
-    ManagedPlayFreeFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnReferencesCollectedFn,
-    ScriptFrameFn, SwapEventsFn,
+    ManagedApplyProjectRendererFn, ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn,
+    ManagedScriptDispatchPacketFn,
 };
-#[cfg(feature = "acacia-physics2d")]
-use crate::dispatch::{OnCollision2DFn, OnTrigger2DFn};
-#[cfg(feature = "acacia-physics3d")]
-use crate::dispatch::{OnCollision3DFn, OnTrigger3DFn};
 use crate::hosting::runtime::ScriptingError;
 
 fn load_symbol<T: Copy>(
@@ -70,95 +65,11 @@ impl NativeAotRuntime {
             "NativeEntry",
             "acacia_managed_version",
         )?;
-        let dispatch_batch = load_symbol::<DispatchBatchFn>(
+        let dispatch_packet = load_symbol::<ManagedScriptDispatchPacketFn>(
             &library,
-            b"managed_dispatch_batch\0",
+            b"managed_script_dispatch_packet\0",
             "ScriptBridge",
-            "managed_dispatch_batch",
-        )?;
-        let on_destroy = load_symbol::<OnDestroyFn>(
-            &library,
-            b"managed_on_destroy\0",
-            "ScriptBridge",
-            "managed_on_destroy",
-        )?;
-        let on_references_collected = load_symbol::<OnReferencesCollectedFn>(
-            &library,
-            b"managed_on_references_collected\0",
-            "ScriptBridge",
-            "managed_on_references_collected",
-        )?;
-        let on_awake = load_symbol::<OnAwakeFn>(
-            &library,
-            b"managed_on_awake\0",
-            "ScriptBridge",
-            "managed_on_awake",
-        )?;
-        let begin_script_frame = load_symbol::<ScriptFrameFn>(
-            &library,
-            b"managed_begin_script_frame\0",
-            "ScriptBridge",
-            "managed_begin_script_frame",
-        )?;
-        let end_script_frame = load_symbol::<ScriptFrameFn>(
-            &library,
-            b"managed_end_script_frame\0",
-            "ScriptBridge",
-            "managed_end_script_frame",
-        )?;
-        let on_enable = load_symbol::<OnEnableFn>(
-            &library,
-            b"managed_on_enable\0",
-            "ScriptBridge",
-            "managed_on_enable",
-        )?;
-        let on_disable = load_symbol::<OnDisableFn>(
-            &library,
-            b"managed_on_disable\0",
-            "ScriptBridge",
-            "managed_on_disable",
-        )?;
-        #[cfg(feature = "acacia-physics3d")]
-        let on_collision_3d = Some(load_symbol::<OnCollision3DFn>(
-            &library,
-            b"managed_on_collision_3d\0",
-            "ScriptBridge",
-            "managed_on_collision_3d",
-        )?);
-        #[cfg(not(feature = "acacia-physics3d"))]
-        let on_collision_3d = None;
-        #[cfg(feature = "acacia-physics3d")]
-        let on_trigger_3d = Some(load_symbol::<OnTrigger3DFn>(
-            &library,
-            b"managed_on_trigger_3d\0",
-            "ScriptBridge",
-            "managed_on_trigger_3d",
-        )?);
-        #[cfg(not(feature = "acacia-physics3d"))]
-        let on_trigger_3d = None;
-        #[cfg(feature = "acacia-physics2d")]
-        let on_collision_2d = Some(load_symbol::<OnCollision2DFn>(
-            &library,
-            b"managed_on_collision_2d\0",
-            "ScriptBridge",
-            "managed_on_collision_2d",
-        )?);
-        #[cfg(not(feature = "acacia-physics2d"))]
-        let on_collision_2d = None;
-        #[cfg(feature = "acacia-physics2d")]
-        let on_trigger_2d = Some(load_symbol::<OnTrigger2DFn>(
-            &library,
-            b"managed_on_trigger_2d\0",
-            "ScriptBridge",
-            "managed_on_trigger_2d",
-        )?);
-        #[cfg(not(feature = "acacia-physics2d"))]
-        let on_trigger_2d = None;
-        let swap_events = load_symbol::<SwapEventsFn>(
-            &library,
-            b"managed_swap_events\0",
-            "ScriptBridge",
-            "managed_swap_events",
+            "managed_script_dispatch_packet",
         )?;
         let data_load = load_symbol::<DataLoadFn>(
             &library,
@@ -225,19 +136,7 @@ impl NativeAotRuntime {
             _library: std::mem::ManuallyDrop::new(library),
             init,
             version,
-            dispatch_batch,
-            on_destroy,
-            on_references_collected,
-            on_awake,
-            begin_script_frame,
-            end_script_frame,
-            on_enable,
-            on_disable,
-            on_collision_3d,
-            on_trigger_3d,
-            on_collision_2d,
-            on_trigger_2d,
-            swap_events,
+            dispatch_packet,
             data_load,
             data_evict,
             data_reload,

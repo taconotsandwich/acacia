@@ -73,36 +73,66 @@ fn scenarios_are_valid() {
 fn mock_dispatcher_parity() {
     use std::sync::atomic::{AtomicU32, Ordering};
 
-    use acacia_scripting::dispatch::{
-        ScriptBatchEntry, BATCH_FLAG_INVOKE, BATCH_FLAG_START, BATCH_PHASE_UPDATE,
+    use acacia_scripting_core::script_packet::{
+        DispatchPhaseEntry, DispatchPhaseRecord, Opcode, PacketHeader, PacketStatus, PacketView,
+        ScriptDispatchPhase, ScriptStorageEpoch, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+        PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START,
     };
 
     static START: AtomicU32 = AtomicU32::new(0);
     static UPDATE: AtomicU32 = AtomicU32::new(0);
 
-    /// Minimal stand-in for the managed batch loop: counts Start and Update
-    /// dispatches according to the per-entry flags, exactly as
-    /// `ScriptBridge.InvokeDispatchBatch` fans out to the per-script callbacks.
-    unsafe extern "C" fn dispatch_batch(
-        entries: *const ScriptBatchEntry,
-        count: i32,
-        phase: u32,
-        _delta_time: f32,
-    ) {
-        if entries.is_null() || count <= 0 || phase != BATCH_PHASE_UPDATE {
-            return;
-        }
-        let entries = std::slice::from_raw_parts(entries, count as usize);
-        for e in entries {
-            if e.flags & BATCH_FLAG_START != 0 {
-                START.fetch_add(1, Ordering::SeqCst);
+    unsafe extern "C" fn dispatch_packet(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+        let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
+        let request = {
+            let view = PacketView::decode_request(packet).unwrap();
+            let request = view.header();
+            assert_eq!(request.opcode, Opcode::DispatchPhase);
+            let phase = view
+                .records::<DispatchPhaseRecord>(
+                    request.records_offset,
+                    request.record_count,
+                    "parity phase",
+                )
+                .unwrap()[0];
+            assert_eq!(phase.phase, ScriptDispatchPhase::Update);
+            let entries = view
+                .records::<DispatchPhaseEntry>(
+                    phase.entries_offset,
+                    phase.entry_count,
+                    "parity phase entries",
+                )
+                .unwrap();
+            for entry in &entries {
+                if entry.flags & PHASE_ENTRY_FLAG_START != 0 {
+                    START.fetch_add(1, Ordering::SeqCst);
+                }
             }
-        }
-        for e in entries {
-            if e.flags & BATCH_FLAG_INVOKE != 0 {
-                UPDATE.fetch_add(1, Ordering::SeqCst);
+            for entry in &entries {
+                if entry.flags & PHASE_ENTRY_FLAG_INVOKE != 0 {
+                    UPDATE.fetch_add(1, Ordering::SeqCst);
+                }
             }
+            request
+        };
+        packet.fill(0);
+        PacketHeader {
+            opcode: request.opcode,
+            flags: PACKET_FLAG_RESPONSE,
+            status: PacketStatus::Ok,
+            used_bytes: PACKET_HEADER_BYTES as u32,
+            required_bytes: PACKET_HEADER_BYTES as u32,
+            record_count: 0,
+            records_offset: 0,
+            payload_offset: 0,
+            payload_length: 0,
+            request_id: request.request_id,
+            transaction_id: 0,
+            storage_epoch: request.storage_epoch,
         }
+        .encode(packet)
+        .unwrap();
+        u32::from(PacketStatus::Ok)
     }
 
     for scenario in SCENARIOS {
@@ -111,8 +141,9 @@ fn mock_dispatcher_parity() {
 
         let mut world = acacia_ecs::world::World::new();
         let mut dispatcher = acacia_scripting::dispatch::ScriptDispatcher::new();
-        dispatcher.dispatch_batch = Some(dispatch_batch);
+        dispatcher.dispatch_packet = Some(dispatch_packet);
         world.insert_resource(dispatcher);
+        world.insert_resource(ScriptStorageEpoch::default());
         world.insert_resource(acacia_scripting_core::ScriptTypeMap::new());
 
         let entity = world.spawn();

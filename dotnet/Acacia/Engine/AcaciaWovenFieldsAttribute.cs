@@ -7,7 +7,7 @@ namespace Acacia.Engine;
 /// <remarks>
 /// Each woven field the weaver removed (and replaced with a same-named property
 /// that reads and writes the entity's ECS field blob) is recorded here as a
-/// <c>name:offset:size:tag</c> record, records separated by <c>;</c>. The offset
+/// <c>fieldId:name:offset:size:tag</c> record, records separated by <c>;</c>. The offset
 /// is the field's byte offset inside the script's field blob (the authoritative
 /// layout the FieldScanner also computes from the generated
 /// <c>Acacia.Generated.EcsFieldManifest</c>); <c>size</c> is the field's byte
@@ -26,17 +26,21 @@ namespace Acacia.Engine;
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
 public sealed class AcaciaWovenFieldsAttribute : Attribute
 {
+    public ulong LayoutId { get; }
+
     /// <summary>
-    /// The woven-field table: <c>name:offset:size:tag</c> records joined by
+    /// The woven-field table: <c>fieldId:name:offset:size:tag</c> records joined by
     /// <c>;</c>. Empty when the type had no Tier-1 fields to weave (the attribute
     /// is only stamped when at least one field was woven, so this is never empty
     /// in practice).
     /// </summary>
     public string Fields { get; }
 
-    /// <summary>Records the woven-field table for one script type.</summary>
-    /// <param name="fields">
-    /// <c>name:offset:size:tag</c> records joined by <c>;</c>.
-    /// </param>
-    public AcaciaWovenFieldsAttribute(string fields) => Fields = fields;
+    public AcaciaWovenFieldsAttribute(ulong layoutId, string fields)
+    {
+        if (layoutId == 0)
+            throw new ArgumentOutOfRangeException(nameof(layoutId));
+        LayoutId = layoutId;
+        Fields = fields ?? throw new ArgumentNullException(nameof(fields));
+    }
 }

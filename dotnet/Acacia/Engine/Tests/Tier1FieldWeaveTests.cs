@@ -25,7 +25,7 @@ public class Tier1FieldWeaveTests
 {
     private static Assembly EngineAssembly => typeof(AcaciaScript).Assembly;
 
-    private readonly record struct WovenField(string Name, int Offset, int Size, int Tag);
+    private readonly record struct WovenField(uint FieldId, string Name, int Offset, int Size, int Tag);
 
     private static IReadOnlyList<Type> WovenTypes() => EngineAssembly
         .GetTypes()
@@ -40,10 +40,11 @@ public class Tier1FieldWeaveTests
         {
             var parts = record.Split(':');
             fields.Add(new WovenField(
-                parts[0],
-                int.Parse(parts[1]),
+                uint.Parse(parts[0]),
+                parts[1],
                 int.Parse(parts[2]),
-                int.Parse(parts[3])));
+                int.Parse(parts[3]),
+                int.Parse(parts[4])));
         }
 
         return fields;

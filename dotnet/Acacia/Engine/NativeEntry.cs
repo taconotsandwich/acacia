@@ -46,6 +46,6 @@ public static class NativeEntry
     [UnmanagedCallersOnly(EntryPoint = "acacia_managed_version")]
     public static int GetVersion()
     {
-        return 2;
+        return 4;
     }
 }

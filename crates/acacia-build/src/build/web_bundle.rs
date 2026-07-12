@@ -156,22 +156,7 @@ async function ensureWebGpuAvailable() {{
 function installDefaultManagedBridge() {{
   globalThis.__acaciaManagedHasScripts = () => false;
   globalThis.__acaciaManagedInit = () => 0;
-  globalThis.__acaciaManagedOnAwake = missingManagedCallback("OnAwake");
-  globalThis.__acaciaManagedBeginScriptFrame = () => {{}};
-  globalThis.__acaciaManagedEndScriptFrame = () => {{}};
-  globalThis.__acaciaManagedOnEnable = missingManagedCallback("OnEnable");
-  globalThis.__acaciaManagedOnDisable = missingManagedCallback("OnDisable");
-  globalThis.__acaciaManagedOnStart = missingManagedCallback("OnStart");
-  globalThis.__acaciaManagedOnUpdate = missingManagedCallback("OnUpdate");
-  globalThis.__acaciaManagedOnFixedUpdate = missingManagedCallback("OnFixedUpdate");
-  globalThis.__acaciaManagedOnLateUpdate = missingManagedCallback("OnLateUpdate");
-  globalThis.__acaciaManagedOnDestroy = missingManagedCallback("OnDestroy");
-  globalThis.__acaciaManagedOnReferencesCollected = missingManagedCallback("OnReferencesCollected");
-  globalThis.__acaciaManagedOnCollision3D = missingManagedCallback("OnCollision3D");
-  globalThis.__acaciaManagedOnTrigger3D = missingManagedCallback("OnTrigger3D");
-  globalThis.__acaciaManagedOnCollision2D = missingManagedCallback("OnCollision2D");
-  globalThis.__acaciaManagedOnTrigger2D = missingManagedCallback("OnTrigger2D");
-  globalThis.__acaciaManagedSwapEvents = missingManagedCallback("SwapEvents");
+  globalThis.__acaciaManagedDispatchPacket = missingManagedCallback("DispatchPacket");
   globalThis.__acaciaManagedDataLoad = missingManagedCallback("DataLoad");
   globalThis.__acaciaManagedDataEvict = missingManagedCallback("DataEvict");
   globalThis.__acaciaManagedDataReload = missingManagedCallback("DataReload");

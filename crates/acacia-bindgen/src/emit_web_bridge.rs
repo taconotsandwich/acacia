@@ -697,7 +697,7 @@ fn js_string(value: &str) -> String {
     out
 }
 
-const WEB_BRIDGE_JS_RUNTIME: &str = r#"const ACACIA_MANAGED_ABI_VERSION = 2;
+const WEB_BRIDGE_JS_RUNTIME: &str = r#"const ACACIA_MANAGED_ABI_VERSION = 4;
 
 export function installAcaciaWebBridge(rust) {
   const bridge = new AcaciaWebBridge(rust);
@@ -925,40 +925,8 @@ class AcaciaManagedBridge {
   install() {
     globalThis.__acaciaManagedHasScripts = () => true;
     globalThis.__acaciaManagedInit = () => this.exports.BrowserInitializeForAcaciaHost();
-    globalThis.__acaciaManagedOnAwake = (gc, entity) =>
-      this.invokeManagedVoid("BrowserOnAwake", () => this.exports.BrowserOnAwake(toManagedI64Bits(gc), toManagedI64Bits(entity)));
-    globalThis.__acaciaManagedBeginScriptFrame = () =>
-      this.invokeManagedVoid("BrowserBeginScriptFrame", () => this.exports.BrowserBeginScriptFrame());
-    globalThis.__acaciaManagedEndScriptFrame = () =>
-      this.invokeManagedVoid("BrowserEndScriptFrame", () => this.exports.BrowserEndScriptFrame());
-    globalThis.__acaciaManagedOnEnable = (gc, entity) =>
-      this.invokeManagedVoid("BrowserOnEnable", () => this.exports.BrowserOnEnable(toManagedI64Bits(gc), toManagedI64Bits(entity)));
-    globalThis.__acaciaManagedOnDisable = (gc, entity) =>
-      this.invokeManagedVoid("BrowserOnDisable", () => this.exports.BrowserOnDisable(toManagedI64Bits(gc), toManagedI64Bits(entity)));
-    globalThis.__acaciaManagedOnStart = (gc, entity) =>
-      this.invokeManagedVoid("BrowserOnStart", () => this.exports.BrowserOnStart(toManagedI64Bits(gc), toManagedI64Bits(entity)));
-    globalThis.__acaciaManagedOnUpdate = (gc, entity, dt) =>
-      this.invokeManagedVoid("BrowserOnUpdate", () => this.exports.BrowserOnUpdate(toManagedI64Bits(gc), toManagedI64Bits(entity), Number(dt)));
-    globalThis.__acaciaManagedOnFixedUpdate = (gc, entity, dt) =>
-      this.invokeManagedVoid("BrowserOnFixedUpdate", () => this.exports.BrowserOnFixedUpdate(toManagedI64Bits(gc), toManagedI64Bits(entity), Number(dt)));
-    globalThis.__acaciaManagedOnLateUpdate = (gc, entity, dt) =>
-      this.invokeManagedVoid("BrowserOnLateUpdate", () => this.exports.BrowserOnLateUpdate(toManagedI64Bits(gc), toManagedI64Bits(entity), Number(dt)));
-    globalThis.__acaciaManagedOnDestroy = (gc, entity) =>
-      this.invokeManagedVoid("BrowserOnDestroy", () => this.exports.BrowserOnDestroy(toManagedI64Bits(gc), toManagedI64Bits(entity)));
-    globalThis.__acaciaManagedOnReferencesCollected = (entity, entriesPtr, count) =>
-      this.invokeReferencesCollected(entity, entriesPtr, count);
-    globalThis.__acaciaManagedOnTrigger3D = (gc, entity, other, kind) =>
-      this.invokeManagedVoid("BrowserOnTrigger3D", () =>
-        this.exports.BrowserOnTrigger3D(toManagedI64Bits(gc), toManagedI64Bits(entity), toManagedI64Bits(other), Number(kind)));
-    globalThis.__acaciaManagedOnCollision3D = (gc, entity, other, kind, contactsPtr, contactsLen, impulse) =>
-      this.invokeManagedVoid("BrowserOnCollision3D", () => this.invokeCollision3D(gc, entity, other, kind, contactsPtr, contactsLen, impulse));
-    globalThis.__acaciaManagedOnTrigger2D = (gc, entity, other, kind) =>
-      this.invokeManagedVoid("BrowserOnTrigger2D", () =>
-        this.exports.BrowserOnTrigger2D(toManagedI64Bits(gc), toManagedI64Bits(entity), toManagedI64Bits(other), Number(kind)));
-    globalThis.__acaciaManagedOnCollision2D = (gc, entity, other, kind, contactsPtr, contactsLen, normalImpulse, tangentImpulse) =>
-      this.invokeManagedVoid("BrowserOnCollision2D", () => this.invokeCollision2D(gc, entity, other, kind, contactsPtr, contactsLen, normalImpulse, tangentImpulse));
-    globalThis.__acaciaManagedSwapEvents = () =>
-      this.invokeManagedVoid("BrowserSwapEvents", () => this.exports.BrowserSwapEvents());
+    globalThis.__acaciaManagedDispatchPacket = (packetPtr, packetLen) =>
+      this.dispatchPacket(packetPtr, packetLen);
     globalThis.__acaciaManagedDataLoad = (assetPtr, assetLen, typeId, tomlPtr, tomlLen) =>
       this.dataLoad(assetPtr, assetLen, typeId, tomlPtr, tomlLen);
     globalThis.__acaciaManagedDataEvict = (assetPtr, assetLen) => this.dataEvict(assetPtr, assetLen);
@@ -970,65 +938,55 @@ class AcaciaManagedBridge {
     globalThis.__acaciaManagedPlayFree = ptr => this.playFree(ptr);
   }
 
-  invokeManagedVoid(name, callback) {
+  dispatchPacket(packetPtr, packetLen) {
+    const rustPtr = Number(packetPtr);
+    const capacity = Number(packetLen);
+    const rustView = this.rustView();
+    const identity = {
+      opcode: rustView.getUint16(rustPtr + 8, true),
+      requestId: rustView.getBigUint64(rustPtr + 40, true),
+      storageEpoch: rustView.getBigUint64(rustPtr + 56, true),
+    };
+    const managedPtr = this.copyRustToManaged(rustPtr, capacity);
+    let status = 12;
     try {
-      callback();
+      status = Number(this.exports.BrowserDispatchPacket(managedPtr, capacity));
     } catch (error) {
-      reportManagedBridgeError(name, error);
+      reportManagedBridgeError("BrowserDispatchPacket", error);
+      const message = error instanceof Error ? error.message : String(error);
+      this.writeDispatchFatal(managedPtr, capacity, identity, message);
+      status = 12;
+    } finally {
+      try {
+        this.copyManagedToRust(managedPtr, rustPtr, capacity);
+      } finally {
+        this.managedFree(managedPtr);
+      }
     }
+    return status;
   }
 
-  invokeReferencesCollected(entity, entriesPtr, count) {
-    const byteLength = Number(count) * 40;
-    const managedPtr = this.copyRustToManaged(entriesPtr, byteLength);
-    try {
-      return Number(this.exports.BrowserOnReferencesCollected(
-        toManagedI64Bits(entity),
-        Number(managedPtr),
-        Number(count)));
-    } catch (error) {
-      reportManagedBridgeError("BrowserOnReferencesCollected", error);
-      return 5;
-    } finally {
-      this.managedFree(managedPtr);
-    }
-  }
-
-  invokeCollision3D(gc, entity, other, kind, contactsPtr, contactsLen, impulse) {
-    const byteLength = Number(contactsLen) * 32;
-    const managedPtr = this.copyRustToManaged(contactsPtr, byteLength);
-    try {
-      this.exports.BrowserOnCollision3D(
-        toManagedI64Bits(gc),
-        toManagedI64Bits(entity),
-        toManagedI64Bits(other),
-        Number(kind),
-        managedPtr,
-        Number(contactsLen),
-        Number(impulse)
-      );
-    } finally {
-      this.managedFree(managedPtr);
-    }
-  }
-
-  invokeCollision2D(gc, entity, other, kind, contactsPtr, contactsLen, normalImpulse, tangentImpulse) {
-    const byteLength = Number(contactsLen) * 24;
-    const managedPtr = this.copyRustToManaged(contactsPtr, byteLength);
-    try {
-      this.exports.BrowserOnCollision2D(
-        toManagedI64Bits(gc),
-        toManagedI64Bits(entity),
-        toManagedI64Bits(other),
-        Number(kind),
-        managedPtr,
-        Number(contactsLen),
-        Number(normalImpulse),
-        Number(tangentImpulse)
-      );
-    } finally {
-      this.managedFree(managedPtr);
-    }
+  writeDispatchFatal(managedPtr, capacity, identity, message) {
+    const packet = this.managedHeap().subarray(managedPtr, managedPtr + capacity);
+    packet.fill(0);
+    const detail = packet.subarray(64, Math.min(capacity, 64 + 4096));
+    const encoded = new TextEncoder().encodeInto(
+      `Managed browser dispatch failed: ${message}`,
+      detail);
+    const detailLength = encoded.written;
+    const view = new DataView(packet.buffer, packet.byteOffset, packet.byteLength);
+    view.setUint32(0, 0x50534341, true);
+    view.setUint16(4, 1, true);
+    view.setUint16(6, 64, true);
+    view.setUint16(8, identity.opcode, true);
+    view.setUint16(10, 0x0009, true);
+    view.setUint32(12, 12, true);
+    view.setUint32(16, 64 + detailLength, true);
+    view.setUint32(20, 64 + detailLength, true);
+    view.setUint32(32, detailLength === 0 ? 0 : 64, true);
+    view.setUint32(36, detailLength, true);
+    view.setBigUint64(40, identity.requestId, true);
+    view.setBigUint64(56, identity.storageEpoch, true);
   }
 
   dataLoad(assetPtr, assetLen, typeId, tomlPtr, tomlLen) {
@@ -1110,6 +1068,13 @@ class AcaciaManagedBridge {
     const managedPtr = this.managedMalloc(size);
     this.managedHeap().set(this.rustHeap().subarray(Number(ptr), Number(ptr) + size), managedPtr);
     return managedPtr;
+  }
+
+  copyManagedToRust(managedPtr, rustPtr, len) {
+    const size = Number(len);
+    this.rustHeap().set(
+      this.managedHeap().subarray(Number(managedPtr), Number(managedPtr) + size),
+      Number(rustPtr));
   }
 
   managedMalloc(size) {
@@ -1229,18 +1194,7 @@ function resolveManagedExports(exportsRoot) {
   const names = [
     "BrowserManagedVersion",
     "BrowserInitializeForAcaciaHost",
-    "BrowserOnAwake",
-    "BrowserBeginScriptFrame",
-    "BrowserEndScriptFrame",
-    "BrowserOnEnable",
-    "BrowserOnDisable",
-    "BrowserOnStart",
-    "BrowserOnUpdate",
-    "BrowserOnFixedUpdate",
-    "BrowserOnLateUpdate",
-    "BrowserOnDestroy",
-    "BrowserOnReferencesCollected",
-    "BrowserSwapEvents",
+    "BrowserDispatchPacket",
     "BrowserPlayEnter",
     "BrowserPlayExit",
     "BrowserPlayFree",
@@ -1248,18 +1202,9 @@ function resolveManagedExports(exportsRoot) {
     "BrowserDataEvict",
     "BrowserDataReload",
   ];
-  const optionalNames = [
-    "BrowserOnCollision3D",
-    "BrowserOnTrigger3D",
-    "BrowserOnCollision2D",
-    "BrowserOnTrigger2D",
-  ];
   const resolved = {};
   for (const name of names) {
     resolved[name] = findExport(exportsRoot, name);
-  }
-  for (const name of optionalNames) {
-    resolved[name] = findOptionalExport(exportsRoot, name);
   }
   return resolved;
 }
@@ -1268,14 +1213,6 @@ function findExport(root, name) {
   const match = findExports(root, name);
   if (match.length !== 1) {
     throw new Error(`Expected exactly one managed export named ${name}, found ${match.length}`);
-  }
-  return match[0];
-}
-
-function findOptionalExport(root, name) {
-  const match = findExports(root, name);
-  if (match.length > 1) {
-    throw new Error(`Expected at most one managed export named ${name}, found ${match.length}`);
   }
   return match[0];
 }
@@ -1612,7 +1549,7 @@ assert(dotView.getBigUint64(hitOutPtr, true) === 0x30000000en, "hit-test output 
     }
 
     #[test]
-    fn js_managed_callbacks_are_contained_at_browser_boundary() {
+    fn js_collision_reverse_dispatch_copies_full_capacity_and_calls_managed_once() {
         let model = ApiModel::load_str(
             r#"
             [[types]]
@@ -1622,27 +1559,63 @@ assert(dotView.getBigUint64(hitOutPtr, true) === 0x30000000en, "hit-test output 
         )
         .unwrap();
 
-        let content = emit_web_bridge_js(&model);
-        assert!(content.contains(
-            r#"this.invokeManagedVoid("BrowserSwapEvents", () => this.exports.BrowserSwapEvents())"#
-        ));
-        assert!(content.contains(
-            r#"this.invokeManagedVoid("BrowserOnUpdate", () => this.exports.BrowserOnUpdate"#
-        ));
-        assert!(content.contains("globalThis.__acaciaManagedOnReferencesCollected"));
-        assert!(content.contains("const byteLength = Number(count) * 40;"));
-        assert!(content.contains("this.exports.BrowserOnReferencesCollected("));
-        assert!(
-            content.contains(r#"reportManagedBridgeError("BrowserOnReferencesCollected", error);"#)
+        let mut script = emit_web_bridge_js(&model);
+        script.push_str(
+            r#"
+const assert = (condition, message) => { if (!condition) throw new Error(message); };
+const rustMemory = new WebAssembly.Memory({ initial: 1 });
+const managedBuffer = new ArrayBuffer(65536);
+const managedHeap = new Uint8Array(managedBuffer);
+let nextManaged = 1024;
+let calls = 0;
+const module = {
+  HEAPU8: managedHeap,
+  _malloc(size) { const ptr = nextManaged; nextManaged += Number(size); return ptr; },
+  _free(_ptr) {},
+};
+const managed = {
+  BrowserManagedVersion() { return 4; },
+  BrowserInitializeForAcaciaHost() { return 0; },
+  BrowserDispatchPacket(ptr, len) {
+    calls++;
+    assert(len === 160, `managed capacity ${len}`);
+    assert(managedHeap[ptr + 64] === 8, "collision control kind was not copied");
+    assert(managedHeap[ptr + 159] === 0x7b, "request tail was not copied");
+    managedHeap[ptr] = 0x42;
+    managedHeap[ptr + 159] = 0x5a;
+    return 0;
+  },
+  BrowserPlayEnter() { return 0; },
+  BrowserPlayExit() {},
+  BrowserPlayFree() {},
+  BrowserDataLoad() { return 0; },
+  BrowserDataEvict() { return 0; },
+  BrowserDataReload() { return 0; },
+};
+const rust = { memory: rustMemory };
+installAcaciaManagedBridge({ Module: module }, managed, rust);
+const rustHeap = new Uint8Array(rustMemory.buffer);
+const rustView = new DataView(rustMemory.buffer);
+const packetPtr = 128;
+const packetLen = 160;
+rustHeap.fill(0, packetPtr, packetPtr + packetLen);
+rustView.setUint16(packetPtr + 8, 0x8002, true);
+rustView.setBigUint64(packetPtr + 40, 11n, true);
+rustView.setBigUint64(packetPtr + 56, 7n, true);
+rustHeap[packetPtr + 64] = 8;
+rustHeap[packetPtr + 159] = 0x7b;
+const status = globalThis.__acaciaManagedDispatchPacket(packetPtr, packetLen);
+assert(status === 0, `dispatch status ${status}`);
+assert(calls === 1, `managed call count ${calls}`);
+assert(rustHeap[packetPtr] === 0x42, "response head was not copied back");
+assert(rustHeap[packetPtr + 159] === 0x5a, "response tail was not copied back");
+"#,
         );
-        assert!(content.contains("this.managedFree(managedPtr);"));
-        assert!(content.contains("function reportManagedBridgeError(name, error)"));
-        assert!(content.contains("globalThis.__acaciaManagedBridgeLastError = text;"));
-        assert!(content.contains("globalThis.__acaciaShowError(text);"));
+        run_js_module(&script);
     }
 
     #[test]
-    fn js_managed_contract_is_v2_without_copy_sync() {
+    fn js_managed_contract_is_v4_without_direct_reverse_exports() {
         let model = ApiModel::load_str(
             r#"
             [[types]]
@@ -1653,9 +1626,18 @@ assert(dotView.getBigUint64(hitOutPtr, true) === 0x30000000en, "hit-test output 
         .unwrap();
 
         let content = emit_web_bridge_js(&model);
-        assert!(content.contains("const ACACIA_MANAGED_ABI_VERSION = 2;"));
+        assert!(content.contains("const ACACIA_MANAGED_ABI_VERSION = 4;"));
         assert!(content.contains("this.exports.BrowserManagedVersion()"));
         assert!(content.contains("\"BrowserManagedVersion\""));
+        assert!(content.contains("globalThis.__acaciaManagedDispatchPacket"));
+        assert_eq!(
+            content
+                .matches("this.exports.BrowserDispatchPacket(")
+                .count(),
+            1
+        );
+        assert!(content.contains("this.copyRustToManaged(rustPtr, capacity)"));
+        assert!(content.contains("this.copyManagedToRust(managedPtr, rustPtr, capacity)"));
         for removed in [
             "BrowserSyncToEcs",
             "BrowserSyncFromEcs",
@@ -1663,10 +1645,28 @@ assert(dotView.getBigUint64(hitOutPtr, true) === 0x30000000en, "hit-test output 
             "__acaciaManagedSyncFromEcs",
             "syncToEcs(",
             "syncFromEcs(",
+            "__acaciaManagedOnAwake",
+            "__acaciaManagedOnStart",
+            "__acaciaManagedOnUpdate",
+            "__acaciaManagedOnReferencesCollected",
+            "__acaciaManagedSwapEvents",
+            "BrowserOnAwake",
+            "BrowserOnStart",
+            "BrowserOnUpdate",
+            "BrowserOnReferencesCollected",
+            "BrowserSwapEvents",
+            "__acaciaManagedOnCollision3D",
+            "__acaciaManagedOnTrigger3D",
+            "__acaciaManagedOnCollision2D",
+            "__acaciaManagedOnTrigger2D",
+            "BrowserOnCollision3D",
+            "BrowserOnTrigger3D",
+            "BrowserOnCollision2D",
+            "BrowserOnTrigger2D",
         ] {
             assert!(
                 !content.contains(removed),
-                "managed ABI v2 must not contain legacy copy-sync symbol {removed}"
+                "managed ABI v4 must not contain direct reverse-dispatch symbol {removed}"
             );
         }
     }

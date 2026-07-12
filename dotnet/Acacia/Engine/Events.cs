@@ -86,8 +86,17 @@ public static class Events
             if (script is not IHandle<T> handler)
                 continue;
 
-            foreach (var value in events)
-                handler.Handle(value);
+            AcaciaScript? previous = AcaciaScript.Current;
+            AcaciaScript.Current = script;
+            try
+            {
+                foreach (var value in events)
+                    handler.Handle(value);
+            }
+            finally
+            {
+                AcaciaScript.Current = previous;
+            }
         }
     }
 

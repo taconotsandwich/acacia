@@ -31,17 +31,22 @@
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::world::World;
 
-use crate::dispatch::ScriptDispatcher;
+use crate::managed_dispatch::{
+    advance_reference_retirement_epoch, dispatch_controls, dispatch_reference_retirements,
+    has_managed_dispatch_callback, DispatchControlBatch,
+};
 use crate::script_host::CallbackMask;
+use crate::script_packet::{DispatchLifecycleEntry, RetirementIdentity, ScriptDispatchControl};
 use crate::script_slot::ScriptSlot;
 use crate::script_type_map::ScriptTypeMap;
-use crate::{FfiEntity, FfiScriptReferenceCollected, ScriptReferenceTable, StatusCode};
+use crate::ScriptReferenceTable;
 
 /// Snapshot of one script slot, taken before any callback fires so the managed
 /// callbacks cannot observe a half-torn-down entity.
 struct TeardownSlot {
     gc_handle: u64,
     entity_bits: u64,
+    script_type_id: u64,
     mask: CallbackMask,
     was_enabled: bool,
 }
@@ -55,8 +60,11 @@ struct TeardownSlot {
 pub fn fire_entity_script_teardown(world: &mut World, entity: Entity) {
     // Collect the registered script component ids up front so the ScriptTypeMap
     // borrow is released before we touch component storage.
-    let comp_ids: Vec<ComponentTypeId> = match world.get_resource::<ScriptTypeMap>() {
-        Some(stm) => stm.iter_script_components().map(|(cid, _)| *cid).collect(),
+    let comp_ids: Vec<(ComponentTypeId, u64)> = match world.get_resource::<ScriptTypeMap>() {
+        Some(stm) => stm
+            .iter_script_components()
+            .map(|(cid, type_id)| (*cid, type_id.0))
+            .collect(),
         None => return,
     };
     if comp_ids.is_empty() {
@@ -66,7 +74,7 @@ pub fn fire_entity_script_teardown(world: &mut World, entity: Entity) {
     // Snapshot every attached script slot before firing any callback, mirroring
     // the per-script read in `acacia_script_detach`.
     let mut pending: Vec<TeardownSlot> = Vec::new();
-    for comp_id in comp_ids {
+    for (comp_id, script_type_id) in comp_ids {
         // SAFETY: read-only view of the fixed-size `ScriptSlot` stored in the
         // archetype column for this script type. `ScriptSlot` is `Copy`.
         let Some(ptr) = (unsafe { world.get_component_ptr_mut_by_id(entity, comp_id) }) else {
@@ -82,6 +90,7 @@ pub fn fire_entity_script_teardown(world: &mut World, entity: Entity) {
         pending.push(TeardownSlot {
             gc_handle: slot.gc_handle,
             entity_bits: slot.entity_bits,
+            script_type_id,
             mask: slot.mask(),
             was_enabled: slot.is_enabled(),
         });
@@ -90,110 +99,133 @@ pub fn fire_entity_script_teardown(world: &mut World, entity: Entity) {
         return;
     }
 
-    // Resolve the managed lifecycle callbacks; without a dispatcher there is
-    // nothing to invoke.
-    let (on_disable, on_destroy) = match world.get_resource::<ScriptDispatcher>() {
-        Some(dispatcher) => (dispatcher.on_disable, dispatcher.on_destroy),
-        None => return,
-    };
-
-    // Fire OnDisable (only for instances that were enabled) then OnDestroy for
-    // each script, matching the detach teardown order. No world borrow is held
-    // across the callbacks.
+    let mut controls = Vec::with_capacity(pending.len() * 2);
     for slot in pending {
+        let entry = DispatchLifecycleEntry {
+            gc_handle: slot.gc_handle,
+            entity_bits: slot.entity_bits,
+            script_type_id: slot.script_type_id,
+        };
         if slot.was_enabled && slot.mask.has(CallbackMask::CB_ON_DISABLE) {
-            if let Some(f) = on_disable {
-                unsafe { f(slot.gc_handle, slot.entity_bits) };
-                crate::script_fatal::bail_if_fatal();
-            }
+            controls.push(DispatchControlBatch::Lifecycle {
+                control: ScriptDispatchControl::Disable,
+                entries: vec![entry],
+            });
         }
         if slot.mask.has(CallbackMask::CB_DESTROY) {
-            if let Some(f) = on_destroy {
-                unsafe { f(slot.gc_handle, slot.entity_bits) };
-                crate::script_fatal::bail_if_fatal();
-            }
+            controls.push(DispatchControlBatch::Lifecycle {
+                control: ScriptDispatchControl::Destroy,
+                entries: vec![entry],
+            });
         }
     }
+    dispatch_controls(world, &controls);
 }
 
-pub fn fire_entity_reference_teardown(world: &mut World, entity: Entity) {
-    let Some(table) = world.get_component_mut::<ScriptReferenceTable>(entity) else {
-        return;
+pub fn fire_entity_reference_teardown(
+    world: &mut World,
+    entity: Entity,
+) -> Result<(), crate::reference_table::ReferenceTableError> {
+    let (owner, required) = {
+        let Some(table) = world.get_component::<ScriptReferenceTable>(entity) else {
+            return Ok(());
+        };
+        (table.owner().get(), table.preflight_drain_gc_handles()?)
     };
-    let owner = table.owner().get();
-    let records = table
-        .drain_gc_handles()
+    require_retirement_dispatcher(world, required);
+    if required != 0 {
+        advance_reference_retirement_epoch(world)
+            .map_err(|_| crate::reference_table::ReferenceTableError::RevisionExhausted)?;
+    }
+    let records = world
+        .get_component_mut::<ScriptReferenceTable>(entity)
+        .expect("reference table disappeared after retirement preflight")
+        .drain_gc_handles()?
         .into_iter()
-        .map(|drained| FfiScriptReferenceCollected {
+        .map(|drained| RetirementIdentity {
             table_owner_id: owner,
             reference_id: drained.id().get(),
             concrete_type_id: drained.concrete_type_id(),
             layout_id: drained.layout_id().get(),
             gc_handle: drained.gc_handle().0,
+            reason: 2,
         })
         .collect::<Vec<_>>();
+    debug_assert_eq!(records.len(), required);
     if !world.remove_component::<ScriptReferenceTable>(entity) {
         panic!("script reference table disappeared during entity teardown");
     }
     dispatch_reference_batches(world, vec![(entity, records)]);
+    Ok(())
 }
 
-pub fn drain_all_reference_handles(world: &mut World) -> usize {
-    let mut batches = Vec::new();
+pub fn drain_all_reference_handles(
+    world: &mut World,
+) -> Result<usize, crate::reference_table::ReferenceTableError> {
+    let mut planned = Vec::new();
     for (entity, pointer) in
         world.iter_component_by_id_mut(ComponentTypeId::of::<ScriptReferenceTable>())
     {
-        let table = unsafe { &mut *(pointer as *mut ScriptReferenceTable) };
+        let table = unsafe { &*(pointer as *const ScriptReferenceTable) };
+        let required = table.preflight_drain_gc_handles()?;
+        if required != 0 {
+            planned.push((entity, required));
+        }
+    }
+    let count = planned.iter().map(|(_, required)| *required).sum();
+    require_retirement_dispatcher(world, count);
+    if count != 0 {
+        advance_reference_retirement_epoch(world)
+            .map_err(|_| crate::reference_table::ReferenceTableError::RevisionExhausted)?;
+    }
+
+    let mut batches = Vec::with_capacity(planned.len());
+    for (entity, required) in planned {
+        let table = world
+            .get_component_mut::<ScriptReferenceTable>(entity)
+            .expect("reference table disappeared after retirement preflight");
         let owner = table.owner().get();
         let records = table
-            .drain_gc_handles()
+            .drain_gc_handles()?
             .into_iter()
-            .map(|drained| FfiScriptReferenceCollected {
+            .map(|drained| RetirementIdentity {
                 table_owner_id: owner,
                 reference_id: drained.id().get(),
                 concrete_type_id: drained.concrete_type_id(),
                 layout_id: drained.layout_id().get(),
                 gc_handle: drained.gc_handle().0,
+                reason: 4,
             })
             .collect::<Vec<_>>();
-        if !records.is_empty() {
-            batches.push((entity, records));
-        }
+        debug_assert_eq!(records.len(), required);
+        batches.push((entity, records));
     }
-    let count = batches.iter().map(|(_, records)| records.len()).sum();
     dispatch_reference_batches(world, batches);
-    count
+    Ok(count)
 }
 
-fn dispatch_reference_batches(
-    world: &World,
-    batches: Vec<(Entity, Vec<FfiScriptReferenceCollected>)>,
-) {
+fn dispatch_reference_batches(world: &mut World, batches: Vec<(Entity, Vec<RetirementIdentity>)>) {
     if batches.iter().all(|(_, records)| records.is_empty()) {
         return;
     }
-    let callback = world
-        .get_resource::<ScriptDispatcher>()
-        .and_then(|dispatcher| dispatcher.on_references_collected)
-        .unwrap_or_else(|| {
-            panic!("nonzero script reference handles have no managed collection callback")
-        });
-    let mut first_failure = None;
     for (entity, records) in batches {
         if records.is_empty() {
             continue;
         }
-        let count = i32::try_from(records.len())
-            .expect("script reference collection batch exceeds the C ABI range");
-        let status = unsafe { callback(FfiEntity::from(entity), records.as_ptr(), count) };
-        if status != StatusCode::Ok && first_failure.is_none() {
-            first_failure = Some(status);
+        if !dispatch_reference_retirements(world, entity_bits(entity), &records) {
+            panic!("script reference retirement dispatch callback disappeared");
         }
     }
-    if let Some(status) = first_failure {
-        panic!("managed script reference collection callback failed with {status:?}");
+}
+
+fn require_retirement_dispatcher(world: &World, count: usize) {
+    if count != 0 && !has_managed_dispatch_callback(world) {
+        panic!("nonzero script reference handles have no managed dispatch callback");
     }
-    crate::script_fatal::bail_if_fatal();
+}
+
+fn entity_bits(entity: Entity) -> u64 {
+    ((entity.generation() as u64) << 32) | entity.index() as u64
 }
 
 /// Fire managed teardown for `root` and every descendant, immediately before a

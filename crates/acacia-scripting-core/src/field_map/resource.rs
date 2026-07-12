@@ -6,7 +6,8 @@ use std::io;
 use std::path::Path;
 use std::sync::Arc;
 
-use crate::reference_table::ReferenceSchema;
+use crate::reference_table::{script_packet_layout_fingerprint, ReferenceSchema};
+use crate::script_packet::revision::DeterministicFieldIds;
 
 use super::container::parse_field_map;
 use super::types::{
@@ -36,9 +37,77 @@ pub struct FieldMapResource {
     reference_contracts: Vec<ReferenceContract>,
     reference_bindings: Vec<ReferenceBinding>,
     reference_schema: Arc<ReferenceSchema>,
+    script_packet_layout_ids: HashMap<u64, u64>,
+    script_packet_fields: HashMap<u64, DeterministicFieldIds>,
+    reference_packet_fields: HashMap<u64, DeterministicFieldIds>,
+    script_packet_metadata_error: Option<String>,
+    script_packet_metadata_build_count: usize,
 }
 
 impl FieldMapResource {
+    fn rebuild_script_packet_metadata(&mut self) {
+        self.script_packet_metadata_build_count += 1;
+
+        let mut layout_ids = HashMap::new();
+        let mut packet_fields = HashMap::new();
+        let mut signatures = HashMap::<u64, (u64, Vec<u8>)>::new();
+        let result = (|| {
+            for entry in self.entries.values() {
+                let (layout_id, signature) = script_packet_layout_fingerprint(entry)?;
+                if let Some((previous_type_id, previous)) = signatures.get(&layout_id) {
+                    if previous != &signature {
+                        return Err(format!(
+                            "script packet layouts {previous_type_id:#018x} and {:#018x} collide at {layout_id:#018x}",
+                            entry.type_id
+                        ));
+                    }
+                } else {
+                    signatures.insert(layout_id, (entry.type_id, signature));
+                }
+                let fields = DeterministicFieldIds::from_blob(entry)
+                    .map_err(|error| format!("invalid packet field IDs: {error}"))?;
+                layout_ids.insert(entry.type_id, layout_id);
+                packet_fields.insert(entry.type_id, fields);
+            }
+            Ok::<(), String>(())
+        })();
+
+        match result {
+            Ok(()) => {
+                self.script_packet_layout_ids = layout_ids;
+                self.script_packet_fields = packet_fields;
+                self.script_packet_metadata_error = None;
+            }
+            Err(error) => {
+                self.script_packet_layout_ids.clear();
+                self.script_packet_fields.clear();
+                self.script_packet_metadata_error = Some(error);
+            }
+        }
+    }
+
+    fn rebuild_reference_packet_fields(&mut self) {
+        if self.script_packet_metadata_error.is_some() {
+            self.reference_packet_fields.clear();
+            return;
+        }
+        let mut packet_fields = HashMap::new();
+        for entry in self.reference_types.values() {
+            match DeterministicFieldIds::from_blob(&entry.field_blob) {
+                Ok(fields) => {
+                    packet_fields.insert(entry.field_blob.type_id, fields);
+                }
+                Err(error) => {
+                    self.script_packet_metadata_error =
+                        Some(format!("invalid reference packet field IDs: {error}"));
+                    self.reference_packet_fields.clear();
+                    return;
+                }
+            }
+        }
+        self.reference_packet_fields = packet_fields;
+    }
+
     /// Create an empty resource.
     pub fn new() -> Self {
         Self {
@@ -52,6 +121,11 @@ impl FieldMapResource {
             reference_contracts: Vec::new(),
             reference_bindings: Vec::new(),
             reference_schema: Arc::new(ReferenceSchema::empty()),
+            script_packet_layout_ids: HashMap::new(),
+            script_packet_fields: HashMap::new(),
+            reference_packet_fields: HashMap::new(),
+            script_packet_metadata_error: None,
+            script_packet_metadata_build_count: 0,
         }
     }
 
@@ -64,6 +138,7 @@ impl FieldMapResource {
             }
             res.entries.insert(entry.type_id, entry);
         }
+        res.rebuild_script_packet_metadata();
         res.reference_schema = Arc::new(ReferenceSchema::from_field_map(&res));
         res
     }
@@ -83,6 +158,7 @@ impl FieldMapResource {
                 .insert(entry.full_name.clone(), type_id);
             resource.reference_types.insert(type_id, entry);
         }
+        resource.rebuild_reference_packet_fields();
         resource.reference_schema = Arc::new(ReferenceSchema::from_field_map(&resource));
         resource
     }
@@ -120,6 +196,66 @@ impl FieldMapResource {
                 .get(&type_id)
                 .and_then(|canonical| self.entries.get(canonical))
         })
+    }
+
+    pub fn script_packet_layout_id(&self, type_id: u64) -> Result<u64, String> {
+        let entry = self
+            .get_by_id(type_id)
+            .ok_or_else(|| format!("unknown script type {type_id:#018x}"))?;
+        if let Some(error) = &self.script_packet_metadata_error {
+            return Err(error.clone());
+        }
+        self.script_packet_layout_ids
+            .get(&entry.type_id)
+            .copied()
+            .ok_or_else(|| {
+                format!(
+                    "canonical script type {:#018x} has no packet layout",
+                    entry.type_id
+                )
+            })
+    }
+
+    pub fn script_packet_field_ids(&self, type_id: u64) -> Result<&DeterministicFieldIds, String> {
+        let entry = self
+            .get_by_id(type_id)
+            .ok_or_else(|| format!("unknown script type {type_id:#018x}"))?;
+        if let Some(error) = &self.script_packet_metadata_error {
+            return Err(error.clone());
+        }
+        self.script_packet_fields
+            .get(&entry.type_id)
+            .ok_or_else(|| {
+                format!(
+                    "canonical script type {:#018x} has no packet field IDs",
+                    entry.type_id
+                )
+            })
+    }
+
+    pub fn reference_packet_field_ids(
+        &self,
+        type_id: u64,
+    ) -> Result<&DeterministicFieldIds, String> {
+        let entry = self
+            .reference_type_by_id(type_id)
+            .ok_or_else(|| format!("unknown reference type {type_id:#018x}"))?;
+        if let Some(error) = &self.script_packet_metadata_error {
+            return Err(error.clone());
+        }
+        self.reference_packet_fields
+            .get(&entry.field_blob.type_id)
+            .ok_or_else(|| {
+                format!(
+                    "canonical reference type {:#018x} has no packet field IDs",
+                    entry.field_blob.type_id
+                )
+            })
+    }
+
+    #[cfg(test)]
+    pub(crate) const fn script_packet_metadata_build_count(&self) -> usize {
+        self.script_packet_metadata_build_count
     }
 
     /// Look up field blob entry by script type name.

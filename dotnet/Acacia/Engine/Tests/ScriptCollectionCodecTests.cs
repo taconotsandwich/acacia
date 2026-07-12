@@ -309,9 +309,10 @@ public sealed class ScriptCollectionCodecTests
                 var owner = new FakeCollectionScript();
                 ScriptCollectionCodec<AggregateValue> aggregate =
                     ScriptCollectionCodec<AggregateValue>.CreateAggregate(Encode, Decode);
-                var set = new AcaciaScriptHashSet<AggregateValue>(owner, "Values", aggregate);
+                var set = new AcaciaScriptHashSet<AggregateValue>(owner, 1, "Values", aggregate);
                 var dictionary = new AcaciaScriptDictionary<int, AggregateValue>(
                     owner,
+                    2,
                     "Lookup",
                     ScriptCollectionCodec<int>.CreateValue(1),
                     aggregate);

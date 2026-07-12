@@ -294,9 +294,14 @@ fn web_bridge_and_boot_config_are_split_from_web_managed_orchestrator() {
 }
 
 #[test]
-fn web_browser_exports_guard_script_boundaries() {
+fn web_browser_exports_use_uniform_reverse_dispatch() {
     let generated = emit_web_browser_exports_cs();
-    for name in [
+    assert!(generated.contains("public static int BrowserManagedVersion() => 4;"));
+    assert!(generated
+        .contains("public static uint BrowserDispatchPacket(int packetPtr, int packetLen)"));
+    assert!(generated
+        .contains("ScriptBridge.InvokeDispatchPacket((nint)packetPtr, checked((uint)packetLen));"));
+    for removed in [
         "BrowserOnAwake",
         "BrowserOnEnable",
         "BrowserOnDisable",
@@ -305,24 +310,15 @@ fn web_browser_exports_guard_script_boundaries() {
         "BrowserOnFixedUpdate",
         "BrowserOnLateUpdate",
         "BrowserOnDestroy",
+        "BrowserOnReferencesCollected",
+        "BrowserSwapEvents",
         "BrowserOnCollision3D",
         "BrowserOnTrigger3D",
         "BrowserOnCollision2D",
         "BrowserOnTrigger2D",
-        "BrowserSwapEvents",
     ] {
-        assert!(
-            generated.contains(&format!("ScriptBridge.Guard(nameof({name})")),
-            "{name} must use ScriptBridge.Guard in the browser export boundary"
-        );
+        assert!(!generated.contains(removed));
     }
-    assert!(!generated.contains("=>\n            ScriptBridge.InvokeStart"));
-    assert!(!generated.contains("=>\n            ScriptBridge.InvokeUpdate"));
-    assert!(generated.contains("public static int BrowserManagedVersion() => 2;"));
-    assert!(generated.contains("public static int BrowserOnReferencesCollected("));
-    assert!(generated.contains(
-        "ScriptBridge.InvokeReferencesCollected(U64(entityBits), (nint)collectedPtr, count);"
-    ));
     assert!(!generated.contains("BrowserSyncToEcs"));
     assert!(!generated.contains("BrowserSyncFromEcs"));
     assert!(!generated.contains("unsafe"));

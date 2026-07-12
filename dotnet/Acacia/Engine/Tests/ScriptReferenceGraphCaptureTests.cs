@@ -100,8 +100,9 @@ public sealed class ScriptReferenceGraphCaptureTests
         ScriptReferenceCapturedNode secondNode =
             new ScriptReferenceGraphCapture(EntityBits, 0).Capture(second).Nodes[0];
 
-        Assert.Equal(firstNode.DynamicFields[0].Value, secondNode.DynamicFields[0].Value);
-        Assert.Equal(firstNode.DynamicFields[1].Value, secondNode.DynamicFields[1].Value);
+        Assert.Equal(new uint[] { 4, 5, 6 }, firstNode.DynamicFields.Select(static field => field.FieldId));
+        Assert.Equal(firstNode.DynamicFields[0].Data, secondNode.DynamicFields[0].Data);
+        Assert.Equal(firstNode.DynamicFields[1].Data, secondNode.DynamicFields[1].Data);
     }
 
     [Fact]
@@ -126,8 +127,8 @@ public sealed class ScriptReferenceGraphCaptureTests
             firstGraph.Nodes.Select(static node => node.ConcreteTypeId),
             secondGraph.Nodes.Select(static node => node.ConcreteTypeId));
         Assert.Equal(
-            firstGraph.Nodes[0].DynamicFields[0].Value,
-            secondGraph.Nodes[0].DynamicFields[0].Value);
+            firstGraph.Nodes[0].DynamicFields[0].Data,
+            secondGraph.Nodes[0].DynamicFields[0].Data);
     }
 
     [Fact]
@@ -167,10 +168,11 @@ public sealed class ScriptReferenceGraphCaptureTests
         second.First = first;
         var writer = new ScriptReferenceMutationWriter(EntityBits, requiredTableOwnerId: 0);
 
-        writer.AddReferencePatch("Zulu", expectedPreviousReferenceId: 31, first);
-        writer.AddReferencePatch("Alpha", expectedPreviousReferenceId: 17, second);
+        writer.AddReferencePatch(2, "Zulu", -1, expectedPreviousReferenceId: 31, first);
+        writer.AddReferencePatch(1, "Alpha", -1, expectedPreviousReferenceId: 17, second);
         ScriptReferenceCapturedMutation mutation = writer.Finish();
 
+        Assert.Equal(new uint[] { 1, 2 }, mutation.Patches.Select(static patch => patch.FieldId));
         Assert.Equal(new[] { "Alpha", "Zulu" }, mutation.Patches.Select(static patch => patch.FieldName));
         Assert.Equal(17UL, ReadRid(mutation.Patches[0].ExpectedPrevious));
         Assert.Equal(31UL, ReadRid(mutation.Patches[1].ExpectedPrevious));
@@ -195,13 +197,13 @@ public sealed class ScriptReferenceGraphCaptureTests
             var writer = new ScriptReferenceMutationWriter(EntityBits, requiredTableOwnerId: 0);
             if (reverse)
             {
-                writer.AddReferencePatch("Zulu", 31, first);
-                writer.AddReferencePatch("Alpha", 17, second);
+                writer.AddReferencePatch(2, "Zulu", -1, 31, first);
+                writer.AddReferencePatch(1, "Alpha", -1, 17, second);
             }
             else
             {
-                writer.AddReferencePatch("Alpha", 17, second);
-                writer.AddReferencePatch("Zulu", 31, first);
+                writer.AddReferencePatch(1, "Alpha", -1, 17, second);
+                writer.AddReferencePatch(2, "Zulu", -1, 31, first);
             }
             return writer.Finish();
         }
@@ -228,8 +230,8 @@ public sealed class ScriptReferenceGraphCaptureTests
         var attached = new GraphReference(TypeId);
         attached.BindAcaciaReference(EntityBits, TableOwnerId, 19, TypeId, LayoutId);
         var writer = new ScriptReferenceMutationWriter(EntityBits, TableOwnerId);
-        writer.AddReferencePatch("Null", expectedPreviousReferenceId: 7, replacement: null);
-        writer.AddReferencePatch("Target", expectedPreviousReferenceId: 0, attached);
+        writer.AddReferencePatch(1, "Null", -1, expectedPreviousReferenceId: 7, replacement: null);
+        writer.AddReferencePatch(2, "Target", -1, expectedPreviousReferenceId: 0, attached);
 
         ScriptReferenceCapturedMutation mutation = writer.Finish();
 
@@ -241,7 +243,12 @@ public sealed class ScriptReferenceGraphCaptureTests
             ReadRid(mutation.Patches[1].DetachedReplacement));
 
         var nullOnlyWriter = new ScriptReferenceMutationWriter(EntityBits, requiredTableOwnerId: 0);
-        nullOnlyWriter.AddReferencePatch("Only", expectedPreviousReferenceId: 0, replacement: null);
+        nullOnlyWriter.AddReferencePatch(
+            1,
+            "Only",
+            -1,
+            expectedPreviousReferenceId: 0,
+            replacement: null);
         ScriptReferenceCapturedMutation nullOnly = nullOnlyWriter.Finish();
         Assert.Empty(nullOnly.Nodes);
         Assert.Equal(0UL, nullOnly.ExternalTableOwnerId);
@@ -254,7 +261,7 @@ public sealed class ScriptReferenceGraphCaptureTests
         var wrongEntity = new GraphReference(TypeId);
         wrongEntity.BindAcaciaReference(EntityBits + 1, TableOwnerId, 19, TypeId, LayoutId);
         var wrongEntityWriter = new ScriptReferenceMutationWriter(EntityBits, TableOwnerId);
-        wrongEntityWriter.AddReferencePatch("Target", 0, wrongEntity);
+        wrongEntityWriter.AddReferencePatch(1, "Target", -1, 0, wrongEntity);
         Assert.Throws<InvalidOperationException>(() => wrongEntityWriter.Finish());
 
         var firstOwner = new GraphReference(TypeId);
@@ -262,8 +269,8 @@ public sealed class ScriptReferenceGraphCaptureTests
         var secondOwner = new GraphReference(TypeId);
         secondOwner.BindAcaciaReference(EntityBits, TableOwnerId + 1, 20, TypeId, LayoutId);
         var mixedOwnerWriter = new ScriptReferenceMutationWriter(EntityBits, requiredTableOwnerId: 0);
-        mixedOwnerWriter.AddReferencePatch("Alpha", 0, firstOwner);
-        mixedOwnerWriter.AddReferencePatch("Zulu", 0, secondOwner);
+        mixedOwnerWriter.AddReferencePatch(1, "Alpha", -1, 0, firstOwner);
+        mixedOwnerWriter.AddReferencePatch(2, "Zulu", -1, 0, secondOwner);
         Assert.Throws<InvalidOperationException>(() => mixedOwnerWriter.Finish());
     }
 
@@ -273,6 +280,7 @@ public sealed class ScriptReferenceGraphCaptureTests
         byte[] expected = [1, 2, 3, 4];
         var writer = new ScriptReferenceMutationWriter(EntityBits, requiredTableOwnerId: 0);
         writer.AddPatch(
+            1,
             "Value",
             expected,
             static valueWriter =>
@@ -280,14 +288,24 @@ public sealed class ScriptReferenceGraphCaptureTests
         expected[0] = 99;
 
         Assert.Throws<InvalidOperationException>(() =>
-            writer.AddReferencePatch("Value", expectedPreviousReferenceId: 0, replacement: null));
+            writer.AddReferencePatch(
+                1,
+                "Value",
+                -1,
+                expectedPreviousReferenceId: 0,
+                replacement: null));
 
         ScriptReferenceCapturedMutation mutation = writer.Finish();
         Assert.Equal(new byte[] { 1, 2, 3, 4 }, mutation.Patches[0].ExpectedPrevious.ToArray());
         Assert.Equal(29, BinaryPrimitives.ReadInt32LittleEndian(mutation.Patches[0].DetachedReplacement.AsSpan()));
         Assert.Throws<InvalidOperationException>(() => writer.Finish());
         Assert.Throws<InvalidOperationException>(() =>
-            writer.AddReferencePatch("Another", expectedPreviousReferenceId: 0, replacement: null));
+            writer.AddReferencePatch(
+                2,
+                "Another",
+                -1,
+                expectedPreviousReferenceId: 0,
+                replacement: null));
 
         var empty = new ScriptReferenceMutationWriter(EntityBits, requiredTableOwnerId: 0);
         Assert.Throws<InvalidOperationException>(() => empty.Finish());
@@ -298,17 +316,17 @@ public sealed class ScriptReferenceGraphCaptureTests
     {
         var duplicateBegin = new InvalidCaptureReference(static writer =>
         {
-            writer.BeginPayload(TypeId, 0, []);
-            writer.BeginPayload(TypeId, 0, []);
+            writer.BeginPayload(TypeId, 0, [], []);
+            writer.BeginPayload(TypeId, 0, [], []);
         });
         var overlap = new InvalidCaptureReference(static writer =>
         {
-            writer.BeginPayload(TypeId, 4, []);
+            writer.BeginPayload(TypeId, 4, [], []);
             writer.WriteFixedValue(0, 1, ScriptReferenceWireEncoding.FixedTagI32);
             writer.WriteFixedValue(0, 2, ScriptReferenceWireEncoding.FixedTagI32);
         });
         var missing = new InvalidCaptureReference(static writer =>
-            writer.BeginPayload(TypeId, 0, ["Name"]));
+            writer.BeginPayload(TypeId, 0, [1], ["Name"]));
 
         Assert.Throws<InvalidOperationException>(() =>
             new ScriptReferenceGraphCapture(EntityBits, 0).Capture(duplicateBegin));
@@ -347,13 +365,18 @@ public sealed class ScriptReferenceGraphCaptureTests
 
         public ReferenceAttachment AcaciaReferenceAttachment => _attachment;
 
+        public ulong AcaciaReferenceTypeId => _typeId;
+
+        public ulong AcaciaReferenceLayoutId => LayoutId;
+
         public virtual void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer)
         {
-            writer.BeginPayload(_typeId, 24, ["Map", "Set", "Text"]);
+            writer.BeginPayload(_typeId, 24, [4, 5, 6], ["Map", "Set", "Text"]);
             writer.WriteFixedValue(0, Scalar, ScriptReferenceWireEncoding.FixedTagF32);
             writer.WriteFixedReference(8, First);
             writer.WriteFixedReference(16, Second);
             writer.WriteDynamicDictionary(
+                4,
                 "Map",
                 MapValues,
                 static (valueWriter, value) =>
@@ -361,11 +384,12 @@ public sealed class ScriptReferenceGraphCaptureTests
                 static (valueWriter, value) =>
                     valueWriter.WriteUnmanaged(value, ScriptReferenceWireEncoding.FixedTagI32));
             writer.WriteDynamicSet(
+                5,
                 "Set",
                 SetValues,
                 static (valueWriter, value) =>
                     valueWriter.WriteUnmanaged(value, ScriptReferenceWireEncoding.FixedTagI32));
-            writer.WriteDynamicString("Text", null);
+            writer.WriteDynamicString(6, "Text", null);
         }
 
         public void ClearAcaciaReferenceScratch()
@@ -425,8 +449,9 @@ public sealed class ScriptReferenceGraphCaptureTests
 
         public override void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer)
         {
-            writer.BeginPayload(_typeId, 0, ["Map"]);
+            writer.BeginPayload(_typeId, 0, [1], ["Map"]);
             writer.WriteDynamicDictionary(
+                1,
                 "Map",
                 Values,
                 static (valueWriter, value) =>

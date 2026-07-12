@@ -47,8 +47,7 @@ fn nativeaot_load_and_init() {
     let lib = build_nativeaot();
     let runtime = NativeAotRuntime::load(&lib).expect("should load NativeAOT library");
     let (dispatcher, data_dispatcher) = runtime.initialize().expect("managed init should succeed");
-    assert!(dispatcher.dispatch_batch.is_some());
-    assert!(dispatcher.on_destroy.is_some());
+    assert!(dispatcher.dispatch_packet.is_some());
     assert!(data_dispatcher.load.is_some());
     assert!(data_dispatcher.evict.is_some());
     assert!(data_dispatcher.reload.is_some());
@@ -60,7 +59,7 @@ fn nativeaot_version() {
     let lib = build_nativeaot();
     let runtime = NativeAotRuntime::load(&lib).unwrap();
     let version = unsafe { (runtime.version)() };
-    assert_eq!(version, 2);
+    assert_eq!(version, 4);
 }
 
 #[test]

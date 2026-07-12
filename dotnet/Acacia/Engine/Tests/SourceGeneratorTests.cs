@@ -1131,8 +1131,25 @@ value = "HandJoint"
             "ScriptBridge.InstallPluginResolver(typeof(GeneratedRuntimeBootstrap).Assembly);",
             source);
         Assert.Contains(
-            "public static int NativeOnReferencesCollected(ulong entityBits, nint collectedPtr, int count) => ScriptBridge.InvokeReferencesCollected(entityBits, collectedPtr, count);",
+            "public static uint NativeDispatchPacket(nint packetPtr, uint packetLen) =>",
             source);
+        Assert.Contains("ScriptBridge.InvokeDispatchPacket(packetPtr, packetLen);", source);
+        Assert.Contains("return 4;", source);
+        foreach (string removed in new[]
+        {
+            "NativeOnReferencesCollected",
+            "NativeOnCollision3D",
+            "NativeOnTrigger3D",
+            "NativeOnCollision2D",
+            "NativeOnTrigger2D",
+            "managed_on_collision_3d",
+            "managed_on_trigger_3d",
+            "managed_on_collision_2d",
+            "managed_on_trigger_2d",
+        })
+        {
+            Assert.DoesNotContain(removed, source);
+        }
     }
 
     [Fact]

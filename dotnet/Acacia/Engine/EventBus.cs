@@ -95,8 +95,19 @@ internal static class EventBus<T>
         if (!script.Enabled)
             return;
 
-        if (script is IHandle<T> handler)
+        if (script is not IHandle<T> handler)
+            return;
+
+        AcaciaScript? previous = AcaciaScript.Current;
+        AcaciaScript.Current = script;
+        try
+        {
             handler.Handle(value);
+        }
+        finally
+        {
+            AcaciaScript.Current = previous;
+        }
     }
 
     internal static void Clear()

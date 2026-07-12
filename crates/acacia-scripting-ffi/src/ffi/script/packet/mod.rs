@@ -1,0 +1,211 @@
+mod abort;
+mod commit;
+mod decode;
+mod fetch;
+mod fetch_prepared;
+mod install;
+mod owner;
+mod patch;
+mod prepare;
+mod transaction;
+
+#[cfg(test)]
+mod tests;
+
+use std::panic::{catch_unwind, AssertUnwindSafe};
+
+use acacia_scripting_core::ffi::access::write_world;
+use acacia_scripting_core::script_fatal::{self, EngineAccessFatal, EngineAccessViolation};
+use acacia_scripting_core::script_packet::limits::MAX_PACKET_BYTES;
+use acacia_scripting_core::script_packet::wire::{
+    read_u16, read_u64, Opcode, PacketHeader, PacketStatus, PacketView, PACKET_HEADER_BYTES,
+};
+use acacia_scripting_core::script_packet::ScriptStorageEpoch;
+use acacia_scripting_core::script_packet::{Revision, RevisionExhausted};
+
+use self::decode::{decode_request, error_response, PacketFailure, PacketResult};
+use self::owner::ScriptPacketRevisionStore;
+use self::transaction::PreparedTransactionRegistry;
+
+#[no_mangle]
+pub unsafe extern "C" fn acacia_script_exchange(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    let capacity = packet_len as usize;
+    if packet_ptr.is_null() || capacity < PACKET_HEADER_BYTES || capacity > MAX_PACKET_BYTES {
+        return PacketStatus::InvalidPacket.into();
+    }
+    let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, capacity) };
+    let fallback = fallback_request(packet);
+    let result = catch_unwind(AssertUnwindSafe(|| exchange(packet)));
+    let (request, response) = match result {
+        Ok(Ok(result)) => result,
+        Ok(Err((request, failure))) => {
+            if is_fatal_status(failure.status) {
+                report_packet_fatal(&failure.message);
+            }
+            let response = error_response(request, failure.status, None, &failure.message);
+            (request, response)
+        }
+        Err(_) => {
+            report_packet_fatal("native script packet exchange panicked");
+            let response = error_response(
+                fallback,
+                PacketStatus::Internal,
+                None,
+                "native script packet exchange panicked",
+            );
+            (fallback, response)
+        }
+    };
+
+    let response = if response.len() > capacity {
+        error_response(
+            request,
+            PacketStatus::BufferTooSmall,
+            Some(response.len()),
+            "",
+        )
+    } else {
+        response
+    };
+    packet.fill(0);
+    packet[..response.len()].copy_from_slice(&response);
+    PacketHeader::decode(packet)
+        .map(|header| header.status.into())
+        .unwrap_or_else(|_| u32::from(PacketStatus::Internal))
+}
+
+fn exchange(packet: &[u8]) -> Result<(PacketHeader, Vec<u8>), (PacketHeader, PacketFailure)> {
+    let request = match PacketHeader::decode(packet) {
+        Ok(header) => header,
+        Err(error) => {
+            let fallback = fallback_request(packet);
+            return Err((fallback, error.into()));
+        }
+    };
+    let view = decode_request(packet).map_err(|failure| (request, failure))?;
+    let response = write_world(|world| {
+        if world.get_resource::<ScriptStorageEpoch>().is_none() {
+            world.insert_resource(ScriptStorageEpoch::default());
+        }
+        if world.get_resource::<ScriptPacketRevisionStore>().is_none() {
+            world.insert_resource(ScriptPacketRevisionStore::default());
+        }
+        if world
+            .get_resource::<PreparedTransactionRegistry>()
+            .is_none()
+        {
+            world.insert_resource(PreparedTransactionRegistry::default());
+        }
+        dispatch(&view, world, packet.len())
+    })
+    .ok_or_else(|| {
+        (
+            request,
+            PacketFailure::new(PacketStatus::AccessViolation, "no active scripting world"),
+        )
+    })?
+    .map_err(|failure| (request, failure))?;
+    Ok((request, response))
+}
+
+fn dispatch(
+    view: &PacketView<'_>,
+    world: &mut acacia_ecs::World,
+    capacity: usize,
+) -> PacketResult<Vec<u8>> {
+    match view.header().opcode {
+        Opcode::Fetch => fetch::handle(view, world),
+        Opcode::PatchNonReference => patch::handle(view, world),
+        Opcode::InstallHandles => install::handle(view, world),
+        Opcode::Prepare => prepare::handle(view, world),
+        Opcode::FetchPrepared => fetch_prepared::handle(view, world, capacity),
+        Opcode::Commit => commit::handle(view, world),
+        Opcode::Abort => abort::handle(view, world),
+        opcode => Err(PacketFailure::new(
+            PacketStatus::TransactionState,
+            format!(
+                "{} is not implemented by this packet exchange",
+                decode::opcode_name(opcode)
+            ),
+        )),
+    }
+}
+
+pub(crate) fn abort_expired_transactions(world: &mut acacia_ecs::World, serial: u64) {
+    if let Some(registry) = world.get_resource_mut::<PreparedTransactionRegistry>() {
+        registry.abort_serial(serial);
+    }
+}
+
+fn fallback_request(packet: &[u8]) -> PacketHeader {
+    let opcode = read_u16(packet, 8)
+        .ok()
+        .and_then(|raw| Opcode::try_from(raw).ok())
+        .unwrap_or(Opcode::Fetch);
+    let request_id = read_u64(packet, 40)
+        .ok()
+        .filter(|value| *value != 0)
+        .unwrap_or(1);
+    let mut request = PacketHeader::request(opcode, request_id);
+    request.transaction_id = read_u64(packet, 48).unwrap_or(0);
+    request
+}
+
+fn is_fatal_status(status: PacketStatus) -> bool {
+    matches!(
+        status,
+        PacketStatus::RevisionConflict
+            | PacketStatus::AccessViolation
+            | PacketStatus::Internal
+            | PacketStatus::FatalManaged
+    )
+}
+
+fn report_packet_fatal(message: &str) {
+    script_fatal::report(EngineAccessFatal {
+        violation: EngineAccessViolation::Unknown,
+        entity_bits: 0,
+        script_type_id: 0,
+        message: message.to_owned(),
+    });
+}
+
+pub(super) fn script_owner_removed(
+    world: &mut acacia_ecs::World,
+    entity_bits: u64,
+    type_id: u64,
+) -> Result<Revision, RevisionExhausted> {
+    if let Some(revisions) = world.get_resource_mut::<ScriptPacketRevisionStore>() {
+        revisions.evict_owner(owner::ScriptOwnerIdentity {
+            entity_bits,
+            type_id,
+        });
+    }
+    advance_storage_epoch(world)
+}
+
+pub(super) fn script_entity_removed(
+    world: &mut acacia_ecs::World,
+    entity_bits: u64,
+) -> Result<Revision, RevisionExhausted> {
+    if let Some(revisions) = world.get_resource_mut::<ScriptPacketRevisionStore>() {
+        revisions.evict_entity(entity_bits);
+    }
+    advance_storage_epoch(world)
+}
+
+pub(super) fn script_storage_reset(
+    world: &mut acacia_ecs::World,
+) -> Result<Revision, RevisionExhausted> {
+    if let Some(revisions) = world.get_resource_mut::<ScriptPacketRevisionStore>() {
+        revisions.clear();
+    }
+    advance_storage_epoch(world)
+}
+
+fn advance_storage_epoch(world: &mut acacia_ecs::World) -> Result<Revision, RevisionExhausted> {
+    if world.get_resource::<ScriptStorageEpoch>().is_none() {
+        world.insert_resource(ScriptStorageEpoch::default());
+    }
+    world.resource_mut::<ScriptStorageEpoch>().advance()
+}

@@ -245,8 +245,12 @@ public static class TestHelper
         }
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "create_serialized_node_spawner")]
+    public static ulong CreateSerializedNodeSpawner()
+        => MarshalHelper.Alloc(new SerializedNodeSpawner());
+
     [UnmanagedCallersOnly(EntryPoint = "load_serialized_node_asset_and_spawn")]
-    public static unsafe int LoadSerializedNodeAssetAndSpawn(byte* assetIdPtr)
+    public static unsafe int LoadSerializedNodeAssetAndSpawn(ulong gcHandle, byte* assetIdPtr)
     {
         if (assetIdPtr == null)
             return -100;
@@ -256,34 +260,21 @@ public static class TestHelper
             EnsureGeneratedRuntime();
             var assetId = AssetId.From(UuidConvert.FromBigEndian(assetIdPtr));
 
-            // The [SerializeField] AssetRef<NodeAsset> _prefab is woven into the
-            // script's 16-byte ECS field-blob slot (tag 17) — the blob is the
-            // authoritative store for the reference, so there is no managed
-            // backing field and the reference no longer travels through the
-            // ScriptSerializer. This detached-instance path pins that slot in
-            // caller-owned memory, the same authority the TOML→blob loader has in
-            // production, and round-trips the reference through the woven
-            // setter/getter: SetPrefab writes the GUID, Prefab materializes the
-            // live AssetRef<NodeAsset> back from it.
             MarkScriptThread();
-            var spawner = new SerializedNodeSpawner();
-            var storage = GC.AllocateArray<byte>(16, pinned: true);
-            fixed (byte* blob = storage)
-            {
-                spawner.PinScriptFieldBlobForTests((IntPtr)blob, storage.Length);
+            if (MarshalHelper.GetBehaviour(gcHandle) is not SerializedNodeSpawner spawner)
+                return -4;
 
-                spawner.SetPrefab(AssetRef<NodeAsset>.From(assetId));
-                if (spawner.Prefab.Id != assetId)
-                    return -1;
+            spawner.SetPrefab(AssetRef<NodeAsset>.From(assetId));
+            if (spawner.Prefab.Id != assetId)
+                return -1;
 
-                using var handle = Assets.Load(spawner.Prefab);
-                var asset = handle.Ready.GetAwaiter().GetResult();
-                if (asset.Id != assetId)
-                    return -2;
+            using var handle = Assets.Load(spawner.Prefab);
+            var asset = handle.Ready.GetAwaiter().GetResult();
+            if (asset.Id != assetId)
+                return -2;
 
-                var node = asset.Spawn();
-                return node.IsAlive ? 0 : -3;
-            }
+            var node = asset.Spawn();
+            return node.IsAlive ? 0 : -3;
         }
         catch (Exception ex)
         {
@@ -321,16 +312,6 @@ public static class TestHelper
     /// avoiding the cross-context type identity issues that arise when
     /// Acacia.Engine.dll is loaded into two separate isolated contexts.
     /// </summary>
-    [UnmanagedCallersOnly(EntryPoint = "proxy_on_awake")]
-    public static void ProxyOnAwake(ulong gcHandle, ulong entityBits)
-    {
-        MarkScriptThread();
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
-        Bind(behaviour, entityBits);
-        if (behaviour is IAwake awake) awake.Awake();
-    }
-
     [UnmanagedCallersOnly(EntryPoint = "proxy_on_start")]
     public static void ProxyOnStart(ulong gcHandle, ulong entityBits)
     {
@@ -341,123 +322,9 @@ public static class TestHelper
         if (behaviour is IStart s) s.Start();
     }
 
-    [UnmanagedCallersOnly(EntryPoint = "proxy_on_update")]
-    public static void ProxyOnUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
-    {
-        MarkScriptThread();
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
-        Bind(behaviour, entityBits);
-        Acacia.Engine.Time.DeltaTime = deltaTime;
-        if (behaviour is IUpdate u) u.Update();
-    }
-
-    [UnmanagedCallersOnly(EntryPoint = "proxy_on_fixed_update")]
-    public static void ProxyOnFixedUpdate(ulong gcHandle, ulong entityBits, float fixedDeltaTime)
-    {
-        MarkScriptThread();
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
-        Bind(behaviour, entityBits);
-        Acacia.Engine.Time.FixedDeltaTime = fixedDeltaTime;
-        if (behaviour is IFixedUpdate f) f.FixedUpdate();
-    }
-
-    [UnmanagedCallersOnly(EntryPoint = "proxy_on_late_update")]
-    public static void ProxyOnLateUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
-    {
-        MarkScriptThread();
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
-        Bind(behaviour, entityBits);
-        if (behaviour is ILateUpdate l) l.LateUpdate();
-    }
-
-    [UnmanagedCallersOnly(EntryPoint = "proxy_on_destroy")]
-    public static void ProxyOnDestroy(ulong gcHandle, ulong entityBits)
-    {
-        MarkScriptThread();
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
-        Bind(behaviour, entityBits);
-        if (behaviour is IOnDestroy d) d.OnDestroy();
-        MarshalHelper.Free(gcHandle);
-    }
-
-    /// <summary>
-    /// Mirrors the native <c>ScriptBatchEntry</c> layout
-    /// (<c>#[repr(C)] { gc_handle: u64, entity_bits: u64, flags: u32 }</c>).
-    /// Defined locally because the engine's
-    /// <c>ScriptBridge.ScriptBatchEntry</c> is internal to Acacia.Engine.
-    /// </summary>
-    [StructLayout(LayoutKind.Sequential)]
-    private struct BatchEntry
-    {
-        public ulong GcHandle;
-        public ulong EntityBits;
-        public uint Flags;
-    }
-
-    private const uint BatchFlagStart = 1u << 0;
-    private const uint BatchFlagInvoke = 1u << 1;
-    private const uint BatchPhaseUpdate = 0;
-    private const uint BatchPhaseFixedUpdate = 1;
-    private const uint BatchPhaseLateUpdate = 2;
-
-    /// <summary>
-    /// Same-ALC replica of <c>ScriptBridge.InvokeDispatchBatch</c> for the
-    /// batched dispatch crossing: the Start pass (Update phase only) followed
-    /// by the phase-callback pass, honoring the per-entry flags the native
-    /// batch builder set.
-    /// </summary>
-    [UnmanagedCallersOnly(EntryPoint = "proxy_dispatch_batch")]
-    public static unsafe void ProxyDispatchBatch(nint entriesPtr, int count, uint phase, float deltaTime)
-    {
-        MarkScriptThread();
-        if (entriesPtr == 0 || count <= 0)
-            return;
-        var entries = (BatchEntry*)entriesPtr;
-
-        if (phase == BatchPhaseUpdate)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                var e = entries[i];
-                if ((e.Flags & BatchFlagStart) == 0)
-                    continue;
-                var behaviour = MarshalHelper.GetBehaviour(e.GcHandle);
-                if (behaviour == null)
-                    continue;
-                Bind(behaviour, e.EntityBits);
-                if (behaviour is IStart s) s.Start();
-            }
-        }
-
-        for (int i = 0; i < count; i++)
-        {
-            var e = entries[i];
-            if ((e.Flags & BatchFlagInvoke) == 0)
-                continue;
-            var behaviour = MarshalHelper.GetBehaviour(e.GcHandle);
-            if (behaviour == null)
-                continue;
-            Bind(behaviour, e.EntityBits);
-            switch (phase)
-            {
-                case BatchPhaseUpdate:
-                    Acacia.Engine.Time.DeltaTime = deltaTime;
-                    if (behaviour is IUpdate u) u.Update();
-                    break;
-                case BatchPhaseFixedUpdate:
-                    Acacia.Engine.Time.FixedDeltaTime = deltaTime;
-                    if (behaviour is IFixedUpdate f) f.FixedUpdate();
-                    break;
-                case BatchPhaseLateUpdate:
-                    if (behaviour is ILateUpdate l) l.LateUpdate();
-                    break;
-            }
-        }
-    }
+    [UnmanagedCallersOnly(EntryPoint = "proxy_dispatch_packet")]
+    public static uint ProxyDispatchPacket(nint packetPtr, uint packetLen)
+        => ScriptBridge.InvokeDispatchPacket(packetPtr, packetLen);
 
     private static void Bind(AcaciaScript behaviour, ulong entityBits)
     {

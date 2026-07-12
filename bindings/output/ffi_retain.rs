@@ -1268,29 +1268,10 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_save_write_async();
         fn acacia_script_attach();
         fn acacia_script_detach();
-        fn acacia_script_get_dynamic_field();
-        fn acacia_script_reference_apply_mutation();
-        fn acacia_script_reference_collect();
-        fn acacia_script_reference_get_blob_ptr();
-        fn acacia_script_reference_get_dynamic_field();
-        fn acacia_script_reference_get_script_mutation_field();
-        fn acacia_script_reference_get_table_revision();
-        fn acacia_script_reference_resolve();
-        fn acacia_script_reference_rollback_mutation();
-        fn acacia_script_reference_set_dynamic_field();
-        fn acacia_script_reference_try_install_gc_handle();
-        #[cfg(feature = "internal-physics")]
-        fn acacia_script_register_collision_callback_2d();
-        #[cfg(feature = "internal-physics")]
-        fn acacia_script_register_collision_callback_3d();
+        fn acacia_script_exchange();
         fn acacia_script_register_field_blob();
-        #[cfg(feature = "internal-physics")]
-        fn acacia_script_register_trigger_callback_2d();
-        #[cfg(feature = "internal-physics")]
-        fn acacia_script_register_trigger_callback_3d();
         fn acacia_script_register_type();
         fn acacia_script_set_disallow_multiple();
-        fn acacia_script_set_dynamic_field();
         fn acacia_script_set_enabled();
         fn acacia_script_set_execution_order();
         fn acacia_script_set_required_components();
@@ -2868,29 +2849,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_save_write_async as *const () as usize);
     black_box(acacia_script_attach as *const () as usize);
     black_box(acacia_script_detach as *const () as usize);
-    black_box(acacia_script_get_dynamic_field as *const () as usize);
-    black_box(acacia_script_reference_apply_mutation as *const () as usize);
-    black_box(acacia_script_reference_collect as *const () as usize);
-    black_box(acacia_script_reference_get_blob_ptr as *const () as usize);
-    black_box(acacia_script_reference_get_dynamic_field as *const () as usize);
-    black_box(acacia_script_reference_get_script_mutation_field as *const () as usize);
-    black_box(acacia_script_reference_get_table_revision as *const () as usize);
-    black_box(acacia_script_reference_resolve as *const () as usize);
-    black_box(acacia_script_reference_rollback_mutation as *const () as usize);
-    black_box(acacia_script_reference_set_dynamic_field as *const () as usize);
-    black_box(acacia_script_reference_try_install_gc_handle as *const () as usize);
-    #[cfg(feature = "internal-physics")]
-    black_box(acacia_script_register_collision_callback_2d as *const () as usize);
-    #[cfg(feature = "internal-physics")]
-    black_box(acacia_script_register_collision_callback_3d as *const () as usize);
+    black_box(acacia_script_exchange as *const () as usize);
     black_box(acacia_script_register_field_blob as *const () as usize);
-    #[cfg(feature = "internal-physics")]
-    black_box(acacia_script_register_trigger_callback_2d as *const () as usize);
-    #[cfg(feature = "internal-physics")]
-    black_box(acacia_script_register_trigger_callback_3d as *const () as usize);
     black_box(acacia_script_register_type as *const () as usize);
     black_box(acacia_script_set_disallow_multiple as *const () as usize);
-    black_box(acacia_script_set_dynamic_field as *const () as usize);
     black_box(acacia_script_set_enabled as *const () as usize);
     black_box(acacia_script_set_execution_order as *const () as usize);
     black_box(acacia_script_set_required_components as *const () as usize);

@@ -6,6 +6,8 @@ internal static class TransformFrameCache
 {
     [ThreadStatic]
     private static FrameState? t_state;
+    [ThreadStatic]
+    internal static Exception? EndFailureForTests;
 
     internal static bool IsActive => t_state is { Depth: > 0 };
 
@@ -33,7 +35,11 @@ internal static class TransformFrameCache
 
         try
         {
+            Exception? testFailure = EndFailureForTests;
+            EndFailureForTests = null;
             Flush(state);
+            if (testFailure is not null)
+                throw testFailure;
         }
         finally
         {

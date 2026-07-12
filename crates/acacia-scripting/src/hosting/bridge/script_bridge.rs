@@ -3,10 +3,7 @@ use std::path::Path;
 use super::callback::{require_managed_abi_version, resolve_callback};
 use super::CoreClrHost;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
-use crate::dispatch::{
-    DispatchBatchFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnReferencesCollectedFn,
-    ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
-};
+use crate::dispatch::{ManagedScriptDispatchPacketFn, ScriptDispatcher};
 use crate::hosting::runtime::{CoreClrRuntime, ScriptingError};
 
 impl CoreClrHost {
@@ -31,26 +28,12 @@ fn resolve_dispatchers(
 
     let bridge_type = "Acacia.Engine.ScriptBridge, Acacia.Engine";
 
-    let dispatch_batch =
-        resolve_callback::<DispatchBatchFn>(runtime, engine_dll, bridge_type, "DispatchBatch")?;
-    let on_destroy =
-        resolve_callback::<OnDestroyFn>(runtime, engine_dll, bridge_type, "OnDestroy")?;
-    let on_references_collected = resolve_callback::<OnReferencesCollectedFn>(
+    let dispatch_packet = resolve_callback::<ManagedScriptDispatchPacketFn>(
         runtime,
         engine_dll,
         bridge_type,
-        "OnReferencesCollected",
+        "DispatchPacket",
     )?;
-    let on_awake = resolve_callback::<OnAwakeFn>(runtime, engine_dll, bridge_type, "OnAwake")?;
-    let begin_script_frame =
-        resolve_callback::<ScriptFrameFn>(runtime, engine_dll, bridge_type, "BeginScriptFrame")?;
-    let end_script_frame =
-        resolve_callback::<ScriptFrameFn>(runtime, engine_dll, bridge_type, "EndScriptFrame")?;
-    let on_enable = resolve_callback::<OnEnableFn>(runtime, engine_dll, bridge_type, "OnEnable")?;
-    let on_disable =
-        resolve_callback::<OnDisableFn>(runtime, engine_dll, bridge_type, "OnDisable")?;
-    let swap_events =
-        resolve_callback::<SwapEventsFn>(runtime, engine_dll, bridge_type, "SwapEvents")?;
 
     let data_bridge_type = "Acacia.Engine.DataBridge, Acacia.Engine";
 
@@ -63,15 +46,7 @@ fn resolve_dispatchers(
 
     Ok((
         ScriptDispatcher {
-            dispatch_batch: Some(dispatch_batch),
-            on_destroy: Some(on_destroy),
-            on_references_collected: Some(on_references_collected),
-            on_awake: Some(on_awake),
-            on_enable: Some(on_enable),
-            on_disable: Some(on_disable),
-            swap_events: Some(swap_events),
-            begin_script_frame: Some(begin_script_frame),
-            end_script_frame: Some(end_script_frame),
+            dispatch_packet: Some(dispatch_packet),
             ..ScriptDispatcher::new()
         },
         DataDispatcher {

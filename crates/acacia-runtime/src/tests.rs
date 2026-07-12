@@ -348,28 +348,6 @@ fn legacy_ffi_export_retention_is_split_from_runtime_entrypoint() {
     }
 }
 
-#[test]
-fn script_reference_exports_are_retained_by_the_runtime_host() {
-    let ffi_exports_src = include_str!("ffi_exports.rs");
-    for symbol in [
-        "acacia_script_reference_resolve",
-        "acacia_script_reference_try_install_gc_handle",
-        "acacia_script_reference_get_blob_ptr",
-        "acacia_script_reference_get_table_revision",
-        "acacia_script_reference_get_dynamic_field",
-        "acacia_script_reference_set_dynamic_field",
-        "acacia_script_reference_get_script_mutation_field",
-        "acacia_script_reference_apply_mutation",
-        "acacia_script_reference_rollback_mutation",
-        "acacia_script_reference_collect",
-    ] {
-        assert!(
-            ffi_exports_src.contains(symbol),
-            "runtime FFI export retention must keep `{symbol}`"
-        );
-    }
-}
-
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn runtime_2d_only_applies_camera2d_project_renderer_merge() {
@@ -1219,6 +1197,10 @@ static ATTACH_BATCH_ENTER_CALLS: std::sync::atomic::AtomicUsize =
     std::sync::atomic::AtomicUsize::new(0);
 static ATTACH_BATCH_RESPONSE_LEN: std::sync::atomic::AtomicUsize =
     std::sync::atomic::AtomicUsize::new(0);
+static ATTACH_BATCH_RESPONSE_PTR: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+static ATTACH_BATCH_DISPATCH_CALLS: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
 static ATTACH_BATCH_EARLY_STATUS: std::sync::atomic::AtomicU32 =
     std::sync::atomic::AtomicU32::new(u32::MAX);
 static ATTACH_BATCH_EARLY_COUNT: std::sync::atomic::AtomicI32 =
@@ -1260,6 +1242,7 @@ unsafe extern "C" fn attach_batch_enter(
     let ptr = instances.as_mut_ptr();
     let len = i32::try_from(instances.len()).unwrap();
     std::mem::forget(instances);
+    ATTACH_BATCH_RESPONSE_PTR.store(ptr as usize, Ordering::SeqCst);
     unsafe {
         out_buf_ptr.write(ptr);
         out_buf_len.write(len);
@@ -1274,6 +1257,7 @@ unsafe extern "C" fn attach_batch_free(ptr: *mut u8) {
         return;
     }
     let len = ATTACH_BATCH_RESPONSE_LEN.swap(0, Ordering::SeqCst);
+    ATTACH_BATCH_RESPONSE_PTR.store(0, Ordering::SeqCst);
     unsafe {
         drop(Vec::from_raw_parts(ptr, len, len));
     }
@@ -1282,7 +1266,7 @@ unsafe extern "C" fn attach_batch_free(ptr: *mut u8) {
 unsafe extern "C" fn attach_batch_awake(_gc_handle: u64, entity_bits: u64) {
     use std::sync::atomic::Ordering;
 
-    let owner = acacia_scripting::ffi::access::write_world(|world| {
+    let collected = acacia_scripting::ffi::access::write_world(|world| {
         let entity = acacia_core::Entity::from(acacia_scripting_core::FfiEntity(entity_bits));
         let script_type =
             acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_A));
@@ -1298,51 +1282,137 @@ unsafe extern "C" fn attach_batch_awake(_gc_handle: u64, entity_bits: u64) {
         unsafe {
             std::ptr::write_bytes(blob, 0, 8);
         }
-        world
-            .get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
-            .unwrap()
-            .owner()
-            .get()
+        acacia_scripting::ffi::script::collect_deferred_script_references_from_world(world, entity)
     })
     .unwrap();
-    let mut count = -1;
-    let status = unsafe {
-        acacia_scripting::ffi::script::acacia_script_reference_collect(
-            acacia_scripting_core::FfiEntity(entity_bits),
-            owner,
-            std::ptr::null_mut(),
-            0,
-            &mut count,
-        )
+    let (status, count) = match collected {
+        Ok(count) => (
+            acacia_scripting_core::StatusCode::Ok,
+            i32::try_from(count).unwrap(),
+        ),
+        Err(_) => (acacia_scripting_core::StatusCode::InternalError, -1),
     };
     ATTACH_BATCH_EARLY_STATUS.store(status as u32, Ordering::SeqCst);
     ATTACH_BATCH_EARLY_COUNT.store(count, Ordering::SeqCst);
 }
 
-unsafe extern "C" fn attach_batch_references_collected(
-    _entity: acacia_scripting_core::FfiEntity,
-    entries: *const acacia_scripting_core::FfiScriptReferenceCollected,
-    count: i32,
-) -> acacia_scripting_core::StatusCode {
+unsafe extern "C" fn attach_batch_dispatch_packet(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     use std::sync::atomic::Ordering;
 
-    if count < 0 || (count > 0 && entries.is_null()) {
-        return acacia_scripting_core::StatusCode::InvalidArgument;
-    }
-    let entries = if count == 0 {
-        &[][..]
-    } else {
-        unsafe { std::slice::from_raw_parts(entries, count as usize) }
+    ATTACH_BATCH_DISPATCH_CALLS.fetch_add(1, Ordering::SeqCst);
+    let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
+    let (request, reject) = {
+        use acacia_scripting_core::script_packet::{
+            DispatchControlRecord, DispatchLifecycleEntry, Opcode, PacketView, RetirementIdentity,
+            ScriptDispatchControl,
+        };
+
+        let view = PacketView::decode_request(packet).expect("valid attach-batch dispatch packet");
+        let request = view.header();
+        assert_eq!(request.opcode, Opcode::DispatchControl);
+        let controls = view
+            .records::<DispatchControlRecord>(
+                request.records_offset,
+                request.record_count,
+                "attach-batch controls",
+            )
+            .expect("attach-batch controls");
+        let mut saw_retirements = false;
+        for control in controls {
+            match control.control {
+                ScriptDispatchControl::Awake => {
+                    let entries = view
+                        .records::<DispatchLifecycleEntry>(
+                            control.entries_offset,
+                            control.entry_count,
+                            "attach-batch awake entries",
+                        )
+                        .expect("attach-batch awake entries");
+                    for entry in entries {
+                        unsafe { attach_batch_awake(entry.gc_handle, entry.entity_bits) };
+                    }
+                }
+                ScriptDispatchControl::RetireReferences => {
+                    saw_retirements = true;
+                    let entries = view
+                        .records::<RetirementIdentity>(
+                            control.entries_offset,
+                            control.entry_count,
+                            "attach-batch retirement entries",
+                        )
+                        .expect("attach-batch retirement entries");
+                    ATTACH_BATCH_COLLECTED
+                        .lock()
+                        .unwrap()
+                        .extend(entries.iter().map(|entry| entry.reference_id));
+                }
+                _ => {}
+            }
+        }
+        (
+            request,
+            saw_retirements && ATTACH_BATCH_REJECT_COLLECTION.load(Ordering::SeqCst),
+        )
     };
-    ATTACH_BATCH_COLLECTED
-        .lock()
-        .unwrap()
-        .extend(entries.iter().map(|entry| entry.reference_id));
-    if ATTACH_BATCH_REJECT_COLLECTION.load(Ordering::SeqCst) {
-        acacia_scripting_core::StatusCode::InternalError
+
+    if reject {
+        write_test_dispatch_response(
+            packet,
+            request,
+            acacia_scripting_core::script_packet::PacketStatus::FatalManaged,
+            true,
+            "attach-batch retirement rejection",
+        )
     } else {
-        acacia_scripting_core::StatusCode::Ok
+        write_test_dispatch_response(
+            packet,
+            request,
+            acacia_scripting_core::script_packet::PacketStatus::Ok,
+            false,
+            "",
+        )
     }
+}
+
+fn write_test_dispatch_response(
+    packet: &mut [u8],
+    request: acacia_scripting_core::script_packet::PacketHeader,
+    status: acacia_scripting_core::script_packet::PacketStatus,
+    fatal: bool,
+    detail: &str,
+) -> u32 {
+    use acacia_scripting_core::script_packet::{
+        PacketHeader, PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    };
+
+    packet.fill(0);
+    let detail_bytes = detail.as_bytes();
+    if !detail_bytes.is_empty() {
+        packet[PACKET_HEADER_BYTES..PACKET_HEADER_BYTES + detail_bytes.len()]
+            .copy_from_slice(detail_bytes);
+    }
+    let used_bytes = u32::try_from(PACKET_HEADER_BYTES + detail_bytes.len()).unwrap();
+    PacketHeader {
+        opcode: request.opcode,
+        flags: PACKET_FLAG_RESPONSE | if fatal { PACKET_FLAG_FATAL } else { 0 },
+        status,
+        used_bytes,
+        required_bytes: used_bytes,
+        record_count: 0,
+        records_offset: 0,
+        payload_offset: if detail_bytes.is_empty() {
+            0
+        } else {
+            PACKET_HEADER_BYTES as u32
+        },
+        payload_length: detail_bytes.len() as u32,
+        request_id: request.request_id,
+        transaction_id: 0,
+        storage_epoch: request.storage_epoch,
+    }
+    .encode(packet)
+    .unwrap();
+    u32::from(status)
 }
 
 fn attach_batch_field_blob(type_id: u64) -> acacia_scripting_core::field_map::FieldBlobEntry {
@@ -1370,6 +1440,8 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
 
     ATTACH_BATCH_ENTER_CALLS.store(0, Ordering::SeqCst);
     ATTACH_BATCH_RESPONSE_LEN.store(0, Ordering::SeqCst);
+    ATTACH_BATCH_RESPONSE_PTR.store(0, Ordering::SeqCst);
+    ATTACH_BATCH_DISPATCH_CALLS.store(0, Ordering::SeqCst);
     ATTACH_BATCH_EARLY_STATUS.store(u32::MAX, Ordering::SeqCst);
     ATTACH_BATCH_EARLY_COUNT.store(-1, Ordering::SeqCst);
     ATTACH_BATCH_REJECT_COLLECTION.store(false, Ordering::SeqCst);
@@ -1387,9 +1459,10 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
         apply_project_renderer: None,
     });
     let mut dispatcher = acacia_scripting_core::dispatch::ScriptDispatcher::new();
-    dispatcher.on_awake = Some(attach_batch_awake);
-    dispatcher.on_references_collected = Some(attach_batch_references_collected);
+    dispatcher.dispatch_packet = Some(attach_batch_dispatch_packet);
     world.insert_resource(dispatcher);
+    world.insert_resource(acacia_scripting_core::script_packet::ScriptStorageEpoch::default());
+    world.insert_resource(acacia_scripting_core::managed_dispatch::ManagedDispatchState::default());
 
     let script_a_component = acacia_core::ComponentTypeId::next_dynamic();
     let script_b_component = acacia_core::ComponentTypeId::next_dynamic();
@@ -1575,59 +1648,13 @@ fn attach_batch_defers_awake_collection_until_all_script_roots_are_attached() {
     unsafe {
         std::ptr::write_bytes(blob, 0, 8);
     }
-    let owner = world
-        .get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
-        .unwrap()
-        .owner()
-        .get();
-    let _guard =
-        acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut acacia_ecs::World)
-            .unwrap();
-    let mut required = 0;
-    assert_eq!(
-        unsafe {
-            acacia_scripting::ffi::script::acacia_script_reference_collect(
-                acacia_scripting_core::FfiEntity::from(entity),
-                owner,
-                std::ptr::null_mut(),
-                0,
-                &mut required,
-            )
-        },
-        acacia_scripting_core::StatusCode::Ok
-    );
-    assert_eq!(required, 2);
-    let mut collected = vec![
-        acacia_scripting_core::FfiScriptReferenceCollected {
-            table_owner_id: 0,
-            reference_id: 0,
-            concrete_type_id: 0,
-            layout_id: 0,
-            gc_handle: 0,
-        };
-        required as usize
-    ];
-    let mut count = 0;
-    assert_eq!(
-        unsafe {
-            acacia_scripting::ffi::script::acacia_script_reference_collect(
-                acacia_scripting_core::FfiEntity::from(entity),
-                owner,
-                collected.as_mut_ptr(),
-                required,
-                &mut count,
-            )
-        },
-        acacia_scripting_core::StatusCode::Ok
-    );
+    ATTACH_BATCH_COLLECTED.lock().unwrap().clear();
+    let count = acacia_scripting::ffi::script::collect_deferred_script_references_from_world(
+        &mut world, entity,
+    )
+    .unwrap();
     assert_eq!(count, 2);
-    assert_eq!(
-        collected
-            .iter()
-            .map(|entry| entry.reference_id)
-            .collect::<Vec<_>>(),
-        vec![1, 2]
-    );
+    assert_eq!(ATTACH_BATCH_COLLECTED.lock().unwrap().as_slice(), [1, 2]);
 }
 
 #[test]
@@ -1637,15 +1664,10 @@ fn attach_batch_collection_callback_failure_is_not_retried() {
     let _serial = ATTACH_BATCH_TEST_LOCK.lock().unwrap();
     let (mut world, entity) = setup_attach_batch_reference_world();
     ATTACH_BATCH_REJECT_COLLECTION.store(true, Ordering::SeqCst);
-    let report = attach_pending_managed_scripts_report(&mut world);
-
-    assert_eq!(report.attempted, 2);
-    assert_eq!(report.attached, 2);
-    assert_eq!(report.failed, 1);
-    assert!(report
-        .failed_details
-        .iter()
-        .any(|detail| detail.contains("managed deferred reference collection callback failed")));
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        attach_pending_managed_scripts_report(&mut world)
+    }));
+    assert!(result.is_err());
     assert!(world
         .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
         .is_none());
@@ -1657,10 +1679,15 @@ fn attach_batch_collection_callback_failure_is_not_retried() {
         .get(acacia_scripting_core::ReferenceId::new(3).unwrap())
         .is_none());
     assert_eq!(ATTACH_BATCH_ENTER_CALLS.load(Ordering::SeqCst), 1);
+    assert_eq!(ATTACH_BATCH_DISPATCH_CALLS.load(Ordering::SeqCst), 2);
+
+    let leaked = ATTACH_BATCH_RESPONSE_PTR.load(Ordering::SeqCst) as *mut u8;
+    unsafe { attach_batch_free(leaked) };
 
     let retry = attach_pending_managed_scripts_report(&mut world);
     assert_eq!(retry, Default::default());
     assert_eq!(ATTACH_BATCH_ENTER_CALLS.load(Ordering::SeqCst), 1);
+    assert_eq!(ATTACH_BATCH_DISPATCH_CALLS.load(Ordering::SeqCst), 2);
 }
 
 #[cfg(feature = "acacia-storage")]
@@ -1731,7 +1758,8 @@ fn web_managed_dispatch_is_split_from_web_boot() {
         "init_web_managed_scripts",
         "install_web_script_metadata",
         "validate_web_script_registrations",
-        "web_managed_on_awake",
+        "web_managed_dispatch_packet",
+        "__acaciaManagedDispatchPacket",
         "__acaciaManagedInit",
     ] {
         assert!(
@@ -1740,9 +1768,27 @@ fn web_managed_dispatch_is_split_from_web_boot() {
         );
     }
     assert!(
-        !web_src.contains("fn web_managed_on_awake"),
+        !web_src.contains("fn web_managed_dispatch_packet"),
         "web boot module must not own browser managed callback adapters"
     );
+    for removed in [
+        "web_managed_on_awake",
+        "web_managed_dispatch_batch",
+        "web_dispatch_batch_passes",
+        "__acaciaManagedOnAwake",
+        "__acaciaManagedOnUpdate",
+        "__acaciaManagedOnReferencesCollected",
+        "web_managed_on_collision_3d",
+        "web_managed_on_trigger_3d",
+        "web_managed_on_collision_2d",
+        "web_managed_on_trigger_2d",
+        "__acaciaManagedOnCollision3D",
+        "__acaciaManagedOnTrigger3D",
+        "__acaciaManagedOnCollision2D",
+        "__acaciaManagedOnTrigger2D",
+    ] {
+        assert!(!managed_src.contains(removed));
+    }
 }
 
 #[test]
@@ -1844,7 +1890,7 @@ const MANAGED_REFERENCE_PROBE_TEARDOWN: u8 = 2;
 
 #[cfg(not(target_arch = "wasm32"))]
 static MANAGED_REFERENCE_COLLECTION_FORWARD: std::sync::Mutex<
-    Option<acacia_scripting_core::dispatch::OnReferencesCollectedFn>,
+    Option<acacia_scripting_core::dispatch::ManagedScriptDispatchPacketFn>,
 > = std::sync::Mutex::new(None);
 #[cfg(not(target_arch = "wasm32"))]
 static MANAGED_REFERENCE_COLLECTION_MODE: std::sync::atomic::AtomicU8 =
@@ -1861,92 +1907,104 @@ static MANAGED_REFERENCE_COLLECTION_INVARIANT: std::sync::atomic::AtomicBool =
 
 #[cfg(not(target_arch = "wasm32"))]
 unsafe extern "C" fn observe_managed_reference_collection(
-    entity: acacia_scripting_core::FfiEntity,
-    entries: *const acacia_scripting_core::FfiScriptReferenceCollected,
-    count: i32,
-) -> acacia_scripting_core::StatusCode {
-    use std::sync::atomic::Ordering;
-
-    if count < 0 || (count > 0 && entries.is_null()) {
-        return acacia_scripting_core::StatusCode::InvalidArgument;
-    }
-    let Ok(count_usize) = usize::try_from(count) else {
-        return acacia_scripting_core::StatusCode::InvalidArgument;
+    packet_ptr: *mut u8,
+    packet_len: u32,
+) -> u32 {
+    use acacia_scripting_core::script_packet::{
+        DispatchControlRecord, Opcode, PacketView, RetirementIdentity, ScriptDispatchControl,
     };
-    let entries = if count_usize == 0 {
-        &[][..]
-    } else {
-        unsafe { std::slice::from_raw_parts(entries, count_usize) }
-    };
-    MANAGED_REFERENCE_COLLECTION_CALLS.fetch_add(1, Ordering::SeqCst);
-    MANAGED_REFERENCE_COLLECTION_ENTRIES.fetch_add(entries.len(), Ordering::SeqCst);
 
-    match MANAGED_REFERENCE_COLLECTION_MODE.load(Ordering::SeqCst) {
-        MANAGED_REFERENCE_PROBE_RELOAD => {
-            for entry in entries {
-                let target_reference_id = match entry.reference_id {
-                    1 => 2,
-                    2 => 1,
-                    _ => {
-                        MANAGED_REFERENCE_COLLECTION_INVARIANT.store(false, Ordering::SeqCst);
-                        continue;
-                    }
-                };
-                let field_name = b"Next";
-                let mut view = acacia_scripting_core::FfiScriptReferenceView {
-                    table_owner_id: 0,
-                    reference_id: 0,
-                    concrete_type_id: 0,
-                    layout_id: 0,
-                    gc_handle: 0,
-                    canonical_type_name_ptr: std::ptr::null(),
-                    canonical_type_name_len: 0,
-                };
-                let status = unsafe {
-                    acacia_scripting::ffi::script::acacia_script_reference_resolve(
-                        entity,
-                        1,
-                        entry.concrete_type_id,
-                        entry.table_owner_id,
-                        entry.reference_id,
-                        field_name.as_ptr(),
-                        i32::try_from(field_name.len()).unwrap(),
-                        0,
-                        std::ptr::null(),
-                        0,
-                        target_reference_id,
-                        &mut view,
-                    )
-                };
-                if status != acacia_scripting_core::StatusCode::Ok || view.gc_handle != 0 {
-                    MANAGED_REFERENCE_COLLECTION_INVARIANT.store(false, Ordering::SeqCst);
-                }
-            }
+    let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
+    let observed = (|| {
+        let view = PacketView::decode_request(packet).map_err(|error| error.to_string())?;
+        let header = view.header();
+        if header.opcode != Opcode::DispatchControl {
+            return Ok(());
         }
-        MANAGED_REFERENCE_PROBE_TEARDOWN => {
-            if let Some(first) = entries.first() {
-                let mut revision = 0;
-                let status = unsafe {
-                    acacia_scripting::ffi::script::acacia_script_reference_get_table_revision(
-                        entity,
-                        first.table_owner_id,
-                        &mut revision,
-                    )
-                };
-                if status != acacia_scripting_core::StatusCode::ReferenceNotFound {
-                    MANAGED_REFERENCE_COLLECTION_INVARIANT.store(false, Ordering::SeqCst);
-                }
+        let controls = view
+            .records::<DispatchControlRecord>(
+                header.records_offset,
+                header.record_count,
+                "managed reference probe controls",
+            )
+            .map_err(|error| error.to_string())?;
+        for control in controls {
+            if control.control != ScriptDispatchControl::RetireReferences {
+                continue;
             }
+            let entries = view
+                .records::<RetirementIdentity>(
+                    control.entries_offset,
+                    control.entry_count,
+                    "managed reference probe retirements",
+                )
+                .map_err(|error| error.to_string())?;
+            observe_managed_reference_retirements(control.context_entity_bits, &entries);
         }
-        _ => {}
+        Ok::<(), String>(())
+    })();
+    if observed.is_err() {
+        MANAGED_REFERENCE_COLLECTION_INVARIANT.store(false, std::sync::atomic::Ordering::SeqCst);
     }
 
     let forward = *MANAGED_REFERENCE_COLLECTION_FORWARD
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    match forward {
-        Some(callback) => unsafe { callback(entity, entries.as_ptr(), count) },
-        None => acacia_scripting_core::StatusCode::InternalError,
+    let forward = forward.expect("managed dispatch callback must be installed");
+    unsafe { forward(packet_ptr, packet_len) }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn observe_managed_reference_retirements(
+    entity_bits: u64,
+    entries: &[acacia_scripting_core::script_packet::RetirementIdentity],
+) {
+    use std::sync::atomic::Ordering;
+
+    let entity = acacia_scripting_core::FfiEntity(entity_bits);
+    MANAGED_REFERENCE_COLLECTION_CALLS.fetch_add(1, Ordering::SeqCst);
+    MANAGED_REFERENCE_COLLECTION_ENTRIES.fetch_add(entries.len(), Ordering::SeqCst);
+
+    let mode = MANAGED_REFERENCE_COLLECTION_MODE.load(Ordering::SeqCst);
+    let valid = acacia_scripting::ffi::access::read_world(|world| {
+        let entity = acacia_core::Entity::from(entity);
+        match mode {
+            MANAGED_REFERENCE_PROBE_RELOAD => {
+                let Some(table) =
+                    world.get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
+                else {
+                    return false;
+                };
+                entries.iter().all(|retired| {
+                    let expected_target: u64 = match retired.reference_id {
+                        1 => 2,
+                        2 => 1,
+                        _ => return false,
+                    };
+                    let Ok(reference_id) =
+                        acacia_scripting_core::ReferenceId::new(retired.reference_id)
+                    else {
+                        return false;
+                    };
+                    let Some(entry) = table.get(reference_id) else {
+                        return false;
+                    };
+                    table.owner().get() == retired.table_owner_id
+                        && entry.concrete_type_id() == retired.concrete_type_id
+                        && entry.layout_id().get() == retired.layout_id
+                        && entry.gc_handle().0 == 0
+                        && entry.fixed().get(..8) == Some(expected_target.to_le_bytes().as_slice())
+                })
+            }
+            MANAGED_REFERENCE_PROBE_TEARDOWN => world
+                .get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
+                .is_none(),
+            _ => true,
+        }
+    })
+    .unwrap_or(false);
+    if !valid {
+        MANAGED_REFERENCE_COLLECTION_INVARIANT.store(false, Ordering::SeqCst);
     }
 }
 
@@ -1956,8 +2014,8 @@ fn install_managed_reference_collection_probe(world: &mut acacia_ecs::World, mod
 
     let callback = world
         .resource::<acacia_scripting_core::dispatch::ScriptDispatcher>()
-        .on_references_collected
-        .expect("managed reference collection callback must be installed");
+        .dispatch_packet
+        .expect("managed dispatch callback must be installed");
     *MANAGED_REFERENCE_COLLECTION_FORWARD
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(callback);
@@ -1967,7 +2025,7 @@ fn install_managed_reference_collection_probe(world: &mut acacia_ecs::World, mod
     MANAGED_REFERENCE_COLLECTION_INVARIANT.store(true, Ordering::SeqCst);
     world
         .resource_mut::<acacia_scripting_core::dispatch::ScriptDispatcher>()
-        .on_references_collected = Some(observe_managed_reference_collection);
+        .dispatch_packet = Some(observe_managed_reference_collection);
 }
 
 #[cfg(not(target_arch = "wasm32"))]

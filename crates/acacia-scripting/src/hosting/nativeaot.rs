@@ -1,10 +1,8 @@
 use super::runtime::ScriptingError;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    DispatchBatchFn, ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn,
-    ManagedPlayExitFn, ManagedPlayFreeFn, OnAwakeFn, OnCollision2DFn, OnCollision3DFn, OnDestroyFn,
-    OnDisableFn, OnEnableFn, OnReferencesCollectedFn, OnTrigger2DFn, OnTrigger3DFn,
-    ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
+    ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn,
+    ManagedPlayFreeFn, ManagedScriptDispatchPacketFn, ScriptDispatcher,
 };
 
 #[cfg(not(target_os = "ios"))]
@@ -17,7 +15,7 @@ mod static_link;
 /// Function pointer type for the NativeAOT managed init entry point.
 pub type ManagedInitFn = unsafe extern "C" fn() -> i32;
 pub type ManagedVersionFn = unsafe extern "C" fn() -> i32;
-pub const MANAGED_ABI_VERSION: i32 = 2;
+pub const MANAGED_ABI_VERSION: i32 = 4;
 
 /// Function pointer types for the managed native-plugin library registration
 /// entry points. `nint` maps to a raw pointer and `int` to `i32`.
@@ -44,19 +42,7 @@ pub struct NativeAotRuntime {
     _library: std::mem::ManuallyDrop<acacia_dylib::DynamicLibrary>,
     pub init: ManagedInitFn,
     pub version: ManagedVersionFn,
-    pub dispatch_batch: DispatchBatchFn,
-    pub on_destroy: OnDestroyFn,
-    pub on_references_collected: OnReferencesCollectedFn,
-    pub on_awake: OnAwakeFn,
-    pub begin_script_frame: ScriptFrameFn,
-    pub end_script_frame: ScriptFrameFn,
-    pub on_enable: OnEnableFn,
-    pub on_disable: OnDisableFn,
-    pub on_collision_3d: Option<OnCollision3DFn>,
-    pub on_trigger_3d: Option<OnTrigger3DFn>,
-    pub on_collision_2d: Option<OnCollision2DFn>,
-    pub on_trigger_2d: Option<OnTrigger2DFn>,
-    pub swap_events: SwapEventsFn,
+    pub dispatch_packet: ManagedScriptDispatchPacketFn,
     pub data_load: DataLoadFn,
     pub data_evict: DataEvictFn,
     pub data_reload: DataReloadFn,
@@ -101,20 +87,7 @@ impl NativeAotRuntime {
         }
         Ok((
             ScriptDispatcher {
-                dispatch_batch: Some(self.dispatch_batch),
-                on_destroy: Some(self.on_destroy),
-                on_references_collected: Some(self.on_references_collected),
-                on_awake: Some(self.on_awake),
-                begin_script_frame: Some(self.begin_script_frame),
-                end_script_frame: Some(self.end_script_frame),
-                on_enable: Some(self.on_enable),
-                on_disable: Some(self.on_disable),
-                on_collision_3d: self.on_collision_3d,
-                on_trigger_3d: self.on_trigger_3d,
-                on_collision_2d: self.on_collision_2d,
-                on_trigger_2d: self.on_trigger_2d,
-                swap_events: Some(self.swap_events),
-                ..ScriptDispatcher::new()
+                dispatch_packet: Some(self.dispatch_packet),
             },
             DataDispatcher {
                 load: Some(self.data_load),
@@ -129,80 +102,26 @@ impl NativeAotRuntime {
 mod tests {
     use super::*;
 
-    unsafe extern "C" fn mock_dispatch_batch(
-        _entries: *const crate::dispatch::ScriptBatchEntry,
-        _count: i32,
-        _phase: u32,
-        _dt: f32,
-    ) {
+    unsafe extern "C" fn mock_dispatch_packet(_packet: *mut u8, _len: u32) -> u32 {
+        0
     }
-    unsafe extern "C" fn mock_destroy(_gc: u64, _e: u64) {}
-    unsafe extern "C" fn mock_awake(_gc: u64, _e: u64) {}
-    unsafe extern "C" fn mock_script_frame() {}
-    unsafe extern "C" fn mock_enable(_gc: u64, _e: u64) {}
-    unsafe extern "C" fn mock_disable(_gc: u64, _e: u64) {}
-    unsafe extern "C" fn mock_collision_3d(
-        _gc: u64,
-        _e: u64,
-        _other: u64,
-        _kind: u8,
-        _contacts: *const u8,
-        _len: i32,
-        _impulse: f32,
-    ) {
-    }
-    unsafe extern "C" fn mock_collision_2d(
-        _gc: u64,
-        _e: u64,
-        _other: u64,
-        _kind: u8,
-        _contacts: *const u8,
-        _len: i32,
-        _normal_impulse: f32,
-        _tangent_impulse: f32,
-    ) {
-    }
-    unsafe extern "C" fn mock_trigger_3d(_gc: u64, _e: u64, _other: u64, _kind: u8) {}
-    unsafe extern "C" fn mock_trigger_2d(_gc: u64, _e: u64, _other: u64, _kind: u8) {}
-
     #[test]
-    fn managed_abi_requires_version_two() {
-        assert!(validate_managed_abi_version(2).is_ok());
+    fn managed_abi_requires_version_four() {
+        assert!(validate_managed_abi_version(4).is_ok());
 
-        let error = validate_managed_abi_version(1).expect_err("ABI version 1 must be rejected");
+        let error = validate_managed_abi_version(3).expect_err("ABI version 3 must be rejected");
         assert!(matches!(
             error,
             ScriptingError::ManagedLoadFailed(message)
-                if message == "managed ABI version mismatch: expected 2, got 1"
+                if message == "managed ABI version mismatch: expected 4, got 3"
         ));
     }
 
     #[test]
     fn dispatcher_from_mock_ptrs_all_some() {
         let d = ScriptDispatcher {
-            dispatch_batch: Some(mock_dispatch_batch),
-            on_destroy: Some(mock_destroy),
-            on_awake: Some(mock_awake),
-            begin_script_frame: Some(mock_script_frame),
-            end_script_frame: Some(mock_script_frame),
-            on_enable: Some(mock_enable),
-            on_disable: Some(mock_disable),
-            on_collision_3d: Some(mock_collision_3d),
-            on_trigger_3d: Some(mock_trigger_3d),
-            on_collision_2d: Some(mock_collision_2d),
-            on_trigger_2d: Some(mock_trigger_2d),
-            ..ScriptDispatcher::new()
+            dispatch_packet: Some(mock_dispatch_packet),
         };
-        assert!(d.dispatch_batch.is_some());
-        assert!(d.on_destroy.is_some());
-        assert!(d.on_awake.is_some());
-        assert!(d.begin_script_frame.is_some());
-        assert!(d.end_script_frame.is_some());
-        assert!(d.on_enable.is_some());
-        assert!(d.on_disable.is_some());
-        assert!(d.on_collision_3d.is_some());
-        assert!(d.on_trigger_3d.is_some());
-        assert!(d.on_collision_2d.is_some());
-        assert!(d.on_trigger_2d.is_some());
+        assert!(d.dispatch_packet.is_some());
     }
 }

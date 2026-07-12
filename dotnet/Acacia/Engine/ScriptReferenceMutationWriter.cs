@@ -9,8 +9,7 @@ internal sealed class ScriptReferenceMutationWriter
     private readonly ScriptReferenceGraphCapture _graph;
     private readonly ulong _entityBits;
     private readonly ulong _requiredTableOwnerId;
-    private readonly Dictionary<string, PendingPatch> _patches =
-        new(StringComparer.Ordinal);
+    private readonly Dictionary<uint, PendingPatch> _patches = new();
     private bool _finished;
 
     internal ScriptReferenceMutationWriter(
@@ -23,7 +22,9 @@ internal sealed class ScriptReferenceMutationWriter
     }
 
     internal void AddReferencePatch(
+        uint fieldId,
         string fieldName,
+        int fixedOffset,
         ulong expectedPreviousReferenceId,
         object? replacement)
     {
@@ -37,26 +38,36 @@ internal sealed class ScriptReferenceMutationWriter
         Span<byte> expectedPrevious = stackalloc byte[sizeof(ulong)];
         BinaryPrimitives.WriteUInt64LittleEndian(expectedPrevious, expectedPreviousReferenceId);
         AddPatch(
+            fieldId,
             fieldName,
             expectedPrevious,
-            valueWriter => valueWriter.WriteReference(replacement));
+            valueWriter => valueWriter.WriteReference(replacement),
+            fixedOffset);
     }
 
     internal void AddPatch(
+        uint fieldId,
         string fieldName,
         ReadOnlySpan<byte> expectedPrevious,
-        Action<AcaciaReferenceValueWriter> writeDetachedReplacement)
+        Action<AcaciaReferenceValueWriter> writeDetachedReplacement,
+        int fixedOffset = -1)
     {
         ThrowIfFinished();
+        if (fieldId == 0)
+            throw new ArgumentOutOfRangeException(nameof(fieldId));
+        if (fixedOffset < -1)
+            throw new ArgumentOutOfRangeException(nameof(fixedOffset));
         ValidateFieldName(fieldName);
         ArgumentNullException.ThrowIfNull(writeDetachedReplacement);
-        if (_patches.ContainsKey(fieldName))
+        if (_patches.ContainsKey(fieldId))
             throw new InvalidOperationException($"Serialized field '{fieldName}' was patched more than once.");
 
         _patches.Add(
-            fieldName,
+            fieldId,
             new PendingPatch(
+                fieldId,
                 fieldName,
+                fixedOffset,
                 ImmutableArray.CreateRange(expectedPrevious.ToArray()),
                 writeDetachedReplacement));
     }
@@ -69,7 +80,7 @@ internal sealed class ScriptReferenceMutationWriter
         _finished = true;
 
         PendingPatch[] ordered = _patches.Values
-            .OrderBy(static patch => patch.FieldName, StringComparer.Ordinal)
+            .OrderBy(static patch => patch.FieldId)
             .ToArray();
         var patches = ImmutableArray.CreateBuilder<ScriptReferenceCapturedPatch>(ordered.Length);
         foreach (PendingPatch pending in ordered)
@@ -78,7 +89,9 @@ internal sealed class ScriptReferenceMutationWriter
             pending.WriteDetachedReplacement(valueWriter);
             patches.Add(
                 new ScriptReferenceCapturedPatch(
+                    pending.FieldId,
                     pending.FieldName,
+                    pending.FixedOffset,
                     pending.ExpectedPrevious,
                     valueWriter.Finish()));
         }
@@ -92,12 +105,13 @@ internal sealed class ScriptReferenceMutationWriter
             var dynamicFields =
                 ImmutableArray.CreateBuilder<ScriptReferenceCapturedMutationField>(
                     node.DynamicFields.Length);
-            foreach (KeyValuePair<string, byte[]> field in node.DynamicFields)
+            foreach (ScriptReferenceCapturedDynamicField field in node.DynamicFields)
             {
                 dynamicFields.Add(
                     new ScriptReferenceCapturedMutationField(
-                        field.Key,
-                        ImmutableArray.CreateRange(field.Value)));
+                        field.FieldId,
+                        field.FieldName,
+                        ImmutableArray.CreateRange(field.Data)));
             }
             immutableNodes.Add(
                 new ScriptReferenceCapturedMutationNode(
@@ -138,7 +152,9 @@ internal sealed class ScriptReferenceMutationWriter
     }
 
     private sealed record PendingPatch(
+        uint FieldId,
         string FieldName,
+        int FixedOffset,
         ImmutableArray<byte> ExpectedPrevious,
         Action<AcaciaReferenceValueWriter> WriteDetachedReplacement);
 }
@@ -146,16 +162,26 @@ internal sealed class ScriptReferenceMutationWriter
 internal sealed class ScriptReferenceCapturedPatch
 {
     internal ScriptReferenceCapturedPatch(
+        uint fieldId,
         string fieldName,
+        int fixedOffset,
         ImmutableArray<byte> expectedPrevious,
         ReadOnlySpan<byte> detachedReplacement)
     {
+        if (fieldId == 0)
+            throw new ArgumentOutOfRangeException(nameof(fieldId));
+        FieldId = fieldId;
         FieldName = fieldName;
+        FixedOffset = fixedOffset;
         ExpectedPrevious = expectedPrevious;
         DetachedReplacement = ImmutableArray.CreateRange(detachedReplacement.ToArray());
     }
 
+    internal uint FieldId { get; }
+
     internal string FieldName { get; }
+
+    internal int FixedOffset { get; }
 
     internal ImmutableArray<byte> ExpectedPrevious { get; }
 
@@ -190,6 +216,7 @@ internal sealed class ScriptReferenceCapturedMutation
 }
 
 internal sealed record ScriptReferenceCapturedMutationField(
+    uint FieldId,
     string FieldName,
     ImmutableArray<byte> Data);
 

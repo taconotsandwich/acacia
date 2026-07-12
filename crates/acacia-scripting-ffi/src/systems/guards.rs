@@ -1,10 +1,9 @@
-use acacia_scripting_core::dispatch::ScriptFrameFn;
 use acacia_scripting_core::script_commands;
 
-pub(super) struct DeferredDispatchGuard;
+pub(crate) struct DeferredDispatchGuard;
 
 impl DeferredDispatchGuard {
-    pub(super) fn enter() -> Self {
+    pub(crate) fn enter() -> Self {
         script_commands::enter_deferred();
         Self
     }
@@ -18,26 +17,5 @@ impl Drop for DeferredDispatchGuard {
             script_commands::clear_world_commands();
         }
         script_commands::exit_deferred();
-    }
-}
-
-pub(super) struct ManagedScriptFrameGuard {
-    end: Option<ScriptFrameFn>,
-}
-
-impl ManagedScriptFrameGuard {
-    pub(super) fn enter(begin: Option<ScriptFrameFn>, end: Option<ScriptFrameFn>) -> Self {
-        if let Some(begin) = begin {
-            unsafe { begin() };
-        }
-        Self { end }
-    }
-}
-
-impl Drop for ManagedScriptFrameGuard {
-    fn drop(&mut self) {
-        if let Some(end) = self.end {
-            unsafe { end() };
-        }
     }
 }

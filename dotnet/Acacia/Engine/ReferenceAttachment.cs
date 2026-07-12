@@ -133,6 +133,10 @@ public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public interface IAcaciaReferenceObject
 {
+    ulong AcaciaReferenceTypeId { get; }
+
+    ulong AcaciaReferenceLayoutId { get; }
+
     ReferenceAttachment AcaciaReferenceAttachment { get; }
 
     void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer);

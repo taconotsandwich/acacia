@@ -28,8 +28,9 @@ public sealed class AcaciaReferencePayloadWriter
     private readonly int _localReferenceId;
     private byte[]? _fixedBlob;
     private bool[]? _fixedWrites;
+    private uint[]? _dynamicFieldIds;
     private string[]? _dynamicFieldNames;
-    private Dictionary<string, byte[]>? _dynamicFields;
+    private Dictionary<uint, byte[]>? _dynamicFields;
     private ulong _concreteTypeId;
     private bool _finished;
 
@@ -46,6 +47,7 @@ public sealed class AcaciaReferencePayloadWriter
     public void BeginPayload(
         ulong concreteTypeId,
         int fixedBlobSize,
+        uint[] dynamicFieldIds,
         string[] dynamicFieldNames)
     {
         ThrowIfFinished();
@@ -55,14 +57,26 @@ public sealed class AcaciaReferencePayloadWriter
             throw new ArgumentOutOfRangeException(nameof(concreteTypeId), "A reference payload needs a non-zero concrete type ID.");
         if (fixedBlobSize < 0)
             throw new ArgumentOutOfRangeException(nameof(fixedBlobSize), "A reference fixed blob size cannot be negative.");
+        ArgumentNullException.ThrowIfNull(dynamicFieldIds);
         ArgumentNullException.ThrowIfNull(dynamicFieldNames);
+        if (dynamicFieldIds.Length != dynamicFieldNames.Length)
+            throw new ArgumentException("Dynamic field IDs and names must have equal lengths.");
 
+        var ids = new uint[dynamicFieldIds.Length];
         var names = new string[dynamicFieldNames.Length];
         string? previous = null;
+        uint previousId = 0;
         for (int index = 0; index < dynamicFieldNames.Length; index++)
         {
+            uint fieldId = dynamicFieldIds[index];
             string name = dynamicFieldNames[index] ??
                 throw new ArgumentException("A dynamic field name cannot be null.", nameof(dynamicFieldNames));
+            if (fieldId == 0 || fieldId <= previousId)
+            {
+                throw new ArgumentException(
+                    "Dynamic field IDs must be nonzero, unique, and ascending.",
+                    nameof(dynamicFieldIds));
+            }
             if (string.IsNullOrWhiteSpace(name))
                 throw new ArgumentException("A dynamic field name cannot be empty or whitespace.", nameof(dynamicFieldNames));
             if (previous is not null && string.CompareOrdinal(previous, name) >= 0)
@@ -71,15 +85,18 @@ public sealed class AcaciaReferencePayloadWriter
                     "Dynamic field names must be unique and strictly ordinal-sorted.",
                     nameof(dynamicFieldNames));
             }
+            ids[index] = fieldId;
             names[index] = name;
             previous = name;
+            previousId = fieldId;
         }
 
         _concreteTypeId = concreteTypeId;
         _fixedBlob = new byte[fixedBlobSize];
         _fixedWrites = new bool[fixedBlobSize];
+        _dynamicFieldIds = ids;
         _dynamicFieldNames = names;
-        _dynamicFields = new Dictionary<string, byte[]>(names.Length, StringComparer.Ordinal);
+        _dynamicFields = new Dictionary<uint, byte[]>(names.Length);
     }
 
     public void WriteFixedValue<T>(
@@ -163,35 +180,40 @@ public sealed class AcaciaReferencePayloadWriter
 
     public ulong EncodeReferenceId(object? value) => _graph.EncodeReference(value);
 
-    public void WriteDynamicFieldBytes(string fieldName, ReadOnlySpan<byte> value)
+    public void WriteDynamicFieldBytes(
+        uint fieldId,
+        string fieldName,
+        ReadOnlySpan<byte> value)
     {
         ThrowIfFinished();
         RequireBegun();
         ArgumentException.ThrowIfNullOrWhiteSpace(fieldName);
-        if (Array.BinarySearch(_dynamicFieldNames!, fieldName, StringComparer.Ordinal) < 0)
+        int index = Array.BinarySearch(_dynamicFieldIds!, fieldId);
+        if (index < 0 || !string.Equals(_dynamicFieldNames![index], fieldName, StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
                 $"Dynamic field '{fieldName}' is not declared by the current reference payload.");
         }
-        if (!_dynamicFields!.TryAdd(fieldName, value.ToArray()))
+        if (!_dynamicFields!.TryAdd(fieldId, value.ToArray()))
             throw new InvalidOperationException($"Dynamic field '{fieldName}' was written more than once.");
     }
 
-    public void WriteDynamicString(string fieldName, string? value)
+    public void WriteDynamicString(uint fieldId, string fieldName, string? value)
     {
         var writer = new AcaciaReferenceValueWriter(_graph);
         writer.WriteString(value);
-        WriteDynamicFieldBytes(fieldName, writer.Finish());
+        WriteDynamicFieldBytes(fieldId, fieldName, writer.Finish());
     }
 
-    public void WriteDynamicReference(string fieldName, object? value)
+    public void WriteDynamicReference(uint fieldId, string fieldName, object? value)
     {
         var writer = new AcaciaReferenceValueWriter(_graph);
         writer.WriteReference(value);
-        WriteDynamicFieldBytes(fieldName, writer.Finish());
+        WriteDynamicFieldBytes(fieldId, fieldName, writer.Finish());
     }
 
     public void WriteDynamicValue<T>(
+        uint fieldId,
         string fieldName,
         T value,
         AcaciaReferenceValueEncoder<T> encoder)
@@ -199,22 +221,25 @@ public sealed class AcaciaReferencePayloadWriter
         ArgumentNullException.ThrowIfNull(encoder);
         var writer = new AcaciaReferenceValueWriter(_graph);
         encoder(writer, value);
-        WriteDynamicFieldBytes(fieldName, writer.Finish());
+        WriteDynamicFieldBytes(fieldId, fieldName, writer.Finish());
     }
 
     public void WriteDynamicArray<T>(
+        uint fieldId,
         string fieldName,
         T[]? values,
         AcaciaReferenceValueEncoder<T> encoder) =>
-        WriteDynamicSequence(fieldName, values, encoder);
+        WriteDynamicSequence(fieldId, fieldName, values, encoder);
 
     public void WriteDynamicList<T>(
+        uint fieldId,
         string fieldName,
         List<T>? values,
         AcaciaReferenceValueEncoder<T> encoder) =>
-        WriteDynamicSequence(fieldName, values, encoder);
+        WriteDynamicSequence(fieldId, fieldName, values, encoder);
 
     public void WriteDynamicSet<T>(
+        uint fieldId,
         string fieldName,
         HashSet<T>? values,
         AcaciaReferenceValueEncoder<T> encoder)
@@ -222,7 +247,7 @@ public sealed class AcaciaReferencePayloadWriter
         ArgumentNullException.ThrowIfNull(encoder);
         if (values is null)
         {
-            WriteDynamicFieldBytes(fieldName, ScriptReferenceWireEncoding.NullCollection);
+            WriteDynamicFieldBytes(fieldId, fieldName, ScriptReferenceWireEncoding.NullCollection);
             return;
         }
 
@@ -231,10 +256,11 @@ public sealed class AcaciaReferencePayloadWriter
             encoded.Add(EncodeValue(value, encoder));
         encoded.Sort(ScriptReferenceWireEncoding.ByteArrayComparer.Instance);
         RejectDuplicateSerializedValues(encoded, "set element");
-        WriteDynamicFieldBytes(fieldName, EncodeSequence(encoded));
+        WriteDynamicFieldBytes(fieldId, fieldName, EncodeSequence(encoded));
     }
 
     public void WriteDynamicDictionary<TKey, TValue>(
+        uint fieldId,
         string fieldName,
         Dictionary<TKey, TValue>? values,
         AcaciaReferenceValueEncoder<TKey> keyEncoder,
@@ -245,7 +271,7 @@ public sealed class AcaciaReferencePayloadWriter
         ArgumentNullException.ThrowIfNull(valueEncoder);
         if (values is null)
         {
-            WriteDynamicFieldBytes(fieldName, ScriptReferenceWireEncoding.NullCollection);
+            WriteDynamicFieldBytes(fieldId, fieldName, ScriptReferenceWireEncoding.NullCollection);
             return;
         }
 
@@ -280,7 +306,7 @@ public sealed class AcaciaReferencePayloadWriter
             value.CopyTo(bytes, offset);
             offset += value.Length;
         }
-        WriteDynamicFieldBytes(fieldName, bytes);
+        WriteDynamicFieldBytes(fieldId, fieldName, bytes);
     }
 
     internal ScriptReferenceCapturedPayload Finish()
@@ -293,16 +319,21 @@ public sealed class AcaciaReferencePayloadWriter
         {
             string missing = string.Join(
                 ", ",
-                _dynamicFieldNames.Where(name => !_dynamicFields.ContainsKey(name)));
+                _dynamicFieldNames.Where((_, index) =>
+                    !_dynamicFields.ContainsKey(_dynamicFieldIds![index])));
             throw new InvalidOperationException(
                 $"Reference payload capture did not write every declared dynamic field. Missing: {missing}.");
         }
 
-        var dynamicFields = new KeyValuePair<string, byte[]>[_dynamicFieldNames.Length];
+        var dynamicFields = new ScriptReferenceCapturedDynamicField[_dynamicFieldNames.Length];
         for (int index = 0; index < _dynamicFieldNames.Length; index++)
         {
+            uint fieldId = _dynamicFieldIds![index];
             string name = _dynamicFieldNames[index];
-            dynamicFields[index] = new KeyValuePair<string, byte[]>(name, _dynamicFields[name]);
+            dynamicFields[index] = new ScriptReferenceCapturedDynamicField(
+                fieldId,
+                name,
+                _dynamicFields[fieldId]);
         }
         return new ScriptReferenceCapturedPayload(
             _concreteTypeId,
@@ -311,6 +342,7 @@ public sealed class AcaciaReferencePayloadWriter
     }
 
     private void WriteDynamicSequence<T>(
+        uint fieldId,
         string fieldName,
         IReadOnlyCollection<T>? values,
         AcaciaReferenceValueEncoder<T> encoder)
@@ -318,14 +350,14 @@ public sealed class AcaciaReferencePayloadWriter
         ArgumentNullException.ThrowIfNull(encoder);
         if (values is null)
         {
-            WriteDynamicFieldBytes(fieldName, ScriptReferenceWireEncoding.NullCollection);
+            WriteDynamicFieldBytes(fieldId, fieldName, ScriptReferenceWireEncoding.NullCollection);
             return;
         }
 
         var encoded = new List<byte[]>(values.Count);
         foreach (T value in values)
             encoded.Add(EncodeValue(value, encoder));
-        WriteDynamicFieldBytes(fieldName, EncodeSequence(encoded));
+        WriteDynamicFieldBytes(fieldId, fieldName, EncodeSequence(encoded));
     }
 
     private byte[] EncodeValue<T>(T value, AcaciaReferenceValueEncoder<T> encoder)
@@ -752,7 +784,12 @@ internal readonly struct ScriptReferenceCanonicalIdentity :
 internal readonly record struct ScriptReferenceCapturedPayload(
     ulong ConcreteTypeId,
     byte[] FixedBlob,
-    KeyValuePair<string, byte[]>[] DynamicFields);
+    ScriptReferenceCapturedDynamicField[] DynamicFields);
+
+internal sealed record ScriptReferenceCapturedDynamicField(
+    uint FieldId,
+    string FieldName,
+    byte[] Data);
 
 internal static class ScriptReferenceWireEncoding
 {

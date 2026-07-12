@@ -8,7 +8,7 @@ use acacia_ecs::world::World;
 use thiserror::Error;
 
 use crate::field_map::{
-    array_get_element_slice, dynamic_toml_to_binary, try_apply_toml_to_blob,
+    array_get_element_slice, dynamic_toml_to_binary, element_fixed_size, try_apply_toml_to_blob,
     validate_dynamic_field_payload, AggregateLeaf, DynamicFieldEntry, DynamicFieldKind,
     DynamicReferenceRole, FieldBlobEntry, FieldMapResource, ReferenceFieldRole,
     SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR,
@@ -130,6 +130,10 @@ impl ReferencePayloadRole {
         self.link.target()
     }
 
+    pub const fn byte_offset(&self) -> usize {
+        self.link.byte_offset()
+    }
+
     pub const fn contract(&self) -> &ReferenceRoleContract {
         &self.contract
     }
@@ -176,6 +180,10 @@ impl ReferenceLink {
 
     pub const fn target(&self) -> ReferenceId {
         self.target
+    }
+
+    pub const fn byte_offset(&self) -> usize {
+        self.byte_offset
     }
 }
 
@@ -570,6 +578,31 @@ pub struct ReferenceEntry {
     payload: ReferencePayload,
     links: Vec<ReferenceLink>,
     gc_handle: GCHandle,
+    owner_revision: u64,
+    fixed_revision: u64,
+    dynamic_revisions: BTreeMap<String, u64>,
+    dynamic_reference_indexes: BTreeMap<String, Vec<ReferenceFieldIndexEntry>>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ReferenceFieldIndexEntry {
+    byte_offset: u32,
+    target: ReferenceId,
+    storage: ReferenceEdgeStorage,
+}
+
+impl ReferenceFieldIndexEntry {
+    pub const fn byte_offset(self) -> u32 {
+        self.byte_offset
+    }
+
+    pub const fn target(self) -> ReferenceId {
+        self.target
+    }
+
+    pub const fn storage(self) -> ReferenceEdgeStorage {
+        self.storage
+    }
 }
 
 impl ReferenceEntry {
@@ -604,6 +637,56 @@ impl ReferenceEntry {
     pub const fn gc_handle(&self) -> GCHandle {
         self.gc_handle
     }
+
+    pub const fn owner_revision(&self) -> u64 {
+        self.owner_revision
+    }
+
+    pub const fn fixed_revision(&self) -> u64 {
+        self.fixed_revision
+    }
+
+    pub fn dynamic_revision(&self, field_name: &str) -> Option<u64> {
+        self.dynamic_revisions.get(field_name).copied()
+    }
+
+    pub fn dynamic_revisions(&self) -> &BTreeMap<String, u64> {
+        &self.dynamic_revisions
+    }
+
+    pub fn dynamic_reference_index(&self, field_name: &str) -> Option<&[ReferenceFieldIndexEntry]> {
+        self.dynamic_reference_indexes
+            .get(field_name)
+            .map(Vec::as_slice)
+    }
+}
+
+fn build_dynamic_reference_indexes(
+    links: &[ReferenceLink],
+) -> Result<BTreeMap<String, Vec<ReferenceFieldIndexEntry>>, ReferenceTableError> {
+    let mut indexes = BTreeMap::<String, Vec<ReferenceFieldIndexEntry>>::new();
+    for link in links {
+        let ReferenceEdgeSlot::Dynamic { field, .. } = link.slot() else {
+            continue;
+        };
+        let byte_offset = u32::try_from(link.byte_offset()).map_err(|_| {
+            ReferenceTableError::InvalidSchema(
+                "dynamic reference byte offset exceeds packet index range".to_owned(),
+            )
+        })?;
+        indexes
+            .entry(field.clone())
+            .or_default()
+            .push(ReferenceFieldIndexEntry {
+                byte_offset,
+                target: link.target(),
+                storage: link.storage(),
+            });
+    }
+    for entries in indexes.values_mut() {
+        entries.sort_by_key(|entry| entry.byte_offset);
+    }
+    Ok(indexes)
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1212,12 +1295,22 @@ impl ReferenceSchema {
             layout.canonical_type_id,
             &payload,
         )?;
+        let dynamic_revisions = payload
+            .dynamic
+            .keys()
+            .map(|name| (name.clone(), 1))
+            .collect();
+        let dynamic_reference_indexes = build_dynamic_reference_indexes(&links)?;
         Ok(ReferenceEntry {
             concrete_type_id: layout.canonical_type_id,
             layout_id: layout.layout_id,
             payload,
             links,
             gc_handle,
+            owner_revision: 1,
+            fixed_revision: 1,
+            dynamic_revisions,
+            dynamic_reference_indexes,
         })
     }
 
@@ -1746,6 +1839,64 @@ fn reference_layout_fingerprint(
     ))
 }
 
+pub(crate) fn script_packet_layout_fingerprint(
+    blob: &FieldBlobEntry,
+) -> Result<(u64, Vec<u8>), String> {
+    script_packet_layout_signature(blob)
+}
+
+fn script_packet_layout_signature(blob: &FieldBlobEntry) -> Result<(u64, Vec<u8>), String> {
+    let mut bytes = Vec::new();
+    push_string(&mut bytes, "acacia-script-packet-layout-v1");
+    bytes.push(0);
+    bytes.extend_from_slice(&blob.blob_size.to_le_bytes());
+    bytes.extend_from_slice(&blob.blob_alignment.to_le_bytes());
+
+    let mut fixed_fields = blob.fields.iter().collect::<Vec<_>>();
+    fixed_fields.sort_by(|left, right| {
+        left.ecs_offset
+            .cmp(&right.ecs_offset)
+            .then_with(|| utf16_ordinal_cmp(&left.name, &right.name))
+            .then_with(|| left.type_tag.cmp(&right.type_tag))
+    });
+    push_len(&mut bytes, fixed_fields.len())?;
+    for field in fixed_fields {
+        push_string(&mut bytes, &field.name);
+        bytes.push(field.type_tag);
+        bytes.extend_from_slice(&field.ecs_offset.to_le_bytes());
+        let field_size = element_fixed_size(field.type_tag).ok_or_else(|| {
+            format!(
+                "script type {:#018x} field {:?} has unsupported fixed tag {}",
+                blob.type_id, field.name, field.type_tag
+            )
+        })?;
+        bytes.extend_from_slice(
+            &u32::try_from(field_size)
+                .map_err(|_| "fixed field size exceeds u32".to_owned())?
+                .to_le_bytes(),
+        );
+        if field.type_tag == FIELD_TAG_REFERENCE_RID {
+            push_packet_role(&mut bytes, 0, None);
+        }
+    }
+
+    let mut dynamic_fields = blob.dynamic_fields.iter().collect::<Vec<_>>();
+    dynamic_fields.sort_by(|left, right| utf16_ordinal_cmp(&left.name, &right.name));
+    push_len(&mut bytes, dynamic_fields.len())?;
+    for field in dynamic_fields {
+        push_packet_dynamic_layout(&mut bytes, field)?;
+    }
+
+    let layout_id = xxhash_rust::xxh64::xxh64(&bytes, 0);
+    if layout_id == 0 {
+        return Err(format!(
+            "script type {:#018x} produced reserved zero packet layout ID",
+            blob.type_id
+        ));
+    }
+    Ok((layout_id, bytes))
+}
+
 fn push_dynamic_layout(
     out: &mut Vec<u8>,
     resource: &FieldMapResource,
@@ -1889,6 +2040,81 @@ fn push_contract_identity(
         })?;
     push_string(out, &contract.declared_type);
     Ok(())
+}
+
+fn push_packet_dynamic_layout(out: &mut Vec<u8>, field: &DynamicFieldEntry) -> Result<(), String> {
+    push_string(out, &field.name);
+    out.push(field.kind as u8);
+    out.extend_from_slice(&[field.element_tag, field.key_tag, field.value_tag]);
+    push_packet_aggregate_layout(out, &field.element_layout)?;
+    push_packet_aggregate_layout(out, &field.key_layout)?;
+    push_packet_aggregate_layout(out, &field.value_layout)?;
+
+    match field.kind {
+        DynamicFieldKind::Scalar => {
+            push_packet_role_layout(out, 2, field.value_tag, &field.value_layout)
+        }
+        DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => {
+            push_packet_role_layout(out, 1, field.element_tag, &field.element_layout)
+        }
+        DynamicFieldKind::Dictionary => {
+            if field.key_tag == FIELD_TAG_REFERENCE_RID
+                || (field.key_tag == DYNAMIC_TAG_AGGREGATE
+                    && field
+                        .key_layout
+                        .iter()
+                        .any(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID))
+            {
+                return Err(format!(
+                    "script packet field {:?} contains a RID dictionary key",
+                    field.name
+                ));
+            }
+            push_packet_role_layout(out, 2, field.value_tag, &field.value_layout)
+        }
+    }
+}
+
+fn push_packet_aggregate_layout(
+    out: &mut Vec<u8>,
+    layout: &[crate::field_map::AggregateLeaf],
+) -> Result<(), String> {
+    let mut leaves = layout.iter().collect::<Vec<_>>();
+    leaves.sort_by(|left, right| {
+        utf16_ordinal_cmp(&left.path, &right.path).then_with(|| left.tag.cmp(&right.tag))
+    });
+    push_len(out, leaves.len())?;
+    for leaf in leaves {
+        push_string(out, &leaf.path);
+        out.push(leaf.tag);
+    }
+    Ok(())
+}
+
+fn push_packet_role_layout(
+    out: &mut Vec<u8>,
+    role: u8,
+    tag: u8,
+    layout: &[crate::field_map::AggregateLeaf],
+) -> Result<(), String> {
+    if tag == FIELD_TAG_REFERENCE_RID {
+        push_packet_role(out, role, None);
+    } else if tag == DYNAMIC_TAG_AGGREGATE {
+        let mut leaves = layout
+            .iter()
+            .filter(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID)
+            .collect::<Vec<_>>();
+        leaves.sort_by(|left, right| utf16_ordinal_cmp(&left.path, &right.path));
+        for leaf in leaves {
+            push_packet_role(out, role, Some(&leaf.path));
+        }
+    }
+    Ok(())
+}
+
+fn push_packet_role(out: &mut Vec<u8>, role: u8, aggregate_path: Option<&str>) {
+    out.push(role);
+    push_string(out, aggregate_path.unwrap_or(""));
 }
 
 fn push_len(out: &mut Vec<u8>, len: usize) -> Result<(), String> {
@@ -2550,6 +2776,7 @@ pub struct ScriptReferenceTable {
     entity: Option<Entity>,
     next_id: u64,
     revision: u64,
+    graph_revision: u64,
     entries: BTreeMap<ReferenceId, ReferenceEntry>,
 }
 
@@ -2566,6 +2793,7 @@ impl ScriptReferenceTable {
             entity: None,
             next_id: 1,
             revision: 0,
+            graph_revision: 1,
             entries: BTreeMap::new(),
         }
     }
@@ -2588,6 +2816,7 @@ impl ScriptReferenceTable {
             entity: Some(entity),
             next_id: 1,
             revision,
+            graph_revision: revision,
             entries: BTreeMap::new(),
         })
     }
@@ -2598,6 +2827,10 @@ impl ScriptReferenceTable {
 
     pub const fn revision(&self) -> u64 {
         self.revision
+    }
+
+    pub const fn graph_revision(&self) -> u64 {
+        self.graph_revision
     }
 
     pub const fn entity(&self) -> Option<Entity> {
@@ -2972,26 +3205,66 @@ impl ScriptReferenceTable {
         if gc_handle == GCHandle(0) {
             return Err(ReferenceTableError::NullGcHandle);
         }
+        let current = self
+            .entries
+            .get(&id)
+            .ok_or(ReferenceTableError::MissingReference(id))?
+            .gc_handle;
+        if current != GCHandle(0) {
+            return Ok(current);
+        }
+        let next_graph_revision = self.next_graph_revision()?;
         let entry = self
             .entries
             .get_mut(&id)
             .ok_or(ReferenceTableError::MissingReference(id))?;
         if entry.gc_handle == GCHandle(0) {
             entry.gc_handle = gc_handle;
+            self.graph_revision = next_graph_revision;
         }
         Ok(entry.gc_handle)
     }
 
     pub fn take_gc_handle(&mut self, id: ReferenceId) -> Result<GCHandle, ReferenceTableError> {
+        let current = self
+            .entries
+            .get(&id)
+            .ok_or(ReferenceTableError::MissingReference(id))?
+            .gc_handle;
+        if current == GCHandle(0) {
+            return Ok(current);
+        }
+        let next_graph_revision = self.next_graph_revision()?;
         let entry = self
             .entries
             .get_mut(&id)
             .ok_or(ReferenceTableError::MissingReference(id))?;
-        Ok(std::mem::replace(&mut entry.gc_handle, GCHandle(0)))
+        let taken = std::mem::replace(&mut entry.gc_handle, GCHandle(0));
+        if taken != GCHandle(0) {
+            self.graph_revision = next_graph_revision;
+        }
+        Ok(taken)
     }
 
-    pub fn drain_gc_handles(&mut self) -> Vec<DrainedReferenceHandle> {
-        self.entries
+    pub(crate) fn preflight_drain_gc_handles(&self) -> Result<usize, ReferenceTableError> {
+        let count = self
+            .entries
+            .values()
+            .filter(|entry| entry.gc_handle != GCHandle(0))
+            .count();
+        if count != 0 {
+            self.next_graph_revision()?;
+        }
+        Ok(count)
+    }
+
+    pub fn drain_gc_handles(&mut self) -> Result<Vec<DrainedReferenceHandle>, ReferenceTableError> {
+        if self.preflight_drain_gc_handles()? == 0 {
+            return Ok(Vec::new());
+        }
+        let graph_revision = self.next_graph_revision()?;
+        let drained = self
+            .entries
             .iter_mut()
             .filter_map(|(id, entry)| {
                 let gc_handle = std::mem::replace(&mut entry.gc_handle, GCHandle(0));
@@ -3002,7 +3275,9 @@ impl ScriptReferenceTable {
                     gc_handle,
                 })
             })
-            .collect()
+            .collect::<Vec<_>>();
+        self.graph_revision = graph_revision;
+        Ok(drained)
     }
 
     pub fn root(&self, id: ReferenceId) -> Result<ReferenceRoot, ReferenceTableError> {
@@ -3144,7 +3419,7 @@ impl ScriptReferenceTable {
 
         Ok(ReferenceMark {
             owner: self.owner,
-            revision: self.revision,
+            revision: self.graph_revision,
             reachable,
         })
     }
@@ -3159,9 +3434,9 @@ impl ScriptReferenceTable {
                 actual: mark.owner,
             });
         }
-        if mark.revision != self.revision {
+        if mark.revision != self.graph_revision {
             return Err(ReferenceTableError::StaleMark {
-                expected_revision: self.revision,
+                expected_revision: self.graph_revision,
                 actual_revision: mark.revision,
             });
         }
@@ -3175,6 +3450,7 @@ impl ScriptReferenceTable {
             return Ok(Vec::new());
         }
         let revision = self.next_revision()?;
+        let graph_revision = self.next_graph_revision()?;
         let mut collected = Vec::with_capacity(unreachable.len());
         for id in unreachable {
             let entry = self
@@ -3184,6 +3460,7 @@ impl ScriptReferenceTable {
             collected.push(CollectedReference { id, entry });
         }
         self.revision = revision;
+        self.graph_revision = graph_revision;
         Ok(collected)
     }
 
@@ -3206,6 +3483,7 @@ impl ScriptReferenceTable {
             entity: None,
             next_id: self.next_id,
             revision: 0,
+            graph_revision: 1,
             entries,
         }
     }
@@ -3222,6 +3500,44 @@ impl ScriptReferenceTable {
         }
     }
 
+    pub fn staged_snapshot(&self) -> Self {
+        self.snapshot()
+    }
+
+    pub fn commit_staged(
+        &mut self,
+        expected_owner: ReferenceOwnerId,
+        expected_revision: u64,
+        mut staged: ScriptReferenceTable,
+    ) -> Result<(), ReferenceTableError> {
+        if self.owner != expected_owner || staged.owner != expected_owner {
+            return Err(ReferenceTableError::CrossOwner {
+                expected: self.owner,
+                actual: staged.owner,
+            });
+        }
+        if self.revision != expected_revision {
+            return Err(ReferenceTableError::StaleStagedCommit {
+                expected_revision,
+                actual_revision: self.revision,
+            });
+        }
+        if self.entity != staged.entity {
+            return Err(ReferenceTableError::InvalidMutationSource(
+                "staged reference table entity changed before commit".to_owned(),
+            ));
+        }
+        staged.validate_graph()?;
+        if self.next_id == staged.next_id && self.entries == staged.entries {
+            return Ok(());
+        }
+        if staged.revision <= self.revision {
+            staged.revision = self.next_revision()?;
+        }
+        *self = staged;
+        Ok(())
+    }
+
     fn snapshot(&self) -> Self {
         Self {
             schema: Arc::clone(&self.schema),
@@ -3229,12 +3545,19 @@ impl ScriptReferenceTable {
             entity: self.entity,
             next_id: self.next_id,
             revision: self.revision,
+            graph_revision: self.graph_revision,
             entries: self.entries.clone(),
         }
     }
 
     fn next_revision(&self) -> Result<u64, ReferenceTableError> {
         self.revision
+            .checked_add(1)
+            .ok_or(ReferenceTableError::RevisionExhausted)
+    }
+
+    fn next_graph_revision(&self) -> Result<u64, ReferenceTableError> {
+        self.graph_revision
             .checked_add(1)
             .ok_or(ReferenceTableError::RevisionExhausted)
     }
@@ -3265,9 +3588,11 @@ impl ScriptReferenceTable {
             .schema
             .build_reference_entry(concrete_type_id, payload, GCHandle(0))?;
         let revision = self.next_revision()?;
+        let graph_revision = self.next_graph_revision()?;
         let id = self.allocate_id()?;
         self.entries.insert(id, entry);
         self.revision = revision;
+        self.graph_revision = graph_revision;
         Ok(id)
     }
 
@@ -3315,6 +3640,7 @@ impl ScriptReferenceTable {
             });
             self.entries.insert(id, entry);
             self.revision = self.next_revision()?;
+            self.graph_revision = self.next_graph_revision()?;
         }
         self.validate_graph()?;
         Ok(adopted)
@@ -3336,6 +3662,7 @@ impl ScriptReferenceTable {
             .schema
             .build_reference_entry(concrete_type_id, payload, GCHandle(0))?;
         let revision = self.next_revision()?;
+        let graph_revision = self.next_graph_revision()?;
         self.next_id = self.next_id.max(
             id.get()
                 .checked_add(1)
@@ -3343,6 +3670,7 @@ impl ScriptReferenceTable {
         );
         self.entries.insert(id, entry);
         self.revision = revision;
+        self.graph_revision = graph_revision;
         Ok(())
     }
 
@@ -3355,14 +3683,56 @@ impl ScriptReferenceTable {
             .entries
             .get(&id)
             .ok_or(ReferenceTableError::MissingReference(id))?;
-        let entry = self.schema.build_reference_entry(
-            current.concrete_type_id,
-            payload,
-            current.gc_handle,
-        )?;
+        let concrete_type_id = current.concrete_type_id;
+        let gc_handle = current.gc_handle;
+        let previous_payload = current.payload.clone();
+        let previous_owner_revision = current.owner_revision;
+        let previous_fixed_revision = current.fixed_revision;
+        let previous_dynamic_revisions = current.dynamic_revisions.clone();
+        let previous_links = current.links.clone();
+        if previous_payload == payload {
+            return Ok(());
+        }
+        let mut entry = self
+            .schema
+            .build_reference_entry(concrete_type_id, payload, gc_handle)?;
+        entry.concrete_type_id = concrete_type_id;
+        entry.owner_revision = previous_owner_revision
+            .checked_add(1)
+            .ok_or(ReferenceTableError::RevisionExhausted)?;
+        entry.fixed_revision = if previous_payload.fixed != entry.payload.fixed {
+            previous_fixed_revision
+                .checked_add(1)
+                .ok_or(ReferenceTableError::RevisionExhausted)?
+        } else {
+            previous_fixed_revision
+        };
+        for (field_name, bytes) in &entry.payload.dynamic {
+            let previous_revision = previous_dynamic_revisions
+                .get(field_name)
+                .copied()
+                .unwrap_or(0);
+            let changed = previous_payload.dynamic.get(field_name) != Some(bytes);
+            let next = if changed {
+                previous_revision
+                    .checked_add(1)
+                    .ok_or(ReferenceTableError::RevisionExhausted)?
+            } else {
+                previous_revision.max(1)
+            };
+            entry.dynamic_revisions.insert(field_name.clone(), next);
+        }
         let revision = self.next_revision()?;
+        let graph_revision = if previous_links != entry.links {
+            Some(self.next_graph_revision()?)
+        } else {
+            None
+        };
         self.entries.insert(id, entry);
         self.revision = revision;
+        if let Some(graph_revision) = graph_revision {
+            self.graph_revision = graph_revision;
+        }
         Ok(())
     }
 
@@ -3371,11 +3741,13 @@ impl ScriptReferenceTable {
             return Err(ReferenceTableError::MissingReference(id));
         }
         let revision = self.next_revision()?;
+        let graph_revision = self.next_graph_revision()?;
         let entry = self
             .entries
             .remove(&id)
             .ok_or(ReferenceTableError::MissingReference(id))?;
         self.revision = revision;
+        self.graph_revision = graph_revision;
         Ok(entry)
     }
 
@@ -3462,6 +3834,28 @@ impl Clone for ScriptReferenceTable {
     fn clone(&self) -> Self {
         self.clone_detached()
     }
+}
+
+fn tables_equal_ignoring_handles(
+    left: &ScriptReferenceTable,
+    right: &ScriptReferenceTable,
+) -> bool {
+    left.owner == right.owner
+        && left.entity == right.entity
+        && left.next_id == right.next_id
+        && left.entries.len() == right.entries.len()
+        && left.entries.iter().all(|(id, left_entry)| {
+            right.entries.get(id).is_some_and(|right_entry| {
+                left_entry.concrete_type_id == right_entry.concrete_type_id
+                    && left_entry.layout_id == right_entry.layout_id
+                    && left_entry.payload == right_entry.payload
+                    && left_entry.links == right_entry.links
+                    && left_entry.owner_revision == right_entry.owner_revision
+                    && left_entry.fixed_revision == right_entry.fixed_revision
+                    && left_entry.dynamic_revisions == right_entry.dynamic_revisions
+                    && left_entry.dynamic_reference_indexes == right_entry.dynamic_reference_indexes
+            })
+        })
 }
 
 impl ReferenceTableTransaction<'_> {
@@ -3557,31 +3951,64 @@ impl ReferenceTableTransaction<'_> {
         if gc_handle == GCHandle(0) {
             return Err(ReferenceTableError::NullGcHandle);
         }
+        let current = self
+            .working
+            .entries
+            .get(&id)
+            .ok_or(ReferenceTableError::MissingReference(id))?
+            .gc_handle;
+        if current != GCHandle(0) {
+            return Ok(current);
+        }
+        let graph_revision = self.working.next_graph_revision()?;
         let entry = self
             .working
             .entries
             .get_mut(&id)
             .ok_or(ReferenceTableError::MissingReference(id))?;
-        if entry.gc_handle == GCHandle(0) {
-            entry.gc_handle = gc_handle;
-        }
+        entry.gc_handle = gc_handle;
+        self.working.graph_revision = graph_revision;
         Ok(entry.gc_handle)
     }
 
     pub fn take_gc_handle(&mut self, id: ReferenceId) -> Result<GCHandle, ReferenceTableError> {
+        let current = self
+            .working
+            .entries
+            .get(&id)
+            .ok_or(ReferenceTableError::MissingReference(id))?
+            .gc_handle;
+        if current == GCHandle(0) {
+            return Ok(current);
+        }
+        let graph_revision = self.working.next_graph_revision()?;
         let entry = self
             .working
             .entries
             .get_mut(&id)
             .ok_or(ReferenceTableError::MissingReference(id))?;
-        Ok(std::mem::replace(&mut entry.gc_handle, GCHandle(0)))
+        let taken = std::mem::replace(&mut entry.gc_handle, GCHandle(0));
+        self.working.graph_revision = graph_revision;
+        Ok(taken)
     }
 
     pub fn commit(mut self) -> Result<(), ReferenceTableError> {
         self.working.validate_graph()?;
-        let minimum_revision = self.target.next_revision()?;
-        if self.working.revision < minimum_revision {
-            self.working.revision = minimum_revision;
+        if self.target.next_id == self.working.next_id
+            && self.target.entries == self.working.entries
+        {
+            return Ok(());
+        }
+        if tables_equal_ignoring_handles(self.target, &self.working) {
+            self.working.revision = self.target.revision;
+            if self.working.graph_revision <= self.target.graph_revision {
+                self.working.graph_revision = self.target.next_graph_revision()?;
+            }
+        } else {
+            let minimum_revision = self.target.next_revision()?;
+            if self.working.revision < minimum_revision {
+                self.working.revision = minimum_revision;
+            }
         }
         *self.target = self.working;
         Ok(())
@@ -3627,6 +4054,13 @@ pub enum ReferenceTableError {
         "reference mark revision {actual_revision} is stale; table revision is {expected_revision}"
     )]
     StaleMark {
+        expected_revision: u64,
+        actual_revision: u64,
+    },
+    #[error(
+        "staged reference commit expected revision {expected_revision}, but live table is {actual_revision}"
+    )]
+    StaleStagedCommit {
         expected_revision: u64,
         actual_revision: u64,
     },
@@ -5006,7 +5440,7 @@ mod tests {
     }
 
     #[test]
-    fn every_transaction_commit_invalidates_prior_pointer_revision() {
+    fn no_op_transaction_preserves_revision_but_handle_change_invalidates() {
         let mut table = new_table();
         let id = table.create(TYPE_B).unwrap();
         let root = table.root(id).unwrap();
@@ -5014,22 +5448,123 @@ mod tests {
         let mark = table.mark(&[root]).unwrap();
         let revision = table.revision();
         table.transaction().commit().unwrap();
-        assert!(table.revision() > revision);
-        assert!(matches!(
-            table.sweep(mark),
-            Err(ReferenceTableError::StaleMark { .. })
-        ));
+        assert_eq!(table.revision(), revision);
+        assert!(table.sweep(mark).unwrap().is_empty());
 
         let mark = table.mark(&[root]).unwrap();
         let revision = table.revision();
+        let graph_revision = table.graph_revision();
         let mut transaction = table.transaction();
         transaction.try_install_gc_handle(id, GCHandle(71)).unwrap();
         transaction.commit().unwrap();
-        assert!(table.revision() > revision);
+        assert_eq!(table.revision(), revision);
+        assert!(table.graph_revision() > graph_revision);
         assert!(matches!(
             table.sweep(mark),
             Err(ReferenceTableError::StaleMark { .. })
         ));
+    }
+
+    #[test]
+    fn entry_revisions_advance_only_for_changed_payload_sections() {
+        let mut table = new_table();
+        let id = table.insert(TYPE_A, payload_a(Targets::default())).unwrap();
+        let initial_table_revision = table.revision();
+        let initial = table.get(id).unwrap();
+        assert_eq!(initial.owner_revision(), 1);
+        assert_eq!(initial.fixed_revision(), 1);
+        assert_eq!(initial.dynamic_revision("Array"), Some(1));
+
+        let same = initial.payload().clone();
+        table.replace_payload(id, same).unwrap();
+        assert_eq!(table.revision(), initial_table_revision);
+        let unchanged = table.get(id).unwrap();
+        assert_eq!(unchanged.owner_revision(), 1);
+        assert_eq!(unchanged.fixed_revision(), 1);
+        assert_eq!(unchanged.dynamic_revision("Array"), Some(1));
+
+        let mut changed = unchanged.payload().clone();
+        changed.dynamic.insert("Array".to_owned(), collection(&[0]));
+        table.replace_payload(id, changed).unwrap();
+        let changed = table.get(id).unwrap();
+        assert_eq!(changed.owner_revision(), 2);
+        assert_eq!(changed.fixed_revision(), 1);
+        assert_eq!(changed.dynamic_revision("Array"), Some(2));
+        assert_eq!(changed.dynamic_revision("List"), Some(1));
+    }
+
+    #[test]
+    fn script_packet_layout_signature_goldens() {
+        let zero = field_blob(0x100, 0, Vec::new(), Vec::new(), Vec::new());
+        let (zero_hash, zero_signature) = script_packet_layout_signature(&zero).unwrap();
+
+        let dynamic = DynamicFieldEntry {
+            kind: DynamicFieldKind::Dictionary,
+            element_tag: 0,
+            key_tag: DYNAMIC_TAG_STRING,
+            value_tag: DYNAMIC_TAG_AGGREGATE,
+            name: "Lookup".to_owned(),
+            aliases: vec!["OldLookup".to_owned()],
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: vec![
+                AggregateLeaf {
+                    path: "Child".to_owned(),
+                    tag: FIELD_TAG_REFERENCE_RID,
+                    aliases: vec!["OldChild".to_owned()],
+                },
+                AggregateLeaf {
+                    path: "Value".to_owned(),
+                    tag: DYNAMIC_TAG_I32,
+                    aliases: Vec::new(),
+                },
+            ],
+        };
+        let rich = field_blob(
+            0x200,
+            8,
+            vec![FieldEntry {
+                type_tag: FIELD_TAG_REFERENCE_RID,
+                ecs_offset: 0,
+                name: "Root".to_owned(),
+                aliases: vec!["OldRoot".to_owned()],
+            }],
+            vec![dynamic],
+            vec![DynamicFieldDefault {
+                name: "Lookup".to_owned(),
+                bytes: (-1i32).to_le_bytes().to_vec(),
+            }],
+        );
+        let (rich_hash, rich_signature) = script_packet_layout_signature(&rich).unwrap();
+
+        assert_eq!(zero_hash, 0x0ad3_ffdb_8c65_6293);
+        assert_eq!(
+            hex(&zero_signature),
+            "1e0000006163616369612d7363726970742d7061636b65742d6c61796f75742d76310000000000010000000000000000000000"
+        );
+        assert_eq!(rich_hash, 0x4cee_9d3b_1041_6ddf);
+        assert_eq!(
+            hex(&rich_signature),
+            "1e0000006163616369612d7363726970742d7061636b65742d6c61796f75742d76310008000000080000000100000004000000526f6f7414000008000000000000000001000000060000004c6f6f6b757003000d13000000000000000002000000050000004368696c64140500000056616c75650102050000004368696c64"
+        );
+
+        let mut excluded_metadata = rich.clone();
+        excluded_metadata.type_aliases.push(0x201);
+        excluded_metadata.fields[0]
+            .aliases
+            .push("OlderRoot".to_owned());
+        excluded_metadata.dynamic_fields[0]
+            .aliases
+            .push("OlderLookup".to_owned());
+        excluded_metadata.dynamic_defaults[0].bytes = 0i32.to_le_bytes().to_vec();
+        assert_eq!(
+            script_packet_layout_signature(&excluded_metadata).unwrap(),
+            (rich_hash, rich_signature)
+        );
+    }
+
+    fn hex(bytes: &[u8]) -> String {
+        bytes.iter().map(|byte| format!("{byte:02x}")).collect()
     }
 
     #[test]

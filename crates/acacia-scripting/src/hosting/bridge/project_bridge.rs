@@ -3,18 +3,9 @@ use std::path::Path;
 use super::callback::{require_managed_abi_version, resolve_callback};
 use super::CoreClrHost;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
-#[cfg(feature = "acacia-physics2d")]
-use crate::dispatch::OnCollision2DFn;
-#[cfg(feature = "acacia-physics3d")]
-use crate::dispatch::OnCollision3DFn;
-#[cfg(feature = "acacia-physics2d")]
-use crate::dispatch::OnTrigger2DFn;
-#[cfg(feature = "acacia-physics3d")]
-use crate::dispatch::OnTrigger3DFn;
 use crate::dispatch::{
-    DispatchBatchFn, ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn,
-    ManagedPlayExitFn, ManagedPlayFreeFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn,
-    OnReferencesCollectedFn, ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
+    ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn,
+    ManagedPlayFreeFn, ManagedScriptDispatchPacketFn, ScriptDispatcher,
 };
 use crate::hosting::runtime::ScriptingError;
 
@@ -28,89 +19,12 @@ impl CoreClrHost {
 
         require_managed_abi_version(&self.runtime, assembly, &bootstrap_type, "NativeVersion")?;
 
-        let on_awake = resolve_callback::<OnAwakeFn>(
+        let dispatch_packet = resolve_callback::<ManagedScriptDispatchPacketFn>(
             &self.runtime,
             assembly,
             &bootstrap_type,
-            "NativeOnAwake",
+            "NativeDispatchPacket",
         )?;
-        let begin_script_frame = resolve_callback::<ScriptFrameFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeBeginScriptFrame",
-        )?;
-        let end_script_frame = resolve_callback::<ScriptFrameFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeEndScriptFrame",
-        )?;
-        let on_enable = resolve_callback::<OnEnableFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeOnEnable",
-        )?;
-        let on_disable = resolve_callback::<OnDisableFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeOnDisable",
-        )?;
-        let dispatch_batch = resolve_callback::<DispatchBatchFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeDispatchBatch",
-        )?;
-        let on_destroy = resolve_callback::<OnDestroyFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeOnDestroy",
-        )?;
-        let on_references_collected = resolve_callback::<OnReferencesCollectedFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeOnReferencesCollected",
-        )?;
-        #[cfg(feature = "acacia-physics3d")]
-        let on_collision_3d = resolve_callback::<OnCollision3DFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeOnCollision3D",
-        )?;
-        #[cfg(feature = "acacia-physics3d")]
-        let on_trigger_3d = resolve_callback::<OnTrigger3DFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeOnTrigger3D",
-        )?;
-        #[cfg(feature = "acacia-physics2d")]
-        let on_collision_2d = resolve_callback::<OnCollision2DFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeOnCollision2D",
-        )?;
-        #[cfg(feature = "acacia-physics2d")]
-        let on_trigger_2d = resolve_callback::<OnTrigger2DFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeOnTrigger2D",
-        )?;
-        let swap_events = resolve_callback::<SwapEventsFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeSwapEvents",
-        )?;
-
         let data_load = resolve_callback::<DataLoadFn>(
             &self.runtime,
             assembly,
@@ -159,31 +73,7 @@ impl CoreClrHost {
 
         Ok((
             ScriptDispatcher {
-                dispatch_batch: Some(dispatch_batch),
-                on_destroy: Some(on_destroy),
-                on_references_collected: Some(on_references_collected),
-                on_awake: Some(on_awake),
-                on_enable: Some(on_enable),
-                on_disable: Some(on_disable),
-                #[cfg(feature = "acacia-physics3d")]
-                on_collision_3d: Some(on_collision_3d),
-                #[cfg(not(feature = "acacia-physics3d"))]
-                on_collision_3d: None,
-                #[cfg(feature = "acacia-physics3d")]
-                on_trigger_3d: Some(on_trigger_3d),
-                #[cfg(not(feature = "acacia-physics3d"))]
-                on_trigger_3d: None,
-                #[cfg(feature = "acacia-physics2d")]
-                on_collision_2d: Some(on_collision_2d),
-                #[cfg(not(feature = "acacia-physics2d"))]
-                on_collision_2d: None,
-                #[cfg(feature = "acacia-physics2d")]
-                on_trigger_2d: Some(on_trigger_2d),
-                #[cfg(not(feature = "acacia-physics2d"))]
-                on_trigger_2d: None,
-                swap_events: Some(swap_events),
-                begin_script_frame: Some(begin_script_frame),
-                end_script_frame: Some(end_script_frame),
+                dispatch_packet: Some(dispatch_packet),
             },
             DataDispatcher {
                 load: Some(data_load),

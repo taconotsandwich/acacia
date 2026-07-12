@@ -4,8 +4,8 @@ use acacia_core::ComponentTypeId;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::field_map::{
-    canonicalize_authored_script_table, validate_dynamic_field_payload, DynamicFieldEntry,
-    FieldMapResource, SerializedTypeOwnerKind,
+    canonicalize_authored_script_table, validate_dynamic_field_payload, FieldMapResource,
+    SerializedTypeOwnerKind,
 };
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
@@ -126,44 +126,6 @@ pub(super) fn script_has_dynamic_fields(world: &acacia_ecs::World, type_id: Scri
         .and_then(|fmr| fmr.get_by_id(type_id.0))
         .is_some_and(|entry| !entry.dynamic_fields.is_empty())
 }
-
-pub(super) fn reject_generic_reference_write(field: &DynamicFieldEntry) -> Result<(), StatusCode> {
-    if field.contains_reference_rid() {
-        set_last_error(
-            "serialized-reference fields must be written through the atomic reference mutation API",
-        );
-        return Err(StatusCode::InvalidArgument);
-    }
-    Ok(())
-}
-
-mod array;
-pub use array::{
-    acacia_script_get_array_element, acacia_script_get_array_length,
-    acacia_script_set_array_element,
-};
-
-mod list;
-pub use list::{acacia_script_list_insert_element, acacia_script_list_remove_element};
-
-mod dynamic;
-pub use dynamic::{
-    acacia_script_get_dynamic_field, acacia_script_get_dynamic_field_version,
-    acacia_script_set_dynamic_field,
-};
-
-mod hash_collection;
-pub use hash_collection::{
-    acacia_script_dictionary_clear, acacia_script_dictionary_get_count,
-    acacia_script_dictionary_get_entry, acacia_script_dictionary_remove,
-    acacia_script_dictionary_try_get, acacia_script_dictionary_upsert, acacia_script_hash_set_add,
-    acacia_script_hash_set_clear, acacia_script_hash_set_contains,
-    acacia_script_hash_set_get_count, acacia_script_hash_set_get_element,
-    acacia_script_hash_set_remove,
-};
-
-mod transaction;
-pub use transaction::acacia_script_commit_aggregate_root_fields;
 
 mod loader;
 pub use loader::acacia_field_map_load;
@@ -526,30 +488,5 @@ pub(super) fn hydrate_resolved_dynamic_fields(
 
     for (name, bytes) in resolved.overlays {
         fields.set(script_type_id.0, name, DynamicFieldValue::binary(bytes));
-    }
-}
-
-#[cfg(test)]
-mod source_tests {
-    #[test]
-    fn collection_hot_paths_borrow_metadata_names_and_read_payloads() {
-        let array = include_str!("fields/array.rs");
-        let list = include_str!("fields/list.rs");
-        let hash = include_str!("fields/hash_collection.rs");
-        let transaction = include_str!("fields/transaction.rs");
-
-        assert!(array.contains("Result<&'a DynamicFieldEntry, StatusCode>"));
-        assert!(array.contains("Result<&'a str, StatusCode>"));
-        assert!(array.contains("array_get_element_slice"));
-        assert!(!array.contains("Ok(field.clone())"));
-        assert!(!array.contains("value.bytes.clone()"));
-        assert!(!list.contains("value.bytes.clone()"));
-        assert!(hash.contains("Result<&'a DynamicFieldEntry, StatusCode>"));
-        assert!(hash.contains("with_dictionary_value"));
-        assert!(hash.contains("with_dictionary_entry"));
-        assert!(hash.contains("with_hash_set_element"));
-        assert!(!hash.contains("Ok(field.clone())"));
-        assert!(transaction.contains("set_batch"));
-        assert!(!transaction.contains("fields.clone()"));
     }
 }

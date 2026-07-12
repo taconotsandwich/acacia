@@ -407,6 +407,10 @@ public sealed class AddressReferencePayload : IReferencePayload
 [Serializable]
 public sealed class ForgedReferencePayload : IReferencePayload, IAcaciaReferenceObject
 {
+    public ulong AcaciaReferenceTypeId => 1;
+
+    public ulong AcaciaReferenceLayoutId => 1;
+
     public ReferenceAttachment AcaciaReferenceAttachment => default;
 
     public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer)

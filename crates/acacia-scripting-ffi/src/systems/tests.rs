@@ -3,13 +3,15 @@ use std::cell::{Cell, RefCell};
 
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::world::World;
-use acacia_scripting_core::dispatch::{
-    ScriptBatchEntry, BATCH_FLAG_INVOKE, BATCH_FLAG_START, BATCH_PHASE_FIXED_UPDATE,
-    BATCH_PHASE_LATE_UPDATE, BATCH_PHASE_UPDATE,
-};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_fatal;
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
+use acacia_scripting_core::script_packet::{
+    DispatchControlRecord, DispatchLifecycleEntry, DispatchPhaseEntry, DispatchPhaseRecord, Opcode,
+    PacketHeader, PacketStatus, PacketView, ScriptDispatchControl, ScriptDispatchPhase,
+    ScriptStorageEpoch, WireResult, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START,
+};
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 
@@ -21,8 +23,8 @@ use acacia_scripting_core::ffi::world_ptr::{self, clear_world_ptr};
 // ---------------------------------------------------------------------------
 // Mock managed batch loop.
 //
-// `mock_dispatch_batch` is a faithful Rust port of the managed
-// `ScriptBridge.InvokeDispatchBatch` two-pass loop (Start, then phase callback):
+// `mock_dispatch_packet` is a faithful Rust port of the managed packet
+// phase/control loops (Start, then phase callback):
 // same flag gating, same overlay bracketing around Start
 // and the phase callback, same frame bracketing around the whole batch, and
 // the same fatal-stops-batch early return (`GuardWithFatalSignal` returning
@@ -33,6 +35,10 @@ use acacia_scripting_core::ffi::world_ptr::{self, clear_world_ptr};
 
 type LifecycleHook = fn(u64, u64);
 type PhaseHook = fn(u64, u64, f32);
+
+const PHASE_UPDATE: u32 = 0;
+const PHASE_FIXED_UPDATE: u32 = 1;
+const PHASE_LATE_UPDATE: u32 = 2;
 
 thread_local! {
     static HOOK_START: Cell<Option<LifecycleHook>> = const { Cell::new(None) };
@@ -45,31 +51,77 @@ thread_local! {
     static BATCH_CALLS: RefCell<Vec<(u32, i32)>> = const { RefCell::new(Vec::new()) };
 }
 
-unsafe extern "C" fn mock_dispatch_batch(
-    entries: *const ScriptBatchEntry,
-    count: i32,
-    phase: u32,
-    delta_time: f32,
-) {
-    BATCH_CALLS.with(|v| v.borrow_mut().push((phase, count)));
-    let entries = if entries.is_null() || count <= 0 {
-        &[]
-    } else {
-        std::slice::from_raw_parts(entries, count as usize)
+unsafe extern "C" fn mock_dispatch_packet(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    if packet_ptr.is_null() || packet_len < PACKET_HEADER_BYTES as u32 {
+        return u32::from(PacketStatus::InvalidPacket);
+    }
+    let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
+    let request_header = match PacketHeader::decode(packet) {
+        Ok(header) => header,
+        Err(_) => return u32::from(PacketStatus::InvalidPacket),
     };
-    // The managed loop opens the frame-scope caches before any per-script work
-    // and closes them in a `finally`, so the close runs even when a fatal
-    // stops the batch early.
-    mock_frame_begin();
-    mock_batch_passes(entries, phase, delta_time);
-    mock_frame_end();
+    let status = match PacketView::decode_request(packet) {
+        Ok(view) => match view.header().opcode {
+            Opcode::DispatchPhase => mock_dispatch_phase(&view),
+            Opcode::DispatchControl => mock_dispatch_controls(&view),
+            _ => Err(
+                acacia_scripting_core::script_packet::WireError::InvalidSemantics(
+                    "test dispatcher received a non-dispatch opcode",
+                ),
+            ),
+        }
+        .map_or(PacketStatus::InvalidPacket, |()| PacketStatus::Ok),
+        Err(_) => PacketStatus::InvalidPacket,
+    };
+
+    packet.fill(0);
+    let response = PacketHeader {
+        opcode: request_header.opcode,
+        flags: PACKET_FLAG_RESPONSE,
+        status,
+        used_bytes: PACKET_HEADER_BYTES as u32,
+        required_bytes: PACKET_HEADER_BYTES as u32,
+        record_count: 0,
+        records_offset: 0,
+        payload_offset: 0,
+        payload_length: 0,
+        request_id: request_header.request_id,
+        transaction_id: 0,
+        storage_epoch: request_header.storage_epoch,
+    };
+    if response.encode(packet).is_err() {
+        return u32::from(PacketStatus::Internal);
+    }
+    u32::from(status)
 }
 
-fn mock_batch_passes(entries: &[ScriptBatchEntry], phase: u32, delta_time: f32) {
-    // Pass 1 (Update phase only): Start unstarted scripts.
-    if phase == BATCH_PHASE_UPDATE {
+fn mock_dispatch_phase(view: &PacketView<'_>) -> WireResult<()> {
+    view.validate_top_level::<DispatchPhaseRecord>()?;
+    let header = view.header();
+    let phase = view.records::<DispatchPhaseRecord>(header.records_offset, 1, "test phase")?[0];
+    let entries = view.records::<DispatchPhaseEntry>(
+        phase.entries_offset,
+        phase.entry_count,
+        "test phase entries",
+    )?;
+    phase.validate_entries(&entries)?;
+    let phase_number = u32::from(u16::from(phase.phase));
+    BATCH_CALLS.with(|calls| {
+        calls.borrow_mut().push((
+            phase_number,
+            i32::try_from(entries.len()).expect("test phase entry count exceeds i32"),
+        ));
+    });
+    mock_frame_begin();
+    mock_phase_passes(&entries, phase.phase, phase.delta_seconds);
+    mock_frame_end();
+    Ok(())
+}
+
+fn mock_phase_passes(entries: &[DispatchPhaseEntry], phase: ScriptDispatchPhase, delta_time: f32) {
+    if phase == ScriptDispatchPhase::Update {
         for e in entries {
-            if e.flags & BATCH_FLAG_START != 0 {
+            if e.flags & PHASE_ENTRY_FLAG_START != 0 {
                 script_commands::begin_script_overlay();
                 if let Some(f) = HOOK_START.with(|h| h.get()) {
                     f(e.gc_handle, e.entity_bits);
@@ -82,27 +134,25 @@ fn mock_batch_passes(entries: &[ScriptBatchEntry], phase: u32, delta_time: f32) 
         }
     }
 
-    // Pass 2: the phase callback.
     for e in entries {
-        if e.flags & BATCH_FLAG_INVOKE != 0 {
+        if e.flags & PHASE_ENTRY_FLAG_INVOKE != 0 {
             script_commands::begin_script_overlay();
             match phase {
-                BATCH_PHASE_UPDATE => {
+                ScriptDispatchPhase::Update => {
                     if let Some(f) = HOOK_UPDATE.with(|h| h.get()) {
                         f(e.gc_handle, e.entity_bits, delta_time);
                     }
                 }
-                BATCH_PHASE_FIXED_UPDATE => {
+                ScriptDispatchPhase::FixedUpdate => {
                     if let Some(f) = HOOK_FIXED.with(|h| h.get()) {
                         f(e.gc_handle, e.entity_bits, delta_time);
                     }
                 }
-                BATCH_PHASE_LATE_UPDATE => {
+                ScriptDispatchPhase::LateUpdate => {
                     if let Some(f) = HOOK_LATE.with(|h| h.get()) {
                         f(e.gc_handle, e.entity_bits, delta_time);
                     }
                 }
-                _ => {}
             }
             script_commands::end_script_overlay();
             if script_fatal::is_pending() {
@@ -110,6 +160,45 @@ fn mock_batch_passes(entries: &[ScriptBatchEntry], phase: u32, delta_time: f32) 
             }
         }
     }
+}
+
+fn mock_dispatch_controls(view: &PacketView<'_>) -> WireResult<()> {
+    view.validate_top_level::<DispatchControlRecord>()?;
+    let header = view.header();
+    let controls = view.records::<DispatchControlRecord>(
+        header.records_offset,
+        header.record_count,
+        "test controls",
+    )?;
+    for control in controls {
+        match control.control {
+            ScriptDispatchControl::BeginFrame => mock_frame_begin(),
+            ScriptDispatchControl::EndFrame => mock_frame_end(),
+            ScriptDispatchControl::Enable | ScriptDispatchControl::Disable => {
+                let entries = view.records::<DispatchLifecycleEntry>(
+                    control.entries_offset,
+                    control.entry_count,
+                    "test lifecycle entries",
+                )?;
+                for entry in entries {
+                    if control.control == ScriptDispatchControl::Enable {
+                        mock_on_enable(entry.gc_handle, entry.entity_bits);
+                    } else {
+                        mock_on_disable(entry.gc_handle, entry.entity_bits);
+                    }
+                }
+            }
+            ScriptDispatchControl::Awake
+            | ScriptDispatchControl::Destroy
+            | ScriptDispatchControl::RetireReferences
+            | ScriptDispatchControl::PumpEvents
+            | ScriptDispatchControl::Collision3D
+            | ScriptDispatchControl::Trigger3D
+            | ScriptDispatchControl::Collision2D
+            | ScriptDispatchControl::Trigger2D => {}
+        }
+    }
+    Ok(())
 }
 
 fn batch_calls() -> Vec<(u32, i32)> {
@@ -222,12 +311,12 @@ fn hook_count_late(_gc: u64, _entity: u64, _dt: f32) {
     LATE_COUNT.with(|c| c.set(c.get() + 1));
 }
 
-unsafe extern "C" fn mock_on_enable(_gc: u64, _entity: u64) {
+fn mock_on_enable(_gc: u64, _entity: u64) {
     record_callback_frame_presence();
     ENABLE_COUNT.with(|c| c.set(c.get() + 1));
 }
 
-unsafe extern "C" fn mock_on_disable(_gc: u64, _entity: u64) {
+fn mock_on_disable(_gc: u64, _entity: u64) {
     record_callback_frame_presence();
     DISABLE_COUNT.with(|c| c.set(c.get() + 1));
 }
@@ -240,14 +329,6 @@ fn mock_frame_begin() {
 fn mock_frame_end() {
     FRAME_END_COUNT.with(|c| c.set(c.get() + 1));
     FRAME_DEPTH.with(|c| c.set(c.get().saturating_sub(1)));
-}
-
-unsafe extern "C" fn mock_begin_script_frame() {
-    mock_frame_begin();
-}
-
-unsafe extern "C" fn mock_end_script_frame() {
-    mock_frame_end();
 }
 
 // ---------------------------------------------------------------------------
@@ -330,10 +411,9 @@ fn setup_world_with_dispatcher() -> World {
     install_counting_hooks();
     let mut world = World::new();
     let mut dispatcher = ScriptDispatcher::new();
-    dispatcher.dispatch_batch = Some(mock_dispatch_batch);
-    dispatcher.on_enable = Some(mock_on_enable);
-    dispatcher.on_disable = Some(mock_on_disable);
+    dispatcher.dispatch_packet = Some(mock_dispatch_packet);
     world.insert_resource(dispatcher);
+    world.insert_resource(ScriptStorageEpoch::default());
     world.insert_resource(ScriptTypeMap::new());
     world
 }
@@ -385,7 +465,7 @@ fn script_update_brackets_all_callbacks_with_one_managed_frame() {
     assert_eq!(frame_depth(), 0);
     assert_eq!(
         batch_calls(),
-        vec![(BATCH_PHASE_UPDATE, 2)],
+        vec![(PHASE_UPDATE, 2)],
         "two scripts must share ONE managed crossing"
     );
 }
@@ -419,9 +499,9 @@ fn steady_state_makes_one_crossing_per_phase() {
     assert_eq!(
         batch_calls(),
         vec![
-            (BATCH_PHASE_UPDATE, 3),
-            (BATCH_PHASE_FIXED_UPDATE, 3),
-            (BATCH_PHASE_LATE_UPDATE, 3),
+            (PHASE_UPDATE, 3),
+            (PHASE_FIXED_UPDATE, 3),
+            (PHASE_LATE_UPDATE, 3),
         ],
         "steady state is exactly one managed crossing per phase, independent of script count"
     );
@@ -445,7 +525,7 @@ fn batch_entries_are_cleared_after_every_crossing() {
     assert!(
         world
             .resource::<ScriptDispatchScratch>()
-            .batch_entries
+            .phase_entries
             .is_empty(),
         "no stale batch entries may survive past the crossing"
     );
@@ -453,7 +533,7 @@ fn batch_entries_are_cleared_after_every_crossing() {
     script_fixed_update(&mut world, 0.02);
     assert!(world
         .resource::<ScriptDispatchScratch>()
-        .batch_entries
+        .phase_entries
         .is_empty());
 }
 
@@ -514,11 +594,6 @@ fn active_transitions_steady_state_makes_no_managed_crossings() {
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
-    {
-        let dispatcher = world.resource_mut::<ScriptDispatcher>();
-        dispatcher.begin_script_frame = Some(mock_begin_script_frame);
-        dispatcher.end_script_frame = Some(mock_end_script_frame);
-    }
     world.register_component::<acacia_ecs::Disabled>("Disabled");
     world.register_component::<acacia_ecs::DisabledByParent>("DisabledByParent");
     let entity = world.spawn();
@@ -664,7 +739,7 @@ fn script_late_update_noop_when_no_dispatcher() {
     assert_eq!(
         late_count(),
         0,
-        "no dispatch_batch callback should not increment counter"
+        "no dispatch packet callback should not increment counter"
     );
     assert!(
         batch_calls().is_empty(),
@@ -1018,7 +1093,7 @@ fn fixed_blob_storage_is_not_part_of_batch_dispatch() {
     script_update(&mut world, 0.016);
 
     assert_eq!(update_count(), 1);
-    assert_eq!(batch_calls(), vec![(BATCH_PHASE_UPDATE, 1)]);
+    assert_eq!(batch_calls(), vec![(PHASE_UPDATE, 1)]);
     unsafe {
         let ptr = world
             .get_component_ptr_mut_by_id(entity, blob_comp_id)

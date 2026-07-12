@@ -56,6 +56,7 @@ public sealed partial class Tier1FieldWeavePass
         }
 
         public string StorageName { get; }
+        public uint FieldId { get; set; }
         public IReadOnlyList<ResolvedAggregateSegment> Segments { get; }
         public TypeReference ValueType => Segments[^1].ValueType;
         public ManifestField? FixedField { get; }
@@ -169,7 +170,10 @@ public sealed partial class Tier1FieldWeavePass
                         segments,
                         fixedField,
                         fixedOffsets[fixedField],
-                        null));
+                        null)
+                    {
+                        FieldId = CanonicalFieldId(manifestType, fixedField.Name),
+                    });
                 }
 
                 foreach (ManifestDynamicField dynamicField in manifestType.DynamicFields.Where(field =>
@@ -196,7 +200,10 @@ public sealed partial class Tier1FieldWeavePass
                         segments,
                         null,
                         0,
-                        dynamicField));
+                        dynamicField)
+                    {
+                        FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
+                    });
                 }
 
                 if (leaves.Count == 0)
@@ -1283,6 +1290,7 @@ public sealed partial class Tier1FieldWeavePass
         AggregateRootLeaf leaf)
     {
         il.Emit(OpCodes.Ldloc, batch);
+        il.Emit(OpCodes.Ldc_I4, checked((int)leaf.FieldId));
         il.Emit(OpCodes.Ldstr, leaf.StorageName);
 
         if (leaf.Scalar is WovenField scalar)

@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Text;
 using Xunit;
 
@@ -7,32 +6,28 @@ namespace Acacia.Engine.Tests;
 public sealed class AggregateRootWriteBatchTests
 {
     [Fact]
-    public void BatchCarriesCanonicalNamesAndFieldMapSignatures()
+    public void BatchCarriesDeterministicFieldIdsAndCanonicalPayloads()
     {
         var harness = new AggregateRootWriteBatchHarness();
-        byte[] transaction = harness.BuildFixedAndString();
+        IReadOnlyList<ScriptBatchFieldWrite> writes = harness.BuildFixedAndString();
 
-        Assert.Equal("ACRW"u8.ToArray(), transaction.AsSpan(0, 4).ToArray());
-        Assert.Equal((ushort)1, BinaryPrimitives.ReadUInt16LittleEndian(transaction.AsSpan(4)));
-        Assert.Equal(2u, BinaryPrimitives.ReadUInt32LittleEndian(transaction.AsSpan(8)));
-
-        int position = 12;
-        (byte[] fixedHeader, string fixedName, byte[] fixedPayload) = ReadEntry(transaction, ref position);
-        Assert.Equal((byte)0, fixedHeader[0]);
-        Assert.Equal(byte.MaxValue, fixedHeader[1]);
-        Assert.Equal((byte)1, fixedHeader[2]);
-        Assert.Equal((ushort)6, BinaryPrimitives.ReadUInt16LittleEndian(fixedHeader.AsSpan(6)));
-        Assert.Equal("Stats.Count", fixedName);
-        Assert.Equal(42, BinaryPrimitives.ReadInt32LittleEndian(fixedPayload));
-
-        (byte[] dynamicHeader, string dynamicName, byte[] dynamicPayload) = ReadEntry(transaction, ref position);
-        Assert.Equal((byte)1, dynamicHeader[0]);
-        Assert.Equal((byte)0, dynamicHeader[1]);
-        Assert.Equal((byte)13, dynamicHeader[4]);
-        Assert.Equal("Stats.Name", dynamicName);
-        Assert.Equal(2, BinaryPrimitives.ReadInt32LittleEndian(dynamicPayload));
-        Assert.Equal("ok", Encoding.UTF8.GetString(dynamicPayload.AsSpan(4)));
-        Assert.Equal(transaction.Length, position);
+        Assert.Collection(
+            writes,
+            fixedWrite =>
+            {
+                Assert.Equal(11u, fixedWrite.FieldId);
+                Assert.Equal(6, fixedWrite.FixedOffset);
+                Assert.Equal(42, System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(
+                    fixedWrite.Value.Span));
+            },
+            dynamicWrite =>
+            {
+                Assert.Equal(12u, dynamicWrite.FieldId);
+                Assert.Equal(-1, dynamicWrite.FixedOffset);
+                Assert.Equal(2, System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(
+                    dynamicWrite.Value.Span));
+                Assert.Equal("ok", Encoding.UTF8.GetString(dynamicWrite.Value.Span[4..]));
+            });
     }
 
     [Fact]
@@ -47,56 +42,43 @@ public sealed class AggregateRootWriteBatchTests
         Assert.Throws<InvalidOperationException>(harness.StageDuplicateField);
     }
 
-    private static (byte[] Header, string Name, byte[] Payload) ReadEntry(
-        byte[] transaction,
-        ref int position)
-    {
-        byte[] header = transaction.AsSpan(position, 16).ToArray();
-        position += 16;
-        int nameLength = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(8)));
-        int payloadLength = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(12)));
-        string name = Encoding.UTF8.GetString(transaction, position, nameLength);
-        position += nameLength;
-        byte[] payload = transaction.AsSpan(position, payloadLength).ToArray();
-        position += payloadLength;
-        return (header, name, payload);
-    }
 }
 
 internal sealed class AggregateRootWriteBatchHarness : AcaciaScript
 {
-    internal byte[] BuildFixedAndString() => RunOnScriptThread(() =>
+    internal IReadOnlyList<ScriptBatchFieldWrite> BuildFixedAndString() => RunOnScriptThread(() =>
     {
         AggregateRootWriteBatch batch = BeginAggregateRootWrite();
-        batch.StageValue("Stats.Count", 6, 1, 42);
-        batch.StageString("Stats.Name", "ok");
-        return batch.Finish();
+        batch.StageValue(11, "Stats.Count", 6, 1, 42);
+        batch.StageString(12, "Stats.Name", "ok");
+        return batch.FinishPacketWrites();
     });
 
     internal void StageInvalidUnicode() => RunOnScriptThread(() =>
     {
         AggregateRootWriteBatch batch = BeginAggregateRootWrite();
-        batch.StageString("Stats.Name", "\ud800");
+        batch.StageString(12, "Stats.Name", "\ud800");
     });
 
     internal void StageCustomComparer() => RunOnScriptThread(() =>
     {
         AggregateRootWriteBatch batch = BeginAggregateRootWrite();
-        batch.StageValue("Stats.Count", 0, 1, 99);
+        batch.StageValue(11, "Stats.Count", 0, 1, 99);
         var value = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["a"] = 1 };
-        batch.StageDictionaryValue("Stats.Lookup", 13, 1, value);
+        batch.StageDictionaryValue(13, "Stats.Lookup", 13, 1, value);
     });
 
     internal void StageOffsetOverflow() => RunOnScriptThread(() =>
     {
         AggregateRootWriteBatch batch = BeginAggregateRootWrite();
-        batch.StageValue("Stats.Count", ushort.MaxValue + 1, 1, 42);
+        batch.StageValue(11, "Stats.Count", ushort.MaxValue + 1, 1, 42);
     });
 
     internal void StageCodecFailure() => RunOnScriptThread(() =>
     {
         AggregateRootWriteBatch batch = BeginAggregateRootWrite();
         batch.StageArrayAggregate<int>(
+            14,
             "Stats.Values",
             [1],
             _ => throw new InvalidOperationException("codec failed"));
@@ -105,8 +87,8 @@ internal sealed class AggregateRootWriteBatchHarness : AcaciaScript
     internal void StageDuplicateField() => RunOnScriptThread(() =>
     {
         AggregateRootWriteBatch batch = BeginAggregateRootWrite();
-        batch.StageString("Stats.Name", "first");
-        batch.StageString("Stats.Name", "second");
+        batch.StageString(12, "Stats.Name", "first");
+        batch.StageString(12, "Stats.Name", "second");
     });
 
     private static void RunOnScriptThread(Action action)

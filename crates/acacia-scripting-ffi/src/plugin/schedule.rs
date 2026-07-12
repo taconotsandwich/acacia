@@ -8,6 +8,8 @@ use crate::ffi::collision_events::{
     dispatch_collision_events_2d, dispatch_collision_events_3d, dispatch_trigger_events_2d,
     dispatch_trigger_events_3d,
 };
+#[cfg(feature = "internal-physics")]
+use crate::systems::run_script_dispatch_scope;
 use crate::systems::{
     script_active_transitions, script_fixed_update, script_late_update, script_swap_events,
     script_update,
@@ -41,7 +43,7 @@ pub(super) fn install_script_schedule(app: &mut App) {
     app.add_exclusive_system(Phase::Update, |world| {
         if world
             .resource::<ScriptDispatcher>()
-            .dispatch_batch
+            .dispatch_packet
             .is_some()
         {
             let dt = world.resource::<TimeResource>().delta_time;
@@ -52,7 +54,7 @@ pub(super) fn install_script_schedule(app: &mut App) {
     app.add_exclusive_system(Phase::FixedUpdate, |world| {
         if world
             .resource::<ScriptDispatcher>()
-            .dispatch_batch
+            .dispatch_packet
             .is_some()
         {
             let fdt = world.resource::<TimeResource>().fixed_delta_time;
@@ -65,7 +67,7 @@ pub(super) fn install_script_schedule(app: &mut App) {
     app.add_exclusive_system(Phase::LateUpdate, |world| {
         if world
             .resource::<ScriptDispatcher>()
-            .dispatch_batch
+            .dispatch_packet
             .is_some()
         {
             let dt = world.resource::<TimeResource>().delta_time;
@@ -82,8 +84,10 @@ fn install_collision_event_dispatch(app: &mut App) {
         Phase::FixedUpdate,
         "ScriptCollisionEvents3D",
         |world: &mut acacia_ecs::world::World| {
-            dispatch_collision_events_3d(world);
-            dispatch_trigger_events_3d(world);
+            run_script_dispatch_scope(world, |world| {
+                dispatch_collision_events_3d(world);
+                dispatch_trigger_events_3d(world);
+            });
         },
     );
 
@@ -91,8 +95,10 @@ fn install_collision_event_dispatch(app: &mut App) {
         Phase::FixedUpdate,
         "ScriptCollisionEvents2D",
         |world: &mut acacia_ecs::world::World| {
-            dispatch_collision_events_2d(world);
-            dispatch_trigger_events_2d(world);
+            run_script_dispatch_scope(world, |world| {
+                dispatch_collision_events_2d(world);
+                dispatch_trigger_events_2d(world);
+            });
         },
     );
 }

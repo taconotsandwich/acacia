@@ -98,45 +98,4 @@ public sealed class EngineAccessException : Exception
             EngineAccessViolation.OffThread, entityBits, typeName, scriptTypeId, message);
     }
 
-    /// <summary>
-    /// Map a failed <c>acacia_script_get_blob_ptr</c> status to the corresponding
-    /// violation and build an actionable message (including the native error
-    /// detail for the status).
-    /// </summary>
-    internal static EngineAccessException ForBlobFailure(
-        Type scriptType, ulong entityBits, ulong scriptTypeId, StatusCode status)
-    {
-        var violation = ViolationForStatus(status);
-        string typeName = scriptType.FullName ?? scriptType.Name;
-        string message = NativeErrors.Describe(
-            $"Script '{typeName}' cannot access its field storage ({DescribeViolation(violation)})",
-            status);
-        return new EngineAccessException(violation, entityBits, typeName, scriptTypeId, message);
-    }
-
-    /// <summary>
-    /// Map a failed <c>acacia_script_get_blob_ptr</c> status to the violation it
-    /// represents. A dead node maps to <see cref="EngineAccessViolation.DeadEntity"/>;
-    /// a missing script type or blob component maps to
-    /// <see cref="EngineAccessViolation.DetachedScript"/>; a missing world pointer
-    /// maps to <see cref="EngineAccessViolation.NoActiveWorld"/>. Extracted so the
-    /// mapping is unit-testable without the native error-detail round-trip.
-    /// </summary>
-    internal static EngineAccessViolation ViolationForStatus(StatusCode status) => status switch
-    {
-        StatusCode.EntityDead => EngineAccessViolation.DeadEntity,
-        StatusCode.ScriptNotFound => EngineAccessViolation.DetachedScript,
-        StatusCode.ComponentNotFound => EngineAccessViolation.DetachedScript,
-        StatusCode.InternalError => EngineAccessViolation.NoActiveWorld,
-        _ => EngineAccessViolation.DetachedScript,
-    };
-
-    private static string DescribeViolation(EngineAccessViolation violation) => violation switch
-    {
-        EngineAccessViolation.DeadEntity => "the node was destroyed",
-        EngineAccessViolation.DetachedScript => "the script is not attached to its node",
-        EngineAccessViolation.OffThread => "accessed from a non-engine thread",
-        EngineAccessViolation.NoActiveWorld => "no world is bound on this thread",
-        _ => "engine-access violation",
-    };
 }

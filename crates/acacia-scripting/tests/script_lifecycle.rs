@@ -13,6 +13,7 @@ use acacia_scripting::hosting::runtime::CoreClrRuntime;
 use acacia_scripting::systems::script_update;
 use acacia_scripting_core::field_map::{FieldBlobEntry, FieldMapResource};
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
+use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::DynamicScriptFields;
@@ -34,7 +35,7 @@ fn build_and_get_paths() -> (std::path::PathBuf, std::path::PathBuf) {
     let _guard = BUILD_LOCK
         .get_or_init(|| Mutex::new(()))
         .lock()
-        .expect("script test assembly build lock must not be poisoned");
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
 
     let dir = fixture_dir();
     let status = std::process::Command::new("dotnet")
@@ -68,7 +69,7 @@ fn run_field_scanner(assembly_dll: &Path, output_name: &str) -> std::path::PathB
     let _guard = BUILD_LOCK
         .get_or_init(|| Mutex::new(()))
         .lock()
-        .expect("script test assembly build lock must not be poisoned");
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
     let scanner = workspace
         .join("dotnet")
@@ -222,6 +223,27 @@ fn initialize_test_serialization(runtime: &CoreClrRuntime, assembly_dll: &Path) 
     });
 }
 
+fn proxy_dispatcher(runtime: &CoreClrRuntime, assembly_dll: &Path) -> ScriptDispatcher {
+    let pointer = runtime
+        .get_function_pointer(
+            assembly_dll,
+            "ScriptTestAssembly.TestHelper, ScriptTestAssembly",
+            "ProxyDispatchPacket",
+        )
+        .expect("ProxyDispatchPacket must be resolvable");
+    let dispatch_packet: acacia_scripting::dispatch::ManagedScriptDispatchPacketFn =
+        unsafe { std::mem::transmute(pointer) };
+    ScriptDispatcher {
+        dispatch_packet: Some(dispatch_packet),
+        ..ScriptDispatcher::new()
+    }
+}
+
+fn insert_dispatcher(world: &mut World, dispatcher: ScriptDispatcher) {
+    world.insert_resource(dispatcher);
+    world.insert_resource(ScriptStorageEpoch::default());
+}
+
 fn setup_world_with_managed_dispatcher() -> (MutexGuard<'static, ()>, World) {
     let serial = serial();
     let engine_dll = engine_dll_path();
@@ -231,7 +253,7 @@ fn setup_world_with_managed_dispatcher() -> (MutexGuard<'static, ()>, World) {
         .expect("managed runtime init should succeed");
 
     let mut world = World::new();
-    world.insert_resource(dispatcher);
+    insert_dispatcher(&mut world, dispatcher);
     world.insert_resource(data_dispatcher);
     world.insert_resource(ScriptTypeMap::new());
     (serial, world)
@@ -323,148 +345,6 @@ fn retain_managed_pinvoke_exports() {
         acacia_scripting::ffi::asset::acacia_handle_error
             as unsafe extern "C" fn(u64, *mut u8, i32) -> i32,
     );
-    // Woven Tier-1 field accessors: the managed blob cache polls the
-    // structural epoch on every access and (re-)fetches the blob pointer
-    // through acacia_script_get_blob_ptr; guard violations report through
-    // the fatal channel.
-    std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_world_structural_epoch as extern "C" fn() -> u64,
-    );
-    std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_get_blob_ptr
-            as unsafe extern "C" fn(
-                FfiEntity,
-                acacia_scripting_core::FfiScriptTypeId,
-                *mut acacia_scripting::ffi::script::FfiScriptBlobView,
-            ) -> StatusCode,
-    );
-    // The managed woven string-field cache polls this stamp on every read and
-    // re-materialises the bytes only when it changes.
-    std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_get_dynamic_field_version
-            as unsafe extern "C" fn(
-                FfiEntity,
-                acacia_scripting_core::FfiScriptTypeId,
-                *const u8,
-                i32,
-                *mut u64,
-            ) -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_get_dynamic_field
-            as unsafe extern "C" fn(
-                FfiEntity,
-                acacia_scripting_core::FfiScriptTypeId,
-                *const u8,
-                i32,
-                *mut u8,
-                *mut u8,
-                i32,
-                *mut i32,
-            ) -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_set_dynamic_field
-            as unsafe extern "C" fn(
-                FfiEntity,
-                acacia_scripting_core::FfiScriptTypeId,
-                *const u8,
-                i32,
-                u8,
-                *const u8,
-                i32,
-            ) -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_commit_aggregate_root_fields
-            as unsafe extern "C" fn(
-                FfiEntity,
-                acacia_scripting_core::FfiScriptTypeId,
-                *const u8,
-                i32,
-            ) -> StatusCode,
-    );
-    // The woven single-dimension array element/length accessors that back
-    // `arr[i]` / `arr[i] = v` / `arr.Length` on the managed hot path.
-    std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_get_array_length
-            as unsafe extern "C" fn(
-                FfiEntity,
-                acacia_scripting_core::FfiScriptTypeId,
-                *const u8,
-                i32,
-                *mut i32,
-            ) -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_get_array_element
-            as unsafe extern "C" fn(
-                FfiEntity,
-                acacia_scripting_core::FfiScriptTypeId,
-                *const u8,
-                i32,
-                i32,
-                u8,
-                *mut u8,
-                i32,
-                *mut i32,
-            ) -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_set_array_element
-            as unsafe extern "C" fn(
-                FfiEntity,
-                acacia_scripting_core::FfiScriptTypeId,
-                *const u8,
-                i32,
-                i32,
-                u8,
-                *const u8,
-                i32,
-            ) -> StatusCode,
-    );
-    // The woven `List<T>` grow/shrink primitives that back `List<T>.Add` /
-    // `Insert` / `RemoveAt` / `Remove` on the managed hot path.
-    std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_list_insert_element
-            as unsafe extern "C" fn(
-                FfiEntity,
-                acacia_scripting_core::FfiScriptTypeId,
-                *const u8,
-                i32,
-                i32,
-                u8,
-                *const u8,
-                i32,
-            ) -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_list_remove_element
-            as unsafe extern "C" fn(
-                FfiEntity,
-                acacia_scripting_core::FfiScriptTypeId,
-                *const u8,
-                i32,
-                i32,
-                u8,
-            ) -> StatusCode,
-    );
-    // Dictionary/HashSet storage uses hand-written indexed collection exports;
-    // keep every symbol in this test host just as the runtime host does.
-    std::hint::black_box([
-        acacia_scripting::ffi::script::acacia_script_dictionary_get_count as *const () as usize,
-        acacia_scripting::ffi::script::acacia_script_dictionary_try_get as *const () as usize,
-        acacia_scripting::ffi::script::acacia_script_dictionary_upsert as *const () as usize,
-        acacia_scripting::ffi::script::acacia_script_dictionary_remove as *const () as usize,
-        acacia_scripting::ffi::script::acacia_script_dictionary_get_entry as *const () as usize,
-        acacia_scripting::ffi::script::acacia_script_dictionary_clear as *const () as usize,
-        acacia_scripting::ffi::script::acacia_script_hash_set_get_count as *const () as usize,
-        acacia_scripting::ffi::script::acacia_script_hash_set_contains as *const () as usize,
-        acacia_scripting::ffi::script::acacia_script_hash_set_add as *const () as usize,
-        acacia_scripting::ffi::script::acacia_script_hash_set_remove as *const () as usize,
-        acacia_scripting::ffi::script::acacia_script_hash_set_get_element as *const () as usize,
-        acacia_scripting::ffi::script::acacia_script_hash_set_clear as *const () as usize,
-    ]);
     std::hint::black_box(
         acacia_scripting::ffi::script::acacia_script_report_engine_access_fatal
             as unsafe extern "C" fn(u64, u64, u32, *const u8, i32),
@@ -484,24 +364,6 @@ fn retain_managed_pinvoke_exports() {
         acacia_scripting::ffi::script::acacia_script_collect_handles
             as unsafe extern "C" fn(FfiEntity, *mut u64, i32, *mut i32) -> StatusCode,
     );
-    std::hint::black_box([
-        acacia_scripting::ffi::script::acacia_script_reference_resolve as *const () as usize,
-        acacia_scripting::ffi::script::acacia_script_reference_try_install_gc_handle as *const ()
-            as usize,
-        acacia_scripting::ffi::script::acacia_script_reference_get_blob_ptr as *const () as usize,
-        acacia_scripting::ffi::script::acacia_script_reference_get_table_revision as *const ()
-            as usize,
-        acacia_scripting::ffi::script::acacia_script_reference_get_dynamic_field as *const ()
-            as usize,
-        acacia_scripting::ffi::script::acacia_script_reference_set_dynamic_field as *const ()
-            as usize,
-        acacia_scripting::ffi::script::acacia_script_reference_get_script_mutation_field
-            as *const () as usize,
-        acacia_scripting::ffi::script::acacia_script_reference_apply_mutation as *const () as usize,
-        acacia_scripting::ffi::script::acacia_script_reference_rollback_mutation as *const ()
-            as usize,
-        acacia_scripting::ffi::script::acacia_script_reference_collect as *const () as usize,
-    ]);
 }
 
 /// Register a script type in ScriptTypeMap and the component registry.
@@ -561,11 +423,6 @@ fn add_script_slot(
 /// The script type id the generated managed bootstrap computes for a
 /// fully-qualified script type name: xxh64 over the UTF-8 name, seed 0.
 ///
-/// Tests that exercise woven Tier-1 fields must register the script type
-/// under this REAL id: the woven accessors fetch the entity's field blob via
-/// `acacia_script_get_blob_ptr` using the id the managed bootstrap registered
-/// for the type, so an arbitrary id would dispatch fine but fail every blob
-/// fetch with ScriptNotFound.
 fn managed_script_type_id(fully_qualified_name: &str) -> ScriptTypeId {
     ScriptTypeId(xxhash_rust::xxh64::xxh64(
         fully_qualified_name.as_bytes(),
@@ -773,8 +630,12 @@ fn serialized_asset_ref_nodeasset_loads_and_instantiates() {
             "LoadSerializedNodeAssetAndSpawn",
         )
         .expect("LoadSerializedNodeAssetAndSpawn must be resolvable");
-    let load_asset_fn: unsafe extern "C" fn(*const u8) -> i32 =
+    let load_asset_fn: unsafe extern "C" fn(u64, *const u8) -> i32 =
         unsafe { std::mem::transmute(load_asset_ptr) };
+    let create_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "CreateSerializedNodeSpawner")
+        .expect("CreateSerializedNodeSpawner must be resolvable");
+    let create: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
 
     let asset_id = acacia_core::AssetId::new();
     let tree_id = uuid::Uuid::new_v4();
@@ -793,6 +654,11 @@ dimension = "general"
     );
 
     let mut world = World::new();
+    insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
+    world.insert_resource(ScriptTypeMap::new());
+    world.insert_resource(FieldMapResource::from_entries(scanned_field_map_entries(
+        &assembly_dll,
+    )));
     acacia_node::register_node_runtime_components(&mut world);
     world.insert_resource(acacia_node::NodeComponentRegistry::default());
 
@@ -804,7 +670,33 @@ dimension = "general"
 
     let _world_guard =
         enter_world_ptr(&mut world as *mut World).expect("world pointer must be available");
-    let result = unsafe { load_asset_fn(asset_id.uuid().as_bytes().as_ptr()) };
+    let type_name = "ScriptTestAssembly.SerializedNodeSpawner";
+    let type_id = managed_script_type_id(type_name);
+    let mask = CallbackMask(CallbackMask::CB_AWAKE | CallbackMask::CB_DESTROY);
+    let register_status = unsafe {
+        acacia_scripting::ffi::script::acacia_script_register_type(
+            acacia_scripting::types::FfiScriptTypeId(type_id.0),
+            type_name.as_ptr(),
+            type_name.len() as i32,
+            mask.0,
+        )
+    };
+    assert_eq!(register_status, acacia_scripting::StatusCode::Ok);
+    let entity = world.spawn();
+    let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
+    let gc_handle = create();
+    let attach_status = acacia_scripting::ffi::script::acacia_script_attach(
+        acacia_scripting::types::FfiEntity(entity_bits),
+        acacia_scripting::types::FfiScriptTypeId(type_id.0),
+        acacia_scripting::types::FfiGCHandle(gc_handle),
+    );
+    assert_eq!(attach_status, acacia_scripting::StatusCode::Ok);
+    let result = unsafe { load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr()) };
+    let detach_status = acacia_scripting::ffi::script::acacia_script_detach(
+        acacia_scripting::types::FfiEntity(entity_bits),
+        acacia_scripting::types::FfiScriptTypeId(type_id.0),
+    );
+    assert_eq!(detach_status, acacia_scripting::StatusCode::Ok);
 
     assert_eq!(
         result, 0,
@@ -976,30 +868,12 @@ fn end_to_end_start_counter_with_real_gc_handle() {
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
-    // The batched dispatch proxy replaces the five per-callback proxies; the
-    // per-script ProxyOnStart is still resolved for the direct-call GCHandle
-    // round-trip check below.
-    let dispatch_batch_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyDispatchBatch")
-        .expect("ProxyDispatchBatch must be resolvable");
     let on_start_ptr = runtime
         .get_function_pointer(&assembly_dll, helper_type, "ProxyOnStart")
         .expect("ProxyOnStart must be resolvable");
-    let on_destroy_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
-        .expect("ProxyOnDestroy must be resolvable");
 
-    let dispatch_batch: acacia_scripting::dispatch::DispatchBatchFn =
-        unsafe { std::mem::transmute(dispatch_batch_ptr) };
     let on_start: unsafe extern "C" fn(u64, u64) = unsafe { std::mem::transmute(on_start_ptr) };
-    let on_destroy: acacia_scripting::dispatch::OnDestroyFn =
-        unsafe { std::mem::transmute(on_destroy_ptr) };
-
-    let dispatcher = ScriptDispatcher {
-        dispatch_batch: Some(dispatch_batch),
-        on_destroy: Some(on_destroy),
-        ..ScriptDispatcher::new()
-    };
+    let dispatcher = proxy_dispatcher(runtime, &assembly_dll);
 
     let reset_ptr = runtime
         .get_function_pointer(&assembly_dll, helper_type, "ResetStartCount")
@@ -1040,7 +914,7 @@ fn end_to_end_start_counter_with_real_gc_handle() {
     reset_fn();
 
     let mut world = World::new();
-    world.insert_resource(dispatcher);
+    insert_dispatcher(&mut world, dispatcher);
     world.insert_resource(ScriptTypeMap::new());
 
     let entity = world.spawn();
@@ -1095,20 +969,6 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
     let runtime = shared_host().runtime();
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
-    let on_awake: acacia_scripting::dispatch::OnAwakeFn = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "ProxyOnAwake")
-                .expect("ProxyOnAwake must be resolvable"),
-        )
-    };
-    let on_destroy: acacia_scripting::dispatch::OnDestroyFn = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
-                .expect("ProxyOnDestroy must be resolvable"),
-        )
-    };
     let create: extern "C" fn() -> u64 = unsafe {
         std::mem::transmute(
             runtime
@@ -1139,11 +999,7 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
     };
 
     let mut world = World::new();
-    world.insert_resource(ScriptDispatcher {
-        on_awake: Some(on_awake),
-        on_destroy: Some(on_destroy),
-        ..ScriptDispatcher::new()
-    });
+    insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
     world.insert_resource(ScriptTypeMap::new());
 
     let type_name = "ScriptTestAssembly.AwakeFieldReader";
@@ -1231,20 +1087,6 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
     let runtime = shared_host().runtime();
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
-    let dispatch_batch: acacia_scripting::dispatch::DispatchBatchFn = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "ProxyDispatchBatch")
-                .expect("ProxyDispatchBatch must be resolvable"),
-        )
-    };
-    let on_destroy: acacia_scripting::dispatch::OnDestroyFn = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
-                .expect("ProxyOnDestroy must be resolvable"),
-        )
-    };
     let create: extern "C" fn() -> u64 = unsafe {
         std::mem::transmute(
             runtime
@@ -1268,11 +1110,7 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
     };
 
     let mut world = World::new();
-    world.insert_resource(ScriptDispatcher {
-        dispatch_batch: Some(dispatch_batch),
-        on_destroy: Some(on_destroy),
-        ..ScriptDispatcher::new()
-    });
+    insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
     world.insert_resource(ScriptTypeMap::new());
 
     let type_name = "ScriptTestAssembly.RmwFieldScript";
@@ -1379,20 +1217,6 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
     let runtime = shared_host().runtime();
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
-    let dispatch_batch: acacia_scripting::dispatch::DispatchBatchFn = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "ProxyDispatchBatch")
-                .expect("ProxyDispatchBatch must be resolvable"),
-        )
-    };
-    let on_destroy: acacia_scripting::dispatch::OnDestroyFn = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
-                .expect("ProxyOnDestroy must be resolvable"),
-        )
-    };
     let create: extern "C" fn() -> u64 = unsafe {
         std::mem::transmute(
             runtime
@@ -1416,11 +1240,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
     };
 
     let mut world = World::new();
-    world.insert_resource(ScriptDispatcher {
-        dispatch_batch: Some(dispatch_batch),
-        on_destroy: Some(on_destroy),
-        ..ScriptDispatcher::new()
-    });
+    insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
     world.insert_resource(ScriptTypeMap::new());
 
     let type_name = "ScriptTestAssembly.MathCollectionScript";
@@ -1567,27 +1387,6 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     let runtime = shared_host().runtime();
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
-    let dispatch_batch: acacia_scripting::dispatch::DispatchBatchFn = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "ProxyDispatchBatch")
-                .expect("ProxyDispatchBatch must be resolvable"),
-        )
-    };
-    let on_awake: acacia_scripting::dispatch::OnAwakeFn = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "ProxyOnAwake")
-                .expect("ProxyOnAwake must be resolvable"),
-        )
-    };
-    let on_destroy: acacia_scripting::dispatch::OnDestroyFn = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
-                .expect("ProxyOnDestroy must be resolvable"),
-        )
-    };
     let create: extern "C" fn() -> u64 = unsafe {
         std::mem::transmute(
             runtime
@@ -1677,12 +1476,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
             | CallbackMask::CB_DESTROY,
     );
     let mut world = World::new();
-    world.insert_resource(ScriptDispatcher {
-        dispatch_batch: Some(dispatch_batch),
-        on_awake: Some(on_awake),
-        on_destroy: Some(on_destroy),
-        ..ScriptDispatcher::new()
-    });
+    insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
     world.insert_resource(ScriptTypeMap::new());
     world.insert_resource(FieldMapResource::from_entries(entries.clone()));
     acacia_scripting::systems::install_script_clone_observer(&mut world);
@@ -1846,12 +1640,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     world.despawn(clone);
 
     let mut loaded_world = World::new();
-    loaded_world.insert_resource(ScriptDispatcher {
-        dispatch_batch: Some(dispatch_batch),
-        on_awake: Some(on_awake),
-        on_destroy: Some(on_destroy),
-        ..ScriptDispatcher::new()
-    });
+    insert_dispatcher(&mut loaded_world, proxy_dispatcher(runtime, &assembly_dll));
     loaded_world.insert_resource(ScriptTypeMap::new());
     loaded_world.insert_resource(FieldMapResource::from_entries(entries));
     acacia_node::register_node_runtime_components(&mut loaded_world);
@@ -1927,12 +1716,6 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
-    let dispatch_batch_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyDispatchBatch")
-        .expect("ProxyDispatchBatch must be resolvable");
-    let dispatch_batch: acacia_scripting::dispatch::DispatchBatchFn =
-        unsafe { std::mem::transmute(dispatch_batch_ptr) };
-
     let reset_ptr = runtime
         .get_function_pointer(&assembly_dll, helper_type, "ResetLookupProbe")
         .expect("ResetLookupProbe must be resolvable");
@@ -1954,15 +1737,12 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
         .expect("CreateLookupProbe must be resolvable");
     let create_probe_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_probe_ptr) };
 
-    let dispatcher = ScriptDispatcher {
-        dispatch_batch: Some(dispatch_batch),
-        ..ScriptDispatcher::new()
-    };
+    let dispatcher = proxy_dispatcher(runtime, &assembly_dll);
 
     reset_fn();
 
     let mut world = World::new();
-    world.insert_resource(dispatcher);
+    insert_dispatcher(&mut world, dispatcher);
     world.insert_resource(ScriptTypeMap::new());
     world.register_component::<acacia_physics3d::Rigidbody3D>("Rigidbody3D");
 
@@ -2045,23 +1825,7 @@ fn player_mover_60_frames() {
         .expect("CreatePlayerMover must be resolvable");
     let create_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
 
-    let dispatch_batch_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyDispatchBatch")
-        .expect("ProxyDispatchBatch must be resolvable");
-    let on_destroy_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
-        .expect("ProxyOnDestroy must be resolvable");
-
-    let dispatch_batch: acacia_scripting::dispatch::DispatchBatchFn =
-        unsafe { std::mem::transmute(dispatch_batch_ptr) };
-    let on_destroy: acacia_scripting::dispatch::OnDestroyFn =
-        unsafe { std::mem::transmute(on_destroy_ptr) };
-
-    let dispatcher = ScriptDispatcher {
-        dispatch_batch: Some(dispatch_batch),
-        on_destroy: Some(on_destroy),
-        ..ScriptDispatcher::new()
-    };
+    let dispatcher = proxy_dispatcher(runtime, &assembly_dll);
 
     let speed: f32 = 10.0;
     let gc_handle_value = create_fn();
@@ -2071,7 +1835,7 @@ fn player_mover_60_frames() {
     );
 
     let mut world = World::new();
-    world.insert_resource(dispatcher);
+    insert_dispatcher(&mut world, dispatcher);
     world.insert_resource(ScriptTypeMap::new());
 
     let entity = world.spawn();
@@ -2192,12 +1956,8 @@ fn nativeaot_parity_scenario() {
     );
 
     assert!(
-        dispatcher.dispatch_batch.is_some(),
-        "dispatch_batch must be populated"
-    );
-    assert!(
-        dispatcher.on_destroy.is_some(),
-        "on_destroy must be populated"
+        dispatcher.dispatch_packet.is_some(),
+        "dispatch_packet must be populated"
     );
     assert!(
         data_dispatcher.load.is_some(),
@@ -2226,18 +1986,7 @@ fn position_trace_snapshot() {
         .expect("CreatePlayerMover must be resolvable");
     let create_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
 
-    let dispatch_batch_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyDispatchBatch")
-        .expect("ProxyDispatchBatch must be resolvable");
-    let on_destroy_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
-        .expect("ProxyOnDestroy must be resolvable");
-
-    let dispatcher = ScriptDispatcher {
-        dispatch_batch: Some(unsafe { std::mem::transmute(dispatch_batch_ptr) }),
-        on_destroy: Some(unsafe { std::mem::transmute(on_destroy_ptr) }),
-        ..ScriptDispatcher::new()
-    };
+    let dispatcher = proxy_dispatcher(runtime, &assembly_dll);
 
     let gc_handle_value = create_fn();
     assert_ne!(
@@ -2246,7 +1995,7 @@ fn position_trace_snapshot() {
     );
 
     let mut world = World::new();
-    world.insert_resource(dispatcher);
+    insert_dispatcher(&mut world, dispatcher);
     world.insert_resource(ScriptTypeMap::new());
 
     let entity = world.spawn();
@@ -2318,19 +2067,7 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     let delta_time: f32 = 1.0 / 60.0;
     let frames: u32 = 60;
 
-    // Resolve the proxy callbacks: one batched dispatch crossing plus destroy.
-    let dispatch_batch_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyDispatchBatch")
-        .expect("ProxyDispatchBatch");
-    let on_destroy_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
-        .expect("ProxyOnDestroy");
-
-    let dispatcher = ScriptDispatcher {
-        dispatch_batch: Some(unsafe { std::mem::transmute(dispatch_batch_ptr) }),
-        on_destroy: Some(unsafe { std::mem::transmute(on_destroy_ptr) }),
-        ..ScriptDispatcher::new()
-    };
+    let dispatcher = proxy_dispatcher(runtime, &assembly_dll);
 
     // Resolve hot-reload round-trip helpers
     let create_tracked_ptr = runtime
@@ -2391,7 +2128,7 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     );
 
     let mut world = World::new();
-    world.insert_resource(dispatcher);
+    insert_dispatcher(&mut world, dispatcher);
     world.insert_resource(ScriptTypeMap::new());
 
     let entity_mover = world.spawn();

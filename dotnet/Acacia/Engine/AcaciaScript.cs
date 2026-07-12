@@ -51,6 +51,29 @@ public abstract class AcaciaScript : Component
         }
     }
 
+    protected virtual ulong WovenScriptLayoutId => 0;
+
+    internal ulong ScriptLayoutId
+    {
+        get
+        {
+            ulong layoutId = WovenScriptLayoutId;
+            if (layoutId == 0)
+            {
+                throw new InvalidOperationException(
+                    "Script packet layout metadata is missing. Rebuild the gameplay assembly with the current Acacia Weaver.");
+            }
+            return layoutId;
+        }
+    }
+
+    internal ScriptOwnerKey PacketOwnerKey => ScriptOwnerKey.ForScript(
+        Entity.Inner.Bits,
+        ScriptTypeId,
+        ScriptLayoutId);
+
+    internal ScriptOwnerCache OwnerCache => ScriptOwnerCache.For(PacketOwnerKey);
+
     public override bool Enabled
     {
         get => base.Enabled;
@@ -75,150 +98,61 @@ public abstract class AcaciaScript : Component
         base.Enabled = enabled;
     }
 
-    // -----------------------------------------------------------------
-    // ECS-backed field blob (script weaver)
-    //
-    // The IL field weaver reads and writes this script's serialized fields
-    // directly through the blob's native storage. A raw pointer into ECS
-    // component storage is only valid until
-    // the world's structural epoch advances (a spawn/despawn/add/remove can
-    // relocate the column), so the pointer is cached alongside the epoch it was
-    // taken at and re-fetched the moment that epoch no longer matches.
-    // -----------------------------------------------------------------
-
-    private IntPtr _blobPtr;
-    private int _blobLen;
-    private ulong _blobEpoch;
-    private bool _blobFetched;
-    private bool _blobPinnedForTests;
-
-    /// <summary>
-    /// Test-only seam: back this DETACHED instance's woven field accessors with
-    /// caller-owned pinned memory instead of ECS storage, so pure component
-    /// logic (e.g. the Cinemachine resolve cores) is unit-testable without a
-    /// native world. The pointer must stay pinned and outlive the instance
-    /// (tests use POH arrays). The script-thread check still applies — tests
-    /// mark their thread via <see cref="ScriptThread.MarkCurrent"/> — so the
-    /// off-thread guarantee is never weakened. Has no effect on attached
-    /// scripts in a real world, which never call this.
-    /// </summary>
-    internal void PinScriptFieldBlobForTests(IntPtr pinnedStorage, int length)
-    {
-        _blobPtr = pinnedStorage;
-        _blobLen = length;
-        _blobEpoch = 0;
-        _blobFetched = true;
-        _blobPinnedForTests = true;
-    }
-
-    /// <summary>
-    /// Pure staleness decision: whether a cached blob pointer taken at
-    /// <paramref name="cachedEpoch"/> is still valid for the world's
-    /// <paramref name="currentEpoch"/>. A never-fetched cache is always stale.
-    /// Extracted so the re-fetch policy is unit-testable without native code.
-    /// </summary>
-    internal static bool BlobCacheIsFresh(bool fetched, ulong cachedEpoch, ulong currentEpoch)
-        => fetched && cachedEpoch == currentEpoch;
-
-    /// <summary>
-    /// The cached script-type id without triggering registration. Returns the
-    /// resolved id when <see cref="ScriptTypeId"/> has already been read, else
-    /// <c>0</c>. Used to enrich <see cref="EngineAccessException"/> context on the
-    /// off-thread fast path, which must not do the registration work.
-    /// </summary>
+    // The cached script-type id without triggering registration. The off-thread
+    // guard uses it without doing registration work.
     internal ulong CachedScriptTypeId => _scriptTypeId;
 
-    /// <summary>
-    /// Ensure the cached field-blob pointer is valid against the world's current
-    /// structural epoch, re-fetching through the FFI when stale (or on first
-    /// use). Throws <see cref="EngineAccessException"/> when the storage may not
-    /// be touched: from off the engine's script thread, or when the pointer
-    /// cannot be obtained (the node is destroyed, the script is detached, or no
-    /// world is bound on the current thread).
-    /// </summary>
-    internal void RefreshScriptFieldBlob()
+    private void RequirePacketFieldThread()
     {
-        // Thread check first: a script field blob is ECS-backed storage that is
-        // only sound to touch on the engine's single script-dispatch thread. This
-        // is one thread-local read on the fast path, runs before any FFI, and is
-        // retained in release builds (never compiled out) so an off-thread access
-        // fails loudly and cheaply instead of racing native storage.
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
-
-        // A test-pinned blob is caller-owned memory with no structural epoch;
-        // it is valid for the instance's lifetime and never re-fetched.
-        if (_blobPinnedForTests)
-            return;
-
-        ulong currentEpoch = NativeMethods.acacia_world_structural_epoch();
-        if (BlobCacheIsFresh(_blobFetched, _blobEpoch, currentEpoch))
-            return;
-
-        var status = NativeMethods.acacia_script_get_blob_ptr(
-            Entity.Inner,
-            new ScriptTypeId { Id = ScriptTypeId },
-            out var view);
-
-        if (status != StatusCode.Ok || view.Base == IntPtr.Zero)
-        {
-            _blobFetched = false;
-            _blobPtr = IntPtr.Zero;
-            _blobLen = 0;
-            _blobEpoch = 0;
-            throw EngineAccessException.ForBlobFailure(
-                GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
-        }
-
-        _blobPtr = view.Base;
-        _blobLen = checked((int)view.Len);
-        _blobEpoch = view.Epoch;
-        _blobFetched = true;
     }
 
-    /// <summary>
-    /// A span over this script instance's ECS-backed field blob, valid for the
-    /// duration of the current synchronous access. Re-fetches the base pointer
-    /// whenever the world's structural epoch has advanced since the last fetch.
-    /// The woven field accessors read and write serialized fields through this.
-    /// </summary>
-    /// <remarks>
-    /// <c>protected</c> rather than <c>internal</c>: the IL weaver replaces each
-    /// Tier-1 serialized field with a same-named property whose accessors call
-    /// this method. Those properties live on <see cref="AcaciaScript"/> subclasses
-    /// in the game assembly, so the accessor — invoked through <c>this</c> on the
-    /// derived type — needs derived, cross-assembly access. It is never part of
-    /// the public API surface (a subclass calls it only from weaver-generated IL).
-    /// </remarks>
-    protected Span<byte> GetScriptFieldBlobSpan()
+    protected T ReadFixedField<T>(uint fieldId, int offset, int width)
+        where T : unmanaged
     {
-        RefreshScriptFieldBlob();
-        unsafe
-        {
-            return new Span<byte>((void*)_blobPtr, _blobLen);
-        }
+        RequirePacketFieldThread();
+        return OwnerCache.ReadFixed<T>(fieldId, offset, width);
     }
 
-    protected T? ReadSerializedReferenceField<T>(int offset, string storageName)
+    protected void WriteFixedField<T>(uint fieldId, int offset, int width, T value)
+        where T : unmanaged
+    {
+        RequirePacketFieldThread();
+        OwnerCache.WriteFixed(fieldId, offset, width, value);
+    }
+
+    protected T? ReadSerializedReferenceField<T>(
+        uint fieldId,
+        int offset,
+        string storageName)
         where T : class
     {
-        Span<byte> blob = GetScriptFieldBlobSpan();
-        ValidateSerializedReferenceSlot(blob, offset);
+        RequirePacketFieldThread();
+        ReadOnlySpan<byte> blob = OwnerCache.ReadFixedBytes(fieldId, offset, sizeof(ulong)).Span;
         ulong referenceId = BinaryPrimitives.ReadUInt64LittleEndian(
-            blob.Slice(offset, sizeof(ulong)));
+            blob);
         if (referenceId > ReferenceAttachment.MaxReferenceId)
         {
             throw new InvalidOperationException(
                 $"Serialized reference field '{storageName}' contains invalid RID {referenceId}.");
         }
 
-        IAcaciaReferenceObject? resolved = ScriptReferenceRuntime.ResolveScriptField(
-            Entity.Inner.Bits,
-            ScriptTypeId,
-            storageName,
-            ReferenceFieldRole.Fixed,
-            aggregatePath: null,
-            referenceId);
+        if (!OwnerCache.TryGetResolvedReference(
+                fieldId,
+                ScriptResolvedReferenceRole.Fixed,
+                checked((uint)offset),
+                out ScriptResolvedReferenceValue? resolvedValue))
+        {
+            if (referenceId == 0)
+                return null;
+            throw new InvalidDataException(
+                $"FETCH omitted resolved-reference metadata for fixed field '{storageName}'.");
+        }
+        IAcaciaReferenceObject? resolved = ScriptReferenceHandleRegistry.Resolve(
+            OwnerCache,
+            resolvedValue!,
+            ScriptReferenceRuntime.Create);
         if (resolved is null)
             return null;
         if (resolved is T typed)
@@ -228,15 +162,16 @@ public abstract class AcaciaScript : Component
     }
 
     protected void WriteSerializedReferenceField<T>(
+        uint fieldId,
         int offset,
         string storageName,
         T? value)
         where T : class
     {
-        Span<byte> blob = GetScriptFieldBlobSpan();
-        ValidateSerializedReferenceSlot(blob, offset);
+        RequirePacketFieldThread();
+        ReadOnlySpan<byte> blob = OwnerCache.ReadFixedBytes(fieldId, offset, sizeof(ulong)).Span;
         ulong expectedPreviousReferenceId = BinaryPrimitives.ReadUInt64LittleEndian(
-            blob.Slice(offset, sizeof(ulong)));
+            blob);
         if (expectedPreviousReferenceId > ReferenceAttachment.MaxReferenceId)
         {
             throw new InvalidOperationException(
@@ -244,19 +179,11 @@ public abstract class AcaciaScript : Component
         }
         ScriptReferenceRuntime.WriteScriptReferenceField(
             this,
+            fieldId,
+            offset,
             storageName,
             expectedPreviousReferenceId,
             value);
-    }
-
-    private static void ValidateSerializedReferenceSlot(Span<byte> blob, int offset)
-    {
-        if (offset < 0 || blob.Length < sizeof(ulong) || offset > blob.Length - sizeof(ulong))
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(offset),
-                $"Serialized RID slot [{offset}, {checked((long)offset + sizeof(ulong))}) exceeds script blob length {blob.Length}.");
-        }
     }
 
     // -----------------------------------------------------------------
@@ -269,29 +196,24 @@ public abstract class AcaciaScript : Component
     // live object from the stored id; a write stores the target's stable id.
     // Resolution is per-access rather than cached: an AssetRef read is pure value
     // construction (no lookup), a Node/Component read is a single id->node lookup,
-    // and the stored id always reflects the current blob — so a cache would only
-    // add invalidation surface (setter writes, structural changes, target
-    // despawn) for no material saving. The blob BASE pointer is already
-    // epoch-cached by RefreshScriptFieldBlob, so repeated reads in a frame do not
-    // re-fetch it. Bytes are stored RFC-4122 big-endian, matching the native blob.
+    // and the stored id always reflects the current packet cache. Bytes are stored
+    // RFC-4122 big-endian, matching native fixed-field storage.
     // -----------------------------------------------------------------
 
-    private unsafe Guid ReadRefFieldGuid(int offset)
+    private Guid ReadRefFieldGuid(uint fieldId, int offset)
     {
-        Span<byte> span = GetScriptFieldBlobSpan();
-        fixed (byte* p = span)
-        {
-            return UuidConvert.FromBigEndian(p + offset);
-        }
+        RequirePacketFieldThread();
+        ReadOnlySpan<byte> bytes = OwnerCache.ReadFixedBytes(fieldId, offset, 16).Span;
+        return new Guid(bytes, bigEndian: true);
     }
 
-    private unsafe void WriteRefFieldGuid(int offset, Guid value)
+    private void WriteRefFieldGuid(uint fieldId, int offset, Guid value)
     {
-        Span<byte> span = GetScriptFieldBlobSpan();
-        fixed (byte* p = span)
-        {
-            UuidConvert.ToBigEndian(value, p + offset);
-        }
+        RequirePacketFieldThread();
+        Span<byte> bytes = stackalloc byte[16];
+        if (!value.TryWriteBytes(bytes, bigEndian: true, out int written) || written != bytes.Length)
+            throw new InvalidOperationException("Failed to encode a fixed GUID field.");
+        OwnerCache.WriteFixedBytes(fieldId, offset, bytes);
     }
 
     /// <summary>
@@ -299,24 +221,24 @@ public abstract class AcaciaScript : Component
     /// all-zero slot resolves to <see cref="AssetRef{T}.Empty"/> (asset ids are
     /// stable, so no world lookup is involved).
     /// </summary>
-    protected AssetRef<T> ReadAssetRefField<T>(int offset) where T : Asset
+    protected AssetRef<T> ReadAssetRefField<T>(uint fieldId, int offset) where T : Asset
     {
-        Guid id = ReadRefFieldGuid(offset);
+        Guid id = ReadRefFieldGuid(fieldId, offset);
         return id == Guid.Empty ? AssetRef<T>.Empty : AssetRef<T>.From(id);
     }
 
     /// <summary>Write an <see cref="AssetRef{T}"/> field to its 16-byte blob slot.</summary>
-    protected void WriteAssetRefField<T>(int offset, AssetRef<T> value) where T : Asset
-        => WriteRefFieldGuid(offset, value.Id.Value);
+    protected void WriteAssetRefField<T>(uint fieldId, int offset, AssetRef<T> value) where T : Asset
+        => WriteRefFieldGuid(fieldId, offset, value.Id.Value);
 
     /// <summary>
     /// Read a node reference field from its 16-byte NodeId slot, resolving the
     /// live node through <see cref="World.TryGetNode"/>. An empty slot, a
     /// despawned target, or a dimensional-type mismatch resolves to <c>null</c>.
     /// </summary>
-    protected T? ReadNodeRefField<T>(int offset) where T : Node
+    protected T? ReadNodeRefField<T>(uint fieldId, int offset) where T : Node
     {
-        Guid id = ReadRefFieldGuid(offset);
+        Guid id = ReadRefFieldGuid(fieldId, offset);
         if (id == Guid.Empty)
             return null;
         return World.TryGetNode(new NodeId(id), out Node? node) ? node as T : null;
@@ -326,8 +248,8 @@ public abstract class AcaciaScript : Component
     /// Write a node reference field, storing the target node's NodeId (or
     /// <see cref="Guid.Empty"/> when the node is null or no longer alive).
     /// </summary>
-    protected void WriteNodeRefField(int offset, Node? node)
-        => WriteRefFieldGuid(offset, node is { IsAlive: true } ? node.Id.Value : Guid.Empty);
+    protected void WriteNodeRefField(uint fieldId, int offset, Node? node)
+        => WriteRefFieldGuid(fieldId, offset, node is { IsAlive: true } ? node.Id.Value : Guid.Empty);
 
     /// <summary>
     /// Read a component reference field. The slot stores the OWNING node's NodeId;
@@ -335,9 +257,9 @@ public abstract class AcaciaScript : Component
     /// found. An empty slot, a despawned node, or a missing component resolves to
     /// <c>null</c>.
     /// </summary>
-    protected T? ReadComponentRefField<T>(int offset) where T : Component
+    protected T? ReadComponentRefField<T>(uint fieldId, int offset) where T : Component
     {
-        Guid id = ReadRefFieldGuid(offset);
+        Guid id = ReadRefFieldGuid(fieldId, offset);
         if (id == Guid.Empty)
             return null;
         if (World.TryGetNode(new NodeId(id), out Node? node) && node != null && node.TryGet<T>(out T? component))
@@ -349,8 +271,8 @@ public abstract class AcaciaScript : Component
     /// Write a component reference field, storing the OWNING node's NodeId (or
     /// <see cref="Guid.Empty"/> when the component is null or no longer alive).
     /// </summary>
-    protected void WriteComponentRefField(int offset, Component? component)
-        => WriteRefFieldGuid(offset, component is { IsAlive: true } ? component.Node.Id.Value : Guid.Empty);
+    protected void WriteComponentRefField(uint fieldId, int offset, Component? component)
+        => WriteRefFieldGuid(fieldId, offset, component is { IsAlive: true } ? component.Node.Id.Value : Guid.Empty);
 
     // -----------------------------------------------------------------
     // Woven string-field accessors (Tier-3, first variable-size target)
@@ -378,24 +300,27 @@ public abstract class AcaciaScript : Component
     /// change stamp. An unassigned field (stamp <c>0</c>) reads as <c>null</c>.
     /// </summary>
     /// <remarks>
-    /// <c>protected</c> for the same reason as <see cref="GetScriptFieldBlobSpan"/>:
-    /// the weaver-generated accessors live on <see cref="AcaciaScript"/> subclasses
+    /// <c>protected</c> because the weaver-generated accessors live on
+    /// <see cref="AcaciaScript"/> subclasses
     /// in the game assembly and invoke this through <c>this</c>. Never authored API.
     /// </remarks>
-    protected string? ReadStringField(ref ScriptStringFieldCache cache, string name)
+    protected string? ReadStringField(
+        ref ScriptStringFieldCache cache,
+        uint fieldId,
+        string name)
     {
         // Thread check first, cheap and never compiled out — a woven accessor that
         // runs off the engine's script thread fails loudly before any FFI.
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        ulong version = FetchDynamicFieldVersion(name);
+        ulong version = FetchDynamicFieldVersion(fieldId);
         if (cache.HasValue && cache.Version == version)
             return cache.Value;
 
         // Stamp 0 is the reserved absent sentinel: an unassigned string field is
         // null (its C#-default), resolved without a second copy-out call.
-        cache.Value = version == 0 ? null : MaterializeStringField(name);
+        cache.Value = version == 0 ? null : MaterializeStringField(fieldId);
         cache.Version = version;
         cache.HasValue = true;
         return cache.Value;
@@ -406,14 +331,18 @@ public abstract class AcaciaScript : Component
     /// <paramref name="cache"/> so the just-written value reads back without
     /// re-materialising until native storage changes again.
     /// </summary>
-    protected void WriteStringField(ref ScriptStringFieldCache cache, string name, string? value)
+    protected void WriteStringField(
+        ref ScriptStringFieldCache cache,
+        uint fieldId,
+        string name,
+        string? value)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        StoreStringField(name, value);
+        StoreStringField(fieldId, value);
         cache.Value = value;
-        cache.Version = FetchDynamicFieldVersion(name);
+        cache.Version = FetchDynamicFieldVersion(fieldId);
         cache.HasValue = true;
     }
 
@@ -423,32 +352,11 @@ public abstract class AcaciaScript : Component
     /// <see cref="EngineAccessException"/> the blob accessors raise; an attached
     /// script with no stored value yields the reserved <c>0</c> stamp.
     /// </summary>
-    private ulong FetchDynamicFieldVersion(string name)
+    private ulong FetchDynamicFieldVersion(uint fieldId)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
-
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        StatusCode status;
-        ulong version;
-        unsafe
-        {
-            fixed (byte* namePtr = nameBytes)
-            {
-                status = NativeMethods.acacia_script_get_dynamic_field_version(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)namePtr,
-                    nameBytes.Length,
-                    out version);
-            }
-        }
-
-        if (status != StatusCode.Ok)
-            throw EngineAccessException.ForBlobFailure(
-                GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
-
-        return version;
+        return OwnerCache.DynamicField(fieldId).ManagedVersion;
     }
 
     /// <summary>
@@ -456,91 +364,54 @@ public abstract class AcaciaScript : Component
     /// count-then-fill contract) and decode the length-prefixed string wire
     /// format. Only called when the stamp is non-zero (the field is present).
     /// </summary>
-    private string? MaterializeStringField(string name)
+    private string? MaterializeStringField(uint fieldId)
     {
-        byte[] payload = MaterializeDynamicFieldPayload(name);
+        ScriptCachedDynamicField field = OwnerCache.DynamicField(fieldId);
+        byte[] payload = field.Bytes.ToArray();
         return payload.Length < sizeof(int) ? null : DecodeStringPayload(payload);
     }
 
-    protected bool IsDynamicCollectionNull(string name)
+    protected bool IsDynamicCollectionNull(uint fieldId, string name)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
-        if (FetchDynamicFieldVersion(name) == 0)
-            return true;
-
-        byte[] payload = MaterializeDynamicFieldPayload(name);
+        ScriptCachedDynamicField field = OwnerCache.DynamicField(fieldId);
+        byte[] payload = field.Bytes.ToArray();
         if (payload.Length < sizeof(int))
             throw new InvalidOperationException($"Dynamic collection field '{name}' is missing its count prefix.");
         int count = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(payload);
         if (count < -1)
             throw new InvalidOperationException($"Dynamic collection field '{name}' has invalid count {count}.");
-        return count == -1;
-    }
-
-    private byte[] MaterializeDynamicFieldPayload(string name)
-    {
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        unsafe
+        bool isNull = count == -1;
+        bool flaggedNull = (field.Flags & ScriptDynamicFieldFlags.IsNull) != 0;
+        if (isNull != flaggedNull)
         {
-            byte rawEncoding = 0;
-            int requiredLen = 0;
-            fixed (byte* namePtr = nameBytes)
-            {
-                var status = NativeMethods.acacia_script_get_dynamic_field(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)namePtr,
-                    nameBytes.Length,
-                    (IntPtr)(&rawEncoding),
-                    IntPtr.Zero,
-                    0,
-                    (IntPtr)(&requiredLen));
-                if (status != StatusCode.Ok)
-                    throw EngineAccessException.ForBlobFailure(
-                        GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
-
-                if (requiredLen <= 0)
-                    return System.Array.Empty<byte>();
-
-                byte[] payload = new byte[requiredLen];
-                fixed (byte* outPtr = payload)
-                {
-                    status = NativeMethods.acacia_script_get_dynamic_field(
-                        Entity.Inner,
-                        new ScriptTypeId { Id = ScriptTypeId },
-                        (IntPtr)namePtr,
-                        nameBytes.Length,
-                        (IntPtr)(&rawEncoding),
-                        (IntPtr)outPtr,
-                        payload.Length,
-                        (IntPtr)(&requiredLen));
-                }
-                if (status != StatusCode.Ok)
-                    throw EngineAccessException.ForBlobFailure(
-                        GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
-
-                return payload;
-            }
+            throw new InvalidDataException(
+                $"Dynamic collection field '{name}' null flag disagrees with its authoritative payload.");
         }
+        return isNull;
     }
 
-    internal byte[] ReadReferenceCollectionPayload(string name)
+    private byte[] MaterializeDynamicFieldPayload(uint fieldId)
+        => OwnerCache.DynamicField(fieldId).Bytes.ToArray();
+
+    internal byte[] ReadReferenceCollectionPayload(uint fieldId, string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        return ScriptReferenceRuntime.ReadScriptMutationFieldBytes(this, name);
+        RequirePacketFieldThread();
+        return OwnerCache.DynamicReferenceField(fieldId).Bytes.ToArray();
     }
 
-    internal ulong ReferenceCollectionVersion(string name)
+    internal ulong ReferenceCollectionVersion(uint fieldId, string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         RequireCollectionThread();
-        return FetchDynamicFieldVersion(name);
+        return OwnerCache.DynamicReferenceField(fieldId).ManagedVersion;
     }
 
     /// <summary>Store a string field's bytes in native storage, advancing its stamp.</summary>
-    private void StoreStringField(string name, string? value)
-        => StoreDynamicFieldPayload(name, EncodeStringPayload(value));
+    private void StoreStringField(uint fieldId, string? value)
+        => StoreDynamicFieldPayload(fieldId, EncodeStringPayload(value));
 
     /// <summary>
     /// Store a variable-size field's already-encoded bytes in native
@@ -548,27 +419,10 @@ public abstract class AcaciaScript : Component
     /// string setter and the whole-array assignment path, both of which restamp the
     /// field by rewriting its full payload.
     /// </summary>
-    private void StoreDynamicFieldPayload(string name, byte[] payload)
+    private void StoreDynamicFieldPayload(uint fieldId, byte[] payload)
     {
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        unsafe
-        {
-            fixed (byte* namePtr = nameBytes)
-            fixed (byte* dataPtr = payload)
-            {
-                var status = NativeMethods.acacia_script_set_dynamic_field(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)namePtr,
-                    nameBytes.Length,
-                    (byte)DynamicFieldEncoding.Binary,
-                    (IntPtr)dataPtr,
-                    payload.Length);
-                if (status != StatusCode.Ok)
-                    throw EngineAccessException.ForBlobFailure(
-                        GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
-            }
-        }
+        RequirePacketFieldThread();
+        OwnerCache.WriteDynamic(fieldId, payload);
     }
 
     // -----------------------------------------------------------------
@@ -600,34 +454,19 @@ public abstract class AcaciaScript : Component
     /// <c>nullArray.Length</c>.
     /// </summary>
     /// <remarks>
-    /// <c>protected</c> for the same reason as <see cref="GetScriptFieldBlobSpan"/>:
-    /// the weaver-generated per-field forwarders live on <see cref="AcaciaScript"/>
+    /// <c>protected</c> because the weaver-generated per-field forwarders live on
+    /// <see cref="AcaciaScript"/>
     /// subclasses and invoke these helpers through <c>this</c>. Never authored API.
     /// </remarks>
-    protected int ReadArrayLength(string name)
+    protected int ReadArrayLength(uint fieldId, string name)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        StatusCode status;
-        int length;
-        unsafe
-        {
-            fixed (byte* namePtr = nameBytes)
-            {
-                status = NativeMethods.acacia_script_get_array_length(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)namePtr,
-                    nameBytes.Length,
-                    out length);
-            }
-        }
-
-        if (status != StatusCode.Ok)
-            throw EngineAccessException.ForBlobFailure(
-                GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
+        byte[] payload = MaterializeDynamicFieldPayload(fieldId);
+        if (payload.Length < sizeof(int))
+            throw new InvalidDataException($"Array field '{name}' is missing its count prefix.");
+        int length = BinaryPrimitives.ReadInt32LittleEndian(payload);
 
         if (length < 0)
             throw new NullReferenceException(
@@ -641,7 +480,7 @@ public abstract class AcaciaScript : Component
     /// of native storage. <paramref name="tag"/> is the element's dynamic type tag,
     /// which the native side uses to bound the element width.
     /// </summary>
-    protected T ReadArrayElementValue<T>(string name, int index, byte tag)
+    protected T ReadArrayElementValue<T>(uint fieldId, string name, int index, byte tag)
         where T : unmanaged
     {
         if (!ScriptThread.IsCurrent)
@@ -649,7 +488,7 @@ public abstract class AcaciaScript : Component
 
         int size = Unsafe.SizeOf<T>();
         Span<byte> buffer = stackalloc byte[size];
-        GetArrayElement(name, index, tag, buffer);
+        GetArrayElement(fieldId, name, index, tag, buffer);
         return Unsafe.ReadUnaligned<T>(ref MemoryMarshal.GetReference(buffer));
     }
 
@@ -657,7 +496,7 @@ public abstract class AcaciaScript : Component
     /// Overwrite one fixed-width (unmanaged) element of a woven array field in
     /// native storage, restamping the field.
     /// </summary>
-    protected void WriteArrayElementValue<T>(string name, int index, byte tag, T value)
+    protected void WriteArrayElementValue<T>(uint fieldId, string name, int index, byte tag, T value)
         where T : unmanaged
     {
         if (!ScriptThread.IsCurrent)
@@ -666,36 +505,29 @@ public abstract class AcaciaScript : Component
         int size = Unsafe.SizeOf<T>();
         Span<byte> buffer = stackalloc byte[size];
         Unsafe.WriteUnaligned(ref MemoryMarshal.GetReference(buffer), value);
-        SetArrayElement(name, index, tag, buffer);
+        SetArrayElement(fieldId, name, index, tag, buffer);
     }
 
     /// <summary>
     /// Read one string element of a woven array field, decoding the length-prefixed
     /// wire format. A <c>-1</c>-prefixed (null) element reads as <c>null</c>.
     /// </summary>
-    protected string? ReadArrayElementString(string name, int index)
+    protected string? ReadArrayElementString(uint fieldId, string name, int index)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        byte[] payload = GetArrayElementBytes(name, index, ArrayElementStringTag);
+        byte[] payload = GetArrayElementBytes(fieldId, name, index, ArrayElementStringTag);
         return DecodeStringPayload(payload);
     }
 
     /// <summary>Overwrite one string element of a woven array field, restamping the field.</summary>
-    protected void WriteArrayElementString(string name, int index, string? value)
+    protected void WriteArrayElementString(uint fieldId, string name, int index, string? value)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        byte[] payload = EncodeStringPayload(value);
-        unsafe
-        {
-            fixed (byte* dataPtr = payload)
-            {
-                SetArrayElementRaw(name, index, ArrayElementStringTag, (IntPtr)dataPtr, payload.Length);
-            }
-        }
+        SetArrayElement(fieldId, name, index, ArrayElementStringTag, EncodeStringPayload(value));
     }
 
     /// <summary>
@@ -704,36 +536,41 @@ public abstract class AcaciaScript : Component
     /// <c>null</c>. Backs a whole-array assignment (<c>arr = new T[n]</c>,
     /// <c>arr = null</c>), which restamps the field.
     /// </summary>
-    protected void WriteArrayValue<T>(string name, byte tag, T[]? value)
+    protected void WriteArrayValue<T>(uint fieldId, string name, byte tag, T[]? value)
         where T : unmanaged
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        StoreDynamicFieldPayload(name, EncodeArrayValuePayload(value));
+        StoreDynamicFieldPayload(fieldId, EncodeArrayValuePayload(value));
     }
 
     /// <summary>
     /// Replace a woven string-array field's entire payload, or a null collection
     /// when <paramref name="value"/> is <c>null</c>. Restamps the field.
     /// </summary>
-    protected void WriteArrayStringValue(string name, string[]? value)
+    protected void WriteArrayStringValue(uint fieldId, string name, string[]? value)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        StoreDynamicFieldPayload(name, EncodeStringArrayPayload(value));
+        StoreDynamicFieldPayload(fieldId, EncodeStringArrayPayload(value));
     }
 
-    protected T ReadAggregateArrayElement<T>(string name, int index, Func<byte[], T> decode)
+    protected T ReadAggregateArrayElement<T>(
+        uint fieldId,
+        string name,
+        int index,
+        Func<byte[], T> decode)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
-        byte[] payload = GetArrayElementBytes(name, index, ArrayElementAggregateTag);
+        byte[] payload = GetArrayElementBytes(fieldId, name, index, ArrayElementAggregateTag);
         return ScriptCollectionCodec<T>.DecodeAggregate(payload, decode);
     }
 
     protected void WriteAggregateArrayElement<T>(
+        uint fieldId,
         string name,
         int index,
         T value,
@@ -742,14 +579,18 @@ public abstract class AcaciaScript : Component
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
         byte[] payload = ScriptCollectionCodec<T>.EncodeAggregate(value, encode);
-        SetArrayElement(name, index, ArrayElementAggregateTag, payload);
+        SetArrayElement(fieldId, name, index, ArrayElementAggregateTag, payload);
     }
 
-    protected void WriteWholeAggregateArray<T>(string name, T[]? value, Func<T, byte[]> encode)
+    protected void WriteWholeAggregateArray<T>(
+        uint fieldId,
+        string name,
+        T[]? value,
+        Func<T, byte[]> encode)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
-        StoreDynamicFieldPayload(name, EncodeAggregateSequence(value, encode));
+        StoreDynamicFieldPayload(fieldId, EncodeAggregateSequence(value, encode));
     }
 
     /// <summary>The dynamic tag for a string element (<c>DynamicTagForCategory("string")</c>).</summary>
@@ -762,30 +603,20 @@ public abstract class AcaciaScript : Component
     /// <see cref="IndexOutOfRangeException"/> for an out-of-range index, and
     /// <see cref="EngineAccessException"/> for a hard access failure.
     /// </summary>
-    private void GetArrayElement(string name, int index, byte tag, Span<byte> destination)
+    private void GetArrayElement(
+        uint fieldId,
+        string name,
+        int index,
+        byte tag,
+        Span<byte> destination)
     {
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        StatusCode status;
-        int required;
-        unsafe
+        byte[] element = GetArrayElementBytes(fieldId, name, index, tag);
+        if (element.Length != destination.Length)
         {
-            fixed (byte* namePtr = nameBytes)
-            fixed (byte* outPtr = destination)
-            {
-                status = NativeMethods.acacia_script_get_array_element(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)namePtr,
-                    nameBytes.Length,
-                    index,
-                    tag,
-                    (IntPtr)outPtr,
-                    destination.Length,
-                    out required);
-            }
+            throw new InvalidDataException(
+                $"Array field '{name}' element {index} has width {element.Length}; expected {destination.Length}.");
         }
-
-        ThrowOnArrayElementStatus(status, name, index);
+        element.CopyTo(destination);
     }
 
     /// <summary>
@@ -793,106 +624,103 @@ public abstract class AcaciaScript : Component
     /// count-then-fill contract, returning its exact bytes. Used for string
     /// elements whose length is not known a priori.
     /// </summary>
-    private byte[] GetArrayElementBytes(string name, int index, byte tag)
+    private byte[] GetArrayElementBytes(uint fieldId, string name, int index, byte tag)
     {
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        unsafe
+        byte[] payload = MaterializeDynamicFieldPayload(fieldId);
+        int count = ReadCollectionCount(payload, name);
+        if (count < 0)
         {
-            fixed (byte* namePtr = nameBytes)
-            {
-                int required;
-                StatusCode status = NativeMethods.acacia_script_get_array_element(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)namePtr,
-                    nameBytes.Length,
-                    index,
-                    tag,
-                    IntPtr.Zero,
-                    0,
-                    out required);
-                ThrowOnArrayElementStatus(status, name, index);
-
-                if (required <= 0)
-                    return System.Array.Empty<byte>();
-
-                byte[] payload = new byte[required];
-                fixed (byte* outPtr = payload)
-                {
-                    status = NativeMethods.acacia_script_get_array_element(
-                        Entity.Inner,
-                        new ScriptTypeId { Id = ScriptTypeId },
-                        (IntPtr)namePtr,
-                        nameBytes.Length,
-                        index,
-                        tag,
-                        (IntPtr)outPtr,
-                        payload.Length,
-                        out required);
-                }
-                ThrowOnArrayElementStatus(status, name, index);
-                return payload;
-            }
+            throw new NullReferenceException(
+                $"Array field '{name}' on script '{GetType().FullName}' is null.");
         }
+        if ((uint)index >= (uint)count)
+            throw new IndexOutOfRangeException(
+                $"Index {index} is out of range for array field '{name}' on script '{GetType().FullName}'.");
+
+        int offset = sizeof(int);
+        for (int current = 0; current < count; current++)
+        {
+            int length = CollectionElementLength(payload.AsSpan(offset), tag, name, current);
+            if (current == index)
+                return payload.AsSpan(offset, length).ToArray();
+            offset = checked(offset + length);
+        }
+        throw new InvalidDataException($"Array field '{name}' ended before element {index}.");
     }
 
     /// <summary>Overwrite one element with the bytes in <paramref name="source"/>.</summary>
-    private void SetArrayElement(string name, int index, byte tag, ReadOnlySpan<byte> source)
+    private void SetArrayElement(
+        uint fieldId,
+        string name,
+        int index,
+        byte tag,
+        ReadOnlySpan<byte> source)
     {
-        unsafe
+        byte[] payload = MaterializeDynamicFieldPayload(fieldId);
+        int count = ReadCollectionCount(payload, name);
+        if (count < 0)
         {
-            fixed (byte* dataPtr = source)
-            {
-                SetArrayElementRaw(name, index, tag, (IntPtr)dataPtr, source.Length);
-            }
+            throw new NullReferenceException(
+                $"Array field '{name}' on script '{GetType().FullName}' is null.");
         }
-    }
+        if ((uint)index >= (uint)count)
+            throw new IndexOutOfRangeException(
+                $"Index {index} is out of range for array field '{name}' on script '{GetType().FullName}'.");
 
-    private void SetArrayElementRaw(string name, int index, byte tag, IntPtr dataPtr, int dataLen)
-    {
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        StatusCode status;
-        unsafe
+        int offset = sizeof(int);
+        for (int current = 0; current < count; current++)
         {
-            fixed (byte* namePtr = nameBytes)
+            int length = CollectionElementLength(payload.AsSpan(offset), tag, name, current);
+            if (current == index)
             {
-                status = NativeMethods.acacia_script_set_array_element(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)namePtr,
-                    nameBytes.Length,
-                    index,
-                    tag,
-                    dataPtr,
-                    dataLen);
-            }
-        }
-
-        ThrowOnArrayElementStatus(status, name, index);
-    }
-
-    /// <summary>
-    /// Map the array-element FFI status to the exception a C# array access would
-    /// raise: a null array to <see cref="NullReferenceException"/>, an out-of-range
-    /// index to <see cref="IndexOutOfRangeException"/>, and any other hard failure
-    /// (dead node, detached script) to <see cref="EngineAccessException"/>.
-    /// </summary>
-    private void ThrowOnArrayElementStatus(StatusCode status, string name, int index)
-    {
-        switch (status)
-        {
-            case StatusCode.Ok:
+                var replacement = new byte[checked(payload.Length - length + source.Length)];
+                payload.AsSpan(0, offset).CopyTo(replacement);
+                source.CopyTo(replacement.AsSpan(offset));
+                payload.AsSpan(offset + length).CopyTo(replacement.AsSpan(offset + source.Length));
+                StoreDynamicFieldPayload(fieldId, replacement);
                 return;
-            case StatusCode.ComponentNotFound:
-                throw new NullReferenceException(
-                    $"Array field '{name}' on script '{GetType().FullName}' is null.");
-            case StatusCode.InvalidArgument:
-                throw new IndexOutOfRangeException(
-                    $"Index {index} is out of range for array field '{name}' on script '{GetType().FullName}'.");
-            default:
-                throw EngineAccessException.ForBlobFailure(
-                    GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
+            }
+            offset = checked(offset + length);
         }
+        throw new InvalidDataException($"Array field '{name}' ended before element {index}.");
+    }
+
+    private static int ReadCollectionCount(byte[] payload, string name)
+    {
+        if (payload.Length < sizeof(int))
+            throw new InvalidDataException($"Collection field '{name}' is missing its count prefix.");
+        int count = BinaryPrimitives.ReadInt32LittleEndian(payload);
+        if (count < -1)
+            throw new InvalidDataException($"Collection field '{name}' has invalid count {count}.");
+        return count;
+    }
+
+    private static int CollectionElementLength(
+        ReadOnlySpan<byte> payload,
+        byte tag,
+        string name,
+        int index)
+    {
+        int length;
+        if (tag is ArrayElementStringTag or ArrayElementAggregateTag)
+        {
+            if (payload.Length < sizeof(int))
+                throw new InvalidDataException($"Collection field '{name}' element {index} is truncated.");
+            int bodyLength = BinaryPrimitives.ReadInt32LittleEndian(payload);
+            if (tag == ArrayElementStringTag && bodyLength == -1)
+                return sizeof(int);
+            if (bodyLength < 0)
+                throw new InvalidDataException(
+                    $"Collection field '{name}' element {index} has invalid length {bodyLength}.");
+            length = checked(sizeof(int) + bodyLength);
+        }
+        else
+        {
+            length = ScriptCollectionCodec<byte>.FixedSizeForTag(tag);
+        }
+        if (payload.Length < length)
+            throw new InvalidDataException($"Collection field '{name}' element {index} is truncated.");
+        return length;
     }
 
     /// <summary>
@@ -1028,77 +856,75 @@ public abstract class AcaciaScript : Component
     private const byte ArrayElementNodeRefTag = 18;
 
     /// <summary>Read one 16-byte GUID element out of native storage (RFC-4122 big-endian).</summary>
-    private Guid ReadArrayElementGuid(string name, int index, byte tag)
+    private Guid ReadArrayElementGuid(uint fieldId, string name, int index, byte tag)
     {
         Span<byte> buffer = stackalloc byte[16];
-        GetArrayElement(name, index, tag, buffer);
-        unsafe
-        {
-            fixed (byte* p = buffer)
-                return UuidConvert.FromBigEndian(p);
-        }
+        GetArrayElement(fieldId, name, index, tag, buffer);
+        return new Guid(buffer, bigEndian: true);
     }
 
     /// <summary>Overwrite one 16-byte GUID element in native storage, restamping the field.</summary>
-    private void WriteArrayElementGuid(string name, int index, byte tag, Guid value)
+    private void WriteArrayElementGuid(uint fieldId, string name, int index, byte tag, Guid value)
     {
         Span<byte> buffer = stackalloc byte[16];
-        unsafe
-        {
-            fixed (byte* p = buffer)
-                UuidConvert.ToBigEndian(value, p);
-        }
-        SetArrayElement(name, index, tag, buffer);
+        if (!value.TryWriteBytes(buffer, bigEndian: true, out int written) || written != buffer.Length)
+            throw new InvalidOperationException("Failed to encode a collection GUID element.");
+        SetArrayElement(fieldId, name, index, tag, buffer);
     }
 
     /// <summary>Read one <see cref="AssetRef{T}"/> element; an all-zero slot is <see cref="AssetRef{T}.Empty"/>.</summary>
-    protected AssetRef<T> ReadArrayElementAssetRef<T>(string name, int index) where T : Asset
+    protected AssetRef<T> ReadArrayElementAssetRef<T>(uint fieldId, string name, int index) where T : Asset
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        Guid id = ReadArrayElementGuid(name, index, ArrayElementAssetRefTag);
+        Guid id = ReadArrayElementGuid(fieldId, name, index, ArrayElementAssetRefTag);
         return id == Guid.Empty ? AssetRef<T>.Empty : AssetRef<T>.From(id);
     }
 
     /// <summary>Overwrite one <see cref="AssetRef{T}"/> element, restamping the field.</summary>
-    protected void WriteArrayElementAssetRef<T>(string name, int index, AssetRef<T> value) where T : Asset
+    protected void WriteArrayElementAssetRef<T>(
+        uint fieldId,
+        string name,
+        int index,
+        AssetRef<T> value)
+        where T : Asset
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        WriteArrayElementGuid(name, index, ArrayElementAssetRefTag, value.Id.Value);
+        WriteArrayElementGuid(fieldId, name, index, ArrayElementAssetRefTag, value.Id.Value);
     }
 
     /// <summary>Read one node-reference element, resolving the live node; empty/dead/mismatch is <c>null</c>.</summary>
-    protected T? ReadArrayElementNode<T>(string name, int index) where T : Node
+    protected T? ReadArrayElementNode<T>(uint fieldId, string name, int index) where T : Node
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        Guid id = ReadArrayElementGuid(name, index, ArrayElementNodeRefTag);
+        Guid id = ReadArrayElementGuid(fieldId, name, index, ArrayElementNodeRefTag);
         if (id == Guid.Empty)
             return null;
         return World.TryGetNode(new NodeId(id), out Node? node) ? node as T : null;
     }
 
     /// <summary>Overwrite one node-reference element, storing the node's id (empty for null/dead).</summary>
-    protected void WriteArrayElementNodeRef(string name, int index, Node? node)
+    protected void WriteArrayElementNodeRef(uint fieldId, string name, int index, Node? node)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
         WriteArrayElementGuid(
-            name, index, ArrayElementNodeRefTag, node is { IsAlive: true } ? node.Id.Value : Guid.Empty);
+            fieldId, name, index, ArrayElementNodeRefTag, node is { IsAlive: true } ? node.Id.Value : Guid.Empty);
     }
 
     /// <summary>Read one component-reference element via the owning node; empty/dead/missing is <c>null</c>.</summary>
-    protected T? ReadArrayElementComponent<T>(string name, int index) where T : Component
+    protected T? ReadArrayElementComponent<T>(uint fieldId, string name, int index) where T : Component
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        Guid id = ReadArrayElementGuid(name, index, ArrayElementNodeRefTag);
+        Guid id = ReadArrayElementGuid(fieldId, name, index, ArrayElementNodeRefTag);
         if (id == Guid.Empty)
             return null;
         if (World.TryGetNode(new NodeId(id), out Node? node) && node != null && node.TryGet<T>(out T? component))
@@ -1107,17 +933,21 @@ public abstract class AcaciaScript : Component
     }
 
     /// <summary>Overwrite one component-reference element, storing the OWNING node's id (empty for null/dead).</summary>
-    protected void WriteArrayElementComponentRef(string name, int index, Component? component)
+    protected void WriteArrayElementComponentRef(
+        uint fieldId,
+        string name,
+        int index,
+        Component? component)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
         WriteArrayElementGuid(
-            name, index, ArrayElementNodeRefTag, component is { IsAlive: true } ? component.Node.Id.Value : Guid.Empty);
+            fieldId, name, index, ArrayElementNodeRefTag, component is { IsAlive: true } ? component.Node.Id.Value : Guid.Empty);
     }
 
     /// <summary>Replace a whole <see cref="AssetRef{T}"/> array field, restamping the field.</summary>
-    protected void WriteArrayAssetRefValue<T>(string name, AssetRef<T>[]? value) where T : Asset
+    protected void WriteArrayAssetRefValue<T>(uint fieldId, string name, AssetRef<T>[]? value) where T : Asset
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
@@ -1130,11 +960,11 @@ public abstract class AcaciaScript : Component
                 guids[i] = value[i].Id.Value;
         }
 
-        StoreDynamicFieldPayload(name, EncodeGuidArrayPayload(guids));
+        StoreDynamicFieldPayload(fieldId, EncodeGuidArrayPayload(guids));
     }
 
     /// <summary>Replace a whole node-reference array field, restamping the field.</summary>
-    protected void WriteArrayNodeRefValue(string name, Node[]? value)
+    protected void WriteArrayNodeRefValue(uint fieldId, string name, Node[]? value)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
@@ -1147,11 +977,11 @@ public abstract class AcaciaScript : Component
                 guids[i] = value[i] is { IsAlive: true } node ? node.Id.Value : Guid.Empty;
         }
 
-        StoreDynamicFieldPayload(name, EncodeGuidArrayPayload(guids));
+        StoreDynamicFieldPayload(fieldId, EncodeGuidArrayPayload(guids));
     }
 
     /// <summary>Replace a whole component-reference array field, restamping the field.</summary>
-    protected void WriteArrayComponentRefValue(string name, Component[]? value)
+    protected void WriteArrayComponentRefValue(uint fieldId, string name, Component[]? value)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
@@ -1164,7 +994,7 @@ public abstract class AcaciaScript : Component
                 guids[i] = value[i] is { IsAlive: true } component ? component.Node.Id.Value : Guid.Empty;
         }
 
-        StoreDynamicFieldPayload(name, EncodeGuidArrayPayload(guids));
+        StoreDynamicFieldPayload(fieldId, EncodeGuidArrayPayload(guids));
     }
 
     /// <summary>
@@ -1196,72 +1026,8 @@ public abstract class AcaciaScript : Component
         return payload;
     }
 
-    // -----------------------------------------------------------------
-    // Woven List<T> shim entry points (Tier-4)
-    //
-    // A woven List<T> field shares the array element layer above for element
-    // get/set/length and whole-field assignment, and adds the two variable-length
-    // structural primitives (grow/shrink) below. The IL weaver rewrites each list
-    // field into a per-field getter returning an AcaciaScriptList<T> bound to
-    // (this, fieldName); that shim reaches back through these entry points, which
-    // is why they are internal (the shim lives in this assembly) rather than the
-    // protected the array forwarders use (they are emitted onto game-assembly
-    // subclasses). Unlike the array value helpers, the value-element entry points
-    // carry no `unmanaged` constraint: the shim's element type is unconstrained
-    // (it may be string), and Unsafe.SizeOf/ReadUnaligned/WriteUnaligned impose
-    // none, so a single generic shim serves both the value and string element
-    // layouts (the string layout takes the string overloads; the value overloads
-    // are compiled but unreachable for a string list).
-    // -----------------------------------------------------------------
-
-    /// <summary>The element count of a woven list; a null list throws <see cref="NullReferenceException"/>.</summary>
-    internal int ListCount(string name) => ReadArrayLength(name);
-
     /// <summary>The list field's native change stamp, polled by an enumerator for invalidation.</summary>
-    internal ulong ListVersion(string name) => FetchDynamicFieldVersion(name);
-
-    /// <summary>Read one fixed-width (value) element, marshaling without an <c>unmanaged</c> constraint.</summary>
-    internal T ListGetValueElement<T>(string name, int index, byte tag)
-    {
-        if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
-
-        int size = Unsafe.SizeOf<T>();
-        Span<byte> buffer = stackalloc byte[size];
-        GetArrayElement(name, index, tag, buffer);
-        return Unsafe.ReadUnaligned<T>(ref MemoryMarshal.GetReference(buffer));
-    }
-
-    /// <summary>Overwrite one fixed-width (value) element in place, restamping the field.</summary>
-    internal void ListSetValueElement<T>(string name, int index, byte tag, T value)
-    {
-        if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
-
-        int size = Unsafe.SizeOf<T>();
-        Span<byte> buffer = stackalloc byte[size];
-        Unsafe.WriteUnaligned(ref MemoryMarshal.GetReference(buffer), value);
-        SetArrayElement(name, index, tag, buffer);
-    }
-
-    /// <summary>Read one string element, decoding the length-prefixed wire format.</summary>
-    internal string? ListGetStringElement(string name, int index) => ReadArrayElementString(name, index);
-
-    /// <summary>Overwrite one string element in place, restamping the field.</summary>
-    internal void ListSetStringElement(string name, int index, string? value)
-        => WriteArrayElementString(name, index, value);
-
-    /// <summary>Replace the whole list payload with fixed-width (value) elements, restamping the field.</summary>
-    internal void ListReplaceValues<T>(string name, byte tag, T[]? value)
-    {
-        if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
-
-        StoreDynamicFieldPayload(name, EncodeValuePayloadUnconstrained(value));
-    }
-
-    /// <summary>Replace the whole list payload with string elements, restamping the field.</summary>
-    internal void ListReplaceStrings(string name, string[]? value) => WriteArrayStringValue(name, value);
+    internal ulong ListVersion(uint fieldId, string name) => FetchDynamicFieldVersion(fieldId);
 
     /// <summary>
     /// Bind (and return) the live <see cref="AcaciaScriptList{T}"/> view over a woven
@@ -1271,48 +1037,61 @@ public abstract class AcaciaScript : Component
     /// instance (after an ALC hot-reload, or a clone) starts with a null cache and
     /// re-binds lazily, so the shim never outlives the instance it is bound to.
     /// </summary>
-    protected AcaciaScriptList<T> CreateListShim<T>(string name, byte elementTag, bool isStringElement)
-        => new AcaciaScriptList<T>(this, name, elementTag, isStringElement);
+    protected AcaciaScriptList<T> CreateListShim<T>(
+        uint fieldId,
+        string name,
+        byte elementTag,
+        bool isStringElement)
+        => new AcaciaScriptList<T>(this, fieldId, name, elementTag, isStringElement);
 
     protected AcaciaScriptList<T> CreateAggregateListShim<T>(
+        uint fieldId,
         string name,
         Func<T, byte[]> encode,
         Func<byte[], T> decode)
-        => new(this, name, ScriptCollectionCodec<T>.CreateAggregate(encode, decode));
+        => new(this, fieldId, name, ScriptCollectionCodec<T>.CreateAggregate(encode, decode));
 
-    protected AcaciaScriptList<T> CreateSerializedReferenceListShim<T>(string name)
+    protected AcaciaScriptList<T> CreateSerializedReferenceListShim<T>(uint fieldId, string name)
         where T : class
         => new(
             ScriptReferenceCollectionStorageBackend.For(this),
+            fieldId,
             name,
             ScriptCollectionCodec<T>.CreateReferenceRid());
 
     protected void WriteWholeSerializedReferenceList<T>(
+        uint fieldId,
         string name,
         System.Collections.Generic.List<T>? value)
         where T : class
         => ScriptReferenceCollectionStorageBackend.For(this)
-            .ReplaceWholeList(name, value, ScriptCollectionCodec<T>.CreateReferenceRid());
+            .ReplaceWholeList(fieldId, name, value, ScriptCollectionCodec<T>.CreateReferenceRid());
 
-    protected T? ReadSerializedReferenceArrayElement<T>(string name, int index)
+    protected T? ReadSerializedReferenceArrayElement<T>(uint fieldId, string name, int index)
         where T : class
-        => ScriptReferenceCollectionStorageBackend.For(this)
-            .ReadReferenceArrayElement<T>(name, index);
+    {
+        if (fieldId == 0)
+            throw new ArgumentOutOfRangeException(nameof(fieldId));
+        return ScriptReferenceCollectionStorageBackend.For(this)
+            .ReadReferenceArrayElement<T>(fieldId, name, index);
+    }
 
     protected void WriteSerializedReferenceArrayElement<T>(
+        uint fieldId,
         string name,
         int index,
         T? value)
         where T : class
         => ScriptReferenceCollectionStorageBackend.For(this)
-            .WriteReferenceArrayElement(name, index, value);
+            .WriteReferenceArrayElement(fieldId, name, index, value);
 
-    protected void WriteWholeSerializedReferenceArray<T>(string name, T[]? value)
+    protected void WriteWholeSerializedReferenceArray<T>(uint fieldId, string name, T[]? value)
         where T : class
         => ScriptReferenceCollectionStorageBackend.For(this)
-            .ReplaceWholeReferenceArray(name, value);
+            .ReplaceWholeReferenceArray(fieldId, name, value);
 
     protected AcaciaScriptDictionary<TKey, TValue> CreateSerializedReferenceDictionaryValueShim<TKey, TValue>(
+        uint fieldId,
         string name,
         byte keyTag,
         Func<TKey, byte[]>? encodeKey,
@@ -1321,6 +1100,7 @@ public abstract class AcaciaScript : Component
         where TValue : class
         => new(
             ScriptReferenceCollectionStorageBackend.For(this),
+            fieldId,
             name,
             CreateCollectionRoleCodec(
                 keyTag,
@@ -1330,6 +1110,7 @@ public abstract class AcaciaScript : Component
             ScriptCollectionCodec<TValue>.CreateReferenceRid());
 
     protected void WriteWholeSerializedReferenceDictionary<TKey, TValue>(
+        uint fieldId,
         string name,
         byte keyTag,
         Func<TKey, byte[]>? encodeKey,
@@ -1339,6 +1120,7 @@ public abstract class AcaciaScript : Component
         where TValue : class
         => ScriptReferenceCollectionStorageBackend.For(this)
             .ReplaceWholeDictionary(
+                fieldId,
                 name,
                 value,
                 CreateCollectionRoleCodec(
@@ -1348,26 +1130,30 @@ public abstract class AcaciaScript : Component
                     isHashRole: true),
                 ScriptCollectionCodec<TValue>.CreateReferenceRid());
 
-    protected AcaciaScriptHashSet<T> CreateSerializedReferenceHashSetShim<T>(string name)
+    protected AcaciaScriptHashSet<T> CreateSerializedReferenceHashSetShim<T>(uint fieldId, string name)
         where T : class
         => new(
             ScriptReferenceCollectionStorageBackend.For(this),
+            fieldId,
             name,
             ScriptCollectionCodec<T>.CreateReferenceRid());
 
     protected void WriteWholeSerializedReferenceHashSet<T>(
+        uint fieldId,
         string name,
         System.Collections.Generic.HashSet<T>? value)
         where T : class
         => ScriptReferenceCollectionStorageBackend.For(this)
-            .ReplaceWholeSet(name, value, ScriptCollectionCodec<T>.CreateReferenceRid());
+            .ReplaceWholeSet(fieldId, name, value, ScriptCollectionCodec<T>.CreateReferenceRid());
 
     protected int ReadReferenceAggregateArrayLength<T>(
+        uint fieldId,
         string name,
         AcaciaReferenceValueEncoder<T> encode,
         AcaciaReferenceAggregateDecoder<T> decode)
         => ScriptReferenceCollectionStorageBackend.For(this)
             .ReadArrayLength(
+                fieldId,
                 name,
                 CreateReferenceAggregateCollectionRoleCodec(
                     encode,
@@ -1375,12 +1161,14 @@ public abstract class AcaciaScript : Component
                     isHashRole: false));
 
     protected T ReadReferenceAggregateArrayElement<T>(
+        uint fieldId,
         string name,
         int index,
         AcaciaReferenceValueEncoder<T> encode,
         AcaciaReferenceAggregateDecoder<T> decode)
         => ScriptReferenceCollectionStorageBackend.For(this)
             .ReadArrayElement(
+                fieldId,
                 name,
                 index,
                 CreateReferenceAggregateCollectionRoleCodec(
@@ -1389,6 +1177,7 @@ public abstract class AcaciaScript : Component
                     isHashRole: false));
 
     protected void WriteReferenceAggregateArrayElement<T>(
+        uint fieldId,
         string name,
         int index,
         T value,
@@ -1396,6 +1185,7 @@ public abstract class AcaciaScript : Component
         AcaciaReferenceAggregateDecoder<T> decode)
         => ScriptReferenceCollectionStorageBackend.For(this)
             .WriteArrayElement(
+                fieldId,
                 name,
                 index,
                 value,
@@ -1405,12 +1195,14 @@ public abstract class AcaciaScript : Component
                     isHashRole: false));
 
     protected void WriteWholeReferenceAggregateArray<T>(
+        uint fieldId,
         string name,
         T[]? value,
         AcaciaReferenceValueEncoder<T> encode,
         AcaciaReferenceAggregateDecoder<T> decode)
         => ScriptReferenceCollectionStorageBackend.For(this)
             .ReplaceWholeArray(
+                fieldId,
                 name,
                 value,
                 CreateReferenceAggregateCollectionRoleCodec(
@@ -1419,11 +1211,13 @@ public abstract class AcaciaScript : Component
                     isHashRole: false));
 
     protected AcaciaScriptList<T> CreateReferenceAggregateListShim<T>(
+        uint fieldId,
         string name,
         AcaciaReferenceValueEncoder<T> encode,
         AcaciaReferenceAggregateDecoder<T> decode)
         => new(
             ScriptReferenceCollectionStorageBackend.For(this),
+            fieldId,
             name,
             CreateReferenceAggregateCollectionRoleCodec(
                 encode,
@@ -1431,12 +1225,14 @@ public abstract class AcaciaScript : Component
                 isHashRole: false));
 
     protected void WriteWholeReferenceAggregateList<T>(
+        uint fieldId,
         string name,
         System.Collections.Generic.List<T>? value,
         AcaciaReferenceValueEncoder<T> encode,
         AcaciaReferenceAggregateDecoder<T> decode)
         => ScriptReferenceCollectionStorageBackend.For(this)
             .ReplaceWholeList(
+                fieldId,
                 name,
                 value,
                 CreateReferenceAggregateCollectionRoleCodec(
@@ -1446,6 +1242,7 @@ public abstract class AcaciaScript : Component
 
     protected AcaciaScriptDictionary<TKey, TValue>
         CreateReferenceAggregateDictionaryValueShim<TKey, TValue>(
+            uint fieldId,
             string name,
             byte keyTag,
             Func<TKey, byte[]>? encodeKey,
@@ -1455,6 +1252,7 @@ public abstract class AcaciaScript : Component
         where TKey : notnull
         => new(
             ScriptReferenceCollectionStorageBackend.For(this),
+            fieldId,
             name,
             CreateCollectionRoleCodec(
                 keyTag,
@@ -1467,6 +1265,7 @@ public abstract class AcaciaScript : Component
                 isHashRole: false));
 
     protected void WriteWholeReferenceAggregateDictionary<TKey, TValue>(
+        uint fieldId,
         string name,
         byte keyTag,
         Func<TKey, byte[]>? encodeKey,
@@ -1477,6 +1276,7 @@ public abstract class AcaciaScript : Component
         where TKey : notnull
         => ScriptReferenceCollectionStorageBackend.For(this)
             .ReplaceWholeDictionary(
+                fieldId,
                 name,
                 value,
                 CreateCollectionRoleCodec(
@@ -1490,11 +1290,13 @@ public abstract class AcaciaScript : Component
                     isHashRole: false));
 
     protected AcaciaScriptHashSet<T> CreateReferenceAggregateHashSetShim<T>(
+        uint fieldId,
         string name,
         AcaciaReferenceValueEncoder<T> encode,
         AcaciaReferenceAggregateDecoder<T> decode)
         => new(
             ScriptReferenceCollectionStorageBackend.For(this),
+            fieldId,
             name,
             CreateReferenceAggregateCollectionRoleCodec(
                 encode,
@@ -1502,12 +1304,14 @@ public abstract class AcaciaScript : Component
                 isHashRole: true));
 
     protected void WriteWholeReferenceAggregateHashSet<T>(
+        uint fieldId,
         string name,
         System.Collections.Generic.HashSet<T>? value,
         AcaciaReferenceValueEncoder<T> encode,
         AcaciaReferenceAggregateDecoder<T> decode)
         => ScriptReferenceCollectionStorageBackend.For(this)
             .ReplaceWholeSet(
+                fieldId,
                 name,
                 value,
                 CreateReferenceAggregateCollectionRoleCodec(
@@ -1515,72 +1319,18 @@ public abstract class AcaciaScript : Component
                     decode,
                     isHashRole: true));
 
-    // ------------------------------------------------------------------
-    // List reference-element entry points (Tier-4 ref elements)
-    //
-    // A reference-element list marshals through a 16-byte GUID per element (the
-    // same slot the fixed ref fields use). The shim reads/writes one element as a
-    // raw GUID through the entry points below, and materializes the live object
-    // through a pair of resolve/extract delegates that the ref factories bake in.
-    // The delegates are built inside a constraint-carrying factory (so the Node and
-    // Component lookups compile) and closed over the concrete element type, which is
-    // why the shim itself keeps its element type unconstrained.
-    // ------------------------------------------------------------------
-
-    /// <summary>Read one 16-byte GUID list element out of native storage.</summary>
-    internal Guid ListGetRefElement(string name, int index, byte tag)
-    {
-        if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
-
-        return ReadArrayElementGuid(name, index, tag);
-    }
-
-    /// <summary>Overwrite one 16-byte GUID list element in place, restamping the field.</summary>
-    internal void ListSetRefElement(string name, int index, byte tag, Guid value)
-    {
-        if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
-
-        WriteArrayElementGuid(name, index, tag, value);
-    }
-
-    /// <summary>Grow a woven reference list by one 16-byte GUID element.</summary>
-    internal void ListInsertRefElement(string name, int index, byte tag, Guid value)
-    {
-        if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
-
-        Span<byte> buffer = stackalloc byte[16];
-        unsafe
-        {
-            fixed (byte* p = buffer)
-                UuidConvert.ToBigEndian(value, p);
-            fixed (byte* dataPtr = buffer)
-                ListInsertRaw(name, index, tag, (IntPtr)dataPtr, 16);
-        }
-    }
-
-    /// <summary>Replace a woven reference list's entire payload from the shim's bulk paths.</summary>
-    internal void ListReplaceRefs(string name, Guid[]? values)
-    {
-        if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
-
-        StoreDynamicFieldPayload(name, EncodeGuidArrayPayload(values));
-    }
 
     /// <summary>Bind a live view over a woven <c>List&lt;AssetRef&lt;T&gt;&gt;</c> field.</summary>
-    protected AcaciaScriptList<T> CreateAssetRefListShim<T>(string name)
-        => new AcaciaScriptList<T>(this, name, ArrayElementAssetRefTag, GuidToAssetRef<T>, AssetRefToGuid<T>);
+    protected AcaciaScriptList<T> CreateAssetRefListShim<T>(uint fieldId, string name)
+        => new AcaciaScriptList<T>(this, fieldId, name, ArrayElementAssetRefTag, GuidToAssetRef<T>, AssetRefToGuid<T>);
 
     /// <summary>Bind a live view over a woven <c>List&lt;T&gt;</c> field of node references.</summary>
-    protected AcaciaScriptList<T> CreateNodeRefListShim<T>(string name) where T : Node
-        => new AcaciaScriptList<T>(this, name, ArrayElementNodeRefTag, ResolveNodeElement<T>, ExtractNodeElement);
+    protected AcaciaScriptList<T> CreateNodeRefListShim<T>(uint fieldId, string name) where T : Node
+        => new AcaciaScriptList<T>(this, fieldId, name, ArrayElementNodeRefTag, ResolveNodeElement<T>, ExtractNodeElement);
 
     /// <summary>Bind a live view over a woven <c>List&lt;T&gt;</c> field of component references.</summary>
-    protected AcaciaScriptList<T> CreateComponentRefListShim<T>(string name) where T : Component
-        => new AcaciaScriptList<T>(this, name, ArrayElementNodeRefTag, ResolveComponentElement<T>, ExtractComponentElement);
+    protected AcaciaScriptList<T> CreateComponentRefListShim<T>(uint fieldId, string name) where T : Component
+        => new AcaciaScriptList<T>(this, fieldId, name, ArrayElementNodeRefTag, ResolveComponentElement<T>, ExtractComponentElement);
 
     /// <summary>Reinterpret a stored GUID as an <see cref="AssetRef{T}"/> (layout-identical to <see cref="Guid"/>).</summary>
     private static T GuidToAssetRef<T>(Guid id) => Unsafe.As<Guid, T>(ref id);
@@ -1615,30 +1365,30 @@ public abstract class AcaciaScript : Component
         => value is { IsAlive: true } component ? component.Node.Id.Value : Guid.Empty;
 
     /// <summary>Replace a woven <c>List&lt;AssetRef&lt;T&gt;&gt;</c> field from a whole-list assignment.</summary>
-    protected void WriteWholeListAssetRefs<T>(string name, System.Collections.Generic.List<T>? value)
+    protected void WriteWholeListAssetRefs<T>(uint fieldId, string name, System.Collections.Generic.List<T>? value)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        StoreDynamicFieldPayload(name, EncodeGuidListPayload(value, AssetRefToGuid<T>));
+        StoreDynamicFieldPayload(fieldId, EncodeGuidListPayload(value, AssetRefToGuid<T>));
     }
 
     /// <summary>Replace a woven node-reference list field from a whole-list assignment.</summary>
-    protected void WriteWholeListNodeRefs<T>(string name, System.Collections.Generic.List<T>? value) where T : Node
+    protected void WriteWholeListNodeRefs<T>(uint fieldId, string name, System.Collections.Generic.List<T>? value) where T : Node
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        StoreDynamicFieldPayload(name, EncodeGuidListPayload(value, ExtractNodeElement));
+        StoreDynamicFieldPayload(fieldId, EncodeGuidListPayload(value, ExtractNodeElement));
     }
 
     /// <summary>Replace a woven component-reference list field from a whole-list assignment.</summary>
-    protected void WriteWholeListComponentRefs<T>(string name, System.Collections.Generic.List<T>? value) where T : Component
+    protected void WriteWholeListComponentRefs<T>(uint fieldId, string name, System.Collections.Generic.List<T>? value) where T : Component
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        StoreDynamicFieldPayload(name, EncodeGuidListPayload(value, ExtractComponentElement));
+        StoreDynamicFieldPayload(fieldId, EncodeGuidListPayload(value, ExtractComponentElement));
     }
 
     /// <summary>Encode a whole reference list to the shared GUID-collection wire format (<c>null</c> list is <c>-1</c>).</summary>
@@ -1659,167 +1409,34 @@ public abstract class AcaciaScript : Component
     /// restamping the field. The weaver-emitted set-all forwarder passes the
     /// assigned <see cref="System.Collections.Generic.List{T}"/> straight through.
     /// </summary>
-    protected void WriteWholeListValue<T>(string name, byte tag, System.Collections.Generic.List<T>? value)
+    protected void WriteWholeListValue<T>(uint fieldId, string name, byte tag, System.Collections.Generic.List<T>? value)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        StoreDynamicFieldPayload(name, EncodeValuePayloadUnconstrained(value?.ToArray()));
+        StoreDynamicFieldPayload(fieldId, EncodeValuePayloadUnconstrained(value?.ToArray()));
     }
 
     /// <summary>Replace a woven string-element list's entire payload from a whole-list assignment.</summary>
-    protected void WriteWholeListStrings(string name, System.Collections.Generic.List<string>? value)
+    protected void WriteWholeListStrings(uint fieldId, string name, System.Collections.Generic.List<string>? value)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        StoreDynamicFieldPayload(name, EncodeStringArrayPayload(value?.ToArray()));
+        StoreDynamicFieldPayload(fieldId, EncodeStringArrayPayload(value?.ToArray()));
     }
 
     protected void WriteWholeAggregateList<T>(
+        uint fieldId,
         string name,
         System.Collections.Generic.List<T>? value,
         Func<T, byte[]> encode)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
-        StoreDynamicFieldPayload(name, EncodeAggregateSequence(value, encode));
+        StoreDynamicFieldPayload(fieldId, EncodeAggregateSequence(value, encode));
     }
 
-    internal T ListGetAggregateElement<T>(
-        string name,
-        int index,
-        ScriptCollectionCodec<T> codec)
-    {
-        RequireCollectionThread();
-        return codec.Decode(GetArrayElementBytes(name, index, codec.Tag));
-    }
-
-    internal void ListSetAggregateElement<T>(
-        string name,
-        int index,
-        T value,
-        ScriptCollectionCodec<T> codec)
-    {
-        RequireCollectionThread();
-        SetArrayElement(name, index, codec.Tag, codec.Encode(value));
-    }
-
-    internal void ListInsertAggregateElement<T>(
-        string name,
-        int index,
-        T value,
-        ScriptCollectionCodec<T> codec)
-    {
-        RequireCollectionThread();
-        byte[] payload = codec.Encode(value);
-        unsafe
-        {
-            fixed (byte* data = payload)
-                ListInsertRaw(name, index, codec.Tag, (IntPtr)data, payload.Length);
-        }
-    }
-
-    internal void ListReplaceAggregates<T>(
-        string name,
-        T[] values,
-        ScriptCollectionCodec<T> codec)
-    {
-        RequireCollectionThread();
-        using var stream = new System.IO.MemoryStream();
-        using var writer = new System.IO.BinaryWriter(stream);
-        writer.Write(values.Length);
-        foreach (T value in values)
-            writer.Write(codec.Encode(value));
-        writer.Flush();
-        StoreDynamicFieldPayload(name, stream.ToArray());
-    }
-
-    /// <summary>
-    /// Grow a woven list by one element (<c>List&lt;T&gt;.Add</c> / <c>Insert</c>).
-    /// <paramref name="index"/> is <c>-1</c> to append. A null list throws
-    /// <see cref="NullReferenceException"/>.
-    /// </summary>
-    internal void ListInsertValueElement<T>(string name, int index, byte tag, T value)
-    {
-        if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
-
-        int size = Unsafe.SizeOf<T>();
-        Span<byte> buffer = stackalloc byte[size];
-        Unsafe.WriteUnaligned(ref MemoryMarshal.GetReference(buffer), value);
-        unsafe
-        {
-            fixed (byte* dataPtr = buffer)
-            {
-                ListInsertRaw(name, index, tag, (IntPtr)dataPtr, size);
-            }
-        }
-    }
-
-    /// <summary>Grow a woven string list by one element.</summary>
-    internal void ListInsertStringElement(string name, int index, string? value)
-    {
-        if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
-
-        byte[] payload = EncodeStringPayload(value);
-        unsafe
-        {
-            fixed (byte* dataPtr = payload)
-            {
-                ListInsertRaw(name, index, ArrayElementStringTag, (IntPtr)dataPtr, payload.Length);
-            }
-        }
-    }
-
-    /// <summary>Shrink a woven list by removing element <paramref name="index"/>.</summary>
-    internal void ListRemoveElement(string name, int index, byte tag)
-    {
-        if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
-
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        StatusCode status;
-        unsafe
-        {
-            fixed (byte* namePtr = nameBytes)
-            {
-                status = NativeMethods.acacia_script_list_remove_element(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)namePtr,
-                    nameBytes.Length,
-                    index,
-                    tag);
-            }
-        }
-
-        ThrowOnArrayElementStatus(status, name, index);
-    }
-
-    private void ListInsertRaw(string name, int index, byte tag, IntPtr dataPtr, int dataLen)
-    {
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        StatusCode status;
-        unsafe
-        {
-            fixed (byte* namePtr = nameBytes)
-            {
-                status = NativeMethods.acacia_script_list_insert_element(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)namePtr,
-                    nameBytes.Length,
-                    index,
-                    tag,
-                    dataPtr,
-                    dataLen);
-            }
-        }
-
-        ThrowOnArrayElementStatus(status, name, index);
-    }
 
     /// <summary>
     /// Encode the fixed-width array/list wire format without an <c>unmanaged</c>
@@ -1849,373 +1466,16 @@ public abstract class AcaciaScript : Component
         return payload;
     }
 
-    internal virtual ulong CollectionVersion(string name) => FetchDynamicFieldVersion(name);
-
-    internal virtual int DictionaryCount(string name, byte keyTag, byte valueTag)
-    {
-        RequireCollectionThread();
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        StatusCode status;
-        int count;
-        unsafe
-        {
-            fixed (byte* namePtr = nameBytes)
-            {
-                status = NativeMethods.acacia_script_dictionary_get_count(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)namePtr,
-                    nameBytes.Length,
-                    keyTag,
-                    valueTag,
-                    out count);
-            }
-        }
-        ThrowOnHashCollectionStatus(status, name, "Dictionary");
-        return count;
-    }
-
-    internal virtual bool DictionaryTryGet(
-        string name,
-        byte keyTag,
-        byte valueTag,
-        byte[] key,
-        out byte[] value)
-    {
-        RequireCollectionThread();
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        unsafe
-        {
-            fixed (byte* namePtr = nameBytes)
-            fixed (byte* keyPtr = key)
-            {
-                StatusCode status = NativeMethods.acacia_script_dictionary_try_get(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)namePtr,
-                    nameBytes.Length,
-                    keyTag,
-                    valueTag,
-                    (IntPtr)keyPtr,
-                    key.Length,
-                    IntPtr.Zero,
-                    0,
-                    out int required,
-                    out byte found);
-                ThrowOnHashCollectionStatus(status, name, "Dictionary");
-                if (found == 0)
-                {
-                    value = System.Array.Empty<byte>();
-                    return false;
-                }
-
-                value = new byte[required];
-                fixed (byte* valuePtr = value)
-                {
-                    status = NativeMethods.acacia_script_dictionary_try_get(
-                        Entity.Inner,
-                        new ScriptTypeId { Id = ScriptTypeId },
-                        (IntPtr)namePtr,
-                        nameBytes.Length,
-                        keyTag,
-                        valueTag,
-                        (IntPtr)keyPtr,
-                        key.Length,
-                        (IntPtr)valuePtr,
-                        value.Length,
-                        out required,
-                        out found);
-                }
-                ThrowOnHashCollectionStatus(status, name, "Dictionary");
-                if (found == 0)
-                {
-                    value = System.Array.Empty<byte>();
-                    return false;
-                }
-                return true;
-            }
-        }
-    }
-
-    internal virtual DictionaryWriteResult DictionaryUpsert(
-        string name,
-        byte keyTag,
-        byte valueTag,
-        byte[] key,
-        byte[] value,
-        bool addOnly)
-    {
-        RequireCollectionThread();
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        StatusCode status;
-        byte inserted;
-        unsafe
-        {
-            fixed (byte* namePtr = nameBytes)
-            fixed (byte* keyPtr = key)
-            fixed (byte* valuePtr = value)
-            {
-                status = NativeMethods.acacia_script_dictionary_upsert(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)namePtr,
-                    nameBytes.Length,
-                    keyTag,
-                    valueTag,
-                    (IntPtr)keyPtr,
-                    key.Length,
-                    (IntPtr)valuePtr,
-                    value.Length,
-                    (byte)(addOnly ? 1 : 0),
-                    out inserted);
-            }
-        }
-
-        if (status == StatusCode.AlreadyExists)
-            return DictionaryWriteResult.AlreadyExists;
-        ThrowOnHashCollectionStatus(status, name, "Dictionary");
-        return inserted != 0 ? DictionaryWriteResult.Inserted : DictionaryWriteResult.Replaced;
-    }
-
-    internal virtual bool DictionaryRemove(string name, byte keyTag, byte valueTag, byte[] key)
-    {
-        RequireCollectionThread();
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        StatusCode status;
-        byte removed;
-        unsafe
-        {
-            fixed (byte* namePtr = nameBytes)
-            fixed (byte* keyPtr = key)
-            {
-                status = NativeMethods.acacia_script_dictionary_remove(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)namePtr,
-                    nameBytes.Length,
-                    keyTag,
-                    valueTag,
-                    (IntPtr)keyPtr,
-                    key.Length,
-                    out removed);
-            }
-        }
-        ThrowOnHashCollectionStatus(status, name, "Dictionary");
-        return removed != 0;
-    }
-
-    internal virtual (byte[] Key, byte[] Value) DictionaryEntry(
-        string name,
-        byte keyTag,
-        byte valueTag,
-        int index)
-    {
-        RequireCollectionThread();
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        unsafe
-        {
-            fixed (byte* namePtr = nameBytes)
-            {
-                StatusCode status = NativeMethods.acacia_script_dictionary_get_entry(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)namePtr,
-                    nameBytes.Length,
-                    keyTag,
-                    valueTag,
-                    index,
-                    IntPtr.Zero,
-                    0,
-                    out int keyLength,
-                    IntPtr.Zero,
-                    0,
-                    out int valueLength);
-                ThrowOnHashCollectionStatus(status, name, "Dictionary");
-
-                byte[] key = new byte[keyLength];
-                byte[] value = new byte[valueLength];
-                fixed (byte* keyPtr = key)
-                fixed (byte* valuePtr = value)
-                {
-                    status = NativeMethods.acacia_script_dictionary_get_entry(
-                        Entity.Inner,
-                        new ScriptTypeId { Id = ScriptTypeId },
-                        (IntPtr)namePtr,
-                        nameBytes.Length,
-                        keyTag,
-                        valueTag,
-                        index,
-                        (IntPtr)keyPtr,
-                        key.Length,
-                        out keyLength,
-                        (IntPtr)valuePtr,
-                        value.Length,
-                        out valueLength);
-                }
-                ThrowOnHashCollectionStatus(status, name, "Dictionary");
-                return (key, value);
-            }
-        }
-    }
-
-    internal virtual void DictionaryClear(string name, byte keyTag, byte valueTag)
-    {
-        RequireCollectionThread();
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        StatusCode status;
-        unsafe
-        {
-            fixed (byte* namePtr = nameBytes)
-            {
-                status = NativeMethods.acacia_script_dictionary_clear(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)namePtr,
-                    nameBytes.Length,
-                    keyTag,
-                    valueTag);
-            }
-        }
-        ThrowOnHashCollectionStatus(status, name, "Dictionary");
-    }
-
-    internal virtual int HashSetCount(string name, byte elementTag)
-    {
-        RequireCollectionThread();
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        StatusCode status;
-        int count;
-        unsafe
-        {
-            fixed (byte* namePtr = nameBytes)
-            {
-                status = NativeMethods.acacia_script_hash_set_get_count(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)namePtr,
-                    nameBytes.Length,
-                    elementTag,
-                    out count);
-            }
-        }
-        ThrowOnHashCollectionStatus(status, name, "HashSet");
-        return count;
-    }
-
-    internal virtual bool HashSetContains(string name, byte elementTag, byte[] element)
-        => HashSetMembership(name, elementTag, element, NativeMethods.acacia_script_hash_set_contains);
-
-    internal virtual bool HashSetAdd(string name, byte elementTag, byte[] element)
-        => HashSetMembership(name, elementTag, element, NativeMethods.acacia_script_hash_set_add);
-
-    internal virtual bool HashSetRemove(string name, byte elementTag, byte[] element)
-        => HashSetMembership(name, elementTag, element, NativeMethods.acacia_script_hash_set_remove);
-
-    private delegate StatusCode HashSetMembershipOperation(
-        Entity entity,
-        ScriptTypeId typeId,
-        IntPtr fieldNamePtr,
-        int fieldNameLength,
-        byte elementTag,
-        IntPtr elementPtr,
-        int elementLength,
-        out byte result);
-
-    private unsafe bool HashSetMembership(
-        string name,
-        byte elementTag,
-        byte[] element,
-        HashSetMembershipOperation operation)
-    {
-        RequireCollectionThread();
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        StatusCode status;
-        byte result;
-        fixed (byte* namePtr = nameBytes)
-        fixed (byte* elementPtr = element)
-        {
-            status = operation(
-                Entity.Inner,
-                new ScriptTypeId { Id = ScriptTypeId },
-                (IntPtr)namePtr,
-                nameBytes.Length,
-                elementTag,
-                (IntPtr)elementPtr,
-                element.Length,
-                out result);
-        }
-        ThrowOnHashCollectionStatus(status, name, "HashSet");
-        return result != 0;
-    }
-
-    internal virtual byte[] HashSetElement(string name, byte elementTag, int index)
-    {
-        RequireCollectionThread();
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        unsafe
-        {
-            fixed (byte* namePtr = nameBytes)
-            {
-                StatusCode status = NativeMethods.acacia_script_hash_set_get_element(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)namePtr,
-                    nameBytes.Length,
-                    elementTag,
-                    index,
-                    IntPtr.Zero,
-                    0,
-                    out int required);
-                ThrowOnHashCollectionStatus(status, name, "HashSet");
-
-                byte[] element = new byte[required];
-                fixed (byte* elementPtr = element)
-                {
-                    status = NativeMethods.acacia_script_hash_set_get_element(
-                        Entity.Inner,
-                        new ScriptTypeId { Id = ScriptTypeId },
-                        (IntPtr)namePtr,
-                        nameBytes.Length,
-                        elementTag,
-                        index,
-                        (IntPtr)elementPtr,
-                        element.Length,
-                        out required);
-                }
-                ThrowOnHashCollectionStatus(status, name, "HashSet");
-                return element;
-            }
-        }
-    }
-
-    internal virtual void HashSetClear(string name, byte elementTag)
-    {
-        RequireCollectionThread();
-        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        StatusCode status;
-        unsafe
-        {
-            fixed (byte* namePtr = nameBytes)
-            {
-                status = NativeMethods.acacia_script_hash_set_clear(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)namePtr,
-                    nameBytes.Length,
-                    elementTag);
-            }
-        }
-        ThrowOnHashCollectionStatus(status, name, "HashSet");
-    }
-
     protected AcaciaScriptDictionary<TKey, TValue> CreateDictionaryShim<TKey, TValue>(
+        uint fieldId,
         string name,
         byte keyTag,
         byte valueTag)
         where TKey : notnull
-        => new(this, name, ScriptCollectionCodec<TKey>.CreateValue(keyTag), ScriptCollectionCodec<TValue>.CreateValue(valueTag));
+        => new(this, fieldId, name, ScriptCollectionCodec<TKey>.CreateValue(keyTag), ScriptCollectionCodec<TValue>.CreateValue(valueTag));
 
     protected AcaciaScriptDictionary<TKey, TValue> CreateAggregateDictionaryShim<TKey, TValue>(
+        uint fieldId,
         string name,
         byte keyTag,
         byte valueTag,
@@ -2226,63 +1486,73 @@ public abstract class AcaciaScript : Component
         where TKey : notnull
         => new(
             this,
+            fieldId,
             name,
             CreateCollectionRoleCodec(keyTag, keyEncode, keyDecode, isHashRole: true),
             CreateCollectionRoleCodec(valueTag, valueEncode, valueDecode, isHashRole: false));
 
     protected AcaciaScriptDictionary<TKey, TValue> CreateAssetRefDictionaryShim<TKey, TValue>(
+        uint fieldId,
         string name,
         byte keyTag)
         where TKey : notnull
         => new(
             this,
+            fieldId,
             name,
             ScriptCollectionCodec<TKey>.CreateValue(keyTag),
             ScriptCollectionCodec<TValue>.CreateReference(17, GuidToAssetRef<TValue>, AssetRefToGuid<TValue>));
 
     protected AcaciaScriptDictionary<TKey, TValue> CreateNodeRefDictionaryShim<TKey, TValue>(
+        uint fieldId,
         string name,
         byte keyTag)
         where TKey : notnull
         where TValue : Node
         => new(
             this,
+            fieldId,
             name,
             ScriptCollectionCodec<TKey>.CreateValue(keyTag),
             ScriptCollectionCodec<TValue>.CreateReference(18, ResolveNodeElement<TValue>, ExtractNodeElement));
 
     protected AcaciaScriptDictionary<TKey, TValue> CreateComponentRefDictionaryShim<TKey, TValue>(
+        uint fieldId,
         string name,
         byte keyTag)
         where TKey : notnull
         where TValue : Component
         => new(
             this,
+            fieldId,
             name,
             ScriptCollectionCodec<TKey>.CreateValue(keyTag),
             ScriptCollectionCodec<TValue>.CreateReference(18, ResolveComponentElement<TValue>, ExtractComponentElement));
 
-    protected AcaciaScriptHashSet<T> CreateHashSetShim<T>(string name, byte elementTag)
-        => new(this, name, ScriptCollectionCodec<T>.CreateValue(elementTag));
+    protected AcaciaScriptHashSet<T> CreateHashSetShim<T>(uint fieldId, string name, byte elementTag)
+        => new(this, fieldId, name, ScriptCollectionCodec<T>.CreateValue(elementTag));
 
     protected AcaciaScriptHashSet<T> CreateAggregateHashSetShim<T>(
+        uint fieldId,
         string name,
         Func<T, byte[]> encode,
         Func<byte[], T> decode)
         => new(
             this,
+            fieldId,
             name,
             ScriptCollectionCodec<T>.CreateAggregate(
                 encode,
                 decode,
                 requireResolvedHashReferences: true));
 
-    protected AcaciaScriptHashSet<T> CreateAssetRefHashSetShim<T>(string name)
-        => new(this, name, ScriptCollectionCodec<T>.CreateReference(17, GuidToAssetRef<T>, AssetRefToGuid<T>));
+    protected AcaciaScriptHashSet<T> CreateAssetRefHashSetShim<T>(uint fieldId, string name)
+        => new(this, fieldId, name, ScriptCollectionCodec<T>.CreateReference(17, GuidToAssetRef<T>, AssetRefToGuid<T>));
 
-    protected AcaciaScriptHashSet<T> CreateNodeRefHashSetShim<T>(string name) where T : Node
+    protected AcaciaScriptHashSet<T> CreateNodeRefHashSetShim<T>(uint fieldId, string name) where T : Node
         => new(
             this,
+            fieldId,
             name,
             ScriptCollectionCodec<T>.CreateReference(
                 18,
@@ -2290,9 +1560,10 @@ public abstract class AcaciaScript : Component
                 ExtractNodeElement,
                 requireResolvedHashReferences: true));
 
-    protected AcaciaScriptHashSet<T> CreateComponentRefHashSetShim<T>(string name) where T : Component
+    protected AcaciaScriptHashSet<T> CreateComponentRefHashSetShim<T>(uint fieldId, string name) where T : Component
         => new(
             this,
+            fieldId,
             name,
             ScriptCollectionCodec<T>.CreateReference(
                 18,
@@ -2301,18 +1572,21 @@ public abstract class AcaciaScript : Component
                 requireResolvedHashReferences: true));
 
     protected void WriteWholeDictionaryValue<TKey, TValue>(
+        uint fieldId,
         string name,
         byte keyTag,
         byte valueTag,
         System.Collections.Generic.Dictionary<TKey, TValue>? value)
         where TKey : notnull
         => WriteWholeDictionary(
+            fieldId,
             name,
             value,
             ScriptCollectionCodec<TKey>.CreateValue(keyTag),
             ScriptCollectionCodec<TValue>.CreateValue(valueTag));
 
     protected void WriteWholeAggregateDictionary<TKey, TValue>(
+        uint fieldId,
         string name,
         byte keyTag,
         byte valueTag,
@@ -2323,57 +1597,67 @@ public abstract class AcaciaScript : Component
         Func<byte[], TValue>? valueDecode)
         where TKey : notnull
         => WriteWholeDictionary(
+            fieldId,
             name,
             value,
             CreateCollectionRoleCodec(keyTag, keyEncode, keyDecode, isHashRole: true),
             CreateCollectionRoleCodec(valueTag, valueEncode, valueDecode, isHashRole: false));
 
     protected void WriteWholeDictionaryAssetRefs<TKey, TValue>(
+        uint fieldId,
         string name,
         byte keyTag,
         System.Collections.Generic.Dictionary<TKey, TValue>? value)
         where TKey : notnull
         => WriteWholeDictionary(
+            fieldId,
             name,
             value,
             ScriptCollectionCodec<TKey>.CreateValue(keyTag),
             ScriptCollectionCodec<TValue>.CreateReference(17, GuidToAssetRef<TValue>, AssetRefToGuid<TValue>));
 
     protected void WriteWholeDictionaryNodeRefs<TKey, TValue>(
+        uint fieldId,
         string name,
         byte keyTag,
         System.Collections.Generic.Dictionary<TKey, TValue>? value)
         where TKey : notnull
         where TValue : Node
         => WriteWholeDictionary(
+            fieldId,
             name,
             value,
             ScriptCollectionCodec<TKey>.CreateValue(keyTag),
             ScriptCollectionCodec<TValue>.CreateReference(18, ResolveNodeElement<TValue>, ExtractNodeElement));
 
     protected void WriteWholeDictionaryComponentRefs<TKey, TValue>(
+        uint fieldId,
         string name,
         byte keyTag,
         System.Collections.Generic.Dictionary<TKey, TValue>? value)
         where TKey : notnull
         where TValue : Component
         => WriteWholeDictionary(
+            fieldId,
             name,
             value,
             ScriptCollectionCodec<TKey>.CreateValue(keyTag),
             ScriptCollectionCodec<TValue>.CreateReference(18, ResolveComponentElement<TValue>, ExtractComponentElement));
 
     protected void WriteWholeHashSetValue<T>(
+        uint fieldId,
         string name,
         byte elementTag,
         System.Collections.Generic.HashSet<T>? value)
-        => WriteWholeHashSet(name, value, ScriptCollectionCodec<T>.CreateValue(elementTag));
+        => WriteWholeHashSet(fieldId, name, value, ScriptCollectionCodec<T>.CreateValue(elementTag));
 
     protected void WriteWholeAggregateHashSet<T>(
+        uint fieldId,
         string name,
         System.Collections.Generic.HashSet<T>? value,
         Func<T, byte[]> encode)
         => WriteWholeHashSet(
+            fieldId,
             name,
             value,
             ScriptCollectionCodec<T>.CreateAggregate(
@@ -2381,15 +1665,23 @@ public abstract class AcaciaScript : Component
                 _ => throw new InvalidOperationException("Whole-set aggregate encoding does not decode elements."),
                 requireResolvedHashReferences: true));
 
-    protected void WriteWholeHashSetAssetRefs<T>(string name, System.Collections.Generic.HashSet<T>? value)
+    protected void WriteWholeHashSetAssetRefs<T>(
+        uint fieldId,
+        string name,
+        System.Collections.Generic.HashSet<T>? value)
         => WriteWholeHashSet(
+            fieldId,
             name,
             value,
             ScriptCollectionCodec<T>.CreateReference(17, GuidToAssetRef<T>, AssetRefToGuid<T>));
 
-    protected void WriteWholeHashSetNodeRefs<T>(string name, System.Collections.Generic.HashSet<T>? value)
+    protected void WriteWholeHashSetNodeRefs<T>(
+        uint fieldId,
+        string name,
+        System.Collections.Generic.HashSet<T>? value)
         where T : Node
         => WriteWholeHashSet(
+            fieldId,
             name,
             value,
             ScriptCollectionCodec<T>.CreateReference(
@@ -2398,9 +1690,13 @@ public abstract class AcaciaScript : Component
                 ExtractNodeElement,
                 requireResolvedHashReferences: true));
 
-    protected void WriteWholeHashSetComponentRefs<T>(string name, System.Collections.Generic.HashSet<T>? value)
+    protected void WriteWholeHashSetComponentRefs<T>(
+        uint fieldId,
+        string name,
+        System.Collections.Generic.HashSet<T>? value)
         where T : Component
         => WriteWholeHashSet(
+            fieldId,
             name,
             value,
             ScriptCollectionCodec<T>.CreateReference(
@@ -2480,6 +1776,7 @@ public abstract class AcaciaScript : Component
             requireResolvedHashReferences: isHashRole);
 
     private void WriteWholeDictionary<TKey, TValue>(
+        uint fieldId,
         string name,
         System.Collections.Generic.Dictionary<TKey, TValue>? value,
         ScriptCollectionCodec<TKey> keyCodec,
@@ -2490,10 +1787,11 @@ public abstract class AcaciaScript : Component
         if (value != null)
             ScriptCollectionComparer.RequireSupported(value.Comparer, nameof(value));
         byte[] payload = EncodeDictionaryPayload(value, keyCodec, valueCodec);
-        StoreDynamicFieldPayload(name, payload);
+        StoreDynamicFieldPayload(fieldId, payload);
     }
 
     private void WriteWholeHashSet<T>(
+        uint fieldId,
         string name,
         System.Collections.Generic.HashSet<T>? value,
         ScriptCollectionCodec<T> codec)
@@ -2502,7 +1800,7 @@ public abstract class AcaciaScript : Component
         if (value != null)
             ScriptCollectionComparer.RequireSupported(value.Comparer, nameof(value));
         byte[] payload = EncodeHashSetPayload(value, codec);
-        StoreDynamicFieldPayload(name, payload);
+        StoreDynamicFieldPayload(fieldId, payload);
     }
 
     private static byte[] EncodeDictionaryPayload<TKey, TValue>(
@@ -2588,16 +1886,6 @@ public abstract class AcaciaScript : Component
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
     }
 
-    private void ThrowOnHashCollectionStatus(StatusCode status, string name, string collection)
-    {
-        if (status == StatusCode.Ok)
-            return;
-        if (status == StatusCode.ComponentNotFound)
-            throw new NullReferenceException(
-                $"{collection} field '{name}' on script '{GetType().FullName}' is null.");
-        throw EngineAccessException.ForBlobFailure(GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
-    }
-
     protected AggregateRootWriteBatch BeginAggregateRootWrite()
     {
         RequireCollectionThread();
@@ -2618,21 +1906,7 @@ public abstract class AcaciaScript : Component
             return;
         }
 
-        byte[] transaction = batch.Finish();
-        unsafe
-        {
-            fixed (byte* transactionPtr = transaction)
-            {
-                StatusCode status = NativeMethods.acacia_script_commit_aggregate_root_fields(
-                    Entity.Inner,
-                    new ScriptTypeId { Id = ScriptTypeId },
-                    (IntPtr)transactionPtr,
-                    transaction.Length);
-                if (status != StatusCode.Ok)
-                    throw EngineAccessException.ForBlobFailure(
-                        GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
-            }
-        }
+        OwnerCache.WriteBatch(batch.FinishPacketWrites());
     }
 
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -2649,6 +1923,7 @@ public abstract class AcaciaScript : Component
 
         private readonly System.Collections.Generic.List<Entry> _entries = new();
         private readonly System.Collections.Generic.HashSet<string> _names = new(StringComparer.Ordinal);
+        private readonly System.Collections.Generic.HashSet<uint> _fieldIds = new();
         private bool _finished;
 
         internal AggregateRootWriteBatch(AcaciaScript owner)
@@ -2676,34 +1951,37 @@ public abstract class AcaciaScript : Component
         internal bool RequiresReferenceMutation =>
             _referenceOwner is not null || HasSerializedReferences;
 
-        public void StageValue<T>(string name, int offset, byte tag, T value)
-            => StageFixed(name, offset, tag, ScriptCollectionCodec<T>.CreateValue(tag).Encode(value));
+        public void StageValue<T>(uint fieldId, string name, int offset, byte tag, T value)
+            => StageFixed(fieldId, name, offset, tag, ScriptCollectionCodec<T>.CreateValue(tag).Encode(value));
 
-        public void StageAssetRef<TAsset>(string name, int offset, AssetRef<TAsset> value)
+        public void StageAssetRef<TAsset>(uint fieldId, string name, int offset, AssetRef<TAsset> value)
             where TAsset : Asset
-            => StageFixed(name, offset, 17, EncodeGuid(value.Id.Value));
+            => StageFixed(fieldId, name, offset, 17, EncodeGuid(value.Id.Value));
 
-        public void StageNodeRef<TNode>(string name, int offset, TNode? value)
+        public void StageNodeRef<TNode>(uint fieldId, string name, int offset, TNode? value)
             where TNode : Node
             => StageFixed(
+                fieldId,
                 name,
                 offset,
                 18,
                 EncodeGuid(value is { IsAlive: true } ? value.Id.Value : Guid.Empty));
 
-        public void StageComponentRef<TComponent>(string name, int offset, TComponent? value)
+        public void StageComponentRef<TComponent>(uint fieldId, string name, int offset, TComponent? value)
             where TComponent : Component
             => StageFixed(
+                fieldId,
                 name,
                 offset,
                 18,
                 EncodeGuid(value is { IsAlive: true } ? value.Node.Id.Value : Guid.Empty));
 
-        public void StageSerializedReference<T>(string name, int offset, T? value)
+        public void StageSerializedReference<T>(uint fieldId, string name, int offset, T? value)
             where T : class
         {
             RequireSerializedReferenceValue(value, name);
             Add(new Entry(
+                fieldId,
                 FixedStorage,
                 FixedKind,
                 ScriptReferenceWireEncoding.FixedTagReferenceRid,
@@ -2715,12 +1993,13 @@ public abstract class AcaciaScript : Component
                 writer => writer.WriteReference(value)));
         }
 
-        public void StageArraySerializedReferences<T>(string name, T[]? value)
+        public void StageArraySerializedReferences<T>(uint fieldId, string name, T[]? value)
             where T : class
         {
             T[]? snapshot = value?.ToArray();
             ValidateSerializedReferenceSequence(snapshot, name);
             StageDynamicReference(
+                fieldId,
                 name,
                 ArrayKind,
                 elementTag: ScriptReferenceWireEncoding.FixedTagReferenceRid,
@@ -2730,6 +2009,7 @@ public abstract class AcaciaScript : Component
         }
 
         public void StageListSerializedReferences<T>(
+            uint fieldId,
             string name,
             System.Collections.Generic.List<T>? value)
             where T : class
@@ -2737,6 +2017,7 @@ public abstract class AcaciaScript : Component
             T[]? snapshot = value?.ToArray();
             ValidateSerializedReferenceSequence(snapshot, name);
             StageDynamicReference(
+                fieldId,
                 name,
                 ListKind,
                 elementTag: ScriptReferenceWireEncoding.FixedTagReferenceRid,
@@ -2746,6 +2027,7 @@ public abstract class AcaciaScript : Component
         }
 
         public void StageDictionarySerializedReferences<TKey, TValue>(
+            uint fieldId,
             string name,
             byte keyTag,
             System.Collections.Generic.Dictionary<TKey, TValue>? value,
@@ -2792,6 +2074,7 @@ public abstract class AcaciaScript : Component
             }
 
             StageDynamicReference(
+                fieldId,
                 name,
                 DictionaryKind,
                 elementTag: 0,
@@ -2801,6 +2084,7 @@ public abstract class AcaciaScript : Component
         }
 
         public void StageHashSetSerializedReferences<T>(
+            uint fieldId,
             string name,
             System.Collections.Generic.HashSet<T>? value)
             where T : class
@@ -2820,6 +2104,7 @@ public abstract class AcaciaScript : Component
             }
 
             StageDynamicReference(
+                fieldId,
                 name,
                 SetKind,
                 elementTag: ScriptReferenceWireEncoding.FixedTagReferenceRid,
@@ -2828,19 +2113,20 @@ public abstract class AcaciaScript : Component
                 writer => WriteSerializedReferenceSequence(writer, snapshot));
         }
 
-        public void StageString(string name, string? value)
-            => StageDynamic(name, ScalarKind, 0, 0, 13, EncodeStringPayload(value));
+        public void StageString(uint fieldId, string name, string? value)
+            => StageDynamic(fieldId, name, ScalarKind, 0, 0, 13, EncodeStringPayload(value));
 
-        public void StageArrayValue<T>(string name, byte elementTag, T[]? value)
+        public void StageArrayValue<T>(uint fieldId, string name, byte elementTag, T[]? value)
             where T : unmanaged
-            => StageDynamic(name, ArrayKind, elementTag, 0, 0, EncodeArrayValuePayload(value));
+            => StageDynamic(fieldId, name, ArrayKind, elementTag, 0, 0, EncodeArrayValuePayload(value));
 
-        public void StageArrayStrings(string name, string[]? value)
-            => StageDynamic(name, ArrayKind, 13, 0, 0, EncodeStringArrayPayload(value));
+        public void StageArrayStrings(uint fieldId, string name, string[]? value)
+            => StageDynamic(fieldId, name, ArrayKind, 13, 0, 0, EncodeStringArrayPayload(value));
 
-        public void StageArrayAssetRefs<TAsset>(string name, AssetRef<TAsset>[]? value)
+        public void StageArrayAssetRefs<TAsset>(uint fieldId, string name, AssetRef<TAsset>[]? value)
             where TAsset : Asset
             => StageDynamic(
+                fieldId,
                 name,
                 ArrayKind,
                 17,
@@ -2848,18 +2134,19 @@ public abstract class AcaciaScript : Component
                 0,
                 EncodeGuidSequence(value, item => item.Id.Value));
 
-        public void StageArrayNodeRefs<TNode>(string name, TNode[]? value)
+        public void StageArrayNodeRefs<TNode>(uint fieldId, string name, TNode[]? value)
             where TNode : Node
-            => StageDynamic(name, ArrayKind, 18, 0, 0, EncodeGuidSequence(value, ExtractNodeElement));
+            => StageDynamic(fieldId, name, ArrayKind, 18, 0, 0, EncodeGuidSequence(value, ExtractNodeElement));
 
-        public void StageArrayComponentRefs<TComponent>(string name, TComponent[]? value)
+        public void StageArrayComponentRefs<TComponent>(uint fieldId, string name, TComponent[]? value)
             where TComponent : Component
-            => StageDynamic(name, ArrayKind, 18, 0, 0, EncodeGuidSequence(value, ExtractComponentElement));
+            => StageDynamic(fieldId, name, ArrayKind, 18, 0, 0, EncodeGuidSequence(value, ExtractComponentElement));
 
-        public void StageArrayAggregate<T>(string name, T[]? value, Func<T, byte[]> encode)
-            => StageDynamic(name, ArrayKind, 19, 0, 0, EncodeAggregateSequence(value, encode));
+        public void StageArrayAggregate<T>(uint fieldId, string name, T[]? value, Func<T, byte[]> encode)
+            => StageDynamic(fieldId, name, ArrayKind, 19, 0, 0, EncodeAggregateSequence(value, encode));
 
         public void StageArrayReferenceAggregate<T>(
+            uint fieldId,
             string name,
             T[]? value,
             AcaciaReferenceValueEncoder<T> encode,
@@ -2872,6 +2159,7 @@ public abstract class AcaciaScript : Component
                     decode,
                     isHashRole: false);
             StageDynamicReference(
+                fieldId,
                 name,
                 ArrayKind,
                 elementTag: ScriptReferenceWireEncoding.DynamicTagAggregate,
@@ -2881,10 +2169,12 @@ public abstract class AcaciaScript : Component
         }
 
         public void StageListValue<T>(
+            uint fieldId,
             string name,
             byte elementTag,
             System.Collections.Generic.List<T>? value)
             => StageDynamic(
+                fieldId,
                 name,
                 ListKind,
                 elementTag,
@@ -2892,27 +2182,29 @@ public abstract class AcaciaScript : Component
                 0,
                 EncodeValuePayloadUnconstrained(value?.ToArray()));
 
-        public void StageListStrings(string name, System.Collections.Generic.List<string>? value)
-            => StageDynamic(name, ListKind, 13, 0, 0, EncodeStringArrayPayload(value?.ToArray()));
+        public void StageListStrings(uint fieldId, string name, System.Collections.Generic.List<string>? value)
+            => StageDynamic(fieldId, name, ListKind, 13, 0, 0, EncodeStringArrayPayload(value?.ToArray()));
 
-        public void StageListAssetRefs<T>(string name, System.Collections.Generic.List<T>? value)
-            => StageDynamic(name, ListKind, 17, 0, 0, EncodeGuidListPayload(value, AssetRefToGuid<T>));
+        public void StageListAssetRefs<T>(uint fieldId, string name, System.Collections.Generic.List<T>? value)
+            => StageDynamic(fieldId, name, ListKind, 17, 0, 0, EncodeGuidListPayload(value, AssetRefToGuid<T>));
 
-        public void StageListNodeRefs<T>(string name, System.Collections.Generic.List<T>? value)
+        public void StageListNodeRefs<T>(uint fieldId, string name, System.Collections.Generic.List<T>? value)
             where T : Node
-            => StageDynamic(name, ListKind, 18, 0, 0, EncodeGuidListPayload(value, ExtractNodeElement));
+            => StageDynamic(fieldId, name, ListKind, 18, 0, 0, EncodeGuidListPayload(value, ExtractNodeElement));
 
-        public void StageListComponentRefs<T>(string name, System.Collections.Generic.List<T>? value)
+        public void StageListComponentRefs<T>(uint fieldId, string name, System.Collections.Generic.List<T>? value)
             where T : Component
-            => StageDynamic(name, ListKind, 18, 0, 0, EncodeGuidListPayload(value, ExtractComponentElement));
+            => StageDynamic(fieldId, name, ListKind, 18, 0, 0, EncodeGuidListPayload(value, ExtractComponentElement));
 
         public void StageListAggregate<T>(
+            uint fieldId,
             string name,
             System.Collections.Generic.List<T>? value,
             Func<T, byte[]> encode)
-            => StageDynamic(name, ListKind, 19, 0, 0, EncodeAggregateSequence(value, encode));
+            => StageDynamic(fieldId, name, ListKind, 19, 0, 0, EncodeAggregateSequence(value, encode));
 
         public void StageListReferenceAggregate<T>(
+            uint fieldId,
             string name,
             System.Collections.Generic.List<T>? value,
             AcaciaReferenceValueEncoder<T> encode,
@@ -2925,6 +2217,7 @@ public abstract class AcaciaScript : Component
                     decode,
                     isHashRole: false);
             StageDynamicReference(
+                fieldId,
                 name,
                 ListKind,
                 elementTag: ScriptReferenceWireEncoding.DynamicTagAggregate,
@@ -2934,12 +2227,14 @@ public abstract class AcaciaScript : Component
         }
 
         public void StageDictionaryValue<TKey, TValue>(
+            uint fieldId,
             string name,
             byte keyTag,
             byte valueTag,
             System.Collections.Generic.Dictionary<TKey, TValue>? value)
             where TKey : notnull
             => StageDictionary(
+                fieldId,
                 name,
                 keyTag,
                 valueTag,
@@ -2948,11 +2243,13 @@ public abstract class AcaciaScript : Component
                 ScriptCollectionCodec<TValue>.CreateValue(valueTag));
 
         public void StageDictionaryAssetRefs<TKey, TValue>(
+            uint fieldId,
             string name,
             byte keyTag,
             System.Collections.Generic.Dictionary<TKey, TValue>? value)
             where TKey : notnull
             => StageDictionary(
+                fieldId,
                 name,
                 keyTag,
                 17,
@@ -2961,12 +2258,14 @@ public abstract class AcaciaScript : Component
                 ScriptCollectionCodec<TValue>.CreateReference(17, GuidToAssetRef<TValue>, AssetRefToGuid<TValue>));
 
         public void StageDictionaryNodeRefs<TKey, TValue>(
+            uint fieldId,
             string name,
             byte keyTag,
             System.Collections.Generic.Dictionary<TKey, TValue>? value)
             where TKey : notnull
             where TValue : Node
             => StageDictionary(
+                fieldId,
                 name,
                 keyTag,
                 18,
@@ -2975,12 +2274,14 @@ public abstract class AcaciaScript : Component
                 ScriptCollectionCodec<TValue>.CreateReference(18, ResolveNodeElement<TValue>, ExtractNodeElement));
 
         public void StageDictionaryComponentRefs<TKey, TValue>(
+            uint fieldId,
             string name,
             byte keyTag,
             System.Collections.Generic.Dictionary<TKey, TValue>? value)
             where TKey : notnull
             where TValue : Component
             => StageDictionary(
+                fieldId,
                 name,
                 keyTag,
                 18,
@@ -2989,6 +2290,7 @@ public abstract class AcaciaScript : Component
                 ScriptCollectionCodec<TValue>.CreateReference(18, ResolveComponentElement<TValue>, ExtractComponentElement));
 
         public void StageDictionaryAggregate<TKey, TValue>(
+            uint fieldId,
             string name,
             byte keyTag,
             byte valueTag,
@@ -2999,6 +2301,7 @@ public abstract class AcaciaScript : Component
             Func<byte[], TValue>? valueDecode)
             where TKey : notnull
             => StageDictionary(
+                fieldId,
                 name,
                 keyTag,
                 valueTag,
@@ -3007,6 +2310,7 @@ public abstract class AcaciaScript : Component
                 CreateCollectionRoleCodec(valueTag, valueEncode, valueDecode, isHashRole: false));
 
         public void StageDictionaryReferenceAggregate<TKey, TValue>(
+            uint fieldId,
             string name,
             byte keyTag,
             System.Collections.Generic.Dictionary<TKey, TValue>? value,
@@ -3059,6 +2363,7 @@ public abstract class AcaciaScript : Component
             }
 
             StageDynamicReference(
+                fieldId,
                 name,
                 DictionaryKind,
                 elementTag: 0,
@@ -3071,21 +2376,24 @@ public abstract class AcaciaScript : Component
         }
 
         public void StageHashSetValue<T>(
+            uint fieldId,
             string name,
             byte elementTag,
             System.Collections.Generic.HashSet<T>? value)
-            => StageHashSet(name, elementTag, value, ScriptCollectionCodec<T>.CreateValue(elementTag));
+            => StageHashSet(fieldId, name, elementTag, value, ScriptCollectionCodec<T>.CreateValue(elementTag));
 
-        public void StageHashSetAssetRefs<T>(string name, System.Collections.Generic.HashSet<T>? value)
+        public void StageHashSetAssetRefs<T>(uint fieldId, string name, System.Collections.Generic.HashSet<T>? value)
             => StageHashSet(
+                fieldId,
                 name,
                 17,
                 value,
                 ScriptCollectionCodec<T>.CreateReference(17, GuidToAssetRef<T>, AssetRefToGuid<T>));
 
-        public void StageHashSetNodeRefs<T>(string name, System.Collections.Generic.HashSet<T>? value)
+        public void StageHashSetNodeRefs<T>(uint fieldId, string name, System.Collections.Generic.HashSet<T>? value)
             where T : Node
             => StageHashSet(
+                fieldId,
                 name,
                 18,
                 value,
@@ -3095,9 +2403,10 @@ public abstract class AcaciaScript : Component
                     ExtractNodeElement,
                     requireResolvedHashReferences: true));
 
-        public void StageHashSetComponentRefs<T>(string name, System.Collections.Generic.HashSet<T>? value)
+        public void StageHashSetComponentRefs<T>(uint fieldId, string name, System.Collections.Generic.HashSet<T>? value)
             where T : Component
             => StageHashSet(
+                fieldId,
                 name,
                 18,
                 value,
@@ -3108,10 +2417,12 @@ public abstract class AcaciaScript : Component
                     requireResolvedHashReferences: true));
 
         public void StageHashSetAggregate<T>(
+            uint fieldId,
             string name,
             System.Collections.Generic.HashSet<T>? value,
             Func<T, byte[]> encode)
             => StageHashSet(
+                fieldId,
                 name,
                 19,
                 value,
@@ -3121,6 +2432,7 @@ public abstract class AcaciaScript : Component
                     requireResolvedHashReferences: true));
 
         public void StageHashSetReferenceAggregate<T>(
+            uint fieldId,
             string name,
             System.Collections.Generic.HashSet<T>? value,
             AcaciaReferenceValueEncoder<T> encode,
@@ -3138,6 +2450,7 @@ public abstract class AcaciaScript : Component
                     decode,
                     isHashRole: true);
             StageDynamicReference(
+                fieldId,
                 name,
                 SetKind,
                 elementTag: ScriptReferenceWireEncoding.DynamicTagAggregate,
@@ -3183,14 +2496,17 @@ public abstract class AcaciaScript : Component
                 byte[] expected = _scriptOwner is not null
                     ? ScriptReferenceRuntime.ReadScriptMutationFieldBytes(
                         _scriptOwner,
+                        entry.FieldId,
                         entry.Name)
                     : entry.Storage == FixedStorage
                         ? ScriptReferenceRuntime.ReadFixedFieldBytes(
                             _referenceOwner!,
+                            entry.FieldId,
                             entry.ExpectedOffset,
                             replacementLength)
                         : ScriptReferenceRuntime.ReadDynamicFieldBytes(
                             _referenceOwner!,
+                            entry.FieldId,
                             entry.Name);
                 if (entry.Storage == FixedStorage)
                 {
@@ -3199,34 +2515,22 @@ public abstract class AcaciaScript : Component
                         throw new InvalidOperationException(
                             $"Aggregate-root fixed field '{entry.Name}' expected {expected.Length} bytes, but its declared tag encodes {replacementLength} bytes.");
                     }
-                    if (_scriptOwner is not null)
-                    {
-                        Span<byte> blob = _scriptOwner.GetScriptFieldBlobSpan();
-                        int offset = entry.ExpectedOffset;
-                        if (expected.Length == 0 ||
-                            blob.Length < expected.Length ||
-                            offset > blob.Length - expected.Length)
-                        {
-                            throw new InvalidOperationException(
-                                $"Aggregate-root fixed field '{entry.Name}' declares an invalid offset {offset} for width {expected.Length} in blob length {blob.Length}.");
-                        }
-                        if (!blob.Slice(offset, expected.Length).SequenceEqual(expected))
-                        {
-                            throw new InvalidOperationException(
-                                $"Aggregate-root fixed field '{entry.Name}' does not match its declared offset {offset}.");
-                        }
-                    }
                 }
 
                 Action<AcaciaReferenceValueWriter> writeReplacement =
                     entry.WriteReferenceReplacement ??
                     (valueWriter => valueWriter.WriteSerializedBytes(entry.Payload));
-                writer.AddPatch(entry.Name, expected, writeReplacement);
+                writer.AddPatch(
+                    entry.FieldId,
+                    entry.Name,
+                    expected,
+                    writeReplacement,
+                    entry.Storage == FixedStorage ? entry.ExpectedOffset : -1);
             }
             return writer.Finish();
         }
 
-        internal byte[] Finish()
+        internal IReadOnlyList<ScriptBatchFieldWrite> FinishPacketWrites()
         {
             RequireOpen();
             if (_scriptOwner is null)
@@ -3240,44 +2544,17 @@ public abstract class AcaciaScript : Component
                     "RID-bearing aggregate-root batches must use the generalized reference mutation path.");
             }
             _finished = true;
-            int length = 12;
-            var names = new byte[_entries.Count][];
-            for (int index = 0; index < _entries.Count; index++)
-            {
-                names[index] = StrictUtf8.GetBytes(_entries[index].Name);
-                length = checked(length + 16 + names[index].Length + _entries[index].Payload.Length);
-            }
-
-            byte[] transaction = new byte[length];
-            "ACRW"u8.CopyTo(transaction);
-            System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(transaction.AsSpan(4), 1);
-            System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(transaction.AsSpan(8), checked((uint)_entries.Count));
-            int position = 12;
-            for (int index = 0; index < _entries.Count; index++)
-            {
-                Entry entry = _entries[index];
-                byte[] name = names[index];
-                Span<byte> header = transaction.AsSpan(position, 16);
-                header[0] = entry.Storage;
-                header[1] = entry.Kind;
-                header[2] = entry.ElementOrFixedTag;
-                header[3] = entry.KeyTag;
-                header[4] = entry.ValueTag;
-                header[5] = 0;
-                System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(header.Slice(6), entry.ExpectedOffset);
-                System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(header.Slice(8), checked((uint)name.Length));
-                System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(header.Slice(12), checked((uint)entry.Payload.Length));
-                position += 16;
-                name.CopyTo(transaction, position);
-                position += name.Length;
-                entry.Payload.CopyTo(transaction, position);
-                position += entry.Payload.Length;
-            }
-            return transaction;
+            return _entries
+                .Select(static entry => new ScriptBatchFieldWrite(
+                    entry.FieldId,
+                    entry.Storage == FixedStorage ? entry.ExpectedOffset : -1,
+                    entry.Payload))
+                .ToArray();
         }
 
-        private void StageFixed(string name, int offset, byte tag, byte[] payload)
+        private void StageFixed(uint fieldId, string name, int offset, byte tag, byte[] payload)
             => Add(new Entry(
+                fieldId,
                 FixedStorage,
                 FixedKind,
                 tag,
@@ -3289,6 +2566,7 @@ public abstract class AcaciaScript : Component
                 WriteReferenceReplacement: null));
 
         private void StageDynamic(
+            uint fieldId,
             string name,
             byte kind,
             byte elementTag,
@@ -3296,6 +2574,7 @@ public abstract class AcaciaScript : Component
             byte valueTag,
             byte[] payload)
             => Add(new Entry(
+                fieldId,
                 DynamicStorage,
                 kind,
                 elementTag,
@@ -3307,6 +2586,7 @@ public abstract class AcaciaScript : Component
                 WriteReferenceReplacement: null));
 
         private void StageDynamicReference(
+            uint fieldId,
             string name,
             byte kind,
             byte elementTag,
@@ -3316,6 +2596,7 @@ public abstract class AcaciaScript : Component
         {
             ArgumentNullException.ThrowIfNull(writeReplacement);
             Add(new Entry(
+                fieldId,
                 DynamicStorage,
                 kind,
                 elementTag,
@@ -3328,6 +2609,7 @@ public abstract class AcaciaScript : Component
         }
 
         private void StageDictionary<TKey, TValue>(
+            uint fieldId,
             string name,
             byte keyTag,
             byte valueTag,
@@ -3339,6 +2621,7 @@ public abstract class AcaciaScript : Component
             if (value != null)
                 ScriptCollectionComparer.RequireSupported(value.Comparer, nameof(value));
             StageDynamic(
+                fieldId,
                 name,
                 DictionaryKind,
                 0,
@@ -3348,6 +2631,7 @@ public abstract class AcaciaScript : Component
         }
 
         private void StageHashSet<T>(
+            uint fieldId,
             string name,
             byte elementTag,
             System.Collections.Generic.HashSet<T>? value,
@@ -3355,7 +2639,7 @@ public abstract class AcaciaScript : Component
         {
             if (value != null)
                 ScriptCollectionComparer.RequireSupported(value.Comparer, nameof(value));
-            StageDynamic(name, SetKind, elementTag, 0, 0, EncodeHashSetPayload(value, codec));
+            StageDynamic(fieldId, name, SetKind, elementTag, 0, 0, EncodeHashSetPayload(value, codec));
         }
 
         private static ScriptCollectionCodec<TKey> CreateSerializedReferenceKeyCodec<TKey>(
@@ -3559,12 +2843,18 @@ public abstract class AcaciaScript : Component
         private void Add(Entry entry)
         {
             RequireOpen();
+            if (entry.FieldId == 0)
+                throw new ArgumentOutOfRangeException(nameof(entry), "Aggregate-root field IDs cannot be zero.");
             ArgumentException.ThrowIfNullOrWhiteSpace(entry.Name);
             _ = StrictUtf8.GetByteCount(entry.Name);
             if (entry.Name.IndexOf('\0') >= 0)
                 throw new ArgumentException("Aggregate-root field names cannot contain NUL characters.", nameof(entry));
-            if (!_names.Add(entry.Name))
+            if (_names.Contains(entry.Name))
                 throw new InvalidOperationException($"Aggregate-root field '{entry.Name}' was staged more than once.");
+            if (_fieldIds.Contains(entry.FieldId))
+                throw new InvalidOperationException($"Aggregate-root field ID {entry.FieldId} was staged more than once.");
+            _names.Add(entry.Name);
+            _fieldIds.Add(entry.FieldId);
             _entries.Add(entry);
         }
 
@@ -3598,6 +2888,7 @@ public abstract class AcaciaScript : Component
         }
 
         private readonly record struct Entry(
+            uint FieldId,
             byte Storage,
             byte Kind,
             byte ElementOrFixedTag,

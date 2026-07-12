@@ -1,116 +1,191 @@
-using System;
-using System.Collections.Generic;
 using System.Reflection;
-using System.Runtime.CompilerServices;
+using System.Text;
 using Acacia.Engine;
-
-// The engine's FFI surface declares its own GCHandle wrapper struct in
-// Acacia.Engine, which wins simple-name lookup over any same-named alias;
-// use a distinct alias for the BCL pinning handle.
-using BclGCHandle = System.Runtime.InteropServices.GCHandle;
-using BclGCHandleType = System.Runtime.InteropServices.GCHandleType;
 
 namespace Acacia.Engine.Tests;
 
-/// <summary>
-/// Creates DETACHED engine scripts whose woven Tier-1 fields are backed by
-/// test-owned pinned memory, so pure component logic (the Cinemachine resolve
-/// cores, registries, guards) stays unit-testable without a native world.
-/// </summary>
-/// <remarks>
-/// The Tier-1 field weave replaced serialized value fields with properties that
-/// read and write the entity's ECS field blob. A detached instance has no blob
-/// (and a bare <c>dotnet test</c> process has no native library to fetch one),
-/// so this harness pins a zeroed byte buffer sized from the type's
-/// <see cref="AcaciaWovenFieldsAttribute"/> table and installs it via the
-/// engine's internal test seam. Two consequences tests must embrace:
-/// <list type="bullet">
-/// <item>The buffer starts zeroed. Source-level field initializers are baked
-/// into schema defaults applied at ATTACH (the weaver strips constructor
-/// stores), so a detached script's woven fields all read as zero until the
-/// test assigns them. Tests set every woven field their code path reads.</item>
-/// <item>The calling thread is marked as a script thread (the woven accessors
-/// keep their off-thread guard even against pinned memory).</item>
-/// </list>
-/// </remarks>
 internal static class DetachedScripts
 {
-    private static readonly ConditionalWeakTable<AcaciaScript, byte[]> s_blobs = new();
-    private static readonly List<BclGCHandle> s_pins = new();
-    private static readonly object s_lock = new();
+    private static long s_nextEntityIndex = 1_000;
 
-    /// <summary>
-    /// Instantiate <typeparamref name="T"/> detached, back its woven fields with
-    /// a zeroed pinned buffer, and mark the calling thread as a script thread.
-    /// </summary>
-    internal static T Create<T>() where T : AcaciaScript, new()
+    internal static T Create<T>(ulong entityBits = 0) where T : AcaciaScript, new()
     {
         ScriptThread.MarkCurrent();
+        Type type = typeof(T);
+        ulong typeId = System.IO.Hashing.XxHash64.HashToUInt64(
+            Encoding.UTF8.GetBytes(type.FullName ?? type.Name));
+        if (typeId == 0)
+            typeId = 1;
+        ScriptRuntime.RegisterManagedScriptFactory<T>(typeId, type.FullName ?? type.Name, 0, static () => new T());
+
         var script = new T();
-
-        int size = BlobSizeOf(typeof(T));
-        var storage = new byte[Math.Max(size, 1)];
-        var pin = BclGCHandle.Alloc(storage, BclGCHandleType.Pinned);
-        lock (s_lock)
-        {
-            // Pins are intentionally never freed: they are few, small, and must
-            // outlive the scripts that alias them for the test process lifetime.
-            s_pins.Add(pin);
-        }
-
-        s_blobs.Add(script, storage);
-        script.PinScriptFieldBlobForTests(pin.AddrOfPinnedObject(), storage.Length);
+        ulong ownerEntityBits = entityBits != 0
+            ? entityBits
+            : checked((ulong)Interlocked.Increment(ref s_nextEntityIndex));
+        script.Entity = new EntityRef(new Entity { Bits = ownerEntityBits });
+        int fixedLength = FixedLengthOf(type);
+        ScriptOwnerKey owner = script.PacketOwnerKey;
+        var transport = new ScriptPacketTransport(new DetachedScriptExchange(owner, fixedLength));
+        _ = ScriptOwnerCache.For(owner, transport);
         return script;
     }
 
-    /// <summary>
-    /// The raw blob bytes backing <paramref name="script"/>'s woven fields, for
-    /// byte-level equivalence assertions against the woven accessors.
-    /// </summary>
-    internal static byte[] BlobBytes(AcaciaScript script)
-    {
-        if (!s_blobs.TryGetValue(script, out var storage))
-        {
-            throw new InvalidOperationException(
-                $"{script.GetType().Name} was not created through {nameof(DetachedScripts)}.{nameof(Create)}.");
-        }
-
-        return storage;
-    }
-
-    /// <summary>
-    /// Minimum buffer length covering every woven field recorded on
-    /// <paramref name="type"/> and its bases: max(offset + size).
-    /// </summary>
-    private static int BlobSizeOf(Type type)
+    private static int FixedLengthOf(Type type)
     {
         int size = 0;
         for (Type? current = type; current is not null && current != typeof(AcaciaScript); current = current.BaseType)
         {
-            var attribute = current.GetCustomAttribute<AcaciaWovenFieldsAttribute>(inherit: false);
+            AcaciaWovenFieldsAttribute? attribute =
+                current.GetCustomAttribute<AcaciaWovenFieldsAttribute>(inherit: false);
             if (attribute is null)
-            {
                 continue;
-            }
-
-            foreach (var record in attribute.Fields.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            foreach (string record in attribute.Fields.Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
-                var parts = record.Split(':');
-
-                // A woven dynamic string (tag 13) is recorded as 0:0:13, a woven
-                // array/list/dictionary/set (tags 19..22) with zero offset/size; all
-                // live in native DynamicScriptFields, not the
-                // fixed blob, so they contribute no width. Skip them so a
-                // string/array/list-only script yields a zero-size blob.
-                if (parts.Length >= 4 && int.Parse(parts[3]) is 13 or 19 or 20 or 21 or 22)
-                {
-                    continue;
-                }
-
-                size = Math.Max(size, int.Parse(parts[1]) + int.Parse(parts[2]));
+                string[] parts = record.Split(':');
+                int offset = int.Parse(parts[2]);
+                int width = int.Parse(parts[3]);
+                size = Math.Max(size, checked(offset + width));
             }
         }
-
         return size;
+    }
+
+    private sealed class DetachedScriptExchange : IScriptPacketExchange
+    {
+        private readonly ScriptOwnerKey _owner;
+        private readonly byte[] _fixedBytes;
+        private static long s_storageEpoch = 1_000_000_000;
+        private ulong _ownerRevision = 1;
+        private ulong _fixedRevision = 1;
+
+        internal DetachedScriptExchange(ScriptOwnerKey owner, int fixedLength)
+        {
+            _owner = owner;
+            _fixedBytes = new byte[fixedLength];
+        }
+
+        public uint Exchange(Span<byte> packet)
+        {
+            ScriptPacketHeader request = ScriptPacketWire.ReadHeader(packet);
+            return request.Opcode switch
+            {
+                ScriptPacketOpcode.Fetch => WriteFetch(packet, request),
+                ScriptPacketOpcode.PatchNonReference => WritePatch(packet, request),
+                _ => throw new InvalidOperationException($"Unexpected detached-script packet opcode {request.Opcode}."),
+            };
+        }
+
+        private uint WriteFetch(Span<byte> packet, ScriptPacketHeader request)
+        {
+            ScriptFetchQuery query = ScriptPacketWire.ReadFetchQuery(
+                packet.Slice(ScriptPacketWire.HeaderSize));
+            if (query.Owner != _owner || (query.Flags & ScriptFetchFlags.Fixed) == 0 || query.FieldCount != 0)
+                throw new InvalidOperationException("Detached-script FETCH request was not a fixed-owner query.");
+
+            const int payloadOffset = ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerSnapshotSize;
+            int fixedOffset = _fixedBytes.Length == 0 ? 0 : payloadOffset;
+            int ownerNameOffset = ScriptPacketWire.Align8(payloadOffset + _fixedBytes.Length);
+            ReadOnlySpan<byte> ownerName = "Detached"u8;
+            int usedBytes = checked(ownerNameOffset + ownerName.Length);
+            packet[..usedBytes].Clear();
+            ScriptPacketWire.WriteOwnerSnapshot(
+                packet.Slice(ScriptPacketWire.HeaderSize),
+                new ScriptOwnerSnapshot(
+                    _owner,
+                    _ownerRevision,
+                    _fixedRevision,
+                    1,
+                    checked((uint)fixedOffset),
+                    checked((uint)_fixedBytes.Length),
+                    0,
+                    0,
+                    0,
+                    0,
+                    checked((uint)ownerNameOffset),
+                    checked((uint)ownerName.Length)));
+            _fixedBytes.CopyTo(packet[fixedOffset..]);
+            ownerName.CopyTo(packet[ownerNameOffset..]);
+            return WriteResponseHeader(
+                packet,
+                request,
+                usedBytes,
+                ScriptPacketWire.HeaderSize,
+                payloadOffset,
+                usedBytes - payloadOffset);
+        }
+
+        private uint WritePatch(Span<byte> packet, ScriptPacketHeader request)
+        {
+            ScriptPatchOwnerRecord patchOwner = ScriptPacketWire.ReadPatchOwner(
+                packet.Slice(ScriptPacketWire.HeaderSize));
+            if (patchOwner.Owner != _owner || patchOwner.ExpectedOwnerRevision != _ownerRevision)
+                throw new InvalidOperationException("Detached-script PATCH owner identity or revision mismatched.");
+
+            _ownerRevision++;
+            _fixedRevision++;
+            Interlocked.Increment(ref s_storageEpoch);
+            int resultsOffset = ScriptPacketWire.Align8(
+                ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerRevisionSize);
+            int usedBytes = checked(
+                resultsOffset + checked((int)patchOwner.PatchCount) * ScriptPacketWire.PatchResultSize);
+            ScriptMutationPatchRecord[] patches = new ScriptMutationPatchRecord[patchOwner.PatchCount];
+            for (int index = 0; index < patches.Length; index++)
+            {
+                patches[index] = ScriptPacketWire.ReadMutationPatch(
+                    packet.Slice(
+                        checked((int)patchOwner.PatchesOffset) +
+                        index * ScriptPacketWire.MutationPatchSize));
+            }
+
+            packet[..usedBytes].Clear();
+            ScriptPacketWire.WriteOwnerRevision(
+                packet.Slice(ScriptPacketWire.HeaderSize),
+                new ScriptOwnerRevisionRecord(
+                    _owner,
+                    _ownerRevision,
+                    _fixedRevision,
+                    1,
+                    checked((uint)resultsOffset),
+                    patchOwner.PatchCount));
+            for (int index = 0; index < patches.Length; index++)
+            {
+                ScriptPacketWire.WritePatchResult(
+                    packet.Slice(resultsOffset + index * ScriptPacketWire.PatchResultSize),
+                    new ScriptPatchResultRecord(patches[index].FieldId, _fixedRevision));
+            }
+            return WriteResponseHeader(
+                packet,
+                request,
+                usedBytes,
+                ScriptPacketWire.HeaderSize,
+                resultsOffset,
+                usedBytes - resultsOffset);
+        }
+
+        private uint WriteResponseHeader(
+            Span<byte> packet,
+            ScriptPacketHeader request,
+            int usedBytes,
+            int recordsOffset,
+            int payloadOffset,
+            int payloadLength)
+        {
+            ScriptPacketWire.WriteHeader(
+                packet,
+                new ScriptPacketHeader(
+                    request.Opcode,
+                    ScriptPacketFlags.Response,
+                    ScriptPacketStatus.Ok,
+                    checked((uint)usedBytes),
+                    checked((uint)usedBytes),
+                    1,
+                    checked((uint)recordsOffset),
+                    checked((uint)payloadOffset),
+                    checked((uint)payloadLength),
+                    request.RequestId,
+                    0,
+                    unchecked((ulong)Interlocked.Read(ref s_storageEpoch))));
+            return (uint)ScriptPacketStatus.Ok;
+        }
     }
 }

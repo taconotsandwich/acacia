@@ -8,6 +8,8 @@ mod teardown;
 
 pub use active::{dispatch_active_transitions, ScriptActiveStates};
 pub use clone::install_script_clone_observer;
+#[cfg(any(feature = "internal-physics", test))]
+pub(crate) use sequential::run_script_dispatch_scope;
 pub use sequential::{
     script_active_transitions, script_fixed_update, script_late_update, script_swap_events,
     script_update,

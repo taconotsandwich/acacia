@@ -57,7 +57,6 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     private const string ManifestTypeFullName = "Acacia.Generated.EcsFieldManifest";
     private const string ManifestConstName = "Json";
     private const string ReservedScriptMetadataPath = "__acacia";
-    private const string GetBlobSpanMethodName = "GetScriptFieldBlobSpan";
     private const string WovenFieldsAttributeFullName = "Acacia.Engine.AcaciaWovenFieldsAttribute";
 
     /// <summary>
@@ -327,6 +326,16 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
         ParsedManifest manifest = ParseManifest(module, manifestJson);
         List<ManifestType> manifestTypes = manifest.ScriptTypes;
+        Dictionary<TypeDefinition, OwnerLayoutMetadata> ownerLayoutMetadata =
+            BuildOwnerLayoutMetadata(
+                module,
+                manifest.ScriptTypes,
+                manifest.ReferenceTypes);
+        EmbedOwnerLayoutMetadata(
+            module,
+            manifest.ScriptTypes,
+            manifest.ReferenceTypes,
+            ownerLayoutMetadata);
         List<ReferenceObjectWeavePlan> referenceObjectPlans =
             BuildReferenceObjectPlans(module, manifest.ReferenceTypes);
         if (manifestTypes.Count == 0 && referenceObjectPlans.Count == 0)
@@ -340,13 +349,6 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         var dictionaryPlan = BuildDictionaryPlan(context, module, manifestTypes);
         var setPlan = BuildSetPlan(context, module, manifestTypes);
         var aggregatePlan = BuildAggregatePlan(module, manifestTypes);
-        if (plan.Count == 0 && arrayPlan.Count == 0 && listPlan.Count == 0 &&
-            dictionaryPlan.Count == 0 && setPlan.Count == 0 && aggregatePlan.Count == 0 &&
-            referenceObjectPlans.Count == 0)
-        {
-            return false;
-        }
-
         var api = new WeaveApi(module);
 
         // Create the replacement properties and array forwarders before rewriting
@@ -517,6 +519,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         StampWovenFieldAttributes(
             module,
             api,
+            ownerLayoutMetadata,
             WovenTableRecords(
                 plan.Values,
                 arrayPlan.Values,
@@ -619,31 +622,31 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         foreach (WovenField woven in scalarFields)
         {
             yield return new WovenTableRecord(
-                woven.DeclaringType, woven.Field.Name, woven.Offset, woven.Size, woven.Tag);
+                woven.DeclaringType, woven.FieldId, woven.Field.Name, woven.Offset, woven.Size, woven.Tag);
         }
 
         foreach (WovenArrayField woven in arrayFields)
         {
             yield return new WovenTableRecord(
-                woven.DeclaringType, woven.Field.Name, 0, 0, WovenArrayTableTag);
+                woven.DeclaringType, woven.FieldId, woven.Field.Name, 0, 0, WovenArrayTableTag);
         }
 
         foreach (WovenListField woven in listFields)
         {
             yield return new WovenTableRecord(
-                woven.DeclaringType, woven.Field.Name, 0, 0, WovenListTableTag);
+                woven.DeclaringType, woven.FieldId, woven.Field.Name, 0, 0, WovenListTableTag);
         }
 
         foreach (WovenDictionaryField woven in dictionaryFields)
         {
             yield return new WovenTableRecord(
-                woven.DeclaringType, woven.Field.Name, 0, 0, WovenDictionaryTableTag);
+                woven.DeclaringType, woven.FieldId, woven.Field.Name, 0, 0, WovenDictionaryTableTag);
         }
 
         foreach (WovenSetField woven in setFields)
         {
             yield return new WovenTableRecord(
-                woven.DeclaringType, woven.Field.Name, 0, 0, WovenSetTableTag);
+                woven.DeclaringType, woven.FieldId, woven.Field.Name, 0, 0, WovenSetTableTag);
         }
 
         foreach (WovenAggregateField aggregate in aggregateFields)
@@ -654,6 +657,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 {
                     yield return new WovenTableRecord(
                         aggregate.DeclaringType,
+                        leaf.FieldId,
                         leaf.StorageName,
                         leaf.FixedOffset,
                         fixedField.Size,
@@ -672,7 +676,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                         $"unsupported aggregate dynamic leaf kind {dynamic.Kind}."),
                 };
                 yield return new WovenTableRecord(
-                    aggregate.DeclaringType, leaf.StorageName, 0, 0, tag);
+                    aggregate.DeclaringType, leaf.FieldId, leaf.StorageName, 0, 0, tag);
             }
         }
     }
@@ -2236,6 +2240,45 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         return offsets;
     }
 
+    private static Dictionary<string, uint> ComputeCanonicalFieldIds(ManifestType type)
+    {
+        int[] offsets = ComputeLayout(type.FixedFields);
+        var fixedFields = type.FixedFields
+            .Select((field, index) => (Field: field, Offset: offsets[index]))
+            .OrderBy(item => item.Offset)
+            .ThenBy(item => item.Field.Name, System.StringComparer.Ordinal)
+            .ThenBy(item => item.Field.Tag)
+            .ToArray();
+        var dynamicFields = type.DynamicFields
+            .OrderBy(field => field.Name, System.StringComparer.Ordinal)
+            .ToArray();
+        int total = checked(fixedFields.Length + dynamicFields.Length);
+        if (total == 0)
+            return new Dictionary<string, uint>(System.StringComparer.Ordinal);
+        var result = new Dictionary<string, uint>(total, System.StringComparer.Ordinal);
+        uint fieldId = 1;
+        foreach ((ManifestField field, _) in fixedFields)
+        {
+            if (!result.TryAdd(field.Name, fieldId++))
+                throw new WeaverException($"layout '{type.FullName}' repeats canonical field '{field.Name}'.");
+        }
+        foreach (ManifestDynamicField field in dynamicFields)
+        {
+            if (!result.TryAdd(field.Name, fieldId++))
+                throw new WeaverException($"layout '{type.FullName}' repeats canonical field '{field.Name}'.");
+        }
+        return result;
+    }
+
+    private static uint CanonicalFieldId(ManifestType type, string storageName)
+    {
+        Dictionary<string, uint> fieldIds = ComputeCanonicalFieldIds(type);
+        return fieldIds.TryGetValue(storageName, out uint fieldId)
+            ? fieldId
+            : throw new WeaverException(
+                $"layout '{type.FullName}' has no deterministic field ID for '{storageName}'.");
+    }
+
     // ------------------------------------------------------------------
     // Plan
     // ------------------------------------------------------------------
@@ -2300,10 +2343,11 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 }
 
                 (FieldWeaveKind kind, TypeReference? refElement) = ClassifyField(field, definition);
+                uint fieldId = CanonicalFieldId(manifestType, field.Name);
 
                 if (plan.TryGetValue(definition, out WovenField? existing))
                 {
-                    if (existing.Offset != offsets[i])
+                    if (existing.Offset != offsets[i] || existing.FieldId != fieldId)
                     {
                         throw new WeaverException(
                             $"serialized field '{declaring.FullName}.{field.Name}' resolves to inconsistent " +
@@ -2317,7 +2361,10 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
                 plan.Add(definition, new WovenField(
                     declaring, definition, offsets[i], field.Size, field.Tag, kind, refElement,
-                    field.HasInitializer));
+                    field.HasInitializer)
+                {
+                    FieldId = fieldId,
+                });
             }
 
             // Variable-size dynamic fields carry no repr(C) offset; a woven string
@@ -2372,7 +2419,10 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
                 plan.Add(definition, new WovenField(
                     declaring, definition, 0, 0, DynamicStringTypeTag, FieldWeaveKind.StringDynamic, null,
-                    dynamicField.HasInitializer));
+                    dynamicField.HasInitializer)
+                {
+                    FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
+                });
             }
         }
 
@@ -2499,6 +2549,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     dynamicField.HasInitializer)
                 {
                     AggregateCodec = aggregateCodec,
+                    FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
                 };
                 plan.Add(definition, woven);
             }
@@ -2610,6 +2661,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     dynamicField.HasInitializer)
                 {
                     AggregateCodec = aggregateCodec,
+                    FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
                 };
                 plan.Add(definition, woven);
             }
@@ -2759,6 +2811,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 {
                     KeyAggregateCodec = keyAggregateCodec,
                     ValueAggregateCodec = valueAggregateCodec,
+                    FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
                 };
                 plan.Add(definition, woven);
             }
@@ -2981,6 +3034,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     dynamicField.HasInitializer)
                 {
                     AggregateCodec = aggregateCodec,
+                    FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
                 };
                 plan.Add(definition, woven);
             }
@@ -3200,6 +3254,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             il.Emit(OpCodes.Ldarg_0);
             il.Emit(OpCodes.Ldarg_0);
             il.Emit(OpCodes.Ldflda, woven.CacheField);
+            il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
             il.Emit(OpCodes.Ldstr, woven.StorageName);
             il.Emit(OpCodes.Call, api.ReadStringField);
             il.Emit(OpCodes.Ret);
@@ -3209,6 +3264,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         if (woven.Kind == FieldWeaveKind.SerializedReference)
         {
             il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
             il.Emit(OpCodes.Ldc_I4, woven.Offset);
             il.Emit(OpCodes.Ldstr, woven.StorageName);
             il.Emit(OpCodes.Call, ReferenceReadMethod(module, api, woven));
@@ -3221,24 +3277,19 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             // Reference read: `return this.Read*RefField<T>(offset);`. The helper
             // reads the 16-byte GUID slot and materializes the live target.
             il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
             il.Emit(OpCodes.Ldc_I4, woven.Offset);
             il.Emit(OpCodes.Call, ReferenceReadMethod(module, api, woven));
             il.Emit(OpCodes.Ret);
             return;
         }
 
-        var span = new VariableDefinition(api.SpanByte);
-        getter.Body.Variables.Add(span);
-        getter.Body.InitLocals = true;
-
         il.Emit(OpCodes.Ldarg_0);
-        il.Emit(OpCodes.Call, api.GetBlobSpan);
-        il.Emit(OpCodes.Stloc, span);
-        il.Emit(OpCodes.Ldloca, span);
+        il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
         il.Emit(OpCodes.Ldc_I4, woven.Offset);
-        il.Emit(OpCodes.Call, api.SpanByteGetItem);
+        il.Emit(OpCodes.Ldc_I4, woven.Size);
 
-        var read = new GenericInstanceMethod(api.ReadUnaligned);
+        var read = new GenericInstanceMethod(api.ReadFixedField);
         read.GenericArguments.Add(module.ImportReference(woven.Field.FieldType));
         il.Emit(OpCodes.Call, read);
         il.Emit(OpCodes.Ret);
@@ -3254,6 +3305,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             il.Emit(OpCodes.Ldarg_0);
             il.Emit(OpCodes.Ldarg_0);
             il.Emit(OpCodes.Ldflda, woven.CacheField);
+            il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
             il.Emit(OpCodes.Ldstr, woven.StorageName);
             il.Emit(OpCodes.Ldarg_1);
             il.Emit(OpCodes.Call, api.WriteStringField);
@@ -3264,6 +3316,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         if (woven.Kind == FieldWeaveKind.SerializedReference)
         {
             il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
             il.Emit(OpCodes.Ldc_I4, woven.Offset);
             il.Emit(OpCodes.Ldstr, woven.StorageName);
             il.Emit(OpCodes.Ldarg_1);
@@ -3278,6 +3331,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             // component helpers take the base Node/Component (an implicit upcast of
             // the more-derived field type); the asset helper is generic.
             il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
             il.Emit(OpCodes.Ldc_I4, woven.Offset);
             il.Emit(OpCodes.Ldarg_1);
             il.Emit(OpCodes.Call, ReferenceWriteMethod(module, api, woven));
@@ -3285,19 +3339,13 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             return;
         }
 
-        var span = new VariableDefinition(api.SpanByte);
-        setter.Body.Variables.Add(span);
-        setter.Body.InitLocals = true;
-
         il.Emit(OpCodes.Ldarg_0);
-        il.Emit(OpCodes.Call, api.GetBlobSpan);
-        il.Emit(OpCodes.Stloc, span);
-        il.Emit(OpCodes.Ldloca, span);
+        il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
         il.Emit(OpCodes.Ldc_I4, woven.Offset);
-        il.Emit(OpCodes.Call, api.SpanByteGetItem);
+        il.Emit(OpCodes.Ldc_I4, woven.Size);
         il.Emit(OpCodes.Ldarg_1);
 
-        var write = new GenericInstanceMethod(api.WriteUnaligned);
+        var write = new GenericInstanceMethod(api.WriteFixedField);
         write.GenericArguments.Add(module.ImportReference(woven.Field.FieldType));
         il.Emit(OpCodes.Call, write);
         il.Emit(OpCodes.Ret);
@@ -3445,6 +3493,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     {
         ILProcessor il = getter.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
         il.Emit(OpCodes.Ldstr, woven.Field.Name);
         il.Emit(OpCodes.Ldarg_1);
         switch (woven.ElementKind)
@@ -3503,6 +3552,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     {
         ILProcessor il = setter.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
         il.Emit(OpCodes.Ldstr, woven.Field.Name);
         il.Emit(OpCodes.Ldarg_1);
         switch (woven.ElementKind)
@@ -3568,6 +3618,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     {
         ILProcessor il = length.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
         il.Emit(OpCodes.Ldstr, woven.Field.Name);
         if (woven.AggregateCodec?.ContainsSerializedReferences == true)
         {
@@ -3591,6 +3642,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     {
         ILProcessor il = setAll.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
         il.Emit(OpCodes.Ldstr, woven.Field.Name);
         switch (woven.ElementKind)
         {
@@ -3748,6 +3800,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         il.Append(Instruction.Create(OpCodes.Brtrue_S, reload));
         il.Append(Instruction.Create(OpCodes.Ldarg_0));   // stfld target
         il.Append(Instruction.Create(OpCodes.Ldarg_0));   // factory receiver
+        il.Append(Instruction.Create(OpCodes.Ldc_I4, checked((int)woven.FieldId)));
         il.Append(Instruction.Create(OpCodes.Ldstr, woven.Field.Name));
         if (woven.ElementKind == ElementMarshalKind.Aggregate)
         {
@@ -3793,6 +3846,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     {
         ILProcessor il = setAll.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
         il.Emit(OpCodes.Ldstr, woven.Field.Name);
         switch (woven.ElementKind)
         {
@@ -3936,6 +3990,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         il.Append(Instruction.Create(OpCodes.Brtrue_S, reload));
         il.Append(Instruction.Create(OpCodes.Ldarg_0));
         il.Append(Instruction.Create(OpCodes.Ldarg_0));
+        il.Append(Instruction.Create(OpCodes.Ldc_I4, checked((int)woven.FieldId)));
         il.Append(Instruction.Create(OpCodes.Ldstr, woven.Field.Name));
         il.Append(Instruction.Create(OpCodes.Ldc_I4, (int)woven.KeyTag));
         if (isSerializedReference)
@@ -4002,6 +4057,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
         ILProcessor il = setAll.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
         il.Emit(OpCodes.Ldstr, woven.Field.Name);
         il.Emit(OpCodes.Ldc_I4, (int)woven.KeyTag);
         if (isSerializedReference)
@@ -4105,6 +4161,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         il.Append(Instruction.Create(OpCodes.Brtrue_S, reload));
         il.Append(Instruction.Create(OpCodes.Ldarg_0));
         il.Append(Instruction.Create(OpCodes.Ldarg_0));
+        il.Append(Instruction.Create(OpCodes.Ldc_I4, checked((int)woven.FieldId)));
         il.Append(Instruction.Create(OpCodes.Ldstr, woven.Field.Name));
         if (woven.ElementKind == ElementMarshalKind.Aggregate)
         {
@@ -4164,6 +4221,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
         ILProcessor il = setAll.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
         il.Emit(OpCodes.Ldstr, woven.Field.Name);
         if (woven.ElementKind == ElementMarshalKind.Aggregate)
         {
@@ -8489,20 +8547,31 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     // ------------------------------------------------------------------
 
     private static void StampWovenFieldAttributes(
-        ModuleDefinition module, WeaveApi api, IEnumerable<WovenTableRecord> wovenFields)
+        ModuleDefinition module,
+        WeaveApi api,
+        IReadOnlyDictionary<TypeDefinition, OwnerLayoutMetadata> ownerMetadata,
+        IEnumerable<WovenTableRecord> wovenFields)
     {
-        foreach (var group in wovenFields
-            .GroupBy(w => w.DeclaringType)
-            .OrderBy(g => g.Key.FullName, System.StringComparer.Ordinal))
+        Dictionary<TypeDefinition, WovenTableRecord[]> recordsByType = wovenFields
+            .GroupBy(record => record.DeclaringType)
+            .ToDictionary(group => group.Key, group => group.ToArray());
+        foreach ((TypeDefinition type, OwnerLayoutMetadata metadata) in ownerMetadata
+                     .OrderBy(item => item.Key.FullName, System.StringComparer.Ordinal))
         {
-            string table = string.Join(";", group
-                .OrderBy(w => w.Offset)
-                .Select(w => $"{w.Name}:{w.Offset}:{w.Size}:{w.Tag}"));
+            if (TotalGenericArity(type) != 0)
+                continue;
+            WovenTableRecord[] records = recordsByType.GetValueOrDefault(type) ?? [];
+            string table = string.Join(";", records
+                .OrderBy(record => record.FieldId)
+                .Select(record =>
+                    $"{record.FieldId}:{record.Name}:{record.Offset}:{record.Size}:{record.Tag}"));
 
             var attribute = new CustomAttribute(api.WovenFieldsAttributeCtor);
             attribute.ConstructorArguments.Add(
+                new CustomAttributeArgument(module.TypeSystem.UInt64, metadata.LayoutId));
+            attribute.ConstructorArguments.Add(
                 new CustomAttributeArgument(module.TypeSystem.String, table));
-            group.Key.CustomAttributes.Add(attribute);
+            type.CustomAttributes.Add(attribute);
         }
     }
 
@@ -8550,7 +8619,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
     /// <summary>One row of a type's <c>[AcaciaWovenFields]</c> table.</summary>
     private sealed record WovenTableRecord(
-        TypeDefinition DeclaringType, string Name, int Offset, int Size, byte Tag);
+        TypeDefinition DeclaringType, uint FieldId, string Name, int Offset, int Size, byte Tag);
 
     /// <summary>
     /// A woven single-dimension array field: the removed backing array field plus
@@ -8574,6 +8643,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
         public TypeDefinition DeclaringType { get; }
         public FieldDefinition Field { get; }
+        public uint FieldId { get; set; }
 
         /// <summary>The dynamic tag of one element (0..12/14..16 value, 13 string, 17/18 ref).</summary>
         public byte ElementTag { get; }
@@ -8625,6 +8695,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
         public TypeDefinition DeclaringType { get; }
         public FieldDefinition Field { get; }
+        public uint FieldId { get; set; }
 
         /// <summary>The dynamic tag of one element (0..12/14..16 value, 13 string, 17/18 ref).</summary>
         public byte ElementTag { get; }
@@ -8673,6 +8744,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
         public TypeDefinition DeclaringType { get; }
         public FieldDefinition Field { get; }
+        public uint FieldId { get; set; }
         public byte KeyTag { get; }
         public byte ValueTag { get; }
         public TypeReference KeyType { get; }
@@ -8708,6 +8780,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
         public TypeDefinition DeclaringType { get; }
         public FieldDefinition Field { get; }
+        public uint FieldId { get; set; }
         public byte ElementTag { get; }
         public TypeReference ElementType { get; }
         public ElementMarshalKind ElementKind { get; }
@@ -8759,6 +8832,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
         public TypeDefinition DeclaringType { get; }
         public FieldDefinition Field { get; }
+        public uint FieldId { get; set; }
         public string StorageName { get; set; }
         public int Offset { get; }
         public int Size { get; }
@@ -8791,51 +8865,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     {
         public WeaveApi(ModuleDefinition module)
         {
-            GetBlobSpan = ResolveGetBlobSpan(module);
-
-            // System.Span<byte> and its ref-returning indexer, referenced through
-            // the module's own core library so no new reference is introduced.
-            var spanOpen = new TypeReference(
-                "System", "Span`1", module, module.TypeSystem.CoreLibrary)
-            {
-                IsValueType = true,
-            };
-            var spanParameter = new GenericParameter(spanOpen);
-            spanOpen.GenericParameters.Add(spanParameter);
-
-            var spanByte = new GenericInstanceType(spanOpen);
-            spanByte.GenericArguments.Add(module.TypeSystem.Byte);
-            SpanByte = spanByte;
-
-            var getItem = new MethodReference("get_Item", new ByReferenceType(spanParameter), spanByte)
-            {
-                HasThis = true,
-            };
-            getItem.Parameters.Add(new ParameterDefinition(module.TypeSystem.Int32));
-            SpanByteGetItem = getItem;
-
-            var unsafeType = new TypeReference(
-                "System.Runtime.CompilerServices", "Unsafe", module, module.TypeSystem.CoreLibrary);
-
-            var read = new MethodReference("ReadUnaligned", module.TypeSystem.Void, unsafeType)
-            {
-                HasThis = false,
-            };
-            var readT = new GenericParameter("T", read);
-            read.GenericParameters.Add(readT);
-            read.ReturnType = readT;
-            read.Parameters.Add(new ParameterDefinition(new ByReferenceType(module.TypeSystem.Byte)));
-            ReadUnaligned = read;
-
-            var write = new MethodReference("WriteUnaligned", module.TypeSystem.Void, unsafeType)
-            {
-                HasThis = false,
-            };
-            var writeT = new GenericParameter("T", write);
-            write.GenericParameters.Add(writeT);
-            write.Parameters.Add(new ParameterDefinition(new ByReferenceType(module.TypeSystem.Byte)));
-            write.Parameters.Add(new ParameterDefinition(writeT));
-            WriteUnaligned = write;
+            ReadFixedField = ResolveScriptMethod(module, "ReadFixedField");
+            WriteFixedField = ResolveScriptMethod(module, "WriteFixedField");
 
             WovenFieldsAttributeCtor = ResolveWovenFieldsAttributeCtor(module);
 
@@ -9138,11 +9169,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             HashSetShimInterfaceClosure = hashSetClosure;
         }
 
-        public MethodReference GetBlobSpan { get; }
-        public TypeReference SpanByte { get; }
-        public MethodReference SpanByteGetItem { get; }
-        public MethodReference ReadUnaligned { get; }
-        public MethodReference WriteUnaligned { get; }
+        public MethodReference ReadFixedField { get; }
+        public MethodReference WriteFixedField { get; }
         public MethodReference WovenFieldsAttributeCtor { get; }
         public MethodReference ReadAssetRefField { get; }
         public MethodReference WriteAssetRefField { get; }
@@ -9329,9 +9357,6 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             }
         }
 
-        private static MethodReference ResolveGetBlobSpan(ModuleDefinition module)
-            => ResolveScriptMethod(module, GetBlobSpanMethodName);
-
         /// <summary>
         /// Resolve a non-static instance method on <c>AcaciaScript</c> by name,
         /// importing it when the engine is a referenced assembly rather than the
@@ -9375,9 +9400,11 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             TypeDefinition attributeType = ResolveEngineType(
                 module, WovenFieldsAttributeFullName, out bool local);
             MethodDefinition ctor = attributeType.Methods.FirstOrDefault(
-                m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 1)
+                m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 2 &&
+                    m.Parameters[0].ParameterType.MetadataType == MetadataType.UInt64 &&
+                    m.Parameters[1].ParameterType.MetadataType == MetadataType.String)
                 ?? throw new WeaverException(
-                    $"'{WovenFieldsAttributeFullName}' has no single-argument constructor; the referenced " +
+                    $"'{WovenFieldsAttributeFullName}' has no layout-and-fields constructor; the referenced " +
                     "engine assembly predates the field weaver.");
             return local ? ctor : module.ImportReference(ctor);
         }

@@ -5,18 +5,29 @@ namespace Acacia.Engine.Tests;
 
 public sealed class ScriptCollectionLiveViewTests
 {
+    private const uint NumbersFieldId = 1;
+    private const uint ValuesFieldId = 2;
+    private const uint TagsFieldId = 3;
+
     [Fact]
     public void LiveViewsShareOneScriptBackendAndRetainNoConcreteOwner()
     {
         var owner = new FakeCollectionScript();
-        var list = new AcaciaScriptList<int>(owner, "Numbers", 1, isStringElement: false);
+        var list = new AcaciaScriptList<int>(
+            owner,
+            NumbersFieldId,
+            "Numbers",
+            1,
+            isStringElement: false);
         var dictionary = new AcaciaScriptDictionary<int, string>(
             owner,
+            ValuesFieldId,
             "Values",
             ScriptCollectionCodec<int>.CreateValue(1),
             ScriptCollectionCodec<string>.CreateValue(13));
         var set = new AcaciaScriptHashSet<int>(
             owner,
+            TagsFieldId,
             "Tags",
             ScriptCollectionCodec<int>.CreateValue(1));
 
@@ -32,9 +43,10 @@ public sealed class ScriptCollectionLiveViewTests
     [Fact]
     public void Dictionary_ExposesLiveViewsAndCompleteMutationSurface()
     {
-        var owner = new FakeCollectionScript();
+        var storage = new FakeCollectionStorageBackend();
         var dictionary = new AcaciaScriptDictionary<int, string>(
-            owner,
+            storage,
+            ValuesFieldId,
             "Values",
             ScriptCollectionCodec<int>.CreateValue(1),
             ScriptCollectionCodec<string>.CreateValue(13));
@@ -67,9 +79,10 @@ public sealed class ScriptCollectionLiveViewTests
     [Fact]
     public void Dictionary_KeyAndValueEnumerators_ResetWithoutBoxingInnerCursor()
     {
-        var owner = new FakeCollectionScript();
+        var storage = new FakeCollectionStorageBackend();
         var dictionary = new AcaciaScriptDictionary<int, string>(
-            owner,
+            storage,
+            ValuesFieldId,
             "Values",
             ScriptCollectionCodec<int>.CreateValue(1),
             ScriptCollectionCodec<string>.CreateValue(13));
@@ -94,9 +107,10 @@ public sealed class ScriptCollectionLiveViewTests
     [Fact]
     public void Dictionary_EnumeratorsInvalidateAndLegacySurfaceValidatesTypes()
     {
-        var owner = new FakeCollectionScript();
+        var storage = new FakeCollectionStorageBackend();
         var dictionary = new AcaciaScriptDictionary<int, string>(
-            owner,
+            storage,
+            ValuesFieldId,
             "Values",
             ScriptCollectionCodec<int>.CreateValue(1),
             ScriptCollectionCodec<string>.CreateValue(13));
@@ -125,9 +139,10 @@ public sealed class ScriptCollectionLiveViewTests
     [Fact]
     public void Dictionary_NonGenericEnumeratorPropertiesRequireAValidCurrentEntry()
     {
-        var owner = new FakeCollectionScript();
+        var storage = new FakeCollectionStorageBackend();
         var dictionary = new AcaciaScriptDictionary<int, string>(
-            owner,
+            storage,
+            ValuesFieldId,
             "Values",
             ScriptCollectionCodec<int>.CreateValue(1),
             ScriptCollectionCodec<string>.CreateValue(13));
@@ -187,9 +202,10 @@ public sealed class ScriptCollectionLiveViewTests
     [Fact]
     public void HashSet_ImplementsSetAlgebraQueriesAndSelfOperations()
     {
-        var owner = new FakeCollectionScript();
+        var storage = new FakeCollectionStorageBackend();
         var set = new AcaciaScriptHashSet<int>(
-            owner,
+            storage,
+            TagsFieldId,
             "Tags",
             ScriptCollectionCodec<int>.CreateValue(1));
 
@@ -223,9 +239,10 @@ public sealed class ScriptCollectionLiveViewTests
     [Fact]
     public void HashSet_RemoveWhereCopyAndEnumeratorInvalidationStayLive()
     {
-        var owner = new FakeCollectionScript();
+        var storage = new FakeCollectionStorageBackend();
         var set = new AcaciaScriptHashSet<int>(
-            owner,
+            storage,
+            TagsFieldId,
             "Tags",
             ScriptCollectionCodec<int>.CreateValue(1));
         set.UnionWith(new[] { 1, 2, 3, 4 });
@@ -248,9 +265,10 @@ public sealed class ScriptCollectionLiveViewTests
     [Fact]
     public void HashSet_NonGenericCurrentRequiresAValidElement()
     {
-        var owner = new FakeCollectionScript();
+        var storage = new FakeCollectionStorageBackend();
         var set = new AcaciaScriptHashSet<int>(
-            owner,
+            storage,
+            TagsFieldId,
             "Tags",
             ScriptCollectionCodec<int>.CreateValue(1));
         set.Add(12);
@@ -274,14 +292,21 @@ public sealed class ScriptCollectionLiveViewTests
     public void EnumeratorConstructionOffScriptThreadFailsBeforeDynamicVersionFfi()
     {
         var owner = new WholeAssignmentHarness();
-        var list = new AcaciaScriptList<int>(owner, "Numbers", 1, isStringElement: false);
+        var list = new AcaciaScriptList<int>(
+            owner,
+            NumbersFieldId,
+            "Numbers",
+            1,
+            isStringElement: false);
         var dictionary = new AcaciaScriptDictionary<int, int>(
             owner,
+            ValuesFieldId,
             "Values",
             ScriptCollectionCodec<int>.CreateValue(1),
             ScriptCollectionCodec<int>.CreateValue(1));
         var set = new AcaciaScriptHashSet<int>(
             owner,
+            TagsFieldId,
             "Tags",
             ScriptCollectionCodec<int>.CreateValue(1));
         var errors = new Exception?[3];
@@ -345,64 +370,155 @@ public sealed class ScriptCollectionLiveViewTests
 internal sealed class WholeAssignmentHarness : AcaciaScript
 {
     internal void ReplaceDictionary(Dictionary<string, int> value)
-        => WriteWholeDictionaryValue("Values", 13, 1, value);
+        => WriteWholeDictionaryValue(2, "Values", 13, 1, value);
 
     internal void ReplaceSet(HashSet<string> value)
-        => WriteWholeHashSetValue("Tags", 13, value);
+        => WriteWholeHashSetValue(3, "Tags", 13, value);
 }
 
 internal sealed class FakeCollectionScript : AcaciaScript
 {
+}
+
+internal sealed class FakeCollectionStorageBackend : IScriptCollectionStorageBackend
+{
+    private delegate bool ByteSequenceComparer(
+        ReadOnlySpan<byte> left,
+        ReadOnlySpan<byte> right);
+
     private readonly List<(byte[] Key, byte[] Value)> _dictionary = new();
     private readonly List<byte[]> _set = new();
     private ulong _version = 1;
 
-    internal override ulong CollectionVersion(string name) => _version;
-
-    internal override int DictionaryCount(string name, byte keyTag, byte valueTag) => _dictionary.Count;
-
-    internal override bool DictionaryTryGet(
-        string name,
-        byte keyTag,
-        byte valueTag,
-        byte[] key,
-        out byte[] value)
+    public void RequireThread()
     {
-        int index = Find(_dictionary.Select(entry => entry.Key), key);
+    }
+
+    public ulong GetListVersion(uint fieldId, string fieldName) =>
+        throw new NotSupportedException();
+
+    public int GetListCount<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec) =>
+        throw new NotSupportedException();
+
+    public T GetListElement<T>(
+        uint fieldId,
+        string fieldName,
+        int index,
+        ScriptCollectionCodec<T> codec) =>
+        throw new NotSupportedException();
+
+    public void SetListElement<T>(
+        uint fieldId,
+        string fieldName,
+        int index,
+        T value,
+        ScriptCollectionCodec<T> codec) =>
+        throw new NotSupportedException();
+
+    public void InsertListElement<T>(
+        uint fieldId,
+        string fieldName,
+        int index,
+        T value,
+        ScriptCollectionCodec<T> codec) =>
+        throw new NotSupportedException();
+
+    public void RemoveListElement<T>(
+        uint fieldId,
+        string fieldName,
+        int index,
+        ScriptCollectionCodec<T> codec) =>
+        throw new NotSupportedException();
+
+    public void ReplaceList<T>(
+        uint fieldId,
+        string fieldName,
+        T[] values,
+        ScriptCollectionCodec<T> codec) =>
+        throw new NotSupportedException();
+
+    public ulong GetHashCollectionVersion(uint fieldId, string fieldName)
+    {
+        RequireField(fieldId, fieldName);
+        return _version;
+    }
+
+    public int GetDictionaryCount<TKey, TValue>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<TKey> keyCodec,
+        ScriptCollectionCodec<TValue> valueCodec)
+        where TKey : notnull
+    {
+        RequireField(fieldId, fieldName, 2, "Values");
+        return _dictionary.Count;
+    }
+
+    public bool TryGetDictionaryValue<TKey, TValue>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<TKey> keyCodec,
+        ScriptCollectionCodec<TValue> valueCodec,
+        TKey key,
+        out TValue value)
+        where TKey : notnull
+    {
+        RequireField(fieldId, fieldName, 2, "Values");
+        byte[] encodedKey = keyCodec.Encode(key);
+        int index = Find(_dictionary.Select(entry => entry.Key), encodedKey, keyCodec.WireEquals);
         if (index < 0)
         {
-            value = Array.Empty<byte>();
+            value = default!;
             return false;
         }
-        value = (byte[])_dictionary[index].Value.Clone();
+        value = valueCodec.Decode(_dictionary[index].Value);
         return true;
     }
 
-    internal override DictionaryWriteResult DictionaryUpsert(
-        string name,
-        byte keyTag,
-        byte valueTag,
-        byte[] key,
-        byte[] value,
+    public DictionaryWriteResult UpsertDictionary<TKey, TValue>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<TKey> keyCodec,
+        ScriptCollectionCodec<TValue> valueCodec,
+        TKey key,
+        TValue value,
         bool addOnly)
+        where TKey : notnull
     {
-        int index = Find(_dictionary.Select(entry => entry.Key), key);
+        RequireField(fieldId, fieldName, 2, "Values");
+        byte[] encodedKey = keyCodec.Encode(key);
+        byte[] encodedValue = valueCodec.Encode(value);
+        int index = Find(
+            _dictionary.Select(entry => entry.Key),
+            encodedKey,
+            keyCodec.WireEquals);
         if (index >= 0)
         {
             if (addOnly)
                 return DictionaryWriteResult.AlreadyExists;
-            _dictionary[index] = ((byte[])key.Clone(), (byte[])value.Clone());
+            _dictionary[index] = (encodedKey, encodedValue);
             _version++;
             return DictionaryWriteResult.Replaced;
         }
-        _dictionary.Add(((byte[])key.Clone(), (byte[])value.Clone()));
+        _dictionary.Add((encodedKey, encodedValue));
         _version++;
         return DictionaryWriteResult.Inserted;
     }
 
-    internal override bool DictionaryRemove(string name, byte keyTag, byte valueTag, byte[] key)
+    public bool RemoveDictionaryValue<TKey, TValue>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<TKey> keyCodec,
+        ScriptCollectionCodec<TValue> valueCodec,
+        TKey key)
+        where TKey : notnull
     {
-        int index = Find(_dictionary.Select(entry => entry.Key), key);
+        RequireField(fieldId, fieldName, 2, "Values");
+        byte[] encodedKey = keyCodec.Encode(key);
+        int index = Find(
+            _dictionary.Select(entry => entry.Key),
+            encodedKey,
+            keyCodec.WireEquals);
         if (index < 0)
             return false;
         _dictionary.RemoveAt(index);
@@ -410,38 +526,77 @@ internal sealed class FakeCollectionScript : AcaciaScript
         return true;
     }
 
-    internal override (byte[] Key, byte[] Value) DictionaryEntry(
-        string name,
-        byte keyTag,
-        byte valueTag,
+    public KeyValuePair<TKey, TValue> GetDictionaryEntry<TKey, TValue>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<TKey> keyCodec,
+        ScriptCollectionCodec<TValue> valueCodec,
         int index)
-        => ((byte[])_dictionary[index].Key.Clone(), (byte[])_dictionary[index].Value.Clone());
-
-    internal override void DictionaryClear(string name, byte keyTag, byte valueTag)
+        where TKey : notnull
     {
+        RequireField(fieldId, fieldName, 2, "Values");
+        (byte[] key, byte[] value) = _dictionary[index];
+        return new KeyValuePair<TKey, TValue>(keyCodec.Decode(key), valueCodec.Decode(value));
+    }
+
+    public void ClearDictionary<TKey, TValue>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<TKey> keyCodec,
+        ScriptCollectionCodec<TValue> valueCodec)
+        where TKey : notnull
+    {
+        RequireField(fieldId, fieldName, 2, "Values");
         if (_dictionary.Count == 0)
             return;
         _dictionary.Clear();
         _version++;
     }
 
-    internal override int HashSetCount(string name, byte elementTag) => _set.Count;
-
-    internal override bool HashSetContains(string name, byte elementTag, byte[] element)
-        => Find(_set, element) >= 0;
-
-    internal override bool HashSetAdd(string name, byte elementTag, byte[] element)
+    public int GetHashSetCount<T>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<T> codec)
     {
-        if (Find(_set, element) >= 0)
+        RequireField(fieldId, fieldName, 3, "Tags");
+        return _set.Count;
+    }
+
+    public bool HashSetContains<T>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<T> codec,
+        T element)
+    {
+        RequireField(fieldId, fieldName, 3, "Tags");
+        byte[] encoded = codec.Encode(element);
+        return Find(_set, encoded, codec.WireEquals) >= 0;
+    }
+
+    public bool AddHashSetElement<T>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<T> codec,
+        T element)
+    {
+        RequireField(fieldId, fieldName, 3, "Tags");
+        byte[] encoded = codec.Encode(element);
+        if (Find(_set, encoded, codec.WireEquals) >= 0)
             return false;
-        _set.Add((byte[])element.Clone());
+        _set.Add(encoded);
         _version++;
         return true;
     }
 
-    internal override bool HashSetRemove(string name, byte elementTag, byte[] element)
+    public bool RemoveHashSetElement<T>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<T> codec,
+        T element)
     {
-        int index = Find(_set, element);
+        RequireField(fieldId, fieldName, 3, "Tags");
+        byte[] encoded = codec.Encode(element);
+        int index = Find(_set, encoded, codec.WireEquals);
         if (index < 0)
             return false;
         _set.RemoveAt(index);
@@ -449,23 +604,57 @@ internal sealed class FakeCollectionScript : AcaciaScript
         return true;
     }
 
-    internal override byte[] HashSetElement(string name, byte elementTag, int index)
-        => (byte[])_set[index].Clone();
-
-    internal override void HashSetClear(string name, byte elementTag)
+    public T GetHashSetElement<T>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<T> codec,
+        int index)
     {
+        RequireField(fieldId, fieldName, 3, "Tags");
+        return codec.Decode(_set[index]);
+    }
+
+    public void ClearHashSet<T>(
+        uint fieldId,
+        string fieldName,
+        ScriptCollectionCodec<T> codec)
+    {
+        RequireField(fieldId, fieldName, 3, "Tags");
         if (_set.Count == 0)
             return;
         _set.Clear();
         _version++;
     }
 
-    private static int Find(IEnumerable<byte[]> values, byte[] candidate)
+    private static void RequireField(uint fieldId, string fieldName)
+    {
+        if (fieldId == 2 && fieldName == "Values" || fieldId == 3 && fieldName == "Tags")
+            return;
+        throw new InvalidOperationException($"Unexpected collection field {fieldId}:{fieldName}.");
+    }
+
+    private static void RequireField(
+        uint fieldId,
+        string fieldName,
+        uint expectedFieldId,
+        string expectedFieldName)
+    {
+        if (fieldId != expectedFieldId || fieldName != expectedFieldName)
+        {
+            throw new InvalidOperationException(
+                $"Expected collection field {expectedFieldId}:{expectedFieldName}, got {fieldId}:{fieldName}.");
+        }
+    }
+
+    private static int Find(
+        IEnumerable<byte[]> values,
+        byte[] candidate,
+        ByteSequenceComparer equals)
     {
         int index = 0;
         foreach (byte[] value in values)
         {
-            if (value.AsSpan().SequenceEqual(candidate))
+            if (equals(value, candidate))
                 return index;
             index++;
         }

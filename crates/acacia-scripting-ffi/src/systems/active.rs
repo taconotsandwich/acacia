@@ -3,12 +3,10 @@ use std::collections::HashMap;
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::world::World;
 use acacia_ecs::Resource;
-use acacia_scripting_core::dispatch::ScriptDispatcher;
-use acacia_scripting_core::script_commands;
-use acacia_scripting_core::script_fatal;
+use acacia_scripting_core::managed_dispatch::{dispatch_controls, DispatchControlBatch};
 use acacia_scripting_core::script_host::CallbackMask;
+use acacia_scripting_core::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl};
 
-use super::guards::ManagedScriptFrameGuard;
 use super::slots::{collect_script_slots_into, ScriptDispatchScratch};
 
 #[derive(Default)]
@@ -39,6 +37,7 @@ pub fn dispatch_active_transitions(world: &mut World) {
                     scratch.transitions.push((
                         slot.gc_handle,
                         slot.entity_bits,
+                        slot.script_type_id,
                         slot.callback_mask,
                         slot.active_in_hierarchy,
                     ));
@@ -53,31 +52,41 @@ pub fn dispatch_active_transitions(world: &mut World) {
         world.insert_resource(scratch);
         return;
     }
-    let dispatcher = world.resource::<ScriptDispatcher>();
-    let on_enable = dispatcher.on_enable;
-    let on_disable = dispatcher.on_disable;
-    // Bracket the transition callbacks with the managed frame guard only when
-    // transitions actually fired: in steady state this system makes zero
-    // managed crossings.
-    let _frame_guard =
-        ManagedScriptFrameGuard::enter(dispatcher.begin_script_frame, dispatcher.end_script_frame);
-    for (gc_handle, entity_bits, callback_mask, active) in scratch.transitions.drain(..) {
+    let mut controls = Vec::with_capacity(scratch.transitions.len() + 2);
+    controls.push(DispatchControlBatch::Empty(
+        ScriptDispatchControl::BeginFrame,
+    ));
+    for (gc_handle, entity_bits, script_type_id, callback_mask, active) in
+        scratch.transitions.drain(..)
+    {
         let mask = CallbackMask(callback_mask);
-        if active && mask.has(CallbackMask::CB_ON_ENABLE) {
-            if let Some(f) = on_enable {
-                script_commands::begin_script_overlay();
-                unsafe { f(gc_handle, entity_bits) };
-                script_commands::end_script_overlay();
-                script_fatal::bail_if_fatal();
-            }
+        let control = if active && mask.has(CallbackMask::CB_ON_ENABLE) {
+            Some(ScriptDispatchControl::Enable)
         } else if !active && mask.has(CallbackMask::CB_ON_DISABLE) {
-            if let Some(f) = on_disable {
-                script_commands::begin_script_overlay();
-                unsafe { f(gc_handle, entity_bits) };
-                script_commands::end_script_overlay();
-                script_fatal::bail_if_fatal();
-            }
-        }
+            Some(ScriptDispatchControl::Disable)
+        } else {
+            None
+        };
+        let Some(control) = control else {
+            continue;
+        };
+        let entry = DispatchLifecycleEntry {
+            gc_handle,
+            entity_bits,
+            script_type_id,
+        };
+        match controls.last_mut() {
+            Some(DispatchControlBatch::Lifecycle {
+                control: previous,
+                entries,
+            }) if *previous == control => entries.push(entry),
+            _ => controls.push(DispatchControlBatch::Lifecycle {
+                control,
+                entries: vec![entry],
+            }),
+        };
     }
+    controls.push(DispatchControlBatch::Empty(ScriptDispatchControl::EndFrame));
+    dispatch_controls(world, &controls);
     world.insert_resource(scratch);
 }

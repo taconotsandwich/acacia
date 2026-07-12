@@ -15,6 +15,7 @@ pub(super) struct SlotSnapshot {
     pub(super) enabled: u8,
     pub(super) started: u8,
     pub(super) component_id: ComponentTypeId,
+    pub(super) script_type_id: u64,
     pub(super) execution_order: i32,
     pub(super) active_in_hierarchy: bool,
 }
@@ -24,9 +25,9 @@ pub(super) struct ScriptDispatchScratch {
     pub(super) active_slots: Vec<SlotSnapshot>,
     pub(super) all_slots: Vec<SlotSnapshot>,
     pub(super) live: HashSet<(Entity, ComponentTypeId)>,
-    pub(super) transitions: Vec<(u64, u64, u8, bool)>,
+    pub(super) transitions: Vec<(u64, u64, u64, u8, bool)>,
     /// Reused backing storage for the per-phase batch crossing.
-    pub(super) batch_entries: Vec<acacia_scripting_core::dispatch::ScriptBatchEntry>,
+    pub(super) phase_entries: Vec<acacia_scripting_core::script_packet::DispatchPhaseEntry>,
 }
 
 impl Resource for ScriptDispatchScratch {}
@@ -66,6 +67,7 @@ pub(super) fn collect_script_slots_into(
                 enabled: slot.enabled,
                 started: slot.started,
                 component_id: comp_id,
+                script_type_id: script_type_id.0,
                 execution_order,
                 active_in_hierarchy,
             });

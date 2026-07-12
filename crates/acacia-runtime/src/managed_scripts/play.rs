@@ -122,6 +122,7 @@ pub fn setup_managed_play(
 pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, String> {
     drain_managed_reference_handles(world)?;
     let detached = detach_all_managed_scripts(world)?;
+    acacia_scripting::ffi::script::reset_script_packet_storage(world)?;
     let (host, engine_dll) = {
         let runtime = world
             .get_resource::<ManagedCoreClrRuntimeResource>()
@@ -265,7 +266,8 @@ fn drain_managed_reference_handles(world: &mut acacia_ecs::World) -> Result<usiz
     else {
         return Err("failed to enter world pointer while draining managed references".to_string());
     };
-    let drained = acacia_scripting_core::script_teardown::drain_all_reference_handles(world);
+    let drained = acacia_scripting_core::script_teardown::drain_all_reference_handles(world)
+        .map_err(|error| format!("failed to drain managed reference handles: {error}"))?;
     Ok(drained)
 }
 

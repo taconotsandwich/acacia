@@ -6,30 +6,39 @@ namespace Acacia.Engine;
 public sealed class AcaciaScriptHashSet<T> : ISet<T>, IReadOnlySet<T>, ICollection
 {
     private readonly IScriptCollectionStorageBackend _storage;
+    private readonly uint _fieldId;
     private readonly string _name;
     private readonly ScriptCollectionCodec<T> _codec;
     private readonly IEqualityComparer<T> _comparer;
 
-    internal AcaciaScriptHashSet(AcaciaScript owner, string name, ScriptCollectionCodec<T> codec)
-        : this(AcaciaScriptCollectionStorageBackend.For(owner), name, codec)
+    internal AcaciaScriptHashSet(
+        AcaciaScript owner,
+        uint fieldId,
+        string name,
+        ScriptCollectionCodec<T> codec)
+        : this(AcaciaScriptCollectionStorageBackend.For(owner), fieldId, name, codec)
     {
     }
 
     internal AcaciaScriptHashSet(
         IScriptCollectionStorageBackend storage,
+        uint fieldId,
         string name,
         ScriptCollectionCodec<T> codec)
     {
         ArgumentNullException.ThrowIfNull(storage);
+        if (fieldId == 0)
+            throw new ArgumentOutOfRangeException(nameof(fieldId));
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(codec);
         _storage = storage;
+        _fieldId = fieldId;
         _name = name;
         _codec = codec;
         _comparer = codec.CreateGuardedComparer(storage.RequireThread);
     }
 
-    public int Count => _storage.GetHashSetCount(_name, _codec);
+    public int Count => _storage.GetHashSetCount(_fieldId, _name, _codec);
 
     public bool IsReadOnly => false;
 
@@ -39,15 +48,15 @@ public sealed class AcaciaScriptHashSet<T> : ISet<T>, IReadOnlySet<T>, ICollecti
 
     object ICollection.SyncRoot => this;
 
-    public bool Add(T item) => _storage.AddHashSetElement(_name, _codec, item);
+    public bool Add(T item) => _storage.AddHashSetElement(_fieldId, _name, _codec, item);
 
     void ICollection<T>.Add(T item) => Add(item);
 
-    public bool Remove(T item) => _storage.RemoveHashSetElement(_name, _codec, item);
+    public bool Remove(T item) => _storage.RemoveHashSetElement(_fieldId, _name, _codec, item);
 
-    public bool Contains(T item) => _storage.HashSetContains(_name, _codec, item);
+    public bool Contains(T item) => _storage.HashSetContains(_fieldId, _name, _codec, item);
 
-    public void Clear() => _storage.ClearHashSet(_name, _codec);
+    public void Clear() => _storage.ClearHashSet(_fieldId, _name, _codec);
 
     public void CopyTo(T[] array) => CopyTo(array, 0, Count);
 
@@ -238,9 +247,9 @@ public sealed class AcaciaScriptHashSet<T> : ISet<T>, IReadOnlySet<T>, ICollecti
 
     IEnumerator IEnumerable.GetEnumerator() => new Enumerator(this);
 
-    internal ulong FieldVersion => _storage.GetHashCollectionVersion(_name);
+    internal ulong FieldVersion => _storage.GetHashCollectionVersion(_fieldId, _name);
 
-    internal T GetElement(int index) => _storage.GetHashSetElement(_name, _codec, index);
+    internal T GetElement(int index) => _storage.GetHashSetElement(_fieldId, _name, _codec, index);
 
     private HashSet<T> Snapshot(IEnumerable<T> source)
     {

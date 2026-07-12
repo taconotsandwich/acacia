@@ -10,6 +10,7 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
     where TKey : notnull
 {
     private readonly IScriptCollectionStorageBackend _storage;
+    private readonly uint _fieldId;
     private readonly string _name;
     private readonly ScriptCollectionCodec<TKey> _keyCodec;
     private readonly ScriptCollectionCodec<TValue> _valueCodec;
@@ -19,24 +20,29 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
 
     internal AcaciaScriptDictionary(
         AcaciaScript owner,
+        uint fieldId,
         string name,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec)
-        : this(AcaciaScriptCollectionStorageBackend.For(owner), name, keyCodec, valueCodec)
+        : this(AcaciaScriptCollectionStorageBackend.For(owner), fieldId, name, keyCodec, valueCodec)
     {
     }
 
     internal AcaciaScriptDictionary(
         IScriptCollectionStorageBackend storage,
+        uint fieldId,
         string name,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec)
     {
         ArgumentNullException.ThrowIfNull(storage);
+        if (fieldId == 0)
+            throw new ArgumentOutOfRangeException(nameof(fieldId));
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(keyCodec);
         ArgumentNullException.ThrowIfNull(valueCodec);
         _storage = storage;
+        _fieldId = fieldId;
         _name = name;
         _keyCodec = keyCodec;
         _valueCodec = valueCodec;
@@ -45,7 +51,7 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
         _values = new ValueCollection(this);
     }
 
-    public int Count => _storage.GetDictionaryCount(_name, _keyCodec, _valueCodec);
+    public int Count => _storage.GetDictionaryCount(_fieldId, _name, _keyCodec, _valueCodec);
 
     public bool IsReadOnly => false;
 
@@ -79,6 +85,7 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
         {
             ValidateKey(key);
             _storage.UpsertDictionary(
+                _fieldId,
                 _name,
                 _keyCodec,
                 _valueCodec,
@@ -114,6 +121,7 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
     {
         ValidateKey(key);
         DictionaryWriteResult result = _storage.UpsertDictionary(
+            _fieldId,
             _name,
             _keyCodec,
             _valueCodec,
@@ -129,6 +137,7 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
     {
         ValidateKey(key);
         return _storage.TryGetDictionaryValue(
+            _fieldId,
             _name,
             _keyCodec,
             _valueCodec,
@@ -142,6 +151,7 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
     {
         ValidateKey(key);
         return _storage.TryGetDictionaryValue(
+            _fieldId,
             _name,
             _keyCodec,
             _valueCodec,
@@ -152,7 +162,7 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
     public bool Remove(TKey key)
     {
         ValidateKey(key);
-        return _storage.RemoveDictionaryValue(_name, _keyCodec, _valueCodec, key);
+        return _storage.RemoveDictionaryValue(_fieldId, _name, _keyCodec, _valueCodec, key);
     }
 
     public bool Remove(TKey key, out TValue value)
@@ -173,7 +183,7 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
 
     bool IDictionary.Contains(object key) => IsCompatibleKey(key) && ContainsKey((TKey)key);
 
-    public void Clear() => _storage.ClearDictionary(_name, _keyCodec, _valueCodec);
+    public void Clear() => _storage.ClearDictionary(_fieldId, _name, _keyCodec, _valueCodec);
 
     public void Add(KeyValuePair<TKey, TValue> item) => Add(item.Key, item.Value);
 
@@ -239,10 +249,11 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
 
     object ICollection.SyncRoot => this;
 
-    internal ulong FieldVersion => _storage.GetHashCollectionVersion(_name);
+    internal ulong FieldVersion => _storage.GetHashCollectionVersion(_fieldId, _name);
 
     internal KeyValuePair<TKey, TValue> GetEntry(int index)
         => _storage.GetDictionaryEntry(
+            _fieldId,
             _name,
             _keyCodec,
             _valueCodec,

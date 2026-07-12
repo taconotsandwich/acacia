@@ -87,6 +87,7 @@ public sealed partial class Tier1FieldWeavePass
                     manifestField.HasInitializer)
                 {
                     StorageName = manifestField.Name,
+                    FieldId = CanonicalFieldId(manifestType, manifestField.Name),
                 };
                 fields.Add(new ReferenceScratchFieldPlan(woven, effectiveFieldType));
             }
@@ -145,6 +146,7 @@ public sealed partial class Tier1FieldWeavePass
                                 dynamicField.HasInitializer)
                             {
                                 StorageName = dynamicField.Name,
+                                FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
                             };
                             dynamicStrings.Add(
                                 new ReferenceDynamicStringFieldPlan(dynamicField, woven));
@@ -197,6 +199,7 @@ public sealed partial class Tier1FieldWeavePass
                             {
                                 AggregateCodec = aggregateCodec,
                                 PreserveConstructorScratch = true,
+                                FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
                             };
                             arrays.Add(new ReferenceArrayFieldPlan(dynamicField, woven));
                             break;
@@ -248,6 +251,7 @@ public sealed partial class Tier1FieldWeavePass
                             {
                                 AggregateCodec = aggregateCodec,
                                 PreserveConstructorScratch = true,
+                                FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
                             };
                             lists.Add(new ReferenceListFieldPlan(dynamicField, woven));
                             break;
@@ -330,6 +334,7 @@ public sealed partial class Tier1FieldWeavePass
                                 KeyAggregateCodec = keyCodec,
                                 ValueAggregateCodec = valueCodec,
                                 PreserveConstructorScratch = true,
+                                FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
                             };
                             dictionaries.Add(new ReferenceDictionaryFieldPlan(dynamicField, woven));
                             break;
@@ -381,6 +386,7 @@ public sealed partial class Tier1FieldWeavePass
                             {
                                 AggregateCodec = aggregateCodec,
                                 PreserveConstructorScratch = true,
+                                FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
                             };
                             sets.Add(new ReferenceSetFieldPlan(dynamicField, woven));
                             break;
@@ -619,6 +625,7 @@ public sealed partial class Tier1FieldWeavePass
                     manifest.HasInitializer)
                 {
                     StorageName = leaf.StorageName,
+                    FieldId = leaf.FieldId,
                 };
                 leaf.Scalar = scalar;
                 leaf.Getter = CreateReferenceAggregateFixedLeafGetter(
@@ -650,6 +657,7 @@ public sealed partial class Tier1FieldWeavePass
                     dynamic.HasInitializer)
                 {
                     StorageName = leaf.StorageName,
+                    FieldId = leaf.FieldId,
                 };
                 leaf.Getter = CreateReferenceAggregateStringLeafGetter(
                     module,
@@ -742,6 +750,7 @@ public sealed partial class Tier1FieldWeavePass
             module.ImportReference(leaf.ValueType));
         ILProcessor il = getter.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldc_I4, checked((int)leaf.FieldId));
         il.Emit(OpCodes.Ldc_I4, scalar.Offset);
         if (scalar.Kind == FieldWeaveKind.SerializedReference)
         {
@@ -770,6 +779,7 @@ public sealed partial class Tier1FieldWeavePass
             module.TypeSystem.String);
         ILProcessor il = getter.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldc_I4, checked((int)leaf.FieldId));
         il.Emit(OpCodes.Ldstr, leaf.StorageName);
         il.Emit(OpCodes.Call, readDynamicString);
         il.Emit(OpCodes.Ret);
@@ -825,6 +835,7 @@ public sealed partial class Tier1FieldWeavePass
         {
             AggregateCodec = codec,
             PreserveConstructorScratch = true,
+            FieldId = leaf.FieldId,
         };
         if (codec is not null)
             CreateAggregateRoleCodecMethods(module, api, plan.Type, codec);
@@ -901,6 +912,7 @@ public sealed partial class Tier1FieldWeavePass
         {
             AggregateCodec = codec,
             PreserveConstructorScratch = true,
+            FieldId = leaf.FieldId,
         };
         if (codec is not null)
             CreateAggregateRoleCodecMethods(module, api, plan.Type, codec);
@@ -999,6 +1011,7 @@ public sealed partial class Tier1FieldWeavePass
             KeyAggregateCodec = keyCodec,
             ValueAggregateCodec = valueCodec,
             PreserveConstructorScratch = true,
+            FieldId = leaf.FieldId,
         };
         if (keyCodec is not null)
             CreateAggregateRoleCodecMethods(module, api, plan.Type, keyCodec);
@@ -1086,6 +1099,7 @@ public sealed partial class Tier1FieldWeavePass
         {
             AggregateCodec = codec,
             PreserveConstructorScratch = true,
+            FieldId = leaf.FieldId,
         };
         if (codec is not null)
             CreateAggregateRoleCodecMethods(module, api, plan.Type, codec);
@@ -1128,6 +1142,7 @@ public sealed partial class Tier1FieldWeavePass
             module.ImportReference(leaf.ValueType));
         ILProcessor il = getter.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldc_I4, checked((int)leaf.FieldId));
         il.Emit(OpCodes.Ldstr, leaf.StorageName);
         if (codec?.ContainsSerializedReferences == true)
         {
@@ -1159,6 +1174,7 @@ public sealed partial class Tier1FieldWeavePass
             module.ImportReference(leaf.ValueType));
         ILProcessor il = getter.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldc_I4, checked((int)leaf.FieldId));
         il.Emit(OpCodes.Ldstr, leaf.StorageName);
         il.Emit(OpCodes.Ldc_I4, (int)woven.KeyTag);
         if (referenceAggregate)
@@ -1325,6 +1341,7 @@ public sealed partial class Tier1FieldWeavePass
             {
                 if (scalar.Kind == FieldWeaveKind.StringDynamic)
                 {
+                    il.Emit(OpCodes.Ldc_I4, checked((int)leaf.FieldId));
                     il.Emit(OpCodes.Ldstr, leaf.StorageName);
                     EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
                     il.Emit(OpCodes.Callvirt, writeDynamicString);
@@ -1346,6 +1363,7 @@ public sealed partial class Tier1FieldWeavePass
                 continue;
             }
 
+            il.Emit(OpCodes.Ldc_I4, checked((int)leaf.FieldId));
             il.Emit(OpCodes.Ldstr, leaf.StorageName);
             EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
             if (leaf.Array is WovenArrayField array)
@@ -1415,54 +1433,54 @@ public sealed partial class Tier1FieldWeavePass
             ModuleDefinition module,
             TypeDefinition runtimeDefinition)
         {
-            ReadFixedValue = Find(module, runtimeDefinition, "ReadFixedValue", 3);
-            ReadReference = Find(module, runtimeDefinition, "ReadReferenceField", 3);
+            ReadFixedValue = Find(module, runtimeDefinition, "ReadFixedValue", 4);
+            ReadReference = Find(module, runtimeDefinition, "ReadReferenceField", 4);
             ReadDynamicString = Find(
                 module,
                 runtimeDefinition,
                 "ReadReferenceObjectDynamicString",
-                2,
+                3,
                 generic: false);
             ReadArraySnapshot = Find(
                 module,
                 runtimeDefinition,
                 "ReadReferenceObjectArraySnapshot",
-                5);
+                6);
             ReadReferenceAggregateArraySnapshot = Find(
                 module,
                 runtimeDefinition,
                 "ReadReferenceObjectReferenceAggregateArraySnapshot",
-                4);
+                5);
             ReadListSnapshot = Find(
                 module,
                 runtimeDefinition,
                 "ReadReferenceObjectListSnapshot",
-                5);
+                6);
             ReadReferenceAggregateListSnapshot = Find(
                 module,
                 runtimeDefinition,
                 "ReadReferenceObjectReferenceAggregateListSnapshot",
-                4);
+                5);
             ReadDictionarySnapshot = Find(
                 module,
                 runtimeDefinition,
                 "ReadReferenceObjectDictionarySnapshot",
-                8);
+                9);
             ReadReferenceAggregateDictionarySnapshot = Find(
                 module,
                 runtimeDefinition,
                 "ReadReferenceObjectReferenceAggregateDictionaryValueSnapshot",
-                7);
+                8);
             ReadSetSnapshot = Find(
                 module,
                 runtimeDefinition,
                 "ReadReferenceObjectHashSetSnapshot",
-                5);
+                6);
             ReadReferenceAggregateSetSnapshot = Find(
                 module,
                 runtimeDefinition,
                 "ReadReferenceObjectReferenceAggregateHashSetSnapshot",
-                4);
+                5);
         }
 
         internal MethodReference ReadFixedValue { get; }
@@ -1549,7 +1567,7 @@ public sealed partial class Tier1FieldWeavePass
             : module.ImportReference(writerDefinition);
         MethodReference beginPayload = module.ImportReference(
             writerDefinition.Methods.Single(method =>
-                method.Name == "BeginPayload" && method.Parameters.Count == 3));
+                method.Name == "BeginPayload" && method.Parameters.Count == 4));
         MethodReference writeFixedValue = module.ImportReference(
             writerDefinition.Methods.Single(method =>
                 method.Name == "WriteFixedValue" && method.HasGenericParameters &&
@@ -1571,92 +1589,92 @@ public sealed partial class Tier1FieldWeavePass
         MethodReference readFixedValue = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "ReadFixedValue" && method.HasGenericParameters &&
-                method.Parameters.Count == 3));
+                method.Parameters.Count == 4));
         MethodReference writeFixedRuntimeValue = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "WriteFixedValue" && method.HasGenericParameters &&
-                method.Parameters.Count == 4));
+                method.Parameters.Count == 5));
         MethodReference readFixedBoxed = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "ReadFixedValueBoxed" && !method.HasGenericParameters &&
-                method.Parameters.Count == 4));
+                method.Parameters.Count == 5));
         MethodReference writeFixedBoxed = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "WriteFixedValueBoxed" && !method.HasGenericParameters &&
-                method.Parameters.Count == 5));
+                method.Parameters.Count == 6));
         MethodReference readReference = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "ReadReferenceField" && method.HasGenericParameters &&
-                method.Parameters.Count == 3));
+                method.Parameters.Count == 4));
         MethodReference writeReference = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "WriteReferenceField" && method.HasGenericParameters &&
-                method.Parameters.Count == 4));
+                method.Parameters.Count == 5));
         MethodReference readDynamicString = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "ReadReferenceObjectDynamicString" &&
-                !method.HasGenericParameters && method.Parameters.Count == 2));
+                !method.HasGenericParameters && method.Parameters.Count == 3));
         MethodReference writeDynamicString = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "WriteReferenceObjectDynamicString" &&
-                !method.HasGenericParameters && method.Parameters.Count == 3));
+                !method.HasGenericParameters && method.Parameters.Count == 4));
         MethodReference readArrayLength = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "ReadReferenceObjectArrayLength" &&
-                method.HasGenericParameters && method.Parameters.Count == 5));
+                method.HasGenericParameters && method.Parameters.Count == 6));
         MethodReference readArrayElement = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "ReadReferenceObjectArrayElement" &&
-                method.HasGenericParameters && method.Parameters.Count == 6));
+                method.HasGenericParameters && method.Parameters.Count == 7));
         MethodReference writeArrayElement = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "WriteReferenceObjectArrayElement" &&
-                method.HasGenericParameters && method.Parameters.Count == 7));
+                method.HasGenericParameters && method.Parameters.Count == 8));
         MethodReference writeWholeArray = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "WriteWholeReferenceObjectArray" &&
-                method.HasGenericParameters && method.Parameters.Count == 6));
+                method.HasGenericParameters && method.Parameters.Count == 7));
         MethodReference readReferenceAggregateArrayLength = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "ReadReferenceObjectReferenceAggregateArrayLength" &&
-                method.HasGenericParameters && method.Parameters.Count == 4));
+                method.HasGenericParameters && method.Parameters.Count == 5));
         MethodReference readReferenceAggregateArrayElement = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "ReadReferenceObjectReferenceAggregateArrayElement" &&
-                method.HasGenericParameters && method.Parameters.Count == 5));
+                method.HasGenericParameters && method.Parameters.Count == 6));
         MethodReference writeReferenceAggregateArrayElement = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "WriteReferenceObjectReferenceAggregateArrayElement" &&
-                method.HasGenericParameters && method.Parameters.Count == 6));
+                method.HasGenericParameters && method.Parameters.Count == 7));
         MethodReference writeWholeReferenceAggregateArray = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "WriteWholeReferenceObjectReferenceAggregateArray" &&
-                method.HasGenericParameters && method.Parameters.Count == 5));
+                method.HasGenericParameters && method.Parameters.Count == 6));
         MethodReference createListView = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "CreateReferenceObjectListView" &&
-                method.HasGenericParameters && method.Parameters.Count == 6));
+                method.HasGenericParameters && method.Parameters.Count == 7));
         MethodReference createReferenceAggregateListView = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "CreateReferenceObjectReferenceAggregateListView" &&
-                method.HasGenericParameters && method.Parameters.Count == 5));
+                method.HasGenericParameters && method.Parameters.Count == 6));
         MethodReference createDictionaryView = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "CreateReferenceObjectDictionaryView" &&
-                method.HasGenericParameters && method.Parameters.Count == 9));
+                method.HasGenericParameters && method.Parameters.Count == 10));
         MethodReference createReferenceAggregateDictionaryValueView = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name ==
                     "CreateReferenceObjectReferenceAggregateDictionaryValueView" &&
-                method.HasGenericParameters && method.Parameters.Count == 8));
+                method.HasGenericParameters && method.Parameters.Count == 9));
         MethodReference createSetView = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "CreateReferenceObjectHashSetView" &&
-                method.HasGenericParameters && method.Parameters.Count == 6));
+                method.HasGenericParameters && method.Parameters.Count == 7));
         MethodReference createReferenceAggregateSetView = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "CreateReferenceObjectReferenceAggregateHashSetView" &&
-                method.HasGenericParameters && method.Parameters.Count == 5));
+                method.HasGenericParameters && method.Parameters.Count == 6));
         MethodReference writeListView = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
                 method.Name == "WriteReferenceObjectListView" &&
@@ -1696,23 +1714,23 @@ public sealed partial class Tier1FieldWeavePass
         MethodReference writeDynamicList = module.ImportReference(
             writerDefinition.Methods.Single(method =>
                 method.Name == "WriteDynamicList" && method.HasGenericParameters &&
-                method.Parameters.Count == 3));
+                method.Parameters.Count == 4));
         MethodReference writeDynamicArray = module.ImportReference(
             writerDefinition.Methods.Single(method =>
                 method.Name == "WriteDynamicArray" && method.HasGenericParameters &&
-                method.Parameters.Count == 3));
+                method.Parameters.Count == 4));
         MethodReference writePayloadDynamicString = module.ImportReference(
             writerDefinition.Methods.Single(method =>
                 method.Name == "WriteDynamicString" && !method.HasGenericParameters &&
-                method.Parameters.Count == 2));
+                method.Parameters.Count == 3));
         MethodReference writeDynamicDictionary = module.ImportReference(
             writerDefinition.Methods.Single(method =>
                 method.Name == "WriteDynamicDictionary" && method.HasGenericParameters &&
-                method.Parameters.Count == 4));
+                method.Parameters.Count == 5));
         MethodReference writeDynamicSet = module.ImportReference(
             writerDefinition.Methods.Single(method =>
                 method.Name == "WriteDynamicSet" && method.HasGenericParameters &&
-                method.Parameters.Count == 3));
+                method.Parameters.Count == 4));
         TypeDefinition valueWriterDefinition = WeaveApi.ResolveEngineType(
             module,
             "Acacia.Engine.AcaciaReferenceValueWriter",
@@ -2382,6 +2400,7 @@ public sealed partial class Tier1FieldWeavePass
             getterIl.Emit(OpCodes.Ldelem_Any, woven.ElementType);
             getterIl.Emit(OpCodes.Ret);
             getterIl.Append(attachedGet);
+            getterIl.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
             getterIl.Emit(OpCodes.Ldstr, fieldPlan.Manifest.Name);
             getterIl.Emit(OpCodes.Ldarg_1);
             if (referenceAggregate)
@@ -2424,6 +2443,7 @@ public sealed partial class Tier1FieldWeavePass
             setterIl.Emit(OpCodes.Stelem_Any, woven.ElementType);
             setterIl.Emit(OpCodes.Ret);
             setterIl.Append(attachedSet);
+            setterIl.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
             setterIl.Emit(OpCodes.Ldstr, fieldPlan.Manifest.Name);
             setterIl.Emit(OpCodes.Ldarg_1);
             setterIl.Emit(OpCodes.Ldarg_2);
@@ -2462,6 +2482,7 @@ public sealed partial class Tier1FieldWeavePass
             lengthIl.Emit(OpCodes.Conv_I4);
             lengthIl.Emit(OpCodes.Ret);
             lengthIl.Append(attachedLength);
+            lengthIl.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
             lengthIl.Emit(OpCodes.Ldstr, fieldPlan.Manifest.Name);
             if (referenceAggregate)
             {
@@ -2499,6 +2520,7 @@ public sealed partial class Tier1FieldWeavePass
             setAllIl.Emit(OpCodes.Stfld, woven.Field);
             setAllIl.Emit(OpCodes.Ret);
             setAllIl.Append(attachedReplace);
+            setAllIl.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
             setAllIl.Emit(OpCodes.Ldstr, fieldPlan.Manifest.Name);
             setAllIl.Emit(OpCodes.Ldarg_1);
             if (referenceAggregate)
@@ -2566,6 +2588,7 @@ public sealed partial class Tier1FieldWeavePass
             getterIl.Emit(OpCodes.Brtrue, reload);
             getterIl.Emit(OpCodes.Ldarg_0);
             getterIl.Emit(OpCodes.Ldarg_0);
+            getterIl.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
             getterIl.Emit(OpCodes.Ldstr, fieldPlan.Manifest.Name);
             if (referenceAggregate)
             {
@@ -2670,6 +2693,7 @@ public sealed partial class Tier1FieldWeavePass
             getterIl.Emit(OpCodes.Brtrue, reload);
             getterIl.Emit(OpCodes.Ldarg_0);
             getterIl.Emit(OpCodes.Ldarg_0);
+            getterIl.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
             getterIl.Emit(OpCodes.Ldstr, fieldPlan.Manifest.Name);
             getterIl.Emit(OpCodes.Ldc_I4, (int)woven.KeyTag);
             if (referenceAggregate)
@@ -2784,6 +2808,7 @@ public sealed partial class Tier1FieldWeavePass
             getterIl.Emit(OpCodes.Brtrue, reload);
             getterIl.Emit(OpCodes.Ldarg_0);
             getterIl.Emit(OpCodes.Ldarg_0);
+            getterIl.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
             getterIl.Emit(OpCodes.Ldstr, fieldPlan.Manifest.Name);
             if (referenceAggregate)
             {
@@ -2934,14 +2959,26 @@ public sealed partial class Tier1FieldWeavePass
             ParameterAttributes.None,
             writerType));
 
-        string[] dynamicNames = plan.Manifest.DynamicFields
-            .Select(field => field.Name)
-            .OrderBy(name => name, StringComparer.Ordinal)
+        ManifestDynamicField[] dynamicFields = plan.Manifest.DynamicFields
+            .OrderBy(field => field.Name, StringComparer.Ordinal)
+            .ToArray();
+        string[] dynamicNames = dynamicFields.Select(field => field.Name).ToArray();
+        uint[] dynamicFieldIds = dynamicFields
+            .Select(field => CanonicalFieldId(plan.Manifest, field.Name))
             .ToArray();
         ILProcessor il = method.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_1);
         il.Emit(OpCodes.Ldc_I8, unchecked((long)plan.Manifest.TypeId));
         il.Emit(OpCodes.Ldc_I4, ComputeBlobSize(plan.Manifest.FixedFields));
+        il.Emit(OpCodes.Ldc_I4, dynamicFieldIds.Length);
+        il.Emit(OpCodes.Newarr, module.TypeSystem.UInt32);
+        for (int index = 0; index < dynamicFieldIds.Length; index++)
+        {
+            il.Emit(OpCodes.Dup);
+            il.Emit(OpCodes.Ldc_I4, index);
+            il.Emit(OpCodes.Ldc_I4, checked((int)dynamicFieldIds[index]));
+            il.Emit(OpCodes.Stelem_I4);
+        }
         il.Emit(OpCodes.Ldc_I4, dynamicNames.Length);
         il.Emit(OpCodes.Newarr, module.TypeSystem.String);
         for (int index = 0; index < dynamicNames.Length; index++)
@@ -2987,6 +3024,7 @@ public sealed partial class Tier1FieldWeavePass
         foreach (ReferenceDynamicStringFieldPlan field in plan.DynamicStrings)
         {
             il.Emit(OpCodes.Ldarg_1);
+            il.Emit(OpCodes.Ldc_I4, checked((int)field.Woven.FieldId));
             il.Emit(OpCodes.Ldstr, field.Manifest.Name);
             il.Emit(OpCodes.Ldarg_0);
             il.Emit(OpCodes.Ldfld, field.Woven.Field);
@@ -2996,6 +3034,7 @@ public sealed partial class Tier1FieldWeavePass
         {
             WovenArrayField woven = field.Woven;
             il.Emit(OpCodes.Ldarg_1);
+            il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
             il.Emit(OpCodes.Ldstr, field.Manifest.Name);
             il.Emit(OpCodes.Ldarg_0);
             il.Emit(OpCodes.Ldfld, woven.Field);
@@ -3009,6 +3048,7 @@ public sealed partial class Tier1FieldWeavePass
         {
             WovenListField woven = field.Woven;
             il.Emit(OpCodes.Ldarg_1);
+            il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
             il.Emit(OpCodes.Ldstr, field.Manifest.Name);
             il.Emit(OpCodes.Ldarg_0);
             il.Emit(OpCodes.Ldstr, field.Manifest.Name);
@@ -3027,6 +3067,7 @@ public sealed partial class Tier1FieldWeavePass
         {
             WovenDictionaryField woven = field.Woven;
             il.Emit(OpCodes.Ldarg_1);
+            il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
             il.Emit(OpCodes.Ldstr, field.Manifest.Name);
             il.Emit(OpCodes.Ldarg_0);
             il.Emit(OpCodes.Ldstr, field.Manifest.Name);
@@ -3049,6 +3090,7 @@ public sealed partial class Tier1FieldWeavePass
         {
             WovenSetField woven = field.Woven;
             il.Emit(OpCodes.Ldarg_1);
+            il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
             il.Emit(OpCodes.Ldstr, field.Manifest.Name);
             il.Emit(OpCodes.Ldarg_0);
             il.Emit(OpCodes.Ldstr, field.Manifest.Name);
@@ -3147,6 +3189,7 @@ public sealed partial class Tier1FieldWeavePass
         getterIl.Emit(OpCodes.Ldfld, scratch);
         getterIl.Emit(OpCodes.Ret);
         getterIl.Append(attachedRead);
+        getterIl.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
         getterIl.Emit(OpCodes.Ldstr, woven.StorageName);
         getterIl.Emit(OpCodes.Call, readDynamicString);
         getterIl.Emit(OpCodes.Ret);
@@ -3169,6 +3212,7 @@ public sealed partial class Tier1FieldWeavePass
         setterIl.Emit(OpCodes.Stfld, scratch);
         setterIl.Emit(OpCodes.Ret);
         setterIl.Append(attachedWrite);
+        setterIl.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
         setterIl.Emit(OpCodes.Ldstr, woven.StorageName);
         setterIl.Emit(OpCodes.Ldarg_1);
         setterIl.Emit(OpCodes.Call, writeDynamicString);
@@ -3223,9 +3267,10 @@ public sealed partial class Tier1FieldWeavePass
         getterIl.Emit(OpCodes.Ret);
         getterIl.Append(attachedRead);
         getterIl.Emit(OpCodes.Ldarg_0);
-        getterIl.Emit(OpCodes.Ldc_I4, woven.Offset);
         if (woven.Kind == FieldWeaveKind.SerializedReference)
         {
+            getterIl.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
+            getterIl.Emit(OpCodes.Ldc_I4, woven.Offset);
             getterIl.Emit(OpCodes.Ldstr, woven.StorageName);
             var genericRead = new GenericInstanceMethod(readReference);
             genericRead.GenericArguments.Add(module.ImportReference(scratch.FieldType));
@@ -3233,6 +3278,8 @@ public sealed partial class Tier1FieldWeavePass
         }
         else
         {
+            getterIl.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
+            getterIl.Emit(OpCodes.Ldc_I4, woven.Offset);
             getterIl.Emit(OpCodes.Ldc_I4, (int)woven.Tag);
             var genericRead = new GenericInstanceMethod(readFixedValue);
             genericRead.GenericArguments.Add(module.ImportReference(scratch.FieldType));
@@ -3261,9 +3308,10 @@ public sealed partial class Tier1FieldWeavePass
         setterIl.Emit(OpCodes.Ret);
         setterIl.Append(attachedWrite);
         setterIl.Emit(OpCodes.Ldarg_0);
-        setterIl.Emit(OpCodes.Ldc_I4, woven.Offset);
         if (woven.Kind == FieldWeaveKind.SerializedReference)
         {
+            setterIl.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
+            setterIl.Emit(OpCodes.Ldc_I4, woven.Offset);
             setterIl.Emit(OpCodes.Ldstr, woven.StorageName);
             setterIl.Emit(OpCodes.Ldarg_1);
             var genericWrite = new GenericInstanceMethod(writeReference);
@@ -3272,6 +3320,8 @@ public sealed partial class Tier1FieldWeavePass
         }
         else
         {
+            setterIl.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
+            setterIl.Emit(OpCodes.Ldc_I4, woven.Offset);
             setterIl.Emit(OpCodes.Ldarg_1);
             setterIl.Emit(OpCodes.Ldc_I4, (int)woven.Tag);
             var genericWrite = new GenericInstanceMethod(writeFixedValue);
@@ -3479,9 +3529,10 @@ public sealed partial class Tier1FieldWeavePass
         WovenField woven = field.Woven;
         TypeReference physicalType = woven.Field.FieldType;
         il.Emit(OpCodes.Ldarg_0);
-        il.Emit(OpCodes.Ldc_I4, woven.Offset);
         if (woven.Kind == FieldWeaveKind.SerializedReference)
         {
+            il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
+            il.Emit(OpCodes.Ldc_I4, woven.Offset);
             il.Emit(OpCodes.Ldstr, woven.StorageName);
             var genericRead = new GenericInstanceMethod(readReference);
             genericRead.GenericArguments.Add(
@@ -3495,6 +3546,8 @@ public sealed partial class Tier1FieldWeavePass
         }
         if (ContainsOpenCecilType(physicalType))
         {
+            il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
+            il.Emit(OpCodes.Ldc_I4, woven.Offset);
             il.Emit(OpCodes.Ldc_I4, (int)woven.Tag);
             il.Emit(OpCodes.Ldtoken, field.EffectiveFieldType);
             il.Emit(OpCodes.Call, module.ImportReference(
@@ -3505,6 +3558,8 @@ public sealed partial class Tier1FieldWeavePass
             il.Emit(OpCodes.Unbox_Any, physicalType);
             return;
         }
+        il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
+        il.Emit(OpCodes.Ldc_I4, woven.Offset);
         il.Emit(OpCodes.Ldc_I4, (int)woven.Tag);
         il.Emit(
             OpCodes.Call,
@@ -3522,9 +3577,10 @@ public sealed partial class Tier1FieldWeavePass
         WovenField woven = field.Woven;
         TypeReference physicalType = woven.Field.FieldType;
         il.Emit(OpCodes.Ldarg_0);
-        il.Emit(OpCodes.Ldc_I4, woven.Offset);
         if (woven.Kind == FieldWeaveKind.SerializedReference)
         {
+            il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
+            il.Emit(OpCodes.Ldc_I4, woven.Offset);
             il.Emit(OpCodes.Ldstr, woven.StorageName);
             il.Emit(OpCodes.Ldarg_1);
             if (ContainsOpenCecilType(physicalType))
@@ -3537,6 +3593,8 @@ public sealed partial class Tier1FieldWeavePass
             il.Emit(OpCodes.Call, genericWrite);
             return;
         }
+        il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
+        il.Emit(OpCodes.Ldc_I4, woven.Offset);
         il.Emit(OpCodes.Ldarg_1);
         if (ContainsOpenCecilType(physicalType))
         {

@@ -15,6 +15,7 @@ internal static class ScriptReferenceCollectionViewRegistry
 
     internal static AcaciaScriptList<T> CreateList<T>(
         IAcaciaReferenceObject source,
+        uint fieldId,
         string fieldName,
         byte elementTag,
         Func<T, byte[]>? encodeElement,
@@ -27,6 +28,7 @@ internal static class ScriptReferenceCollectionViewRegistry
             decodeElement,
             isHashRole: false);
         return GetSource(source).GetOrCreate<AcaciaScriptList<T>>(
+            fieldId,
             fieldName,
             ScriptReferenceCollectionViewKind.List,
             typeof(T),
@@ -41,17 +43,19 @@ internal static class ScriptReferenceCollectionViewRegistry
             {
                 var backend = ScriptReferenceDualModeCollectionStorageBackend.CreateList(
                     source,
+                    fieldId,
                     fieldName,
                     managedScratch,
                     codec);
                 return new RegisteredView(
-                    new AcaciaScriptList<T>(backend, fieldName, codec),
+                    new AcaciaScriptList<T>(backend, fieldId, fieldName, codec),
                     backend);
             });
     }
 
     internal static AcaciaScriptList<T> CreateReferenceAggregateList<T>(
         IAcaciaReferenceObject source,
+        uint fieldId,
         string fieldName,
         AcaciaReferenceValueEncoder<T> encodeElement,
         AcaciaReferenceAggregateDecoder<T> decodeElement,
@@ -63,6 +67,7 @@ internal static class ScriptReferenceCollectionViewRegistry
                 decodeElement,
                 isHashRole: false);
         return GetSource(source).GetOrCreate<AcaciaScriptList<T>>(
+            fieldId,
             fieldName,
             ScriptReferenceCollectionViewKind.List,
             typeof(T),
@@ -77,17 +82,19 @@ internal static class ScriptReferenceCollectionViewRegistry
             {
                 var backend = ScriptReferenceDualModeCollectionStorageBackend.CreateList(
                     source,
+                    fieldId,
                     fieldName,
                     managedScratch,
                     codec);
                 return new RegisteredView(
-                    new AcaciaScriptList<T>(backend, fieldName, codec),
+                    new AcaciaScriptList<T>(backend, fieldId, fieldName, codec),
                     backend);
             });
     }
 
     internal static AcaciaScriptDictionary<TKey, TValue> CreateDictionary<TKey, TValue>(
         IAcaciaReferenceObject source,
+        uint fieldId,
         string fieldName,
         byte keyTag,
         byte valueTag,
@@ -109,6 +116,7 @@ internal static class ScriptReferenceCollectionViewRegistry
             decodeValue,
             isHashRole: false);
         return GetSource(source).GetOrCreate<AcaciaScriptDictionary<TKey, TValue>>(
+            fieldId,
             fieldName,
             ScriptReferenceCollectionViewKind.Dictionary,
             typeof(TKey),
@@ -123,6 +131,7 @@ internal static class ScriptReferenceCollectionViewRegistry
             {
                 var backend = ScriptReferenceDualModeCollectionStorageBackend.CreateDictionary(
                     source,
+                    fieldId,
                     fieldName,
                     managedScratch,
                     keyCodec,
@@ -130,6 +139,7 @@ internal static class ScriptReferenceCollectionViewRegistry
                 return new RegisteredView(
                     new AcaciaScriptDictionary<TKey, TValue>(
                         backend,
+                        fieldId,
                         fieldName,
                         keyCodec,
                         valueCodec),
@@ -140,6 +150,7 @@ internal static class ScriptReferenceCollectionViewRegistry
     internal static AcaciaScriptDictionary<TKey, TValue>
         CreateReferenceAggregateDictionaryValue<TKey, TValue>(
             IAcaciaReferenceObject source,
+            uint fieldId,
             string fieldName,
             byte keyTag,
             Func<TKey, byte[]>? encodeKey,
@@ -160,6 +171,7 @@ internal static class ScriptReferenceCollectionViewRegistry
                 decodeValue,
                 isHashRole: false);
         return GetSource(source).GetOrCreate<AcaciaScriptDictionary<TKey, TValue>>(
+            fieldId,
             fieldName,
             ScriptReferenceCollectionViewKind.Dictionary,
             typeof(TKey),
@@ -174,6 +186,7 @@ internal static class ScriptReferenceCollectionViewRegistry
             {
                 var backend = ScriptReferenceDualModeCollectionStorageBackend.CreateDictionary(
                     source,
+                    fieldId,
                     fieldName,
                     managedScratch,
                     keyCodec,
@@ -181,6 +194,7 @@ internal static class ScriptReferenceCollectionViewRegistry
                 return new RegisteredView(
                     new AcaciaScriptDictionary<TKey, TValue>(
                         backend,
+                        fieldId,
                         fieldName,
                         keyCodec,
                         valueCodec),
@@ -190,6 +204,7 @@ internal static class ScriptReferenceCollectionViewRegistry
 
     internal static AcaciaScriptHashSet<T> CreateHashSet<T>(
         IAcaciaReferenceObject source,
+        uint fieldId,
         string fieldName,
         byte elementTag,
         Func<T, byte[]>? encodeElement,
@@ -202,6 +217,7 @@ internal static class ScriptReferenceCollectionViewRegistry
             decodeElement,
             isHashRole: true);
         return GetSource(source).GetOrCreate<AcaciaScriptHashSet<T>>(
+            fieldId,
             fieldName,
             ScriptReferenceCollectionViewKind.HashSet,
             typeof(T),
@@ -216,17 +232,19 @@ internal static class ScriptReferenceCollectionViewRegistry
             {
                 var backend = ScriptReferenceDualModeCollectionStorageBackend.CreateHashSet(
                     source,
+                    fieldId,
                     fieldName,
                     managedScratch,
                     codec);
                 return new RegisteredView(
-                    new AcaciaScriptHashSet<T>(backend, fieldName, codec),
+                    new AcaciaScriptHashSet<T>(backend, fieldId, fieldName, codec),
                     backend);
             });
     }
 
     internal static AcaciaScriptHashSet<T> CreateReferenceAggregateHashSet<T>(
         IAcaciaReferenceObject source,
+        uint fieldId,
         string fieldName,
         AcaciaReferenceValueEncoder<T> encodeElement,
         AcaciaReferenceAggregateDecoder<T> decodeElement,
@@ -238,6 +256,7 @@ internal static class ScriptReferenceCollectionViewRegistry
                 decodeElement,
                 isHashRole: true);
         return GetSource(source).GetOrCreate<AcaciaScriptHashSet<T>>(
+            fieldId,
             fieldName,
             ScriptReferenceCollectionViewKind.HashSet,
             typeof(T),
@@ -252,11 +271,12 @@ internal static class ScriptReferenceCollectionViewRegistry
             {
                 var backend = ScriptReferenceDualModeCollectionStorageBackend.CreateHashSet(
                     source,
+                    fieldId,
                     fieldName,
                     managedScratch,
                     codec);
                 return new RegisteredView(
-                    new AcaciaScriptHashSet<T>(backend, fieldName, codec),
+                    new AcaciaScriptHashSet<T>(backend, fieldId, fieldName, codec),
                     backend);
             });
     }
@@ -399,6 +419,7 @@ internal static class ScriptReferenceCollectionViewRegistry
         internal SourceViews(IAcaciaReferenceObject source) => _source = source;
 
         internal TView GetOrCreate<TView>(
+            uint fieldId,
             string fieldName,
             ScriptReferenceCollectionViewKind kind,
             Type primaryType,
@@ -412,12 +433,16 @@ internal static class ScriptReferenceCollectionViewRegistry
             Func<RegisteredView> create)
             where TView : class
         {
+            if (fieldId == 0)
+                throw new ArgumentOutOfRangeException(nameof(fieldId));
             ArgumentException.ThrowIfNullOrWhiteSpace(fieldName);
             lock (_fields)
             {
                 if (_fields.TryGetValue(fieldName, out RegisteredField? existing))
                 {
                     existing.Validate(
+                        fieldId,
+                        fieldName,
                         kind,
                         primaryType,
                         secondaryType,
@@ -441,6 +466,8 @@ internal static class ScriptReferenceCollectionViewRegistry
                 _fields.Add(
                     fieldName,
                     new RegisteredField(
+                        fieldId,
+                        fieldName,
                         kind,
                         primaryType,
                         secondaryType,
@@ -494,6 +521,8 @@ internal static class ScriptReferenceCollectionViewRegistry
 
     private sealed class RegisteredField
     {
+        internal uint FieldId { get; }
+        internal string FieldName { get; }
         internal ScriptReferenceCollectionViewKind Kind { get; }
         internal Type PrimaryType { get; }
         internal Type? SecondaryType { get; }
@@ -506,6 +535,8 @@ internal static class ScriptReferenceCollectionViewRegistry
         internal RegisteredView View { get; }
 
         internal RegisteredField(
+            uint fieldId,
+            string fieldName,
             ScriptReferenceCollectionViewKind kind,
             Type primaryType,
             Type? secondaryType,
@@ -517,6 +548,8 @@ internal static class ScriptReferenceCollectionViewRegistry
             Delegate? secondaryDecode,
             RegisteredView view)
         {
+            FieldId = fieldId;
+            FieldName = fieldName;
             Kind = kind;
             PrimaryType = primaryType;
             SecondaryType = secondaryType;
@@ -530,6 +563,8 @@ internal static class ScriptReferenceCollectionViewRegistry
         }
 
         internal void Validate(
+            uint fieldId,
+            string fieldName,
             ScriptReferenceCollectionViewKind kind,
             Type primaryType,
             Type? secondaryType,
@@ -540,7 +575,9 @@ internal static class ScriptReferenceCollectionViewRegistry
             Delegate? secondaryEncode,
             Delegate? secondaryDecode)
         {
-            if (Kind != kind ||
+            if (FieldId != fieldId ||
+                !string.Equals(FieldName, fieldName, StringComparison.Ordinal) ||
+                Kind != kind ||
                 PrimaryType != primaryType ||
                 SecondaryType != secondaryType ||
                 PrimaryTag != primaryTag ||
@@ -578,6 +615,7 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
     private const ulong DetachedVersionMarker = 1UL << 63;
 
     private readonly IAcaciaReferenceObject _source;
+    private readonly uint _fieldId;
     private readonly string _fieldName;
     private readonly ScriptReferenceCollectionViewKind _kind;
     private readonly Type _primaryType;
@@ -591,6 +629,7 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
 
     private ScriptReferenceDualModeCollectionStorageBackend(
         IAcaciaReferenceObject source,
+        uint fieldId,
         string fieldName,
         ScriptReferenceCollectionViewKind kind,
         Type primaryType,
@@ -599,7 +638,10 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
         object primaryCodec,
         object? secondaryCodec)
     {
+        if (fieldId == 0)
+            throw new ArgumentOutOfRangeException(nameof(fieldId));
         _source = source;
+        _fieldId = fieldId;
         _fieldName = fieldName;
         _kind = kind;
         _primaryType = primaryType;
@@ -624,11 +666,13 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
 
     internal static ScriptReferenceDualModeCollectionStorageBackend CreateList<T>(
         IAcaciaReferenceObject source,
+        uint fieldId,
         string fieldName,
         List<T>? scratch,
         ScriptCollectionCodec<T> codec)
         => new(
             source,
+            fieldId,
             fieldName,
             ScriptReferenceCollectionViewKind.List,
             typeof(T),
@@ -639,6 +683,7 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
 
     internal static ScriptReferenceDualModeCollectionStorageBackend CreateDictionary<TKey, TValue>(
         IAcaciaReferenceObject source,
+        uint fieldId,
         string fieldName,
         Dictionary<TKey, TValue>? scratch,
         ScriptCollectionCodec<TKey> keyCodec,
@@ -646,6 +691,7 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
         where TKey : notnull
         => new(
             source,
+            fieldId,
             fieldName,
             ScriptReferenceCollectionViewKind.Dictionary,
             typeof(TKey),
@@ -656,11 +702,13 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
 
     internal static ScriptReferenceDualModeCollectionStorageBackend CreateHashSet<T>(
         IAcaciaReferenceObject source,
+        uint fieldId,
         string fieldName,
         HashSet<T>? scratch,
         ScriptCollectionCodec<T> codec)
         => new(
             source,
+            fieldId,
             fieldName,
             ScriptReferenceCollectionViewKind.HashSet,
             typeof(T),
@@ -686,44 +734,49 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
         }
     }
 
-    public ulong GetListVersion(string fieldName)
+    public ulong GetListVersion(uint fieldId, string fieldName)
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireRole(fieldName, ScriptReferenceCollectionViewKind.List);
         return State() switch
         {
             ReferenceAttachmentState.Detached => DetachedVersion(),
-            ReferenceAttachmentState.Attached => _attached.GetListVersion(fieldName),
+            ReferenceAttachmentState.Attached => _attached.GetListVersion(fieldId, fieldName),
             ReferenceAttachmentState.Collected => throw Collected(),
             _ => throw UnknownState(),
         };
     }
 
-    public int GetListCount<T>(string fieldName, ScriptCollectionCodec<T> codec)
+    public int GetListCount<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireList<T>(fieldName);
         return State() == ReferenceAttachmentState.Attached
-            ? _attached.GetListCount(fieldName, codec)
+            ? _attached.GetListCount(fieldId, fieldName, codec)
             : RequireListScratch<T>().Count;
     }
 
-    public T GetListElement<T>(string fieldName, int index, ScriptCollectionCodec<T> codec)
+    public T GetListElement<T>(uint fieldId, string fieldName, int index, ScriptCollectionCodec<T> codec)
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireList<T>(fieldName);
         return State() == ReferenceAttachmentState.Attached
-            ? _attached.GetListElement(fieldName, index, codec)
+            ? _attached.GetListElement(fieldId, fieldName, index, codec)
             : RequireListScratch<T>()[index];
     }
 
     public void SetListElement<T>(
+        uint fieldId,
         string fieldName,
         int index,
         T value,
         ScriptCollectionCodec<T> codec)
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireList<T>(fieldName);
         if (State() == ReferenceAttachmentState.Attached)
         {
-            _attached.SetListElement(fieldName, index, value, codec);
+            _attached.SetListElement(fieldId, fieldName, index, value, codec);
             return;
         }
         RequireListScratch<T>()[index] = value;
@@ -731,15 +784,17 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
     }
 
     public void InsertListElement<T>(
+        uint fieldId,
         string fieldName,
         int index,
         T value,
         ScriptCollectionCodec<T> codec)
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireList<T>(fieldName);
         if (State() == ReferenceAttachmentState.Attached)
         {
-            _attached.InsertListElement(fieldName, index, value, codec);
+            _attached.InsertListElement(fieldId, fieldName, index, value, codec);
             return;
         }
         List<T> list = RequireListScratch<T>();
@@ -751,14 +806,16 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
     }
 
     public void RemoveListElement<T>(
+        uint fieldId,
         string fieldName,
         int index,
         ScriptCollectionCodec<T> codec)
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireList<T>(fieldName);
         if (State() == ReferenceAttachmentState.Attached)
         {
-            _attached.RemoveListElement(fieldName, index, codec);
+            _attached.RemoveListElement(fieldId, fieldName, index, codec);
             return;
         }
         RequireListScratch<T>().RemoveAt(index);
@@ -766,14 +823,16 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
     }
 
     public void ReplaceList<T>(
+        uint fieldId,
         string fieldName,
         T[] values,
         ScriptCollectionCodec<T> codec)
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireList<T>(fieldName);
         if (State() == ReferenceAttachmentState.Attached)
         {
-            _attached.ReplaceList(fieldName, values, codec);
+            _attached.ReplaceList(fieldId, fieldName, values, codec);
             return;
         }
         List<T> list = RequireListScratch<T>();
@@ -782,31 +841,35 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
         BumpVersion();
     }
 
-    public ulong GetHashCollectionVersion(string fieldName)
+    public ulong GetHashCollectionVersion(uint fieldId, string fieldName)
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireField(fieldName);
         return State() switch
         {
             ReferenceAttachmentState.Detached => DetachedVersion(),
-            ReferenceAttachmentState.Attached => _attached.GetHashCollectionVersion(fieldName),
+            ReferenceAttachmentState.Attached => _attached.GetHashCollectionVersion(fieldId, fieldName),
             ReferenceAttachmentState.Collected => throw Collected(),
             _ => throw UnknownState(),
         };
     }
 
     public int GetDictionaryCount<TKey, TValue>(
+        uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec)
         where TKey : notnull
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireDictionary<TKey, TValue>(fieldName);
         return State() == ReferenceAttachmentState.Attached
-            ? _attached.GetDictionaryCount(fieldName, keyCodec, valueCodec)
+            ? _attached.GetDictionaryCount(fieldId, fieldName, keyCodec, valueCodec)
             : RequireDictionaryScratch<TKey, TValue>().Count;
     }
 
     public bool TryGetDictionaryValue<TKey, TValue>(
+        uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
@@ -814,13 +877,15 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
         out TValue value)
         where TKey : notnull
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireDictionary<TKey, TValue>(fieldName);
         if (State() == ReferenceAttachmentState.Attached)
-            return _attached.TryGetDictionaryValue(fieldName, keyCodec, valueCodec, key, out value);
+            return _attached.TryGetDictionaryValue(fieldId, fieldName, keyCodec, valueCodec, key, out value);
         return RequireDictionaryScratch<TKey, TValue>().TryGetValue(key, out value!);
     }
 
     public DictionaryWriteResult UpsertDictionary<TKey, TValue>(
+        uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
@@ -829,10 +894,12 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
         bool addOnly)
         where TKey : notnull
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireDictionary<TKey, TValue>(fieldName);
         if (State() == ReferenceAttachmentState.Attached)
         {
             return _attached.UpsertDictionary(
+                fieldId,
                 fieldName,
                 keyCodec,
                 valueCodec,
@@ -850,15 +917,17 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
     }
 
     public bool RemoveDictionaryValue<TKey, TValue>(
+        uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
         TKey key)
         where TKey : notnull
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireDictionary<TKey, TValue>(fieldName);
         if (State() == ReferenceAttachmentState.Attached)
-            return _attached.RemoveDictionaryValue(fieldName, keyCodec, valueCodec, key);
+            return _attached.RemoveDictionaryValue(fieldId, fieldName, keyCodec, valueCodec, key);
         bool removed = RequireDictionaryScratch<TKey, TValue>().Remove(key);
         if (removed)
             BumpVersion();
@@ -866,15 +935,17 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
     }
 
     public KeyValuePair<TKey, TValue> GetDictionaryEntry<TKey, TValue>(
+        uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
         int index)
         where TKey : notnull
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireDictionary<TKey, TValue>(fieldName);
         if (State() == ReferenceAttachmentState.Attached)
-            return _attached.GetDictionaryEntry(fieldName, keyCodec, valueCodec, index);
+            return _attached.GetDictionaryEntry(fieldId, fieldName, keyCodec, valueCodec, index);
         int current = 0;
         foreach (KeyValuePair<TKey, TValue> entry in RequireDictionaryScratch<TKey, TValue>())
         {
@@ -885,64 +956,71 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
     }
 
     public void ClearDictionary<TKey, TValue>(
+        uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec)
         where TKey : notnull
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireDictionary<TKey, TValue>(fieldName);
         if (State() == ReferenceAttachmentState.Attached)
         {
-            _attached.ClearDictionary(fieldName, keyCodec, valueCodec);
+            _attached.ClearDictionary(fieldId, fieldName, keyCodec, valueCodec);
             return;
         }
         RequireDictionaryScratch<TKey, TValue>().Clear();
         BumpVersion();
     }
 
-    public int GetHashSetCount<T>(string fieldName, ScriptCollectionCodec<T> codec)
+    public int GetHashSetCount<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireHashSet<T>(fieldName);
         return State() == ReferenceAttachmentState.Attached
-            ? _attached.GetHashSetCount(fieldName, codec)
+            ? _attached.GetHashSetCount(fieldId, fieldName, codec)
             : RequireHashSetScratch<T>().Count;
     }
 
-    public bool HashSetContains<T>(string fieldName, ScriptCollectionCodec<T> codec, T element)
+    public bool HashSetContains<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, T element)
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireHashSet<T>(fieldName);
         return State() == ReferenceAttachmentState.Attached
-            ? _attached.HashSetContains(fieldName, codec, element)
+            ? _attached.HashSetContains(fieldId, fieldName, codec, element)
             : RequireHashSetScratch<T>().Contains(element);
     }
 
-    public bool AddHashSetElement<T>(string fieldName, ScriptCollectionCodec<T> codec, T element)
+    public bool AddHashSetElement<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, T element)
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireHashSet<T>(fieldName);
         if (State() == ReferenceAttachmentState.Attached)
-            return _attached.AddHashSetElement(fieldName, codec, element);
+            return _attached.AddHashSetElement(fieldId, fieldName, codec, element);
         bool added = RequireHashSetScratch<T>().Add(element);
         if (added)
             BumpVersion();
         return added;
     }
 
-    public bool RemoveHashSetElement<T>(string fieldName, ScriptCollectionCodec<T> codec, T element)
+    public bool RemoveHashSetElement<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, T element)
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireHashSet<T>(fieldName);
         if (State() == ReferenceAttachmentState.Attached)
-            return _attached.RemoveHashSetElement(fieldName, codec, element);
+            return _attached.RemoveHashSetElement(fieldId, fieldName, codec, element);
         bool removed = RequireHashSetScratch<T>().Remove(element);
         if (removed)
             BumpVersion();
         return removed;
     }
 
-    public T GetHashSetElement<T>(string fieldName, ScriptCollectionCodec<T> codec, int index)
+    public T GetHashSetElement<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, int index)
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireHashSet<T>(fieldName);
         if (State() == ReferenceAttachmentState.Attached)
-            return _attached.GetHashSetElement(fieldName, codec, index);
+            return _attached.GetHashSetElement(fieldId, fieldName, codec, index);
         int current = 0;
         foreach (T element in RequireHashSetScratch<T>())
         {
@@ -952,12 +1030,13 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
         throw new ArgumentOutOfRangeException(nameof(index));
     }
 
-    public void ClearHashSet<T>(string fieldName, ScriptCollectionCodec<T> codec)
+    public void ClearHashSet<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
     {
+        RequireFieldIdentity(fieldId, fieldName);
         RequireHashSet<T>(fieldName);
         if (State() == ReferenceAttachmentState.Attached)
         {
-            _attached.ClearHashSet(fieldName, codec);
+            _attached.ClearHashSet(fieldId, fieldName, codec);
             return;
         }
         RequireHashSetScratch<T>().Clear();
@@ -975,7 +1054,7 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
                 BumpVersion();
                 return;
             case ReferenceAttachmentState.Attached:
-                _attached.ReplaceWholeList(_fieldName, value, (ScriptCollectionCodec<T>)_primaryCodec);
+                _attached.ReplaceWholeList(_fieldId, _fieldName, value, (ScriptCollectionCodec<T>)_primaryCodec);
                 return;
             case ReferenceAttachmentState.Collected:
                 throw Collected();
@@ -998,6 +1077,7 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
                 return;
             case ReferenceAttachmentState.Attached:
                 _attached.ReplaceWholeDictionary(
+                    _fieldId,
                     _fieldName,
                     value,
                     keyCodec,
@@ -1024,6 +1104,7 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
                 return;
             case ReferenceAttachmentState.Attached:
                 _attached.ReplaceWholeSet(
+                    _fieldId,
                     _fieldName,
                     value,
                     (ScriptCollectionCodec<T>)_primaryCodec);
@@ -1090,6 +1171,13 @@ internal sealed class ScriptReferenceDualModeCollectionStorageBackend : IScriptC
             throw new InvalidOperationException("A serialized reference collection view was used with a foreign field name.");
         if (State() == ReferenceAttachmentState.Collected)
             throw Collected();
+    }
+
+    private void RequireFieldIdentity(uint fieldId, string fieldName)
+    {
+        if (fieldId != _fieldId)
+            throw new InvalidOperationException("A serialized reference collection view was used with a foreign field ID.");
+        RequireField(fieldName);
     }
 
     private void RequireRole(string fieldName, ScriptReferenceCollectionViewKind kind)

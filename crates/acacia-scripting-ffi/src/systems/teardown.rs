@@ -49,6 +49,7 @@ pub fn install_script_teardown_observer(world: &mut World) {
 ///   before the deferred commands are flushed, so the flush (which may despawn
 ///   further entities and re-enter this observer) runs in a clean context.
 fn run_despawn_teardown(world: &mut World, entity: Entity) {
+    let entity_bits = ((entity.generation() as u64) << 32) | entity.index() as u64;
     match world_ptr::enter_world_ptr(world as *mut World) {
         Some(guard) => {
             // Situation (b): no ambient dispatch context. Bracket the managed
@@ -56,7 +57,14 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
             {
                 let _deferred = DeferredDispatchGuard::enter();
                 fire_entity_script_teardown(world, entity);
-                fire_entity_reference_teardown(world, entity);
+                if let Err(error) = fire_entity_reference_teardown(world, entity) {
+                    panic!("script reference teardown failed: {error}");
+                }
+                if let Err(error) =
+                    crate::ffi::script::remove_script_packet_entity(world, entity_bits)
+                {
+                    panic!("{error}");
+                }
             }
             // Close the dispatch window (clear the world pointer, exit deferred)
             // before flushing so any despawns triggered by the flush re-enter
@@ -69,7 +77,13 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
             // pointer under an exclusive borrow. Fire directly; re-entrant world
             // access is blocked by that borrow, matching detach.
             fire_entity_script_teardown(world, entity);
-            fire_entity_reference_teardown(world, entity);
+            if let Err(error) = fire_entity_reference_teardown(world, entity) {
+                panic!("script reference teardown failed: {error}");
+            }
+            if let Err(error) = crate::ffi::script::remove_script_packet_entity(world, entity_bits)
+            {
+                panic!("{error}");
+            }
         }
     }
 }

@@ -1,7 +1,8 @@
-use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::managed_dispatch::{dispatch_controls, DispatchControlBatch};
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
+use acacia_scripting_core::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl};
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::DynamicScriptFields;
@@ -15,8 +16,7 @@ use super::fields::{
 struct AttachDispatch {
     bits: u64,
     gc: u64,
-    on_awake: Option<acacia_scripting_core::dispatch::OnAwakeFn>,
-    on_enable: Option<acacia_scripting_core::dispatch::OnEnableFn>,
+    script_type_id: u64,
     call_awake: bool,
     call_enable: bool,
 }
@@ -80,10 +80,6 @@ fn attach_script_storage(
         }
     }
 
-    let dispatcher = world.resource::<ScriptDispatcher>();
-    let on_awake = dispatcher.on_awake;
-    let on_enable = dispatcher.on_enable;
-
     let bits = (e.generation() as u64) << 32 | e.index() as u64;
     let gc = gc_handle.0;
 
@@ -137,24 +133,32 @@ fn attach_script_storage(
     Ok(AttachDispatch {
         bits,
         gc,
-        on_awake,
-        on_enable,
+        script_type_id: tid.0,
         call_awake: mask.has(CallbackMask::CB_AWAKE),
         call_enable: mask.has(CallbackMask::CB_ON_ENABLE),
     })
 }
 
-unsafe fn dispatch_attached_script(dispatch: AttachDispatch) -> StatusCode {
+fn dispatch_attached_script(world: &mut acacia_ecs::World, dispatch: AttachDispatch) -> StatusCode {
+    let entry = DispatchLifecycleEntry {
+        gc_handle: dispatch.gc,
+        entity_bits: dispatch.bits,
+        script_type_id: dispatch.script_type_id,
+    };
+    let mut controls = Vec::with_capacity(2);
     if dispatch.call_awake {
-        if let Some(f) = dispatch.on_awake {
-            unsafe { f(dispatch.gc, dispatch.bits) };
-        }
+        controls.push(DispatchControlBatch::Lifecycle {
+            control: ScriptDispatchControl::Awake,
+            entries: vec![entry],
+        });
     }
     if dispatch.call_enable {
-        if let Some(f) = dispatch.on_enable {
-            unsafe { f(dispatch.gc, dispatch.bits) };
-        }
+        controls.push(DispatchControlBatch::Lifecycle {
+            control: ScriptDispatchControl::Enable,
+            entries: vec![entry],
+        });
     }
+    dispatch_controls(world, &controls);
 
     StatusCode::Ok
 }
@@ -185,7 +189,7 @@ pub unsafe fn acacia_script_attach_to_world(
         }
     };
 
-    unsafe { dispatch_attached_script(dispatch) }
+    dispatch_attached_script(unsafe { &mut *world }, dispatch)
 }
 
 /// Attach a script instance (identified by its GC handle) to an entity.
@@ -207,28 +211,19 @@ pub extern "C" fn acacia_script_attach(
         entity,
         type_id
     );
-    let dispatch =
-        match with_world_mut(|world| attach_script_storage(world, entity, type_id, gc_handle)) {
-            Some(Ok(dispatch)) => dispatch,
-            Some(Err(status)) => return status,
-            None => {
-                set_last_error("no world pointer set");
-                return StatusCode::InternalError;
-            }
-        };
-
-    if dispatch.call_awake {
-        if let Some(f) = dispatch.on_awake {
-            unsafe { f(dispatch.gc, dispatch.bits) };
+    let (world, dispatch) = match with_world_mut(|world| {
+        attach_script_storage(world, entity, type_id, gc_handle)
+            .map(|dispatch| (world as *mut acacia_ecs::World, dispatch))
+    }) {
+        Some(Ok(result)) => result,
+        Some(Err(status)) => return status,
+        None => {
+            set_last_error("no world pointer set");
+            return StatusCode::InternalError;
         }
-    }
-    if dispatch.call_enable {
-        if let Some(f) = dispatch.on_enable {
-            unsafe { f(dispatch.gc, dispatch.bits) };
-        }
-    }
+    };
 
-    StatusCode::Ok
+    dispatch_attached_script(unsafe { &mut *world }, dispatch)
 }
 
 /// Remove a script instance from an entity by type id.
@@ -304,22 +299,26 @@ fn detach_script_storage(
             }
         }
     };
-    let dispatcher = world.resource::<ScriptDispatcher>();
-    let on_disable = dispatcher.on_disable;
-    let on_destroy = dispatcher.on_destroy;
     let bits = (e.generation() as u64) << 32 | e.index() as u64;
-
+    let entry = DispatchLifecycleEntry {
+        gc_handle: gc,
+        entity_bits: bits,
+        script_type_id: tid.0,
+    };
+    let mut controls = Vec::with_capacity(2);
     if was_enabled && mask.has(CallbackMask::CB_ON_DISABLE) {
-        if let Some(f) = on_disable {
-            unsafe { f(gc, bits) };
-        }
+        controls.push(DispatchControlBatch::Lifecycle {
+            control: ScriptDispatchControl::Disable,
+            entries: vec![entry],
+        });
     }
-
     if mask.has(CallbackMask::CB_DESTROY) {
-        if let Some(f) = on_destroy {
-            unsafe { f(gc, bits) };
-        }
+        controls.push(DispatchControlBatch::Lifecycle {
+            control: ScriptDispatchControl::Destroy,
+            entries: vec![entry],
+        });
     }
+    dispatch_controls(world, &controls);
 
     let field_blob_comp_id = world
         .get_resource::<ScriptTypeMap>()
@@ -340,6 +339,20 @@ fn detach_script_storage(
         if remove_dynamic_component {
             let _ = world.remove_component::<DynamicScriptFields>(e);
         }
+    }
+
+    if let Err(error) = super::packet::script_owner_removed(world, bits, tid.0) {
+        let message = format!("script storage epoch exhausted during detach: {error}");
+        set_last_error(&message);
+        acacia_scripting_core::script_fatal::report(
+            acacia_scripting_core::script_fatal::EngineAccessFatal {
+                violation: acacia_scripting_core::script_fatal::EngineAccessViolation::Unknown,
+                entity_bits: bits,
+                script_type_id: tid.0,
+                message,
+            },
+        );
+        return StatusCode::InternalError;
     }
 
     StatusCode::Ok
@@ -404,19 +417,28 @@ pub extern "C" fn acacia_script_set_enabled(
         if old_enabled == new_enabled {
             return StatusCode::Ok;
         }
-        let dispatcher = world.resource::<ScriptDispatcher>();
-        let on_enable = dispatcher.on_enable;
-        let on_disable = dispatcher.on_disable;
         let bits = (e.generation() as u64) << 32 | e.index() as u64;
-
+        let entry = DispatchLifecycleEntry {
+            gc_handle: gc,
+            entity_bits: bits,
+            script_type_id: tid.0,
+        };
         if old_enabled && !new_enabled && mask.has(CallbackMask::CB_ON_DISABLE) {
-            if let Some(f) = on_disable {
-                unsafe { f(gc, bits) };
-            }
+            dispatch_controls(
+                world,
+                &[DispatchControlBatch::Lifecycle {
+                    control: ScriptDispatchControl::Disable,
+                    entries: vec![entry],
+                }],
+            );
         } else if !old_enabled && new_enabled && mask.has(CallbackMask::CB_ON_ENABLE) {
-            if let Some(f) = on_enable {
-                unsafe { f(gc, bits) };
-            }
+            dispatch_controls(
+                world,
+                &[DispatchControlBatch::Lifecycle {
+                    control: ScriptDispatchControl::Enable,
+                    entries: vec![entry],
+                }],
+            );
         }
 
         StatusCode::Ok

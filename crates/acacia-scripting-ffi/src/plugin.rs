@@ -10,6 +10,10 @@ mod schedule;
 
 use crate::systems::ScriptActiveStates;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
+use acacia_scripting_core::managed_dispatch::{
+    ManagedDispatchState, ManagedDispatchTransactionCleanup,
+};
+use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::time::TimeResource;
 use acacia_scripting_core::ScriptReferenceTable;
 
@@ -17,13 +21,13 @@ use acacia_scripting_core::ScriptReferenceTable;
 /// dispatch systems into the scheduler for each lifecycle phase.
 ///
 /// Lifecycle mapping (the engine has no `Startup` phase). Each phase makes a
-/// single batched `dispatch_batch` crossing; the managed loop fans out to the
+/// single `dispatch_packet` crossing; the managed loop fans out to the
 /// per-script callbacks:
 /// - `Phase::Update`      -> `Start` (unstarted scripts only) + `Update`
 /// - `Phase::FixedUpdate` -> `FixedUpdate`
 /// - `Phase::LateUpdate`  -> `LateUpdate`
 ///
-/// `on_destroy` is called by the caller that despawns the entity; there is no
+/// `Destroy` controls are emitted by the caller that despawns the entity; there is no
 /// dedicated scheduler phase for destruction.
 pub struct ScriptingPlugin;
 
@@ -33,6 +37,11 @@ impl Plugin for ScriptingPlugin {
         camera2d::install_projection_adapters();
 
         app.add_resource(ScriptDispatcher::new());
+        app.add_resource(ManagedDispatchState::default());
+        app.add_resource(ManagedDispatchTransactionCleanup::new(
+            crate::ffi::script::abort_expired_script_transactions,
+        ));
+        app.add_resource(ScriptStorageEpoch::default());
         ScriptReferenceTable::register(&mut app.world);
         // Register the single despawn observer that fires managed script
         // teardown (OnDisable/OnDestroy) for every despawned entity, on every
@@ -72,6 +81,17 @@ mod tests {
             dispatcher.is_some(),
             "ScriptDispatcher must be registered by ScriptingPlugin"
         );
+        assert!(app
+            .world
+            .get_resource::<ManagedDispatchTransactionCleanup>()
+            .is_some());
+    }
+
+    #[test]
+    fn plugin_registers_nonzero_script_storage_epoch() {
+        let mut app = App::new();
+        app.add_plugin(ScriptingPlugin);
+        assert!(app.world.resource::<ScriptStorageEpoch>().get() > 0);
     }
 
     #[test]
@@ -79,8 +99,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugin(ScriptingPlugin);
         let dispatcher = app.world.resource::<ScriptDispatcher>();
-        assert!(dispatcher.dispatch_batch.is_none());
-        assert!(dispatcher.on_destroy.is_none());
+        assert!(dispatcher.dispatch_packet.is_none());
     }
 
     #[test]

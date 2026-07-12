@@ -1,14 +1,9 @@
 use super::{ManagedInitFn, ManagedVersionFn, NativeAotRuntime};
 use crate::data_dispatch::{DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    DispatchBatchFn, ManagedApplyProjectRendererFn, ManagedPlayEnterFn, ManagedPlayExitFn,
-    ManagedPlayFreeFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnReferencesCollectedFn,
-    ScriptFrameFn, SwapEventsFn,
+    ManagedApplyProjectRendererFn, ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn,
+    ManagedScriptDispatchPacketFn,
 };
-#[cfg(feature = "acacia-physics2d")]
-use crate::dispatch::{OnCollision2DFn, OnTrigger2DFn};
-#[cfg(feature = "acacia-physics3d")]
-use crate::dispatch::{OnCollision3DFn, OnTrigger3DFn};
 use crate::hosting::runtime::ScriptingError;
 
 impl NativeAotRuntime {
@@ -34,23 +29,7 @@ impl NativeAotRuntime {
         extern "C" {
             fn acacia_managed_init();
             fn acacia_managed_version();
-            fn managed_dispatch_batch();
-            fn managed_on_destroy();
-            fn managed_on_references_collected();
-            fn managed_on_awake();
-            fn managed_begin_script_frame();
-            fn managed_end_script_frame();
-            fn managed_on_enable();
-            fn managed_on_disable();
-            #[cfg(feature = "acacia-physics3d")]
-            fn managed_on_collision_3d();
-            #[cfg(feature = "acacia-physics3d")]
-            fn managed_on_trigger_3d();
-            #[cfg(feature = "acacia-physics2d")]
-            fn managed_on_collision_2d();
-            #[cfg(feature = "acacia-physics2d")]
-            fn managed_on_trigger_2d();
-            fn managed_swap_events();
+            fn managed_script_dispatch_packet();
             fn managed_data_load();
             fn managed_data_evict();
             fn managed_data_reload();
@@ -78,33 +57,9 @@ impl NativeAotRuntime {
             Ok(Self {
                 init: bind!(acacia_managed_init as ManagedInitFn),
                 version: bind!(acacia_managed_version as ManagedVersionFn),
-                dispatch_batch: bind!(managed_dispatch_batch as DispatchBatchFn),
-                on_destroy: bind!(managed_on_destroy as OnDestroyFn),
-                on_references_collected: bind!(
-                    managed_on_references_collected as OnReferencesCollectedFn
+                dispatch_packet: bind!(
+                    managed_script_dispatch_packet as ManagedScriptDispatchPacketFn
                 ),
-                on_awake: bind!(managed_on_awake as OnAwakeFn),
-                begin_script_frame: bind!(managed_begin_script_frame as ScriptFrameFn),
-                end_script_frame: bind!(managed_end_script_frame as ScriptFrameFn),
-                on_enable: bind!(managed_on_enable as OnEnableFn),
-                on_disable: bind!(managed_on_disable as OnDisableFn),
-                #[cfg(feature = "acacia-physics3d")]
-                on_collision_3d: Some(bind!(managed_on_collision_3d as OnCollision3DFn)),
-                #[cfg(not(feature = "acacia-physics3d"))]
-                on_collision_3d: None,
-                #[cfg(feature = "acacia-physics3d")]
-                on_trigger_3d: Some(bind!(managed_on_trigger_3d as OnTrigger3DFn)),
-                #[cfg(not(feature = "acacia-physics3d"))]
-                on_trigger_3d: None,
-                #[cfg(feature = "acacia-physics2d")]
-                on_collision_2d: Some(bind!(managed_on_collision_2d as OnCollision2DFn)),
-                #[cfg(not(feature = "acacia-physics2d"))]
-                on_collision_2d: None,
-                #[cfg(feature = "acacia-physics2d")]
-                on_trigger_2d: Some(bind!(managed_on_trigger_2d as OnTrigger2DFn)),
-                #[cfg(not(feature = "acacia-physics2d"))]
-                on_trigger_2d: None,
-                swap_events: bind!(managed_swap_events as SwapEventsFn),
                 data_load: bind!(managed_data_load as DataLoadFn),
                 data_evict: bind!(managed_data_evict as DataEvictFn),
                 data_reload: bind!(managed_data_reload as DataReloadFn),

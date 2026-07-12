@@ -10,64 +10,16 @@ namespace Acacia.Engine;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class ScriptBridge
 {
-    [UnmanagedCallersOnly(EntryPoint = "managed_on_references_collected")]
-    public static unsafe int OnReferencesCollected(
-        ulong entityBits,
-        nint collectedPtr,
-        int count) =>
-        InvokeReferencesCollected(entityBits, collectedPtr, count);
+    [UnmanagedCallersOnly(EntryPoint = "managed_script_dispatch_packet")]
+    public static uint DispatchPacket(nint packetPtr, uint packetLen) =>
+        InvokeDispatchPacket(packetPtr, packetLen);
 
-    public static unsafe int InvokeReferencesCollected(
-        ulong entityBits,
-        nint collectedPtr,
-        int count)
-    {
-        ScriptThread.MarkCurrent();
-        if (count < 0 || (count != 0 && collectedPtr == 0))
-            return (int)StatusCode.InvalidArgument;
-        if (count == 0)
-            return (int)StatusCode.Ok;
-
-        try
-        {
-            var identities = new ScriptReferenceCollectedIdentity[count];
-            var collected = (FfiScriptReferenceCollected*)collectedPtr;
-            for (int index = 0; index < count; index++)
-            {
-                FfiScriptReferenceCollected item = collected[index];
-                identities[index] = new ScriptReferenceCollectedIdentity(
-                    item.TableOwnerId,
-                    item.ReferenceId,
-                    item.ConcreteTypeId,
-                    item.LayoutId,
-                    item.GcHandle);
-            }
-            ScriptReferenceRuntime.DrainCollected(entityBits, identities);
-            return (int)StatusCode.Ok;
-        }
-        catch (Exception error)
-        {
-            Console.Error.WriteLine(
-                $"[Acacia] Managed script-reference collection drainage failed: {error}");
-            return (int)StatusCode.InternalError;
-        }
-    }
-
-    [UnmanagedCallersOnly(EntryPoint = "managed_begin_script_frame")]
-    public static void BeginScriptFrame()
-    {
-        InvokeBeginScriptFrame();
-    }
+    public static uint InvokeDispatchPacket(nint packetPtr, uint packetLen) =>
+        ScriptDispatchPacket.Invoke(packetPtr, packetLen);
 
     public static void InvokeBeginScriptFrame()
     {
         EntityFrameCache.Begin();
-    }
-
-    [UnmanagedCallersOnly(EntryPoint = "managed_end_script_frame")]
-    public static void EndScriptFrame()
-    {
-        InvokeEndScriptFrame();
     }
 
     public static void InvokeEndScriptFrame()
@@ -146,301 +98,210 @@ public static class ScriptBridge
         return fatal;
     }
 
-    /// <summary>
-    /// One row of the batched dispatch crossing. Layout must match the Rust
-    /// <c>ScriptBatchEntry</c> (<c>#[repr(C)]</c>: offsets 0/8/16,
-    /// 24 bytes, align 8 on 64-bit targets).
-    /// </summary>
-    [StructLayout(LayoutKind.Sequential)]
-    internal struct ScriptBatchEntry
+    internal static Exception? GuardForDispatchPacket(
+        string operation,
+        ulong gcHandle,
+        Action body)
     {
-        public ulong GcHandle;
-        public ulong EntityBits;
-        public uint Flags;
-    }
-
-    private const uint BatchFlagStart = 1u << 0;
-    private const uint BatchFlagInvoke = 1u << 1;
-
-    private const uint BatchPhaseUpdate = 0;
-    private const uint BatchPhaseFixedUpdate = 1;
-    private const uint BatchPhaseLateUpdate = 2;
-
-    /// <summary>
-    /// The single managed crossing for a dispatch phase: Rust walks the script
-    /// slots once and hands over the ordered entry array; this loop dispatches
-    /// per script with the same per-callback guard isolation the per-script
-    /// entry points had.
-    /// </summary>
-    [UnmanagedCallersOnly(EntryPoint = "managed_dispatch_batch")]
-    public static unsafe void DispatchBatch(nint entriesPtr, int count, uint phase, float deltaTime)
-    {
-        InvokeDispatchBatch(entriesPtr, count, phase, deltaTime);
-    }
-
-    /// <summary>
-    /// Runs Start and the phase callback over the entry array.
-    ///
-    /// The entry array is owned by the native caller and valid only for the
-    /// duration of this call -- nothing here may retain <paramref name="entriesPtr"/>.
-    /// Ordinary script exceptions are contained per script by
-    /// <see cref="GuardWithFatalSignal"/> and the loop continues;
-    /// <see cref="EngineAccessException"/> reports a native fatal and stops the
-    /// batch, because the world is about to halt and dispatching further user
-    /// code into it would run scripts against poisoned engine state. Start and
-    /// phase callbacks are bracketed with the native per-script command overlay
-    /// so a throwing script cannot leak half-built commands into a sibling's
-    /// overlay.
-    /// </summary>
-    public static unsafe void InvokeDispatchBatch(nint entriesPtr, int count, uint phase, float deltaTime)
-    {
-        if (entriesPtr == 0 || count <= 0)
-            return;
-
-        var entries = (ScriptBatchEntry*)entriesPtr;
-
-        // Mark the dispatch thread and open the frame-scope entity cache before
-        // any per-script work, mirroring the frame bracketing the native
-        // dispatcher performed around the per-script loops.
         ScriptThread.MarkCurrent();
-        EntityFrameCache.Begin();
+        Exception? fatal = null;
         try
         {
-            // Update phase only: Start unstarted scripts.
-            if (phase == BatchPhaseUpdate)
-            {
-                for (int i = 0; i < count; i++)
-                {
-                    var e = entries[i];
-                    if ((e.Flags & BatchFlagStart) == 0) continue;
-                    NativeMethods.acacia_script_overlay_begin();
-                    var fatal = GuardWithFatalSignal(nameof(InvokeStart), e.GcHandle,
-                        () => InvokeStart(e.GcHandle, e.EntityBits));
-                    NativeMethods.acacia_script_overlay_end();
-                    if (fatal)
-                        return;
-                }
-            }
-
-            // Dispatch the phase callback.
-            for (int i = 0; i < count; i++)
-            {
-                var e = entries[i];
-                if ((e.Flags & BatchFlagInvoke) == 0) continue;
-                NativeMethods.acacia_script_overlay_begin();
-                var fatal = phase switch
-                {
-                    BatchPhaseUpdate => GuardWithFatalSignal(nameof(InvokeUpdate), e.GcHandle,
-                        () => InvokeUpdate(e.GcHandle, e.EntityBits, deltaTime)),
-                    BatchPhaseFixedUpdate => GuardWithFatalSignal(nameof(InvokeFixedUpdate), e.GcHandle,
-                        () => InvokeFixedUpdate(e.GcHandle, e.EntityBits, deltaTime)),
-                    BatchPhaseLateUpdate => GuardWithFatalSignal(nameof(InvokeLateUpdate), e.GcHandle,
-                        () => InvokeLateUpdate(e.GcHandle, e.EntityBits, deltaTime)),
-                    _ => false,
-                };
-                NativeMethods.acacia_script_overlay_end();
-                if (fatal)
-                    return;
-            }
+            EntityFrameCache.Begin();
+            TransformFrameCache.Begin();
+            body();
+        }
+        catch (Exception error) when (IsDispatchFatal(error))
+        {
+            fatal = error;
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(
+                $"[Acacia] Script callback '{operation}' (gcHandle {gcHandle:X}) threw and was contained: {error}");
         }
         finally
         {
-            EntityFrameCache.End();
+            try
+            {
+                TransformFrameCache.End();
+                EntityFrameCache.End();
+            }
+            catch (Exception error)
+            {
+                EntityFrameCache.Discard();
+                TransformFrameCache.Discard();
+                if (IsDispatchFatal(error))
+                {
+                    fatal ??= error;
+                }
+                else
+                {
+                    Console.Error.WriteLine(
+                        $"[Acacia] Script callback '{operation}' transform flush threw and was contained: {error}");
+                }
+            }
         }
+        return fatal;
     }
 
-    /// <summary>Invokes Awake on a managed behaviour and binds its entity handles.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "managed_on_awake")]
-    public static void OnAwake(ulong gcHandle, ulong entityBits)
+    private static bool IsDispatchFatal(Exception error) =>
+        error is EngineAccessException or IScriptDispatchFatal ||
+        error is ScriptPacketException { Fatal: true };
+
+    private static AcaciaScript RequireBehaviour(ulong gcHandle, string operation)
     {
-        Guard(nameof(OnAwake), gcHandle, () => InvokeAwake(gcHandle, entityBits));
+        try
+        {
+            return MarshalHelper.GetBehaviour(gcHandle) ??
+                throw new ScriptDispatchFatalException(
+                    $"Script callback '{operation}' could not resolve exact GCHandle 0x{gcHandle:X}.");
+        }
+        catch (ScriptDispatchFatalException)
+        {
+            throw;
+        }
+        catch (Exception error)
+        {
+            throw new ScriptDispatchFatalException(
+                $"Script callback '{operation}' could not validate exact GCHandle 0x{gcHandle:X}.",
+                error);
+        }
     }
 
     public static void InvokeAwake(ulong gcHandle, ulong entityBits)
     {
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeAwake));
 
         BindScript(behaviour, entityBits);
-        AcaciaScript.Current = behaviour;
-        ((IAwake)behaviour).Awake();
-        AcaciaScript.Current = null;
-    }
-
-    /// <summary>Invokes OnEnable on a managed behaviour.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "managed_on_enable")]
-    public static void OnEnable(ulong gcHandle, ulong entityBits)
-    {
-        Guard(nameof(OnEnable), gcHandle, () => InvokeEnable(gcHandle, entityBits));
+        InvokeAsCurrent(behaviour, () => ((IAwake)behaviour).Awake());
     }
 
     public static void InvokeEnable(ulong gcHandle, ulong entityBits)
     {
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeEnable));
 
         BindScript(behaviour, entityBits);
         behaviour.ResetDisableToken();
         behaviour.SetManagedEnabled(true);
-        ((IOnEnable)behaviour).OnEnable();
-    }
-
-    /// <summary>Invokes OnDisable on a managed behaviour.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "managed_on_disable")]
-    public static void OnDisable(ulong gcHandle, ulong entityBits)
-    {
-        Guard(nameof(OnDisable), gcHandle, () => InvokeDisable(gcHandle, entityBits));
+        InvokeAsCurrent(behaviour, () => ((IOnEnable)behaviour).OnEnable());
     }
 
     public static void InvokeDisable(ulong gcHandle, ulong entityBits)
     {
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeDisable));
 
         BindScript(behaviour, entityBits);
         behaviour.CancelDisable();
         behaviour.SetManagedEnabled(false);
-        ((IOnDisable)behaviour).OnDisable();
+        InvokeAsCurrent(behaviour, () => ((IOnDisable)behaviour).OnDisable());
     }
 
     public static void InvokeStart(ulong gcHandle, ulong entityBits)
     {
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeStart));
 
         BindScript(behaviour, entityBits);
-        AcaciaScript.Current = behaviour;
-        ((IStart)behaviour).Start();
-        AcaciaScript.Current = null;
+        InvokeAsCurrent(behaviour, () => ((IStart)behaviour).Start());
     }
 
     public static void InvokeUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
     {
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeUpdate));
 
         BindScript(behaviour, entityBits);
         Acacia.CurrentPhase = Phase.Update;
         Time.DeltaTime = deltaTime;
-        AcaciaScript.Current = behaviour;
-        ((IUpdate)behaviour).Update();
-        AcaciaScript.Current = null;
+        InvokeAsCurrent(behaviour, () => ((IUpdate)behaviour).Update());
     }
 
     public static void InvokeFixedUpdate(ulong gcHandle, ulong entityBits, float fixedDeltaTime)
     {
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeFixedUpdate));
 
         BindScript(behaviour, entityBits);
         Acacia.CurrentPhase = Phase.FixedUpdate;
         Time.FixedDeltaTime = fixedDeltaTime;
-        AcaciaScript.Current = behaviour;
-        ((IFixedUpdate)behaviour).FixedUpdate();
-        AcaciaScript.Current = null;
+        InvokeAsCurrent(behaviour, () => ((IFixedUpdate)behaviour).FixedUpdate());
     }
 
     public static void InvokeLateUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
     {
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeLateUpdate));
 
         BindScript(behaviour, entityBits);
         Acacia.CurrentPhase = Phase.LateUpdate;
         Time.DeltaTime = deltaTime;
-        AcaciaScript.Current = behaviour;
-        ((ILateUpdate)behaviour).LateUpdate();
-        AcaciaScript.Current = null;
-    }
-
-    /// <summary>Invokes OnDestroy on a managed behaviour and frees its GCHandle.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "managed_on_destroy")]
-    public static void OnDestroy(ulong gcHandle, ulong entityBits)
-    {
-        Guard(nameof(OnDestroy), gcHandle, () => InvokeDestroy(gcHandle, entityBits));
+        InvokeAsCurrent(behaviour, () => ((ILateUpdate)behaviour).LateUpdate());
     }
 
     public static void InvokeDestroy(ulong gcHandle, ulong entityBits)
     {
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
-
-        BindScript(behaviour, entityBits);
-        // Cancel async tokens and purge orphaned continuations before OnDestroy.
-        behaviour.CancelDestroy();
-        behaviour.SetManagedEnabled(false);
-        ContinuationScheduler.PurgeEntity(entityBits);
-        ((IOnDestroy)behaviour).OnDestroy();
-        NativeComponentCache.RemoveEntity(new Entity { Bits = entityBits });
-        MarshalHelper.Free(gcHandle);
+        AcaciaScript? behaviour = null;
+        try
+        {
+            behaviour = RequireBehaviour(gcHandle, nameof(InvokeDestroy));
+            BindScript(behaviour, entityBits);
+            InvokeAsCurrent(behaviour, () =>
+            {
+                behaviour.CancelDestroy();
+                behaviour.SetManagedEnabled(false);
+                ContinuationScheduler.PurgeEntity(entityBits);
+                ((IOnDestroy)behaviour).OnDestroy();
+            });
+        }
+        finally
+        {
+            try
+            {
+                ContinuationScheduler.PurgeEntity(entityBits);
+            }
+            finally
+            {
+                try
+                {
+                    ScriptOwnerCache.EvictEntity(entityBits);
+                }
+                finally
+                {
+                    try
+                    {
+                        NativeComponentCache.RemoveEntity(new Entity { Bits = entityBits });
+                    }
+                    finally
+                    {
+                        if (behaviour is not null)
+                            MarshalHelper.Free(gcHandle);
+                    }
+                }
+            }
+        }
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Dispatches a 3D collision event to the managed event bus.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "managed_on_collision_3d")]
-    public static void OnCollision3D(
-        ulong gcHandle,
-        ulong entityBits,
-        ulong otherEntityBits,
-        byte kind,
-        IntPtr contactsPtr,
-        int contactsLen,
-        float totalImpulse)
-    {
-        Guard(nameof(OnCollision3D), gcHandle, () =>
-            InvokeCollision3D(gcHandle, entityBits, otherEntityBits, kind, contactsPtr, contactsLen, totalImpulse));
-    }
-
     public static void InvokeCollision3D(
         ulong gcHandle,
         ulong entityBits,
         ulong otherEntityBits,
         byte kind,
-        IntPtr contactsPtr,
-        int contactsLen,
+        ContactPoint3D[] contacts,
         float totalImpulse)
     {
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeCollision3D));
 
         BindScript(behaviour, entityBits);
-        var contacts = new ContactPoint3D[contactsLen];
-        unsafe
+        InvokeAsCurrent(behaviour, () =>
         {
-            var ptr = (FfiContactPoint3D*)contactsPtr;
-            for (int i = 0; i < contactsLen; i++)
-            {
-                var c = ptr[i];
-                contacts[i] = new ContactPoint3D(
-                    new System.Numerics.Vector3(c.PositionX, c.PositionY, c.PositionZ),
-                    new System.Numerics.Vector3(c.NormalX, c.NormalY, c.NormalZ),
-                    c.Penetration,
-                    c.Impulse);
-            }
-        }
-
-        var selfEntity = new Entity { Bits = entityBits };
-        var otherEntity = new Entity { Bits = otherEntityBits };
-        var evt = new CollisionEvent3D(
-            Node.TryFromEntity(selfEntity) ?? behaviour.Node,
-            Node.TryFromEntity(otherEntity),
-            contacts,
-            totalImpulse,
-            (PhysicsEventPhase3D)kind);
-
-        Events.SendTo(behaviour, evt);
-    }
-
-    /// <summary>Dispatches a 3D trigger event to the managed event bus.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "managed_on_trigger_3d")]
-    public static void OnTrigger3D(
-        ulong gcHandle,
-        ulong entityBits,
-        ulong otherEntityBits,
-        byte kind)
-    {
-        Guard(nameof(OnTrigger3D), gcHandle, () =>
-            InvokeTrigger3D(gcHandle, entityBits, otherEntityBits, kind));
+            var selfEntity = new Entity { Bits = entityBits };
+            var otherEntity = new Entity { Bits = otherEntityBits };
+            var evt = new CollisionEvent3D(
+                Node.TryFromEntity(selfEntity) ?? behaviour.Node,
+                Node.TryFromEntity(otherEntity),
+                contacts,
+                totalImpulse,
+                (PhysicsEventPhase3D)kind);
+            Events.SendTo(behaviour, evt);
+        });
     }
 
     public static void InvokeTrigger3D(
@@ -449,90 +310,48 @@ public static class ScriptBridge
         ulong otherEntityBits,
         byte kind)
     {
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeTrigger3D));
 
         BindScript(behaviour, entityBits);
-        var selfEntity = new Entity { Bits = entityBits };
-        var otherEntity = new Entity { Bits = otherEntityBits };
-        var evt = new TriggerEvent3D(
-            Node.TryFromEntity(selfEntity) ?? behaviour.Node,
-            Node.TryFromEntity(otherEntity),
-            (PhysicsEventPhase3D)kind);
-
-        Events.SendTo(behaviour, evt);
+        InvokeAsCurrent(behaviour, () =>
+        {
+            var selfEntity = new Entity { Bits = entityBits };
+            var otherEntity = new Entity { Bits = otherEntityBits };
+            var evt = new TriggerEvent3D(
+                Node.TryFromEntity(selfEntity) ?? behaviour.Node,
+                Node.TryFromEntity(otherEntity),
+                (PhysicsEventPhase3D)kind);
+            Events.SendTo(behaviour, evt);
+        });
     }
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Dispatches a 2D collision event to the managed event bus.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "managed_on_collision_2d")]
-    public static void OnCollision2D(
-        ulong gcHandle,
-        ulong entityBits,
-        ulong otherEntityBits,
-        byte kind,
-        IntPtr contactsPtr,
-        int contactsLen,
-        float totalNormalImpulse,
-        float totalTangentImpulse)
-    {
-        Guard(nameof(OnCollision2D), gcHandle, () =>
-            InvokeCollision2D(gcHandle, entityBits, otherEntityBits, kind, contactsPtr, contactsLen, totalNormalImpulse, totalTangentImpulse));
-    }
-
     public static void InvokeCollision2D(
         ulong gcHandle,
         ulong entityBits,
         ulong otherEntityBits,
         byte kind,
-        IntPtr contactsPtr,
-        int contactsLen,
+        ContactPoint2D[] contacts,
         float totalNormalImpulse,
         float totalTangentImpulse)
     {
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeCollision2D));
 
         BindScript(behaviour, entityBits);
-        var contacts = new ContactPoint2D[contactsLen];
-        unsafe
+        InvokeAsCurrent(behaviour, () =>
         {
-            var ptr = (FfiContactPoint2D*)contactsPtr;
-            for (int i = 0; i < contactsLen; i++)
-            {
-                var c = ptr[i];
-                contacts[i] = new ContactPoint2D(
-                    new System.Numerics.Vector2(c.PositionX, c.PositionY),
-                    new System.Numerics.Vector2(c.NormalX, c.NormalY),
-                    c.Penetration,
-                    c.Impulse);
-            }
-        }
-
-        var selfEntity = new Entity { Bits = entityBits };
-        var otherEntity = new Entity { Bits = otherEntityBits };
-        var evt = new CollisionEvent2D(
-            Node.TryFromEntity(selfEntity) ?? behaviour.Node,
-            Node.TryFromEntity(otherEntity),
-            contacts,
-            totalNormalImpulse,
-            totalTangentImpulse,
-            (PhysicsEventPhase2D)kind);
-
-        Events.SendTo(behaviour, evt);
-    }
-
-    /// <summary>Dispatches a 2D trigger event to the managed event bus.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "managed_on_trigger_2d")]
-    public static void OnTrigger2D(
-        ulong gcHandle,
-        ulong entityBits,
-        ulong otherEntityBits,
-        byte kind)
-    {
-        Guard(nameof(OnTrigger2D), gcHandle, () =>
-            InvokeTrigger2D(gcHandle, entityBits, otherEntityBits, kind));
+            var selfEntity = new Entity { Bits = entityBits };
+            var otherEntity = new Entity { Bits = otherEntityBits };
+            var evt = new CollisionEvent2D(
+                Node.TryFromEntity(selfEntity) ?? behaviour.Node,
+                Node.TryFromEntity(otherEntity),
+                contacts,
+                totalNormalImpulse,
+                totalTangentImpulse,
+                (PhysicsEventPhase2D)kind);
+            Events.SendTo(behaviour, evt);
+        });
     }
 
     public static void InvokeTrigger2D(
@@ -541,20 +360,35 @@ public static class ScriptBridge
         ulong otherEntityBits,
         byte kind)
     {
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeTrigger2D));
 
         BindScript(behaviour, entityBits);
-        var selfEntity = new Entity { Bits = entityBits };
-        var otherEntity = new Entity { Bits = otherEntityBits };
-        var evt = new TriggerEvent2D(
-            Node.TryFromEntity(selfEntity) ?? behaviour.Node,
-            Node.TryFromEntity(otherEntity),
-            (PhysicsEventPhase2D)kind);
-
-        Events.SendTo(behaviour, evt);
+        InvokeAsCurrent(behaviour, () =>
+        {
+            var selfEntity = new Entity { Bits = entityBits };
+            var otherEntity = new Entity { Bits = otherEntityBits };
+            var evt = new TriggerEvent2D(
+                Node.TryFromEntity(selfEntity) ?? behaviour.Node,
+                Node.TryFromEntity(otherEntity),
+                (PhysicsEventPhase2D)kind);
+            Events.SendTo(behaviour, evt);
+        });
     }
 #endif
+
+    private static void InvokeAsCurrent(AcaciaScript behaviour, Action callback)
+    {
+        AcaciaScript? previous = AcaciaScript.Current;
+        AcaciaScript.Current = behaviour;
+        try
+        {
+            callback();
+        }
+        finally
+        {
+            AcaciaScript.Current = previous;
+        }
+    }
 
     private static void BindScript(AcaciaScript behaviour, ulong entityBits)
     {
@@ -564,13 +398,6 @@ public static class ScriptBridge
         var entity = new Entity { Bits = entityBits };
         behaviour.Entity = new EntityRef(entity);
         behaviour.BindDimensionalTransform(entity);
-    }
-
-    /// <summary>Swaps event buffers, drains input callbacks, and ticks continuations.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "managed_swap_events")]
-    public static void SwapEvents()
-    {
-        Guard(nameof(SwapEvents), 0, InvokeSwapEvents);
     }
 
     public static void InvokeSwapEvents()
