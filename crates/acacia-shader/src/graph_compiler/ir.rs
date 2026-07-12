@@ -1,0 +1,297 @@
+//! Intermediate representation for shader graphs.
+//!
+//! A `GraphIR` is a DAG of typed nodes (`NodeIR`) connected by edges (`EdgeIR`)
+//! that terminates in a single `Master` node. The compiler lowers it to WGSL.
+//! This module is pure data — no GPU, no `acacia-material` dependency.
+
+/// Node identifier. Matches the spec's `u32` node ids.
+pub type NodeId = u32;
+
+/// Which lighting / master model a graph targets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MasterType {
+    Pbr,
+    Unlit,
+}
+
+/// Port/value types that can flow through the graph (spec §4.1/§4.2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PortType {
+    Float,
+    Vec2,
+    Vec3,
+    Vec4,
+    Color,
+    Int,
+    UInt,
+    Bool,
+    Mat3,
+    Mat4,
+    Texture2D,
+    TextureCube,
+    Texture2DArray,
+    Sampler,
+    SamplerComparison,
+}
+
+/// A single computation node in the graph.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NodeIR {
+    pub id: NodeId,
+    pub kind: NodeKind,
+}
+
+/// An inline-WGSL custom function node (spec §5.10). The `wgsl` text must define
+/// a function named `fn_name` whose signature matches `inputs -> output`; it is
+/// injected once into the module and called at the node's site.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CustomFn {
+    pub fn_name: String,
+    pub wgsl: String,
+    pub inputs: Vec<PortType>,
+    pub output: PortType,
+}
+
+/// Node operations. This enum grows per implementation milestone; A1 added
+/// constants + the master, A3 the math/trig/channel/input/vertex library.
+#[derive(Clone, Debug, PartialEq)]
+pub enum NodeKind {
+    // -- Constants --
+    ConstFloat(f32),
+    ConstVec2([f32; 2]),
+    ConstVec3([f32; 3]),
+    ConstVec4([f32; 4]),
+    ConstColor([f32; 4]),
+
+    // -- Math: binary (polymorphic T) --
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+    Power,
+    Min,
+    Max,
+    Step,
+    ATan2,
+
+    // -- Math: unary (polymorphic T) --
+    Sqrt,
+    Abs,
+    Negate,
+    OneMinus,
+    Saturate,
+    Sin,
+    Cos,
+    Tan,
+    ASin,
+    ACos,
+
+    // -- Math: ternary (polymorphic T) --
+    Lerp,
+    Clamp,
+    SmoothStep,
+
+    // -- Vector ops --
+    Dot,
+    Cross,
+    Normalize,
+    Length,
+    Distance,
+    Reflect,
+
+    // -- Channel --
+    Split,
+    Combine,
+    Swizzle(String),
+
+    // -- Properties / textures --
+    /// References an exposed property by name. Scalar/vector properties resolve
+    /// to a uniform field; texture properties resolve to a binding.
+    Property(String),
+    /// `textureSample(tex, sampler, uv)`. Inputs: 0 = texture, 1 = uv.
+    Sample2D,
+    /// `textureSample(cube, sampler, dir)`. Inputs: 0 = TextureCube, 1 = direction (Vec3).
+    SampleCube,
+    /// `textureSample(arr, sampler, uv, layer)`. Inputs: 0 = Texture2DArray, 1 = uv (Vec2), 2 = layer (Float).
+    SampleArray,
+
+    // -- UV --
+    /// `uv * tiling + offset`. Inputs: 0 = uv, 1 = tiling, 2 = offset (Vec2).
+    TilingOffset,
+    /// 2D rotation around a center. Inputs: 0 = uv, 1 = center, 2 = angle.
+    Rotate,
+
+    // -- Procedural --
+    /// Gradient/value noise in [-1, 1]. Inputs: 0 = uv (Vec2), 1 = scale (Float).
+    NoisePerlin,
+    /// Checkerboard pattern (0/1). Inputs: 0 = uv (Vec2), 1 = scale (Float).
+    Checkerboard,
+    /// 2D simplex noise in ~[-1, 1]. Inputs: 0 = uv (Vec2), 1 = scale (Float).
+    NoiseSimplex,
+    /// 2D value noise in ~[-1, 1]. Inputs: 0 = uv (Vec2), 1 = scale (Float).
+    NoiseValue,
+    /// Voronoi/cellular noise (distance to nearest cell point, ~[0, 1.4]).
+    /// Inputs: 0 = uv (Vec2), 1 = scale (Float).
+    NoiseVoronoi,
+
+    // -- Procedural: signed-distance shapes (negative inside, spec §5.8) --
+    /// SDF circle. Inputs: 0 = uv (Vec2), 1 = center (Vec2), 2 = radius (Float).
+    ShapeCircle,
+    /// SDF box. Inputs: 0 = uv (Vec2), 1 = center (Vec2), 2 = half-size (Vec2).
+    ShapeRect,
+    /// SDF rounded box. Inputs: 0 = uv, 1 = center, 2 = half-size (Vec2), 3 = corner radius (Float).
+    ShapeRoundedRect,
+    /// SDF regular polygon. Inputs: 0 = uv, 1 = center, 2 = radius (Float), 3 = sides (Float, clamped ≥3).
+    ShapePolygon,
+
+    // -- Transform / UV --
+    /// Cartesian UV (around 0.5) to polar `(radius, angle)`. Inputs: 0 = uv (Vec2).
+    Polar,
+    /// Spherical/fish-eye UV distortion. Inputs: 0 = uv (Vec2), 1 = strength (Float).
+    Spherize,
+    /// Atlas flipbook UV. Inputs: 0 = uv (Vec2), 1 = frame (Float), 2 = cols (Float), 3 = rows (Float).
+    Flipbook,
+
+    // -- Math / range --
+    /// Remap a value from `[in_min, in_max]` to `[out_min, out_max]` (no clamp).
+    /// Inputs: 0 = value (T), 1 = in_min, 2 = in_max, 3 = out_min, 4 = out_max.
+    Remap,
+    /// `refract(i, n, eta)`. Inputs: 0 = incident (Vec3), 1 = normal (Vec3), 2 = eta/IOR (Float).
+    Refract,
+
+    // -- Color --
+    /// Convert a color between spaces. The string is the mode: `hsv_to_rgb`,
+    /// `rgb_to_hsv`, `linear_to_srgb`, or `srgb_to_linear`. Input: 0 = color (Vec3).
+    ColorSpaceConversion(String),
+
+    // -- Texture info --
+    /// Sample a 1D gradient/ramp texture at `t`. Inputs: 0 = ramp (Texture2D), 1 = t (Float).
+    Gradient,
+    /// Texture resolution in texels (Vec2). Inputs: 0 = texture (Texture2D).
+    TextureSize,
+
+    // -- Custom --
+    /// Inline WGSL function. Inputs map positionally to the function arguments.
+    CustomFunction(CustomFn),
+
+    // -- Input (world/camera) --
+    CameraPosition,
+    WorldPosition,
+    ViewDirection,
+    NormalDirection,
+
+    // -- Vertex interpolators --
+    VertexPosition,
+    VertexNormal,
+    VertexUV,
+    VertexColor,
+
+    /// Terminal node. Its concrete inputs are governed by `GraphIR::master_type`.
+    Master,
+}
+
+impl NodeKind {
+    /// Human-readable label for diagnostics.
+    pub fn label(&self) -> &'static str {
+        use NodeKind::*;
+        match self {
+            ConstFloat(_) => "ConstFloat",
+            ConstVec2(_) => "ConstVec2",
+            ConstVec3(_) => "ConstVec3",
+            ConstVec4(_) => "ConstVec4",
+            ConstColor(_) => "ConstColor",
+            Add => "Add",
+            Subtract => "Subtract",
+            Multiply => "Multiply",
+            Divide => "Divide",
+            Power => "Power",
+            Min => "Min",
+            Max => "Max",
+            Step => "Step",
+            ATan2 => "ATan2",
+            Sqrt => "Sqrt",
+            Abs => "Abs",
+            Negate => "Negate",
+            OneMinus => "OneMinus",
+            Saturate => "Saturate",
+            Sin => "Sin",
+            Cos => "Cos",
+            Tan => "Tan",
+            ASin => "ASin",
+            ACos => "ACos",
+            Lerp => "Lerp",
+            Clamp => "Clamp",
+            SmoothStep => "SmoothStep",
+            Dot => "Dot",
+            Cross => "Cross",
+            Normalize => "Normalize",
+            Length => "Length",
+            Distance => "Distance",
+            Reflect => "Reflect",
+            Split => "Split",
+            Combine => "Combine",
+            Swizzle(_) => "Swizzle",
+            Property(_) => "Property",
+            Sample2D => "Sample2D",
+            SampleCube => "SampleCube",
+            SampleArray => "SampleArray",
+            TilingOffset => "TilingOffset",
+            Rotate => "Rotate",
+            NoisePerlin => "NoisePerlin",
+            Checkerboard => "Checkerboard",
+            NoiseSimplex => "NoiseSimplex",
+            NoiseValue => "NoiseValue",
+            NoiseVoronoi => "NoiseVoronoi",
+            ShapeCircle => "ShapeCircle",
+            ShapeRect => "ShapeRect",
+            ShapeRoundedRect => "ShapeRoundedRect",
+            ShapePolygon => "ShapePolygon",
+            Polar => "Polar",
+            Spherize => "Spherize",
+            Flipbook => "Flipbook",
+            Remap => "Remap",
+            Refract => "Refract",
+            ColorSpaceConversion(_) => "ColorSpaceConversion",
+            Gradient => "Gradient",
+            TextureSize => "TextureSize",
+            CustomFunction(_) => "CustomFunction",
+            CameraPosition => "CameraPosition",
+            WorldPosition => "WorldPosition",
+            ViewDirection => "ViewDirection",
+            NormalDirection => "NormalDirection",
+            VertexPosition => "VertexPosition",
+            VertexNormal => "VertexNormal",
+            VertexUV => "VertexUV",
+            VertexColor => "VertexColor",
+            Master => "Master",
+        }
+    }
+}
+
+/// A directed edge: `source_node.source_port -> target_node.target_port`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EdgeIR {
+    pub source_node: NodeId,
+    pub source_port: u32,
+    pub target_node: NodeId,
+    pub target_port: u32,
+}
+
+/// An exposed material property (becomes a uniform field or texture binding).
+/// Carried through the IR now; consumed by uniform-layout emission in a later
+/// milestone.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PropertyIR {
+    pub name: String,
+    pub port_type: PortType,
+}
+
+/// The complete shader graph.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GraphIR {
+    pub name: String,
+    pub master_type: MasterType,
+    pub nodes: Vec<NodeIR>,
+    pub edges: Vec<EdgeIR>,
+    pub properties: Vec<PropertyIR>,
+}
