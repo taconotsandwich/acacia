@@ -206,6 +206,10 @@ acacia-window = [
     "internal-window",
     "acacia-scripting/acacia-window",
 ]
+acacia-graph = [
+    "acacia-ui",
+    "dep:acacia-graph-view-ui",
+]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
@@ -224,6 +228,7 @@ acacia-animation = { path = "../acacia-animation", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth-runtime = { package = "acacia-cloth", path = "../acacia-cloth", default-features = false, optional = true }
 acacia-gpu = { path = "../acacia-gpu", optional = true }
+acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
 acacia-input = { path = "../acacia-input", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["zstd"] }

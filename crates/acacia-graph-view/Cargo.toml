@@ -1,0 +1,12 @@
+[package]
+name = "acacia-graph-view"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-loader = { path = "../acacia-loader" }
+thiserror.workspace = true
+uuid.workspace = true

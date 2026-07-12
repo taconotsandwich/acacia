@@ -1,0 +1,19 @@
+[package]
+name = "acacia-graph-view-ui"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-app = { path = "../acacia-app" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-graph-view = { path = "../acacia-graph-view" }
+acacia-loader = { path = "../acacia-loader" }
+acacia-node = { path = "../acacia-node" }
+acacia-ui = { path = "../acacia-ui" }
+toml.workspace = true
+
+[dev-dependencies]
+acacia-window = { path = "../acacia-window" }
+uuid.workspace = true

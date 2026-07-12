@@ -16,6 +16,7 @@ default = [
     "editor-package-acacia-terrain",
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
+    "editor-package-acacia-graph",
     "editor-package-acacia-video",
     "editor-package-acacia-physics2d",
     "editor-package-acacia-physics3d",
@@ -109,6 +110,7 @@ editor-package-acacia-window = [
     "editor-package-acacia-render",
 ]
 editor-package-acacia-http = []
+editor-package-acacia-graph = ["editor-package-acacia-ui"]
 
 [dependencies]
 acacia-animation = { path = "../acacia-animation", optional = true }

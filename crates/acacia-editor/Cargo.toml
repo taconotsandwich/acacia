@@ -32,6 +32,7 @@ default = [
     "editor-package-acacia-terrain",
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
+    "editor-package-acacia-graph",
     "editor-package-acacia-video",
     "editor-package-acacia-physics2d",
     "editor-package-acacia-physics3d",
@@ -121,6 +122,11 @@ editor-package-acacia-window = [
     "acacia-import/acacia-window",
 ]
 editor-package-acacia-http = ["acacia-import/acacia-http"]
+editor-package-acacia-graph = [
+    "editor-package-acacia-ui",
+    "dep:acacia-graph",
+    "acacia-import/acacia-graph",
+]
 
 [dependencies]
 acacia-animation = { path = "../acacia-animation", optional = true }
@@ -130,6 +136,7 @@ acacia-asset = { path = "../acacia-asset" }
 acacia-core = { path = "../acacia-core" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-editor-play = { path = "../acacia-editor-play" }
+acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-light = { path = "../acacia-light", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }

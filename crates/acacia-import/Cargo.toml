@@ -19,6 +19,7 @@ default = [
     "acacia-terrain",
     "acacia-ui",
     "acacia-audio",
+    "acacia-graph",
     "acacia-video",
     "acacia-physics2d",
     "acacia-physics3d",
@@ -54,6 +55,7 @@ acacia-audio = [
 acacia-render = [
     "acacia-core",
     "dep:acacia-image",
+    "dep:acacia-shader",
     "dep:ctt",
     "dep:image",
 ]
@@ -126,11 +128,18 @@ acacia-import-obj = [
     "acacia-obj/mesh",
 ]
 acacia-http = ["acacia-core"]
+acacia-graph = [
+    "acacia-ui",
+    "dep:acacia-graph",
+    "dep:acacia-graph-view-build",
+]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset" }
+acacia-graph = { path = "../acacia-graph", optional = true }
+acacia-graph-view-build = { path = "../acacia-graph-view-build", optional = true }
 acacia-animation = { path = "../acacia-animation", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
@@ -139,6 +148,7 @@ acacia-fbx = { path = "../acacia-fbx", default-features = false, optional = true
 acacia-obj = { path = "../acacia-obj", default-features = false, optional = true }
 acacia-model-import = { path = "../acacia-model-import", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
+acacia-shader = { path = "../acacia-shader", default-features = false, features = ["graph-authoring"], optional = true }
 # Decode-only: no UI/world/audio surfaces needed to bake a clip.
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader" }
@@ -178,5 +188,9 @@ serde.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
+acacia-graph-view = { path = "../acacia-graph-view" }
 acacia-mesh = { path = "../acacia-mesh" }
+acacia-project = { path = "../acacia-project" }
+acacia-ui-core = { path = "../acacia-ui-core" }
 insta = { workspace = true }
+tempfile.workspace = true

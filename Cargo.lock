@@ -176,6 +176,7 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-storage",
+ "acacia-ui-core",
  "semver",
  "serde",
  "serde_json",
@@ -346,6 +347,7 @@ dependencies = [
  "acacia-editor-manifest",
  "acacia-editor-play",
  "acacia-engine-packages",
+ "acacia-graph",
  "acacia-import",
  "acacia-light",
  "acacia-mesh",
@@ -447,6 +449,7 @@ dependencies = [
  "acacia-editor",
  "acacia-editor-play",
  "acacia-gpu",
+ "acacia-graph-view",
  "acacia-input",
  "acacia-loader",
  "acacia-material",
@@ -497,6 +500,8 @@ dependencies = [
  "acacia-engine-packages",
  "acacia-gizmos",
  "acacia-gpu",
+ "acacia-graph",
+ "acacia-graph-view",
  "acacia-image",
  "acacia-import",
  "acacia-input",
@@ -614,6 +619,60 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-graph"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-core",
+ "bitflags 2.13.0",
+ "proptest",
+ "serde",
+ "tempfile",
+ "thiserror 2.0.18",
+ "toml 0.8.23",
+ "toml_edit 0.22.27",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-graph-view"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "thiserror 2.0.18",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-graph-view-build"
+version = "0.1.0"
+dependencies = [
+ "acacia-graph-view",
+ "thiserror 2.0.18",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-graph-view-ui"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-graph-view",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-ui",
+ "acacia-window",
+ "toml 0.8.23",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-http"
 version = "0.1.0"
 dependencies = [
@@ -656,16 +715,22 @@ dependencies = [
  "acacia-ecs",
  "acacia-fbx",
  "acacia-gltf",
+ "acacia-graph",
+ "acacia-graph-view",
+ "acacia-graph-view-build",
  "acacia-image",
  "acacia-loader",
  "acacia-mesh",
  "acacia-model-import",
  "acacia-node",
  "acacia-obj",
+ "acacia-project",
  "acacia-render2d",
+ "acacia-shader",
  "acacia-terrain",
  "acacia-terrain-import",
  "acacia-tilemap",
+ "acacia-ui-core",
  "acacia-video",
  "asefile",
  "base64 0.22.1",
@@ -685,6 +750,7 @@ dependencies = [
  "quick-xml",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.18",
  "toml 0.8.23",
  "tracing",
@@ -1223,6 +1289,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-graph-view-ui",
  "acacia-http",
  "acacia-image",
  "acacia-input",
@@ -1386,6 +1453,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-graph",
  "acacia-loader",
  "insta",
  "naga",

@@ -1,0 +1,126 @@
+use acacia_graph::{
+    validate_core, DiagnosticSeverity, EdgeId, GraphEdge, GraphElementId, GraphEndpoint,
+    GraphSourceDocument, GraphValue, NodeId, PortCapacity, VariableId,
+};
+use proptest::prelude::*;
+
+const RICH: &[u8] = include_bytes!("fixtures/rich.acaciadata");
+
+fn fixture_graph() -> acacia_graph::GraphDocument {
+    GraphSourceDocument::parse(RICH).unwrap().into_graph()
+}
+
+fn has_code(diagnostics: &acacia_graph::GraphDiagnostics, code: &str) -> bool {
+    diagnostics.iter().any(|diagnostic| diagnostic.code == code)
+}
+
+#[test]
+fn ids_are_unique_across_element_kinds() {
+    let mut graph = fixture_graph();
+    graph.edges[0].id = EdgeId::from_uuid(graph.nodes[0].id.uuid());
+    let diagnostics = validate_core(&graph);
+    assert!(has_code(&diagnostics, "graph.duplicate_element_id"));
+}
+
+#[test]
+fn missing_endpoint_and_wrong_port_owner_are_errors() {
+    let mut graph = fixture_graph();
+    graph.edges[0].to.node = NodeId::new();
+    assert!(has_code(
+        &validate_core(&graph),
+        "graph.missing_endpoint_node"
+    ));
+
+    let mut graph = fixture_graph();
+    graph.edges[0].to.node = graph.nodes[0].id;
+    assert!(has_code(
+        &validate_core(&graph),
+        "graph.invalid_endpoint_port"
+    ));
+}
+
+#[test]
+fn mixed_boundary_and_port_endpoint_is_rejected() {
+    let mut graph = fixture_graph();
+    graph.edges[0].to.port = None;
+    assert!(has_code(
+        &validate_core(&graph),
+        "graph.mixed_endpoint_kind"
+    ));
+}
+
+#[test]
+fn core_does_not_assume_acyclicity_or_reject_self_boundary_edges() {
+    let mut graph = fixture_graph();
+    graph.edges.clear();
+    let node = graph.nodes[0].id;
+    graph.edges.push(GraphEdge {
+        id: EdgeId::new(),
+        kind: acacia_graph::descriptor("acacia.graph.edge.transition").unwrap(),
+        from: GraphEndpoint { node, port: None },
+        to: GraphEndpoint { node, port: None },
+        order: None,
+        properties: Default::default(),
+        extensions: Default::default(),
+    });
+    assert!(!validate_core(&graph).has_errors());
+}
+
+#[test]
+fn dangling_references_in_port_and_variable_defaults_are_rejected() {
+    let mut graph = fixture_graph();
+    graph.nodes[1].ports[0].default_value = Some(GraphValue::Node(NodeId::new()));
+    graph.variables[0].default_value = Some(GraphValue::Variable(VariableId::new()));
+    let diagnostics = validate_core(&graph);
+    assert!(has_code(&diagnostics, "graph.missing_node_reference"));
+    assert!(has_code(&diagnostics, "graph.missing_variable_reference"));
+}
+
+#[test]
+fn graph_level_setting_errors_have_no_fake_element() {
+    let mut graph = fixture_graph();
+    graph.settings.insert(
+        "acacia.test.invalid".parse().unwrap(),
+        GraphValue::F64(f64::NAN),
+    );
+    let diagnostics = validate_core(&graph);
+    let diagnostic = diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "graph.non_finite_value")
+        .unwrap();
+    assert_eq!(diagnostic.severity, DiagnosticSeverity::Error);
+    assert_eq!(diagnostic.element, None);
+}
+
+proptest! {
+    #[test]
+    fn capacity_is_enforced_for_any_edge_count(count in 0usize..6, capacity_index in 0u8..3) {
+        let mut graph = fixture_graph();
+        let capacity = match capacity_index {
+            0 => PortCapacity::None,
+            1 => PortCapacity::Single,
+            _ => PortCapacity::Multi,
+        };
+        graph.nodes[1].ports[0].capacity = capacity;
+        let prototype = graph.edges[0].clone();
+        graph.edges.clear();
+        for _ in 0..count {
+            let mut edge = prototype.clone();
+            edge.id = EdgeId::new();
+            graph.edges.push(edge);
+        }
+        let diagnostics = validate_core(&graph);
+        let capacity_error = diagnostics.iter().any(|diagnostic| {
+            matches!(
+                diagnostic.element,
+                Some(GraphElementId::Port(id)) if id == graph.nodes[1].ports[0].id
+            ) && diagnostic.code.starts_with("graph.port_capacity_")
+        });
+        let expected = match capacity {
+            PortCapacity::None => count > 0,
+            PortCapacity::Single => count > 1,
+            PortCapacity::Multi => false,
+        };
+        prop_assert_eq!(capacity_error, expected);
+    }
+}

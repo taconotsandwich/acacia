@@ -1,0 +1,34 @@
+# Unknown package data and formatting must survive merely opening this file.
+type = "Graph"
+schema = "acacia.graph.v1"
+format_version = 1
+graph_id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+domain = "vendor.missing"
+domain_version = 17
+
+[extensions]
+future_header = { mode = "sparkly", generation = 9 }
+
+[[nodes]]
+id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+kind = "vendor.missing.node"
+kind_version = 42
+position = [12.5, 31.25] # retain this decoration
+
+[nodes.properties."vendor.missing.payload"]
+kind = "opaque"
+value = { future = [1, 2, 3], label = "keep me" }
+
+[nodes.extensions]
+vendor_blob = { nested = { enabled = true } }
+
+[[nodes.ports]]
+id = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+definition = "vendor.missing.port"
+direction = "output"
+data_type = "vendor.missing.type"
+capacity = "multi"
+order = 3
+
+[nodes.ports.extensions]
+future_port_option = "preserved"
