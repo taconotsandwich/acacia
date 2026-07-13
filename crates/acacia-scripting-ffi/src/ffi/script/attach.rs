@@ -119,6 +119,7 @@ fn attach_script_storage(
             std::mem::size_of::<ScriptSlot>(),
         );
     }
+    crate::systems::index_attached_script(world, e, comp_id, tid, &slot);
 
     if let Some(resolved) = resolved_dynamic {
         hydrate_resolved_dynamic_fields(world, e, tid, resolved);
@@ -325,6 +326,7 @@ fn detach_script_storage(
         .and_then(|m| m.field_blob_component_id(tid));
 
     let _ = world.remove_component_by_id(e, comp_id);
+    crate::systems::remove_indexed_script(world, e, comp_id);
     if remove_native_fields {
         if let Some(blob_cid) = field_blob_comp_id {
             let _ = world.remove_component_by_id(e, blob_cid);
@@ -417,6 +419,7 @@ pub extern "C" fn acacia_script_set_enabled(
         if old_enabled == new_enabled {
             return StatusCode::Ok;
         }
+        crate::systems::set_indexed_enabled(world, e, comp_id, new_enabled);
         let bits = (e.generation() as u64) << 32 | e.index() as u64;
         let entry = DispatchLifecycleEntry {
             gc_handle: gc,

@@ -86,4 +86,5 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
             }
         }
     }
+    super::index::remove_indexed_entity(world, entity);
 }

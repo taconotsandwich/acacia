@@ -1,4 +1,4 @@
-use acacia_core::{ComponentTypeId, Entity};
+use acacia_core::Entity;
 use acacia_ecs::world::World;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::managed_dispatch::{
@@ -68,24 +68,21 @@ fn has_managed_dispatch(world: &World) -> bool {
         .is_some()
 }
 
-fn script_components(world: &World) -> Option<Vec<ComponentTypeId>> {
-    world.get_resource::<ScriptTypeMap>().map(|type_map| {
-        type_map
-            .iter_script_components()
-            .map(|&(id, _)| id)
-            .collect()
-    })
-}
-
-fn enabled_script_handles(
-    world: &mut World,
-    entity: Entity,
-    script_components: &[ComponentTypeId],
-) -> Vec<u64> {
+fn enabled_script_handles(world: &mut World, entity: Entity) -> Vec<u64> {
     if !world.is_alive(entity) {
         return Vec::new();
     }
-    script_components
+    if let Some(handles) = crate::systems::indexed_handles_for_entity(world, entity, true) {
+        return handles;
+    }
+    let Some(type_map) = world.get_resource::<ScriptTypeMap>() else {
+        return Vec::new();
+    };
+    let component_ids: Vec<_> = type_map
+        .iter_script_components()
+        .map(|&(component_id, _)| component_id)
+        .collect();
+    component_ids
         .iter()
         .filter_map(|component_id| {
             let slot = unsafe {
@@ -105,9 +102,6 @@ pub fn dispatch_collision_events_3d(world: &mut World) {
     let events: Vec<CollisionEvent3D> = match world.get_resource_mut::<PhysicsWorld3D>() {
         Some(physics_world) => physics_world.drain_collision_events(),
         None => return,
-    };
-    let Some(script_components) = script_components(world) else {
-        return;
     };
     let mut entries = Vec::new();
     let mut contacts = Vec::new();
@@ -135,7 +129,7 @@ pub fn dispatch_collision_events_3d(world: &mut World) {
             (event.entity_a, entity_a_bits, entity_b_bits),
             (event.entity_b, entity_b_bits, entity_a_bits),
         ] {
-            for gc_handle in enabled_script_handles(world, entity, &script_components) {
+            for gc_handle in enabled_script_handles(world, entity) {
                 entries.push(DispatchCollisionBatchEntry {
                     gc_handle,
                     entity_bits: self_bits,
@@ -173,9 +167,6 @@ pub fn dispatch_collision_events_2d(world: &mut World) {
             .collect(),
         None => return,
     };
-    let Some(script_components) = script_components(world) else {
-        return;
-    };
     let mut entries = Vec::new();
     let mut contacts = Vec::new();
     for event in &events {
@@ -200,7 +191,7 @@ pub fn dispatch_collision_events_2d(world: &mut World) {
             (event.entity_a, entity_a_bits, entity_b_bits),
             (event.entity_b, entity_b_bits, entity_a_bits),
         ] {
-            for gc_handle in enabled_script_handles(world, entity, &script_components) {
+            for gc_handle in enabled_script_handles(world, entity) {
                 entries.push(DispatchCollisionBatchEntry {
                     gc_handle,
                     entity_bits: self_bits,
@@ -235,9 +226,6 @@ pub fn dispatch_trigger_events_3d(world: &mut World) {
         Some(physics_world) => physics_world.drain_trigger_events(),
         None => return,
     };
-    let Some(script_components) = script_components(world) else {
-        return;
-    };
     let mut entries = Vec::new();
     for event in &events {
         let kind = trigger_event_kind_3d_to_u8(event.kind);
@@ -248,7 +236,7 @@ pub fn dispatch_trigger_events_3d(world: &mut World) {
             (event.entity_b, entity_b_bits, entity_a_bits),
         ] {
             entries.extend(
-                enabled_script_handles(world, entity, &script_components)
+                enabled_script_handles(world, entity)
                     .into_iter()
                     .map(|gc_handle| DispatchTriggerEntry {
                         gc_handle,
@@ -280,9 +268,6 @@ pub fn dispatch_trigger_events_2d(world: &mut World) {
             .collect(),
         None => return,
     };
-    let Some(script_components) = script_components(world) else {
-        return;
-    };
     let mut entries = Vec::new();
     for event in &events {
         let kind = trigger_event_kind_2d_to_u8(event.kind);
@@ -293,7 +278,7 @@ pub fn dispatch_trigger_events_2d(world: &mut World) {
             (event.entity_b, entity_b_bits, entity_a_bits),
         ] {
             entries.extend(
-                enabled_script_handles(world, entity, &script_components)
+                enabled_script_handles(world, entity)
                     .into_iter()
                     .map(|gc_handle| DispatchTriggerEntry {
                         gc_handle,

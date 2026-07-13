@@ -1265,6 +1265,7 @@ dependencies = [
  "acacia-vfx",
  "acacia-video",
  "acacia-window",
+ "criterion",
  "crossbeam-channel",
  "dashmap",
  "glam 0.30.10",

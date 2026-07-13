@@ -8,8 +8,40 @@ internal static class TransformFrameCache
     private static FrameState? t_state;
     [ThreadStatic]
     internal static Exception? EndFailureForTests;
+    [ThreadStatic]
+    internal static Action<
+        IReadOnlyDictionary<ulong, FfiTransform2D>,
+        IReadOnlyDictionary<ulong, FfiTransform3D>>? FlushOverrideForTests;
 
     internal static bool IsActive => t_state is { Depth: > 0 };
+
+    internal static void BeginPhase()
+    {
+        if (t_state is not null)
+            throw new InvalidOperationException("A transform phase cannot begin inside another transform scope.");
+        t_state = new FrameState { PhaseActive = true };
+    }
+
+    internal static void EndPhase()
+    {
+        var state = t_state;
+        if (state == null)
+            return;
+        if (!state.PhaseActive || state.Depth != 0)
+            throw new InvalidOperationException("A transform phase ended with an active callback scope.");
+        try
+        {
+            Flush(state.PhaseDirtyLocal2D, state.PhaseDirtyLocal3D);
+            Exception? testFailure = EndFailureForTests;
+            EndFailureForTests = null;
+            if (testFailure is not null)
+                throw testFailure;
+        }
+        finally
+        {
+            t_state = null;
+        }
+    }
 
     internal static void Begin()
     {
@@ -20,6 +52,8 @@ internal static class TransformFrameCache
             return;
         }
 
+        if (state.Depth == 0)
+            state.ClearCallback();
         state.Depth++;
     }
 
@@ -33,11 +67,21 @@ internal static class TransformFrameCache
         if (state.Depth > 0)
             return;
 
+        if (state.PhaseActive)
+        {
+            foreach (var (bits, transform) in state.DirtyLocal2D)
+                state.PhaseDirtyLocal2D[bits] = transform;
+            foreach (var (bits, transform) in state.DirtyLocal3D)
+                state.PhaseDirtyLocal3D[bits] = transform;
+            state.ClearCallback();
+            return;
+        }
+
         try
         {
             Exception? testFailure = EndFailureForTests;
             EndFailureForTests = null;
-            Flush(state);
+            Flush(state.DirtyLocal2D, state.DirtyLocal3D);
             if (testFailure is not null)
                 throw testFailure;
         }
@@ -52,6 +96,17 @@ internal static class TransformFrameCache
         t_state = null;
     }
 
+    internal static void DiscardCallback()
+    {
+        var state = t_state;
+        if (state == null)
+            return;
+        state.Depth = 0;
+        state.ClearCallback();
+        if (!state.PhaseActive)
+            t_state = null;
+    }
+
     internal static bool TryReadLocal2D(Entity entity, out FfiTransform2D transform)
     {
         var state = t_state;
@@ -61,6 +116,8 @@ internal static class TransformFrameCache
             if (state.DirtyLocal2D.TryGetValue(key, out transform))
                 return true;
             if (state.Local2D.TryGetValue(key, out transform))
+                return true;
+            if (state.PhaseDirtyLocal2D.TryGetValue(key, out transform))
                 return true;
         }
 
@@ -84,6 +141,11 @@ internal static class TransformFrameCache
             return true;
         if (state.Local2D.TryGetValue(key, out var current) && Same(current, transform))
             return true;
+        if (state.PhaseDirtyLocal2D.TryGetValue(key, out var pending) && Same(pending, transform))
+        {
+            state.Local2D[key] = transform;
+            return true;
+        }
 
         state.DirtyLocal2D[key] = transform;
         state.Local2D[key] = transform;
@@ -96,6 +158,8 @@ internal static class TransformFrameCache
         var state = t_state;
         if (state != null && state.World2D.TryGetValue(entity.Bits, out transform))
             return true;
+
+        FlushCommittedPhaseWritesForNativeRead();
 
         transform = default;
         return false;
@@ -115,6 +179,8 @@ internal static class TransformFrameCache
             if (state.DirtyLocal3D.TryGetValue(key, out transform))
                 return true;
             if (state.Local3D.TryGetValue(key, out transform))
+                return true;
+            if (state.PhaseDirtyLocal3D.TryGetValue(key, out transform))
                 return true;
         }
 
@@ -138,6 +204,11 @@ internal static class TransformFrameCache
             return true;
         if (state.Local3D.TryGetValue(key, out var current) && Same(current, transform))
             return true;
+        if (state.PhaseDirtyLocal3D.TryGetValue(key, out var pending) && Same(pending, transform))
+        {
+            state.Local3D[key] = transform;
+            return true;
+        }
 
         state.DirtyLocal3D[key] = transform;
         state.Local3D[key] = transform;
@@ -150,6 +221,8 @@ internal static class TransformFrameCache
         var state = t_state;
         if (state != null && state.World3D.TryGetValue(entity.Bits, out transform))
             return true;
+
+        FlushCommittedPhaseWritesForNativeRead();
 
         transform = default;
         return false;
@@ -164,14 +237,40 @@ internal static class TransformFrameCache
 
     internal static int PendingLocal3DWriteCountForTests => t_state?.DirtyLocal3D.Count ?? 0;
 
-    private static void Flush(FrameState state)
+    internal static int PendingPhaseLocal2DWriteCountForTests =>
+        t_state?.PhaseDirtyLocal2D.Count ?? 0;
+
+    internal static int PendingPhaseLocal3DWriteCountForTests =>
+        t_state?.PhaseDirtyLocal3D.Count ?? 0;
+
+    internal static void FlushCommittedPhaseWritesForNativeRead()
     {
-        if (state.DirtyLocal2D.Count > 0)
+        var state = t_state;
+        if (state == null || !state.PhaseActive)
+            return;
+        if (state.PhaseDirtyLocal2D.Count == 0 && state.PhaseDirtyLocal3D.Count == 0)
+            return;
+
+        Flush(state.PhaseDirtyLocal2D, state.PhaseDirtyLocal3D);
+        state.PhaseDirtyLocal2D.Clear();
+        state.PhaseDirtyLocal3D.Clear();
+    }
+
+    private static void Flush(
+        IReadOnlyDictionary<ulong, FfiTransform2D> dirtyLocal2D,
+        IReadOnlyDictionary<ulong, FfiTransform3D> dirtyLocal3D)
+    {
+        if (FlushOverrideForTests is { } flushOverride)
         {
-            var transforms = new Transform2D[state.DirtyLocal2D.Count];
-            var values = new (Vector2 Position, float Rotation, Vector2 Scale)[state.DirtyLocal2D.Count];
+            flushOverride(dirtyLocal2D, dirtyLocal3D);
+            return;
+        }
+        if (dirtyLocal2D.Count > 0)
+        {
+            var transforms = new Transform2D[dirtyLocal2D.Count];
+            var values = new (Vector2 Position, float Rotation, Vector2 Scale)[dirtyLocal2D.Count];
             int i = 0;
-            foreach (var (bits, transform) in state.DirtyLocal2D)
+            foreach (var (bits, transform) in dirtyLocal2D)
             {
                 transforms[i] = Transform2D.For(new Entity { Bits = bits });
                 values[i] = (
@@ -184,12 +283,12 @@ internal static class TransformFrameCache
             Transform2D.SetLocalTransforms(transforms, values);
         }
 
-        if (state.DirtyLocal3D.Count > 0)
+        if (dirtyLocal3D.Count > 0)
         {
-            var transforms = new Transform3D[state.DirtyLocal3D.Count];
-            var values = new NodePose[state.DirtyLocal3D.Count];
+            var transforms = new Transform3D[dirtyLocal3D.Count];
+            var values = new NodePose[dirtyLocal3D.Count];
             int i = 0;
-            foreach (var (bits, transform) in state.DirtyLocal3D)
+            foreach (var (bits, transform) in dirtyLocal3D)
             {
                 transforms[i] = Transform3D.For(new Entity { Bits = bits });
                 values[i] = new NodePose(
@@ -206,12 +305,25 @@ internal static class TransformFrameCache
     private sealed class FrameState
     {
         internal int Depth;
+        internal bool PhaseActive;
         internal readonly Dictionary<ulong, FfiTransform2D> Local2D = new();
         internal readonly Dictionary<ulong, FfiTransform2D> World2D = new();
         internal readonly Dictionary<ulong, FfiTransform2D> DirtyLocal2D = new();
         internal readonly Dictionary<ulong, FfiTransform3D> Local3D = new();
         internal readonly Dictionary<ulong, FfiTransform3D> World3D = new();
         internal readonly Dictionary<ulong, FfiTransform3D> DirtyLocal3D = new();
+        internal readonly Dictionary<ulong, FfiTransform2D> PhaseDirtyLocal2D = new();
+        internal readonly Dictionary<ulong, FfiTransform3D> PhaseDirtyLocal3D = new();
+
+        internal void ClearCallback()
+        {
+            Local2D.Clear();
+            World2D.Clear();
+            DirtyLocal2D.Clear();
+            Local3D.Clear();
+            World3D.Clear();
+            DirtyLocal3D.Clear();
+        }
     }
 
     private static bool Same(FfiTransform2D a, FfiTransform2D b)

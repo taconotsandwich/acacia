@@ -183,6 +183,8 @@ public sealed class Transform2D : Component2D
         if (count == 0)
             return;
 
+        TransformFrameCache.FlushCommittedPhaseWritesForNativeRead();
+
         var entities = ArrayPool<Entity>.Shared.Rent(count);
         var ffiPositions = ArrayPool<Vec2>.Shared.Rent(count);
         var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
@@ -267,6 +269,8 @@ public sealed class Transform2D : Component2D
         if (count == 0)
             return;
 
+        TransformFrameCache.FlushCommittedPhaseWritesForNativeRead();
+
         var entities = ArrayPool<Entity>.Shared.Rent(count);
         var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
         try
@@ -345,6 +349,8 @@ public sealed class Transform2D : Component2D
         if (count == 0)
             return;
 
+        TransformFrameCache.FlushCommittedPhaseWritesForNativeRead();
+
         var entities = ArrayPool<Entity>.Shared.Rent(count);
         var ffiPositions = ArrayPool<Vec2>.Shared.Rent(count);
         var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
@@ -386,6 +392,8 @@ public sealed class Transform2D : Component2D
             throw new ArgumentException("Destination rotation span is shorter than the transform batch.", nameof(rotations));
         if (count == 0)
             return;
+
+        TransformFrameCache.FlushCommittedPhaseWritesForNativeRead();
 
         var entities = ArrayPool<Entity>.Shared.Rent(count);
         var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
@@ -490,6 +498,8 @@ public sealed class Transform2D : Component2D
             throw new ArgumentException("Destination pose span is shorter than the transform batch.", nameof(poses));
         if (count == 0)
             return;
+
+        TransformFrameCache.FlushCommittedPhaseWritesForNativeRead();
 
         var entities = ArrayPool<Entity>.Shared.Rent(count);
         var ffiTransforms = ArrayPool<FfiTransform2D>.Shared.Rent(count);

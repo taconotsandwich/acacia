@@ -8,7 +8,6 @@ mod camera2d;
 #[path = "plugin/schedule.rs"]
 mod schedule;
 
-use crate::systems::ScriptActiveStates;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::managed_dispatch::{
     ManagedDispatchState, ManagedDispatchTransactionCleanup,
@@ -59,10 +58,6 @@ impl Plugin for ScriptingPlugin {
         if app.world.get_resource::<LayerNames>().is_none() {
             app.add_resource(LayerNames::default());
         }
-        if app.world.get_resource::<ScriptActiveStates>().is_none() {
-            app.add_resource(ScriptActiveStates::default());
-        }
-
         schedule::install_script_schedule(app);
     }
 }

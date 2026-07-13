@@ -2,12 +2,17 @@ mod active;
 mod batch;
 mod clone;
 mod guards;
+mod index;
 mod sequential;
 mod slots;
 mod teardown;
 
-pub use active::{dispatch_active_transitions, ScriptActiveStates};
+pub use active::dispatch_active_transitions;
 pub use clone::install_script_clone_observer;
+pub use index::ScriptDispatchIndex;
+pub(crate) use index::{
+    index_attached_script, indexed_handles_for_entity, remove_indexed_script, set_indexed_enabled,
+};
 #[cfg(any(feature = "internal-physics", test))]
 pub(crate) use sequential::run_script_dispatch_scope;
 pub use sequential::{

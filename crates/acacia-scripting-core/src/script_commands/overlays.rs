@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::mem::{size_of, MaybeUninit};
 
@@ -166,6 +166,7 @@ pub struct PendingBillboardRenderer {
 }
 
 thread_local! {
+    static OVERLAY_SCOPE_ACTIVE: Cell<bool> = const { Cell::new(false) };
     /// Read-through overlay holding ONLY the currently-dispatching script's
     /// pending writes. Cleared at each script scope boundary so cross-script
     /// reads see the start-of-phase snapshot, never another script's pending
@@ -238,6 +239,14 @@ thread_local! {
 /// Begin a per-script overlay scope, discarding any prior script's pending
 /// writes. Call immediately before invoking a script's callback.
 pub fn begin_script_overlay() {
+    let already_active = OVERLAY_SCOPE_ACTIVE.with(|active| active.replace(true));
+    if !already_active {
+        return;
+    }
+    clear_script_overlays();
+}
+
+fn clear_script_overlays() {
     OVERLAY.with(|o| o.borrow_mut().clear());
     OVERLAY_2D.with(|o| o.borrow_mut().clear());
     CAMERA_OVERLAY.with(|o| o.borrow_mut().clear());
@@ -264,27 +273,10 @@ pub fn begin_script_overlay() {
 /// End the current per-script overlay scope, discarding this script's pending
 /// writes. Call immediately after a script's callback returns.
 pub fn end_script_overlay() {
-    OVERLAY.with(|o| o.borrow_mut().clear());
-    OVERLAY_2D.with(|o| o.borrow_mut().clear());
-    CAMERA_OVERLAY.with(|o| o.borrow_mut().clear());
-    RIGIDBODY_OVERLAY.with(|o| o.borrow_mut().clear());
-    RIGIDBODY_2D_OVERLAY.with(|o| o.borrow_mut().clear());
-    CAMERA_2D_OVERLAY.with(|o| o.borrow_mut().clear());
-    SPRITE_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
-    TILEMAP_TILE_OVERLAY.with(|o| o.borrow_mut().clear());
-    LIGHT_OVERLAY.with(|o| o.borrow_mut().clear());
-    LIGHT_2D_OVERLAY.with(|o| o.borrow_mut().clear());
-    SHADOW_CASTER_2D_OVERLAY.with(|o| o.borrow_mut().clear());
-    BYTE_OVERLAY.with(|o| o.borrow_mut().clear());
-    NAME_OVERLAY.with(|o| o.borrow_mut().clear());
-    ACTIVE_OVERLAY.with(|o| o.borrow_mut().clear());
-    PARENT_OVERLAY.with(|o| o.borrow_mut().clear());
-    JOINT_OVERLAY.with(|o| o.borrow_mut().clear());
-    MESH_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
-    DECAL_OVERLAY.with(|o| o.borrow_mut().clear());
-    BILLBOARD_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
-    MESH_FILTER_OVERLAY.with(|o| o.borrow_mut().clear());
-    BLEND_SHAPE_OVERLAY.with(|o| o.borrow_mut().clear());
+    let was_active = OVERLAY_SCOPE_ACTIVE.with(|active| active.replace(false));
+    if was_active {
+        clear_script_overlays();
+    }
 }
 
 /// Record a pending full-transform write into the overlay (from `SetTransform`).

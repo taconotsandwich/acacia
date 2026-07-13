@@ -7,6 +7,7 @@ BenchmarkRunner.Run<FfiBoundaryBenchmarks>();
 [MemoryDiagnoser]
 public class FfiBoundaryBenchmarks
 {
+    private const int PhaseScriptCount = 4_096;
     private readonly Entity _entity = new() { Bits = 0x0000000100001000UL };
     private readonly FfiTransform3D _transform = new()
     {
@@ -50,6 +51,28 @@ public class FfiBoundaryBenchmarks
         {
             TransformFrameCache.TryQueueLocal3D(_entity, _transform);
             return TransformFrameCache.TryReadLocal3D(_entity, out _);
+        }
+        finally
+        {
+            TransformFrameCache.Discard();
+        }
+    }
+
+    [Benchmark]
+    public int TransformPhaseCoalescesCallbacks()
+    {
+        TransformFrameCache.BeginPhase();
+        try
+        {
+            for (int index = 0; index < PhaseScriptCount; index++)
+            {
+                TransformFrameCache.Begin();
+                var transform = _transform;
+                transform.Position.X = index;
+                TransformFrameCache.TryQueueLocal3D(_entity, transform);
+                TransformFrameCache.End();
+            }
+            return TransformFrameCache.PendingPhaseLocal3DWriteCountForTests;
         }
         finally
         {

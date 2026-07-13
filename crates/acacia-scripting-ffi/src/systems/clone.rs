@@ -103,6 +103,7 @@ fn reshell_cloned_scripts(world: &mut World, _source: Entity, cloned: Entity) {
         // Drop the handle-less placeholder slot: the fresh managed shell created
         // by the attach pass installs its own slot.
         let _ = world.remove_component_by_id(cloned, comp_id);
+        super::index::remove_indexed_script(world, cloned, comp_id);
 
         if enabled {
             // Stage the clone's already-deep-copied field values as pending

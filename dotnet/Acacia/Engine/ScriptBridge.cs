@@ -59,11 +59,14 @@ public static class ScriptBridge
         // marked thread here and an unmarked one on any user-spawned thread.
         ScriptThread.MarkCurrent();
         var fatal = false;
+        var callbackSucceeded = false;
+        ScriptOwnerCache.BeginImplicitWriteBatch();
         try
         {
             EntityFrameCache.Begin();
             TransformFrameCache.Begin();
             body();
+            callbackSucceeded = true;
         }
         catch (EngineAccessException ex)
         {
@@ -84,7 +87,29 @@ public static class ScriptBridge
         {
             try
             {
-                TransformFrameCache.End();
+                if (callbackSucceeded)
+                    ScriptOwnerCache.EndImplicitWriteBatch();
+                else
+                    ScriptOwnerCache.DiscardImplicitWriteBatch();
+            }
+            catch (EngineAccessException ex)
+            {
+                callbackSucceeded = false;
+                EngineAccessFatal.Report(ex);
+                fatal = true;
+            }
+            catch (Exception ex)
+            {
+                callbackSucceeded = false;
+                Console.Error.WriteLine(
+                    $"[Acacia] Script callback '{operation}' field flush threw and was contained: {ex}");
+            }
+            try
+            {
+                if (callbackSucceeded)
+                    TransformFrameCache.End();
+                else
+                    TransformFrameCache.DiscardCallback();
                 EntityFrameCache.End();
             }
             catch (Exception ex)
@@ -105,11 +130,14 @@ public static class ScriptBridge
     {
         ScriptThread.MarkCurrent();
         Exception? fatal = null;
+        var callbackSucceeded = false;
+        ScriptOwnerCache.BeginImplicitWriteBatch();
         try
         {
             EntityFrameCache.Begin();
             TransformFrameCache.Begin();
             body();
+            callbackSucceeded = true;
         }
         catch (Exception error) when (IsDispatchFatal(error))
         {
@@ -124,7 +152,30 @@ public static class ScriptBridge
         {
             try
             {
-                TransformFrameCache.End();
+                if (callbackSucceeded)
+                    ScriptOwnerCache.EndImplicitWriteBatch();
+                else
+                    ScriptOwnerCache.DiscardImplicitWriteBatch();
+            }
+            catch (Exception error)
+            {
+                callbackSucceeded = false;
+                if (IsDispatchFatal(error))
+                {
+                    fatal ??= error;
+                }
+                else
+                {
+                    Console.Error.WriteLine(
+                        $"[Acacia] Script callback '{operation}' field flush threw and was contained: {error}");
+                }
+            }
+            try
+            {
+                if (callbackSucceeded)
+                    TransformFrameCache.End();
+                else
+                    TransformFrameCache.DiscardCallback();
                 EntityFrameCache.End();
             }
             catch (Exception error)
@@ -141,6 +192,29 @@ public static class ScriptBridge
                         $"[Acacia] Script callback '{operation}' transform flush threw and was contained: {error}");
                 }
             }
+        }
+        return fatal;
+    }
+
+    internal static Exception? CompleteTransformPhase(Exception? fatal)
+    {
+        try
+        {
+            TransformFrameCache.EndPhase();
+        }
+        catch (Exception error)
+        {
+            TransformFrameCache.Discard();
+            if (fatal is not null)
+            {
+                Console.Error.WriteLine(
+                    $"[Acacia] Managed phase transform flush failed after a fatal callback: {error}");
+                return fatal;
+            }
+            if (IsDispatchFatal(error))
+                return error;
+            Console.Error.WriteLine(
+                $"[Acacia] Managed phase transform flush threw and was contained: {error}");
         }
         return fatal;
     }

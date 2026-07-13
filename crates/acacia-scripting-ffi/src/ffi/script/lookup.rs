@@ -66,6 +66,10 @@ pub unsafe extern "C" fn acacia_script_collect_handles(
             return Err(StatusCode::EntityDead);
         }
 
+        if let Some(handles) = crate::systems::indexed_handles_for_entity(world, e, false) {
+            return Ok(handles);
+        }
+
         let Some(stm) = world.get_resource::<ScriptTypeMap>() else {
             // No managed script runtime on this world: no scripts to find. This
             // is a success with an empty result, not an error.

@@ -43,9 +43,19 @@ public sealed class ScriptDispatchPacketTests : IDisposable
     private const int CanonicalEntryOffset =
         ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchControlSize;
 
-    public ScriptDispatchPacketTests() => ScriptOwnerCache.EvictAll();
+    public ScriptDispatchPacketTests()
+    {
+        ScriptOwnerCache.EvictAll();
+        ScriptDispatchPacket.OverlayBeginForTests = static () => { };
+        ScriptDispatchPacket.OverlayEndForTests = static () => { };
+    }
 
-    public void Dispose() => ScriptOwnerCache.EvictAll();
+    public void Dispose()
+    {
+        ScriptDispatchPacket.OverlayBeginForTests = null;
+        ScriptDispatchPacket.OverlayEndForTests = null;
+        ScriptOwnerCache.EvictAll();
+    }
 
     [Fact]
     public unsafe void HeaderOnlyCapacityIsRejectedWithoutClaimingAResponsePacket()

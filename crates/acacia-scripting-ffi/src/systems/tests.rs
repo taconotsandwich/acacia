@@ -627,6 +627,77 @@ fn active_transitions_steady_state_makes_no_managed_crossings() {
 }
 
 #[test]
+fn active_transitions_steady_state_does_not_mark_script_slots_changed() {
+    clear_world_ptr();
+    reset_counts();
+
+    let mut world = setup_world_with_dispatcher();
+    world.register_component::<acacia_ecs::Disabled>("Disabled");
+    world.register_component::<acacia_ecs::DisabledByParent>("DisabledByParent");
+    let entity = world.spawn();
+    let tid = ScriptTypeId(42);
+    let component = register_script_type(&mut world, tid, "ActiveUnchanged", CallbackMask::ALL);
+    add_script(&mut world, entity, tid, 420, CallbackMask::ALL, true, true);
+    let consumer = world.register_consumer("script-active-unchanged-test");
+
+    script_active_transitions(&mut world);
+    world.clear_change_bits_for_consumer(consumer);
+    script_active_transitions(&mut world);
+
+    let (table, row) = world
+        .archetypes()
+        .tables_iter()
+        .find_map(|table| {
+            table
+                .entities()
+                .iter()
+                .position(|candidate| *candidate == entity)
+                .map(|row| (table, row))
+        })
+        .expect("script entity archetype");
+    assert!(!table
+        .dirty_bits(component, consumer)
+        .expect("script slot dirty bits")
+        .test(row));
+}
+
+#[test]
+fn first_dispatch_bootstraps_preexisting_slots_once() {
+    clear_world_ptr();
+    reset_counts();
+
+    let mut world = setup_world_with_dispatcher();
+    let entity = world.spawn();
+    let tid = ScriptTypeId(43);
+    register_script_type(
+        &mut world,
+        tid,
+        "Bootstrap",
+        CallbackMask(CallbackMask::CB_UPDATE),
+    );
+    add_script(
+        &mut world,
+        entity,
+        tid,
+        430,
+        CallbackMask(CallbackMask::CB_UPDATE),
+        true,
+        true,
+    );
+    assert!(world.get_resource::<ScriptDispatchIndex>().is_none());
+
+    script_update(&mut world, 0.016);
+    script_fixed_update(&mut world, 0.016);
+    script_late_update(&mut world, 0.016);
+
+    let index = world.resource::<ScriptDispatchIndex>();
+    assert_eq!(index.len(), 1);
+    assert_eq!(index.rebuild_count(), 1);
+    assert_eq!(index.metadata_sync_count(), 0);
+    assert_eq!(update_count(), 1);
+}
+
+#[test]
 fn script_update_start_only_fires_once() {
     clear_world_ptr();
     reset_counts();
@@ -1184,7 +1255,7 @@ fn fixed_and_late_reuse_dispatch_scratch() {
     script_fixed_update(&mut world, 0.02);
     let capacity = world
         .resource::<ScriptDispatchScratch>()
-        .active_slots
+        .phase_entries
         .capacity();
     assert!(capacity >= 8);
     assert_eq!(fixed_count(), 8);
@@ -1193,7 +1264,7 @@ fn fixed_and_late_reuse_dispatch_scratch() {
     assert_eq!(
         world
             .resource::<ScriptDispatchScratch>()
-            .active_slots
+            .phase_entries
             .capacity(),
         capacity
     );
@@ -1203,7 +1274,7 @@ fn fixed_and_late_reuse_dispatch_scratch() {
     assert_eq!(
         world
             .resource::<ScriptDispatchScratch>()
-            .active_slots
+            .phase_entries
             .capacity(),
         capacity
     );
