@@ -455,9 +455,6 @@ impl PhaseExecutor {
                 system.run(world);
                 let elapsed_us = start.elapsed().as_secs_f64() * 1_000_000.0;
                 clear_debug_access();
-                for cid in system.consumer_ids() {
-                    world.clear_change_bits_for_consumer(cid);
-                }
                 timings.push((name, elapsed_us));
             }
         } else {
@@ -470,9 +467,6 @@ impl PhaseExecutor {
                     system.run(world);
                     let elapsed_us = start.elapsed().as_secs_f64() * 1_000_000.0;
                     clear_debug_access();
-                    for cid in system.consumer_ids() {
-                        world.clear_change_bits_for_consumer(cid);
-                    }
                     timings.push((name, elapsed_us));
                 }
             }
@@ -489,10 +483,6 @@ impl PhaseExecutor {
                 set_debug_access(system.access());
                 system.run(world);
                 clear_debug_access();
-                // Clear this system's per-consumer change bits.
-                for cid in system.consumer_ids() {
-                    world.clear_change_bits_for_consumer(cid);
-                }
             }
         } else {
             for set in &mut self.sets {
@@ -501,9 +491,6 @@ impl PhaseExecutor {
                     set_debug_access(system.access());
                     system.run(world);
                     clear_debug_access();
-                    for cid in system.consumer_ids() {
-                        world.clear_change_bits_for_consumer(cid);
-                    }
                 }
             }
         }
@@ -614,12 +601,6 @@ fn spawn_system<'scope>(
         unsafe { system.run_unsafe(context.cell) };
         clear_debug_access();
 
-        // Clear this system's per-consumer change bits.
-        // SAFETY: clear_change_bits_for_consumer only touches atomic bitvec words
-        // for this specific consumer, which no other system accesses concurrently.
-        for cid in system.consumer_ids() {
-            unsafe { context.cell.clear_change_bits_for_consumer(cid) };
-        }
         context.completed.fetch_add(1, Ordering::AcqRel);
 
         // Notify dependents.

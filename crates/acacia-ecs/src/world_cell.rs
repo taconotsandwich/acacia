@@ -241,17 +241,12 @@ impl<'w> UnsafeWorldCell<'w> {
         unsafe { &mut *World::events_raw_mut(self.world) }
     }
 
-    /// Clear dirty and added bits for one consumer without materializing `&World`.
-    ///
-    /// # Safety
-    ///
-    /// The caller must ensure this does not race with structural archetype
-    /// mutation. Per-consumer bit clearing only touches atomic change-bit words.
-    pub unsafe fn clear_change_bits_for_consumer(
-        &self,
-        consumer: crate::change_detection::ConsumerId,
-    ) {
-        unsafe { World::clear_change_bits_for_consumer_raw(self.world, consumer) };
+    pub unsafe fn change_cursor(&self) -> crate::change_detection::ChangeCursor {
+        unsafe { (&*self.world).change_cursor() }
+    }
+
+    pub unsafe fn next_change_cursor(&self) -> crate::change_detection::ChangeCursor {
+        unsafe { (&*self.world).next_change_cursor() }
     }
 }
 

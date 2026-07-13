@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use acacia_core::{ArchetypeId, ComponentInfo, ComponentTypeId, Entity};
 
 use crate::blob_vec::BlobVec;
-use crate::change_detection::{AtomicBitVec, ConsumerId};
+use crate::change_detection::{ChangeCursor, ChangeRead, ComponentChangeTrackers, RowChange};
 
 // ---------------------------------------------------------------------------
 // ArchetypeTable
@@ -21,14 +21,9 @@ pub struct ArchetypeTable {
     entities: Vec<Entity>,
     /// Component data columns, keyed by component type.
     columns: HashMap<ComponentTypeId, BlobVec>,
-    /// Per-component, per-consumer dirty bit vectors for change detection.
-    /// `dirty[type_id][consumer_id]` tracks mutations for that consumer.
-    dirty: HashMap<ComponentTypeId, Vec<AtomicBitVec>>,
-    /// Per-component, per-consumer added bit vectors. A bit is set when a row
-    /// is first pushed into this table (spawn or archetype move).
-    added: HashMap<ComponentTypeId, Vec<AtomicBitVec>>,
-    /// Number of registered consumers when this table was created or last grown.
-    consumer_count: u32,
+    /// Per-component row versions. Storage is fixed per row and does not grow
+    /// with the number of systems or external change readers.
+    changes: HashMap<ComponentTypeId, ComponentChangeTrackers>,
 }
 
 impl ArchetypeTable {
@@ -36,12 +31,7 @@ impl ArchetypeTable {
     ///
     /// `component_infos` provides both the type ids and the memory/drop
     /// metadata needed to construct each `BlobVec` column.
-    /// `consumer_count` is the number of registered change-detection consumers.
-    pub fn new(
-        id: ArchetypeId,
-        component_infos: &[(ComponentTypeId, &ComponentInfo)],
-        consumer_count: u32,
-    ) -> Self {
+    pub fn new(id: ArchetypeId, component_infos: &[(ComponentTypeId, &ComponentInfo)]) -> Self {
         let mut component_types: Vec<ComponentTypeId> =
             component_infos.iter().map(|(tid, _)| *tid).collect();
         component_types.sort_unstable();
@@ -54,20 +44,9 @@ impl ArchetypeTable {
             })
             .collect();
 
-        let dirty = component_infos
+        let changes = component_infos
             .iter()
-            .map(|(tid, _)| {
-                let bitvecs = (0..consumer_count).map(|_| AtomicBitVec::new(0)).collect();
-                (*tid, bitvecs)
-            })
-            .collect();
-
-        let added = component_infos
-            .iter()
-            .map(|(tid, _)| {
-                let bitvecs = (0..consumer_count).map(|_| AtomicBitVec::new(0)).collect();
-                (*tid, bitvecs)
-            })
+            .map(|(tid, _)| (*tid, ComponentChangeTrackers::new()))
             .collect();
 
         Self {
@@ -75,9 +54,7 @@ impl ArchetypeTable {
             component_types,
             entities: Vec::new(),
             columns,
-            dirty,
-            added,
-            consumer_count,
+            changes,
         }
     }
 
@@ -123,16 +100,24 @@ impl ArchetypeTable {
     ///
     /// Each `*const u8` in `component_data` must point to a valid,
     /// fully-initialised value whose type matches the corresponding column.
-    pub unsafe fn push_row(
+    pub(crate) unsafe fn push_row(
         &mut self,
         entity: Entity,
         component_data: &[(ComponentTypeId, *const u8)],
+        change_data: &[(ComponentTypeId, RowChange)],
     ) -> usize {
         assert_eq!(
             component_data.len(),
             self.component_types.len(),
             "component_data length ({}) does not match archetype column count ({})",
             component_data.len(),
+            self.component_types.len(),
+        );
+        assert_eq!(
+            change_data.len(),
+            self.component_types.len(),
+            "change_data length ({}) does not match archetype column count ({})",
+            change_data.len(),
             self.component_types.len(),
         );
 
@@ -149,25 +134,11 @@ impl ArchetypeTable {
             unsafe { col.push(*ptr) };
         }
 
-        let new_len = self.entities.len();
-        for bitvecs in self.dirty.values_mut() {
-            for bv in bitvecs.iter_mut() {
-                bv.grow(new_len);
-            }
-        }
-        for bitvecs in self.added.values_mut() {
-            for bv in bitvecs.iter_mut() {
-                bv.grow(new_len);
-            }
-        }
-
-        // Mark every column as added for this row (all consumers).
-        for (type_id, _) in component_data {
-            if let Some(bitvecs) = self.added.get(type_id) {
-                for bv in bitvecs {
-                    bv.set(row);
-                }
-            }
+        for (type_id, change) in change_data {
+            self.changes
+                .get_mut(type_id)
+                .unwrap_or_else(|| panic!("component type {:?} has no change tracker", type_id))
+                .push(*change);
         }
 
         row
@@ -192,16 +163,8 @@ impl ArchetypeTable {
             col.swap_remove(row);
         }
 
-        for bitvecs in self.dirty.values_mut() {
-            for bv in bitvecs.iter_mut() {
-                bv.swap_remove(row, last);
-            }
-        }
-
-        for bitvecs in self.added.values_mut() {
-            for bv in bitvecs.iter_mut() {
-                bv.swap_remove(row, last);
-            }
+        for trackers in self.changes.values_mut() {
+            trackers.swap_remove(row);
         }
 
         if row == last {
@@ -228,16 +191,8 @@ impl ArchetypeTable {
             col.swap_remove_forget(row);
         }
 
-        for bitvecs in self.dirty.values_mut() {
-            for bv in bitvecs.iter_mut() {
-                bv.swap_remove(row, last);
-            }
-        }
-
-        for bitvecs in self.added.values_mut() {
-            for bv in bitvecs.iter_mut() {
-                bv.swap_remove(row, last);
-            }
+        for trackers in self.changes.values_mut() {
+            trackers.swap_remove(row);
         }
 
         if row == last {
@@ -261,95 +216,63 @@ impl ArchetypeTable {
         self.columns.get_mut(&type_id)
     }
 
-    /// Return a shared reference to the dirty bit vector for `component` and
-    /// a specific consumer, if present.
     #[inline]
-    pub fn dirty_bits(
+    pub(crate) fn row_change(&self, component: ComponentTypeId, row: usize) -> Option<RowChange> {
+        self.changes
+            .get(&component)
+            .map(|trackers| trackers.get(row))
+    }
+
+    #[inline]
+    pub(crate) fn row_changed_since(
         &self,
         component: ComponentTypeId,
-        consumer: ConsumerId,
-    ) -> Option<&AtomicBitVec> {
-        self.dirty
-            .get(&component)
-            .and_then(|v| v.get(consumer.0 as usize))
+        row: usize,
+        read: ChangeRead,
+    ) -> bool {
+        self.row_change(component, row)
+            .is_some_and(|change| read.contains(change.changed))
     }
 
-    /// Return a shared reference to the added bit vector for `component` and
-    /// a specific consumer, if present.
     #[inline]
-    pub fn added_bits(
+    pub(crate) fn row_added_since(
         &self,
         component: ComponentTypeId,
-        consumer: ConsumerId,
-    ) -> Option<&AtomicBitVec> {
-        self.added
+        row: usize,
+        read: ChangeRead,
+    ) -> bool {
+        self.row_change(component, row)
+            .is_some_and(|change| read.contains(change.added))
+    }
+
+    #[inline]
+    pub(crate) fn mark_changed(
+        &self,
+        component: ComponentTypeId,
+        row: usize,
+        cursor: ChangeCursor,
+    ) {
+        self.changes
             .get(&component)
-            .and_then(|v| v.get(consumer.0 as usize))
+            .expect("component change tracker must exist")
+            .mark_changed(row, cursor);
     }
 
-    /// Return the full slice of dirty bit vectors (one per consumer) for a
-    /// component, if present. Used by `WriteFetch` to mark all consumers.
     #[inline]
-    pub fn dirty_bits_all(&self, component: ComponentTypeId) -> Option<&[AtomicBitVec]> {
-        self.dirty.get(&component).map(|v| v.as_slice())
+    pub(crate) fn changed_slots(
+        &self,
+        component: ComponentTypeId,
+    ) -> Option<&[std::sync::atomic::AtomicU64]> {
+        self.changes
+            .get(&component)
+            .map(ComponentChangeTrackers::changed_slots)
     }
 
-    /// Return the full slice of added bit vectors (one per consumer) for a
-    /// component, if present.
-    #[inline]
-    pub fn added_bits_all(&self, component: ComponentTypeId) -> Option<&[AtomicBitVec]> {
-        self.added.get(&component).map(|v| v.as_slice())
-    }
-
-    /// Clear dirty and added bits for a specific consumer across all component
-    /// columns in this table.
-    pub fn clear_change_bits_for_consumer(&self, consumer: ConsumerId) {
-        let idx = consumer.0 as usize;
-        for bitvecs in self.dirty.values() {
-            if let Some(bv) = bitvecs.get(idx) {
-                bv.clear_all();
-            }
-        }
-        for bitvecs in self.added.values() {
-            if let Some(bv) = bitvecs.get(idx) {
-                bv.clear_all();
-            }
-        }
-    }
-
-    /// Clear ALL dirty and added bits for ALL consumers across all columns.
-    /// Used by the legacy `clear_change_bits()` path.
-    pub fn clear_all_change_bits(&self) {
-        for bitvecs in self.dirty.values() {
-            for bv in bitvecs {
-                bv.clear_all();
-            }
-        }
-        for bitvecs in self.added.values() {
-            for bv in bitvecs {
-                bv.clear_all();
-            }
-        }
-    }
-
-    /// Ensure this table has bitsets for at least `count` consumers.
-    /// Called when new consumers are registered after table creation.
-    pub fn grow_consumers(&mut self, count: u32) {
-        if count <= self.consumer_count {
-            return;
-        }
-        let entity_len = self.entities.len();
-        for bitvecs in self.dirty.values_mut() {
-            while (bitvecs.len() as u32) < count {
-                bitvecs.push(AtomicBitVec::new(entity_len));
-            }
-        }
-        for bitvecs in self.added.values_mut() {
-            while (bitvecs.len() as u32) < count {
-                bitvecs.push(AtomicBitVec::new(entity_len));
-            }
-        }
-        self.consumer_count = count;
+    #[cfg(test)]
+    pub(crate) fn change_tracker_len(&self, component: ComponentTypeId) -> Option<usize> {
+        self.changes
+            .get(&component)
+            .map(ComponentChangeTrackers::len)
     }
 
     /// Return the entity handle stored at `row`.
@@ -380,16 +303,10 @@ impl ArchetypeTable {
             .map(|(tid, blob)| (*tid, blob.clone_from()))
             .collect();
 
-        let dirty = self
-            .dirty
+        let changes = self
+            .changes
             .iter()
-            .map(|(tid, bitvecs)| (*tid, bitvecs.to_vec()))
-            .collect();
-
-        let added = self
-            .added
-            .iter()
-            .map(|(tid, bitvecs)| (*tid, bitvecs.to_vec()))
+            .map(|(tid, trackers)| (*tid, trackers.clone_deep()))
             .collect();
 
         Self {
@@ -397,9 +314,7 @@ impl ArchetypeTable {
             component_types: self.component_types.clone(),
             entities: self.entities.clone(),
             columns,
-            dirty,
-            added,
-            consumer_count: self.consumer_count,
+            changes,
         }
     }
 }
@@ -429,7 +344,7 @@ impl Archetypes {
     /// Create the `Archetypes` collection with the mandatory empty archetype
     /// pre-inserted at index 0 (`ArchetypeId::EMPTY`).
     pub fn new() -> Self {
-        let empty_table = ArchetypeTable::new(ArchetypeId::EMPTY, &[], 0);
+        let empty_table = ArchetypeTable::new(ArchetypeId::EMPTY, &[]);
         let mut by_components = HashMap::new();
         by_components.insert(Vec::new(), ArchetypeId::EMPTY);
 
@@ -470,7 +385,6 @@ impl Archetypes {
     pub fn get_or_insert(
         &mut self,
         component_infos: &[(ComponentTypeId, &ComponentInfo)],
-        consumer_count: u32,
     ) -> ArchetypeId {
         let mut key: Vec<ComponentTypeId> = component_infos.iter().map(|(tid, _)| *tid).collect();
         key.sort_unstable();
@@ -480,18 +394,11 @@ impl Archetypes {
         }
 
         let new_id = ArchetypeId(self.tables.len() as u32);
-        let table = ArchetypeTable::new(new_id, component_infos, consumer_count);
+        let table = ArchetypeTable::new(new_id, component_infos);
         self.tables.push(table);
         self.generation += 1;
         self.by_components.insert(key, new_id);
         new_id
-    }
-
-    /// Ensure all tables have bitsets for at least `count` consumers.
-    pub fn grow_consumers(&mut self, count: u32) {
-        for table in &mut self.tables {
-            table.grow_consumers(count);
-        }
     }
 
     /// Check the add-edge cache for the archetype reached by adding `add` to
@@ -607,10 +514,18 @@ mod tests {
     use acacia_core::{ArchetypeId, ComponentInfo, ComponentTypeId, Entity};
 
     use super::{ArchetypeTable, Archetypes};
+    use crate::change_detection::RowChange;
 
     fn test_info<T: 'static>(name: &'static str) -> (ComponentTypeId, ComponentInfo) {
         let info = ComponentInfo::of::<T>(name);
         (info.type_id, info)
+    }
+
+    fn unchanged(ids: &[ComponentTypeId]) -> Vec<(ComponentTypeId, RowChange)> {
+        ids.iter()
+            .copied()
+            .map(|id| (id, RowChange::default()))
+            .collect()
     }
 
     unsafe fn read_val<T: Copy>(ptr: *const u8) -> T {
@@ -640,7 +555,6 @@ mod tests {
         let mut table = ArchetypeTable::new(
             ArchetypeId(1),
             &[(u32_tid, &u32_info), (f32_tid, &f32_info)],
-            0,
         );
 
         let entity = Entity::new(0, 1);
@@ -654,6 +568,7 @@ mod tests {
                     (u32_tid, &u32_val as *const u32 as *const u8),
                     (f32_tid, &f32_val as *const f32 as *const u8),
                 ],
+                &unchanged(&[u32_tid, f32_tid]),
             )
         };
 
@@ -677,7 +592,7 @@ mod tests {
     fn swap_remove_preserves_data() {
         let (u32_tid, u32_info) = test_info::<u32>("u32");
 
-        let mut table = ArchetypeTable::new(ArchetypeId(1), &[(u32_tid, &u32_info)], 0);
+        let mut table = ArchetypeTable::new(ArchetypeId(1), &[(u32_tid, &u32_info)]);
 
         let e0 = Entity::new(0, 1);
         let e1 = Entity::new(1, 1);
@@ -686,7 +601,11 @@ mod tests {
         let vals: [(Entity, u32); 3] = [(e0, 10), (e1, 20), (e2, 30)];
         for (entity, val) in &vals {
             unsafe {
-                table.push_row(*entity, &[(u32_tid, val as *const u32 as *const u8)]);
+                table.push_row(
+                    *entity,
+                    &[(u32_tid, val as *const u32 as *const u8)],
+                    &unchanged(&[u32_tid]),
+                );
             }
         }
 
@@ -712,7 +631,7 @@ mod tests {
     fn swap_remove_last_no_swap() {
         let (u32_tid, u32_info) = test_info::<u32>("u32");
 
-        let mut table = ArchetypeTable::new(ArchetypeId(1), &[(u32_tid, &u32_info)], 0);
+        let mut table = ArchetypeTable::new(ArchetypeId(1), &[(u32_tid, &u32_info)]);
 
         let e0 = Entity::new(0, 1);
         let e1 = Entity::new(1, 1);
@@ -721,8 +640,16 @@ mod tests {
         let v1: u32 = 2;
 
         unsafe {
-            table.push_row(e0, &[(u32_tid, &v0 as *const u32 as *const u8)]);
-            table.push_row(e1, &[(u32_tid, &v1 as *const u32 as *const u8)]);
+            table.push_row(
+                e0,
+                &[(u32_tid, &v0 as *const u32 as *const u8)],
+                &unchanged(&[u32_tid]),
+            );
+            table.push_row(
+                e1,
+                &[(u32_tid, &v1 as *const u32 as *const u8)],
+                &unchanged(&[u32_tid]),
+            );
         }
 
         // Remove the last row (index 1); no entity should be swapped.
@@ -742,7 +669,6 @@ mod tests {
         let mut table = ArchetypeTable::new(
             ArchetypeId(1),
             &[(u32_tid, &u32_info), (f32_tid, &f32_info)],
-            0,
         );
 
         for i in 0..5u32 {
@@ -755,6 +681,7 @@ mod tests {
                         (u32_tid, &i as *const u32 as *const u8),
                         (f32_tid, &f as *const f32 as *const u8),
                     ],
+                    &unchanged(&[u32_tid, f32_tid]),
                 );
             }
         }
@@ -763,6 +690,39 @@ mod tests {
         assert_eq!(n, 5);
         assert_eq!(table.get_column(u32_tid).unwrap().len(), n);
         assert_eq!(table.get_column(f32_tid).unwrap().len(), n);
+    }
+
+    #[test]
+    fn change_trackers_follow_live_rows_after_high_water_churn() {
+        let (u32_tid, u32_info) = test_info::<u32>("u32");
+        let mut table = ArchetypeTable::new(ArchetypeId(1), &[(u32_tid, &u32_info)]);
+
+        for index in 0..1024u32 {
+            let value = index;
+            unsafe {
+                table.push_row(
+                    Entity::new(index, 1),
+                    &[(u32_tid, &value as *const u32 as *const u8)],
+                    &unchanged(&[u32_tid]),
+                );
+            }
+        }
+        assert_eq!(table.change_tracker_len(u32_tid), Some(1024));
+
+        while !table.is_empty() {
+            table.swap_remove_row(0);
+        }
+        assert_eq!(table.change_tracker_len(u32_tid), Some(0));
+
+        let value = 7u32;
+        unsafe {
+            table.push_row(
+                Entity::new(2048, 1),
+                &[(u32_tid, &value as *const u32 as *const u8)],
+                &unchanged(&[u32_tid]),
+            );
+        }
+        assert_eq!(table.change_tracker_len(u32_tid), Some(1));
     }
 
     // --- archetype_identity_order_independent ---
@@ -774,8 +734,8 @@ mod tests {
 
         let mut archetypes = Archetypes::new();
 
-        let id_a = archetypes.get_or_insert(&[(u32_tid, &u32_info), (f32_tid, &f32_info)], 0);
-        let id_b = archetypes.get_or_insert(&[(f32_tid, &f32_info), (u32_tid, &u32_info)], 0);
+        let id_a = archetypes.get_or_insert(&[(u32_tid, &u32_info), (f32_tid, &f32_info)]);
+        let id_b = archetypes.get_or_insert(&[(f32_tid, &f32_info), (u32_tid, &u32_info)]);
 
         assert_eq!(
             id_a, id_b,
@@ -815,8 +775,8 @@ mod tests {
 
         let mut archetypes = Archetypes::new();
 
-        let id1 = archetypes.get_or_insert(&[(u32_tid, &u32_info)], 0);
-        let id2 = archetypes.get_or_insert(&[(u32_tid, &u32_info)], 0);
+        let id1 = archetypes.get_or_insert(&[(u32_tid, &u32_info)]);
+        let id2 = archetypes.get_or_insert(&[(u32_tid, &u32_info)]);
 
         assert_eq!(id1, id2);
         // Empty archetype + one new archetype = 2 total.
@@ -834,14 +794,17 @@ mod tests {
         let mut table = ArchetypeTable::new(
             ArchetypeId(1),
             &[(u32_tid, &u32_info), (f32_tid, &f32_info)],
-            0,
         );
 
         let entity = Entity::new(0, 1);
         let u32_val: u32 = 99;
 
         unsafe {
-            table.push_row(entity, &[(u32_tid, &u32_val as *const u32 as *const u8)]);
+            table.push_row(
+                entity,
+                &[(u32_tid, &u32_val as *const u32 as *const u8)],
+                &unchanged(&[u32_tid]),
+            );
         }
     }
 }

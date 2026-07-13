@@ -6,19 +6,16 @@
 //! module provides exactly that storage.
 //!
 //! The replication module owns one `u32` per (replicated component type,
-//! archetype, row). Whenever an archetype's dirty bit for a slot is observed
-//! to be set, the corresponding tick is bumped to the current
-//! `ReplicationClock`. Unlike the ECS dirty bitset (cleared at every phase
-//! boundary), the tick column persists for the whole tick, so `NetSync`
-//! running in `LateUpdate` still sees mutations performed in `Update` and
-//! `FixedUpdate`.
+//! archetype, row). Whenever the replication change reader observes a slot,
+//! the corresponding tick is bumped to the current `ReplicationClock`. The
+//! tick column persists for connection ack and baseline comparisons.
 //!
 //! Tick zero is the "never observed" sentinel. The first real tick is 1.
 //!
-//! The clock advances at the start of `NetSync`. Concurrent ECS writes during
-//! the tick set the dirty bit (as always); `NetSync` runs after `Update` /
-//! `LateUpdate` system bodies in `LateUpdate` exclusive-system order and
-//! consumes the dirty bits, advancing the per-slot tick column.
+//! The clock advances at the start of `NetSync`. `NetSync` runs after
+//! `Update` / `LateUpdate` system bodies in `LateUpdate` exclusive-system
+//! order and commits its independent change reader after advancing the tick
+//! columns.
 
 use std::collections::HashMap;
 
@@ -115,7 +112,8 @@ impl TickColumn {
 ///
 /// Keyed by `(ComponentTypeId, ArchetypeId)` so we only allocate columns for
 /// archetypes that actually contain a replicated type. The ECS keeps its
-/// dirty bitset; this module reads that bitset and advances ticks here.
+/// change journal; the replication pass reads that journal and advances ticks
+/// here.
 pub struct ReplicationTicks {
     columns: HashMap<(ComponentTypeId, ArchetypeId), TickColumn>,
     /// Reverse lookup: wire id -> Rust `ComponentTypeId`. Used by the apply

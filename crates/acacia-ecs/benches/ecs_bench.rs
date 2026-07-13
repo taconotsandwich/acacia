@@ -1,7 +1,8 @@
-use criterion::{criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, BatchSize, BenchmarkId, Criterion};
 
 use acacia_ecs::component::Component;
 use acacia_ecs::world::World;
+use acacia_ecs::ChangeReader;
 
 #[derive(Debug, Clone, Copy)]
 #[allow(dead_code)]
@@ -65,5 +66,96 @@ fn bench_archetype_iteration(c: &mut Criterion) {
     });
 }
 
-criterion_group!(benches, bench_archetype_iteration);
+fn world_with_positions(rows: u32) -> World {
+    let mut world = World::new();
+    world.register_component::<Position>("Position");
+    for index in 0..rows {
+        let entity = world.spawn();
+        world.insert(
+            entity,
+            Position {
+                x: index as f32,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+    }
+    world
+}
+
+fn bench_change_reader_count(c: &mut Criterion) {
+    let mut group = c.benchmark_group("change_journal_reader_count");
+    for reader_count in [0usize, 32, 1024, 16_384] {
+        let mut world = world_with_positions(10_000);
+        let readers = vec![ChangeReader::from_cursor(world.change_cursor()); reader_count];
+        group.bench_function(BenchmarkId::from_parameter(reader_count), |b| {
+            b.iter(|| {
+                std::hint::black_box(&readers);
+                world.query_each_mut::<&mut Position, ()>(|position| {
+                    position.x += 1.0;
+                });
+            });
+        });
+    }
+    group.finish();
+}
+
+fn bench_change_mutable_rows(c: &mut Criterion) {
+    let mut group = c.benchmark_group("change_journal_mutable_rows");
+    for rows in [1_000u32, 10_000, 100_000] {
+        let mut world = world_with_positions(rows);
+        group.bench_function(BenchmarkId::from_parameter(rows), |b| {
+            b.iter(|| {
+                world.query_each_mut::<&mut Position, ()>(|position| {
+                    position.x += 1.0;
+                });
+            });
+        });
+    }
+    group.finish();
+}
+
+fn bench_change_high_water_churn(c: &mut Criterion) {
+    let mut group = c.benchmark_group("change_journal_high_water_churn");
+    for rows in [100u32, 1_000, 10_000] {
+        group.bench_function(BenchmarkId::from_parameter(rows), |b| {
+            b.iter_batched(
+                || {
+                    let mut world = World::new();
+                    world.register_component::<Position>("Position");
+                    world
+                },
+                |mut world| {
+                    let mut entities = Vec::with_capacity(rows as usize);
+                    for index in 0..rows {
+                        let entity = world.spawn();
+                        world.insert(
+                            entity,
+                            Position {
+                                x: index as f32,
+                                y: 0.0,
+                                z: 0.0,
+                            },
+                        );
+                        entities.push(entity);
+                    }
+                    for entity in entities {
+                        world.despawn(entity);
+                    }
+                    std::hint::black_box(world.change_cursor());
+                },
+                BatchSize::SmallInput,
+            );
+        });
+    }
+    group.finish();
+}
+
+criterion_group!(
+    benches,
+    bench_archetype_iteration,
+    bench_change_reader_count,
+    bench_change_mutable_rows,
+    bench_change_high_water_churn
+);
 criterion_main!(benches);

@@ -23,7 +23,7 @@ pub mod world_cell;
 pub use acacia_derive::Component;
 pub use archetype::{ArchetypeTable, Archetypes};
 pub use blob_vec::BlobVec;
-pub use change_detection::{AtomicBitVec, ChangeDetection, ConsumerId};
+pub use change_detection::{ChangeCursor, ChangeRead, ChangeReader, ComponentChange};
 pub use command::{Bundle, Command, CommandQueue, Commands};
 pub use component::Component;
 pub use disable::{Active, Disabled, DisabledByParent};

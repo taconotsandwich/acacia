@@ -1,9 +1,11 @@
+use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::component::{Health, Position, Velocity};
 use acacia_ecs::query::filter::{Added, Changed};
 use acacia_ecs::resource::Resource;
 use acacia_ecs::schedule::{Phase, Schedule};
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::world::World;
+use acacia_ecs::ChangeReader;
 
 // ---------------------------------------------------------------------------
 // Shared test resources
@@ -43,9 +45,6 @@ fn later_phase_sees_earlier_phase_changes() {
     let e = world.spawn();
     world.insert(e, Health { hp: 100 });
 
-    // Clear initial added bits so we start clean.
-    world.clear_change_bits();
-
     let mut schedule = Schedule::new();
     schedule.add_system(Phase::EarlyUpdate, mutate_health);
     schedule.add_system(Phase::Update, detect_changed);
@@ -63,7 +62,7 @@ fn later_phase_sees_earlier_phase_changes() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn clearing_one_consumer_does_not_affect_another() {
+fn one_reader_does_not_advance_another() {
     fn mutate_health(mut query: Query<&mut Health>) {
         for h in query.iter_mut() {
             h.hp = 42;
@@ -95,16 +94,12 @@ fn clearing_one_consumer_does_not_affect_another() {
     world.insert(e, Health { hp: 100 });
 
     // Use a system in EarlyUpdate to mutate, and two readers in Update ordered
-    // sequentially. Both readers should see the change because per-consumer
-    // clearing only clears that consumer's bitset after it runs.
+    // sequentially. Each system owns an independent cursor.
     let mut schedule = Schedule::new();
     schedule.add_system(Phase::EarlyUpdate, mutate_health);
     schedule.add_system_to_set(Phase::Update, "First", first_reader);
     schedule.add_system_to_set(Phase::Update, "Second", second_reader);
     schedule.configure_set_order(Phase::Update, "First", "Second");
-
-    // Clear all bits so the initial spawn/insert added bits don't interfere.
-    world.clear_change_bits();
 
     schedule.run_once(&mut world);
 
@@ -112,7 +107,7 @@ fn clearing_one_consumer_does_not_affect_another() {
     assert_eq!(
         log.entries,
         vec!["first_reader:1", "second_reader:1"],
-        "both readers should see the changed entity; clearing first_reader's bits must not affect second_reader"
+        "both readers should see the changed entity independently"
     );
 }
 
@@ -121,7 +116,7 @@ fn clearing_one_consumer_does_not_affect_another() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn changed_filter_cleared_after_system_runs() {
+fn changed_filter_cursor_advances_after_system_runs() {
     fn mutate_health(mut query: Query<&mut Health>) {
         for h in query.iter_mut() {
             h.hp += 1;
@@ -140,9 +135,6 @@ fn changed_filter_cleared_after_system_runs() {
     let e = world.spawn();
     world.insert(e, Health { hp: 100 });
 
-    // Clear initial bits.
-    world.clear_change_bits();
-
     let mut schedule = Schedule::new();
     schedule.add_system_to_set(Phase::EarlyUpdate, "Mutate", mutate_health);
     schedule.add_system_to_set(Phase::Update, "Count", count_changed);
@@ -158,11 +150,11 @@ fn changed_filter_cleared_after_system_runs() {
 }
 
 // ---------------------------------------------------------------------------
-// Test 4: Added<T> filter with per-consumer tracking
+// Test 4: Added<T> filter with independent readers
 // ---------------------------------------------------------------------------
 
 #[test]
-fn added_filter_per_consumer_isolation() {
+fn added_filter_reader_isolation() {
     use acacia_ecs::command::Commands;
 
     fn spawn_entity(mut cmds: Commands) {
@@ -198,8 +190,7 @@ fn added_filter_per_consumer_isolation() {
         entries: Vec::new(),
     });
 
-    // Spawn the entity via a system in EarlyUpdate so that added bits are set
-    // for all registered consumers (the schedule initializes systems first).
+    // Spawn in EarlyUpdate after both reader cursors have been initialized.
     let mut schedule = Schedule::new();
     schedule.add_system(Phase::EarlyUpdate, spawn_entity);
     schedule.add_system_to_set(Phase::Update, "First", first_added_reader);
@@ -211,16 +202,16 @@ fn added_filter_per_consumer_isolation() {
     assert_eq!(
         log.entries,
         vec!["first_added:1", "second_added:1"],
-        "both consumers should see the newly added entity"
+        "both readers should see the newly added entity"
     );
 }
 
 // ---------------------------------------------------------------------------
-// Test 5: After clearing, a consumer no longer sees the change
+// Test 5: An advanced reader no longer sees the change
 // ---------------------------------------------------------------------------
 
 #[test]
-fn consumer_sees_nothing_on_second_run_without_new_changes() {
+fn reader_sees_nothing_on_second_run_without_new_changes() {
     fn mutate_once(mut query: Query<&mut Health>, counter: ResMut<Counter>) {
         if counter.value == 0 {
             for h in query.iter_mut() {
@@ -244,9 +235,6 @@ fn consumer_sees_nothing_on_second_run_without_new_changes() {
     let mut schedule = Schedule::new();
     schedule.add_system(Phase::EarlyUpdate, mutate_once);
     schedule.add_system(Phase::Update, detect_changed);
-
-    // Clear initial bits after schedule is initialized.
-    world.clear_change_bits();
 
     // Frame 1: mutate_once fires (counter is 0), detect_changed sees it.
     schedule.run_once(&mut world);
@@ -313,8 +301,6 @@ fn changed_across_multiple_archetypes() {
         },
     );
 
-    world.clear_change_bits();
-
     let mut schedule = Schedule::new();
     schedule.add_system(Phase::EarlyUpdate, mutate_in_early);
     schedule.add_system(Phase::Update, count_changed_in_update);
@@ -358,7 +344,6 @@ fn three_phase_change_propagation() {
 
     let e = world.spawn();
     world.insert(e, Health { hp: 100 });
-    world.clear_change_bits();
 
     let mut schedule = Schedule::new();
     schedule.add_system(Phase::EarlyUpdate, mutate_in_early);
@@ -372,4 +357,111 @@ fn three_phase_change_propagation() {
         vec!["update_saw_change", "late_saw_change"],
         "both Update and LateUpdate systems should see the change from EarlyUpdate"
     );
+}
+
+#[test]
+fn direct_typed_mutable_access_is_observable() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    world.insert(entity, Health { hp: 100 });
+    let mut reader = ChangeReader::from_cursor(world.change_cursor());
+
+    world.get_component_mut::<Health>(entity).unwrap().hp = 50;
+
+    let mut changed = Vec::new();
+    world.query_each_tracked::<(Entity, &Health), Changed<Health>>(
+        &mut reader,
+        |(changed_entity, health)| changed.push((changed_entity, health.hp)),
+    );
+    assert_eq!(changed, vec![(entity, 50)]);
+}
+
+#[test]
+fn direct_dynamic_mutable_access_is_observable() {
+    let mut world = World::new();
+    let first = world.spawn();
+    world.insert(first, Health { hp: 10 });
+    let second = world.spawn();
+    world.insert(second, Health { hp: 20 });
+
+    let type_id = ComponentTypeId::of::<Health>();
+    let mut pointer_reader = ChangeReader::from_cursor(world.change_cursor());
+    let pointer = unsafe { world.get_component_ptr_mut_by_id(first, type_id) }.unwrap();
+    unsafe {
+        (*pointer.cast::<Health>()).hp = 11;
+    }
+
+    let pointer_changes: Vec<Entity> = world
+        .iter_component_changes_by_id(type_id, world.change_read(&pointer_reader))
+        .map(|change| change.entity)
+        .collect();
+    assert_eq!(pointer_changes, vec![first]);
+    let read = world.change_read(&pointer_reader);
+    pointer_reader.commit(read);
+
+    let mut iterator_reader = ChangeReader::from_cursor(world.change_cursor());
+    for (_entity, pointer) in world.iter_component_by_id_mut(type_id) {
+        unsafe {
+            (*pointer.cast::<Health>()).hp += 1;
+        }
+    }
+
+    let mut iterator_changes: Vec<Entity> = world
+        .iter_component_changes_by_id(type_id, world.change_read(&iterator_reader))
+        .map(|change| change.entity)
+        .collect();
+    iterator_changes.sort_by_key(|entity| entity.index());
+    assert_eq!(iterator_changes, vec![first, second]);
+    let read = world.change_read(&iterator_reader);
+    iterator_reader.commit(read);
+}
+
+#[test]
+fn structural_move_preserves_retained_change_and_marks_only_new_component_added() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    world.insert(
+        entity,
+        Position {
+            x: 1.0,
+            y: 2.0,
+            z: 3.0,
+        },
+    );
+
+    let cursor = world.change_cursor();
+    let mut changed_position_reader = ChangeReader::from_cursor(cursor);
+    let mut added_position_reader = ChangeReader::from_cursor(cursor);
+    let mut added_velocity_reader = ChangeReader::from_cursor(cursor);
+
+    world.get_component_mut::<Position>(entity).unwrap().x = 4.0;
+    world.insert(
+        entity,
+        Velocity {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    );
+
+    let mut changed_positions = Vec::new();
+    world.query_each_tracked::<Entity, Changed<Position>>(
+        &mut changed_position_reader,
+        |changed_entity| changed_positions.push(changed_entity),
+    );
+    assert_eq!(changed_positions, vec![entity]);
+
+    let mut added_positions = Vec::new();
+    world.query_each_tracked::<Entity, Added<Position>>(
+        &mut added_position_reader,
+        |added_entity| added_positions.push(added_entity),
+    );
+    assert!(added_positions.is_empty());
+
+    let mut added_velocities = Vec::new();
+    world.query_each_tracked::<Entity, Added<Velocity>>(
+        &mut added_velocity_reader,
+        |added_entity| added_velocities.push(added_entity),
+    );
+    assert_eq!(added_velocities, vec![entity]);
 }

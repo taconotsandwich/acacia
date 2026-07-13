@@ -24,7 +24,7 @@ use std::sync::{Arc, Mutex};
 
 use acacia_app::{App, Plugin};
 use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::{Component, Phase};
+use acacia_ecs::{ChangeReader, Component, Phase};
 use serde::{de::DeserializeOwned, Serialize};
 
 use crate::core::channel::ChannelKind;
@@ -142,24 +142,9 @@ impl Plugin for ReplicationPlugin {
         // unchanged rows skip re-encoding each tick. See
         // `replication/systems.rs::EncodeFullCache`.
         app.add_resource(crate::replication::systems::EncodeFullCache::new());
-        // W9 C-B4: register a dedicated change-detection consumer. The
-        // executor clears per-consumer bits *after the consumer's system
-        // runs* (see `acacia-ecs::schedule::executor`); reading
-        // `dirty_bits_all` and ORing across every consumer breaks the
-        // moment any sibling consumer of a replicated component clears
-        // its own bit before LateUpdate (W4.5 escalation A2 / W9 C-B4).
-        //
-        // We register `"acacia_net::replication"` and read *only* that
-        // slot during `net_sync_server`. Because the only system that
-        // declares this consumer id in its `consumer_ids()` set is the
-        // marker we install at the end of LateUpdate (`net_flush`),
-        // sibling systems' clears do not touch our slot.
-        {
-            let consumer_id = app.world.register_consumer("acacia_net::replication");
-            app.add_resource(crate::replication::systems::ReplicationConsumer(
-                consumer_id,
-            ));
-        }
+        app.add_resource(crate::replication::systems::ReplicationChangeReader(
+            ChangeReader::from_start(),
+        ));
 
         // Build & install the registry.
         let mut registry = ReplicationRegistry::new();

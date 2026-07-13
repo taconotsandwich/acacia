@@ -2,16 +2,15 @@
 //!
 //! Per spec (the design notes) the entry points live in the `net_sync`
 //! system set inside `LateUpdate`. The actual sync work needs `&mut World`
-//! (it reads ECS columns and inspects dirty bits), so it lives in an
+//! (it reads ECS columns and inspects the change journal), so it lives in an
 //! exclusive system; a marker system in the named set lets ordering
 //! configuration (`configure_set_order`) reference the set by name, matching
 //! the W3 `net_drain` / `net_flush` pattern.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use acacia_core::{ComponentTypeId, Entity, Resource};
-use acacia_ecs::change_detection::ConsumerId;
-use acacia_ecs::{Phase, ResMut, World};
+use acacia_ecs::{ChangeReader, Phase, ResMut, World};
 
 use crate::core::net::Net;
 use crate::core::sender::Sender;
@@ -92,36 +91,10 @@ impl EncodeFullCache {
 
 impl Resource for EncodeFullCache {}
 
-// ---------------------------------------------------------------------------
-// W9 C-B4: dedicated change-detection consumer slot for replication.
-//
-// Reads of `dirty_bits_all(rust_tid)` OR across every registered consumer's
-// bitset. The ECS executor clears a consumer's bits **after that consumer's
-// system runs** (`acacia-ecs::schedule::executor`), so if every sibling
-// consumer runs before LateUpdate they all clear their bits and the OR
-// produces zero -- net_sync sees the row as unchanged and the mutation is
-// silently dropped.
-//
-// The fix is to read a slot nobody else clears: register
-// `"acacia_net::replication"` and keep its `ConsumerId` here as a resource.
-// `net_sync_server` reads `dirty_bits(rust_tid, replication_consumer)` /
-// `added_bits(rust_tid, replication_consumer)` instead of the OR-across-all
-// path. Sibling systems' clears do not touch this slot.
-//
-// We deliberately do NOT clear this slot inside net_sync; the executor will
-// clear it at the end of LateUpdate (after our system completes) per the
-// consumer-clear contract -- but only if any system in the schedule declares
-// our consumer id in `consumer_ids()`. Today `net_sync_server` is an
-// exclusive system without a typed access set, so the executor does not see
-// it. We compensate by clearing our slot at the bottom of `net_sync_server`
-// explicitly.
-// ---------------------------------------------------------------------------
+/// Persistent reader for replication's independent view of ECS changes.
+pub struct ReplicationChangeReader(pub ChangeReader);
 
-/// Newtype wrapping the `ConsumerId` reserved for replication's change-
-/// detection reads. Registered by `ReplicationPlugin::build`.
-pub struct ReplicationConsumer(pub ConsumerId);
-
-impl Resource for ReplicationConsumer {}
+impl Resource for ReplicationChangeReader {}
 
 // ---------------------------------------------------------------------------
 // Server-side: NetSync
@@ -133,7 +106,7 @@ impl Resource for ReplicationConsumer {}
 /// Steps (mirrors spec lines 522-526):
 ///   1. Advance the replication clock.
 ///   2. For each replicated component type, iterate matching archetypes:
-///      - Detect mutated slots via the ECS dirty bitset.
+///      - Detect mutated slots via the ECS change journal.
 ///      - Advance the per-slot tick column to the current tick.
 ///   3. For each connection, build a `ReplicationMessage` of deltas whose
 ///      slot tick exceeds the connection's last-acked tick. Use the
@@ -213,9 +186,14 @@ pub(crate) fn net_sync_server(world: &mut World) {
         })
         .collect();
 
+    let change_read = match world.get_resource::<ReplicationChangeReader>() {
+        Some(reader) => world.change_read(&reader.0),
+        None => return,
+    };
+
     // Reborrow world.archetypes for iteration. We need a list of (archetype,
     // row, entity, ptr) per type. Use `iter_component_by_id` which returns
-    // (Entity, *const u8). For the dirty bit and tick advance we need access
+    // (Entity, *const u8). For change detection and tick advance we need access
     // to the archetype table directly.
     //
     // We perform the following per type:
@@ -237,7 +215,12 @@ pub(crate) fn net_sync_server(world: &mut World) {
     > = HashMap::new();
 
     for (rust_tid, encode_full, _encode_delta, wire_id) in &registered_types {
-        // Step (a): advance per-slot tick column for dirty rows.
+        let changed_entities: HashSet<Entity> = world
+            .iter_component_changes_by_id(*rust_tid, change_read)
+            .map(|change| change.entity)
+            .collect();
+
+        // Step (a): advance per-slot tick column for changed rows.
         //
         // We iterate archetypes (immutably) to find rows; advance ticks via
         // `column_mut` on `ReplicationTicks` (which we borrow mutably).
@@ -270,58 +253,15 @@ pub(crate) fn net_sync_server(world: &mut World) {
             }
             let archetype_id = table.id();
 
-            // W9 C-B4: read only the replication consumer's slot, NOT
-            // the OR across all consumers. Sibling systems clear their
-            // bits when their system completes, so an OR across all
-            // would race -- by the time net_sync_server runs in
-            // LateUpdate, sibling consumers may have already zeroed
-            // their slots. The dedicated `ReplicationConsumer` slot is
-            // only cleared at the bottom of this system.
-            //
-            // If the resource is somehow missing (plugin misconfigured),
-            // fall back to the all-OR path with a one-shot warning so
-            // we keep functioning; the W9 C-B4 race is documented and
-            // unavoidable in that mode.
-            let replication_consumer = world.get_resource::<ReplicationConsumer>().map(|r| r.0);
-            let dirty_rows: Vec<usize> = match replication_consumer {
-                Some(consumer) => match table.dirty_bits(*rust_tid, consumer) {
-                    Some(bv) => (0..row_count).filter(|row| bv.test(*row)).collect(),
-                    None => Vec::new(),
-                },
-                None => {
-                    if let Some(bitvecs) = table.dirty_bits_all(*rust_tid) {
-                        (0..row_count)
-                            .filter(|row| bitvecs.iter().any(|bv| bv.test(*row)))
-                            .collect()
-                    } else {
-                        Vec::new()
-                    }
-                }
-            };
-
-            // Also treat newly-added rows as dirty.
-            let added_rows: Vec<usize> = match replication_consumer {
-                Some(consumer) => match table.added_bits(*rust_tid, consumer) {
-                    Some(bv) => (0..row_count).filter(|row| bv.test(*row)).collect(),
-                    None => Vec::new(),
-                },
-                None => {
-                    if let Some(bitvecs) = table.added_bits_all(*rust_tid) {
-                        (0..row_count)
-                            .filter(|row| bitvecs.iter().any(|bv| bv.test(*row)))
-                            .collect()
-                    } else {
-                        Vec::new()
-                    }
-                }
-            };
-
-            // Bump per-slot tick column for every dirty or added row.
+            // Bump the per-slot tick for every entity observed by this
+            // reader. Retained component stamps survive archetype moves.
             {
                 let ticks = world.resource_mut::<ReplicationTicks>();
                 let col = ticks.column_mut(*rust_tid, archetype_id, row_count);
-                for &row in dirty_rows.iter().chain(added_rows.iter()) {
-                    col.set(row, tick);
+                for row in 0..row_count {
+                    if changed_entities.contains(&table.entity_at(row)) {
+                        col.set(row, tick);
+                    }
                 }
                 // Even rows that weren't dirty this tick may have been added
                 // last tick and never observed: make sure the column is
@@ -402,6 +342,11 @@ pub(crate) fn net_sync_server(world: &mut World) {
             }
         }
     }
+
+    world
+        .resource_mut::<ReplicationChangeReader>()
+        .0
+        .commit(change_read);
 
     // Step 3: per connection, build deltas.
     let connections = world.resource::<Net>().connections();
@@ -576,38 +521,6 @@ pub(crate) fn net_sync_server(world: &mut World) {
             tracing::warn!(target: "acacia_net::replication", "net_sync send to {conn:?}: {e}");
         }
     }
-
-    // W9 C-B4: we deliberately do NOT clear our consumer's bits here.
-    //
-    // `WriteFetch` and `push_row` both mark *every* registered consumer's
-    // dirty/added bits. The ECS executor only auto-clears a consumer's
-    // bits when a system declares that consumer in its `consumer_ids()`
-    // set; our slot is owned exclusively by `net_sync_server`, which is
-    // an exclusive system that does not surface a typed access set, so
-    // siblings' clears never touch our slot.
-    //
-    // The actual per-tick "was this row updated this tick?" signal is
-    // the slot tick column in `ReplicationTicks`, set above when we
-    // observe a dirty/added row. The cache (`EncodeFullCache`) keys on
-    // that slot tick; the per-connection delta build compares
-    // `slot_tick` against `last_acked_tick`. So the dirty bit serves
-    // only as a "we should bump the tick this frame" trigger, and we
-    // can safely keep the slot set without re-shipping bytes.
-    //
-    // TODO(W10/acacia-ecs): `world.get_component_mut` does not mark any
-    // consumer's dirty bit; mutations through that path are invisible
-    // to `dirty_bits` reads (only `added` from `push_row` carries the
-    // signal). Once `get_component_mut` is fixed upstream, we can clear
-    // our slot here and the dirty bit becomes the precise per-tick
-    // signal. The C-B4 race the W9 review flagged (sibling consumers
-    // racing to clear before LateUpdate) is resolved by the
-    // dedicated-slot approach regardless of when we clear.
-    //
-    // Until that ECS fix lands, the `EncodeFullCache` hit path requires
-    // an explicit consumer-bit clear by the caller of `net_sync_server`
-    // (typically test harnesses) to function. See the cache-hit
-    // behavior test `encode_full_cache_avoids_recompute_on_unchanged_entity`
-    // in `tests/replication.rs` for the working pattern.
 }
 
 /// Build the raw bit-encoding of an `Entity` for wire transport.

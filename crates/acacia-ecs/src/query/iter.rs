@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use acacia_core::ArchetypeId;
 
 use crate::archetype::{ArchetypeTable, Archetypes};
-use crate::change_detection::ConsumerId;
+use crate::change_detection::{ChangeCursor, ChangeRead};
 use crate::query::access::Access;
 
 use super::fetch::WorldQuery;
@@ -12,7 +12,8 @@ use super::filter::QueryFilter;
 pub struct QueryIter<'w, Q: WorldQuery, F: QueryFilter = ()> {
     archetypes: &'w Archetypes,
     matched: MatchSource<'w>,
-    consumer: Option<ConsumerId>,
+    read: ChangeRead,
+    write_cursor: ChangeCursor,
     arch_index: usize,
     current_fetch: Option<Q::Fetch<'w>>,
     current_table: Option<&'w ArchetypeTable>,
@@ -30,7 +31,8 @@ impl<'w, Q: WorldQuery, F: QueryFilter> QueryIter<'w, Q, F> {
     pub(crate) fn new(
         archetypes: &'w Archetypes,
         matched_archetypes: Option<&'w [ArchetypeId]>,
-        consumer: Option<ConsumerId>,
+        read: ChangeRead,
+        write_cursor: ChangeCursor,
     ) -> Self {
         let mut access = Access::new();
         Q::update_access(&mut access);
@@ -45,7 +47,8 @@ impl<'w, Q: WorldQuery, F: QueryFilter> QueryIter<'w, Q, F> {
         let mut iter = Self {
             archetypes,
             matched,
-            consumer,
+            read,
+            write_cursor,
             arch_index: 0,
             current_fetch: None,
             current_table: None,
@@ -89,7 +92,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> QueryIter<'w, Q, F> {
                 continue;
             }
 
-            let fetch = unsafe { Q::init_fetch(table) };
+            let fetch = unsafe { Q::init_fetch(table, self.write_cursor) };
             self.current_fetch = Some(fetch);
             self.current_table = Some(table);
             self.row = 0;
@@ -110,7 +113,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Iterator for QueryIter<'w, Q, F> {
             while self.row < self.table_len {
                 let row = self.row;
                 self.row += 1;
-                if !F::matches_row(table, row, self.consumer) {
+                if !F::matches_row(table, row, self.read) {
                     continue;
                 }
                 let item = unsafe { Q::fetch(fetch, row) };
