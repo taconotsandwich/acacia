@@ -33,6 +33,7 @@ fn fixtures_dir() -> PathBuf {
 /// An imported fixture. `_cache` keeps the on-disk output directory alive for
 /// the duration of the assertions (outputs are written as files).
 struct Imported {
+    #[cfg(feature = "animation")]
     asset_id: AssetId,
     result: ImportResult,
     _cache: TempDir,
@@ -50,6 +51,7 @@ fn import_path(source: &Path) -> Imported {
         .import(&mut ctx)
         .expect("fixture import should succeed");
     Imported {
+        #[cfg(feature = "animation")]
         asset_id,
         result,
         _cache: cache,
@@ -246,6 +248,7 @@ double_sided = true
 // -- skinned: two animation takes -> two clips, graph wires clip 0 -----------
 
 #[test]
+#[cfg(feature = "animation")]
 fn skinned_two_clips_and_graph_wiring() {
     let Imported {
         asset_id,
@@ -269,6 +272,7 @@ fn skinned_two_clips_and_graph_wiring() {
 }
 
 #[test]
+#[cfg(feature = "animation")]
 fn unskinned_node_animation_emits_controller_clip_and_target() {
     use acacia_animation::{AnimationClip3D, Skeleton};
 
@@ -303,6 +307,16 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
         !find_node(&file, "AnimatedNode").components.is_empty(),
         "the animated node must carry its transform target"
     );
+}
+
+#[test]
+#[cfg(not(feature = "animation"))]
+fn skinned_import_omits_animation_assets() {
+    let Imported { result, _cache, .. } = import_fixture("skinned.fbx");
+    assert!(result.outputs.iter().all(|output| !matches!(
+        output.type_name.as_str(),
+        "Skeleton" | "Skin" | "AnimationClip3D" | "AnimationGraph" | "MorphTargetData"
+    )));
 }
 
 // -- dirty-tracking: external textures feed the input fingerprint ------------
@@ -461,6 +475,7 @@ mod no_mesh_feature {
     }
 
     #[test]
+    #[cfg(feature = "animation")]
     fn skinned_primary_is_the_skeleton() {
         // No geometry is emitted, so the skeleton owns the primary id.
         let Imported { result, _cache, .. } = import_fixture("skinned.fbx");
@@ -475,6 +490,7 @@ mod no_mesh_feature {
 #[cfg(feature = "mesh")]
 mod mesh_feature {
     use super::*;
+    #[cfg(feature = "animation")]
     use acacia_animation::{AnimationClip3D, Skeleton, Skin};
     use acacia_loader::{AssetLoader as _, LoadContext};
     use acacia_mesh::{Mesh, MeshLoader};
@@ -537,6 +553,7 @@ mod mesh_feature {
     }
 
     #[test]
+    #[cfg(feature = "animation")]
     fn skinned_skeleton_skin_and_clips() {
         let Imported {
             asset_id,

@@ -1178,7 +1178,7 @@ format_version = 1
 }
 
 #[test]
-fn runtime_manifest_omits_platform_build_packages() {
+fn runtime_manifest_omits_platform_build_and_tooling_packages() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
 
@@ -1191,7 +1191,7 @@ name = "web-runtime-platform-filter-test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-render2d", "acacia-platform-macos"]
+enabled = ["acacia-render2d", "acacia-import-gltf", "acacia-platform-macos"]
 "#,
     )
     .unwrap();
@@ -1214,6 +1214,9 @@ enabled = ["acacia-render2d", "acacia-platform-macos"]
     assert!(!manifest
         .engine_packages
         .contains(&"acacia-platform-macos".to_string()));
+    assert!(!manifest
+        .engine_packages
+        .contains(&"acacia-import-gltf".to_string()));
 }
 
 #[test]

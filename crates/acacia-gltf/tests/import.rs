@@ -96,6 +96,7 @@ fn find_node<'a>(file: &'a NodeFile, name: &str) -> &'a acacia_node::NodeData {
         .unwrap_or_else(|| panic!("missing node {name}"))
 }
 
+#[cfg(feature = "animation")]
 fn contains_float(value: &toml::Value, expected: f64) -> bool {
     match value {
         toml::Value::Float(value) => (*value - expected).abs() < 1e-6,
@@ -225,6 +226,7 @@ fn two_primitive_glb() -> Vec<u8> {
     glb(&json, &bin)
 }
 
+#[cfg(feature = "animation")]
 fn unskinned_translation_glb() -> Vec<u8> {
     let mut bin = Vec::new();
     for value in [0.0f32, 1.0] {
@@ -249,7 +251,7 @@ fn unskinned_translation_glb() -> Vec<u8> {
     glb(&json, &bin)
 }
 
-#[cfg(feature = "mesh")]
+#[cfg(all(feature = "mesh", feature = "animation"))]
 fn unskinned_morph_animation_glb() -> Vec<u8> {
     let mut bin = Vec::new();
     push_indices(&mut bin, &[0, 1, 2]);
@@ -297,6 +299,7 @@ fn unskinned_morph_animation_glb() -> Vec<u8> {
     glb(&json, &bin)
 }
 
+#[cfg(feature = "animation")]
 fn animated_non_joint_ancestor_glb() -> Vec<u8> {
     let mut bin = Vec::new();
     for value in [0.0f32, 1.0] {
@@ -322,6 +325,7 @@ fn animated_non_joint_ancestor_glb() -> Vec<u8> {
     glb(&json, &bin)
 }
 
+#[cfg(feature = "animation")]
 fn out_of_scene_child_first_skin_glb() -> Vec<u8> {
     glb(
         r#"{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[2]}],
@@ -331,7 +335,7 @@ fn out_of_scene_child_first_skin_glb() -> Vec<u8> {
     )
 }
 
-#[cfg(feature = "mesh")]
+#[cfg(all(feature = "mesh", feature = "animation"))]
 fn same_named_morphs_on_two_nodes_glb() -> Vec<u8> {
     let mut bin = Vec::new();
     push_indices(&mut bin, &[0, 1, 2]);
@@ -421,6 +425,7 @@ fn invalid_glb_is_rejected() {
 }
 
 #[test]
+#[cfg(feature = "animation")]
 fn unskinned_node_animation_emits_controller_clip_and_target() {
     use acacia_animation::{AnimationClip3D, Skeleton};
 
@@ -462,6 +467,7 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
 }
 
 #[test]
+#[cfg(feature = "animation")]
 fn animated_scene_root_retains_nondefault_import_scale() {
     let source = tempfile::tempdir().unwrap();
     let path = source.path().join("scaled.glb");
@@ -481,6 +487,7 @@ fn animated_scene_root_retains_nondefault_import_scale() {
 }
 
 #[test]
+#[cfg(feature = "animation")]
 fn animated_non_joint_ancestor_precedes_and_parents_skin_joint() {
     use acacia_animation::Skeleton;
 
@@ -499,6 +506,7 @@ fn animated_non_joint_ancestor_precedes_and_parents_skin_joint() {
 }
 
 #[test]
+#[cfg(feature = "animation")]
 fn out_of_scene_child_first_skin_keeps_parent_ordering() {
     use acacia_animation::Skeleton;
 
@@ -514,6 +522,17 @@ fn out_of_scene_child_first_skin_keeps_parent_ordering() {
     assert_eq!(skeleton.bone_names, vec!["Parent", "Child"]);
     assert_eq!(skeleton.parent_indices, vec![-1, 0]);
     assert!(skeleton.validate_parent_ordering());
+}
+
+#[test]
+#[cfg(not(feature = "animation"))]
+fn skinned_import_omits_animation_assets() {
+    let imported =
+        import_path(&fixtures_dir().join("SimpleSkinEmbedded.gltf")).expect("SimpleSkin import");
+    assert!(imported.result.outputs.iter().all(|output| !matches!(
+        output.type_name.as_str(),
+        "Skeleton" | "Skin" | "AnimationClip3D" | "AnimationGraph" | "MorphTargetData"
+    )));
 }
 
 #[test]
@@ -638,6 +657,7 @@ fn real_file_smoke_test() {
 #[cfg(feature = "mesh")]
 mod mesh_feature {
     use super::*;
+    #[cfg(feature = "animation")]
     use acacia_animation::Skeleton;
     use acacia_loader::{AssetLoader as _, LoadContext};
     use acacia_mesh::{Mesh, MeshLoader};
@@ -699,6 +719,7 @@ mod mesh_feature {
     }
 
     #[test]
+    #[cfg(feature = "animation")]
     fn simple_skin_emits_skeleton_and_clip() {
         let imported = import_path(&fixtures_dir().join("SimpleSkinEmbedded.gltf"))
             .expect("SimpleSkin import");
@@ -723,6 +744,7 @@ mod mesh_feature {
     }
 
     #[test]
+    #[cfg(feature = "animation")]
     fn unskinned_morph_animation_emits_controller_and_morph_track() {
         use acacia_animation::{parse_scoped_morph_target_name, AnimationClip3D};
 
@@ -755,6 +777,7 @@ mod mesh_feature {
     }
 
     #[test]
+    #[cfg(feature = "animation")]
     fn same_named_morphs_on_two_nodes_emit_distinct_scopes() {
         use acacia_animation::{parse_scoped_morph_target_name, AnimationClip3D};
 

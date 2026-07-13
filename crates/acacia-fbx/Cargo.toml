@@ -6,17 +6,17 @@ edition = "2021"
 [features]
 default = []
 # Mesh geometry extraction/output. Off by default so a standalone acacia-fbx
-# dependency does not drag in acacia-mesh; the acacia-render3d engine package
-# weakly re-enables this feature when both FBX import and 3D rendering are
-# selected. Mirrors the acacia-tilemap crate's physics-2d gate. Forwards to the
-# shared emitter's `mesh` feature, which owns all geometry encoding.
+# dependency does not drag in acacia-mesh; the acacia-import-fbx tooling package
+# enables it and requires 3D rendering. Mirrors the acacia-tilemap crate's
+# physics-2d gate. Forwards to the shared emitter's `mesh` feature, which owns
+# all geometry encoding.
 mesh = ["acacia-model-import/mesh"]
+animation = ["acacia-model-import/animation"]
 
 [dependencies]
-acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-model-import = { path = "../acacia-model-import" }
-glam = { workspace = true }
+acacia-ufbx = { path = "../acacia-ufbx" }
 toml = { workspace = true }
 ufbx = { workspace = true }
 

@@ -110,7 +110,9 @@ fn runtime_manifest_engine_packages(ctx: &BuildContext) -> Vec<String> {
         .filter(|package| match package_spec(package.as_str()) {
             Some(spec) => !matches!(
                 spec.domain,
-                EnginePackageDomain::BuildFoundation | EnginePackageDomain::Platform
+                EnginePackageDomain::Tooling
+                    | EnginePackageDomain::BuildFoundation
+                    | EnginePackageDomain::Platform
             ),
             None => true,
         })

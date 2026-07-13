@@ -248,6 +248,35 @@ mod tests {
         assert!(resolved.contains("acacia-render3d"));
         assert!(runtime_cargo_features_for_package("acacia-render").contains(&"acacia-render"));
         assert!(runtime_cargo_features_for_package("acacia-render3d").contains(&"acacia-render3d"));
+
+        let render3d = package_spec("acacia-render3d").unwrap();
+        for tooling_crate in [
+            "acacia-gltf",
+            "acacia-fbx",
+            "acacia-obj",
+            "acacia-ufbx",
+            "acacia-model-import",
+            "acacia-animation",
+        ] {
+            assert!(!render3d.crates.contains(&tooling_crate));
+        }
+    }
+
+    #[test]
+    fn model_format_importers_are_independent_tooling_packages() {
+        for (package, owned_crate) in [
+            ("acacia-import-gltf", "acacia-gltf"),
+            ("acacia-import-fbx", "acacia-fbx"),
+            ("acacia-import-obj", "acacia-obj"),
+        ] {
+            let spec = package_spec(package).unwrap();
+            assert_eq!(spec.domain, EnginePackageDomain::Tooling);
+            assert_eq!(spec.requires, ["acacia-render3d"]);
+            assert_eq!(spec.crates, [owned_crate]);
+            assert!(spec.runtime_features.is_empty());
+            assert_eq!(spec.import_features, [package]);
+            assert!(!spec.requires.contains(&"acacia-animation"));
+        }
     }
 
     #[test]
@@ -699,6 +728,9 @@ mod tests {
         let three_d = resolve_editor_build_profile(&root, "3d").unwrap();
         assert!(three_d.packages.contains(EDITOR_CORE_PACKAGE));
         assert!(three_d.packages.contains("acacia-render3d"));
+        assert!(three_d.packages.contains("acacia-import-gltf"));
+        assert!(!three_d.packages.contains("acacia-import-fbx"));
+        assert!(!three_d.packages.contains("acacia-import-obj"));
         assert!(three_d.packages.contains("acacia-terrain"));
         assert!(!three_d.packages.contains("acacia-render2d"));
     }

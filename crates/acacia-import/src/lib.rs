@@ -2,7 +2,11 @@
 pub mod acaciadata_importer;
 #[cfg(feature = "acacia-render2d")]
 pub mod aseprite_importer;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(any(
+    feature = "acacia-import-gltf",
+    feature = "acacia-import-fbx",
+    feature = "acacia-import-obj"
+))]
 pub mod atex_texture_encoder;
 #[cfg(feature = "acacia-audio")]
 pub mod audio_importer;
@@ -10,16 +14,16 @@ pub mod audio_importer;
 pub mod compression;
 pub mod copy_importer;
 pub mod debounce;
-#[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
+#[cfg(feature = "acacia-import-fbx")]
 pub mod fbx_importer;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-import-gltf")]
 pub mod gltf_importer;
 #[cfg(feature = "acacia-render")]
 pub mod image_importer;
 #[cfg(feature = "acacia-render3d")]
 pub mod mesh_importer;
 pub mod node_importer;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-import-obj")]
 pub mod obj_importer;
 pub mod pipeline;
 pub mod plugin;
@@ -64,20 +68,24 @@ pub mod watcher;
 pub use acaciadata_importer::{AcaciaDataImporter, ACACIADATA_IMPORTER_VERSION};
 #[cfg(feature = "acacia-render2d")]
 pub use aseprite_importer::AsepriteImporter;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(any(
+    feature = "acacia-import-gltf",
+    feature = "acacia-import-fbx",
+    feature = "acacia-import-obj"
+))]
 pub use atex_texture_encoder::AtexTextureEncoder;
 #[cfg(feature = "acacia-audio")]
 pub use audio_importer::AudioImporter;
 pub use copy_importer::CopyImporter;
 pub use debounce::EventDebouncer;
-#[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
+#[cfg(feature = "acacia-import-fbx")]
 pub use fbx_importer::FbxImporter;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-import-gltf")]
 pub use gltf_importer::GltfImporter;
 #[cfg(feature = "acacia-render")]
 pub use image_importer::ImageImporter;
 pub use node_importer::{NodeImporter, NODE_IMPORTER_VERSION};
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-import-obj")]
 pub use obj_importer::ObjImporter;
 pub use pipeline::{compute_input_fingerprint, ImportOptions, ImportOutcome, ImportPipeline};
 pub use plugin::AssetWatcherPlugin;

@@ -69,22 +69,25 @@ pub(crate) fn build_node_file(
     }
     let mut nodes = vec![root];
 
-    let animation_targets: HashMap<usize, (u16, f32)> = doc
-        .skeleton
-        .as_ref()
-        .into_iter()
-        .flat_map(|skeleton| skeleton.model_node_indices.iter().enumerate())
-        .filter_map(|(bone, node)| {
-            let bone = u16::try_from(bone).ok()?;
-            let import_scale = doc
-                .skeleton
-                .as_ref()
-                .and_then(|skeleton| skeleton.model_node_import_scales.get(bone as usize))
-                .copied()
-                .unwrap_or(1.0);
-            node.map(|node| (node, (bone, import_scale)))
-        })
-        .collect();
+    let animation_targets: HashMap<usize, (u16, f32)> = if animation_binding.is_some() {
+        doc.skeleton
+            .as_ref()
+            .into_iter()
+            .flat_map(|skeleton| skeleton.model_node_indices.iter().enumerate())
+            .filter_map(|(bone, node)| {
+                let bone = u16::try_from(bone).ok()?;
+                let import_scale = doc
+                    .skeleton
+                    .as_ref()
+                    .and_then(|skeleton| skeleton.model_node_import_scales.get(bone as usize))
+                    .copied()
+                    .unwrap_or(1.0);
+                node.map(|node| (node, (bone, import_scale)))
+            })
+            .collect()
+    } else {
+        HashMap::new()
+    };
 
     for (order, model) in doc.nodes.iter().enumerate() {
         let parent = model
@@ -234,32 +237,44 @@ fn add_camera_component(
     components: &mut toml::Table,
     camera: &ModelCamera,
 ) -> Result<(), AssetRegistryError> {
-    let (camera_component, camera_payload) = stable_component_payload(
-        "acacia.render3d.Camera3D",
-        &[
-            (
-                "ProjectionType",
-                toml::Value::String(camera.projection.as_str().to_string()),
-            ),
-            ("Fov", toml::Value::Float(camera.fov as f64)),
-            ("Near", toml::Value::Float(camera.near as f64)),
-            ("Far", toml::Value::Float(camera.far as f64)),
-            ("Enabled", toml::Value::Boolean(true)),
-            ("Priority", toml::Value::Integer(0)),
-            ("ClearMode", toml::Value::String("Skybox".to_string())),
-            ("RenderType", toml::Value::String("Base".to_string())),
-            ("ClearColorR", toml::Value::Float(0.0)),
-            ("ClearColorG", toml::Value::Float(0.0)),
-            ("ClearColorB", toml::Value::Float(0.0)),
-            ("ClearColorA", toml::Value::Float(1.0)),
-            ("ViewportX", toml::Value::Float(0.0)),
-            ("ViewportY", toml::Value::Float(0.0)),
-            ("ViewportWidth", toml::Value::Float(1.0)),
-            ("ViewportHeight", toml::Value::Float(1.0)),
-            ("CullingMask", toml::Value::Integer(u32::MAX as i64)),
-            ("TargetTexture", toml::Value::Integer(0)),
-        ],
-    )?;
+    let mut fields = vec![
+        (
+            "ProjectionType",
+            toml::Value::String(camera.projection.as_str().to_string()),
+        ),
+        ("Aspect", toml::Value::Float(camera.aspect as f64)),
+    ];
+    match camera.projection {
+        crate::document::CameraProjection::Perspective => {
+            fields.push(("Fov", toml::Value::Float(camera.fov as f64)));
+        }
+        crate::document::CameraProjection::Orthographic => {
+            fields.push((
+                "OrthographicSize",
+                toml::Value::Float(camera.orthographic_size as f64),
+            ));
+        }
+    }
+    fields.extend([
+        ("Near", toml::Value::Float(camera.near as f64)),
+        ("Far", toml::Value::Float(camera.far as f64)),
+        ("Enabled", toml::Value::Boolean(true)),
+        ("Priority", toml::Value::Integer(0)),
+        ("ClearMode", toml::Value::String("Skybox".to_string())),
+        ("RenderType", toml::Value::String("Base".to_string())),
+        ("ClearColorR", toml::Value::Float(0.0)),
+        ("ClearColorG", toml::Value::Float(0.0)),
+        ("ClearColorB", toml::Value::Float(0.0)),
+        ("ClearColorA", toml::Value::Float(1.0)),
+        ("ViewportX", toml::Value::Float(0.0)),
+        ("ViewportY", toml::Value::Float(0.0)),
+        ("ViewportWidth", toml::Value::Float(1.0)),
+        ("ViewportHeight", toml::Value::Float(1.0)),
+        ("CullingMask", toml::Value::Integer(u32::MAX as i64)),
+        ("TargetTexture", toml::Value::Integer(0)),
+    ]);
+    let (camera_component, camera_payload) =
+        stable_component_payload("acacia.render3d.Camera3D", &fields)?;
     components.insert(camera_component, camera_payload);
     Ok(())
 }

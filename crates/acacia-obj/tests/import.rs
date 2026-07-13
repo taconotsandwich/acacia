@@ -12,8 +12,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{ImportContext, ImportOutput, ImportResult, Importer};
 use acacia_core::AssetId;
-use acacia_fbx::ObjImporter;
 use acacia_node::NodeFile;
+use acacia_obj::ObjImporter;
 use tempfile::TempDir;
 
 const EPS: f32 = 1e-4;
@@ -186,7 +186,7 @@ fn obj_materials_texture_and_inputs() {
     // fingerprints agree and the importer does not re-run on every pass.
     let mut registered = input_files.clone();
     registered.sort();
-    let mut declared = acacia_fbx::obj_model_input_files(&fixtures_dir().join("cube.obj"));
+    let mut declared = acacia_obj::obj_model_input_files(&fixtures_dir().join("cube.obj"));
     declared.sort();
     assert_eq!(
         declared, registered,

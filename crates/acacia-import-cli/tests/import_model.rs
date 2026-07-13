@@ -10,8 +10,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_import_cli::cmd_import_model;
 
-/// A project directory with a manifest enabling the 3D-render and animation
-/// packages so the glTF/FBX/OBJ importers register.
+/// A project directory with every model importer enabled.
 fn test_project() -> tempfile::TempDir {
     let project = tempfile::tempdir().expect("project tempdir");
     fs::write(
@@ -24,7 +23,7 @@ version = "0.1.0"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-render3d", "acacia-animation"]
+enabled = ["acacia-import-gltf", "acacia-import-fbx", "acacia-import-obj", "acacia-animation"]
 "#,
     )
     .expect("write manifest");
@@ -33,6 +32,10 @@ enabled = ["acacia-render3d", "acacia-animation"]
 
 fn fbx_fixtures_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-fbx/tests/fixtures")
+}
+
+fn obj_fixtures_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-obj/tests/fixtures")
 }
 
 fn registry_text(project: &Path) -> String {
@@ -92,7 +95,7 @@ fn imports_obj_with_mtl_and_texture() {
 
     // `cube.obj` -> `cube.mtl` -> `red_diffuse.png`.
     for name in ["cube.obj", "cube.mtl", "red_diffuse.png"] {
-        fs::copy(fbx_fixtures_dir().join(name), external.path().join(name))
+        fs::copy(obj_fixtures_dir().join(name), external.path().join(name))
             .unwrap_or_else(|err| panic!("copy {name}: {err}"));
     }
 

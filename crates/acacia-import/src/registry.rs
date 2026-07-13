@@ -134,7 +134,7 @@ impl ImporterRegistry {
 mod tests {
     use super::*;
     use crate::copy_importer::CopyImporter;
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(feature = "acacia-import-gltf")]
     use crate::gltf_importer::GltfImporter;
     #[cfg(feature = "acacia-render")]
     use crate::image_importer::ImageImporter;
@@ -154,7 +154,9 @@ mod tests {
             "register_render2d_importers",
             "register_render3d_importers",
             "register_acaciadata_importers",
-            "register_model_importers",
+            "register_gltf_importer",
+            "register_fbx_importer",
+            "register_obj_importer",
             "register_audio_importers",
             "register_video_importers",
             "register_terrain_importers",
@@ -178,11 +180,11 @@ mod tests {
         assert!(importer.extensions().contains(&"txt"));
     }
 
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(feature = "acacia-import-gltf")]
     #[test]
     fn registered_importer_returned_for_known_extension() {
         let mut registry = ImporterRegistry::new(CopyImporter);
-        registry.register(GltfImporter);
+        registry.register(GltfImporter::default());
         let importer = registry.get_for_file(Path::new("model.glb"));
         assert!(importer.extensions().contains(&"glb"));
         assert!(importer.extensions().contains(&"gltf"));
@@ -202,6 +204,9 @@ mod tests {
         feature = "acacia-render",
         feature = "acacia-render2d",
         feature = "acacia-render3d",
+        feature = "acacia-import-gltf",
+        feature = "acacia-import-fbx",
+        feature = "acacia-import-obj",
         feature = "acacia-animation",
         feature = "acacia-audio",
         feature = "acacia-terrain",
@@ -342,14 +347,45 @@ mod tests {
             )
         });
         assert!(registry.has_importer_for_file(Path::new("world.terrain")));
-        // glTF and FBX share the model-import emitter's skeleton/skin/clip
-        // subassets, so both are gated on the animation package. Terrain enables
-        // render3d but not animation, so neither registers here.
         assert!(!registry.has_importer_for_file(Path::new("model.fbx")));
         assert!(!registry.has_importer_for_file(Path::new("model.glb")));
-        // OBJ carries no animation data, so it registers under render3d alone.
-        assert!(registry.has_importer_for_file(Path::new("model.obj")));
+        assert!(!registry.has_importer_for_file(Path::new("model.obj")));
         assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
+    }
+
+    #[cfg(all(
+        feature = "acacia-render3d",
+        feature = "acacia-import-gltf",
+        feature = "acacia-import-fbx",
+        feature = "acacia-import-obj"
+    ))]
+    #[test]
+    fn model_format_packages_register_independently() {
+        let render3d =
+            ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |package| {
+                matches!(package, "acacia-core" | "acacia-render" | "acacia-render3d")
+            });
+        assert!(!render3d.has_importer_for_file(Path::new("model.gltf")));
+        assert!(!render3d.has_importer_for_file(Path::new("model.fbx")));
+        assert!(!render3d.has_importer_for_file(Path::new("model.obj")));
+
+        for (package, extension) in [
+            ("acacia-import-gltf", "gltf"),
+            ("acacia-import-fbx", "fbx"),
+            ("acacia-import-obj", "obj"),
+        ] {
+            let registry =
+                ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |enabled| {
+                    matches!(enabled, "acacia-core" | "acacia-render" | "acacia-render3d")
+                        || enabled == package
+                });
+            assert!(registry.has_importer_for_file(Path::new(&format!("model.{extension}"))));
+            for other in ["gltf", "fbx", "obj"] {
+                if other != extension {
+                    assert!(!registry.has_importer_for_file(Path::new(&format!("model.{other}"))));
+                }
+            }
+        }
     }
 
     #[test]

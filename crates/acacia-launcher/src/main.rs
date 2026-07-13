@@ -689,7 +689,7 @@ fn refresh_create_package_options(state: &mut LauncherUiState) {
 /// Display order for the wizard's package list. Platform sits right after
 /// Core: it is the one selection that unlocks File > Build in the editor, but
 /// the raw catalog order buries it after ~19 feature rows.
-const PACKAGE_GROUP_ORDER: [&str; 4] = ["Core", "Platform", "Build", "Feature"];
+const PACKAGE_GROUP_ORDER: [&str; 5] = ["Core", "Platform", "Build", "Feature", "Tooling"];
 
 fn package_group_header(domain: &str) -> String {
     match domain {
@@ -699,7 +699,7 @@ fn package_group_header(domain: &str) -> String {
 }
 
 /// Build the wizard's package rows grouped by domain (Core, Platform, Build,
-/// Feature) with a non-interactive header row per non-empty group, optionally
+/// Feature, Tooling) with a non-interactive header row per non-empty group, optionally
 /// narrowed by a case-insensitive substring filter over id/name/description.
 /// Each package row carries its stable `option_index` into
 /// `state.create_package_options` so toggling a filtered/grouped row still

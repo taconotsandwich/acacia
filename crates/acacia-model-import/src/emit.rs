@@ -9,7 +9,9 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
+#[cfg(feature = "animation")]
 use acacia_animation::graph::descriptor::encode_clip_graph_descriptor;
+#[cfg(feature = "animation")]
 use acacia_animation::{
     scoped_morph_target_name, AnimationClip3D, AnimationCurve, BoneTrack, BoneTransform,
     InterpolationMode, Keyframe, LoopMode, MorphTrack, Skeleton,
@@ -17,18 +19,24 @@ use acacia_animation::{
 use acacia_asset::{hash_bytes, AssetRegistryError, ImportContext, ImportOutput, ImportResult};
 use acacia_core::AssetId;
 
+#[cfg(feature = "animation")]
 use crate::document::{
-    ModelAnimation, ModelBoneTrack, ModelDocument, ModelInterpolation, ModelKeyframe,
-    ModelMorphTrack, ModelSkeleton, TextureSource,
+    ModelAnimation, ModelBoneTrack, ModelInterpolation, ModelKeyframe, ModelMorphTrack,
+    ModelSkeleton,
 };
+use crate::document::{ModelDocument, TextureSource};
 use crate::material::write_material;
-use crate::node_build::{build_node_file, node_dependencies, AnimationNodeBinding};
+#[cfg(feature = "animation")]
+use crate::node_build::AnimationNodeBinding;
+use crate::node_build::{build_node_file, node_dependencies};
 use crate::settings::ModelImportSettings;
 use crate::texture::{TextureEncodeRequest, TextureEncoder};
 
+#[cfg(all(feature = "mesh", feature = "animation"))]
+use crate::document::ModelInfluence;
 #[cfg(feature = "mesh")]
-use crate::document::{ModelInfluence, ModelMesh};
-#[cfg(feature = "mesh")]
+use crate::document::ModelMesh;
+#[cfg(all(feature = "mesh", feature = "animation"))]
 use acacia_animation::{MorphTarget, MorphTargetData, Skin, SkinInfluence};
 #[cfg(feature = "mesh")]
 use acacia_mesh::{
@@ -95,13 +103,13 @@ pub fn emit_model(
     let mut mesh_ids: Vec<AssetId> = Vec::with_capacity(doc.meshes.len());
     #[cfg(not(feature = "mesh"))]
     let mesh_ids: Vec<AssetId> = Vec::new();
-    #[cfg(feature = "mesh")]
+    #[cfg(all(feature = "mesh", feature = "animation"))]
     let mut skin_ids_by_mesh: HashMap<usize, AssetId> = HashMap::new();
-    #[cfg(not(feature = "mesh"))]
+    #[cfg(not(all(feature = "mesh", feature = "animation")))]
     let skin_ids_by_mesh: HashMap<usize, AssetId> = HashMap::new();
-    #[cfg(feature = "mesh")]
+    #[cfg(all(feature = "mesh", feature = "animation"))]
     let mut morph_ids_by_mesh: HashMap<usize, AssetId> = HashMap::new();
-    #[cfg(not(feature = "mesh"))]
+    #[cfg(not(all(feature = "mesh", feature = "animation")))]
     let morph_ids_by_mesh: HashMap<usize, AssetId> = HashMap::new();
 
     #[cfg(feature = "mesh")]
@@ -174,7 +182,11 @@ pub fn emit_model(
         }
     }
 
+    #[cfg(feature = "animation")]
     let mut animation_binding = None;
+    #[cfg(not(feature = "animation"))]
+    let animation_binding = None::<crate::node_build::AnimationNodeBinding>;
+    #[cfg(feature = "animation")]
     if let Some(model_skeleton) = &doc.skeleton {
         let skeleton_id = if primary_written {
             ctx.subasset_id("skeleton.acskeleton")
@@ -278,7 +290,7 @@ pub fn emit_model(
         }
     }
 
-    #[cfg(feature = "mesh")]
+    #[cfg(all(feature = "mesh", feature = "animation"))]
     for (index, model_mesh) in doc.meshes.iter().enumerate() {
         if model_mesh.morph_targets.is_empty() {
             continue;
@@ -429,6 +441,7 @@ fn write_output(
     })
 }
 
+#[cfg(feature = "animation")]
 fn build_skeleton(skeleton: &ModelSkeleton) -> Skeleton {
     Skeleton::new(
         skeleton.bone_names.clone(),
@@ -446,6 +459,7 @@ fn build_skeleton(skeleton: &ModelSkeleton) -> Skeleton {
     )
 }
 
+#[cfg(feature = "animation")]
 fn build_clip(animation: &ModelAnimation, skeleton_id: AssetId) -> AnimationClip3D {
     let mut clip = AnimationClip3D::new(skeleton_id, animation.duration, animation.sample_rate);
     clip.tracks = animation.bone_tracks.iter().map(build_bone_track).collect();
@@ -462,6 +476,7 @@ fn build_clip(animation: &ModelAnimation, skeleton_id: AssetId) -> AnimationClip
     clip
 }
 
+#[cfg(feature = "animation")]
 fn build_bone_track(track: &ModelBoneTrack) -> BoneTrack {
     let interpolation = interpolation_mode(track.interpolation);
     BoneTrack {
@@ -472,6 +487,7 @@ fn build_bone_track(track: &ModelBoneTrack) -> BoneTrack {
     }
 }
 
+#[cfg(feature = "animation")]
 fn build_morph_track(track: &ModelMorphTrack) -> MorphTrack {
     MorphTrack {
         target_name: track.target_bone_index.map_or_else(
@@ -485,6 +501,7 @@ fn build_morph_track(track: &ModelMorphTrack) -> MorphTrack {
     }
 }
 
+#[cfg(feature = "animation")]
 fn keyframes<T: Copy + serde::Serialize>(source: &[ModelKeyframe<T>]) -> Vec<Keyframe<T>> {
     source
         .iter()
@@ -495,6 +512,7 @@ fn keyframes<T: Copy + serde::Serialize>(source: &[ModelKeyframe<T>]) -> Vec<Key
         .collect()
 }
 
+#[cfg(feature = "animation")]
 fn interpolation_mode(mode: ModelInterpolation) -> InterpolationMode {
     match mode {
         ModelInterpolation::Step => InterpolationMode::Step,
@@ -550,7 +568,7 @@ fn compute_bounds(positions: &[[f32; 3]]) -> BoundingBox {
     BoundingBox { min, max }
 }
 
-#[cfg(feature = "mesh")]
+#[cfg(all(feature = "mesh", feature = "animation"))]
 fn truncate_influence(influence: &ModelInfluence) -> SkinInfluence {
     let mut pairs: Vec<(u16, f32)> = influence
         .joints

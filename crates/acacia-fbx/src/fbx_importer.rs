@@ -4,9 +4,9 @@
 //! it against the project, loads the source with ufbx (normalizing axes, units,
 //! and geometry transforms), translates the scene into a
 //! [`ModelDocument`](acacia_model_import::ModelDocument) via
-//! [`crate::frontend`], and hands it to the shared
+//! [`acacia_ufbx::build_document`], and hands it to the shared
 //! [`emit_model`] emitter. All asset-shaping logic lives in the shared crate; all
-//! FBX-specific decisions live in [`crate::frontend`].
+//! ufbx-specific decisions live in `acacia-ufbx`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,8 +14,12 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
 use acacia_model_import::{emit_model, ModelImportSettings, PassthroughEncoder, TextureEncoder};
 
-use crate::frontend;
-use crate::settings::{fbx_import_settings_path, ResolvedSettings};
+use acacia_ufbx::{
+    build_document, referenced_external_texture_files, referenced_texture_files, resolve_relative,
+    ExternalTextures, ResolvedSettings,
+};
+
+use crate::settings::fbx_import_settings_path;
 
 /// Importer logic version for FBX, participating in the input fingerprint.
 /// Bumped `1` -> `2` at the ufbx cutover (the fbxcel-era importer emitted a
@@ -25,7 +29,16 @@ use crate::settings::{fbx_import_settings_path, ResolvedSettings};
 /// and ordinary-node transform targets, and `4` -> `5` when authored FBX
 /// texture wrap modes began emitting material samplers. Bumped to `6` for
 /// combined-specular source selection and loss diagnostics.
-pub const FBX_IMPORTER_VERSION: &str = "6";
+pub const FBX_IMPORTER_VERSION_STATIC: &str = "7-static";
+pub const FBX_IMPORTER_VERSION_ANIMATED: &str = "7-animation";
+
+pub const fn fbx_importer_version(animation_enabled: bool) -> &'static str {
+    if animation_enabled && cfg!(feature = "animation") {
+        FBX_IMPORTER_VERSION_ANIMATED
+    } else {
+        FBX_IMPORTER_VERSION_STATIC
+    }
+}
 
 /// Imports `.fbx` models (all versions and both ASCII and binary encodings, via
 /// ufbx) into the Acacia asset set.
@@ -42,8 +55,22 @@ impl FbxImporter {
         ctx: &mut ImportContext,
         texture_encoder: &dyn TextureEncoder,
     ) -> Result<ImportResult, AssetRegistryError> {
+        self.import_with_encoder_and_animation(ctx, texture_encoder, cfg!(feature = "animation"))
+    }
+
+    pub fn import_with_encoder_and_animation(
+        &self,
+        ctx: &mut ImportContext,
+        texture_encoder: &dyn TextureEncoder,
+        animation_enabled: bool,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let source = PathBuf::from(&ctx.source_path);
-        let raw = load_sidecar(&source)?;
+        let mut raw = load_sidecar(&source)?;
+        if !animation_enabled || !cfg!(feature = "animation") {
+            raw.import_animations = false;
+            raw.import_skinning = false;
+            raw.import_morphs = false;
+        }
         let resolved = ResolvedSettings::resolve(&raw, ctx, "FBX")?;
 
         // Register every file the import reads through the same discovery
@@ -57,12 +84,7 @@ impl FbxImporter {
         let bytes = fs::read(&source)?;
         let scene = load_scene(&bytes, resolved.scale)?;
         // ufbx embeds FBX textures, so no externally-resolved bytes are needed.
-        let document = frontend::build_document(
-            &scene,
-            &resolved,
-            "fbx-import",
-            &frontend::ExternalTextures::new(),
-        );
+        let document = build_document(&scene, &resolved, "fbx-import", &ExternalTextures::new());
 
         emit_model(ctx, &document, &raw, texture_encoder)
     }
@@ -82,7 +104,7 @@ impl Importer for FbxImporter {
     }
 
     fn version(&self) -> &'static str {
-        FBX_IMPORTER_VERSION
+        fbx_importer_version(cfg!(feature = "animation"))
     }
 }
 
@@ -107,8 +129,8 @@ pub fn model_input_files(source: &Path) -> Vec<PathBuf> {
     if let Ok(bytes) = fs::read(source) {
         if let Ok(scene) = load_scene(&bytes, 1.0) {
             let base = source.parent();
-            for reference in frontend::referenced_external_texture_files(&scene) {
-                if let Some(path) = frontend::resolve_relative(base, &reference) {
+            for reference in referenced_external_texture_files(&scene) {
+                if let Some(path) = resolve_relative(base, &reference) {
                     files.push(path);
                 }
             }
@@ -124,7 +146,7 @@ pub fn model_input_files(source: &Path) -> Vec<PathBuf> {
 pub fn referenced_external_files(path: &Path) -> Result<Vec<String>, AssetRegistryError> {
     let bytes = fs::read(path)?;
     let scene = load_scene(&bytes, 1.0)?;
-    Ok(frontend::referenced_texture_files(&scene))
+    Ok(referenced_texture_files(&scene))
 }
 
 fn load_sidecar(source: &Path) -> Result<ModelImportSettings, AssetRegistryError> {

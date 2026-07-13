@@ -6,8 +6,8 @@
 //! frontend resolves external URIs: it reads the `.mtl` (named by the `.obj`'s
 //! `mtllib` statement, plus a same-stem fallback) and feeds it to ufbx via
 //! `obj_mtl_data`, then resolves and reads each referenced texture image and
-//! hands the bytes to the shared [`crate::frontend`] so they embed exactly like
-//! a glTF external image. Every resolved file is registered as an import input so
+//! hands the bytes to the shared `acacia-ufbx` frontend so they embed exactly
+//! like a glTF external image. Every resolved file is registered as an import input so
 //! editing it triggers a reimport. All asset-shaping logic lives in the shared
 //! crate; the scene -> [`ModelDocument`](acacia_model_import::ModelDocument)
 //! mapping is the same code path the FBX importer uses.
@@ -18,8 +18,11 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
 use acacia_model_import::{emit_model, ModelImportSettings, PassthroughEncoder, TextureEncoder};
 
-use crate::frontend::{self, resolve_relative, ExternalTexture, ExternalTextures};
-use crate::settings::{obj_import_settings_path, ResolvedSettings};
+use acacia_ufbx::{
+    build_document, resolve_relative, ExternalTexture, ExternalTextures, ResolvedSettings,
+};
+
+use crate::settings::obj_import_settings_path;
 
 /// Importer logic version for OBJ. OBJ import shipped new with the ufbx
 /// frontend, so it starts at `1`; bump on any change to the emitted asset shape.
@@ -62,7 +65,7 @@ impl ObjImporter {
         let scene = load_scene(&bytes, resolved.scale, &source, mtl_data)?;
 
         let external = resolve_external_textures(&scene, source.parent());
-        let document = frontend::build_document(&scene, &resolved, "obj-import", &external);
+        let document = build_document(&scene, &resolved, "obj-import", &external);
 
         emit_model(ctx, &document, &raw, texture_encoder)
     }

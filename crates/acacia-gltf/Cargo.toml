@@ -6,11 +6,12 @@ edition = "2021"
 [features]
 default = []
 # Mesh geometry extraction/output. Off by default so a standalone acacia-gltf
-# dependency does not drag in acacia-mesh; the acacia-render3d engine package
-# weakly re-enables this feature when both glTF import and 3D rendering are
-# selected. Mirrors acacia-fbx's `mesh` gate. Forwards to the shared emitter's
-# `mesh` feature, which owns all geometry encoding.
+# dependency does not drag in acacia-mesh; the acacia-import-gltf tooling
+# package enables it and requires 3D rendering. Mirrors acacia-fbx's `mesh`
+# gate. Forwards to the shared emitter's `mesh` feature, which owns all geometry
+# encoding.
 mesh = ["acacia-model-import/mesh"]
+animation = ["acacia-model-import/animation"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }

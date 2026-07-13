@@ -2207,6 +2207,10 @@ fn camera_to_model(camera: &gltf::Camera) -> ModelCamera {
     match camera.projection() {
         gltf::camera::Projection::Perspective(p) => {
             let fov = p.yfov().to_degrees().clamp(1.0, 179.0);
+            let aspect = p
+                .aspect_ratio()
+                .filter(|aspect| aspect.is_finite() && *aspect > 0.0)
+                .unwrap_or(16.0 / 9.0);
             let near = p.znear().max(0.001);
             let far = p
                 .zfar()
@@ -2215,16 +2219,30 @@ fn camera_to_model(camera: &gltf::Camera) -> ModelCamera {
             ModelCamera {
                 projection: CameraProjection::Perspective,
                 fov,
+                aspect,
+                orthographic_size: 20.0,
                 near,
                 far,
             }
         }
         gltf::camera::Projection::Orthographic(o) => {
+            let xmag = if o.xmag().is_finite() && o.xmag() > 0.0 {
+                o.xmag()
+            } else {
+                10.0
+            };
+            let ymag = if o.ymag().is_finite() && o.ymag() > 0.0 {
+                o.ymag()
+            } else {
+                10.0
+            };
             let near = o.znear().max(0.0);
             let far = o.zfar().max(near + 0.001);
             ModelCamera {
                 projection: CameraProjection::Orthographic,
                 fov: 60.0,
+                aspect: xmag / ymag,
+                orthographic_size: ymag * 2.0,
                 near,
                 far,
             }
@@ -2419,6 +2437,31 @@ mod tests {
             suggested_name: Some("texture.png".to_string()),
             resolved: true,
         }
+    }
+
+    #[test]
+    fn orthographic_camera_preserves_gltf_magnification() {
+        let doc = document(
+            r#"{
+                "asset": {"version": "2.0"},
+                "cameras": [{
+                    "type": "orthographic",
+                    "orthographic": {
+                        "xmag": 4.5,
+                        "ymag": 2.0,
+                        "znear": 0.25,
+                        "zfar": 200.0
+                    }
+                }]
+            }"#,
+        );
+        let camera = camera_to_model(&doc.cameras().next().expect("orthographic camera"));
+
+        assert_eq!(camera.projection, CameraProjection::Orthographic);
+        assert_eq!(camera.aspect, 2.25);
+        assert_eq!(camera.orthographic_size, 4.0);
+        assert_eq!(camera.near, 0.25);
+        assert_eq!(camera.far, 200.0);
     }
 
     // A cubic-spline rotation channel with two keys: identity at t=0 and a

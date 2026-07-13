@@ -50,7 +50,7 @@ impl ModelFormat {
     fn sidecar_path(self, source: &Path) -> PathBuf {
         match self {
             Self::Fbx => acacia_fbx::fbx_import_settings_path(source),
-            Self::Obj => acacia_fbx::obj_import_settings_path(source),
+            Self::Obj => acacia_obj::obj_import_settings_path(source),
             Self::Gltf | Self::Glb => acacia_gltf::gltf_import_settings_path(source),
         }
     }
@@ -64,7 +64,7 @@ impl ModelFormat {
         let sidecar = self.sidecar_path(source);
         let inputs = match self {
             Self::Fbx => acacia_fbx::fbx_model_input_files(source),
-            Self::Obj => acacia_fbx::obj_model_input_files(source),
+            Self::Obj => acacia_obj::obj_model_input_files(source),
             Self::Gltf | Self::Glb => acacia_gltf::gltf_model_input_files(source),
         };
         inputs.into_iter().filter(|path| path != &sidecar).collect()
@@ -672,7 +672,7 @@ albedo_texture = "textures/hair.png"
         let project = tempfile::tempdir().expect("project tempdir");
         std::fs::write(
             project.path().join("acacia.toml"),
-            "[project]\nname = \"test\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-render3d\", \"acacia-animation\"]\n",
+            "[project]\nname = \"test\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-import-gltf\"]\n",
         )
         .expect("write project manifest");
         let source = external.path().join("tri.glb");

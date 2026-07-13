@@ -129,16 +129,61 @@ description = "3D renderer, meshes, materials, lights, Camera3D, sky, and post e
 kind = "optional"
 domain = "feature"
 requires = ["acacia-render"]
-crates = ["acacia-gltf", "acacia-fbx", "acacia-model-import", "acacia-light", "acacia-mesh", "acacia-skybox", "acacia-animation"]
+crates = ["acacia-light", "acacia-mesh", "acacia-skybox"]
 runtime_features = ["acacia-render3d"]
 editor_features = ["editor-package-acacia-render3d"]
 runtime_feature_entries = ["internal-core3d", "acacia-animation?/runtime-render", "acacia-scripting/acacia-render3d"]
-import_feature_entries = ["dep:acacia-gltf", "dep:acacia-fbx", "dep:acacia-model-import", "acacia-gltf?/mesh", "acacia-fbx?/mesh"]
+import_feature_entries = []
 scripting_feature_entries = ["acacia-scripting-ffi/acacia-render3d"]
 scripting_ffi_feature_entries = ["internal-core3d"]
 editor_feature_entries = ["dep:acacia-light", "dep:acacia-mesh", "acacia-import/acacia-render3d"]
 editor_runtime_feature_entries = ["acacia-animation?/runtime-render", "acacia-runtime/acacia-render3d"]
 editor_shell_feature_entries = ["acacia-animation?/runtime-render", "acacia-editor?/editor-package-acacia-render3d", "acacia-editor-manifest/editor-package-acacia-render3d", "acacia-editor-runtime/editor-package-acacia-render3d"]
+
+[[packages]]
+id = "acacia-import-gltf"
+display_name = "glTF Import"
+description = "Editor and build-time import for glTF and GLB models."
+kind = "optional"
+domain = "tooling"
+requires = ["acacia-render3d"]
+crates = ["acacia-gltf"]
+runtime_features = []
+import_features = ["acacia-import-gltf"]
+editor_features = []
+editor_shell_features = ["editor-package-acacia-import-gltf"]
+import_feature_entries = ["dep:acacia-gltf", "dep:acacia-model-import", "acacia-gltf/mesh"]
+editor_shell_feature_entries = ["acacia-import/acacia-import-gltf"]
+
+[[packages]]
+id = "acacia-import-fbx"
+display_name = "FBX Import"
+description = "Editor and build-time import for FBX models."
+kind = "optional"
+domain = "tooling"
+requires = ["acacia-render3d"]
+crates = ["acacia-fbx"]
+runtime_features = []
+import_features = ["acacia-import-fbx"]
+editor_features = []
+editor_shell_features = ["editor-package-acacia-import-fbx"]
+import_feature_entries = ["dep:acacia-fbx", "dep:acacia-model-import", "acacia-fbx/mesh"]
+editor_shell_feature_entries = ["acacia-import/acacia-import-fbx"]
+
+[[packages]]
+id = "acacia-import-obj"
+display_name = "OBJ Import"
+description = "Editor and build-time import for Wavefront OBJ models."
+kind = "optional"
+domain = "tooling"
+requires = ["acacia-render3d"]
+crates = ["acacia-obj"]
+runtime_features = []
+import_features = ["acacia-import-obj"]
+editor_features = []
+editor_shell_features = ["editor-package-acacia-import-obj"]
+import_feature_entries = ["dep:acacia-obj", "dep:acacia-model-import", "acacia-obj/mesh"]
+editor_shell_feature_entries = ["acacia-import/acacia-import-obj"]
 
 [[packages]]
 id = "acacia-terrain"
@@ -280,7 +325,7 @@ crates = ["acacia-animation"]
 runtime_features = ["acacia-animation"]
 editor_features = ["editor-package-acacia-animation"]
 runtime_feature_entries = ["dep:acacia-animation", "acacia-animation/runtime", "acacia-scripting/acacia-animation"]
-import_feature_entries = ["dep:acacia-animation", "acacia-animation/runtime"]
+import_feature_entries = ["dep:acacia-animation", "acacia-animation/runtime", "acacia-gltf?/animation", "acacia-fbx?/animation"]
 scripting_feature_entries = ["acacia-scripting-ffi/acacia-animation"]
 scripting_ffi_feature_entries = ["dep:acacia-animation", "acacia-animation/runtime"]
 editor_feature_entries = ["dep:acacia-animation", "acacia-import/acacia-animation"]

@@ -13,6 +13,9 @@ default = [
     "acacia-render2d",
     "acacia-light2d",
     "acacia-render3d",
+    "acacia-import-gltf",
+    "acacia-import-fbx",
+    "acacia-import-obj",
     "acacia-terrain",
     "acacia-ui",
     "acacia-audio",
@@ -38,6 +41,8 @@ acacia-animation = [
     "acacia-core",
     "dep:acacia-animation",
     "acacia-animation/runtime",
+    "acacia-gltf?/animation",
+    "acacia-fbx?/animation",
 ]
 acacia-audio = [
     "acacia-core",
@@ -64,14 +69,7 @@ acacia-render2d = [
     "dep:quick-xml",
     "dep:zstd",
 ]
-acacia-render3d = [
-    "acacia-render",
-    "dep:acacia-gltf",
-    "dep:acacia-fbx",
-    "dep:acacia-model-import",
-    "acacia-gltf?/mesh",
-    "acacia-fbx?/mesh",
-]
+acacia-render3d = ["acacia-render"]
 acacia-terrain = [
     "acacia-render3d",
     "dep:acacia-terrain-import",
@@ -108,6 +106,24 @@ acacia-window = [
     "acacia-input",
     "acacia-render",
 ]
+acacia-import-gltf = [
+    "acacia-render3d",
+    "dep:acacia-gltf",
+    "dep:acacia-model-import",
+    "acacia-gltf/mesh",
+]
+acacia-import-fbx = [
+    "acacia-render3d",
+    "dep:acacia-fbx",
+    "dep:acacia-model-import",
+    "acacia-fbx/mesh",
+]
+acacia-import-obj = [
+    "acacia-render3d",
+    "dep:acacia-obj",
+    "dep:acacia-model-import",
+    "acacia-obj/mesh",
+]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
@@ -116,8 +132,9 @@ acacia-asset = { path = "../acacia-asset" }
 acacia-animation = { path = "../acacia-animation", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
-acacia-gltf = { path = "../acacia-gltf", optional = true }
+acacia-gltf = { path = "../acacia-gltf", default-features = false, optional = true }
 acacia-fbx = { path = "../acacia-fbx", default-features = false, optional = true }
+acacia-obj = { path = "../acacia-obj", default-features = false, optional = true }
 acacia-model-import = { path = "../acacia-model-import", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
 # Decode-only: no UI/world/audio surfaces needed to bake a clip.

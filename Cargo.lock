@@ -556,8 +556,8 @@ dependencies = [
  "acacia-mesh",
  "acacia-model-import",
  "acacia-node",
+ "acacia-ufbx",
  "bincode 1.3.3",
- "glam 0.30.10",
  "tempfile",
  "toml 0.8.23",
  "ufbx",
@@ -635,6 +635,7 @@ dependencies = [
  "acacia-mesh",
  "acacia-model-import",
  "acacia-node",
+ "acacia-obj",
  "acacia-render2d",
  "acacia-terrain",
  "acacia-terrain-import",
@@ -675,6 +676,7 @@ dependencies = [
  "acacia-gltf",
  "acacia-import",
  "acacia-loader",
+ "acacia-obj",
  "acacia-project",
  "tempfile",
  "thiserror 2.0.18",
@@ -932,6 +934,22 @@ dependencies = [
  "toml 0.8.23",
  "uuid",
  "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-obj"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-core",
+ "acacia-loader",
+ "acacia-mesh",
+ "acacia-model-import",
+ "acacia-node",
+ "acacia-ufbx",
+ "tempfile",
+ "toml 0.8.23",
+ "ufbx",
 ]
 
 [[package]]
@@ -1448,6 +1466,17 @@ dependencies = [
  "insta",
  "proptest",
  "smallvec",
+]
+
+[[package]]
+name = "acacia-ufbx"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-core",
+ "acacia-model-import",
+ "glam 0.30.10",
+ "ufbx",
 ]
 
 [[package]]

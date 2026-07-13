@@ -38,13 +38,13 @@ use crate::settings::ResolvedSettings;
 /// their content; the OBJ importer resolves and reads them and hands them here so
 /// the shared texture path can embed them exactly like a glTF external image.
 /// The FBX importer passes an empty map.
-pub(crate) type ExternalTextures = HashMap<u32, ExternalTexture>;
+pub type ExternalTextures = HashMap<u32, ExternalTexture>;
 
 /// One externally-resolved texture: the encoded image bytes plus the original
 /// file name used to choose the emitted sub-asset's extension.
-pub(crate) struct ExternalTexture {
-    pub(crate) bytes: Vec<u8>,
-    pub(crate) suggested_name: Option<String>,
+pub struct ExternalTexture {
+    pub bytes: Vec<u8>,
+    pub suggested_name: Option<String>,
 }
 
 /// Translate a normalized ufbx scene into a [`ModelDocument`].
@@ -52,7 +52,7 @@ pub(crate) struct ExternalTexture {
 /// `diagnostics_name` labels the emitted diagnostics sub-asset (`fbx-import` or
 /// `obj-import`). `external_textures` supplies bytes for texture references ufbx
 /// could not read itself (see [`ExternalTextures`]).
-pub(crate) fn build_document(
+pub fn build_document(
     scene: &Scene,
     settings: &ResolvedSettings,
     diagnostics_name: &str,
@@ -70,7 +70,7 @@ pub(crate) fn build_document(
 
 /// The list of external texture files a scene references, normalized, sorted,
 /// and de-duplicated. Backs `crate::fbx_importer::referenced_external_files`.
-pub(crate) fn referenced_texture_files(scene: &Scene) -> Vec<String> {
+pub fn referenced_texture_files(scene: &Scene) -> Vec<String> {
     let mut files: Vec<String> = Vec::new();
     for texture in &scene.textures {
         let reference = texture_reference(texture);
@@ -88,7 +88,7 @@ pub(crate) fn referenced_texture_files(scene: &Scene) -> Vec<String> {
 /// they are the ones the dirty-tracking fingerprint must hash. Textures ufbx
 /// embeds (non-empty `content`, e.g. binary FBX with baked media) carry no
 /// external file and are skipped.
-pub(crate) fn referenced_external_texture_files(scene: &Scene) -> Vec<String> {
+pub fn referenced_external_texture_files(scene: &Scene) -> Vec<String> {
     let mut files: Vec<String> = Vec::new();
     for texture in &scene.textures {
         if !texture.content.is_empty() {
@@ -108,7 +108,7 @@ pub(crate) fn referenced_external_texture_files(scene: &Scene) -> Vec<String> {
 /// absolute references through unchanged. Empty references yield `None`. Shared
 /// by the OBJ and FBX frontends so texture references resolve to filesystem
 /// paths the same way in `import` and in dirty-tracking discovery.
-pub(crate) fn resolve_relative(base: Option<&Path>, reference: &str) -> Option<PathBuf> {
+pub fn resolve_relative(base: Option<&Path>, reference: &str) -> Option<PathBuf> {
     let reference = reference.trim().replace('\\', "/");
     if reference.is_empty() {
         return None;
@@ -392,13 +392,11 @@ impl<'a> Builder<'a> {
         }
         ext.double_sided = match settings.pipeline {
             MaterialPipeline::Stylized => over.as_ref().and_then(|o| o.double_sided).or(Some(true)),
-            _ => over.as_ref().and_then(|o| o.double_sided).or_else(|| {
-                if material.features.double_sided.enabled {
-                    Some(true)
-                } else {
-                    None
-                }
-            }),
+            _ => over.as_ref().and_then(|o| o.double_sided).or(material
+                .features
+                .double_sided
+                .enabled
+                .then_some(true)),
         };
 
         if let MaterialPipeline::Pbr = settings.pipeline {
@@ -1516,6 +1514,13 @@ fn camera_to_model(camera: &Camera) -> ModelCamera {
         ufbx::ProjectionMode::Orthographic => CameraProjection::Orthographic,
         ufbx::ProjectionMode::Perspective => CameraProjection::Perspective,
     };
+    let (aspect, orthographic_size) = resolve_camera_frame(
+        projection,
+        camera.aspect_ratio,
+        camera.orthographic_size.x,
+        camera.orthographic_size.y,
+        camera.orthographic_extent,
+    );
     let fov_deg = if camera.field_of_view_deg.y > 0.0 {
         camera.field_of_view_deg.y
     } else {
@@ -1539,9 +1544,45 @@ fn camera_to_model(camera: &Camera) -> ModelCamera {
     ModelCamera {
         projection,
         fov,
+        aspect,
+        orthographic_size,
         near,
         far,
     }
+}
+
+fn resolve_camera_frame(
+    projection: CameraProjection,
+    aspect_ratio: f64,
+    orthographic_width: f64,
+    orthographic_height: f64,
+    orthographic_extent: f64,
+) -> (f32, f32) {
+    if projection == CameraProjection::Perspective {
+        let aspect = if aspect_ratio.is_finite() && aspect_ratio > 0.0 {
+            aspect_ratio as f32
+        } else {
+            16.0 / 9.0
+        };
+        return (aspect, 20.0);
+    }
+
+    let fallback_size = if orthographic_extent.is_finite() && orthographic_extent > 0.0 {
+        orthographic_extent as f32
+    } else {
+        20.0
+    };
+    let width = if orthographic_width.is_finite() && orthographic_width > 0.0 {
+        orthographic_width as f32
+    } else {
+        fallback_size
+    };
+    let height = if orthographic_height.is_finite() && orthographic_height > 0.0 {
+        orthographic_height as f32
+    } else {
+        fallback_size
+    };
+    (width / height, height)
 }
 
 fn effective_color_space(settings: &ResolvedSettings, default: ColorSpace) -> ColorSpace {
@@ -1848,6 +1889,15 @@ mod tests {
         assert_eq!(sampler.mag, SamplerFilter::Linear);
         assert_eq!(sampler.min, SamplerFilter::Linear);
         assert_eq!(sampler.mip, SamplerFilter::Linear);
+    }
+
+    #[test]
+    fn orthographic_camera_uses_ufbx_projection_plane_size() {
+        let (aspect, orthographic_size) =
+            resolve_camera_frame(CameraProjection::Orthographic, 16.0 / 9.0, 12.0, 8.0, 20.0);
+
+        assert_eq!(aspect, 1.5);
+        assert_eq!(orthographic_size, 8.0);
     }
 
     #[test]

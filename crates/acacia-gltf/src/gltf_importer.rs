@@ -27,7 +27,16 @@ use crate::settings::{gltf_import_settings_path, normalize_texture_reference, Re
 /// controllers and ordinary-node transform targets, and `4` -> `5` when
 /// PBR-extension texture samplers began round-tripping per slot. Bumped to `6`
 /// for value-aware shared UV transforms and explicit combined-specular loss.
-pub const GLTF_IMPORTER_VERSION: &str = "6";
+pub const GLTF_IMPORTER_VERSION_STATIC: &str = "7-static";
+pub const GLTF_IMPORTER_VERSION_ANIMATED: &str = "7-animation";
+
+pub const fn gltf_importer_version(animation_enabled: bool) -> &'static str {
+    if animation_enabled && cfg!(feature = "animation") {
+        GLTF_IMPORTER_VERSION_ANIMATED
+    } else {
+        GLTF_IMPORTER_VERSION_STATIC
+    }
+}
 
 /// Imports `.gltf` and `.glb` models (glTF 2.0, text and binary) into the
 /// Acacia asset set.
@@ -44,8 +53,22 @@ impl GltfImporter {
         ctx: &mut ImportContext,
         texture_encoder: &dyn TextureEncoder,
     ) -> Result<ImportResult, AssetRegistryError> {
+        self.import_with_encoder_and_animation(ctx, texture_encoder, cfg!(feature = "animation"))
+    }
+
+    pub fn import_with_encoder_and_animation(
+        &self,
+        ctx: &mut ImportContext,
+        texture_encoder: &dyn TextureEncoder,
+        animation_enabled: bool,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let source = PathBuf::from(&ctx.source_path);
-        let raw = load_sidecar(&source)?;
+        let mut raw = load_sidecar(&source)?;
+        if !animation_enabled || !cfg!(feature = "animation") {
+            raw.import_animations = false;
+            raw.import_skinning = false;
+            raw.import_morphs = false;
+        }
         let resolved = ResolvedSettings::resolve(&raw, ctx)?;
 
         // Register every file the import reads through the same discovery
@@ -104,7 +127,7 @@ impl Importer for GltfImporter {
     }
 
     fn version(&self) -> &'static str {
-        GLTF_IMPORTER_VERSION
+        gltf_importer_version(cfg!(feature = "animation"))
     }
 }
 

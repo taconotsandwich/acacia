@@ -4,7 +4,7 @@ use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
 
 /// Importer for Wavefront OBJ files.
 ///
-/// Delegates to [`acacia_fbx::ObjImporter`], which parses `.obj` geometry with
+/// Delegates to [`acacia_obj::ObjImporter`], which parses `.obj` geometry with
 /// ufbx, resolves the companion `.mtl` and its texture maps, and emits assets
 /// through the shared model-import pipeline. An
 /// [`AtexTextureEncoder`](crate::atex_texture_encoder::AtexTextureEncoder) is
@@ -24,15 +24,15 @@ impl Importer for ObjImporter {
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let encoder =
             crate::atex_texture_encoder::AtexTextureEncoder::from_profile(&ctx.active_profile);
-        acacia_fbx::ObjImporter.import_with_encoder(ctx, &encoder)
+        acacia_obj::ObjImporter.import_with_encoder(ctx, &encoder)
     }
 
     fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
-        acacia_fbx::obj_model_input_files(source)
+        acacia_obj::obj_model_input_files(source)
     }
 
     fn version(&self) -> &'static str {
-        acacia_fbx::OBJ_IMPORTER_VERSION
+        acacia_obj::OBJ_IMPORTER_VERSION
     }
 }
 

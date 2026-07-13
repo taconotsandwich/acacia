@@ -748,9 +748,21 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "gltf no-default-features build",
+            "cargo",
+            vec!["build", "-p", "acacia-gltf", "--no-default-features"],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
             "fbx no-default-features build",
             "cargo",
             vec!["build", "-p", "acacia-fbx", "--no-default-features"],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "obj no-default-features build",
+            "cargo",
+            vec!["build", "-p", "acacia-obj", "--no-default-features"],
         )
         .with_timeout(Duration::from_secs(300)),
         Step::command(

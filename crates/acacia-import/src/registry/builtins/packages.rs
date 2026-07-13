@@ -2,7 +2,12 @@ use acacia_asset::PlatformProfile;
 
 use crate::registry::ImporterRegistry;
 
-#[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
+#[cfg(any(
+    feature = "acacia-animation",
+    feature = "acacia-render2d",
+    feature = "acacia-import-gltf",
+    feature = "acacia-import-fbx"
+))]
 const PACKAGE_ANIMATION: &str = "acacia-animation";
 #[cfg(feature = "acacia-audio")]
 const PACKAGE_AUDIO: &str = "acacia-audio";
@@ -12,6 +17,12 @@ const PACKAGE_RENDER: &str = "acacia-render";
 const PACKAGE_RENDER2D: &str = "acacia-render2d";
 #[cfg(feature = "acacia-render3d")]
 const PACKAGE_RENDER3D: &str = "acacia-render3d";
+#[cfg(feature = "acacia-import-gltf")]
+const PACKAGE_IMPORT_GLTF: &str = "acacia-import-gltf";
+#[cfg(feature = "acacia-import-fbx")]
+const PACKAGE_IMPORT_FBX: &str = "acacia-import-fbx";
+#[cfg(feature = "acacia-import-obj")]
+const PACKAGE_IMPORT_OBJ: &str = "acacia-import-obj";
 #[cfg(feature = "acacia-terrain")]
 const PACKAGE_TERRAIN: &str = "acacia-terrain";
 #[cfg(feature = "acacia-ui")]
@@ -28,8 +39,12 @@ pub(super) fn register_enabled_importers(
     register_render_importers(registry, profile, &package_enabled);
     #[cfg(feature = "acacia-render3d")]
     register_render3d_importers(registry, &package_enabled);
-    #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
-    register_model_importers(registry, &package_enabled);
+    #[cfg(feature = "acacia-import-gltf")]
+    register_gltf_importer(registry, &package_enabled);
+    #[cfg(feature = "acacia-import-fbx")]
+    register_fbx_importer(registry, &package_enabled);
+    #[cfg(feature = "acacia-import-obj")]
+    register_obj_importer(registry, &package_enabled);
     #[cfg(feature = "acacia-audio")]
     register_audio_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-video")]
@@ -47,6 +62,9 @@ pub(super) fn register_enabled_importers(
         feature = "acacia-render",
         feature = "acacia-render2d",
         feature = "acacia-render3d",
+        feature = "acacia-import-gltf",
+        feature = "acacia-import-fbx",
+        feature = "acacia-import-obj",
         feature = "acacia-audio",
         feature = "acacia-video",
         feature = "acacia-terrain",
@@ -86,22 +104,30 @@ fn register_render3d_importers(
         return;
     }
     registry.register(crate::mesh_importer::MeshImporter);
-    // OBJ has no skeleton/skin/animation, so unlike glTF and FBX it needs only
-    // the 3D-render package (see `register_model_importers`).
-    registry.register(crate::obj_importer::ObjImporter);
 }
 
-// Model importers (glTF, FBX) share the model-import emitter, which produces
-// skeleton and animation subassets. They are gated on both the 3D-render and
-// animation packages so those subassets always have runtime representations.
-#[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
-fn register_model_importers(
-    registry: &mut ImporterRegistry,
-    package_enabled: impl Fn(&str) -> bool,
-) {
-    if package_enabled(PACKAGE_RENDER3D) && package_enabled(PACKAGE_ANIMATION) {
-        registry.register(crate::gltf_importer::GltfImporter);
-        registry.register(crate::fbx_importer::FbxImporter);
+#[cfg(feature = "acacia-import-gltf")]
+fn register_gltf_importer(registry: &mut ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
+    if package_enabled(PACKAGE_IMPORT_GLTF) {
+        registry.register(crate::gltf_importer::GltfImporter::new(package_enabled(
+            PACKAGE_ANIMATION,
+        )));
+    }
+}
+
+#[cfg(feature = "acacia-import-fbx")]
+fn register_fbx_importer(registry: &mut ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
+    if package_enabled(PACKAGE_IMPORT_FBX) {
+        registry.register(crate::fbx_importer::FbxImporter::new(package_enabled(
+            PACKAGE_ANIMATION,
+        )));
+    }
+}
+
+#[cfg(feature = "acacia-import-obj")]
+fn register_obj_importer(registry: &mut ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
+    if package_enabled(PACKAGE_IMPORT_OBJ) {
+        registry.register(crate::obj_importer::ObjImporter);
     }
 }
 

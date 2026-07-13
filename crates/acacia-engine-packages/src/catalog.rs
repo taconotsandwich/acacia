@@ -14,6 +14,7 @@ pub enum EnginePackageDomain {
     Core,
     Editor,
     Feature,
+    Tooling,
     BuildFoundation,
     Platform,
 }
@@ -193,17 +194,8 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
 /// Crate names permitted to be listed in more than one engine package's
 /// `crates` ownership list. Kept to genuinely shared-domain crates (e.g. a
 /// mesh crate consumed by both the 2D and 3D render packages).
-pub(crate) const ALLOWED_SHARED_CRATES: &[&str] = &[
-    "acacia-mesh",
-    "acacia-vfx",
-    "acacia-navigation",
-    // The 3D model-import infrastructure (owned by acacia-render3d) links the
-    // acacia-animation crate unconditionally for the shared model IR's skeleton
-    // and clip types, so render3d co-owns it alongside the animation package.
-    // Whether the FBX/glTF importers actually run is gated separately by the
-    // importer registry, not by crate ownership.
-    "acacia-animation",
-];
+pub(crate) const ALLOWED_SHARED_CRATES: &[&str] =
+    &["acacia-mesh", "acacia-vfx", "acacia-navigation"];
 
 fn validate_raw_catalog(packages: &[RawEnginePackageSpec]) {
     let mut ids = HashSet::new();
@@ -295,6 +287,7 @@ fn parse_package_domain(value: &str) -> EnginePackageDomain {
         "core" => EnginePackageDomain::Core,
         "editor" => EnginePackageDomain::Editor,
         "feature" => EnginePackageDomain::Feature,
+        "tooling" => EnginePackageDomain::Tooling,
         "build-foundation" => EnginePackageDomain::BuildFoundation,
         "platform" => EnginePackageDomain::Platform,
         other => panic!("unknown engine package domain {other}"),
@@ -434,6 +427,7 @@ fn engine_package_domain_token(domain: EnginePackageDomain) -> &'static str {
         EnginePackageDomain::Core => "core",
         EnginePackageDomain::Editor => "editor",
         EnginePackageDomain::Feature => "feature",
+        EnginePackageDomain::Tooling => "tooling",
         EnginePackageDomain::BuildFoundation => "build-foundation",
         EnginePackageDomain::Platform => "platform",
     }

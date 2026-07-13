@@ -616,6 +616,9 @@ pub(super) fn editor_build_profile_contract_report(
         "acacia-ui",
         "acacia-render2d,acacia-ui",
         "acacia-render3d,acacia-animation",
+        "acacia-import-gltf",
+        "acacia-import-fbx,acacia-animation",
+        "acacia-import-obj",
         "acacia-video",
     ] {
         let plan = resolve_editor_build_plan(&profile_root, selection)?;

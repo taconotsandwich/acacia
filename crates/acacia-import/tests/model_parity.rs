@@ -45,7 +45,11 @@
 //! right-handed, metre-unit glTF. The `Marker` sign check confirms the two
 //! frontends already agree on handedness; this test locks that invariant in place.
 
-#![cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
+#![cfg(all(
+    feature = "acacia-import-gltf",
+    feature = "acacia-import-fbx",
+    feature = "acacia-animation"
+))]
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
@@ -238,8 +242,10 @@ fn quat_close(a: [f32; 4], b: [f32; 4]) -> bool {
 }
 
 fn load_twins() -> (Twin, Twin) {
-    let fbx = import("fbx", &FbxImporter, "parity.fbx");
-    let gltf = import("gltf", &GltfImporter, "parity.gltf");
+    let fbx_importer = FbxImporter::default();
+    let gltf_importer = GltfImporter::default();
+    let fbx = import("fbx", &fbx_importer, "parity.fbx");
+    let gltf = import("gltf", &gltf_importer, "parity.gltf");
     (fbx, gltf)
 }
 

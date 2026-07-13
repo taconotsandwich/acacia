@@ -89,6 +89,8 @@ pub enum NodeAttachment {
 pub struct ModelCamera {
     pub projection: CameraProjection,
     pub fov: f32,
+    pub aspect: f32,
+    pub orthographic_size: f32,
     pub near: f32,
     pub far: f32,
 }

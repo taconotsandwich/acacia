@@ -1,18 +1,19 @@
 //! Integration tests for the shared emitter. These exercise mesh, skin, LOD,
 //! and morph output and so run under the `mesh` feature.
-#![cfg(feature = "mesh")]
+#![cfg(all(feature = "mesh", feature = "animation"))]
 
 use std::collections::HashMap;
 
 use acacia_animation::Skin;
-use acacia_api_desc::DescriptorKey;
+use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{ImportContext, ImportOutput, ImportResult};
 use acacia_core::AssetId;
 use acacia_model_import::{
-    emit_model, ColorSpace, MaterialTextures, ModelAnimation, ModelBoneTrack, ModelBoneTransform,
-    ModelDocument, ModelImportSettings, ModelInfluence, ModelInterpolation, ModelKeyframe,
-    ModelMaterial, ModelMesh, ModelMorph, ModelNode, ModelSkeleton, ModelSkin, ModelTexture,
-    ModelTransform, NodeAttachment, PassthroughEncoder, TextureBinding, TextureSource,
+    emit_model, CameraProjection, ColorSpace, MaterialTextures, ModelAnimation, ModelBoneTrack,
+    ModelBoneTransform, ModelCamera, ModelDocument, ModelImportSettings, ModelInfluence,
+    ModelInterpolation, ModelKeyframe, ModelMaterial, ModelMesh, ModelMorph, ModelNode,
+    ModelSkeleton, ModelSkin, ModelTexture, ModelTransform, NodeAttachment, PassthroughEncoder,
+    TextureBinding, TextureSource,
 };
 use acacia_node::{
     expand_all_instances, parse_node_file, NodeData, NodeDimension, NodeError, NodeFile,
@@ -191,6 +192,64 @@ fn by_subasset(result: &ImportResult) -> HashMap<String, &ImportOutput> {
         .iter()
         .filter_map(|output| output.subasset.clone().map(|label| (label, output)))
         .collect()
+}
+
+#[test]
+fn orthographic_camera_emits_size_and_aspect_without_fov() {
+    let doc = ModelDocument {
+        nodes: vec![ModelNode {
+            name: "Camera".to_string(),
+            stable_key: "camera".to_string(),
+            transform: ModelTransform::default(),
+            parent: None,
+            attachment: NodeAttachment::Camera(ModelCamera {
+                projection: CameraProjection::Orthographic,
+                fov: 60.0,
+                aspect: 2.25,
+                orthographic_size: 4.0,
+                near: 0.25,
+                far: 200.0,
+            }),
+        }],
+        ..ModelDocument::default()
+    };
+    let Emitted { result, .. } = emit(&doc, &no_lod_settings());
+    let node_output = result
+        .outputs
+        .iter()
+        .find(|output| output.type_name == "Node")
+        .expect("node output");
+    let bytes = std::fs::read(&node_output.output_path).unwrap();
+    let file = parse_node_file(std::str::from_utf8(&bytes).unwrap()).unwrap();
+    let camera = file
+        .nodes
+        .iter()
+        .find(|node| node.name == "Camera")
+        .expect("camera node");
+    let key = DescriptorKey::new("acacia.render3d.Camera3D").unwrap();
+    let payload = camera
+        .components
+        .get(&key.descriptor_id().to_string())
+        .expect("Camera3D component");
+    let fields = payload
+        .get(acacia_node::file::COMPONENT_FIELDS_FIELD)
+        .and_then(toml::Value::as_table)
+        .expect("Camera3D fields");
+    let field_id = |name| FieldId::from_component_field(&key, name).to_string();
+
+    assert_eq!(
+        fields
+            .get(&field_id("OrthographicSize"))
+            .and_then(toml::Value::as_float),
+        Some(4.0)
+    );
+    assert_eq!(
+        fields
+            .get(&field_id("Aspect"))
+            .and_then(toml::Value::as_float),
+        Some(2.25)
+    );
+    assert!(!fields.contains_key(&field_id("Fov")));
 }
 
 #[test]
@@ -530,6 +589,7 @@ fn emitted_node_fragment_expands_through_instance_expansion() {
             transform_2d: None,
             components: toml::Table::new(),
             scripts: toml::Table::new(),
+            refs: Default::default(),
             instance: Some(fragment_path.to_string()),
             overrides: None,
         }],

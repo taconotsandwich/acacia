@@ -131,9 +131,13 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
         let mut table = toml::map::Map::new();
         match cam.projection {
             Projection::Perspective {
-                fov_y, near, far, ..
+                fov_y,
+                aspect,
+                near,
+                far,
             } => {
                 table.insert("Fov".into(), toml::Value::Float(fov_y.to_degrees() as f64));
+                table.insert("Aspect".into(), toml::Value::Float(aspect as f64));
                 table.insert("Near".into(), toml::Value::Float(near as f64));
                 table.insert("Far".into(), toml::Value::Float(far as f64));
                 table.insert(
@@ -141,8 +145,18 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
                     toml::Value::String("Perspective".into()),
                 );
             }
-            Projection::Orthographic { near, far, .. } => {
-                table.insert("Fov".into(), toml::Value::Float(60.0));
+            Projection::Orthographic {
+                left,
+                right,
+                bottom,
+                top,
+                near,
+                far,
+            } => {
+                let height = (top - bottom).abs().max(1e-6);
+                let width = (right - left).abs().max(1e-6);
+                table.insert("Aspect".into(), toml::Value::Float((width / height) as f64));
+                table.insert("OrthographicSize".into(), toml::Value::Float(height as f64));
                 table.insert("Near".into(), toml::Value::Float(near as f64));
                 table.insert("Far".into(), toml::Value::Float(far as f64));
                 table.insert(
@@ -213,6 +227,8 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
             })?;
 
         let fov_deg = float_field(table, "Fov", 60.0)?;
+        let aspect = float_field(table, "Aspect", 16.0 / 9.0)?;
+        let orthographic_size = float_field(table, "OrthographicSize", 20.0)?;
         let near = float_field(table, "Near", 0.1)?;
         let far = float_field(table, "Far", 1000.0)?;
         let priority = int_field(table, "Priority", 0, i32::MIN as i64, i32::MAX as i64)? as i32;
@@ -238,11 +254,22 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
         let proj_str = string_field(table, "ProjectionType", "Perspective")?;
 
         let projection = if proj_str == "Orthographic" {
+            let height = if orthographic_size.is_finite() && orthographic_size > 1e-6 {
+                orthographic_size
+            } else {
+                20.0
+            };
+            let aspect = if aspect.is_finite() && aspect > 1e-6 {
+                aspect
+            } else {
+                16.0 / 9.0
+            };
+            let width = height * aspect;
             Projection::Orthographic {
-                left: -10.0,
-                right: 10.0,
-                bottom: -10.0,
-                top: 10.0,
+                left: -width * 0.5,
+                right: width * 0.5,
+                bottom: -height * 0.5,
+                top: height * 0.5,
                 near,
                 far,
             }
@@ -253,7 +280,11 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
                 } else {
                     (60.0f32).to_radians()
                 },
-                aspect: 16.0 / 9.0,
+                aspect: if aspect.is_finite() && aspect > 1e-6 {
+                    aspect
+                } else {
+                    16.0 / 9.0
+                },
                 near,
                 far,
             }
@@ -283,10 +314,14 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
         let cam = Camera3D::default();
         let mut table = toml::map::Map::new();
         if let Projection::Perspective {
-            fov_y, near, far, ..
+            fov_y,
+            aspect,
+            near,
+            far,
         } = cam.projection
         {
             table.insert("Fov".into(), toml::Value::Float(fov_y.to_degrees() as f64));
+            table.insert("Aspect".into(), toml::Value::Float(aspect as f64));
             table.insert("Near".into(), toml::Value::Float(near as f64));
             table.insert("Far".into(), toml::Value::Float(far as f64));
         }
@@ -365,6 +400,16 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
     component_descriptor.fields.push(desc::FieldDescriptor::new(
         "Fov",
         "FOV",
+        desc::FieldType::F32,
+    ));
+    component_descriptor.fields.push(desc::FieldDescriptor::new(
+        "Aspect",
+        "Aspect",
+        desc::FieldType::F32,
+    ));
+    component_descriptor.fields.push(desc::FieldDescriptor::new(
+        "OrthographicSize",
+        "Orthographic Size",
         desc::FieldType::F32,
     ));
     component_descriptor.fields.push(desc::FieldDescriptor::new(
@@ -507,6 +552,62 @@ mod tests {
             .and_then(|value| value.as_bool());
 
         assert_eq!(enabled, Some(false));
+    }
+
+    #[test]
+    fn camera_orthographic_framing_round_trips() {
+        let mut world = World::new();
+        world.register_component::<Camera3D>("Camera3D");
+        let mut registry = NodeComponentRegistry::new();
+        register_camera_descriptor(&mut registry);
+
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            Camera3D {
+                projection: Projection::Orthographic {
+                    left: -6.0,
+                    right: 6.0,
+                    bottom: -2.0,
+                    top: 2.0,
+                    near: 0.25,
+                    far: 250.0,
+                },
+                ..Camera3D::default()
+            },
+        );
+
+        let descriptor = registry.get_by_name("Camera3D").unwrap();
+        let value = (descriptor.serialize_fn)(&world, entity).unwrap();
+        let table = value.as_table().unwrap();
+        assert_eq!(
+            table.get("Aspect").and_then(toml::Value::as_float),
+            Some(3.0)
+        );
+        assert_eq!(
+            table
+                .get("OrthographicSize")
+                .and_then(toml::Value::as_float),
+            Some(4.0)
+        );
+        assert!(!table.contains_key("Fov"));
+
+        let loaded = world.spawn();
+        (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
+        match world.get_component::<Camera3D>(loaded).unwrap().projection {
+            Projection::Orthographic {
+                left,
+                right,
+                bottom,
+                top,
+                near,
+                far,
+            } => {
+                assert_eq!([left, right, bottom, top], [-6.0, 6.0, -2.0, 2.0]);
+                assert_eq!([near, far], [0.25, 250.0]);
+            }
+            Projection::Perspective { .. } => panic!("expected orthographic projection"),
+        }
     }
 
     #[test]

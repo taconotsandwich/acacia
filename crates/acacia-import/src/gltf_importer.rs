@@ -8,7 +8,22 @@ use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
 /// [`AtexTextureEncoder`](crate::atex_texture_encoder::AtexTextureEncoder) so
 /// embedded textures are compressed through the same ATEX pipeline standalone
 /// image files get, keyed to the active platform profile.
-pub struct GltfImporter;
+#[derive(Debug, Clone, Copy)]
+pub struct GltfImporter {
+    animation_enabled: bool,
+}
+
+impl GltfImporter {
+    pub const fn new(animation_enabled: bool) -> Self {
+        Self { animation_enabled }
+    }
+}
+
+impl Default for GltfImporter {
+    fn default() -> Self {
+        Self::new(true)
+    }
+}
 
 impl Importer for GltfImporter {
     fn id(&self) -> &'static str {
@@ -22,7 +37,11 @@ impl Importer for GltfImporter {
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let encoder =
             crate::atex_texture_encoder::AtexTextureEncoder::from_profile(&ctx.active_profile);
-        acacia_gltf::GltfImporter.import_with_encoder(ctx, &encoder)
+        acacia_gltf::GltfImporter.import_with_encoder_and_animation(
+            ctx,
+            &encoder,
+            self.animation_enabled,
+        )
     }
 
     fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
@@ -30,7 +49,7 @@ impl Importer for GltfImporter {
     }
 
     fn version(&self) -> &'static str {
-        acacia_gltf::GLTF_IMPORTER_VERSION
+        acacia_gltf::gltf_importer_version(self.animation_enabled)
     }
 }
 
@@ -102,7 +121,7 @@ mod tests {
 
     #[test]
     fn extensions_include_gltf_and_glb() {
-        let importer = GltfImporter;
+        let importer = GltfImporter::default();
         let exts = importer.extensions();
         assert!(exts.contains(&"gltf"));
         assert!(exts.contains(&"glb"));
@@ -123,7 +142,7 @@ mod tests {
             cache_dir.to_string_lossy().to_string(),
         );
 
-        let result = GltfImporter
+        let result = GltfImporter::default()
             .import(&mut ctx)
             .expect("import should succeed");
 
@@ -153,10 +172,43 @@ mod tests {
             cache_dir.to_string_lossy().to_string(),
         );
 
-        let result = GltfImporter.import(&mut ctx);
+        let result = GltfImporter::default().import(&mut ctx);
         assert!(result.is_err(), "invalid GLB should produce an error");
 
         fs::remove_dir_all(&source_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn disabled_animation_package_suppresses_animation_outputs() {
+        let cache_dir = make_temp_dir();
+        let source_file = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../acacia-gltf/tests/fixtures/SimpleSkinEmbedded.gltf");
+        let mut ctx = ImportContext::new(
+            AssetId::new(),
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
+
+        let result = GltfImporter::new(false)
+            .import(&mut ctx)
+            .expect("import static glTF through animation-capable binary");
+
+        assert_eq!(
+            GltfImporter::new(false).version(),
+            acacia_gltf::GLTF_IMPORTER_VERSION_STATIC
+        );
+        #[cfg(feature = "acacia-animation")]
+        assert_eq!(
+            GltfImporter::new(true).version(),
+            acacia_gltf::GLTF_IMPORTER_VERSION_ANIMATED
+        );
+
+        assert!(result.outputs.iter().all(|output| !matches!(
+            output.type_name.as_str(),
+            "Skeleton" | "Skin" | "AnimationClip3D" | "AnimationGraph" | "MorphTargetData"
+        )));
+
         fs::remove_dir_all(&cache_dir).ok();
     }
 
@@ -261,7 +313,9 @@ mod tests {
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
         );
-        let result = GltfImporter.import(&mut ctx).expect("textured glTF import");
+        let result = GltfImporter::default()
+            .import(&mut ctx)
+            .expect("textured glTF import");
 
         // The embedded texture is emitted as an ATEX sub-asset whose fragment
         // now carries the `.tex` extension instead of the source `.png`.

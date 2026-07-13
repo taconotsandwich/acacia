@@ -9,7 +9,22 @@ use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
 /// [`AtexTextureEncoder`](crate::atex_texture_encoder::AtexTextureEncoder) is
 /// injected so embedded textures are compressed through the same ATEX pipeline
 /// standalone image files get, keyed to the active platform profile.
-pub struct FbxImporter;
+#[derive(Debug, Clone, Copy)]
+pub struct FbxImporter {
+    animation_enabled: bool,
+}
+
+impl FbxImporter {
+    pub const fn new(animation_enabled: bool) -> Self {
+        Self { animation_enabled }
+    }
+}
+
+impl Default for FbxImporter {
+    fn default() -> Self {
+        Self::new(true)
+    }
+}
 
 impl Importer for FbxImporter {
     fn id(&self) -> &'static str {
@@ -23,7 +38,11 @@ impl Importer for FbxImporter {
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let encoder =
             crate::atex_texture_encoder::AtexTextureEncoder::from_profile(&ctx.active_profile);
-        acacia_fbx::FbxImporter.import_with_encoder(ctx, &encoder)
+        acacia_fbx::FbxImporter.import_with_encoder_and_animation(
+            ctx,
+            &encoder,
+            self.animation_enabled,
+        )
     }
 
     fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
@@ -31,7 +50,7 @@ impl Importer for FbxImporter {
     }
 
     fn version(&self) -> &'static str {
-        acacia_fbx::FBX_IMPORTER_VERSION
+        acacia_fbx::fbx_importer_version(self.animation_enabled)
     }
 }
 
@@ -161,11 +180,44 @@ Connections:  {
             source.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
         );
-        let result = FbxImporter.import(&mut ctx).expect("import fbx");
+        let result = FbxImporter::default().import(&mut ctx).expect("import fbx");
         assert!(Path::new(&result.output_path).exists());
         assert!(result.output_path.ends_with(".bin"));
 
         fs::remove_dir_all(&asset_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn disabled_animation_package_suppresses_animation_outputs() {
+        let cache_dir = make_temp_dir("static-cache");
+        let source =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-fbx/tests/fixtures/skinned.fbx");
+        let mut ctx = ImportContext::new(
+            AssetId::new(),
+            source.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
+
+        let result = FbxImporter::new(false)
+            .import(&mut ctx)
+            .expect("import static FBX through animation-capable binary");
+
+        assert_eq!(
+            FbxImporter::new(false).version(),
+            acacia_fbx::FBX_IMPORTER_VERSION_STATIC
+        );
+        #[cfg(feature = "acacia-animation")]
+        assert_eq!(
+            FbxImporter::new(true).version(),
+            acacia_fbx::FBX_IMPORTER_VERSION_ANIMATED
+        );
+
+        assert!(result.outputs.iter().all(|output| !matches!(
+            output.type_name.as_str(),
+            "Skeleton" | "Skin" | "AnimationClip3D" | "AnimationGraph" | "MorphTargetData"
+        )));
+
         fs::remove_dir_all(&cache_dir).ok();
     }
 }

@@ -1,0 +1,22 @@
+[package]
+name = "acacia-obj"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+default = []
+mesh = ["acacia-model-import/mesh"]
+
+[dependencies]
+acacia-asset = { path = "../acacia-asset" }
+acacia-model-import = { path = "../acacia-model-import" }
+acacia-ufbx = { path = "../acacia-ufbx" }
+toml = { workspace = true }
+ufbx = { workspace = true }
+
+[dev-dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-loader = { path = "../acacia-loader" }
+acacia-mesh = { path = "../acacia-mesh" }
+acacia-node = { path = "../acacia-node" }
+tempfile = { workspace = true }

@@ -581,6 +581,7 @@ fn package_domain_label(domain: EnginePackageDomain) -> &'static str {
         EnginePackageDomain::Core => "Core",
         EnginePackageDomain::Editor => "Editor",
         EnginePackageDomain::Feature => "Feature",
+        EnginePackageDomain::Tooling => "Tooling",
         EnginePackageDomain::BuildFoundation => "Build",
         EnginePackageDomain::Platform => "Platform",
     }

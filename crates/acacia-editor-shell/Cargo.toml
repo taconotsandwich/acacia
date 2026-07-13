@@ -93,6 +93,9 @@ default = [
     "editor-package-acacia-render2d",
     "editor-package-acacia-light2d",
     "editor-package-acacia-render3d",
+    "editor-package-acacia-import-gltf",
+    "editor-package-acacia-import-fbx",
+    "editor-package-acacia-import-obj",
     "editor-package-acacia-terrain",
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
@@ -277,4 +280,16 @@ editor-package-acacia-window = [
     "acacia-editor?/editor-package-acacia-window",
     "acacia-editor-manifest/editor-package-acacia-window",
     "acacia-editor-runtime/editor-package-acacia-window",
+]
+editor-package-acacia-import-gltf = [
+    "editor-package-acacia-render3d",
+    "acacia-import/acacia-import-gltf",
+]
+editor-package-acacia-import-fbx = [
+    "editor-package-acacia-render3d",
+    "acacia-import/acacia-import-fbx",
+]
+editor-package-acacia-import-obj = [
+    "editor-package-acacia-render3d",
+    "acacia-import/acacia-import-obj",
 ]
