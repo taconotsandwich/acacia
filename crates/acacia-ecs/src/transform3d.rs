@@ -3,7 +3,7 @@ use glam::{Affine3A, Quat, Vec3};
 
 use acacia_core::{ComponentTypeId, Entity};
 
-use crate::change_detection::ConsumerId;
+use crate::change_detection::ChangeRead;
 use crate::hierarchy::{Children, Parent};
 use crate::world::World;
 
@@ -90,6 +90,7 @@ impl World {
     /// and whose parent's `GlobalTransform3D` did not change this frame are
     /// skipped entirely.
     pub fn propagate_transforms_3d(&mut self) {
+        let read = ChangeRead::new(self.transform_3d_changes.cursor(), self.change_cursor());
         let local_tid = ComponentTypeId::of::<LocalTransform3D>();
         let global_tid = ComponentTypeId::of::<GlobalTransform3D>();
         let children_tid = ComponentTypeId::of::<Children>();
@@ -109,7 +110,7 @@ impl World {
         // If the root's LocalTransform3D is dirty, recompute GlobalTransform3D and
         // mark parent_changed = true for the subtree.  Otherwise skip.
         for root in roots {
-            let dirty = self.is_local_transform_dirty(root, local_tid);
+            let dirty = self.is_local_transform_dirty(root, local_tid, read);
             let mut global_changed = false;
             if dirty {
                 let local = match self.get_component_by_id::<LocalTransform3D>(root, local_tid) {
@@ -131,8 +132,10 @@ impl World {
                 global_tid,
                 children_tid,
                 &mut child_stack,
+                read,
             );
         }
+        self.transform_3d_changes.advance_to(self.change_cursor());
     }
 
     fn propagate_children(
@@ -143,6 +146,7 @@ impl World {
         global_tid: ComponentTypeId,
         children_tid: ComponentTypeId,
         child_stack: &mut Vec<(Entity, Entity, bool)>,
+        read: ChangeRead,
     ) {
         self.enqueue_transform_children(child_stack, entity, parent_changed, children_tid);
 
@@ -151,7 +155,8 @@ impl World {
                 continue;
             }
 
-            let needs_update = parent_changed || self.is_local_transform_dirty(child, local_tid);
+            let needs_update =
+                parent_changed || self.is_local_transform_dirty(child, local_tid, read);
 
             if needs_update {
                 let child_local =
@@ -208,26 +213,21 @@ impl World {
         true
     }
 
-    /// Return `true` if the entity's `LocalTransform3D` has been mutated or added
-    /// since the last time change bits were cleared (i.e. since last frame).
-    ///
-    /// Uses the broadcast consumer (id 0) which is always present.
-    fn is_local_transform_dirty(&self, entity: Entity, local_tid: ComponentTypeId) -> bool {
+    /// Return `true` if the entity's `LocalTransform3D` was mutated or added
+    /// within the propagation reader's current window.
+    fn is_local_transform_dirty(
+        &self,
+        entity: Entity,
+        local_tid: ComponentTypeId,
+        read: ChangeRead,
+    ) -> bool {
         if !self.is_alive(entity) {
             return false;
         }
-        let broadcast = ConsumerId(0);
         let meta = self.entity_meta(entity);
         let table = self.archetypes().get(meta.archetype_id);
-
-        let dirty = table
-            .dirty_bits(local_tid, broadcast)
-            .is_some_and(|bv| bv.test(meta.row as usize));
-        let added = table
-            .added_bits(local_tid, broadcast)
-            .is_some_and(|bv| bv.test(meta.row as usize));
-
-        dirty || added
+        table.row_changed_since(local_tid, meta.row as usize, read)
+            || table.row_added_since(local_tid, meta.row as usize, read)
     }
 }
 
@@ -644,7 +644,7 @@ mod dirty_flag_tests {
     use glam::{Quat, Vec3};
     use smallvec::SmallVec;
 
-    use crate::change_detection::ConsumerId;
+    use crate::change_detection::{ChangeRead, ChangeReader};
     use crate::hierarchy::{Children, Parent};
     use crate::world::World;
 
@@ -671,17 +671,11 @@ mod dirty_flag_tests {
         }
     }
 
-    fn global_transform_changed(world: &World, entity: Entity) -> bool {
-        let meta = world.entity_meta(entity);
-        let table = world.archetypes().get(meta.archetype_id);
+    fn global_transform_changed(world: &World, entity: Entity, read: ChangeRead) -> bool {
         let tid = ComponentTypeId::of::<GlobalTransform3D>();
-        let consumer = ConsumerId(0);
-        table
-            .dirty_bits(tid, consumer)
-            .is_some_and(|bv| bv.test(meta.row as usize))
-            || table
-                .added_bits(tid, consumer)
-                .is_some_and(|bv| bv.test(meta.row as usize))
+        world
+            .component_change_by_id(entity, tid, read)
+            .is_some_and(|change| change.added || change.changed)
     }
 
     /// Parent moves while the child's `LocalTransform3D` stays clean: the
@@ -701,7 +695,6 @@ mod dirty_flag_tests {
         let g0 = *world.get_component::<GlobalTransform3D>(child).unwrap();
         assert!(approx_eq(g0.position.x, 15.0));
 
-        world.clear_change_bits();
         world.add_component(parent, at(Vec3::new(100.0, 0.0, 0.0)));
         world.propagate_transforms_3d();
 
@@ -721,13 +714,14 @@ mod dirty_flag_tests {
         world.add_component(parent, Children(SmallVec::from_slice(&[child])));
 
         world.propagate_transforms_3d();
-        world.clear_change_bits();
+        let reader = ChangeReader::from_cursor(world.change_cursor());
 
         world.add_component(parent, at(Vec3::new(10.0, 0.0, 0.0)));
         world.propagate_transforms_3d();
+        let read = world.change_read(&reader);
 
-        assert!(!global_transform_changed(&world, parent));
-        assert!(!global_transform_changed(&world, child));
+        assert!(!global_transform_changed(&world, parent, read));
+        assert!(!global_transform_changed(&world, child, read));
         assert!(approx_eq(
             world
                 .get_component::<GlobalTransform3D>(child)
@@ -738,11 +732,9 @@ mod dirty_flag_tests {
         ));
     }
 
-    /// A clean subtree is pruned. We poke the child's `GlobalTransform3D` via
-    /// `get_component_mut` (which does NOT set change bits) and assert the
-    /// sentinel survives the next pass.
+    /// A clean subtree is pruned without rewriting its global transforms.
     #[test]
-    fn clean_subtree_is_pruned() {
+    fn clean_subtree_does_not_rewrite_global_transforms() {
         let mut world = setup_world();
 
         let parent = world.spawn();
@@ -753,17 +745,13 @@ mod dirty_flag_tests {
         world.add_component(parent, Children(SmallVec::from_slice(&[child])));
 
         world.propagate_transforms_3d();
-        world.clear_change_bits();
-
-        world
-            .get_component_mut::<GlobalTransform3D>(child)
-            .unwrap()
-            .position = Vec3::new(999.0, 999.0, 999.0);
+        let reader = ChangeReader::from_cursor(world.change_cursor());
 
         world.propagate_transforms_3d();
 
-        let g = world.get_component::<GlobalTransform3D>(child).unwrap();
-        assert!(approx_eq(g.position.x, 999.0));
+        let read = world.change_read(&reader);
+        assert!(!global_transform_changed(&world, parent, read));
+        assert!(!global_transform_changed(&world, child, read));
     }
 
     /// A despawned child dangling in the parent's `Children` list is skipped
@@ -784,7 +772,6 @@ mod dirty_flag_tests {
         assert!(world.despawn(child));
         assert!(!world.is_alive(child));
 
-        world.clear_change_bits();
         world.add_component(parent, at(Vec3::new(20.0, 0.0, 0.0)));
         world.propagate_transforms_3d();
 
@@ -823,7 +810,8 @@ mod dirty_flag_tests {
         world.add_component(child, Parent(parent));
         world.add_component(parent, Children(SmallVec::from_slice(&[child])));
 
-        world.clear_change_bits();
+        let cursor = world.change_cursor();
+        world.transform_3d_changes.advance_to(cursor);
         world.add_component(child, at(Vec3::new(7.0, 0.0, 0.0)));
 
         world.propagate_transforms_3d();

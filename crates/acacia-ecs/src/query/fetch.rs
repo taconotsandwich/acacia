@@ -1,9 +1,10 @@
 use acacia_core::ComponentTypeId;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::access::Access;
 use crate::archetype::ArchetypeTable;
 use crate::blob_vec::BlobVec;
-use crate::change_detection::AtomicBitVec;
+use crate::change_detection::ChangeCursor;
 use crate::component::Component;
 
 /// Trait for types that can be fetched from archetype tables during a query.
@@ -27,7 +28,7 @@ pub unsafe trait WorldQuery {
     /// # Safety
     ///
     /// The table must match (i.e., `matches_archetype` returned true).
-    unsafe fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_>;
+    unsafe fn init_fetch(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Fetch<'_>;
 
     /// Fetch the item at the given row.
     ///
@@ -63,7 +64,7 @@ unsafe impl<T: Component> WorldQuery for &T {
         table.has_component(ComponentTypeId::of::<T>())
     }
 
-    unsafe fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
+    unsafe fn init_fetch(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Fetch<'_> {
         table
             .get_column(ComponentTypeId::of::<T>())
             .expect("matches_archetype was true but column not found")
@@ -90,9 +91,8 @@ unsafe impl<T: Component> ReadOnlyWorldQuery for &T {}
 /// reads or writes the same component column.
 pub struct WriteFetch {
     blob: *const BlobVec,
-    /// Pointer to the slice of per-consumer dirty bitvecs for this column.
-    /// Mutations set the dirty bit in ALL consumer bitvecs.
-    dirty_bits_all: Option<(*const AtomicBitVec, usize)>,
+    changed_slots: *const AtomicU64,
+    write_cursor: ChangeCursor,
 }
 
 /// SAFETY: The scheduler guarantees that no other system is reading or writing
@@ -114,16 +114,17 @@ unsafe impl<T: Component> WorldQuery for &mut T {
         table.has_component(ComponentTypeId::of::<T>())
     }
 
-    unsafe fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
+    unsafe fn init_fetch(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Fetch<'_> {
         let blob = table
             .get_column(ComponentTypeId::of::<T>())
             .expect("matches_archetype was true but column not found");
-        let dirty_bits_all = table
-            .dirty_bits_all(ComponentTypeId::of::<T>())
-            .map(|slice| (slice.as_ptr(), slice.len()));
+        let changed_slots = table
+            .changed_slots(ComponentTypeId::of::<T>())
+            .expect("matches_archetype was true but change tracker not found");
         WriteFetch {
             blob: blob as *const BlobVec,
-            dirty_bits_all,
+            changed_slots: changed_slots.as_ptr(),
+            write_cursor,
         }
     }
 
@@ -131,12 +132,7 @@ unsafe impl<T: Component> WorldQuery for &mut T {
         // SAFETY: Access the data through the raw pointer directly, without
         // creating an intermediate &BlobVec, to avoid Stacked Borrows violations.
         // The scheduler guarantees exclusive access to this component column.
-        // Set dirty bit in ALL consumer bitvecs (write-amplification O(consumers)).
-        if let Some((ptr, len)) = fetch.dirty_bits_all {
-            for i in 0..len {
-                (*ptr.add(i)).set(row);
-            }
-        }
+        (*fetch.changed_slots.add(row)).store(fetch.write_cursor.get(), Ordering::Release);
         let ptr = (*fetch.blob).get(row);
         &mut *(ptr as *mut T)
     }
@@ -158,7 +154,7 @@ unsafe impl<T: Component> WorldQuery for Option<&T> {
         true
     }
 
-    unsafe fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
+    unsafe fn init_fetch(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Fetch<'_> {
         table.get_column(ComponentTypeId::of::<T>())
     }
 
@@ -177,7 +173,8 @@ unsafe impl<T: Component> ReadOnlyWorldQuery for Option<&T> {}
 /// Fetch state for `Option<&mut T>` queries.
 pub struct OptionWriteFetch {
     blob: Option<*const BlobVec>,
-    dirty_bits_all: Option<(*const AtomicBitVec, usize)>,
+    changed_slots: Option<*const AtomicU64>,
+    write_cursor: ChangeCursor,
 }
 
 /// SAFETY: Same guarantees as WriteFetch -- scheduler ensures exclusivity.
@@ -198,16 +195,17 @@ unsafe impl<T: Component> WorldQuery for Option<&mut T> {
         true
     }
 
-    unsafe fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
+    unsafe fn init_fetch(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Fetch<'_> {
         let blob = table
             .get_column(ComponentTypeId::of::<T>())
             .map(|b| b as *const BlobVec);
-        let dirty_bits_all = table
-            .dirty_bits_all(ComponentTypeId::of::<T>())
-            .map(|slice| (slice.as_ptr(), slice.len()));
+        let changed_slots = table
+            .changed_slots(ComponentTypeId::of::<T>())
+            .map(|slice| slice.as_ptr());
         OptionWriteFetch {
             blob,
-            dirty_bits_all,
+            changed_slots,
+            write_cursor,
         }
     }
 
@@ -215,10 +213,8 @@ unsafe impl<T: Component> WorldQuery for Option<&mut T> {
         fetch.blob.map(|blob_ptr| {
             // SAFETY: Access through raw pointer without intermediate &BlobVec
             // to avoid Stacked Borrows violations.
-            if let Some((ptr, len)) = fetch.dirty_bits_all {
-                for i in 0..len {
-                    (*ptr.add(i)).set(row);
-                }
+            if let Some(ptr) = fetch.changed_slots {
+                (*ptr.add(row)).store(fetch.write_cursor.get(), Ordering::Release);
             }
             let ptr = (*blob_ptr).get(row);
             &mut *(ptr as *mut T)
@@ -240,7 +236,7 @@ unsafe impl WorldQuery for acacia_core::Entity {
         true
     }
 
-    unsafe fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
+    unsafe fn init_fetch(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Fetch<'_> {
         table.entities()
     }
 
@@ -268,7 +264,10 @@ macro_rules! impl_world_query_tuple {
                 true
             }
 
-            unsafe fn init_fetch(_table: &ArchetypeTable) -> Self::Fetch<'_> {
+            unsafe fn init_fetch(
+                _table: &ArchetypeTable,
+                _write_cursor: ChangeCursor,
+            ) -> Self::Fetch<'_> {
             }
 
             unsafe fn fetch<'w>(_fetch: &Self::Fetch<'w>, _row: usize) -> Self::Item<'w> {
@@ -292,8 +291,11 @@ macro_rules! impl_world_query_tuple {
                 $($name::matches_archetype(table))&&+
             }
 
-            unsafe fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
-                ($($name::init_fetch(table),)+)
+            unsafe fn init_fetch(
+                table: &ArchetypeTable,
+                write_cursor: ChangeCursor,
+            ) -> Self::Fetch<'_> {
+                ($($name::init_fetch(table, write_cursor),)+)
             }
 
             #[allow(clippy::unused_unit)]

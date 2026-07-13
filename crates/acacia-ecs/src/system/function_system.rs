@@ -1,4 +1,3 @@
-use crate::change_detection::ConsumerId;
 use crate::query::access::Access;
 use crate::world::World;
 use crate::world_cell::UnsafeWorldCell;
@@ -33,12 +32,6 @@ pub trait System: Send + Sync {
     /// Returns true if any commands were applied. Default: no-op.
     fn flush_commands(&mut self, _world: &mut World) -> bool {
         false
-    }
-
-    /// Return all consumer ids registered by this system's query params.
-    /// Used by the executor to clear per-consumer change bits after execution.
-    fn consumer_ids(&self) -> Vec<ConsumerId> {
-        Vec::new()
     }
 }
 
@@ -134,24 +127,20 @@ macro_rules! impl_into_system {
 
             unsafe fn run_unsafe(&mut self, world: UnsafeWorldCell<'_>) {
                 let state = self.state.as_mut().expect("system not initialized");
-                let ($($name,)+) = state;
-                let params = ($($name::get_param($name, world),)+);
-                let ($($name,)+) = params;
-                (self.func)($($name),+);
+                {
+                    let ($($name,)+) = &mut *state;
+                    let params = ($($name::get_param($name, world),)+);
+                    let ($($name,)+) = params;
+                    (self.func)($($name),+);
+                }
+                let cursor = world.change_cursor();
+                <($($name,)+) as SystemParam>::advance_change_cursors(state, cursor);
             }
 
             fn initialize(&mut self, world: &mut World) {
                 let state = <($($name,)+) as SystemParam>::init_state(world);
                 <($($name,)+) as SystemParam>::update_access(&state, &mut self.access);
                 self.state = Some(state);
-            }
-
-            fn consumer_ids(&self) -> Vec<ConsumerId> {
-                if let Some(state) = &self.state {
-                    <($($name,)+) as SystemParam>::consumer_ids(state)
-                } else {
-                    Vec::new()
-                }
             }
 
             fn flush_commands(&mut self, world: &mut World) -> bool {
@@ -336,7 +325,7 @@ mod tests {
 
         assert!(
             read_sys.access().conflicts_with(write_sys.access()),
-            "Changed<Health> must conflict with Health writers that update dirty bits"
+            "Changed<Health> must conflict with Health writers that update change state"
         );
     }
 
@@ -353,7 +342,7 @@ mod tests {
 
         assert!(
             read_sys.access().conflicts_with(write_sys.access()),
-            "Added<Health> must conflict with Health writers touching change-bit storage"
+            "Added<Health> must conflict with Health writers touching change-state storage"
         );
     }
 

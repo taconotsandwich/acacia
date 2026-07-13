@@ -2,20 +2,20 @@
 //!
 //! Per spec (the design notes) the entry points live in the `net_sync`
 //! system set inside `LateUpdate`. The actual sync work needs `&mut World`
-//! (it reads ECS columns and inspects dirty bits), so it lives in an
+//! (it reads ECS columns and inspects the change journal), so it lives in an
 //! exclusive system; a marker system in the named set lets ordering
 //! configuration (`configure_set_order`) reference the set by name, matching
 //! the W3 `net_drain` / `net_flush` pattern.
 
-use std::collections::HashMap;
+use std::cmp::Ordering;
+use std::collections::{HashMap, HashSet};
 
 use acacia_core::{ComponentTypeId, Entity, Resource};
-use acacia_ecs::change_detection::ConsumerId;
-use acacia_ecs::{Phase, ResMut, World};
+use acacia_ecs::{ChangeCursor, ChangeReader, Phase, ResMut, World};
 
 use crate::core::net::Net;
 use crate::core::sender::Sender;
-use crate::replication::acks::ReplicationAcks;
+use crate::replication::acks::{cmp_tick, ReplicationAcks};
 use crate::replication::registry::ReplicationRegistry;
 use crate::replication::ticks::{ReplicationClock, ReplicationTicks};
 use crate::replication::wire::{DeltaEntry, ReplicatedTypeId, ReplicationAck, ReplicationMessage};
@@ -25,21 +25,20 @@ use crate::NetInbox;
 // W8.5 fix A4: per-(entity, component) encode_full cache.
 //
 // Pre-W8.5, `net_sync_server` called `encode_full(world, entity)` for every
-// replicated row on every tick, even when the row's per-slot tick had not
+// replicated row on every tick, even when the component tick had not
 // advanced (i.e. the row was unchanged since the last sync). The W8
 // stress harness measured this as the dominant cost at N=8 K=500
 // (server tick 26.5ms median, 43ms p95 vs 33.3ms budget).
 //
 // Strategy: cache `encode_full(ptr)` keyed by `(Entity, ComponentTypeId)`.
-// Invalidate when the per-slot tick column reports a newer tick than the
-// cache entry's tick. Reads only allocate when the cached bytes are
+// Validate entries with the ECS's nonwrapping change identity rather than the
+// wrapping replication clock. Reads only allocate when the cached bytes are
 // stale; warm path is one HashMap lookup + an immutable byte-vector
 // clone (Vec<u8> -> Vec<u8> is `memcpy` for typical replication sizes).
 // ---------------------------------------------------------------------------
 
 /// Cache of `encode_full` output keyed by `(Entity, ComponentTypeId)`.
-/// Re-used across ticks; invalidated when the per-slot tick column
-/// reports a newer value than the cached entry's tick.
+/// Re-used across ticks and validated with a nonwrapping ECS change identity.
 #[derive(Default)]
 pub struct EncodeFullCache {
     by_key: HashMap<(Entity, ComponentTypeId), CacheEntry>,
@@ -51,9 +50,7 @@ pub struct EncodeFullCache {
 }
 
 struct CacheEntry {
-    /// `ReplicationTicks` value at the moment we last encoded.
-    tick: u32,
-    /// `encode_full(ptr)` output for that tick.
+    change_identity: ChangeCursor,
     bytes: Vec<u8>,
     /// Wire-id this entity's component encoded as. Cached so the delta
     /// build does not re-look-up the registry. Currently unused by the
@@ -73,11 +70,26 @@ impl EncodeFullCache {
         self.by_key.len()
     }
 
-    /// Drop the cache entry for `(entity, type)`. Called from the
-    /// disconnect handler when an entity is no longer reachable, and
-    /// from the entity-despawn signal.
+    /// Drop the cache entry for `(entity, type)`.
     pub fn invalidate(&mut self, key: (Entity, ComponentTypeId)) {
         self.by_key.remove(&key);
+    }
+
+    fn get_if_current(
+        &self,
+        key: (Entity, ComponentTypeId),
+        change_identity: ChangeCursor,
+    ) -> Option<Vec<u8>> {
+        self.by_key
+            .get(&key)
+            .filter(|entry| entry.change_identity == change_identity)
+            .map(|entry| entry.bytes.clone())
+    }
+
+    fn retain_membership(&mut self, membership: &HashSet<(Entity, ComponentTypeId)>) -> usize {
+        let before = self.by_key.len();
+        self.by_key.retain(|key, _entry| membership.contains(key));
+        before - self.by_key.len()
     }
 
     /// W10 #6: total number of cache misses observed by `net_sync_server`
@@ -92,36 +104,10 @@ impl EncodeFullCache {
 
 impl Resource for EncodeFullCache {}
 
-// ---------------------------------------------------------------------------
-// W9 C-B4: dedicated change-detection consumer slot for replication.
-//
-// Reads of `dirty_bits_all(rust_tid)` OR across every registered consumer's
-// bitset. The ECS executor clears a consumer's bits **after that consumer's
-// system runs** (`acacia-ecs::schedule::executor`), so if every sibling
-// consumer runs before LateUpdate they all clear their bits and the OR
-// produces zero -- net_sync sees the row as unchanged and the mutation is
-// silently dropped.
-//
-// The fix is to read a slot nobody else clears: register
-// `"acacia_net::replication"` and keep its `ConsumerId` here as a resource.
-// `net_sync_server` reads `dirty_bits(rust_tid, replication_consumer)` /
-// `added_bits(rust_tid, replication_consumer)` instead of the OR-across-all
-// path. Sibling systems' clears do not touch this slot.
-//
-// We deliberately do NOT clear this slot inside net_sync; the executor will
-// clear it at the end of LateUpdate (after our system completes) per the
-// consumer-clear contract -- but only if any system in the schedule declares
-// our consumer id in `consumer_ids()`. Today `net_sync_server` is an
-// exclusive system without a typed access set, so the executor does not see
-// it. We compensate by clearing our slot at the bottom of `net_sync_server`
-// explicitly.
-// ---------------------------------------------------------------------------
+/// Persistent reader for replication's independent view of ECS changes.
+pub struct ReplicationChangeReader(pub ChangeReader);
 
-/// Newtype wrapping the `ConsumerId` reserved for replication's change-
-/// detection reads. Registered by `ReplicationPlugin::build`.
-pub struct ReplicationConsumer(pub ConsumerId);
-
-impl Resource for ReplicationConsumer {}
+impl Resource for ReplicationChangeReader {}
 
 // ---------------------------------------------------------------------------
 // Server-side: NetSync
@@ -133,8 +119,8 @@ impl Resource for ReplicationConsumer {}
 /// Steps (mirrors spec lines 522-526):
 ///   1. Advance the replication clock.
 ///   2. For each replicated component type, iterate matching archetypes:
-///      - Detect mutated slots via the ECS dirty bitset.
-///      - Advance the per-slot tick column to the current tick.
+///      - Detect mutated slots via the ECS change journal.
+///      - Advance the entity/component tick to the current tick.
 ///   3. For each connection, build a `ReplicationMessage` of deltas whose
 ///      slot tick exceeds the connection's last-acked tick. Use the
 ///      per-connection baseline bytes to produce the delta payload, or fall
@@ -151,50 +137,10 @@ pub(crate) fn net_sync_server(world: &mut World) {
     if world.get_resource::<Sender<ReplicationMessage>>().is_none() {
         return;
     }
-
-    // W9 S-H2: sweep the encode-full cache and drop entries whose entity
-    // is no longer alive. The cache otherwise grows unboundedly on
-    // long-running servers with spawn/despawn churn (procedurally
-    // generated worlds, projectile-heavy combat, NPC respawn). The
-    // sweep is O(cache_size) per tick; the cache is bounded by the
-    // working set of replicated entities so this is cheap in
-    // production. We sweep before advancing the clock so the dropped
-    // entries cannot influence the per-slot tick column.
-    if world.get_resource::<EncodeFullCache>().is_some() {
-        let dead_keys: Vec<(Entity, ComponentTypeId)> = {
-            let cache = world.resource::<EncodeFullCache>();
-            cache
-                .by_key
-                .keys()
-                .copied()
-                .filter(|(entity, _)| !world.is_alive(*entity))
-                .collect()
-        };
-        if !dead_keys.is_empty() {
-            let evicted = dead_keys.len();
-            let cache = world.resource_mut::<EncodeFullCache>();
-            for key in dead_keys {
-                cache.invalidate(key);
-            }
-            tracing::debug!(
-                target: "acacia_net::replication",
-                "EncodeFullCache: evicted {evicted} entries for despawned entities"
-            );
-        }
+    if world.get_resource::<ReplicationTicks>().is_none() {
+        return;
     }
 
-    // Advance clock first so all per-slot writes share the same tick.
-    let tick = {
-        let clock = match world.get_resource_mut::<ReplicationClock>() {
-            Some(c) => c,
-            None => return,
-        };
-        clock.advance()
-    };
-
-    // Step 1+2: discover dirty slots, advance per-slot ticks. We work on a
-    // borrow-free snapshot of registered types (the registry is only
-    // mutated at plugin construction).
     let registered_types: Vec<(
         acacia_core::ComponentTypeId,
         crate::replication::registry::EncodeFullFn,
@@ -213,52 +159,43 @@ pub(crate) fn net_sync_server(world: &mut World) {
         })
         .collect();
 
-    // Reborrow world.archetypes for iteration. We need a list of (archetype,
-    // row, entity, ptr) per type. Use `iter_component_by_id` which returns
-    // (Entity, *const u8). For the dirty bit and tick advance we need access
-    // to the archetype table directly.
-    //
-    // We perform the following per type:
-    //   a) Iterate archetype tables, find dirty rows for this type, set the
-    //      tick column to `tick`.
-    //   b) Snapshot full bytes for every live row.
-    //
-    // Step (b) is needed for the delta build below; doing both passes here
-    // keeps the unsafe block tight.
-    //
-    // The per-entity snapshot table is keyed by Entity (so it survives
-    // archetype moves between ticks). For W4, an entity that has moved
-    // archetypes since the last tick simply triggers a full snapshot to the
-    // receiver -- the tick column is sparse per-archetype, so a moved row
-    // looks like "tick 0" in the new archetype and the server will resend.
+    let tick = {
+        let clock = match world.get_resource_mut::<ReplicationClock>() {
+            Some(c) => c,
+            None => return,
+        };
+        clock.advance()
+    };
+
+    let change_read = match world.get_resource::<ReplicationChangeReader>() {
+        Some(reader) => world.change_read(&reader.0),
+        None => return,
+    };
+
+    // The snapshot and tick tables are keyed by Entity so an unacknowledged
+    // component update survives unrelated archetype moves and swap-removes.
     let mut current_snapshots: HashMap<
         (acacia_core::Entity, acacia_core::ComponentTypeId),
         (Vec<u8>, u32, crate::replication::wire::ReplicatedTypeId),
     > = HashMap::new();
+    let mut current_membership: HashSet<(Entity, ComponentTypeId)> = HashSet::new();
 
     for (rust_tid, encode_full, _encode_delta, wire_id) in &registered_types {
-        // Step (a): advance per-slot tick column for dirty rows.
-        //
-        // We iterate archetypes (immutably) to find rows; advance ticks via
-        // `column_mut` on `ReplicationTicks` (which we borrow mutably).
-        // Doing this in-place requires careful borrow juggling: grab the
-        // archetypes pointer, then borrow ticks separately.
-        //
-        // SAFETY: archetypes and ticks live in separate fields of `World`;
-        // we hold `&mut World` so both are exclusively ours. We split the
-        // borrow via two short-lived references taken serially.
-        let archetypes_ptr: *const acacia_ecs::Archetypes = world.archetypes();
-        // SAFETY: pointer valid for the lifetime of our &mut World.
-        let archetypes: &acacia_ecs::Archetypes = unsafe { &*archetypes_ptr };
+        let changed_keys: Vec<(Entity, ComponentTypeId)> = world
+            .iter_component_changes_by_id(*rust_tid, change_read)
+            .map(|change| (change.entity, *rust_tid))
+            .collect();
+        {
+            let ticks = world.resource_mut::<ReplicationTicks>();
+            for (entity, component) in changed_keys {
+                ticks.mark_changed(entity, component, tick, change_read.through());
+            }
+        }
 
-        // Get the component info to know layout size; we need it for the
-        // snapshot pass. Bail if the component isn't registered (i.e. no
-        // entity has this type yet).
-        let component_size = world
-            .component_registry()
-            .get(*rust_tid)
-            .map(|info| info.layout.size())
-            .unwrap_or(0);
+        let archetypes_ptr: *const acacia_ecs::Archetypes = world.archetypes();
+        // SAFETY: resource mutation below does not structurally mutate the
+        // world's archetype storage.
+        let archetypes: &acacia_ecs::Archetypes = unsafe { &*archetypes_ptr };
 
         for table in archetypes.tables_iter() {
             if !table.has_component(*rust_tid) {
@@ -268,110 +205,34 @@ pub(crate) fn net_sync_server(world: &mut World) {
             if row_count == 0 {
                 continue;
             }
-            let archetype_id = table.id();
-
-            // W9 C-B4: read only the replication consumer's slot, NOT
-            // the OR across all consumers. Sibling systems clear their
-            // bits when their system completes, so an OR across all
-            // would race -- by the time net_sync_server runs in
-            // LateUpdate, sibling consumers may have already zeroed
-            // their slots. The dedicated `ReplicationConsumer` slot is
-            // only cleared at the bottom of this system.
-            //
-            // If the resource is somehow missing (plugin misconfigured),
-            // fall back to the all-OR path with a one-shot warning so
-            // we keep functioning; the W9 C-B4 race is documented and
-            // unavoidable in that mode.
-            let replication_consumer = world.get_resource::<ReplicationConsumer>().map(|r| r.0);
-            let dirty_rows: Vec<usize> = match replication_consumer {
-                Some(consumer) => match table.dirty_bits(*rust_tid, consumer) {
-                    Some(bv) => (0..row_count).filter(|row| bv.test(*row)).collect(),
-                    None => Vec::new(),
-                },
-                None => {
-                    if let Some(bitvecs) = table.dirty_bits_all(*rust_tid) {
-                        (0..row_count)
-                            .filter(|row| bitvecs.iter().any(|bv| bv.test(*row)))
-                            .collect()
-                    } else {
-                        Vec::new()
-                    }
-                }
-            };
-
-            // Also treat newly-added rows as dirty.
-            let added_rows: Vec<usize> = match replication_consumer {
-                Some(consumer) => match table.added_bits(*rust_tid, consumer) {
-                    Some(bv) => (0..row_count).filter(|row| bv.test(*row)).collect(),
-                    None => Vec::new(),
-                },
-                None => {
-                    if let Some(bitvecs) = table.added_bits_all(*rust_tid) {
-                        (0..row_count)
-                            .filter(|row| bitvecs.iter().any(|bv| bv.test(*row)))
-                            .collect()
-                    } else {
-                        Vec::new()
-                    }
-                }
-            };
-
-            // Bump per-slot tick column for every dirty or added row.
-            {
-                let ticks = world.resource_mut::<ReplicationTicks>();
-                let col = ticks.column_mut(*rust_tid, archetype_id, row_count);
-                for &row in dirty_rows.iter().chain(added_rows.iter()) {
-                    col.set(row, tick);
-                }
-                // Even rows that weren't dirty this tick may have been added
-                // last tick and never observed: make sure the column is
-                // sized so we can index it later. (column_mut already
-                // resized.)
-                let _ = col;
-            }
-
-            // Snapshot full bytes for every row (we use this both for delta
-            // baseline comparison and for the wire payload). Skip if the
-            // type was never observed (column len 0 here).
-            if component_size == 0 {
-                // Zero-sized type: no payload needed; encode_full will
-                // produce its serde form anyway.
-            }
 
             let col = table
                 .get_column(*rust_tid)
                 .expect("component column must exist; checked above");
 
-            // W8.5 fix A4: read the per-row slot ticks once, then only
-            // call `encode_full` for rows whose slot tick is newer than
-            // the cached tick. We borrow `EncodeFullCache` mutably for
-            // the inner loop; the slot_tick read borrows `ReplicationTicks`
-            // immutably first so the borrow scopes do not collide.
-            let slot_ticks: Vec<u32> = {
+            let component_states: Vec<(u32, ChangeCursor)> = {
                 let ticks = world.resource::<ReplicationTicks>();
-                let col_t = ticks.column(*rust_tid, archetype_id);
                 (0..row_count)
-                    .map(|row| col_t.map(|c| c.get(row)).unwrap_or(0))
+                    .map(|row| {
+                        let entity = table.entity_at(row);
+                        (
+                            ticks.get(entity, *rust_tid),
+                            ticks.change_identity(entity, *rust_tid),
+                        )
+                    })
                     .collect()
             };
 
-            // For each row decide: cache hit (slot_tick unchanged) or
-            // miss (encode + cache).
             let cache_present = world.get_resource::<EncodeFullCache>().is_some();
             for row in 0..row_count {
                 let entity = table.entity_at(row);
-                let slot_tick = slot_ticks[row];
+                current_membership.insert((entity, *rust_tid));
+                let (slot_tick, change_identity) = component_states[row];
 
                 let bytes = if cache_present {
-                    let mut hit_bytes: Option<Vec<u8>> = None;
-                    {
-                        let cache = world.resource::<EncodeFullCache>();
-                        if let Some(entry) = cache.by_key.get(&(entity, *rust_tid)) {
-                            if entry.tick == slot_tick {
-                                hit_bytes = Some(entry.bytes.clone());
-                            }
-                        }
-                    }
+                    let hit_bytes = world
+                        .resource::<EncodeFullCache>()
+                        .get_if_current((entity, *rust_tid), change_identity);
                     if let Some(b) = hit_bytes {
                         b
                     } else {
@@ -383,7 +244,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
                         cache.by_key.insert(
                             (entity, *rust_tid),
                             CacheEntry {
-                                tick: slot_tick,
+                                change_identity,
                                 bytes: b.clone(),
                                 wire_id: *wire_id,
                             },
@@ -401,6 +262,29 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 current_snapshots.insert((entity, *rust_tid), (bytes, slot_tick, *wire_id));
             }
         }
+    }
+
+    world
+        .resource_mut::<ReplicationChangeReader>()
+        .0
+        .commit(change_read);
+
+    if world.get_resource::<EncodeFullCache>().is_some() {
+        let evicted = world
+            .resource_mut::<EncodeFullCache>()
+            .retain_membership(&current_membership);
+        if evicted != 0 {
+            tracing::debug!(
+                target: "acacia_net::replication",
+                "EncodeFullCache: evicted {evicted} stale membership entries"
+            );
+        }
+    }
+    world
+        .resource_mut::<ReplicationTicks>()
+        .retain_membership(&current_membership);
+    if let Some(acks) = world.get_resource_mut::<ReplicationAcks>() {
+        acks.retain_membership(&current_membership);
     }
 
     // Step 3: per connection, build deltas.
@@ -447,6 +331,14 @@ pub(crate) fn net_sync_server(world: &mut World) {
             None => std::collections::HashMap::new(),
         }
     };
+
+    #[cfg(feature = "interest")]
+    if !relevancy_sets.is_empty() {
+        let acks = world.resource_mut::<ReplicationAcks>();
+        for (conn, relevant_entities) in &relevancy_sets {
+            acks.retain_connection_relevancy(*conn, relevant_entities);
+        }
+    }
 
     let conn_states: Vec<(
         crate::core::net::ConnectionId,
@@ -514,7 +406,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
             // Skip if slot tick is stale AND we already have a baseline (no
             // change to ship). If no baseline yet, we must ship a full
             // snapshot regardless of tick (first observation).
-            if has_baseline && (*slot_tick == 0 || *slot_tick <= *last_acked_tick) {
+            if has_baseline && !tick_is_newer(*slot_tick, *last_acked_tick) {
                 continue;
             }
 
@@ -576,38 +468,6 @@ pub(crate) fn net_sync_server(world: &mut World) {
             tracing::warn!(target: "acacia_net::replication", "net_sync send to {conn:?}: {e}");
         }
     }
-
-    // W9 C-B4: we deliberately do NOT clear our consumer's bits here.
-    //
-    // `WriteFetch` and `push_row` both mark *every* registered consumer's
-    // dirty/added bits. The ECS executor only auto-clears a consumer's
-    // bits when a system declares that consumer in its `consumer_ids()`
-    // set; our slot is owned exclusively by `net_sync_server`, which is
-    // an exclusive system that does not surface a typed access set, so
-    // siblings' clears never touch our slot.
-    //
-    // The actual per-tick "was this row updated this tick?" signal is
-    // the slot tick column in `ReplicationTicks`, set above when we
-    // observe a dirty/added row. The cache (`EncodeFullCache`) keys on
-    // that slot tick; the per-connection delta build compares
-    // `slot_tick` against `last_acked_tick`. So the dirty bit serves
-    // only as a "we should bump the tick this frame" trigger, and we
-    // can safely keep the slot set without re-shipping bytes.
-    //
-    // TODO(W10/acacia-ecs): `world.get_component_mut` does not mark any
-    // consumer's dirty bit; mutations through that path are invisible
-    // to `dirty_bits` reads (only `added` from `push_row` carries the
-    // signal). Once `get_component_mut` is fixed upstream, we can clear
-    // our slot here and the dirty bit becomes the precise per-tick
-    // signal. The C-B4 race the W9 review flagged (sibling consumers
-    // racing to clear before LateUpdate) is resolved by the
-    // dedicated-slot approach regardless of when we clear.
-    //
-    // Until that ECS fix lands, the `EncodeFullCache` hit path requires
-    // an explicit consumer-bit clear by the caller of `net_sync_server`
-    // (typically test harnesses) to function. See the cache-hit
-    // behavior test `encode_full_cache_avoids_recompute_on_unchanged_entity`
-    // in `tests/replication.rs` for the working pattern.
 }
 
 /// Build the raw bit-encoding of an `Entity` for wire transport.
@@ -638,6 +498,14 @@ fn component_ptr_for(
         }
     }
     None
+}
+
+fn tick_is_newer(candidate: u32, current: u32) -> bool {
+    candidate != 0 && (current == 0 || matches!(cmp_tick(candidate, current), Ordering::Greater))
+}
+
+fn tick_is_newest(candidate: u32, current: Option<u32>) -> bool {
+    current.is_none_or(|current| matches!(cmp_tick(candidate, current), Ordering::Greater))
 }
 
 // ---------------------------------------------------------------------------
@@ -718,14 +586,14 @@ pub(crate) fn net_apply_client(world: &mut World) {
         t
     };
 
-    let mut highest_tick = 0u32;
+    let mut highest_tick = None;
     let mut origin = None;
 
     for inc in messages {
-        if inc.message.tick > highest_tick {
-            highest_tick = inc.message.tick;
+        if tick_is_newest(inc.message.tick, highest_tick) {
+            highest_tick = Some(inc.message.tick);
+            origin = Some(inc.from);
         }
-        origin = Some(inc.from);
         for entry in inc.message.entries {
             let wire_id = crate::replication::wire::ReplicatedTypeId(entry.type_id);
             let entity = entity_from_bits(entry.entity);
@@ -758,10 +626,12 @@ pub(crate) fn net_apply_client(world: &mut World) {
     }
 
     // Track highest tick for ack send.
-    if let Some(state) = world.get_resource_mut::<crate::replication::acks::ClientAckCursor>() {
-        if highest_tick > state.last_received_tick {
-            state.last_received_tick = highest_tick;
-            state.pending_ack_to = origin;
+    if let Some(highest_tick) = highest_tick {
+        if let Some(state) = world.get_resource_mut::<crate::replication::acks::ClientAckCursor>() {
+            if tick_is_newer(highest_tick, state.last_received_tick) {
+                state.last_received_tick = highest_tick;
+                state.pending_ack_to = origin;
+            }
         }
     }
 }
@@ -856,3 +726,82 @@ pub(crate) fn register_net_sync_marker(app: &mut acacia_app::App) {
 }
 
 fn net_sync_marker(_: ResMut<Net>) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replication_tick_freshness_is_wraparound_safe() {
+        let before_wrap = u32::MAX - 5;
+
+        assert!(tick_is_newer(1, before_wrap));
+        assert!(!tick_is_newer(before_wrap, 1));
+        assert!(!tick_is_newer(0, before_wrap));
+        assert!(tick_is_newer(before_wrap, 0));
+    }
+
+    #[test]
+    fn newest_tick_selection_crosses_wraparound() {
+        let before_wrap = u32::MAX - 2;
+        let mut newest = None;
+        for candidate in [before_wrap, u32::MAX, 1] {
+            if tick_is_newest(candidate, newest) {
+                newest = Some(candidate);
+            }
+        }
+
+        assert_eq!(newest, Some(1));
+    }
+
+    #[test]
+    fn nonwrapping_change_identity_prevents_cache_tick_aba() {
+        let mut world = World::new();
+        let entity = world.spawn();
+        world.insert(entity, acacia_ecs::component::Health { hp: 10 });
+        let first_identity = world.change_cursor();
+        world
+            .get_component_mut::<acacia_ecs::component::Health>(entity)
+            .unwrap()
+            .hp = 20;
+        let second_identity = world.change_cursor();
+
+        let component = ComponentTypeId(7);
+        let key = (entity, component);
+        let mut cache = EncodeFullCache::new();
+        cache.by_key.insert(
+            key,
+            CacheEntry {
+                change_identity: first_identity,
+                bytes: vec![0xaa],
+                wire_id: ReplicatedTypeId(9),
+            },
+        );
+
+        assert_eq!(cache.get_if_current(key, first_identity), Some(vec![0xaa]));
+        assert_eq!(cache.get_if_current(key, second_identity), None);
+    }
+
+    #[test]
+    fn cache_retains_only_current_component_membership() {
+        let retained = (Entity::new(1, 1), ComponentTypeId(7));
+        let removed = (Entity::new(2, 1), ComponentTypeId(7));
+        let mut cache = EncodeFullCache::new();
+        for key in [retained, removed] {
+            cache.by_key.insert(
+                key,
+                CacheEntry {
+                    change_identity: ChangeCursor::START,
+                    bytes: vec![0xaa],
+                    wire_id: ReplicatedTypeId(9),
+                },
+            );
+        }
+
+        let evicted = cache.retain_membership(&HashSet::from([retained]));
+
+        assert_eq!(evicted, 1);
+        assert!(cache.by_key.contains_key(&retained));
+        assert!(!cache.by_key.contains_key(&removed));
+    }
+}

@@ -4,7 +4,7 @@ use acacia_core::ComponentTypeId;
 
 use super::access::Access;
 use crate::archetype::ArchetypeTable;
-use crate::change_detection::{AtomicBitVec, ConsumerId};
+use crate::change_detection::ChangeRead;
 use crate::component::Component;
 
 /// Trait for compile-time archetype filters applied during query iteration.
@@ -14,7 +14,7 @@ use crate::component::Component;
 /// Implementors must correctly implement `matches_archetype`. If they override
 /// `matches_row`, that implementation must also be correct.
 pub unsafe trait QueryFilter {
-    /// Record component/change-bit access performed by this filter.
+    /// Record component change-state access performed by this filter.
     ///
     /// Archetype-only filters can leave this empty. Row filters that inspect
     /// per-component change tracking must declare component reads so the
@@ -23,10 +23,13 @@ pub unsafe trait QueryFilter {
 
     fn matches_archetype(table: &ArchetypeTable) -> bool;
 
+    fn tracks_changes() -> bool {
+        false
+    }
+
     /// Per-row filter check. Returns true if this row passes.
     /// Default always returns true (archetype-level filters don't need row checks).
-    /// `consumer` is `None` for ad-hoc queries (testing API) and `Some` for system queries.
-    fn matches_row(_table: &ArchetypeTable, _row: usize, _consumer: Option<ConsumerId>) -> bool {
+    fn matches_row(_table: &ArchetypeTable, _row: usize, _read: ChangeRead) -> bool {
         true
     }
 }
@@ -69,8 +72,12 @@ macro_rules! impl_query_filter_tuple {
                 $($name::matches_archetype(table))&&+
             }
 
-            fn matches_row(table: &ArchetypeTable, row: usize, consumer: Option<ConsumerId>) -> bool {
-                $($name::matches_row(table, row, consumer))&&+
+            fn tracks_changes() -> bool {
+                false $(|| $name::tracks_changes())+
+            }
+
+            fn matches_row(table: &ArchetypeTable, row: usize, read: ChangeRead) -> bool {
+                $($name::matches_row(table, row, read))&&+
             }
 
             fn update_access(access: &mut Access) {
@@ -88,13 +95,14 @@ impl_query_filter_tuple!(A, B, C, D, E);
 impl_query_filter_tuple!(A, B, C, D, E, F);
 
 // ---------------------------------------------------------------------------
-// Changed<T> -- row-level filter: only rows whose dirty bit is set
+// Changed<T> -- row-level filter: rows changed after the reader cursor
 // ---------------------------------------------------------------------------
 
-/// Filter: only include rows where component T was mutably accessed this frame.
+/// Filter: only include rows where component T changed since this system's
+/// previous observation.
 ///
 /// This filter requires the archetype to contain T, and then checks the
-/// per-row dirty bit set by `&mut T` queries.
+/// per-row change version written by mutable access.
 pub struct Changed<T: Component> {
     _marker: PhantomData<T>,
 }
@@ -109,29 +117,25 @@ unsafe impl<T: Component + 'static> QueryFilter for Changed<T> {
         table.has_component(ComponentTypeId::of::<T>())
     }
 
-    fn matches_row(table: &ArchetypeTable, row: usize, consumer: Option<ConsumerId>) -> bool {
-        if let Some(cid) = consumer {
-            table
-                .dirty_bits(ComponentTypeId::of::<T>(), cid)
-                .is_some_and(|bv: &AtomicBitVec| bv.test(row))
-        } else {
-            // No consumer: check if ANY consumer's bit is set (ad-hoc query fallback).
-            table
-                .dirty_bits_all(ComponentTypeId::of::<T>())
-                .is_some_and(|bitvecs| bitvecs.iter().any(|bv| bv.test(row)))
-        }
+    fn tracks_changes() -> bool {
+        true
+    }
+
+    fn matches_row(table: &ArchetypeTable, row: usize, read: ChangeRead) -> bool {
+        table.row_changed_since(ComponentTypeId::of::<T>(), row, read)
     }
 }
 
 // ---------------------------------------------------------------------------
-// Added<T> -- row-level filter: only rows added this frame
+// Added<T> -- row-level filter: rows added after the reader cursor
 // ---------------------------------------------------------------------------
 
-/// Filter: only include rows where component T was added this frame.
+/// Filter: only include rows where component T was added since this system's
+/// previous observation.
 ///
 /// This covers both initial spawn and archetype moves caused by inserting a
-/// new component. The added bit is set in `push_row` and cleared at the end
-/// of each phase alongside dirty bits.
+/// new component. Retained components keep their original addition version
+/// across archetype moves.
 pub struct Added<T: Component> {
     _marker: PhantomData<T>,
 }
@@ -146,16 +150,11 @@ unsafe impl<T: Component + 'static> QueryFilter for Added<T> {
         table.has_component(ComponentTypeId::of::<T>())
     }
 
-    fn matches_row(table: &ArchetypeTable, row: usize, consumer: Option<ConsumerId>) -> bool {
-        if let Some(cid) = consumer {
-            table
-                .added_bits(ComponentTypeId::of::<T>(), cid)
-                .is_some_and(|bv: &AtomicBitVec| bv.test(row))
-        } else {
-            // No consumer: check if ANY consumer's bit is set (ad-hoc query fallback).
-            table
-                .added_bits_all(ComponentTypeId::of::<T>())
-                .is_some_and(|bitvecs| bitvecs.iter().any(|bv| bv.test(row)))
-        }
+    fn tracks_changes() -> bool {
+        true
+    }
+
+    fn matches_row(table: &ArchetypeTable, row: usize, read: ChangeRead) -> bool {
+        table.row_added_since(ComponentTypeId::of::<T>(), row, read)
     }
 }

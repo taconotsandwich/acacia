@@ -10,7 +10,9 @@ use acacia_core::{
 };
 
 use crate::archetype::Archetypes;
-use crate::change_detection::{ChangeDetection, ConsumerId};
+use crate::change_detection::{
+    ChangeClock, ChangeCursor, ChangeRead, ChangeReader, ComponentChange, RowChange,
+};
 use crate::event::{Event, Events};
 use crate::multi_instance::MultiInstanceMap;
 use crate::resource::{Resource, Resources};
@@ -83,8 +85,11 @@ pub struct World {
     on_remove_hooks: HashMap<ComponentTypeId, Vec<ComponentHook>>,
     /// Current hook dispatch depth (guards against infinite recursion).
     hook_depth: u32,
-    /// Per-consumer change detection registry.
-    change_detection: ChangeDetection,
+    /// Monotonic clock backing per-row component change versions.
+    change_clock: ChangeClock,
+    /// Internal readers used by direct transform propagation entry points.
+    pub(crate) transform_2d_changes: ChangeReader,
+    pub(crate) transform_3d_changes: ChangeReader,
     /// Pending delayed destroys: (entity, remaining_secs).
     delayed_destroys: Vec<(Entity, f32)>,
     /// Tracks dynamic ComponentTypeIds for multi-instance engine components.
@@ -135,12 +140,7 @@ impl World {
     // ------------------------------------------------------------------
 
     pub fn new() -> Self {
-        let mut change_detection = ChangeDetection::new();
-        // Register a broadcast consumer (id 0) used by ad-hoc queries and
-        // `clear_change_bits()`. Systems register additional consumers.
-        change_detection.register_consumer("broadcast");
-        let mut archetypes = Archetypes::new();
-        archetypes.grow_consumers(change_detection.consumer_count());
+        let archetypes = Archetypes::new();
         Self {
             entities: Vec::new(),
             free_list: Vec::new(),
@@ -154,7 +154,9 @@ impl World {
             on_add_hooks: HashMap::new(),
             on_remove_hooks: HashMap::new(),
             hook_depth: 0,
-            change_detection,
+            change_clock: ChangeClock::new(),
+            transform_2d_changes: ChangeReader::from_start(),
+            transform_3d_changes: ChangeReader::from_start(),
             delayed_destroys: Vec::new(),
             multi_instance_map: MultiInstanceMap::new(),
             despawn_observers: Vec::new(),
@@ -223,7 +225,7 @@ impl World {
             // SAFETY: no component data pointers -- the empty archetype has zero columns.
             self.archetypes
                 .get_mut(ArchetypeId::EMPTY)
-                .push_row(entity, &[])
+                .push_row(entity, &[], &[])
         };
         self.entities[entity.index() as usize].row = row as u32;
 
@@ -310,7 +312,7 @@ impl World {
         let row = unsafe {
             self.archetypes
                 .get_mut(ArchetypeId::EMPTY)
-                .push_row(entity, &[])
+                .push_row(entity, &[], &[])
         };
         self.entities[entity.index() as usize].row = row as u32;
         // Deferred archetype insertion: the column push may reallocate.
@@ -667,6 +669,7 @@ impl World {
 
         // If the archetype already has this component, overwrite in-place.
         if self.archetypes.get(archetype_id).has_component(type_id) {
+            let change = self.change_clock.next();
             let table = self.archetypes.get_mut(archetype_id);
             let col = table.get_column_mut(type_id).expect("column must exist");
             let dst = col.get_mut(row);
@@ -676,13 +679,7 @@ impl World {
                 ptr::drop_in_place(dst as *mut T);
                 ptr::write(dst as *mut T, value);
             }
-            // Mark dirty bits for all consumers so Changed<T> queries see the
-            // overwrite as a mutation.
-            if let Some(bitvecs) = table.dirty_bits_all(type_id) {
-                for bv in bitvecs {
-                    bv.set(row);
-                }
-            }
+            table.mark_changed(type_id, row, change);
             return;
         }
 
@@ -718,6 +715,7 @@ impl World {
             row as u32,
             target_id,
             &extra_components,
+            Some(self.change_clock.next()),
         );
 
         // We copied the bytes out of `value` manually; prevent double-drop.
@@ -778,9 +776,7 @@ impl World {
                     .collect();
                 let refs: Vec<(ComponentTypeId, &ComponentInfo)> =
                     infos.iter().map(|(tid, ci)| (*tid, ci)).collect();
-                let target = self
-                    .archetypes
-                    .get_or_insert(&refs, self.change_detection.consumer_count());
+                let target = self.archetypes.get_or_insert(&refs);
                 self.archetypes
                     .cache_remove_edge(archetype_id, type_id, target);
                 target
@@ -800,7 +796,7 @@ impl World {
             }
         }
 
-        self.move_entity_to_archetype(entity, archetype_id, row as u32, target_id, &[]);
+        self.move_entity_to_archetype(entity, archetype_id, row as u32, target_id, &[], None);
 
         // If the base component had multi-instance extras, drop them all.
         // The base is being removed so extras must go too.
@@ -871,8 +867,19 @@ impl World {
 
         let type_id = ComponentTypeId::of::<T>();
         let meta = self.entities[entity.index() as usize];
+        if !self
+            .archetypes
+            .get(meta.archetype_id)
+            .has_component(type_id)
+        {
+            return None;
+        }
+        let change = self.change_clock.next();
         let table = self.archetypes.get_mut(meta.archetype_id);
-        let col = table.get_column_mut(type_id)?;
+        table.mark_changed(type_id, meta.row as usize, change);
+        let col = table
+            .get_column_mut(type_id)
+            .expect("component column was checked above");
         let ptr = col.get_mut(meta.row as usize);
         // SAFETY: same reasoning as get_component; we hold &mut self so
         // exclusive access is guaranteed.
@@ -982,6 +989,7 @@ impl World {
                 .get(type_id)
                 .expect("registered")
                 .drop_fn;
+            let change = self.change_clock.next();
             let table = self.archetypes.get_mut(archetype_id);
             let col = table.get_column_mut(type_id).expect("column must exist");
             let slot = col.get_mut(row);
@@ -989,13 +997,7 @@ impl World {
                 unsafe { f(slot) };
             }
             unsafe { ptr::copy_nonoverlapping(data, slot, data_len) };
-            // Mark dirty bits for all consumers so Changed<T> queries see the
-            // overwrite as a mutation.
-            if let Some(bitvecs) = table.dirty_bits_all(type_id) {
-                for bv in bitvecs {
-                    bv.set(row);
-                }
-            }
+            table.mark_changed(type_id, row, change);
             return Ok(());
         }
 
@@ -1028,6 +1030,7 @@ impl World {
             row as u32,
             target_id,
             &extra_components,
+            Some(self.change_clock.next()),
         );
 
         // Fire on_add hooks: primary first, then requirements.
@@ -1055,10 +1058,19 @@ impl World {
             return None;
         }
         let meta = self.entities[entity.index() as usize];
-        let col = self
+        if !self
             .archetypes
-            .get_mut(meta.archetype_id)
-            .get_column_mut(type_id)?;
+            .get(meta.archetype_id)
+            .has_component(type_id)
+        {
+            return None;
+        }
+        let change = self.change_clock.next();
+        let table = self.archetypes.get_mut(meta.archetype_id);
+        table.mark_changed(type_id, meta.row as usize, change);
+        let col = table
+            .get_column_mut(type_id)
+            .expect("component column was checked above");
         Some(col.get_mut(meta.row as usize))
     }
 
@@ -1112,9 +1124,7 @@ impl World {
                     .collect();
                 let refs: Vec<(ComponentTypeId, &ComponentInfo)> =
                     infos.iter().map(|(tid, ci)| (*tid, ci)).collect();
-                let target = self
-                    .archetypes
-                    .get_or_insert(&refs, self.change_detection.consumer_count());
+                let target = self.archetypes.get_or_insert(&refs);
                 self.archetypes
                     .cache_remove_edge(archetype_id, type_id, target);
                 target
@@ -1137,7 +1147,7 @@ impl World {
             }
         }
 
-        self.move_entity_to_archetype(entity, archetype_id, row as u32, target_id, &[]);
+        self.move_entity_to_archetype(entity, archetype_id, row as u32, target_id, &[], None);
 
         // Fire on_remove hook.
         self.fire_on_remove_hooks(entity, &[type_id]);
@@ -1192,12 +1202,20 @@ impl World {
     /// must not hold multiple mutable pointers to the same slot simultaneously.
     pub fn iter_component_by_id_mut(&mut self, type_id: ComponentTypeId) -> Vec<(Entity, *mut u8)> {
         let mut result = Vec::new();
+        let change = self.change_clock.next();
         for table in self.archetypes.tables_iter_mut() {
             let entities: Vec<Entity> = table.entities().to_vec();
-            if let Some(col) = table.get_column_mut(type_id) {
-                for (row, &entity) in entities.iter().enumerate() {
-                    result.push((entity, col.get_mut(row)));
-                }
+            if !table.has_component(type_id) {
+                continue;
+            }
+            for row in 0..entities.len() {
+                table.mark_changed(type_id, row, change);
+            }
+            let col = table
+                .get_column_mut(type_id)
+                .expect("component column was checked above");
+            for (row, &entity) in entities.iter().enumerate() {
+                result.push((entity, col.get_mut(row)));
             }
         }
         result
@@ -1305,44 +1323,58 @@ impl World {
         queue.apply(self)
     }
 
-    /// Clear all per-component dirty and added bits for ALL consumers across
-    /// every archetype. Used by the legacy per-phase clearing path and tests.
-    pub fn clear_change_bits(&mut self) {
-        for table in self.archetypes.tables_iter() {
-            table.clear_all_change_bits();
+    pub fn change_cursor(&self) -> ChangeCursor {
+        self.change_clock.current()
+    }
+
+    pub fn change_read(&self, reader: &ChangeReader) -> ChangeRead {
+        ChangeRead::new(reader.cursor(), self.change_cursor())
+    }
+
+    pub fn iter_component_changes_by_id(
+        &self,
+        type_id: ComponentTypeId,
+        read: ChangeRead,
+    ) -> impl Iterator<Item = ComponentChange> + '_ {
+        self.archetypes.tables_iter().flat_map(move |table| {
+            (0..table.len()).filter_map(move |row| {
+                let added = table.row_added_since(type_id, row, read);
+                let changed = table.row_changed_since(type_id, row, read);
+                (added || changed).then(|| ComponentChange {
+                    entity: table.entity_at(row),
+                    added,
+                    changed,
+                })
+            })
+        })
+    }
+
+    pub fn component_change_by_id(
+        &self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+        read: ChangeRead,
+    ) -> Option<ComponentChange> {
+        if !self.is_alive(entity) {
+            return None;
         }
-    }
-
-    /// Clear dirty and added bits for a specific consumer across all archetypes.
-    /// Called by the executor after each system completes.
-    pub fn clear_change_bits_for_consumer(&self, consumer: ConsumerId) {
-        for table in self.archetypes.tables_iter() {
-            table.clear_change_bits_for_consumer(consumer);
+        let meta = self.entities[entity.index() as usize];
+        let table = self.archetypes.get(meta.archetype_id);
+        if !table.has_component(type_id) {
+            return None;
         }
+        let row = meta.row as usize;
+        let added = table.row_added_since(type_id, row, read);
+        let changed = table.row_changed_since(type_id, row, read);
+        Some(ComponentChange {
+            entity,
+            added,
+            changed,
+        })
     }
 
-    pub(crate) unsafe fn clear_change_bits_for_consumer_raw(
-        world: *const World,
-        consumer: ConsumerId,
-    ) {
-        let archetypes = unsafe { &*Self::archetypes_raw(world) };
-        for table in archetypes.tables_iter() {
-            table.clear_change_bits_for_consumer(consumer);
-        }
-    }
-
-    /// Register a change-detection consumer and return its id.
-    /// Also grows all existing archetype tables to have bitsets for the new consumer.
-    pub fn register_consumer(&mut self, name: &'static str) -> ConsumerId {
-        let id = self.change_detection.register_consumer(name);
-        let count = self.change_detection.consumer_count();
-        self.archetypes.grow_consumers(count);
-        id
-    }
-
-    /// Return the current consumer count from the change detection registry.
-    pub fn consumer_count(&self) -> u32 {
-        self.change_detection.consumer_count()
+    pub(crate) fn next_change_cursor(&self) -> ChangeCursor {
+        self.change_clock.next()
     }
 
     // ------------------------------------------------------------------
@@ -1360,6 +1392,7 @@ impl World {
         old_row: u32,
         new_archetype_id: ArchetypeId,
         extra_components: &[(ComponentTypeId, *const u8)],
+        added_cursor: Option<ChangeCursor>,
     ) {
         // Collect the target archetype's component types.
         let target_types: Vec<ComponentTypeId> = self
@@ -1370,7 +1403,8 @@ impl World {
 
         // Buffer component data: for each component in the target archetype,
         // copy the raw bytes into a temporary Vec<u8>.
-        let mut buffered: Vec<(ComponentTypeId, Vec<u8>)> = Vec::with_capacity(target_types.len());
+        let mut buffered: Vec<(ComponentTypeId, Vec<u8>, RowChange)> =
+            Vec::with_capacity(target_types.len());
 
         for &tid in &target_types {
             // Check if this component is provided as an extra.
@@ -1383,7 +1417,14 @@ impl World {
                 unsafe {
                     ptr::copy_nonoverlapping(*extra_ptr, buf.as_mut_ptr(), size);
                 }
-                buffered.push((tid, buf));
+                buffered.push((
+                    tid,
+                    buf,
+                    RowChange {
+                        added: added_cursor.expect("new components require an addition cursor"),
+                        changed: ChangeCursor::START,
+                    },
+                ));
                 continue;
             }
 
@@ -1408,7 +1449,12 @@ impl World {
             unsafe {
                 ptr::copy_nonoverlapping(src, buf.as_mut_ptr(), size);
             }
-            buffered.push((tid, buf));
+            let change = self
+                .archetypes
+                .get(old_archetype_id)
+                .row_change(tid, old_row as usize)
+                .expect("old archetype must have change state for this column");
+            buffered.push((tid, buf, change));
         }
 
         // Use swap_remove_row_forget: the bytes have already been copied to
@@ -1427,14 +1473,20 @@ impl World {
         // Push to new archetype.
         let component_data: Vec<(ComponentTypeId, *const u8)> = buffered
             .iter()
-            .map(|(tid, buf)| (*tid, buf.as_ptr()))
+            .map(|(tid, buf, _)| (*tid, buf.as_ptr()))
+            .collect();
+        let change_data: Vec<(ComponentTypeId, RowChange)> = buffered
+            .iter()
+            .map(|(tid, _, change)| (*tid, *change))
             .collect();
         let new_row = unsafe {
             // SAFETY: each pointer in component_data points to a valid
             // buffer of the correct size for the corresponding column.
-            self.archetypes
-                .get_mut(new_archetype_id)
-                .push_row(entity, &component_data)
+            self.archetypes.get_mut(new_archetype_id).push_row(
+                entity,
+                &component_data,
+                &change_data,
+            )
         };
 
         // Update entity metadata.
@@ -1550,9 +1602,7 @@ impl World {
             .collect();
         let refs: Vec<(ComponentTypeId, &ComponentInfo)> =
             infos.iter().map(|(tid, ci)| (*tid, ci)).collect();
-        let target = self
-            .archetypes
-            .get_or_insert(&refs, self.change_detection.consumer_count());
+        let target = self.archetypes.get_or_insert(&refs);
 
         // Cache add edge for the primary component (first in new_type_ids).
         if let Some(&primary) = new_type_ids.first() {
@@ -2080,7 +2130,9 @@ impl World {
             on_add_hooks: HashMap::new(),
             on_remove_hooks: HashMap::new(),
             hook_depth: 0,
-            change_detection: ChangeDetection::new(),
+            change_clock: ChangeClock::from_cursor(self.change_cursor()),
+            transform_2d_changes: self.transform_2d_changes,
+            transform_3d_changes: self.transform_3d_changes,
             delayed_destroys: Vec::new(),
             multi_instance_map: self.multi_instance_map.clone_deep(),
             // Observers are runtime wiring (like hooks), not entity data; a

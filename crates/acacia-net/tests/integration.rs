@@ -47,7 +47,9 @@ use acacia_net::interpolation::{InterpolationPlugin, RenderClock, SnapshotBuffer
 use acacia_net::prediction::{
     Predicted, PredictedState, PredictionPlugin, PredictionReplicationBridge,
 };
-use acacia_net::replication::{ReplicationAcks, ReplicationApplied, ReplicationPlugin};
+use acacia_net::replication::{
+    ReplicationAcks, ReplicationApplied, ReplicationClock, ReplicationPlugin,
+};
 use acacia_net::{
     Interpolated, Net, NetPlugin, NetworkValidator, Replicated, ValidationBaseline, ValidationCtx,
     ValidatorRegistry, ViolationKind,
@@ -348,6 +350,189 @@ fn replication_plus_interest_gates_per_client() {
             current: 50.0,
             max: 50.0
         })
+    );
+}
+
+#[test]
+fn interest_reentry_refreshes_after_ack_advances_while_absent() {
+    let fabric = LoopbackFabric::new();
+    let mut server = build_server_rep_interest(&fabric, 8012);
+    let mut client = build_client_rep(&fabric, 8013);
+
+    client.world.resource::<Net>().connect(addr(8012)).unwrap();
+    assert!(
+        pump_until(
+            &mut server,
+            &mut client,
+            |s, _c| !s.world.resource::<Net>().connections().is_empty(),
+            50
+        ),
+        "client did not connect"
+    );
+
+    let conn = server.world.resource::<Net>().connections()[0];
+    {
+        let tracker = server.world.resource_mut::<InterestTracker>();
+        tracker.add_client(conn);
+        tracker.set_view_origin(conn, Vec3::ZERO);
+    }
+
+    let entity_a = server.world.spawn();
+    server.world.insert(
+        entity_a,
+        Health {
+            current: 100.0,
+            max: 100.0,
+        },
+    );
+    let entity_b = server.world.spawn();
+    server.world.insert(
+        entity_b,
+        Health {
+            current: 200.0,
+            max: 200.0,
+        },
+    );
+    {
+        let tracker = server.world.resource_mut::<InterestTracker>();
+        tracker.track_entity(entity_a, Vec3::new(5.0, 0.0, 0.0));
+        tracker.track_entity(entity_b, Vec3::new(10.0, 0.0, 0.0));
+    }
+
+    let client_a = client.world.spawn();
+    let client_b = client.world.spawn();
+    assert_eq!(client_a, entity_a);
+    assert_eq!(client_b, entity_b);
+
+    let drive_interest = |server: &mut App| {
+        let plan = server.world.resource::<InterestTracker>().plan_update();
+        let resolved = plan.resolve_custom(&server.world);
+        server
+            .world
+            .resource_mut::<InterestTracker>()
+            .apply_update(resolved);
+    };
+
+    let mut initial_state_acked = false;
+    for _ in 0..50 {
+        drive_interest(&mut server);
+        server.update();
+        client.update();
+
+        let client_has_both = client.world.get_component::<Health>(client_a).is_some()
+            && client.world.get_component::<Health>(client_b).is_some();
+        let server_has_both_baselines = server
+            .world
+            .resource::<ReplicationAcks>()
+            .get(conn)
+            .is_some_and(|state| {
+                state
+                    .baselines
+                    .keys()
+                    .any(|(entity, _component)| *entity == entity_a)
+                    && state
+                        .baselines
+                        .keys()
+                        .any(|(entity, _component)| *entity == entity_b)
+            });
+        if client_has_both && server_has_both_baselines {
+            initial_state_acked = true;
+            break;
+        }
+    }
+    assert!(initial_state_acked, "initial state was not acknowledged");
+
+    server
+        .world
+        .resource_mut::<InterestTracker>()
+        .update_position(entity_a, Vec3::new(1000.0, 0.0, 0.0));
+    drive_interest(&mut server);
+    server.update();
+    client.update();
+
+    let ack_state = server
+        .world
+        .resource::<ReplicationAcks>()
+        .get(conn)
+        .unwrap();
+    assert!(
+        !ack_state
+            .baselines
+            .keys()
+            .any(|(entity, _component)| *entity == entity_a),
+        "interest exit must discard the acknowledged baseline"
+    );
+    assert!(
+        !ack_state
+            .pending
+            .keys()
+            .any(|(entity, _component, _tick)| *entity == entity_a),
+        "interest exit must discard pending snapshots"
+    );
+
+    server
+        .world
+        .get_component_mut::<Health>(entity_a)
+        .unwrap()
+        .current = 125.0;
+    drive_interest(&mut server);
+    server.update();
+    client.update();
+    let absent_change_tick = server.world.resource::<ReplicationClock>().current();
+
+    server
+        .world
+        .get_component_mut::<Health>(entity_b)
+        .unwrap()
+        .current = 225.0;
+
+    let mut unrelated_update_acked = false;
+    for _ in 0..50 {
+        drive_interest(&mut server);
+        server.update();
+        client.update();
+
+        let client_has_update = client
+            .world
+            .get_component::<Health>(client_b)
+            .is_some_and(|health| health.current == 225.0);
+        let ack_advanced = server
+            .world
+            .resource::<ReplicationAcks>()
+            .get(conn)
+            .is_some_and(|state| state.last_acked_tick > absent_change_tick);
+        if client_has_update && ack_advanced {
+            unrelated_update_acked = true;
+            break;
+        }
+    }
+    assert!(
+        unrelated_update_acked,
+        "the unrelated entity did not advance the connection ack"
+    );
+
+    server
+        .world
+        .resource_mut::<InterestTracker>()
+        .update_position(entity_a, Vec3::new(5.0, 0.0, 0.0));
+
+    let mut refreshed = false;
+    for _ in 0..50 {
+        drive_interest(&mut server);
+        server.update();
+        client.update();
+        if client
+            .world
+            .get_component::<Health>(client_a)
+            .is_some_and(|health| health.current == 125.0)
+        {
+            refreshed = true;
+            break;
+        }
+    }
+    assert!(
+        refreshed,
+        "entity must receive a full refresh after re-entering interest"
     );
 }
 

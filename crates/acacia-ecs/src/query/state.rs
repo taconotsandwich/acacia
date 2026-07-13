@@ -6,7 +6,7 @@ use super::fetch::{ReadOnlyWorldQuery, WorldQuery};
 use super::filter::QueryFilter;
 use super::iter::QueryIter;
 use crate::archetype::Archetypes;
-use crate::change_detection::ConsumerId;
+use crate::change_detection::{ChangeCursor, ChangeRead, ChangeReader};
 use crate::query::access::Access;
 use crate::world::World;
 
@@ -82,8 +82,9 @@ impl World {
         &self,
         mut f: impl FnMut(Q::Item<'_>),
     ) {
-        let consumer = Some(ConsumerId(0));
-        let iter: QueryIter<'_, Q, F> = QueryIter::new(self.archetypes(), None, consumer);
+        let read = ChangeRead::new(ChangeCursor::START, self.change_cursor());
+        let iter: QueryIter<'_, Q, F> =
+            QueryIter::new(self.archetypes(), None, read, ChangeCursor::START);
         for item in iter {
             f(item);
         }
@@ -94,11 +95,40 @@ impl World {
         &mut self,
         mut f: impl FnMut(Q::Item<'_>),
     ) {
-        let consumer = Some(ConsumerId(0));
-        let iter: QueryIter<'_, Q, F> = QueryIter::new(self.archetypes(), None, consumer);
+        let read = ChangeRead::new(ChangeCursor::START, self.change_cursor());
+        let write_cursor = self.next_change_cursor();
+        let iter: QueryIter<'_, Q, F> = QueryIter::new(self.archetypes(), None, read, write_cursor);
         for item in iter {
             f(item);
         }
+    }
+
+    pub fn query_each_tracked<Q: ReadOnlyWorldQuery, F: QueryFilter>(
+        &self,
+        reader: &mut ChangeReader,
+        mut f: impl FnMut(Q::Item<'_>),
+    ) {
+        let read = self.change_read(reader);
+        let iter: QueryIter<'_, Q, F> =
+            QueryIter::new(self.archetypes(), None, read, ChangeCursor::START);
+        for item in iter {
+            f(item);
+        }
+        reader.commit(read);
+    }
+
+    pub fn query_each_mut_tracked<Q: WorldQuery, F: QueryFilter>(
+        &mut self,
+        reader: &mut ChangeReader,
+        mut f: impl FnMut(Q::Item<'_>),
+    ) {
+        let read = self.change_read(reader);
+        let write_cursor = self.next_change_cursor();
+        let iter: QueryIter<'_, Q, F> = QueryIter::new(self.archetypes(), None, read, write_cursor);
+        for item in iter {
+            f(item);
+        }
+        reader.advance_to(self.change_cursor());
     }
 }
 
@@ -110,6 +140,7 @@ impl World {
 mod tests {
     use acacia_core::Entity;
 
+    use crate::change_detection::ChangeReader;
     use crate::component::{Health, Position, Tag, Velocity};
     use crate::query::filter::{Added, With, Without};
     use crate::world::World;
@@ -620,12 +651,10 @@ mod tests {
             },
         );
 
-        // Clear added bits so Position is no longer "added".
-        world.clear_change_bits();
+        let mut reader = ChangeReader::from_cursor(world.change_cursor());
 
-        // Add Velocity, which triggers an archetype move. In the destination
-        // archetype both Position and Velocity should have their added bits set
-        // because push_row sets added for all columns.
+        // Add Velocity, which triggers an archetype move. Only the new
+        // component is added in the destination archetype.
         world.insert(
             e,
             Velocity {
@@ -636,10 +665,13 @@ mod tests {
         );
 
         let mut found_vel = false;
-        world.query_each::<(Entity, &Velocity), Added<Velocity>>(|(entity, _vel)| {
-            assert_eq!(entity, e);
-            found_vel = true;
-        });
+        world.query_each_tracked::<(Entity, &Velocity), Added<Velocity>>(
+            &mut reader,
+            |(entity, _vel)| {
+                assert_eq!(entity, e);
+                found_vel = true;
+            },
+        );
         assert!(
             found_vel,
             "Velocity should be marked as added after archetype move"
@@ -659,8 +691,7 @@ mod tests {
             },
         );
 
-        // Clear added bits for e1.
-        world.clear_change_bits();
+        let mut reader = ChangeReader::from_cursor(world.change_cursor());
 
         // Spawn e2 fresh -- only e2 should be "added".
         let e2 = world.spawn();
@@ -674,16 +705,20 @@ mod tests {
         );
 
         let mut added = Vec::new();
-        world.query_each::<(Entity, &Position), Added<Position>>(|(entity, _pos)| {
-            added.push(entity);
-        });
+        world.query_each_tracked::<(Entity, &Position), Added<Position>>(
+            &mut reader,
+            |(entity, _pos)| {
+                added.push(entity);
+            },
+        );
         assert_eq!(added.len(), 1, "only the newly added entity should match");
         assert_eq!(added[0], e2);
     }
 
     #[test]
-    fn clear_change_bits_clears_added() {
+    fn tracked_reader_consumes_added_changes() {
         let mut world = World::new();
+        let mut reader = ChangeReader::from_start();
         let e = world.spawn();
         world.insert(
             e,
@@ -694,22 +729,19 @@ mod tests {
             },
         );
 
-        // Verify bit is set before clearing.
         let mut count_before = 0;
-        world.query_each::<&Position, Added<Position>>(|_pos| {
+        world.query_each_tracked::<&Position, Added<Position>>(&mut reader, |_pos| {
             count_before += 1;
         });
-        assert_eq!(count_before, 1, "added bit should be set before clear");
-
-        world.clear_change_bits();
+        assert_eq!(count_before, 1, "added change should be visible once");
 
         let mut count_after = 0;
-        world.query_each::<&Position, Added<Position>>(|_pos| {
+        world.query_each_tracked::<&Position, Added<Position>>(&mut reader, |_pos| {
             count_after += 1;
         });
         assert_eq!(
             count_after, 0,
-            "added bits should be cleared after clear_change_bits"
+            "the reader should not observe the same addition twice"
         );
     }
 }

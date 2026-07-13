@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 
 use acacia_core::ArchetypeId;
 
-use crate::change_detection::ConsumerId;
+use crate::change_detection::{ChangeCursor, ChangeRead};
 use crate::event::{Event, Events};
 use crate::query::access::Access;
 use crate::query::fetch::{ReadOnlyWorldQuery, WorldQuery};
@@ -44,10 +44,7 @@ pub unsafe trait SystemParam {
         false
     }
 
-    /// Collect consumer ids from this param's state. Default: none.
-    fn consumer_ids(_state: &Self::State) -> Vec<ConsumerId> {
-        Vec::new()
-    }
+    fn advance_change_cursors(_state: &mut Self::State, _cursor: ChangeCursor) {}
 }
 
 // ---------------------------------------------------------------------------
@@ -60,15 +57,16 @@ pub struct Query<'w, Q: WorldQuery, F: QueryFilter = ()> {
     /// archetype IDs from the system's `QueryState`. Ad-hoc queries created
     /// outside systems set this to `None` and fall back to a full scan.
     matched_archetypes: Option<&'w [ArchetypeId]>,
-    /// The consumer id for per-consumer change detection. `None` for ad-hoc queries.
-    consumer_id: Option<ConsumerId>,
+    read: ChangeRead,
+    write_cursor: ChangeCursor,
     _marker: PhantomData<(Q, F)>,
 }
 
 impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
     fn par_iterate_table(
         table: &crate::archetype::ArchetypeTable,
-        consumer: Option<ConsumerId>,
+        read: ChangeRead,
+        write_cursor: ChangeCursor,
         f: &(impl Fn(Q::Item<'_>) + Send + Sync),
     ) {
         const MIN_BATCH_SIZE: usize = 64;
@@ -76,7 +74,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
         if len == 0 {
             return;
         }
-        let fetch = unsafe { Q::init_fetch(table) };
+        let fetch = unsafe { Q::init_fetch(table, write_cursor) };
         let batch_size = MIN_BATCH_SIZE.max(len / rayon::current_num_threads());
 
         rayon::scope(|scope| {
@@ -90,7 +88,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
 
                 scope.spawn(move |_| {
                     for row in batch_start..batch_end {
-                        if !F::matches_row(table, row, consumer) {
+                        if !F::matches_row(table, row, read) {
                             continue;
                         }
                         let item = unsafe { Q::fetch(fetch_ref, row) };
@@ -112,7 +110,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
         // from this query value.
         let archetypes = unsafe { self.world.archetypes() };
         let matched_archetypes = self.matched_archetypes.map(|ids| ids as &'q [ArchetypeId]);
-        QueryIter::new(archetypes, matched_archetypes, self.consumer_id)
+        QueryIter::new(archetypes, matched_archetypes, self.read, self.write_cursor)
     }
 
     /// Iterate over all matching entities with exclusive query access.
@@ -133,14 +131,14 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
         if let Some(cached) = self.matched_archetypes {
             for &id in cached {
                 let table = archetypes.get(id);
-                Self::par_iterate_table(table, self.consumer_id, &f);
+                Self::par_iterate_table(table, self.read, self.write_cursor, &f);
             }
         } else {
             for table in archetypes.tables_iter() {
                 if !Q::matches_archetype(table) || !F::matches_archetype(table) {
                     continue;
                 }
-                Self::par_iterate_table(table, self.consumer_id, &f);
+                Self::par_iterate_table(table, self.read, self.write_cursor, &f);
             }
         }
     }
@@ -150,7 +148,12 @@ impl<'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Query<'w, Q, F> {
     pub fn iter(&self) -> QueryIter<'w, Q, F> {
         // SAFETY: the scheduler has verified that our access is non-conflicting.
         let archetypes = unsafe { self.world.archetypes() };
-        QueryIter::new(archetypes, self.matched_archetypes, self.consumer_id)
+        QueryIter::new(
+            archetypes,
+            self.matched_archetypes,
+            self.read,
+            self.write_cursor,
+        )
     }
 
     /// Iterate over all matching entities, calling `f` for each.
@@ -174,26 +177,28 @@ impl<'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Query<'w, Q, F> {
         if let Some(cached) = self.matched_archetypes {
             for &id in cached {
                 let table = archetypes.get(id);
-                Self::par_iterate_table(table, self.consumer_id, &f);
+                Self::par_iterate_table(table, self.read, self.write_cursor, &f);
             }
         } else {
             for table in archetypes.tables_iter() {
                 if !Q::matches_archetype(table) || !F::matches_archetype(table) {
                     continue;
                 }
-                Self::par_iterate_table(table, self.consumer_id, &f);
+                Self::par_iterate_table(table, self.read, self.write_cursor, &f);
             }
         }
     }
 }
 
-/// State for a Query system param: caches matched archetypes and the consumer id.
+/// State for a Query system param: caches matched archetypes and, only for
+/// change filters, an independent observation cursor.
 pub struct QueryParamState<Q: WorldQuery, F: QueryFilter> {
     pub query_state: QueryState<Q, F>,
-    pub consumer_id: ConsumerId,
+    pub change_cursor: Option<ChangeCursor>,
+    pub writes_components: bool,
 }
 
-// SAFETY: QueryParamState only contains QueryState (Send+Sync) and a ConsumerId (Copy).
+// SAFETY: QueryParamState only contains QueryState and copyable scalar state.
 unsafe impl<Q: WorldQuery, F: QueryFilter> Send for QueryParamState<Q, F> {}
 unsafe impl<Q: WorldQuery, F: QueryFilter> Sync for QueryParamState<Q, F> {}
 
@@ -203,10 +208,12 @@ unsafe impl<Q: WorldQuery + 'static, F: QueryFilter + 'static> SystemParam for Q
     type Item<'w> = Query<'w, Q, F>;
 
     fn init_state(world: &mut World) -> Self::State {
-        let consumer_id = world.register_consumer(std::any::type_name::<Query<'_, Q, F>>());
+        let mut access = Access::new();
+        Q::update_access(&mut access);
         QueryParamState {
             query_state: QueryState::new(world),
-            consumer_id,
+            change_cursor: F::tracks_changes().then(|| world.change_cursor()),
+            writes_components: !access.component_writes().is_empty(),
         }
     }
 
@@ -225,16 +232,26 @@ unsafe impl<Q: WorldQuery + 'static, F: QueryFilter + 'static> SystemParam for Q
         state
             .query_state
             .update_archetypes(unsafe { world.archetypes() });
+        let through = unsafe { world.change_cursor() };
+        let read = ChangeRead::new(state.change_cursor.unwrap_or(ChangeCursor::START), through);
+        let write_cursor = if state.writes_components {
+            unsafe { world.next_change_cursor() }
+        } else {
+            ChangeCursor::START
+        };
         Query {
             world,
             matched_archetypes: Some(state.query_state.matched_archetypes()),
-            consumer_id: Some(state.consumer_id),
+            read,
+            write_cursor,
             _marker: PhantomData,
         }
     }
 
-    fn consumer_ids(state: &Self::State) -> Vec<ConsumerId> {
-        vec![state.consumer_id]
+    fn advance_change_cursors(state: &mut Self::State, cursor: ChangeCursor) {
+        if let Some(change_cursor) = &mut state.change_cursor {
+            *change_cursor = cursor;
+        }
     }
 }
 
@@ -610,11 +627,9 @@ macro_rules! impl_system_param_tuple {
                 any
             }
 
-            fn consumer_ids(state: &Self::State) -> Vec<ConsumerId> {
+            fn advance_change_cursors(state: &mut Self::State, cursor: ChangeCursor) {
                 let ($($name,)+) = state;
-                let mut ids = Vec::new();
-                $(ids.extend($name::consumer_ids($name));)+
-                ids
+                $($name::advance_change_cursors($name, cursor);)+
             }
         }
     };
@@ -636,6 +651,8 @@ impl_system_param_tuple!(P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11);
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::component::Health;
+    use crate::query::filter::Changed;
 
     #[test]
     fn commands_declares_entity_allocator_write_access() {
@@ -655,5 +672,29 @@ mod tests {
         let mut access = Access::new();
         <Commands<'_> as SystemParam>::update_access(&state, &mut access);
         assert!(access.writes_world_structural_allocation());
+    }
+
+    #[test]
+    fn ordinary_queries_do_not_allocate_change_readers() {
+        let mut world = World::new();
+        world.register_component::<Health>("Health");
+
+        let read_state = <Query<'_, &Health> as SystemParam>::init_state(&mut world);
+        let write_state = <Query<'_, &mut Health> as SystemParam>::init_state(&mut world);
+
+        assert!(read_state.change_cursor.is_none());
+        assert!(write_state.change_cursor.is_none());
+    }
+
+    #[test]
+    fn change_filtered_queries_allocate_independent_readers() {
+        let mut world = World::new();
+        world.register_component::<Health>("Health");
+
+        let first = <Query<'_, &Health, Changed<Health>> as SystemParam>::init_state(&mut world);
+        let second = <Query<'_, &Health, Changed<Health>> as SystemParam>::init_state(&mut world);
+
+        assert_eq!(first.change_cursor, Some(world.change_cursor()));
+        assert_eq!(second.change_cursor, Some(world.change_cursor()));
     }
 }
