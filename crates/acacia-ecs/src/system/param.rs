@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 
 use acacia_core::ArchetypeId;
 
-use crate::change_detection::{ChangeCursor, ChangeRead};
+use crate::change_detection::{ChangeCursor, ChangeRead, CHANGE_CHUNK_ROWS};
 use crate::event::{Event, Events};
 use crate::query::access::Access;
 use crate::query::fetch::{ReadOnlyWorldQuery, WorldQuery};
@@ -87,12 +87,22 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
                 let f_ref = &f;
 
                 scope.spawn(move |_| {
-                    for row in batch_start..batch_end {
-                        if !F::matches_row(table, row, read) {
-                            continue;
+                    let mut row = batch_start;
+                    while row < batch_end {
+                        let chunk = row / CHANGE_CHUNK_ROWS;
+                        let chunk_end = ((chunk + 1) * CHANGE_CHUNK_ROWS).min(batch_end);
+
+                        if F::matches_chunk(table, chunk, read) {
+                            for candidate_row in row..chunk_end {
+                                if !F::matches_row(table, candidate_row, read) {
+                                    continue;
+                                }
+                                let item = unsafe { Q::fetch(fetch_ref, candidate_row) };
+                                f_ref(item);
+                            }
                         }
-                        let item = unsafe { Q::fetch(fetch_ref, row) };
-                        f_ref(item);
+
+                        row = chunk_end;
                     }
                 });
 
@@ -650,9 +660,41 @@ impl_system_param_tuple!(P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11);
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use acacia_core::Entity;
+
     use super::*;
+    use crate::archetype::ArchetypeTable;
     use crate::component::Health;
-    use crate::query::filter::Changed;
+    use crate::query::filter::{Changed, QueryFilter};
+
+    static PARALLEL_ROW_CHECKS: AtomicUsize = AtomicUsize::new(0);
+
+    struct ParallelCountingChangedHealth;
+
+    unsafe impl QueryFilter for ParallelCountingChangedHealth {
+        fn update_access(access: &mut Access) {
+            <Changed<Health> as QueryFilter>::update_access(access);
+        }
+
+        fn matches_archetype(table: &ArchetypeTable) -> bool {
+            <Changed<Health> as QueryFilter>::matches_archetype(table)
+        }
+
+        fn tracks_changes() -> bool {
+            true
+        }
+
+        fn matches_chunk(table: &ArchetypeTable, chunk: usize, read: ChangeRead) -> bool {
+            <Changed<Health> as QueryFilter>::matches_chunk(table, chunk, read)
+        }
+
+        fn matches_row(table: &ArchetypeTable, row: usize, read: ChangeRead) -> bool {
+            PARALLEL_ROW_CHECKS.fetch_add(1, Ordering::SeqCst);
+            <Changed<Health> as QueryFilter>::matches_row(table, row, read)
+        }
+    }
 
     #[test]
     fn commands_declares_entity_allocator_write_access() {
@@ -696,5 +738,49 @@ mod tests {
 
         assert_eq!(first.change_cursor, Some(world.change_cursor()));
         assert_eq!(second.change_cursor, Some(world.change_cursor()));
+    }
+
+    #[test]
+    fn parallel_change_filter_skips_clean_chunks_before_row_checks() {
+        let mut world = World::new();
+        let mut entities = Vec::with_capacity(CHANGE_CHUNK_ROWS * 3);
+        for hp in 0..(CHANGE_CHUNK_ROWS * 3) {
+            let entity = world.spawn();
+            world.insert(entity, Health { hp: hp as u32 });
+            entities.push(entity);
+        }
+
+        let after = world.change_cursor();
+        let changed_entity = entities[CHANGE_CHUNK_ROWS + 6];
+        world
+            .get_component_mut::<Health>(changed_entity)
+            .unwrap()
+            .hp += 1;
+        let read = ChangeRead::new(after, world.change_cursor());
+        let table = world
+            .archetypes()
+            .tables_iter()
+            .find(|table| {
+                <Changed<Health> as QueryFilter>::matches_archetype(table) && !table.is_empty()
+            })
+            .unwrap();
+
+        PARALLEL_ROW_CHECKS.store(0, Ordering::SeqCst);
+        let visited = AtomicUsize::new(0);
+        Query::<'_, Entity, ParallelCountingChangedHealth>::par_iterate_table(
+            table,
+            read,
+            ChangeCursor::START,
+            &|entity| {
+                assert_eq!(entity, changed_entity);
+                visited.fetch_add(1, Ordering::SeqCst);
+            },
+        );
+
+        assert_eq!(visited.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            PARALLEL_ROW_CHECKS.load(Ordering::SeqCst),
+            CHANGE_CHUNK_ROWS
+        );
     }
 }

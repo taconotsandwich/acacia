@@ -12,16 +12,14 @@ use crate::world::World;
 
 /// Cached query state that tracks which archetypes match.
 ///
-/// When new archetypes are created (detected via the archetype generation
-/// counter), `update_archetypes` re-scans to discover matches. This avoids
-/// a full scan on every query iteration.
+/// `update_archetypes` scans only tables appended since the previous update.
 pub struct QueryState<Q: WorldQuery, F: QueryFilter = ()> {
     matched_archetypes: Vec<ArchetypeId>,
-    archetype_generation: u32,
+    scanned_table_count: usize,
     _marker: PhantomData<(Q, F)>,
 }
 
-// SAFETY: QueryState only contains Vec<ArchetypeId>, u32, and PhantomData.
+// SAFETY: QueryState only contains Vec<ArchetypeId>, usize, and PhantomData.
 // All actual data is Send + Sync. The PhantomData markers do not own any
 // Q/F values.
 unsafe impl<Q: WorldQuery, F: QueryFilter> Send for QueryState<Q, F> {}
@@ -37,28 +35,29 @@ impl<Q: WorldQuery, F: QueryFilter> QueryState<Q, F> {
 
         let mut state = Self {
             matched_archetypes: Vec::new(),
-            archetype_generation: 0,
+            scanned_table_count: 0,
             _marker: PhantomData,
         };
         state.update_archetypes(world.archetypes());
         state
     }
 
-    /// Re-scan archetypes if new ones have been created since last check.
+    /// Inspect archetypes created since the previous update.
     pub fn update_archetypes(&mut self, archetypes: &Archetypes) {
-        let current_gen = archetypes.generation();
-        if self.archetype_generation == current_gen {
-            return;
-        }
-        self.matched_archetypes.clear();
-        for table in archetypes.tables_iter() {
+        let tables = archetypes.tables_slice();
+        assert!(
+            self.scanned_table_count <= tables.len(),
+            "archetype tables cannot shrink while a query state is active"
+        );
+
+        for table in &tables[self.scanned_table_count..] {
             if Q::matches_archetype(table) && F::matches_archetype(table) {
                 // Include all matching archetypes, even empty ones.
                 // The iterator will simply produce zero results for empty tables.
                 self.matched_archetypes.push(table.id());
             }
         }
-        self.archetype_generation = current_gen;
+        self.scanned_table_count = tables.len();
     }
 
     pub fn matched_archetypes(&self) -> &[ArchetypeId] {
@@ -138,12 +137,79 @@ impl World {
 
 #[cfg(test)]
 mod tests {
-    use acacia_core::Entity;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use crate::change_detection::ChangeReader;
+    use acacia_core::{ArchetypeId, Entity};
+
+    use crate::archetype::ArchetypeTable;
+    use crate::change_detection::{ChangeRead, ChangeReader, CHANGE_CHUNK_ROWS};
     use crate::component::{Health, Position, Tag, Velocity};
-    use crate::query::filter::{Added, With, Without};
+    use crate::query::access::Access;
+    use crate::query::filter::{Added, Changed, QueryFilter, With, Without};
     use crate::world::World;
+
+    static ARCHETYPE_CHECKS: AtomicUsize = AtomicUsize::new(0);
+    static CHANGED_ROW_CHECKS: AtomicUsize = AtomicUsize::new(0);
+    static ADDED_ROW_CHECKS: AtomicUsize = AtomicUsize::new(0);
+
+    struct CountingArchetypes;
+
+    unsafe impl QueryFilter for CountingArchetypes {
+        fn matches_archetype(_table: &ArchetypeTable) -> bool {
+            ARCHETYPE_CHECKS.fetch_add(1, Ordering::SeqCst);
+            true
+        }
+    }
+
+    struct CountingChangedHealth;
+
+    unsafe impl QueryFilter for CountingChangedHealth {
+        fn update_access(access: &mut Access) {
+            <Changed<Health> as QueryFilter>::update_access(access);
+        }
+
+        fn matches_archetype(table: &ArchetypeTable) -> bool {
+            <Changed<Health> as QueryFilter>::matches_archetype(table)
+        }
+
+        fn tracks_changes() -> bool {
+            true
+        }
+
+        fn matches_chunk(table: &ArchetypeTable, chunk: usize, read: ChangeRead) -> bool {
+            <Changed<Health> as QueryFilter>::matches_chunk(table, chunk, read)
+        }
+
+        fn matches_row(table: &ArchetypeTable, row: usize, read: ChangeRead) -> bool {
+            CHANGED_ROW_CHECKS.fetch_add(1, Ordering::SeqCst);
+            <Changed<Health> as QueryFilter>::matches_row(table, row, read)
+        }
+    }
+
+    struct CountingAddedHealth;
+
+    unsafe impl QueryFilter for CountingAddedHealth {
+        fn update_access(access: &mut Access) {
+            <Added<Health> as QueryFilter>::update_access(access);
+        }
+
+        fn matches_archetype(table: &ArchetypeTable) -> bool {
+            <Added<Health> as QueryFilter>::matches_archetype(table)
+        }
+
+        fn tracks_changes() -> bool {
+            true
+        }
+
+        fn matches_chunk(table: &ArchetypeTable, chunk: usize, read: ChangeRead) -> bool {
+            <Added<Health> as QueryFilter>::matches_chunk(table, chunk, read)
+        }
+
+        fn matches_row(table: &ArchetypeTable, row: usize, read: ChangeRead) -> bool {
+            ADDED_ROW_CHECKS.fetch_add(1, Ordering::SeqCst);
+            <Added<Health> as QueryFilter>::matches_row(table, row, read)
+        }
+    }
 
     #[test]
     fn query_single_component() {
@@ -498,6 +564,61 @@ mod tests {
     }
 
     #[test]
+    fn query_state_initial_scan_includes_empty_archetype() {
+        let mut world = World::new();
+        let _ = world.spawn();
+
+        let state = super::QueryState::<Entity>::new(&world);
+
+        assert_eq!(state.matched_archetypes(), &[ArchetypeId::EMPTY]);
+    }
+
+    #[test]
+    fn query_state_scans_only_appended_archetypes() {
+        ARCHETYPE_CHECKS.store(0, Ordering::SeqCst);
+        let mut world = World::new();
+        let mut state = super::QueryState::<Entity, CountingArchetypes>::new(&world);
+
+        assert_eq!(ARCHETYPE_CHECKS.load(Ordering::SeqCst), 1);
+        assert_eq!(state.matched_archetypes(), &[ArchetypeId::EMPTY]);
+
+        state.update_archetypes(world.archetypes());
+        assert_eq!(ARCHETYPE_CHECKS.load(Ordering::SeqCst), 1);
+
+        let entity = world.spawn();
+        world.insert(
+            entity,
+            Position {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+            },
+        );
+        world.insert(
+            entity,
+            Velocity {
+                x: 4.0,
+                y: 5.0,
+                z: 6.0,
+            },
+        );
+
+        state.update_archetypes(world.archetypes());
+        assert_eq!(ARCHETYPE_CHECKS.load(Ordering::SeqCst), 3);
+        let expected: Vec<_> = world
+            .archetypes()
+            .tables_slice()
+            .iter()
+            .map(ArchetypeTable::id)
+            .collect();
+        assert_eq!(state.matched_archetypes(), expected);
+
+        state.update_archetypes(world.archetypes());
+        assert_eq!(ARCHETYPE_CHECKS.load(Ordering::SeqCst), 3);
+        assert_eq!(state.matched_archetypes(), expected);
+    }
+
+    #[test]
     fn query_state_detects_new_archetypes() {
         use super::QueryState;
 
@@ -743,5 +864,62 @@ mod tests {
             count_after, 0,
             "the reader should not observe the same addition twice"
         );
+    }
+
+    #[test]
+    fn changed_filter_skips_clean_chunks_before_row_checks() {
+        let mut world = World::new();
+        let mut entities = Vec::with_capacity(CHANGE_CHUNK_ROWS * 3);
+        for hp in 0..(CHANGE_CHUNK_ROWS * 3) {
+            let entity = world.spawn();
+            world.insert(entity, Health { hp: hp as u32 });
+            entities.push(entity);
+        }
+
+        let mut reader = ChangeReader::from_cursor(world.change_cursor());
+        let changed_entity = entities[CHANGE_CHUNK_ROWS + 6];
+        world
+            .get_component_mut::<Health>(changed_entity)
+            .unwrap()
+            .hp += 1;
+        let added_only_entity = world.spawn();
+        world.insert(added_only_entity, Health { hp: 500 });
+        CHANGED_ROW_CHECKS.store(0, Ordering::SeqCst);
+
+        let mut seen = Vec::new();
+        world.query_each_tracked::<Entity, CountingChangedHealth>(&mut reader, |entity| {
+            seen.push(entity);
+        });
+
+        assert_eq!(seen, vec![changed_entity]);
+        assert_eq!(CHANGED_ROW_CHECKS.load(Ordering::SeqCst), CHANGE_CHUNK_ROWS);
+    }
+
+    #[test]
+    fn added_filter_uses_only_added_chunk_summary() {
+        let mut world = World::new();
+        let mut existing_entities = Vec::with_capacity(CHANGE_CHUNK_ROWS * 2);
+        for hp in 0..(CHANGE_CHUNK_ROWS * 2) {
+            let entity = world.spawn();
+            world.insert(entity, Health { hp: hp as u32 });
+            existing_entities.push(entity);
+        }
+
+        let mut reader = ChangeReader::from_cursor(world.change_cursor());
+        world
+            .get_component_mut::<Health>(existing_entities[0])
+            .unwrap()
+            .hp += 1;
+        let added_entity = world.spawn();
+        world.insert(added_entity, Health { hp: 999 });
+        ADDED_ROW_CHECKS.store(0, Ordering::SeqCst);
+
+        let mut seen = Vec::new();
+        world.query_each_tracked::<Entity, CountingAddedHealth>(&mut reader, |entity| {
+            seen.push(entity);
+        });
+
+        assert_eq!(seen, vec![added_entity]);
+        assert_eq!(ADDED_ROW_CHECKS.load(Ordering::SeqCst), 1);
     }
 }

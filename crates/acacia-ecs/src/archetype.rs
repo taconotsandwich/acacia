@@ -258,6 +258,30 @@ impl ArchetypeTable {
     }
 
     #[inline]
+    pub(crate) fn component_added_chunk_may_match(
+        &self,
+        component: ComponentTypeId,
+        chunk: usize,
+        read: ChangeRead,
+    ) -> bool {
+        self.changes
+            .get(&component)
+            .is_some_and(|trackers| trackers.added_chunk_may_match(chunk, read))
+    }
+
+    #[inline]
+    pub(crate) fn component_changed_chunk_may_match(
+        &self,
+        component: ComponentTypeId,
+        chunk: usize,
+        read: ChangeRead,
+    ) -> bool {
+        self.changes
+            .get(&component)
+            .is_some_and(|trackers| trackers.changed_chunk_may_match(chunk, read))
+    }
+
+    #[inline]
     pub(crate) fn mark_changed(
         &self,
         component: ComponentTypeId,
@@ -349,7 +373,6 @@ pub struct Archetypes {
     /// (source archetype, removed component type) -> target archetype.
     remove_edges: HashMap<(ArchetypeId, ComponentTypeId), ArchetypeId>,
     /// Monotonically increasing counter bumped whenever a new archetype is created.
-    /// Used by `QueryState` to detect when it must re-scan for matching archetypes.
     generation: u32,
 }
 

@@ -12,7 +12,8 @@ use crate::component::Component;
 /// # Safety
 ///
 /// Implementors must correctly implement `matches_archetype`. If they override
-/// `matches_row`, that implementation must also be correct.
+/// `matches_chunk` or `matches_row`, those implementations must not exclude a
+/// row that satisfies the filter.
 pub unsafe trait QueryFilter {
     /// Record component change-state access performed by this filter.
     ///
@@ -25,6 +26,12 @@ pub unsafe trait QueryFilter {
 
     fn tracks_changes() -> bool {
         false
+    }
+
+    /// Coarse per-chunk eligibility check. Returning false skips every row in
+    /// the tracker-aligned chunk. The default keeps the chunk eligible.
+    fn matches_chunk(_table: &ArchetypeTable, _chunk: usize, _read: ChangeRead) -> bool {
+        true
     }
 
     /// Per-row filter check. Returns true if this row passes.
@@ -76,6 +83,10 @@ macro_rules! impl_query_filter_tuple {
                 false $(|| $name::tracks_changes())+
             }
 
+            fn matches_chunk(table: &ArchetypeTable, chunk: usize, read: ChangeRead) -> bool {
+                $($name::matches_chunk(table, chunk, read))&&+
+            }
+
             fn matches_row(table: &ArchetypeTable, row: usize, read: ChangeRead) -> bool {
                 $($name::matches_row(table, row, read))&&+
             }
@@ -121,6 +132,10 @@ unsafe impl<T: Component + 'static> QueryFilter for Changed<T> {
         true
     }
 
+    fn matches_chunk(table: &ArchetypeTable, chunk: usize, read: ChangeRead) -> bool {
+        table.component_changed_chunk_may_match(ComponentTypeId::of::<T>(), chunk, read)
+    }
+
     fn matches_row(table: &ArchetypeTable, row: usize, read: ChangeRead) -> bool {
         table.row_changed_since(ComponentTypeId::of::<T>(), row, read)
     }
@@ -154,7 +169,52 @@ unsafe impl<T: Component + 'static> QueryFilter for Added<T> {
         true
     }
 
+    fn matches_chunk(table: &ArchetypeTable, chunk: usize, read: ChangeRead) -> bool {
+        table.component_added_chunk_may_match(ComponentTypeId::of::<T>(), chunk, read)
+    }
+
     fn matches_row(table: &ArchetypeTable, row: usize, read: ChangeRead) -> bool {
         table.row_added_since(ComponentTypeId::of::<T>(), row, read)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use acacia_core::ArchetypeId;
+
+    use super::*;
+    use crate::change_detection::ChangeCursor;
+
+    struct Eligible;
+    struct Ineligible;
+
+    unsafe impl QueryFilter for Eligible {
+        fn matches_archetype(_table: &ArchetypeTable) -> bool {
+            true
+        }
+
+        fn matches_chunk(_table: &ArchetypeTable, _chunk: usize, _read: ChangeRead) -> bool {
+            true
+        }
+    }
+
+    unsafe impl QueryFilter for Ineligible {
+        fn matches_archetype(_table: &ArchetypeTable) -> bool {
+            true
+        }
+
+        fn matches_chunk(_table: &ArchetypeTable, _chunk: usize, _read: ChangeRead) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn tuple_chunk_eligibility_is_a_conjunction() {
+        let table = ArchetypeTable::new(ArchetypeId::EMPTY, &[]);
+        let read = ChangeRead::new(ChangeCursor::START, ChangeCursor::START);
+
+        assert!(<(Eligible, Eligible)>::matches_chunk(&table, 0, read));
+        assert!(!<(Eligible, Ineligible)>::matches_chunk(&table, 0, read));
+        assert!(!<(Ineligible, Eligible)>::matches_chunk(&table, 0, read));
     }
 }

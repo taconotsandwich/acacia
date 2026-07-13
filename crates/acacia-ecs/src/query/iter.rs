@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use acacia_core::ArchetypeId;
 
 use crate::archetype::{ArchetypeTable, Archetypes};
-use crate::change_detection::{ChangeCursor, ChangeRead};
+use crate::change_detection::{ChangeCursor, ChangeRead, CHANGE_CHUNK_ROWS};
 use crate::query::access::Access;
 
 use super::fetch::WorldQuery;
@@ -111,6 +111,17 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Iterator for QueryIter<'w, Q, F> {
             let table = self.current_table?;
 
             while self.row < self.table_len {
+                if self.row.is_multiple_of(CHANGE_CHUNK_ROWS) {
+                    let chunk = self.row / CHANGE_CHUNK_ROWS;
+                    if !F::matches_chunk(table, chunk, self.read) {
+                        self.row = self
+                            .row
+                            .saturating_add(CHANGE_CHUNK_ROWS)
+                            .min(self.table_len);
+                        continue;
+                    }
+                }
+
                 let row = self.row;
                 self.row += 1;
                 if !F::matches_row(table, row, self.read) {

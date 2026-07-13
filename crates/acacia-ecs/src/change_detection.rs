@@ -187,6 +187,18 @@ impl ComponentChangeTrackers {
         }
     }
 
+    pub(crate) fn added_chunk_may_match(&self, chunk: usize, read: ChangeRead) -> bool {
+        self.chunk_added_max
+            .get(chunk)
+            .is_some_and(|max| max.load(Ordering::Acquire) > read.after().0)
+    }
+
+    pub(crate) fn changed_chunk_may_match(&self, chunk: usize, read: ChangeRead) -> bool {
+        self.chunk_changed_max
+            .get(chunk)
+            .is_some_and(|max| max.load(Ordering::Acquire) > read.after().0)
+    }
+
     pub(crate) fn clone_deep(&self) -> Self {
         Self {
             added: self
@@ -302,5 +314,40 @@ mod tests {
             chunks,
             vec![(CHANGE_CHUNK_ROWS * 2)..(CHANGE_CHUNK_ROWS * 3)]
         );
+    }
+
+    #[test]
+    fn added_and_changed_chunk_summaries_are_independent() {
+        let mut trackers = ComponentChangeTrackers::new();
+        trackers.push(RowChange {
+            added: ChangeCursor(5),
+            changed: ChangeCursor::START,
+        });
+
+        let addition = ChangeRead::new(ChangeCursor(4), ChangeCursor(5));
+        assert!(trackers.added_chunk_may_match(0, addition));
+        assert!(!trackers.changed_chunk_may_match(0, addition));
+
+        trackers.mark_changed(0, ChangeCursor(6));
+        let mutation = ChangeRead::new(ChangeCursor(5), ChangeCursor(6));
+        assert!(!trackers.added_chunk_may_match(0, mutation));
+        assert!(trackers.changed_chunk_may_match(0, mutation));
+    }
+
+    #[test]
+    fn chunk_summary_is_conservative_past_read_through() {
+        let mut trackers = ComponentChangeTrackers::new();
+        trackers.push(RowChange {
+            added: ChangeCursor(5),
+            changed: ChangeCursor(5),
+        });
+        trackers.push(RowChange {
+            added: ChangeCursor(20),
+            changed: ChangeCursor(20),
+        });
+
+        let read = ChangeRead::new(ChangeCursor(4), ChangeCursor(10));
+        assert!(trackers.added_chunk_may_match(0, read));
+        assert!(trackers.changed_chunk_may_match(0, read));
     }
 }
