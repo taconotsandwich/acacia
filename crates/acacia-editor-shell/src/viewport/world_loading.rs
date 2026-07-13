@@ -522,6 +522,7 @@ mod canonical_fragment_tests {
             transform_2d: None,
             components,
             scripts: toml::Table::new(),
+            refs: Default::default(),
             instance: None,
             overrides: None,
         }

@@ -388,6 +388,7 @@ mod tests {
                 transform_2d: None,
                 components: toml::Table::new(),
                 scripts: toml::Table::new(),
+                refs: Default::default(),
                 instance: None,
                 overrides: None,
             }],

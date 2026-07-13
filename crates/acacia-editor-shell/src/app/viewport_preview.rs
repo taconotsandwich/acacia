@@ -810,6 +810,7 @@ pub(super) fn thumbnail_camera_node(parent: AssetId, min: [f32; 3], max: [f32; 3
         transform_2d: None,
         components,
         scripts: toml::Table::new(),
+        refs: Default::default(),
         instance: None,
         overrides: None,
     }
@@ -849,6 +850,7 @@ pub(super) fn thumbnail_light_node(parent: AssetId) -> NodeData {
         transform_2d: None,
         components,
         scripts: toml::Table::new(),
+        refs: Default::default(),
         instance: None,
         overrides: None,
     }
@@ -875,6 +877,7 @@ pub(super) fn thumbnail_preview_world(
             transform_2d: None,
             components: toml::Table::new(),
             scripts: toml::Table::new(),
+            refs: Default::default(),
             instance: None,
             overrides: None,
         },
@@ -888,6 +891,7 @@ pub(super) fn thumbnail_preview_world(
             transform_2d: None,
             components: toml::Table::new(),
             scripts: toml::Table::new(),
+            refs: Default::default(),
             instance: Some(instance_path.to_string()),
             overrides: None,
         },
