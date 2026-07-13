@@ -37,7 +37,7 @@ pub(super) fn builtin_feature(
 pub(super) fn builtin_feature_with_context(
     id: &str,
     settings: &toml::Table,
-    context: BuiltinFeatureContext,
+    _context: BuiltinFeatureContext,
 ) -> Result<Box<dyn RenderFeature>, String> {
     match id {
         "acacia::shadow_csm" => Ok(Box::new(ShadowFeature)),
@@ -173,7 +173,7 @@ pub(super) fn builtin_feature_with_context(
             "ldr",
         ))),
         #[cfg(feature = "acacia-ui")]
-        "acacia::ui_overlay" => match context {
+        "acacia::ui_overlay" => match _context {
             BuiltinFeatureContext::Standard => Ok(Box::new(UiOverlayFeature)),
             BuiltinFeatureContext::Renderer2D => Ok(Box::new(UiOverlayTargetFeature::new(
                 acacia_render::FRAME_TARGET_GRAPH_OUTPUT,

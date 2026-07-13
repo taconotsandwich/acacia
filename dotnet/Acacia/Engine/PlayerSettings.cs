@@ -1,5 +1,6 @@
 namespace Acacia.Engine;
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
 /// <summary>Fullscreen mode for the application window.</summary>
 public enum FullscreenMode
 {
@@ -7,18 +8,22 @@ public enum FullscreenMode
     Borderless,
     Exclusive,
 }
+#endif
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
 /// <summary>Color space used by the rendering pipeline.</summary>
 public enum ColorSpaceMode
 {
     Linear,
     Gamma,
 }
+#endif
 
-/// <summary>Project-wide player/window configuration such as resolution, fullscreen mode, vsync, and cursor settings.</summary>
+/// <summary>Project-wide player configuration contributed by enabled engine packages.</summary>
 [ProjectSettings("player")]
 public class PlayerSettings : AcaciaData
 {
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Default window width in pixels.</summary>
     public int default_width = 1920;
 
@@ -39,13 +44,18 @@ public class PlayerSettings : AcaciaData
 
     /// <summary>Whether the application continues running when the window loses focus.</summary>
     public bool run_in_background = true;
+#endif
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Color space used by the rendering pipeline.</summary>
     public ColorSpaceMode color_space = ColorSpaceMode.Linear;
+#endif
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Whether the cursor is visible by default.</summary>
     public bool default_cursor_visible = true;
 
     /// <summary>Default cursor lock mode.</summary>
     public CursorLockMode default_cursor_lock_mode = CursorLockMode.None;
+#endif
 }

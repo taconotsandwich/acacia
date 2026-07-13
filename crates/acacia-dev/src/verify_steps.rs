@@ -138,6 +138,19 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "C# Engine render-only package build",
+            "dotnet",
+            vec![
+                "build",
+                "dotnet/Acacia/Engine/Acacia.Engine.csproj",
+                "--nologo",
+                "--artifacts-path",
+                "target/acacia-dev/managed-package-render-only",
+                "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_RENDER",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
             "C# Engine window package build",
             "dotnet",
             vec![
@@ -147,6 +160,20 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "--artifacts-path",
                 "target/acacia-dev/managed-package-window-present",
                 "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_INPUT%3BACACIA_ENGINE_PACKAGE_ACACIA_RENDER%3BACACIA_ENGINE_PACKAGE_ACACIA_WINDOW",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "C# Engine package surface verification",
+            "dotnet",
+            vec![
+                "run",
+                "--project",
+                "dotnet/Acacia/Engine/PackageSurfaceVerifier/PackageSurfaceVerifier.csproj",
+                "--",
+                "target/acacia-dev/managed-package-window-absent/bin/Acacia.Engine/debug/Acacia.Engine.dll",
+                "target/acacia-dev/managed-package-render-only/bin/Acacia.Engine/debug/Acacia.Engine.dll",
+                "target/acacia-dev/managed-package-window-present/bin/Acacia.Engine/debug/Acacia.Engine.dll",
             ],
         )
         .with_timeout(Duration::from_secs(300)),

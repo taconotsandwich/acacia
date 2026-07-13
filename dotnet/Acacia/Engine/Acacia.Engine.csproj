@@ -28,6 +28,7 @@
   <ItemGroup>
     <Compile Remove="Tests/**" />
     <Compile Remove="Benchmarks/**" />
+    <Compile Remove="PackageSurfaceVerifier/**" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR'))">
     <Compile Remove="Behavior/**/*.cs" />
@@ -65,6 +66,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW'))">
     <Compile Remove="Cursor.cs" />
+    <Compile Remove="CursorLockMode.cs" />
     <Compile Remove="CursorMode.cs" />
     <Compile Remove="Window.cs" />
   </ItemGroup>

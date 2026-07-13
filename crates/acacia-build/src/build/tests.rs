@@ -122,17 +122,26 @@ fn managed_engine_package_defines_are_msbuild_safe() {
 fn managed_window_sources_follow_the_explicit_package_define() {
     let project = include_str!("../../../../dotnet/Acacia/Engine/Acacia.Engine.csproj");
     let application = include_str!("../../../../dotnet/Acacia/Engine/Application.cs");
+    let player_settings = include_str!("../../../../dotnet/Acacia/Engine/PlayerSettings.cs");
 
     assert!(project.contains("ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"));
-    for source in ["Cursor.cs", "CursorMode.cs", "Window.cs"] {
+    for source in [
+        "Cursor.cs",
+        "CursorLockMode.cs",
+        "CursorMode.cs",
+        "Window.cs",
+    ] {
         assert!(
             project.contains(&format!("<Compile Remove=\"{source}\" />")),
             "window-free managed builds must remove {source}"
         );
     }
-    assert!(!project.contains("<Compile Remove=\"CursorLockMode.cs\" />"));
     assert!(application
         .contains("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"));
+    assert!(player_settings
+        .contains("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"));
+    assert!(player_settings
+        .contains("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER"));
 }
 
 #[test]

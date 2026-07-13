@@ -262,6 +262,9 @@ fn fast_tier_is_a_baseline_repository_gate() {
         .iter()
         .any(|step| step.name == "editor shell unit tests"));
     assert!(steps.iter().any(|step| step.name == "C# Engine tests"));
+    assert!(steps
+        .iter()
+        .any(|step| step.name == "C# Engine package surface verification"));
     assert!(steps.iter().any(|step| step.name == "C# Editor tests"));
     assert!(steps.iter().any(|step| step.name == "C# Weaver tests"));
     assert!(steps
