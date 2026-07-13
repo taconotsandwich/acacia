@@ -378,6 +378,7 @@ fn build_targets_are_filtered_by_enabled_platform_packages() {
             "acacia-platform-build",
             "acacia-platform-macos",
             "acacia-platform-android",
+            "acacia-platform-web",
         ],
     );
 
@@ -386,7 +387,7 @@ fn build_targets_are_filtered_by_enabled_platform_packages() {
         .iter()
         .map(|target| target.token)
         .collect::<Vec<_>>();
-    assert_eq!(tokens, vec!["macos", "android"]);
+    assert_eq!(tokens, vec!["macos", "android", "web"]);
     assert!(!tokens.contains(&"linux"));
     assert_eq!(
         build_target_for_project(temp.path(), 0).unwrap().label,
@@ -394,6 +395,11 @@ fn build_targets_are_filtered_by_enabled_platform_packages() {
     );
     assert!(
         build_target_for_project(temp.path(), 1)
+            .unwrap()
+            .run_supported
+    );
+    assert!(
+        build_target_for_project(temp.path(), 2)
             .unwrap()
             .run_supported
     );

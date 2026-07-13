@@ -73,7 +73,14 @@ pub static PLATFORM_BUILD_TARGETS: &[PlatformBuildTargetSpec] = &[
         label: "iOS Simulator",
         package_id: "acacia-platform-ios-sim",
         first_target: false,
-        run_supported: false,
+        run_supported: true,
+    },
+    PlatformBuildTargetSpec {
+        token: "web",
+        label: "Web",
+        package_id: "acacia-platform-web",
+        first_target: false,
+        run_supported: true,
     },
 ];
 

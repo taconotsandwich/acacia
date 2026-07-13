@@ -23,7 +23,7 @@ pub struct PlatformBuildParams {
     /// CLI profile token: `dev` or `release`.
     pub profile: String,
     /// When true, invoke `acacia run` (build + deploy + launch) instead of
-    /// `acacia build`. Only Android supports run today; the UI gates this.
+    /// `acacia build`. The platform registry gates unsupported targets.
     pub run: bool,
 }
 

@@ -1,11 +1,11 @@
 //! `acacia run` -- build a project for a target, deploy it to a connected
-//! device/emulator, and launch it.
+//! device/emulator or browser, and launch it.
 //!
 //! Android assembles the debug APK from the Gradle project that `acacia build
 //! --target android` emits, installs it over `adb`, and starts the
 //! `NativeActivity`. iOS Simulator builds the generated Xcode project, installs
-//! the `.app` with `simctl`, and launches it. Other targets return a clear "not
-//! supported yet" error so the command surface can grow one platform at a time.
+//! the `.app` with `simctl`, and launches it. Web serves the generated browser
+//! bundle on localhost. Other targets return a clear unsupported-target error.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -18,6 +18,7 @@ use crate::error::RunError as CliError;
 
 mod android;
 mod ios;
+mod web;
 
 use android::run_android;
 use ios::run_ios_simulator;
@@ -29,13 +30,21 @@ pub fn cmd_run(
     profile: BuildProfile,
     target: TargetPlatform,
     smoke_seconds: Option<u64>,
+    web_port: Option<u16>,
+    open_browser: bool,
 ) -> Result<(), CliError> {
     let smoke = smoke_duration(smoke_seconds)?;
+    if target != TargetPlatform::Web && (web_port.is_some() || !open_browser) {
+        return Err(CliError::Other(
+            "--web-port and --no-open are only valid with --target web".to_string(),
+        ));
+    }
     match target {
         TargetPlatform::Android => run_android(project_dir, profile, smoke),
         TargetPlatform::IosSimulator => run_ios_simulator(project_dir, profile, smoke),
+        TargetPlatform::Web => web::run_web(project_dir, profile, smoke, web_port, open_browser),
         other => Err(CliError::Other(format!(
-            "`acacia run` does not support target `{}` yet (Android and iOS Simulator only)",
+            "`acacia run` does not support target `{}` yet (Android, iOS Simulator, and Web only)",
             other.as_str()
         ))),
     }
