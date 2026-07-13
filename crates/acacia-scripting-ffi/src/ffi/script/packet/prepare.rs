@@ -420,19 +420,14 @@ fn prepare_script(
     }
     let fixed = copy_fixed(world, entity, script_type_id, fixed_length)?;
     let previous_payload = script_payload(world, entity, &blob, fixed.clone())?;
-    let identity = ScriptOwnerIdentity {
-        entity_bits: request.owner.entity_bits,
-        type_id: blob.type_id,
-    };
+    let identity = ScriptOwnerIdentity::from(request.owner);
     let observed_versions = script_dynamic_versions(world, entity, &blob, &field_ids)?;
     let observed = world
         .resource_mut::<ScriptPacketRevisionStore>()
         .observe(identity, Some(&fixed), &observed_versions)
         .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     if observed.changed {
-        world
-            .resource_mut::<ScriptStorageEpoch>()
-            .advance()
+        super::advance_storage_epoch(world)
             .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     }
     if observed.owner_revision != request.expected_owner_revision {
@@ -626,10 +621,7 @@ fn prepare_reference(
         &blob,
         &field_ids,
         entry.payload(),
-        ScriptOwnerIdentity {
-            entity_bits: 0,
-            type_id: 0,
-        },
+        ScriptOwnerIdentity::from(request.owner),
         Some(&entry),
         entry.fixed_revision(),
         decoded_patches,

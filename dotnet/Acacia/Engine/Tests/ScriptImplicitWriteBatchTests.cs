@@ -68,6 +68,22 @@ public sealed class ScriptImplicitWriteBatchTests : IDisposable
     }
 
     [Fact]
+    public void DeferredOwnerEvictionRunsAfterImplicitWritesFlush()
+    {
+        (ScriptOwnerCache owner, ImplicitBatchExchange exchange) = CreateOwner();
+        _ = owner.DynamicField(FieldA);
+
+        Assert.Null(ScriptBridge.GuardForDispatchPacket("destroy", 1, () =>
+        {
+            owner.WriteDynamic(FieldA, [0x13]);
+            ScriptOwnerCache.DeferEviction(owner);
+        }));
+
+        Assert.Equal(1, exchange.PatchCount);
+        Assert.Throws<InvalidOperationException>(() => owner.DynamicField(FieldA));
+    }
+
+    [Fact]
     public void UncachedReadFetchesBeforeCallbackCommit()
     {
         (ScriptOwnerCache owner, ImplicitBatchExchange exchange) = CreateOwner();

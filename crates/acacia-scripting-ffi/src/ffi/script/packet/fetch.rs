@@ -247,10 +247,7 @@ fn collect_script(
         });
     }
 
-    let identity = ScriptOwnerIdentity {
-        entity_bits: query.owner.entity_bits,
-        type_id: blob.type_id,
-    };
+    let identity = ScriptOwnerIdentity::from(query.owner);
     let observed = world
         .resource_mut::<ScriptPacketRevisionStore>()
         .observe(identity, Some(fixed.as_slice()), &observed_versions)
@@ -267,9 +264,7 @@ fn collect_script(
             })?;
     }
     if observed.changed {
-        world
-            .resource_mut::<ScriptStorageEpoch>()
-            .advance()
+        super::advance_storage_epoch(world)
             .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     }
 

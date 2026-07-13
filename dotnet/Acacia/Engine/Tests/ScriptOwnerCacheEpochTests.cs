@@ -1,4 +1,5 @@
 using Acacia.Engine;
+using System.Reflection;
 using Xunit;
 using RuntimeGCHandle = System.Runtime.InteropServices.GCHandle;
 
@@ -62,6 +63,31 @@ public sealed class ScriptOwnerCacheEpochTests : IDisposable
 
         Assert.Equal([0UL, 10UL], exchange.OwnerAKnownRevisions);
         Assert.Throws<InvalidOperationException>(() => ownerB.DynamicField(FieldId));
+    }
+
+    [Fact]
+    public void Postcommit_epoch_evicts_an_owner_refilled_during_destroy()
+    {
+        ScriptOwnerCache.EvictAll();
+        var exchange = new EpochExchange();
+        var transport = new ScriptPacketTransport(exchange);
+        ScriptOwnerCache initial = ScriptOwnerCache.For(EpochExchange.OwnerB, transport);
+        Assert.Equal([0xb0], initial.DynamicField(FieldId).Bytes);
+
+        exchange.BeginNetworkMutation();
+        ScriptOwnerCache.ObserveStorageEpoch(exchange.Epoch, reset: false);
+        Assert.Throws<InvalidOperationException>(() => initial.DynamicField(FieldId));
+        ScriptOwnerCache refilledDuringDestroy = ScriptOwnerCache.For(
+            EpochExchange.OwnerB,
+            transport);
+        Assert.Equal([0xb0], refilledDuringDestroy.DynamicField(FieldId).Bytes);
+
+        exchange.CommitOwnerBWithPostcommitEpoch();
+        ScriptOwnerCache.ObserveStorageEpoch(exchange.Epoch, reset: false);
+        Assert.Throws<InvalidOperationException>(() =>
+            refilledDuringDestroy.DynamicField(FieldId));
+        ScriptOwnerCache refreshed = ScriptOwnerCache.For(EpochExchange.OwnerB, transport);
+        Assert.Equal([0xb1], refreshed.DynamicField(FieldId).Bytes);
     }
 
     [Fact]
@@ -346,20 +372,23 @@ public sealed class ScriptOwnerCacheEpochTests : IDisposable
     }
 
     [Fact]
-    public void ThrowingDestroyStillEvictsEntityOwnerCachesAndFreesItsHandle()
+    public void ThrowingDestroyStillEvictsItsOwnerCacheAndFreesItsHandle()
     {
         ScriptOwnerCache.EvictAll();
         var exchange = new EpochExchange();
         var transport = new ScriptPacketTransport(exchange);
         ScriptOwnerCache cache = ScriptOwnerCache.For(EpochExchange.OwnerB, transport);
         Assert.Equal([0xb0], cache.DynamicField(FieldId).Bytes);
-        ulong handle = MarshalHelper.Alloc(new DispatchPacketThrowingDestroyScript());
+        var behaviour = new DispatchPacketThrowingDestroyScript();
+        typeof(AcaciaScript)
+            .GetField("_ownerCache", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(behaviour, cache);
+        ulong handle = MarshalHelper.Alloc(behaviour);
         PlayModeRuntime.TrackGCHandle(handle);
         try
         {
             Assert.Throws<InvalidOperationException>(() =>
                 ScriptBridge.InvokeDestroy(handle, EpochExchange.OwnerB.EntityBits));
-            ScriptBridge.InvokeEntityDestroyed(EpochExchange.OwnerB.EntityBits);
 
             Assert.Throws<InvalidOperationException>(() => cache.DynamicField(FieldId));
             Assert.Null(MarshalHelper.GetBehaviour(handle));
@@ -487,6 +516,8 @@ public sealed class ScriptOwnerCacheEpochTests : IDisposable
 
         internal List<ulong> OwnerAKnownRevisions { get; } = new();
 
+        internal ulong Epoch => _epoch;
+
         internal bool AdvanceEpochOnPatch { get; init; }
 
         internal bool ChangedPatchResponse { get; init; }
@@ -511,6 +542,19 @@ public sealed class ScriptOwnerCacheEpochTests : IDisposable
             _ownerBValue = 0xb1;
             _ownerBRevision = 21;
             _ownerBFieldRevision = 24;
+        }
+
+        internal void BeginNetworkMutation()
+        {
+            _epoch++;
+        }
+
+        internal void CommitOwnerBWithPostcommitEpoch()
+        {
+            _ownerBValue = 0xb1;
+            _ownerBRevision++;
+            _ownerBFieldRevision++;
+            _epoch++;
         }
 
         public uint Exchange(Span<byte> packet)

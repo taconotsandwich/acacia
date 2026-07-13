@@ -1,6 +1,7 @@
 use acacia_ecs::World;
 
-use crate::script_packet::{PacketStatus, PacketView, ScriptStorageEpoch};
+use crate::script_mutation::claim_script_storage_epoch_for_dispatch;
+use crate::script_packet::{PacketStatus, PacketView};
 
 use super::ManagedDispatchState;
 
@@ -86,11 +87,7 @@ pub(super) fn invoke(
 }
 
 pub(super) fn claim_storage_epoch(world: &mut World) -> u64 {
-    match world
-        .get_resource_mut::<ScriptStorageEpoch>()
-        .expect("managed dispatch requires ScriptStorageEpoch")
-        .claim_for_dispatch()
-    {
+    match claim_script_storage_epoch_for_dispatch(world) {
         Ok(epoch) => epoch.get(),
         Err(error) => {
             let message =

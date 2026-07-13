@@ -189,10 +189,7 @@ fn patch_script(
 
     let mut fixed = copy_fixed(world, entity, script_type_id, fixed_length)?;
 
-    let identity = ScriptOwnerIdentity {
-        entity_bits: request.owner.entity_bits,
-        type_id: blob.type_id,
-    };
+    let identity = ScriptOwnerIdentity::from(request.owner);
     let mut dynamic_versions = Vec::with_capacity(blob.dynamic_fields.len());
     for metadata in &blob.dynamic_fields {
         let field_id = field_ids.id_for_name(&metadata.name).ok_or_else(|| {
@@ -213,9 +210,7 @@ fn patch_script(
         .observe(identity, Some(fixed.as_slice()), &dynamic_versions)
         .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     if observed.changed {
-        world
-            .resource_mut::<ScriptStorageEpoch>()
-            .advance()
+        super::advance_packet_mutation_epoch(world)
             .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     }
     if observed.owner_revision != request.expected_owner_revision {
@@ -409,9 +404,7 @@ fn patch_script(
             .revision()
             .checked_next()
             .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
-        world
-            .resource_mut::<ScriptStorageEpoch>()
-            .advance()
+        super::advance_packet_mutation_epoch(world)
             .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     }
     world
@@ -585,9 +578,7 @@ fn patch_reference(
         staged
             .replace_payload(reference_id, payload)
             .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
-        world
-            .resource_mut::<ScriptStorageEpoch>()
-            .advance()
+        super::advance_packet_mutation_epoch(world)
             .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
         world
             .get_component_mut::<ScriptReferenceTable>(entity)

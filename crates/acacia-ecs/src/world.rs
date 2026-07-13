@@ -82,6 +82,28 @@ pub struct ComponentHook {
     pub callback: HookFn,
 }
 
+struct DeferredComponentHookBatch {
+    entity: Entity,
+    callbacks: Vec<HookFn>,
+}
+
+struct ComponentHookDeferralGuard {
+    world: *mut World,
+    armed: bool,
+}
+
+impl Drop for ComponentHookDeferralGuard {
+    fn drop(&mut self) {
+        if self.armed {
+            // SAFETY: the guard cannot outlive the exclusive `World` borrow
+            // used to create it, and only resets transaction-local state.
+            unsafe {
+                (*self.world).deferred_component_hooks = None;
+            }
+        }
+    }
+}
+
 pub struct World {
     /// Per-entity metadata. Indexed by Entity::index().
     entities: Vec<EntityMeta>,
@@ -104,6 +126,7 @@ pub struct World {
     on_add_hooks: HashMap<ComponentTypeId, Vec<ComponentHook>>,
     /// Hooks fired when a component is removed from an entity.
     on_remove_hooks: HashMap<ComponentTypeId, Vec<ComponentHook>>,
+    deferred_component_hooks: Option<VecDeque<DeferredComponentHookBatch>>,
     /// Current hook dispatch depth (guards against infinite recursion).
     hook_depth: u32,
     /// Monotonic clock backing per-row component change versions.

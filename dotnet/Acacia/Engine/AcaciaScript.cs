@@ -129,6 +129,14 @@ public abstract class AcaciaScript : Component
         }
     }
 
+    internal void DeferOwnerCacheEviction()
+    {
+        ScriptOwnerCache? cache = _ownerCache;
+        _ownerCache = null;
+        if (cache is not null)
+            ScriptOwnerCache.DeferEviction(cache);
+    }
+
     public override bool Enabled
     {
         get => base.Enabled;

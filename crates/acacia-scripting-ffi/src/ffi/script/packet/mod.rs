@@ -18,11 +18,16 @@ use acacia_scripting_core::ffi::access::write_world;
 use acacia_scripting_core::script_fatal::{self, EngineAccessFatal, EngineAccessViolation};
 use acacia_scripting_core::script_packet::limits::MAX_PACKET_BYTES;
 use acacia_scripting_core::script_packet::wire::{
-    read_u16, read_u64, Opcode, PacketHeader, PacketStatus, PacketView, PACKET_HEADER_BYTES,
+    read_u16, read_u64, Opcode, OwnerKind, PacketHeader, PacketStatus, PacketView,
+    PACKET_HEADER_BYTES,
 };
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::script_packet::{Revision, RevisionExhausted};
-use acacia_scripting_core::ScriptMutationJournal;
+use acacia_scripting_core::{
+    advance_or_join_script_storage_mutation_publication,
+    advance_script_storage_mutation_publication, ScriptMutationJournal, ScriptStorageMutation,
+    ScriptStorageMutationObserver,
+};
 
 use self::decode::{decode_request, error_response, PacketFailure, PacketResult};
 use self::owner::ScriptPacketRevisionStore;
@@ -95,6 +100,12 @@ fn exchange(packet: &[u8]) -> Result<(PacketHeader, Vec<u8>), (PacketHeader, Pac
             world.insert_resource(ScriptPacketRevisionStore::default());
         }
         if world
+            .get_resource::<ScriptStorageMutationObserver>()
+            .is_none()
+        {
+            install_script_storage_mutation_observer(world);
+        }
+        if world
             .get_resource::<PreparedTransactionRegistry>()
             .is_none()
         {
@@ -141,6 +152,27 @@ pub(crate) fn abort_expired_transactions(world: &mut acacia_ecs::World, serial: 
     }
 }
 
+pub(super) fn install_script_storage_mutation_observer(world: &mut acacia_ecs::World) {
+    world.insert_resource(ScriptStorageMutationObserver::new(
+        evict_removed_script_storage_mutations,
+    ));
+}
+
+fn evict_removed_script_storage_mutations(
+    world: &mut acacia_ecs::World,
+    mutations: &[ScriptStorageMutation],
+) {
+    let Some(revisions) = world.get_resource_mut::<ScriptPacketRevisionStore>() else {
+        return;
+    };
+    for mutation in mutations {
+        let owner = mutation.owner();
+        if mutation.is_removed() && owner.owner_kind == OwnerKind::Script {
+            revisions.evict_owner(owner::ScriptOwnerIdentity::from(owner));
+        }
+    }
+}
+
 fn fallback_request(packet: &[u8]) -> PacketHeader {
     let opcode = read_u16(packet, 8)
         .ok()
@@ -180,25 +212,31 @@ pub(super) fn script_owner_removed(
     type_id: u64,
     attachment_identity: u64,
 ) -> Result<Revision, RevisionExhausted> {
-    if let Some(revisions) = world.get_resource_mut::<ScriptPacketRevisionStore>() {
-        revisions.evict_owner(owner::ScriptOwnerIdentity {
-            entity_bits,
-            type_id,
-        });
-    }
-    let revision = advance_storage_epoch(world)?;
-    let owner = world
+    let layout_id = world
         .get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
-        .and_then(|fields| fields.script_packet_layout_id(type_id).ok())
-        .and_then(|layout_id| {
-            acacia_scripting_core::script_packet::wire::OwnerKey::script(
+        .and_then(|fields| fields.script_packet_layout_id(type_id).ok());
+    if let Some(revisions) = world.get_resource_mut::<ScriptPacketRevisionStore>() {
+        if let Some(layout_id) = layout_id {
+            revisions.evict_owner(owner::ScriptOwnerIdentity {
                 entity_bits,
                 type_id,
                 layout_id,
                 attachment_identity,
-            )
-            .ok()
-        });
+            });
+        } else {
+            revisions.evict_script_type(entity_bits, type_id);
+        }
+    }
+    let revision = advance_storage_epoch(world)?;
+    let owner = layout_id.and_then(|layout_id| {
+        acacia_scripting_core::script_packet::wire::OwnerKey::script(
+            entity_bits,
+            type_id,
+            layout_id,
+            attachment_identity,
+        )
+        .ok()
+    });
     let journal = mutation_journal(world);
     if let Some(owner) = owner {
         journal.record_owner_resync(owner);
@@ -223,6 +261,8 @@ pub(crate) fn seed_script_owner_revision_for_test(
             owner::ScriptOwnerIdentity {
                 entity_bits,
                 type_id,
+                layout_id: 0,
+                attachment_identity: 0,
             },
             None,
             &[(71, 1)],
@@ -238,16 +278,7 @@ pub(crate) fn script_owner_revision_exists_for_test(
 ) -> bool {
     world
         .get_resource::<ScriptPacketRevisionStore>()
-        .and_then(|revisions| {
-            revisions.field_revision(
-                owner::ScriptOwnerIdentity {
-                    entity_bits,
-                    type_id,
-                },
-                71,
-            )
-        })
-        .is_some()
+        .is_some_and(|revisions| revisions.contains_script_type(entity_bits, type_id))
 }
 
 pub(super) fn script_entity_removed(
@@ -299,8 +330,11 @@ fn mutation_journal(world: &mut acacia_ecs::World) -> &mut ScriptMutationJournal
 }
 
 fn advance_storage_epoch(world: &mut acacia_ecs::World) -> Result<Revision, RevisionExhausted> {
-    if world.get_resource::<ScriptStorageEpoch>().is_none() {
-        world.insert_resource(ScriptStorageEpoch::default());
-    }
-    world.resource_mut::<ScriptStorageEpoch>().advance()
+    advance_or_join_script_storage_mutation_publication(world)
+}
+
+fn advance_packet_mutation_epoch(
+    world: &mut acacia_ecs::World,
+) -> Result<Revision, RevisionExhausted> {
+    advance_script_storage_mutation_publication(world)
 }

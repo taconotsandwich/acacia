@@ -55,8 +55,12 @@ pub use reference_table::{
 };
 pub use script_host::{CallbackMask, GCHandle, ScriptTypeId};
 pub use script_mutation::{
-    ScriptFieldMutation, ScriptMutationBatch, ScriptMutationJournal, ScriptMutationRecordOutcome,
-    DEFAULT_SCRIPT_MUTATION_CAPACITY,
+    advance_or_join_script_storage_mutation_publication,
+    advance_script_storage_mutation_publication, begin_script_storage_mutation_publication,
+    publish_script_storage_mutations, ScriptFieldMutation, ScriptMutationBatch,
+    ScriptMutationJournal, ScriptMutationRecordOutcome, ScriptStorageMutation,
+    ScriptStorageMutationObserver, ScriptStorageMutationObserverFn,
+    ScriptStorageMutationPublication, DEFAULT_SCRIPT_MUTATION_CAPACITY,
 };
 pub use script_slot::ScriptSlot;
 pub use script_type_map::ScriptTypeMap;

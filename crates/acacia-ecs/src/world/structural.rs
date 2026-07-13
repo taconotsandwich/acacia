@@ -436,56 +436,50 @@ impl World {
 
     /// Fire on_add hooks for the given component types on an entity.
     pub(super) fn fire_on_add_hooks(&mut self, entity: Entity, type_ids: &[ComponentTypeId]) {
-        // Collect hooks to fire (Arc clone is cheap).
-        let hooks: Vec<(ComponentTypeId, HookFn)> = type_ids
+        let hooks: Vec<HookFn> = type_ids
             .iter()
             .flat_map(|tid| {
                 self.on_add_hooks
                     .get(tid)
                     .into_iter()
-                    .flat_map(|hooks| hooks.iter().map(|h| (*tid, h.callback.clone())))
+                    .flat_map(|hooks| hooks.iter().map(|hook| Arc::clone(&hook.callback)))
             })
             .collect();
-
-        if hooks.is_empty() {
-            return;
-        }
-
-        let prior_depth = self.hook_depth;
-        assert!(prior_depth < 8, "component hook recursion limit exceeded");
-        self.hook_depth = prior_depth + 1;
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            for (_tid, callback) in hooks {
-                callback(self, entity);
-            }
-        }));
-        self.hook_depth = prior_depth;
-        if let Err(payload) = result {
-            std::panic::resume_unwind(payload);
-        }
+        self.queue_or_dispatch_component_hooks(entity, hooks);
     }
 
     /// Fire on_remove hooks for the given component types on an entity.
     pub(super) fn fire_on_remove_hooks(&mut self, entity: Entity, type_ids: &[ComponentTypeId]) {
-        let hooks: Vec<(ComponentTypeId, HookFn)> = type_ids
+        let hooks: Vec<HookFn> = type_ids
             .iter()
             .flat_map(|tid| {
                 self.on_remove_hooks
                     .get(tid)
                     .into_iter()
-                    .flat_map(|hooks| hooks.iter().map(|h| (*tid, h.callback.clone())))
+                    .flat_map(|hooks| hooks.iter().map(|hook| Arc::clone(&hook.callback)))
             })
             .collect();
 
-        if hooks.is_empty() {
+        self.queue_or_dispatch_component_hooks(entity, hooks);
+    }
+
+    fn queue_or_dispatch_component_hooks(&mut self, entity: Entity, callbacks: Vec<HookFn>) {
+        if callbacks.is_empty() {
             return;
         }
+        if let Some(deferred) = self.deferred_component_hooks.as_mut() {
+            deferred.push_back(DeferredComponentHookBatch { entity, callbacks });
+            return;
+        }
+        self.dispatch_component_hooks(entity, callbacks);
+    }
 
+    pub(super) fn dispatch_component_hooks(&mut self, entity: Entity, callbacks: Vec<HookFn>) {
         let prior_depth = self.hook_depth;
         assert!(prior_depth < 8, "component hook recursion limit exceeded");
         self.hook_depth = prior_depth + 1;
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            for (_tid, callback) in hooks {
+            for callback in callbacks {
                 callback(self, entity);
             }
         }));

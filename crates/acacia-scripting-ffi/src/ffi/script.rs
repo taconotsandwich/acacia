@@ -40,6 +40,10 @@ pub(crate) fn abort_expired_script_transactions(world: &mut acacia_ecs::World, s
     packet::abort_expired_transactions(world, serial);
 }
 
+pub(crate) fn install_script_storage_mutation_observer(world: &mut acacia_ecs::World) {
+    packet::install_script_storage_mutation_observer(world);
+}
+
 pub fn reset_script_packet_storage(world: &mut acacia_ecs::World) -> Result<(), String> {
     packet::script_storage_reset(world)
         .map(|_| ())

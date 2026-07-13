@@ -173,6 +173,8 @@ internal sealed class ScriptOwnerCache
     private static ImplicitWriteBatch? t_implicitWriteBatch;
     [ThreadStatic]
     private static int t_implicitWriteDepth;
+    [ThreadStatic]
+    private static List<ScriptOwnerCache>? t_deferredEvictions;
 
     private readonly ScriptPacketTransport _transport;
     private readonly Dictionary<uint, ScriptCachedDynamicField> _dynamicFields = new();
@@ -244,7 +246,14 @@ internal sealed class ScriptOwnerCache
             return;
         ImplicitWriteBatch? batch = t_implicitWriteBatch;
         t_implicitWriteBatch = null;
-        batch?.CommitAll();
+        try
+        {
+            batch?.CommitAll();
+        }
+        finally
+        {
+            FlushDeferredEvictions();
+        }
     }
 
     internal static void DiscardImplicitWriteBatch()
@@ -252,11 +261,52 @@ internal sealed class ScriptOwnerCache
         ImplicitWriteBatch? batch = t_implicitWriteBatch;
         t_implicitWriteBatch = null;
         t_implicitWriteDepth = 0;
-        batch?.DiscardAll();
+        try
+        {
+            batch?.DiscardAll();
+        }
+        finally
+        {
+            FlushDeferredEvictions();
+        }
     }
 
     internal static bool ImplicitWriteBatchAllocatedForTests =>
         t_implicitWriteBatch is not null;
+
+    internal static void DeferEviction(ScriptOwnerCache cache)
+    {
+        ArgumentNullException.ThrowIfNull(cache);
+        if (t_implicitWriteDepth == 0)
+        {
+            EvictExact(cache);
+            return;
+        }
+        (t_deferredEvictions ??= new List<ScriptOwnerCache>()).Add(cache);
+    }
+
+    private static void FlushDeferredEvictions()
+    {
+        List<ScriptOwnerCache>? caches = t_deferredEvictions;
+        t_deferredEvictions = null;
+        if (caches is null)
+            return;
+        foreach (ScriptOwnerCache cache in caches)
+            EvictExact(cache);
+    }
+
+    private static void EvictExact(ScriptOwnerCache cache)
+    {
+        lock (RegistryGate)
+        {
+            if (Registry.TryGetValue(cache.Owner, out ScriptOwnerCache? registered) &&
+                ReferenceEquals(registered, cache))
+            {
+                Registry.Remove(cache.Owner);
+            }
+            cache.MarkEvicted();
+        }
+    }
 
     internal static void Evict(ScriptOwnerKey owner)
     {

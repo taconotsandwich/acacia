@@ -114,6 +114,7 @@ impl World {
             events: Events::new(),
             on_add_hooks: HashMap::new(),
             on_remove_hooks: HashMap::new(),
+            deferred_component_hooks: None,
             hook_depth: 0,
             change_clock: ChangeClock::from_cursor(self.change_cursor()),
             transform_2d_changes: self.transform_2d_changes,

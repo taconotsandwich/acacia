@@ -19,6 +19,7 @@ impl World {
             events: Events::new(),
             on_add_hooks: HashMap::new(),
             on_remove_hooks: HashMap::new(),
+            deferred_component_hooks: None,
             hook_depth: 0,
             change_clock: ChangeClock::new(),
             transform_2d_changes: ChangeReader::from_start(),
@@ -419,6 +420,32 @@ impl World {
     /// Register a hook that fires when a component of the given type is removed.
     pub fn on_remove(&mut self, type_id: ComponentTypeId, hook: ComponentHook) {
         self.on_remove_hooks.entry(type_id).or_default().push(hook);
+    }
+
+    /// Run a structural transaction while queuing component add/remove hooks.
+    /// Despawn observers remain immediate so they retain their live-storage
+    /// contract. The outermost scope flushes queued hooks in mutation order
+    /// after `operation` returns.
+    pub fn defer_component_hooks<R>(&mut self, operation: impl FnOnce(&mut World) -> R) -> R {
+        if self.deferred_component_hooks.is_some() {
+            return operation(self);
+        }
+
+        self.deferred_component_hooks = Some(VecDeque::new());
+        let mut guard = ComponentHookDeferralGuard {
+            world: self,
+            armed: true,
+        };
+        let result = operation(self);
+        let batches = self
+            .deferred_component_hooks
+            .take()
+            .expect("component hook deferral scope disappeared");
+        guard.armed = false;
+        for batch in batches {
+            self.dispatch_component_hooks(batch.entity, batch.callbacks);
+        }
+        result
     }
 
     // ------------------------------------------------------------------

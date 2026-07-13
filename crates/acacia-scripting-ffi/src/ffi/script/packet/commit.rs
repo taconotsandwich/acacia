@@ -214,7 +214,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
     };
 
     if changed {
-        let advanced = match world.resource_mut::<ScriptStorageEpoch>().advance() {
+        let advanced = match super::advance_packet_mutation_epoch(world) {
             Ok(advanced) => advanced,
             Err(error) => {
                 world

@@ -130,7 +130,14 @@ public static partial class ScriptBridge
         }
         finally
         {
-            PlayModeRuntime.ReleaseDispatchedGCHandle(gcHandle, behaviour);
+            try
+            {
+                behaviour?.DeferOwnerCacheEviction();
+            }
+            finally
+            {
+                PlayModeRuntime.ReleaseDispatchedGCHandle(gcHandle, behaviour);
+            }
         }
     }
 

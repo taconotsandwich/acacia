@@ -11,11 +11,12 @@ use std::cell::Cell;
 use std::sync::{Mutex, MutexGuard};
 
 use crate::dispatch::ScriptDispatcher;
+use crate::script_mutation::advance_or_join_script_storage_mutation_publication;
 use crate::script_packet::{
     DispatchAttachmentEntry, DispatchContactPoint2D, DispatchContactPoint3D,
     DispatchLifecycleEntry, DispatchTriggerEntry, RetirementIdentity, RevisionExhausted,
-    ScriptDispatchControl, ScriptStorageEpoch, WireRecord, MAX_PACKET_BYTES, MAX_PHASE_ENTRIES,
-    MAX_TEXT_BYTES, PACKET_HEADER_BYTES,
+    ScriptDispatchControl, WireRecord, MAX_PACKET_BYTES, MAX_PHASE_ENTRIES, MAX_TEXT_BYTES,
+    PACKET_HEADER_BYTES,
 };
 
 pub use control::{
@@ -169,13 +170,7 @@ pub fn has_managed_dispatch_callback(world: &World) -> bool {
 }
 
 pub fn advance_reference_retirement_epoch(world: &mut World) -> Result<u64, RevisionExhausted> {
-    if world.get_resource::<ScriptStorageEpoch>().is_none() {
-        world.insert_resource(ScriptStorageEpoch::default());
-    }
-    world
-        .resource_mut::<ScriptStorageEpoch>()
-        .advance()
-        .map(|revision| revision.get())
+    advance_or_join_script_storage_mutation_publication(world).map(|revision| revision.get())
 }
 
 pub fn dispatch_reference_retirements(

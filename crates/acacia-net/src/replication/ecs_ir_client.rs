@@ -7,22 +7,22 @@ use acacia_scripting_core::field_map::{
     DynamicFieldDefault, FieldBlobEntry, FieldMapResource, FIELD_TAG_REFERENCE_RID,
 };
 use acacia_scripting_core::managed_dispatch::{
-    advance_reference_retirement_epoch, dispatch_controls, dispatch_reference_retirements,
-    has_managed_dispatch_callback, DispatchControlBatch,
+    dispatch_controls, dispatch_reference_retirements, has_managed_dispatch_callback,
+    ActiveManagedDispatchSerial, DispatchControlBatch,
 };
 use acacia_scripting_core::reference_table::{
     CollectedReference, ReferencePayload, ReferenceTableError, ScriptReferenceTable,
 };
-use acacia_scripting_core::script_packet::RetirementIdentity;
-use acacia_scripting_core::script_packet::ScriptStorageEpoch;
+use acacia_scripting_core::script_packet::{OwnerKey, RetirementIdentity};
 use acacia_scripting_core::script_teardown::{
     fire_entity_reference_teardown, fire_entity_script_teardown, fire_script_teardown,
     with_script_entity_retiring, ScriptTeardownObserverInstalled,
 };
 use acacia_scripting_core::{
+    advance_script_storage_mutation_publication, begin_script_storage_mutation_publication,
     DynamicFieldValue, DynamicScriptFields, GCHandle, ManagedScriptEntry, ManagedScriptStore,
-    PendingScriptFieldOrigin, PendingScriptFields, ScriptDispatchScope, ScriptSlot, ScriptTypeId,
-    ScriptTypeMap,
+    PendingScriptFieldOrigin, PendingScriptFields, ScriptDispatchScope, ScriptSlot,
+    ScriptStorageMutation, ScriptStorageMutationPublication, ScriptTypeId, ScriptTypeMap,
 };
 use thiserror::Error;
 
@@ -65,6 +65,7 @@ impl EcsIrClientReplication {
         catalog: &ScriptReplicationCatalog,
         batch: &EcsIrSnapshotBatch,
     ) -> Result<EcsIrAck, EcsIrClientApplyError> {
+        reject_managed_dispatch_reentry(world)?;
         self.validate_sequence(peer, batch.sequence())?;
         self.validate_reference_accounting()?;
         self.validate_ownership_accounting()?;
@@ -74,22 +75,24 @@ impl EcsIrClientReplication {
             });
         }
         let schema_key = client_schema_key(world, catalog)?;
-        if self
+        let schema_candidate = if self
             .schema
             .as_ref()
             .is_none_or(|schema| schema.key != schema_key)
         {
             let metadata = snapshot_metadata(world, catalog)?;
             let requirements = CompiledRequirementPlan::compile(&metadata)?;
-            self.schema = Some(CompiledClientSchema {
+            Some(CompiledClientSchema {
                 key: schema_key,
                 metadata,
                 requirements,
-            });
-        }
-        let schema = self
-            .schema
+            })
+        } else {
+            None
+        };
+        let schema = schema_candidate
             .as_ref()
+            .or(self.schema.as_ref())
             .expect("compiled client schema was installed");
         let plan = prepare_batch(
             world,
@@ -109,7 +112,29 @@ impl EcsIrClientReplication {
                 },
             },
         )?;
-        let committed = commit_batch_in_dispatch_scope(world, peer, plan)?;
+        preflight_commit_batch(world, peer, &plan)?;
+        let storage_publication = prepare_storage_publication(world, [(peer, &plan)])?;
+        let sequence = batch.sequence();
+        run_once_in_dispatch_scope(world, move |world| {
+            world.defer_component_hooks(move |world| {
+                let mut plan = plan;
+                preflight_commit_batch(world, peer, &plan)?;
+                let storage_token = storage_publication.begin(world)?;
+                let committed = plan.take_client_commit();
+                self.publish_commit(peer, committed);
+                if let Some(schema) = schema_candidate {
+                    self.schema = Some(schema);
+                }
+                self.known_peers.insert(peer);
+                self.last_applied.insert(peer, sequence);
+                commit_batch(world, peer, plan);
+                storage_publication.finish(world, storage_token);
+                Ok(EcsIrAck::new(sequence))
+            })
+        })
+    }
+
+    fn publish_commit(&mut self, peer: ConnectionId, committed: ClientCommit) {
         if !committed.reference_mapping_updates.is_empty() {
             let peer_mappings = self.reference_mappings.entry(peer).or_default();
             for (network_id, mappings) in committed.reference_mapping_updates {
@@ -146,9 +171,6 @@ impl EcsIrClientReplication {
             self.script_ownership.remove(&peer);
         }
         self.owned_script_count = committed.owned_script_count;
-        self.known_peers.insert(peer);
-        self.last_applied.insert(peer, batch.sequence());
-        Ok(EcsIrAck::new(batch.sequence()))
     }
 
     pub fn clear_peer(
@@ -156,6 +178,7 @@ impl EcsIrClientReplication {
         world: &mut World,
         peer: ConnectionId,
     ) -> Result<usize, EcsIrClientApplyError> {
+        reject_managed_dispatch_reentry(world)?;
         self.validate_reference_accounting()?;
         self.validate_ownership_accounting()?;
         let plan = prepare_peer_cleanup(
@@ -172,17 +195,26 @@ impl EcsIrClientReplication {
             },
         )?;
         let count = plan.despawns.len();
-        let committed = commit_batch_in_dispatch_scope(world, peer, plan)?;
-        self.last_applied.remove(&peer);
-        self.known_peers.remove(&peer);
-        self.reference_mapping_count = committed.reference_mapping_count;
-        self.reference_mappings.remove(&peer);
-        self.owned_script_count = committed.owned_script_count;
-        self.script_ownership.remove(&peer);
-        Ok(count)
+        preflight_commit_batch(world, peer, &plan)?;
+        let storage_publication = prepare_storage_publication(world, [(peer, &plan)])?;
+        run_once_in_dispatch_scope(world, move |world| {
+            world.defer_component_hooks(move |world| {
+                let mut plan = plan;
+                preflight_commit_batch(world, peer, &plan)?;
+                let storage_token = storage_publication.begin(world)?;
+                let committed = plan.take_client_commit();
+                self.publish_commit(peer, committed);
+                self.last_applied.remove(&peer);
+                self.known_peers.remove(&peer);
+                commit_batch(world, peer, plan);
+                storage_publication.finish(world, storage_token);
+                Ok(count)
+            })
+        })
     }
 
     pub fn reset(&mut self, world: &mut World) -> Result<usize, EcsIrClientApplyError> {
+        reject_managed_dispatch_reentry(world)?;
         self.validate_reference_accounting()?;
         self.validate_ownership_accounting()?;
         let mappings = world
@@ -235,18 +267,27 @@ impl EcsIrClientReplication {
                 "client reset retained ECS IR accounting",
             ));
         }
+        let storage_publication =
+            prepare_storage_publication(world, plans.iter().map(|(peer, plan)| (*peer, plan)))?;
         run_once_in_dispatch_scope(world, move |world| {
-            for (peer, plan) in plans {
-                commit_batch(world, peer, plan)?;
-            }
-            Ok(())
+            world.defer_component_hooks(move |world| {
+                for (peer, plan) in &plans {
+                    preflight_commit_batch(world, *peer, plan)?;
+                }
+                let storage_token = storage_publication.begin(world)?;
+                self.last_applied.clear();
+                self.known_peers.clear();
+                self.reference_mapping_count = 0;
+                self.reference_mappings.clear();
+                self.owned_script_count = 0;
+                self.script_ownership.clear();
+                for (peer, plan) in plans {
+                    commit_batch(world, peer, plan);
+                }
+                storage_publication.finish(world, storage_token);
+                Ok(())
+            })
         })?;
-        self.last_applied.clear();
-        self.known_peers.clear();
-        self.reference_mapping_count = 0;
-        self.reference_mappings.clear();
-        self.owned_script_count = 0;
-        self.script_ownership.clear();
         Ok(count)
     }
 
@@ -369,6 +410,8 @@ pub enum EcsIrClientApplyError {
     DispatchScopeRejected,
     #[error("the installed script dispatch scope did not invoke the ECS IR operation")]
     DispatchScopeInvocation,
+    #[error("ECS IR client mutation cannot reenter active managed dispatch {serial}")]
+    ManagedDispatchReentry { serial: u64 },
     #[error("ECS IR client requires NetworkEntityMappings")]
     MissingMappings,
     #[error("ECS IR client requires ScriptTypeMap")]
@@ -377,8 +420,6 @@ pub enum EcsIrClientApplyError {
     MissingFieldMap,
     #[error("ECS IR client requires ManagedScriptStore")]
     MissingManagedScriptStore,
-    #[error("ECS IR client requires ScriptStorageEpoch")]
-    MissingScriptStorageEpoch,
     #[error("ECS IR client has active script ownership but no compiled cleanup schema")]
     MissingCleanupSchema,
     #[error(
@@ -450,6 +491,8 @@ pub enum EcsIrClientApplyError {
     MissingScriptMetadata { script_type_id: u64 },
     #[error("script type {script_type_id:#018x} has no field-map metadata")]
     MissingScriptFieldMap { script_type_id: u64 },
+    #[error("script type {script_type_id:#018x} has no valid packet layout metadata")]
+    MissingScriptPacketLayout { script_type_id: u64 },
     #[error("script type {script_type_id:#018x} has inconsistent fixed storage metadata")]
     FixedStorageMetadata { script_type_id: u64 },
     #[error("script type {script_type_id:#018x} is missing fixed storage on {entity:?}")]
@@ -480,10 +523,8 @@ pub enum EcsIrClientApplyError {
     MissingReferenceTable(NetworkEntityId),
     #[error("script reference retirement requires a managed dispatcher")]
     MissingRetirementDispatcher,
-    #[error("script reference retirement revision is exhausted")]
-    RetirementRevisionExhausted,
-    #[error("script storage revision is exhausted")]
-    ScriptStorageRevisionExhausted,
+    #[error("script storage epoch is exhausted")]
+    StorageEpochExhausted,
     #[error("ECS IR commit invariant failed: {0}")]
     CommitInvariant(&'static str),
     #[error("required scripting storage component {0} is not registered")]
@@ -636,6 +677,7 @@ impl CompiledRequirementPlan {
 #[derive(Clone)]
 struct ScriptMetadata {
     type_name: String,
+    packet_layout_id: u64,
     blob_size: usize,
     callback_mask: acacia_scripting_core::CallbackMask,
     required: Vec<ScriptTypeId>,
@@ -697,11 +739,21 @@ struct BatchPlan {
     despawns: Vec<DespawnPlan>,
     entities: Vec<EntityPlan>,
     has_retirements: bool,
-    has_script_storage_changes: bool,
     reference_mapping_updates: Vec<ReferenceMappingUpdate>,
     reference_mapping_count: usize,
     ownership_updates: Vec<OwnershipUpdate>,
     owned_script_count: usize,
+}
+
+impl BatchPlan {
+    fn take_client_commit(&mut self) -> ClientCommit {
+        ClientCommit {
+            reference_mapping_updates: std::mem::take(&mut self.reference_mapping_updates),
+            reference_mapping_count: self.reference_mapping_count,
+            ownership_updates: std::mem::take(&mut self.ownership_updates),
+            owned_script_count: self.owned_script_count,
+        }
+    }
 }
 
 type ReferenceMappingUpdate = (NetworkEntityId, Option<NetworkReferenceMap>);
@@ -767,6 +819,7 @@ struct EntityPlan {
     pending_changed: bool,
     removals: Vec<RemovalPlan>,
     references: Option<ReferencePlan>,
+    touched_scripts: Vec<TouchedScript>,
 }
 
 struct EntityMutationInput {
@@ -775,6 +828,220 @@ struct EntityMutationInput {
     current_network_references: NetworkReferenceMap,
     current_ownership: ScriptOwnership,
     release_all: bool,
+    physical_despawn: bool,
+}
+
+#[derive(Clone, Copy)]
+struct TouchedScript {
+    script_type_id: u64,
+    packet_layout_id: u64,
+    attachment_identity: Option<u64>,
+    removed: bool,
+}
+
+struct ScriptOwnerResyncPlan {
+    peer: ConnectionId,
+    network_id: NetworkEntityId,
+    entity: Option<Entity>,
+    script: TouchedScript,
+}
+
+struct StoragePublicationPlan {
+    changed: bool,
+    store_topology_revision: u64,
+    owner_resyncs: Vec<ScriptOwnerResyncPlan>,
+}
+
+impl StoragePublicationPlan {
+    fn begin(
+        &self,
+        world: &mut World,
+    ) -> Result<Option<ScriptStorageMutationPublication>, EcsIrClientApplyError> {
+        let topology_revision = world
+            .get_resource::<ManagedScriptStore>()
+            .ok_or(EcsIrClientApplyError::MissingManagedScriptStore)?
+            .topology_revision();
+        if topology_revision != self.store_topology_revision {
+            return Err(EcsIrClientApplyError::CommitInvariant(
+                "managed script topology changed after preparation",
+            ));
+        }
+        let publication = begin_script_storage_mutation_publication(world, self.changed)
+            .map_err(|_| EcsIrClientApplyError::StorageEpochExhausted)?;
+        if let Some(publication) = publication.as_ref() {
+            let mutations = self.resolved_mutations(world, false);
+            publication.invalidate(world, &mutations);
+        }
+        Ok(publication)
+    }
+
+    fn finish(self, world: &mut World, publication: Option<ScriptStorageMutationPublication>) {
+        match publication {
+            Some(publication) => {
+                advance_script_storage_mutation_publication(world)
+                    .expect("script storage epoch exhausted after ECS IR commit");
+                let mutations = self.resolved_mutations(world, true);
+                publication.invalidate(world, &mutations);
+                publication.finish(world, &mutations);
+            }
+            None => assert!(
+                !self.changed,
+                "changed storage plan has no active publication"
+            ),
+        }
+    }
+
+    fn resolved_mutations(&self, world: &World, require_all: bool) -> Vec<ScriptStorageMutation> {
+        let mut seen = HashSet::new();
+        self.owner_resyncs
+            .iter()
+            .filter_map(|owner| {
+                let attachment_identity = owner.script.attachment_identity?;
+                let entity = owner.entity.or_else(|| {
+                    require_all.then(|| {
+                        world
+                            .resource::<NetworkEntityMappings>()
+                            .resolve_inbound(owner.peer, owner.network_id)
+                            .expect("committed owner mapping lookup must remain valid")
+                            .expect("committed owner mapping must exist")
+                    })
+                })?;
+                let owner_key = OwnerKey::script(
+                    entity_bits(entity),
+                    owner.script.script_type_id,
+                    owner.script.packet_layout_id,
+                    attachment_identity,
+                )
+                .expect("preflighted script owner identity must remain valid");
+                let mutation = if owner.script.removed {
+                    ScriptStorageMutation::removed(owner_key)
+                } else {
+                    ScriptStorageMutation::updated(owner_key)
+                };
+                seen.insert(mutation).then_some(mutation)
+            })
+            .collect()
+    }
+}
+
+fn prepare_storage_publication<'a>(
+    world: &World,
+    plans: impl IntoIterator<Item = (ConnectionId, &'a BatchPlan)>,
+) -> Result<StoragePublicationPlan, EcsIrClientApplyError> {
+    let store_topology_revision = world
+        .get_resource::<ManagedScriptStore>()
+        .ok_or(EcsIrClientApplyError::MissingManagedScriptStore)?
+        .topology_revision();
+    let mut changed = false;
+    let mut owner_resyncs = Vec::new();
+    for (peer, plan) in plans {
+        for entity_plan in plan.entities.iter().chain(
+            plan.despawns
+                .iter()
+                .filter_map(|despawn| despawn.cleanup.as_ref()),
+        ) {
+            changed |= entity_plan_mutates_script_storage(entity_plan);
+            let entity = match &entity_plan.target {
+                EntityTarget::Existing(entity) => Some(*entity),
+                EntityTarget::Spawn { existing, .. } => *existing,
+            };
+            owner_resyncs.extend(entity_plan.touched_scripts.iter().map(|script| {
+                ScriptOwnerResyncPlan {
+                    peer,
+                    network_id: entity_plan.network_id,
+                    entity,
+                    script: *script,
+                }
+            }));
+        }
+        for despawn in plan
+            .despawns
+            .iter()
+            .filter(|despawn| despawn.physical_removed)
+        {
+            let scripts = active_script_storage_on_entity(world, despawn.entity)?;
+            changed |= world
+                .get_resource::<ScriptTeardownObserverInstalled>()
+                .is_some()
+                || !scripts.is_empty()
+                || world
+                    .get_resource::<ManagedScriptStore>()
+                    .is_some_and(|store| store.scripts_for_entity(despawn.entity).next().is_some())
+                || world
+                    .get_component::<PendingScriptFields>(despawn.entity)
+                    .is_some()
+                || world
+                    .get_component::<ScriptReferenceTable>(despawn.entity)
+                    .is_some();
+            owner_resyncs.extend(scripts.into_iter().map(|script| ScriptOwnerResyncPlan {
+                peer,
+                network_id: despawn.network_id,
+                entity: Some(despawn.entity),
+                script,
+            }));
+        }
+    }
+    if !owner_resyncs.is_empty() {
+        changed = true;
+    }
+    for owner in &owner_resyncs {
+        let Some(attachment_identity) = owner.script.attachment_identity else {
+            continue;
+        };
+        OwnerKey::script(
+            owner.entity.map_or(1, entity_bits),
+            owner.script.script_type_id,
+            owner.script.packet_layout_id,
+            attachment_identity,
+        )
+        .map_err(|_| {
+            EcsIrClientApplyError::CommitInvariant("script owner resync identity is invalid")
+        })?;
+    }
+    Ok(StoragePublicationPlan {
+        changed,
+        store_topology_revision,
+        owner_resyncs,
+    })
+}
+
+fn entity_plan_mutates_script_storage(plan: &EntityPlan) -> bool {
+    !plan.storage_writes.is_empty()
+        || plan.dynamic_changed
+        || plan.pending_changed
+        || !plan.removals.is_empty()
+        || plan.references.is_some()
+}
+
+fn active_script_storage_on_entity(
+    world: &World,
+    entity: Entity,
+) -> Result<Vec<TouchedScript>, EcsIrClientApplyError> {
+    let Some(store) = world.get_resource::<ManagedScriptStore>() else {
+        return Ok(Vec::new());
+    };
+    let field_map = world
+        .get_resource::<FieldMapResource>()
+        .ok_or(EcsIrClientApplyError::MissingFieldMap)?;
+    let mut active = Vec::new();
+    for (script_type_id, entry) in store.scripts_for_entity(entity) {
+        let attachment_identity = entry.attachment_identity();
+        if attachment_identity == 0 {
+            continue;
+        }
+        let packet_layout_id = field_map
+            .script_packet_layout_id(script_type_id.0)
+            .map_err(|_| EcsIrClientApplyError::MissingScriptPacketLayout {
+                script_type_id: script_type_id.0,
+            })?;
+        active.push(TouchedScript {
+            script_type_id: script_type_id.0,
+            packet_layout_id,
+            attachment_identity: Some(attachment_identity),
+            removed: true,
+        });
+    }
+    Ok(active)
 }
 
 struct ScriptStorageWrite {
@@ -949,6 +1216,7 @@ fn prepare_peer_cleanup(
                             .unwrap_or_default(),
                         current_ownership: ownership,
                         release_all: true,
+                        physical_despawn: physical_removed,
                     },
                 )?;
                 if !next_ownership.is_empty() {
@@ -1027,20 +1295,11 @@ fn prepare_peer_cleanup(
     if has_retirements && !has_managed_dispatch_callback(world) {
         return Err(EcsIrClientApplyError::MissingRetirementDispatcher);
     }
-    let has_script_storage_changes = despawns.iter().any(|despawn| {
-        despawn.physical_removed
-            || despawn.cleanup.as_ref().is_some_and(|entity| {
-                !entity.storage_writes.is_empty()
-                    || entity.dynamic_changed
-                    || !entity.removals.is_empty()
-            })
-    });
     Ok(BatchPlan {
         spawns: Vec::new(),
         despawns,
         entities: Vec::new(),
         has_retirements,
-        has_script_storage_changes,
         reference_mapping_updates: mapped_ids
             .iter()
             .map(|network_id| (*network_id, None))
@@ -1165,6 +1424,7 @@ fn prepare_batch(
                     .unwrap_or_default(),
                 current_ownership: ownership,
                 release_all: true,
+                physical_despawn: physical_removed,
             },
         )?;
         if !next_ownership.direct.is_empty() || !next_ownership.automatic.is_empty() {
@@ -1299,6 +1559,7 @@ fn prepare_batch(
                     .unwrap_or_default(),
                 current_ownership: ownership,
                 release_all: false,
+                physical_despawn: false,
             },
         )?;
         has_retirements |= plan
@@ -1351,23 +1612,9 @@ fn prepare_batch(
     if has_retirements && !has_managed_dispatch_callback(world) {
         return Err(EcsIrClientApplyError::MissingRetirementDispatcher);
     }
-    let has_script_storage_changes = entities
-        .iter()
-        .chain(
-            despawns
-                .iter()
-                .filter_map(|despawn| despawn.cleanup.as_ref()),
-        )
-        .any(|entity| {
-            !entity.storage_writes.is_empty()
-                || entity.dynamic_changed
-                || !entity.removals.is_empty()
-        })
-        || despawns.iter().any(|despawn| despawn.physical_removed);
     Ok(BatchPlan {
         spawns,
         despawns,
-        has_script_storage_changes,
         entities,
         has_retirements,
         reference_mapping_updates: reference_mapping_updates.into_iter().collect(),
@@ -1411,10 +1658,16 @@ fn snapshot_metadata(
             },
         )?;
         validate_storage_metadata(script_type_id.0, info, &entry)?;
+        let packet_layout_id = field_map
+            .script_packet_layout_id(script_type_id.0)
+            .map_err(|_| EcsIrClientApplyError::MissingScriptPacketLayout {
+                script_type_id: script_type_id.0,
+            })?;
         scripts.insert(
             script_type_id.0,
             ScriptMetadata {
                 type_name: info.name.clone(),
+                packet_layout_id,
                 blob_size: info.field_blob_size,
                 callback_mask: info.callback_mask,
                 required: info.required_components.clone(),
@@ -1532,6 +1785,7 @@ fn prepare_entity(
         current_network_references,
         current_ownership,
         release_all,
+        physical_despawn,
     } = input;
     current_ownership.validate(network_id)?;
     if release_all && (!incoming.is_empty() || !removals.is_empty()) {
@@ -1540,6 +1794,10 @@ fn prepare_entity(
         ));
     }
     let has_incoming = !incoming.is_empty();
+    let incoming_script_ids = incoming
+        .iter()
+        .map(|script| script.key.script_type_id())
+        .collect::<BTreeSet<_>>();
     let existing = match target {
         EntityTarget::Existing(entity) => Some(entity),
         EntityTarget::Spawn { existing, .. } => existing,
@@ -1808,6 +2066,50 @@ fn prepare_entity(
             }
         })
         .collect();
+    let mut touched_script_ids = incoming_script_ids
+        .into_iter()
+        .map(|script_type_id| (script_type_id, false))
+        .collect::<BTreeMap<_, _>>();
+    touched_script_ids.extend(
+        new_scripts
+            .iter()
+            .map(|script_type_id| (*script_type_id, false)),
+    );
+    touched_script_ids.extend(
+        removal_plans
+            .iter()
+            .map(|removal| (removal.script_type_id, true)),
+    );
+    if physical_despawn {
+        touched_script_ids.extend(
+            present_scripts
+                .into_iter()
+                .map(|script_type_id| (script_type_id, true)),
+        );
+    }
+    let existing_entity = match &target {
+        EntityTarget::Existing(entity) => Some(*entity),
+        EntityTarget::Spawn { existing, .. } => *existing,
+    };
+    let touched_scripts = touched_script_ids
+        .into_iter()
+        .map(|(script_type_id, removed)| {
+            let attachment_identity = existing_entity
+                .and_then(|entity| {
+                    world
+                        .resource::<ManagedScriptStore>()
+                        .get(entity, ScriptTypeId(script_type_id))
+                })
+                .map(ManagedScriptEntry::attachment_identity)
+                .filter(|identity| *identity != 0);
+            TouchedScript {
+                script_type_id,
+                packet_layout_id: metadata.scripts[&script_type_id].packet_layout_id,
+                attachment_identity,
+                removed,
+            }
+        })
+        .collect();
     Ok((
         EntityPlan {
             network_id,
@@ -1819,6 +2121,7 @@ fn prepare_entity(
             pending_changed: !new_scripts.is_empty() || !removal_plans.is_empty(),
             removals: removal_plans,
             references,
+            touched_scripts,
         },
         next_ownership,
         network_references,
@@ -1966,12 +2269,13 @@ fn retirement_identities(owner: u64, collected: &[CollectedReference]) -> Vec<Re
         .collect()
 }
 
-fn commit_batch_in_dispatch_scope(
-    world: &mut World,
-    peer: ConnectionId,
-    plan: BatchPlan,
-) -> Result<ClientCommit, EcsIrClientApplyError> {
-    run_once_in_dispatch_scope(world, move |world| commit_batch(world, peer, plan))
+fn reject_managed_dispatch_reentry(world: &World) -> Result<(), EcsIrClientApplyError> {
+    if let Some(active) = world.get_resource::<ActiveManagedDispatchSerial>() {
+        return Err(EcsIrClientApplyError::ManagedDispatchReentry {
+            serial: active.get(),
+        });
+    }
+    Ok(())
 }
 
 fn run_once_in_dispatch_scope<T>(
@@ -1993,6 +2297,9 @@ fn run_once_in_dispatch_scope<T>(
     if let Some(result) = result {
         return result;
     }
+    if operation.is_none() {
+        panic!("script dispatch scope swallowed an ECS IR transaction panic");
+    }
     if accepted {
         Err(EcsIrClientApplyError::DispatchScopeInvocation)
     } else {
@@ -2007,6 +2314,9 @@ fn preflight_commit_batch(
 ) -> Result<(), EcsIrClientApplyError> {
     if world.get_resource::<ManagedScriptStore>().is_none() {
         return Err(EcsIrClientApplyError::MissingManagedScriptStore);
+    }
+    if plan.has_retirements && !has_managed_dispatch_callback(world) {
+        return Err(EcsIrClientApplyError::MissingRetirementDispatcher);
     }
     let mappings = world
         .get_resource::<NetworkEntityMappings>()
@@ -2241,42 +2551,27 @@ fn preflight_commit_batch(
     Ok(())
 }
 
-fn commit_batch(
-    world: &mut World,
-    peer: ConnectionId,
-    plan: BatchPlan,
-) -> Result<ClientCommit, EcsIrClientApplyError> {
-    preflight_commit_batch(world, peer, &plan)?;
+fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPlan) {
     let BatchPlan {
         spawns,
         despawns,
         entities,
         has_retirements,
-        has_script_storage_changes,
-        reference_mapping_updates,
-        reference_mapping_count,
-        ownership_updates,
-        owned_script_count,
+        reference_mapping_updates: _,
+        reference_mapping_count: _,
+        ownership_updates: _,
+        owned_script_count: _,
     } = plan;
     if has_retirements {
-        if !has_managed_dispatch_callback(world) {
-            return Err(EcsIrClientApplyError::MissingRetirementDispatcher);
-        }
-        advance_reference_retirement_epoch(world)
-            .map_err(|_| EcsIrClientApplyError::RetirementRevisionExhausted)?;
+        assert!(
+            has_managed_dispatch_callback(world),
+            "managed reference retirement dispatcher disappeared after commit preflight"
+        );
     }
-    if has_script_storage_changes {
-        world
-            .get_resource_mut::<ScriptStorageEpoch>()
-            .ok_or(EcsIrClientApplyError::MissingScriptStorageEpoch)?
-            .advance()
-            .map_err(|_| EcsIrClientApplyError::ScriptStorageRevisionExhausted)?;
-    }
-
     let no_spawned_entities = BTreeMap::new();
     for mut despawn in despawns {
         if let Some(cleanup) = despawn.cleanup.take() {
-            commit_entity_plan(world, cleanup, &no_spawned_entities)?;
+            commit_entity_plan(world, cleanup, &no_spawned_entities);
         }
         if despawn.physical_removed
             && world
@@ -2288,33 +2583,26 @@ fn commit_batch(
                 world
                     .resource_mut::<ManagedScriptStore>()
                     .remove_entity(despawn.entity);
-                fire_entity_reference_teardown(world, despawn.entity).map_err(|_| {
-                    EcsIrClientApplyError::CommitInvariant(
-                        "reference teardown failed after cleanup preflight",
-                    )
-                })?;
+                fire_entity_reference_teardown(world, despawn.entity)
+                    .expect("reference teardown failed after cleanup preflight");
                 dispatch_controls(
                     world,
                     &[DispatchControlBatch::EntityDestroyed {
                         entity_bits: entity_bits(despawn.entity),
                     }],
                 );
-                Ok::<(), EcsIrClientApplyError>(())
-            })?;
+            });
         }
         let release = world
             .resource_mut::<NetworkEntityMappings>()
-            .release_inbound(peer, despawn.network_id, InboundEntityDomain::EcsIr)?;
+            .release_inbound(peer, despawn.network_id, InboundEntityDomain::EcsIr)
+            .expect("despawn mapping changed after commit preflight");
         if release.entity != despawn.entity || release.physical_removed != despawn.physical_removed
         {
-            return Err(EcsIrClientApplyError::CommitInvariant(
-                "despawn mapping changed after validation",
-            ));
+            panic!("despawn mapping changed after commit preflight");
         }
         if release.physical_removed && !world.despawn(despawn.entity) {
-            return Err(EcsIrClientApplyError::CommitInvariant(
-                "despawn target died during teardown",
-            ));
+            panic!("despawn target died during teardown");
         }
     }
 
@@ -2324,11 +2612,10 @@ fn commit_batch(
             SpawnLeasePlan::Reserved(reserved) => {
                 let hydrated = world
                     .resource_mut::<NetworkEntityMappings>()
-                    .hydrate_reserved(peer, spawn.network_id, InboundEntityDomain::EcsIr)?;
+                    .hydrate_reserved(peer, spawn.network_id, InboundEntityDomain::EcsIr)
+                    .expect("reserved spawn changed after commit preflight");
                 if hydrated != Some(reserved) {
-                    return Err(EcsIrClientApplyError::CommitInvariant(
-                        "reserved spawn changed after validation",
-                    ));
+                    panic!("reserved spawn changed after commit preflight");
                 }
                 reserved
             }
@@ -2338,9 +2625,7 @@ fn commit_batch(
                     .insert(peer, spawn.network_id, entity, InboundEntityDomain::EcsIr)
                     .is_err()
                 {
-                    return Err(EcsIrClientApplyError::CommitInvariant(
-                        "shared physical spawn lease failed after commit preflight",
-                    ));
+                    panic!("shared physical spawn lease failed after commit preflight");
                 }
                 entity
             }
@@ -2352,9 +2637,7 @@ fn commit_batch(
                     .is_err()
                 {
                     world.despawn(entity);
-                    return Err(EcsIrClientApplyError::CommitInvariant(
-                        "new spawn mapping failed after commit preflight",
-                    ));
+                    panic!("new spawn mapping failed after commit preflight");
                 }
                 entity
             }
@@ -2363,55 +2646,34 @@ fn commit_batch(
     }
 
     for entity_plan in entities {
-        commit_entity_plan(world, entity_plan, &spawned_entities)?;
+        commit_entity_plan(world, entity_plan, &spawned_entities);
     }
-
-    Ok(ClientCommit {
-        reference_mapping_updates,
-        reference_mapping_count,
-        ownership_updates,
-        owned_script_count,
-    })
 }
 
 fn commit_entity_plan(
     world: &mut World,
     entity_plan: EntityPlan,
     spawned_entities: &BTreeMap<NetworkEntityId, Entity>,
-) -> Result<(), EcsIrClientApplyError> {
+) {
     let entity = match entity_plan.target {
         EntityTarget::Existing(entity) => entity,
-        EntityTarget::Spawn { network_id, .. } => {
-            *spawned_entities
-                .get(&network_id)
-                .ok_or(EcsIrClientApplyError::CommitInvariant(
-                    "spawned entity is absent at commit",
-                ))?
-        }
+        EntityTarget::Spawn { network_id, .. } => *spawned_entities
+            .get(&network_id)
+            .expect("spawned entity is absent after commit preflight"),
     };
     if !world.is_alive(entity) {
-        return Err(EcsIrClientApplyError::CommitInvariant(
-            "target entity died during commit",
-        ));
+        panic!("target entity died during commit");
     }
 
     for removal in &entity_plan.removals {
         fire_script_teardown(world, entity, removal.script_type_id);
-        if world
-            .get_resource_mut::<ManagedScriptStore>()
-            .ok_or(EcsIrClientApplyError::MissingManagedScriptStore)?
+        world
+            .resource_mut::<ManagedScriptStore>()
             .remove(entity, ScriptTypeId(removal.script_type_id))
-            .is_none()
-        {
-            return Err(EcsIrClientApplyError::CommitInvariant(
-                "removed script storage disappeared after validation",
-            ));
-        }
+            .expect("removed script storage disappeared after commit preflight");
     }
     {
-        let store = world
-            .get_resource_mut::<ManagedScriptStore>()
-            .ok_or(EcsIrClientApplyError::MissingManagedScriptStore)?;
+        let store = world.resource_mut::<ManagedScriptStore>();
         for storage in entity_plan.storage_writes {
             let script_type_id = ScriptTypeId(storage.script_type_id);
             if storage.insert {
@@ -2424,22 +2686,16 @@ fn commit_entity_plan(
                         ManagedScriptEntry::new(slot, storage.fixed_fields),
                         fixed_size,
                     )
-                    .map_err(|_| {
-                        EcsIrClientApplyError::CommitInvariant(
-                            "new script storage insertion failed after validation",
-                        )
-                    })?;
+                    .expect("new script storage insertion failed after commit preflight");
             } else {
-                let entry = store.get_mut(entity, script_type_id).ok_or(
-                    EcsIrClientApplyError::CommitInvariant(
-                        "existing script storage disappeared after validation",
-                    ),
-                )?;
-                if entry.fixed_fields().len() != storage.fixed_fields.len() {
-                    return Err(EcsIrClientApplyError::CommitInvariant(
-                        "existing script fixed storage changed after validation",
-                    ));
-                }
+                let entry = store
+                    .get_mut(entity, script_type_id)
+                    .expect("existing script storage disappeared after commit preflight");
+                assert_eq!(
+                    entry.fixed_fields().len(),
+                    storage.fixed_fields.len(),
+                    "existing script fixed storage changed after commit preflight"
+                );
                 entry
                     .fixed_fields_mut()
                     .copy_from_slice(&storage.fixed_fields);
@@ -2449,9 +2705,9 @@ fn commit_entity_plan(
             if let Some(dynamic) = store.dynamic_fields_mut(entity) {
                 *dynamic = entity_plan.dynamic;
             } else if !entity_plan.dynamic.is_empty() {
-                return Err(EcsIrClientApplyError::CommitInvariant(
-                    "dynamic script storage has no owning managed scripts",
-                ));
+                panic!(
+                    "dynamic script storage has no owning managed scripts after commit preflight"
+                );
             }
         }
     }
@@ -2465,42 +2721,30 @@ fn commit_entity_plan(
 
     if let Some(mut references) = entity_plan.references {
         if references.staged.entity().is_none() {
-            references.staged.bind_entity(entity).map_err(|_| {
-                EcsIrClientApplyError::CommitInvariant(
-                    "reference table binding failed after commit preflight",
-                )
-            })?;
+            references
+                .staged
+                .bind_entity(entity)
+                .expect("reference table binding failed after commit preflight");
         }
         if references.remove_component {
             if !world.remove_component::<ScriptReferenceTable>(entity) {
-                return Err(EcsIrClientApplyError::CommitInvariant(
-                    "reference table disappeared after validation",
-                ));
+                panic!("reference table disappeared after commit preflight");
             }
         } else if let Some((owner, revision, _)) = references.base {
             let live = world
                 .get_component_mut::<ScriptReferenceTable>(entity)
-                .ok_or(EcsIrClientApplyError::CommitInvariant(
-                    "reference table disappeared after validation",
-                ))?;
+                .expect("reference table disappeared after commit preflight");
             live.commit_staged(owner, revision, references.staged)
-                .map_err(|_| {
-                    EcsIrClientApplyError::CommitInvariant(
-                        "reference table commit failed after commit preflight",
-                    )
-                })?;
+                .expect("reference table commit failed after commit preflight");
         } else {
             world.add_component(entity, references.staged);
         }
         if !references.retirements.is_empty()
             && !dispatch_reference_retirements(world, entity_bits(entity), &references.retirements)
         {
-            return Err(EcsIrClientApplyError::CommitInvariant(
-                "managed reference retirement dispatcher disappeared",
-            ));
+            panic!("managed reference retirement dispatcher disappeared during commit");
         }
     }
-    Ok(())
 }
 
 fn entity_bits(entity: Entity) -> u64 {
@@ -2510,8 +2754,10 @@ fn entity_bits(entity: Entity) -> u64 {
 #[cfg(test)]
 mod tests {
     use std::cell::{Cell, RefCell};
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
 
+    use acacia_ecs::world::ComponentHook;
     use acacia_scripting_core::field_map::{
         canonical_network_schema_id, canonical_script_layout_fingerprint,
         seal_field_map_metadata_layout_fingerprints, DynamicFieldEntry, DynamicFieldKind,
@@ -2526,7 +2772,7 @@ mod tests {
     use acacia_scripting_core::script_teardown::ScriptTeardownObserverInstalled;
     use acacia_scripting_core::{
         CallbackMask, FfiEntity, GCHandle, ReferenceId, ReferenceSchema, ScriptDispatcher,
-        ScriptSlot,
+        ScriptMutationJournal, ScriptSlot,
     };
 
     use super::*;
@@ -2555,6 +2801,8 @@ mod tests {
         static TEARDOWN_DISPATCHES: Cell<usize> = const { Cell::new(0) };
         static ENTITY_DESTROYED_DISPATCHES: Cell<usize> = const { Cell::new(0) };
         static TEARDOWN_STORAGE: RefCell<Vec<(u64, Vec<u64>)>> = const { RefCell::new(Vec::new()) };
+        static TEARDOWN_FIRST_STORAGE_EPOCH: Cell<Option<u64>> = const { Cell::new(None) };
+        static TEARDOWN_LAST_STORAGE_EPOCH: Cell<Option<u64>> = const { Cell::new(None) };
         static PREFLIGHT_REFERENCE_ENTITY: Cell<Option<Entity>> = const { Cell::new(None) };
         static PREFLIGHT_REFERENCE_ID: Cell<Option<ReferenceId>> = const { Cell::new(None) };
     }
@@ -2583,8 +2831,8 @@ mod tests {
                     )
                     .expect("valid teardown entries");
                 for entry in entries {
-                    if let Some(mut present) = acacia_scripting_core::ffi::access::read_world(
-                        |world| {
+                    if let Some(mut present) =
+                        acacia_scripting_core::ffi::access::read_world(|world| {
                             let entity = Entity::from(FfiEntity(entry.entity_bits));
                             world
                                 .get_resource::<ManagedScriptStore>()
@@ -2595,13 +2843,11 @@ mod tests {
                                         .collect::<Vec<_>>()
                                 })
                                 .unwrap_or_default()
-                        },
-                    ) {
+                        })
+                    {
                         present.sort_unstable();
                         TEARDOWN_STORAGE.with(|observed| {
-                            observed
-                                .borrow_mut()
-                                .push((entry.script_type_id, present));
+                            observed.borrow_mut().push((entry.script_type_id, present));
                         });
                     }
                 }
@@ -2614,6 +2860,12 @@ mod tests {
             request
         };
         TEARDOWN_DISPATCHES.with(|count| count.set(count.get() + 1));
+        TEARDOWN_FIRST_STORAGE_EPOCH.with(|first| {
+            if first.get().is_none() {
+                first.set(Some(request.storage_epoch));
+            }
+        });
+        TEARDOWN_LAST_STORAGE_EPOCH.with(|last| last.set(Some(request.storage_epoch)));
         packet.fill(0);
         PacketHeader {
             opcode: request.opcode,
@@ -3207,6 +3459,8 @@ mod tests {
         fn install_managed_lifecycle(&mut self) -> Entity {
             TEARDOWN_DISPATCHES.with(|count| count.set(0));
             ENTITY_DESTROYED_DISPATCHES.with(|count| count.set(0));
+            TEARDOWN_FIRST_STORAGE_EPOCH.with(|epoch| epoch.set(None));
+            TEARDOWN_LAST_STORAGE_EPOCH.with(|epoch| epoch.set(None));
             self.world.insert_resource(ScriptDispatcher {
                 dispatch_packet: Some(teardown_dispatch),
             });
@@ -3403,6 +3657,32 @@ mod tests {
     }
 
     #[test]
+    fn failed_batch_does_not_publish_compiled_schema() {
+        let mut fixture = Fixture::new();
+        let batch = fixture.snapshot_batch_with_health(1, 120, false);
+
+        assert!(matches!(
+            fixture.client.apply_snapshot(
+                &mut fixture.world,
+                fixture.peer,
+                &fixture.catalog,
+                &batch,
+            ),
+            Err(EcsIrClientApplyError::UnknownNetworkEntity(network_id))
+                if network_id == fixture.network_id
+        ));
+        assert!(fixture.client.schema.is_none());
+        assert!(fixture.client.known_peers.is_empty());
+        assert!(fixture.client.last_applied.is_empty());
+        assert!(fixture.client.script_ownership.is_empty());
+        assert!(fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .is_none());
+    }
+
+    #[test]
     fn required_component_change_advances_revision_and_rebuilds_client_plan() {
         let mut fixture = RequiredFixture::new();
         let initial = fixture.dependent_batch(1);
@@ -3490,8 +3770,9 @@ mod tests {
     }
 
     #[test]
-    fn snapshot_update_preserves_live_attachment_identity_and_advances_storage_epoch() {
+    fn snapshot_update_preserves_live_attachment_and_publishes_owner_resync() {
         let mut fixture = Fixture::new();
+        let initial_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
         let initial = fixture.snapshot_batch(1);
         fixture
             .client
@@ -3518,9 +3799,49 @@ mod tests {
             .get(entity, ScriptTypeId(SCRIPT_TYPE_ID))
             .unwrap()
             .attachment_identity();
-        let storage_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
+        let packet_layout_id = fixture
+            .world
+            .resource::<FieldMapResource>()
+            .script_packet_layout_id(SCRIPT_TYPE_ID)
+            .unwrap();
+        let expected_owner = OwnerKey::script(
+            entity_bits(entity),
+            SCRIPT_TYPE_ID,
+            packet_layout_id,
+            attachment_identity,
+        )
+        .unwrap();
+        let first_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
+        assert_ne!(first_epoch, initial_epoch);
 
-        let update = fixture.snapshot_batch_with_health(2, 35, false);
+        fixture
+            .world
+            .resource_mut::<ScriptMutationJournal>()
+            .clear();
+        let no_storage_change = EcsIrSnapshotBatch::new(
+            NonZeroU64::new(2).unwrap(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        )
+        .unwrap();
+        fixture
+            .client
+            .apply_snapshot(
+                &mut fixture.world,
+                fixture.peer,
+                &fixture.catalog,
+                &no_storage_change,
+            )
+            .unwrap();
+        assert_eq!(
+            fixture.world.resource::<ScriptStorageEpoch>().get(),
+            first_epoch
+        );
+        assert!(fixture.world.resource::<ScriptMutationJournal>().is_empty());
+
+        let update = fixture.snapshot_batch_with_health(3, 121, false);
         fixture
             .client
             .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &update)
@@ -3533,8 +3854,56 @@ mod tests {
             .unwrap();
         assert_eq!(entry.slot().gc_handle, 0xcafe);
         assert_eq!(entry.attachment_identity(), attachment_identity);
-        assert_eq!(entry.fixed_fields(), 35_i32.to_le_bytes());
-        assert!(fixture.world.resource::<ScriptStorageEpoch>().get() > storage_epoch);
+        assert_eq!(entry.fixed_fields(), 121_i32.to_le_bytes());
+        assert_ne!(
+            fixture.world.resource::<ScriptStorageEpoch>().get(),
+            first_epoch
+        );
+        assert_eq!(
+            fixture
+                .world
+                .resource::<ScriptMutationJournal>()
+                .read()
+                .owner_resyncs,
+            vec![expected_owner]
+        );
+    }
+
+    #[test]
+    fn component_hooks_flush_after_mapping_and_storage_publication() {
+        let mut fixture = Fixture::new();
+        let peer = fixture.peer;
+        let network_id = fixture.network_id;
+        let initial_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
+        let observed = Arc::new(AtomicBool::new(false));
+        let hook_observed = Arc::clone(&observed);
+        fixture.world.on_add(
+            ComponentTypeId::of::<PendingScriptFields>(),
+            ComponentHook {
+                label: "ecs_ir_storage_publication",
+                callback: Arc::new(move |world, entity| {
+                    assert_eq!(
+                        world
+                            .resource::<NetworkEntityMappings>()
+                            .resolve(peer, network_id),
+                        Some(entity)
+                    );
+                    assert_ne!(world.resource::<ScriptStorageEpoch>().get(), initial_epoch);
+                    hook_observed.store(true, Ordering::SeqCst);
+                }),
+            },
+        );
+
+        let batch = fixture.snapshot_batch(1);
+        fixture
+            .client
+            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &batch)
+            .unwrap();
+        assert!(observed.load(Ordering::SeqCst));
+        assert_eq!(
+            fixture.client.last_applied(fixture.peer),
+            Some(NonZeroU64::MIN)
+        );
     }
 
     #[test]
@@ -3745,9 +4114,7 @@ mod tests {
                 .unwrap());
         }
         TEARDOWN_STORAGE.with(|observed| observed.borrow_mut().clear());
-        acacia_scripting_core::ffi::world_ptr::set_world_ptr(
-            &mut fixture.world as *mut World,
-        );
+        acacia_scripting_core::ffi::world_ptr::set_world_ptr(&mut fixture.world as *mut World);
 
         let removal = EcsIrSnapshotBatch::new(
             NonZeroU64::new(2).unwrap(),
@@ -4015,6 +4382,8 @@ mod tests {
         assert!(!release.physical_removed);
         TEARDOWN_DISPATCHES.with(|count| count.set(0));
         ENTITY_DESTROYED_DISPATCHES.with(|count| count.set(0));
+        TEARDOWN_FIRST_STORAGE_EPOCH.with(|epoch| epoch.set(None));
+        TEARDOWN_LAST_STORAGE_EPOCH.with(|epoch| epoch.set(None));
         fixture.world.insert_resource(ScriptDispatcher {
             dispatch_packet: Some(teardown_dispatch),
         });
@@ -4049,8 +4418,127 @@ mod tests {
         ));
         TEARDOWN_DISPATCHES.with(|count| assert_eq!(count.get(), 2));
         ENTITY_DESTROYED_DISPATCHES.with(|count| assert_eq!(count.get(), 1));
+        let teardown_epoch = TEARDOWN_LAST_STORAGE_EPOCH.with(Cell::get).unwrap();
+        assert!(fixture.world.resource::<ScriptStorageEpoch>().get() > teardown_epoch);
         assert_eq!(fixture.client.owned_script_count, 0);
         assert!(fixture.client.script_ownership.is_empty());
+    }
+
+    #[test]
+    fn postcommit_epoch_supersedes_teardown_cache_before_the_next_managed_crossing() {
+        fn encoded_snapshot(
+            catalog: &ScriptReplicationCatalog,
+            network_id: NetworkEntityId,
+            health: i32,
+        ) -> Vec<u8> {
+            let schema = catalog.record(SCRIPT_TYPE_ID).unwrap();
+            let fields = schema
+                .fields()
+                .iter()
+                .map(|field| {
+                    let bytes = match field.storage() {
+                        ScriptFieldStorage::Fixed => health.to_le_bytes().to_vec(),
+                        ScriptFieldStorage::Dynamic => string_payload("Acacia"),
+                    };
+                    ScriptFieldRecord::try_new(
+                        field.field_id().get(),
+                        field.storage(),
+                        field.predict(),
+                        bytes,
+                    )
+                    .unwrap()
+                })
+                .collect();
+            let snapshot = ScriptSnapshot::try_new(
+                network_id,
+                SCRIPT_TYPE_ID,
+                schema.layout_id().get(),
+                schema.network_schema_id().get(),
+                fields,
+                None,
+            )
+            .unwrap();
+            encode_script_snapshot(&snapshot).unwrap()
+        }
+
+        let mut fixture = Fixture::new();
+        let despawned_id = fixture.network_id;
+        let updated_id = NetworkEntityId::new(despawned_id.get() + 1).unwrap();
+        let initial = EcsIrSnapshotBatch::new(
+            NonZeroU64::MIN,
+            vec![despawned_id, updated_id],
+            Vec::new(),
+            Vec::new(),
+            vec![
+                encoded_snapshot(&fixture.catalog, despawned_id, 1),
+                encoded_snapshot(&fixture.catalog, updated_id, 10),
+            ],
+        )
+        .unwrap();
+        fixture
+            .client
+            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &initial)
+            .unwrap();
+        let despawned = fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, despawned_id)
+            .unwrap();
+        let updated = fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, updated_id)
+            .unwrap();
+        let slot = ScriptSlot::new(GCHandle(0xabc2), entity_bits(despawned), CallbackMask::NONE);
+        fixture
+            .world
+            .resource_mut::<ManagedScriptStore>()
+            .adopt_neutralized(despawned, ScriptTypeId(SCRIPT_TYPE_ID), slot, 4)
+            .unwrap();
+        TEARDOWN_DISPATCHES.with(|count| count.set(0));
+        TEARDOWN_FIRST_STORAGE_EPOCH.with(|epoch| epoch.set(None));
+        TEARDOWN_LAST_STORAGE_EPOCH.with(|epoch| epoch.set(None));
+        fixture.world.insert_resource(ScriptDispatcher {
+            dispatch_packet: Some(teardown_dispatch),
+        });
+
+        let update = EcsIrSnapshotBatch::new(
+            NonZeroU64::new(2).unwrap(),
+            Vec::new(),
+            vec![despawned_id],
+            Vec::new(),
+            vec![encoded_snapshot(&fixture.catalog, updated_id, 20)],
+        )
+        .unwrap();
+        fixture
+            .client
+            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &update)
+            .unwrap();
+
+        assert!(!fixture.world.is_alive(despawned));
+        let fixed = managed_fixed_fields(&fixture.world, updated, SCRIPT_TYPE_ID);
+        assert_eq!(i32::from_le_bytes(fixed.try_into().unwrap()), 20);
+        TEARDOWN_DISPATCHES.with(|count| assert_eq!(count.get(), 2));
+        let teardown_epoch = TEARDOWN_LAST_STORAGE_EPOCH.with(Cell::get).unwrap();
+        let postcommit_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
+        assert!(postcommit_epoch > teardown_epoch);
+
+        assert!(acacia_scripting_core::managed_dispatch::dispatch_controls(
+            &mut fixture.world,
+            &[
+                acacia_scripting_core::managed_dispatch::DispatchControlBatch::Empty(
+                    acacia_scripting_core::script_packet::ScriptDispatchControl::PumpEvents,
+                )
+            ],
+        ));
+        TEARDOWN_DISPATCHES.with(|count| assert_eq!(count.get(), 3));
+        let next_crossing_epoch = TEARDOWN_LAST_STORAGE_EPOCH.with(Cell::get).unwrap();
+        assert!(next_crossing_epoch >= postcommit_epoch);
+        assert!(next_crossing_epoch > teardown_epoch);
+        assert_eq!(
+            next_crossing_epoch,
+            fixture.world.resource::<ScriptStorageEpoch>().get()
+        );
     }
 
     #[test]
@@ -4387,6 +4875,10 @@ mod tests {
         assert!(fixture.client.reference_mappings.is_empty());
         TEARDOWN_DISPATCHES.with(|count| assert_eq!(count.get(), 3));
         ENTITY_DESTROYED_DISPATCHES.with(|count| assert_eq!(count.get(), 1));
+        let first_epoch = TEARDOWN_FIRST_STORAGE_EPOCH.with(Cell::get).unwrap();
+        let last_epoch = TEARDOWN_LAST_STORAGE_EPOCH.with(Cell::get).unwrap();
+        assert!(last_epoch >= first_epoch);
+        assert!(fixture.world.resource::<ScriptStorageEpoch>().get() > last_epoch);
         let reused = fixture.batch(1, &[REFERENCE_SCRIPT_A], true);
         fixture
             .client
@@ -4515,6 +5007,66 @@ mod tests {
         assert_eq!(fixture.client.reset(&mut fixture.world).unwrap(), 1);
         assert!(!fixture.world.is_alive(entity));
         assert!(fixture.world.resource::<NetworkEntityMappings>().is_empty());
+    }
+
+    #[test]
+    fn reset_joins_despawns_then_publishes_a_postcommit_epoch() {
+        #[derive(Default)]
+        struct ObservedStorageEpochs(Vec<u64>);
+
+        impl Resource for ObservedStorageEpochs {}
+
+        fn observe_entity_removal(world: &mut World, _: Entity) {
+            let revision = acacia_scripting_core::script_mutation::
+                advance_or_join_script_storage_mutation_publication(world)
+                .unwrap();
+            world
+                .resource_mut::<ObservedStorageEpochs>()
+                .0
+                .push(revision.get());
+        }
+
+        let mut fixture = Fixture::new();
+        let second_network_id = NetworkEntityId::new(fixture.network_id.get() + 1).unwrap();
+        let first = fixture.world.spawn();
+        let second = fixture.world.spawn();
+        fixture
+            .world
+            .resource_mut::<NetworkEntityMappings>()
+            .reserve(
+                fixture.peer,
+                fixture.network_id,
+                first,
+                InboundEntityDomain::EcsIr,
+            )
+            .unwrap();
+        fixture
+            .world
+            .resource_mut::<NetworkEntityMappings>()
+            .reserve(
+                fixture.peer,
+                second_network_id,
+                second,
+                InboundEntityDomain::EcsIr,
+            )
+            .unwrap();
+        fixture
+            .world
+            .insert_resource(ObservedStorageEpochs::default());
+        fixture
+            .world
+            .register_despawn_observer(observe_entity_removal);
+        fixture
+            .world
+            .insert_resource(ScriptTeardownObserverInstalled);
+
+        assert_eq!(fixture.client.reset(&mut fixture.world).unwrap(), 2);
+        assert!(!fixture.world.is_alive(first));
+        assert!(!fixture.world.is_alive(second));
+        let observed = &fixture.world.resource::<ObservedStorageEpochs>().0;
+        assert_eq!(observed.len(), 2);
+        assert_eq!(observed[0], observed[1]);
+        assert!(observed[0] < fixture.world.resource::<ScriptStorageEpoch>().get());
     }
 
     #[test]
@@ -4714,6 +5266,146 @@ mod tests {
     }
 
     #[test]
+    fn client_state_is_published_before_dispatch_scope_flushes() {
+        fn panic_after_commit(world: &mut World, callback: &mut dyn FnMut(&mut World)) -> bool {
+            callback(world);
+            panic!("scope flush failed after commit");
+        }
+
+        let mut fixture = Fixture::new();
+        fixture
+            .world
+            .insert_resource(ScriptDispatchScope::new(panic_after_commit));
+        let batch = fixture.snapshot_batch(1);
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            fixture.client.apply_snapshot(
+                &mut fixture.world,
+                fixture.peer,
+                &fixture.catalog,
+                &batch,
+            )
+        }));
+
+        assert!(result.is_err());
+        assert_eq!(
+            fixture.client.last_applied(fixture.peer),
+            Some(NonZeroU64::MIN)
+        );
+        assert!(fixture.client.schema.is_some());
+        assert!(fixture.client.known_peers.contains(&fixture.peer));
+        assert_eq!(fixture.client.owned_script_count, 1);
+        assert_eq!(fixture.client.script_ownership[&fixture.peer].len(), 1);
+        assert!(fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .is_some());
+    }
+
+    #[test]
+    fn dispatch_scope_cannot_downgrade_a_transaction_panic_to_recoverable_error() {
+        fn swallow_transaction_panic(
+            world: &mut World,
+            callback: &mut dyn FnMut(&mut World),
+        ) -> bool {
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| callback(world)));
+            false
+        }
+
+        let mut fixture = Fixture::new();
+        fixture.world.on_add(
+            ComponentTypeId::of::<PendingScriptFields>(),
+            ComponentHook {
+                label: "panic_after_ecs_ir_commit",
+                callback: Arc::new(|_, _| panic!("component hook failed after commit")),
+            },
+        );
+        fixture
+            .world
+            .insert_resource(ScriptDispatchScope::new(swallow_transaction_panic));
+        let batch = fixture.snapshot_batch(1);
+
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            fixture.client.apply_snapshot(
+                &mut fixture.world,
+                fixture.peer,
+                &fixture.catalog,
+                &batch,
+            )
+        }));
+
+        assert!(result.is_err());
+        assert_eq!(
+            fixture.client.last_applied(fixture.peer),
+            Some(NonZeroU64::MIN)
+        );
+        assert!(fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .is_some());
+    }
+
+    #[test]
+    fn active_managed_dispatch_rejects_client_mutations_before_state_changes() {
+        let mut fixture = Fixture::new();
+        let serial = 47;
+        fixture.world.insert_resource(
+            ActiveManagedDispatchSerial::new(serial).expect("test serial is nonzero"),
+        );
+        let batch = fixture.snapshot_batch(1);
+
+        assert!(matches!(
+            fixture.client.apply_snapshot(
+                &mut fixture.world,
+                fixture.peer,
+                &fixture.catalog,
+                &batch,
+            ),
+            Err(EcsIrClientApplyError::ManagedDispatchReentry { serial: 47 })
+        ));
+        assert!(fixture.client.schema.is_none());
+        assert!(fixture.client.last_applied.is_empty());
+        assert!(fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .is_none());
+
+        fixture
+            .world
+            .remove_resource::<ActiveManagedDispatchSerial>();
+        fixture
+            .client
+            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &batch)
+            .unwrap();
+        let entity = fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .unwrap();
+        fixture.world.insert_resource(
+            ActiveManagedDispatchSerial::new(serial).expect("test serial is nonzero"),
+        );
+
+        assert!(matches!(
+            fixture.client.clear_peer(&mut fixture.world, fixture.peer),
+            Err(EcsIrClientApplyError::ManagedDispatchReentry { serial: 47 })
+        ));
+        assert!(matches!(
+            fixture.client.reset(&mut fixture.world),
+            Err(EcsIrClientApplyError::ManagedDispatchReentry { serial: 47 })
+        ));
+        assert!(fixture.world.is_alive(entity));
+        assert_eq!(
+            fixture.client.last_applied(fixture.peer),
+            Some(NonZeroU64::MIN)
+        );
+        assert!(fixture.client.known_peers.contains(&fixture.peer));
+        assert_eq!(fixture.client.owned_script_count, 1);
+    }
+
+    #[test]
     fn dispatch_scope_double_invoke_commits_exactly_once() {
         fn double_invoke(world: &mut World, callback: &mut dyn FnMut(&mut World)) -> bool {
             callback(world);
@@ -4798,6 +5490,71 @@ mod tests {
     }
 
     #[test]
+    fn storage_publication_rejects_attachment_adoption_inside_dispatch_scope() {
+        fn adopt_attachment_during_scope(
+            world: &mut World,
+            callback: &mut dyn FnMut(&mut World),
+        ) -> bool {
+            let peer = ConnectionId(7);
+            let network_id = NetworkEntityId::new(9).unwrap();
+            let entity = world
+                .resource::<NetworkEntityMappings>()
+                .resolve(peer, network_id)
+                .unwrap();
+            let slot = ScriptSlot::new(
+                GCHandle(0xface),
+                super::entity_bits(entity),
+                CallbackMask::NONE,
+            );
+            world
+                .resource_mut::<ManagedScriptStore>()
+                .adopt_neutralized(entity, ScriptTypeId(SCRIPT_TYPE_ID), slot, 4)
+                .unwrap();
+            callback(world);
+            true
+        }
+
+        let mut fixture = Fixture::new();
+        let initial = fixture.snapshot_batch(1);
+        fixture
+            .client
+            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &initial)
+            .unwrap();
+        let entity = fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .unwrap();
+        fixture
+            .world
+            .insert_resource(ScriptDispatchScope::new(adopt_attachment_during_scope));
+
+        let update = fixture.snapshot_batch_with_health(2, 35, false);
+        assert!(matches!(
+            fixture.client.apply_snapshot(
+                &mut fixture.world,
+                fixture.peer,
+                &fixture.catalog,
+                &update,
+            ),
+            Err(EcsIrClientApplyError::CommitInvariant(
+                "managed script topology changed after preparation"
+            ))
+        ));
+        let entry = fixture
+            .world
+            .resource::<ManagedScriptStore>()
+            .get(entity, ScriptTypeId(SCRIPT_TYPE_ID))
+            .unwrap();
+        assert_eq!(entry.slot().gc_handle, 0xface);
+        assert_eq!(entry.fixed_fields(), 120_i32.to_le_bytes());
+        assert_eq!(
+            fixture.client.last_applied(fixture.peer),
+            NonZeroU64::new(1)
+        );
+    }
+
+    #[test]
     fn rejected_dispatch_scope_leaves_world_and_client_state_unchanged() {
         fn reject(_: &mut World, _: &mut dyn FnMut(&mut World)) -> bool {
             false
@@ -4824,5 +5581,6 @@ mod tests {
             .is_none());
         assert_eq!(fixture.client.last_applied(fixture.peer), None);
         assert!(fixture.client.reference_mappings.is_empty());
+        assert!(fixture.client.schema.is_none());
     }
 }

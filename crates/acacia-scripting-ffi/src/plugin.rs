@@ -59,6 +59,7 @@ impl Plugin for ScriptingPlugin {
             .resource_mut::<SchedulePanicCleanup>()
             .register(crate::lifecycle_graph::abort_lifecycle_dispatch);
         app.add_resource(ScriptMutationJournal::default());
+        crate::ffi::script::install_script_storage_mutation_observer(&mut app.world);
         PendingScriptFields::register(&mut app.world);
         ScriptReferenceTable::register(&mut app.world);
         // Register the single despawn observer that fires managed script
@@ -86,6 +87,7 @@ impl Plugin for ScriptingPlugin {
 mod tests {
     use super::*;
     use acacia_app::app::App;
+    use acacia_scripting_core::ScriptStorageMutationObserver;
 
     #[test]
     fn plugin_registers_dispatcher_resource() {
@@ -119,6 +121,16 @@ mod tests {
         let mut app = App::new();
         app.add_plugin(ScriptingPlugin);
         assert!(app.world.get_resource::<ScriptMutationJournal>().is_some());
+    }
+
+    #[test]
+    fn plugin_registers_the_script_storage_mutation_observer() {
+        let mut app = App::new();
+        app.add_plugin(ScriptingPlugin);
+        assert!(app
+            .world
+            .get_resource::<ScriptStorageMutationObserver>()
+            .is_some());
     }
 
     #[test]
