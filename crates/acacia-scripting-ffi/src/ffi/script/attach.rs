@@ -1,3 +1,5 @@
+use std::mem::ManuallyDrop;
+
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::managed_dispatch::{dispatch_controls, DispatchControlBatch};
@@ -9,7 +11,8 @@ use acacia_scripting_core::DynamicScriptFields;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiGCHandle, FfiScriptTypeId, StatusCode};
 
 use super::fields::{
-    hydrate_resolved_dynamic_fields, resolve_pending_script_fields, script_has_dynamic_fields,
+    hydrate_resolved_dynamic_fields, hydrate_resolved_dynamic_fields_value,
+    resolve_pending_script_fields, script_has_dynamic_fields,
     validate_existing_native_script_storage,
 };
 
@@ -105,30 +108,55 @@ fn attach_script_storage(
     } else {
         None
     };
-    let (resolved_blob, resolved_dynamic) = match resolved_fields {
+    let (resolved_blob, mut resolved_dynamic) = match resolved_fields {
         Some(resolved) => (resolved.fixed_blob, resolved.dynamic),
         None => (None, None),
     };
 
     let slot = ScriptSlot::new(GCHandle::from(gc_handle), bits, mask);
-    unsafe {
-        let _ = world.add_component_by_id(
-            e,
-            comp_id,
-            &slot as *const ScriptSlot as *const u8,
-            std::mem::size_of::<ScriptSlot>(),
+    let needs_dynamic_component =
+        resolved_dynamic.is_some() && world.get_component::<DynamicScriptFields>(e).is_none();
+    let mut new_dynamic = if needs_dynamic_component {
+        world.register_clonable_component::<DynamicScriptFields>("DynamicScriptFields");
+        let mut fields = DynamicScriptFields::default();
+        hydrate_resolved_dynamic_fields_value(
+            &mut fields,
+            tid,
+            resolved_dynamic.take().expect("resolved dynamic fields"),
         );
+        Some(ManuallyDrop::new(fields))
+    } else {
+        None
+    };
+    let mut components = Vec::with_capacity(3);
+    components.push((
+        comp_id,
+        (&slot as *const ScriptSlot).cast::<u8>(),
+        std::mem::size_of::<ScriptSlot>(),
+    ));
+    if let (Some(blob_cid), Some(blob)) = (field_blob_comp_id, resolved_blob.as_ref()) {
+        components.push((blob_cid, blob.as_ptr(), field_blob_size));
+    }
+    if let Some(fields) = new_dynamic.as_ref() {
+        components.push((
+            acacia_core::ComponentTypeId::of::<DynamicScriptFields>(),
+            (&**fields as *const DynamicScriptFields).cast::<u8>(),
+            std::mem::size_of::<DynamicScriptFields>(),
+        ));
+    }
+    if let Err(error) = unsafe { world.add_components_by_id(e, &components) } {
+        if let Some(fields) = new_dynamic.take() {
+            drop(ManuallyDrop::into_inner(fields));
+        }
+        set_last_error(&format!(
+            "could not attach script storage atomically: {error}"
+        ));
+        return Err(StatusCode::InternalError);
     }
     crate::systems::index_attached_script(world, e, comp_id, tid, &slot);
 
     if let Some(resolved) = resolved_dynamic {
         hydrate_resolved_dynamic_fields(world, e, tid, resolved);
-    }
-
-    if let (Some(blob_cid), Some(blob)) = (field_blob_comp_id, resolved_blob) {
-        unsafe {
-            let _ = world.add_component_by_id(e, blob_cid, blob.as_ptr(), field_blob_size);
-        }
     }
 
     Ok(AttachDispatch {

@@ -160,6 +160,7 @@ internal sealed class ScriptOwnerCache
 {
     private static readonly object RegistryGate = new();
     private static readonly Dictionary<ScriptOwnerKey, ScriptOwnerCache> Registry = new();
+    private static readonly Dictionary<ulong, HashSet<ScriptOwnerKey>> RegistryByEntity = new();
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private static long s_requestId;
     private static ulong s_storageEpoch;
@@ -217,6 +218,7 @@ internal sealed class ScriptOwnerCache
             }
             cache = new ScriptOwnerCache(owner, transport ?? ScriptPacketTransport.Shared);
             Registry[owner] = cache;
+            IndexOwnerLocked(owner);
             return cache;
         }
     }
@@ -256,7 +258,10 @@ internal sealed class ScriptOwnerCache
         lock (RegistryGate)
         {
             if (Registry.Remove(owner, out ScriptOwnerCache? cache))
+            {
+                UnindexOwnerLocked(owner);
                 cache.MarkEvicted();
+            }
         }
     }
 
@@ -266,14 +271,12 @@ internal sealed class ScriptOwnerCache
             return;
         lock (RegistryGate)
         {
-            ScriptOwnerKey[] owners = Registry.Keys
-                .Where(owner => owner.EntityBits == entityBits)
-                .ToArray();
+            if (!RegistryByEntity.Remove(entityBits, out HashSet<ScriptOwnerKey>? owners))
+                return;
             foreach (ScriptOwnerKey owner in owners)
             {
-                ScriptOwnerCache cache = Registry[owner];
-                Registry.Remove(owner);
-                cache.MarkEvicted();
+                if (Registry.Remove(owner, out ScriptOwnerCache? cache))
+                    cache.MarkEvicted();
             }
         }
     }
@@ -295,6 +298,7 @@ internal sealed class ScriptOwnerCache
         foreach (ScriptOwnerCache cache in Registry.Values)
             cache.MarkEvicted();
         Registry.Clear();
+        RegistryByEntity.Clear();
         if (resetStorageEpoch)
             s_storageEpoch = 0;
     }
@@ -333,6 +337,7 @@ internal sealed class ScriptOwnerCache
                 foreach (ScriptOwnerCache cache in Registry.Values)
                     cache.MarkEvicted();
                 Registry.Clear();
+                RegistryByEntity.Clear();
             }
             s_storageEpoch = storageEpoch;
         }
@@ -1219,13 +1224,13 @@ internal sealed class ScriptOwnerCache
         {
             if (_owners is null || _writes is null)
                 return;
+            int committed = 0;
             try
             {
-                while (_owners.Count > 0)
+                for (; committed < _owners.Count; committed++)
                 {
-                    ScriptOwnerCache owner = _owners[0];
+                    ScriptOwnerCache owner = _owners[committed];
                     Dictionary<uint, ImplicitFieldWrite> writes = _writes[owner];
-                    _owners.RemoveAt(0);
                     _writes.Remove(owner);
                     try
                     {
@@ -1240,8 +1245,9 @@ internal sealed class ScriptOwnerCache
             }
             catch
             {
-                foreach (ScriptOwnerCache owner in _owners)
+                for (int index = committed + 1; index < _owners.Count; index++)
                 {
+                    ScriptOwnerCache owner = _owners[index];
                     if (_writes.TryGetValue(
                             owner,
                             out Dictionary<uint, ImplicitFieldWrite>? writes))
@@ -1253,6 +1259,8 @@ internal sealed class ScriptOwnerCache
                 _writes.Clear();
                 throw;
             }
+            _owners.Clear();
+            _writes.Clear();
         }
 
         internal void DiscardAll()
@@ -1315,11 +1323,36 @@ internal sealed class ScriptOwnerCache
             foreach (ScriptOwnerCache cache in Registry.Values)
                 cache.MarkEvicted();
             Registry.Clear();
+            RegistryByEntity.Clear();
             s_storageEpoch = header.StorageEpoch;
             var replacement = new ScriptOwnerCache(Owner, _transport);
             Registry.Add(Owner, replacement);
+            IndexOwnerLocked(Owner);
             return replacement;
         }
+    }
+
+    private static void IndexOwnerLocked(ScriptOwnerKey owner)
+    {
+        if (!RegistryByEntity.TryGetValue(
+                owner.EntityBits,
+                out HashSet<ScriptOwnerKey>? owners))
+        {
+            owners = new HashSet<ScriptOwnerKey>();
+            RegistryByEntity.Add(owner.EntityBits, owners);
+        }
+        owners.Add(owner);
+    }
+
+    private static void UnindexOwnerLocked(ScriptOwnerKey owner)
+    {
+        if (!RegistryByEntity.TryGetValue(
+                owner.EntityBits,
+                out HashSet<ScriptOwnerKey>? owners))
+            return;
+        owners.Remove(owner);
+        if (owners.Count == 0)
+            RegistryByEntity.Remove(owner.EntityBits);
     }
 
     private void HandleFailure(ScriptPacketException error)

@@ -436,6 +436,14 @@ pub(super) fn hydrate_resolved_dynamic_fields(
         return;
     };
 
+    hydrate_resolved_dynamic_fields_value(fields, script_type_id, resolved);
+}
+
+pub(super) fn hydrate_resolved_dynamic_fields_value(
+    fields: &mut DynamicScriptFields,
+    script_type_id: ScriptTypeId,
+    resolved: ResolvedDynamicFields,
+) {
     for (name, bytes) in resolved.defaults {
         if fields.get(script_type_id.0, &name).is_none() {
             fields.set(script_type_id.0, name, DynamicFieldValue::binary(bytes));

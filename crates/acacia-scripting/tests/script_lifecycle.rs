@@ -2020,6 +2020,116 @@ fn player_mover_60_frames() {
     );
 }
 
+#[test]
+#[ignore = "8,192-script native/CoreCLR field and transform stress test"]
+fn managed_player_mover_stress_crosses_native_field_and_transform_boundaries() {
+    const SCRIPT_COUNT: usize = 8_192;
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let runtime = shared_host().runtime();
+    let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+    let create_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "CreatePlayerMover")
+        .expect("CreatePlayerMover must be resolvable");
+    let create: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
+    let free_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "FreeTestHandle")
+        .expect("FreeTestHandle must be resolvable");
+    let free: extern "C" fn(u64) = unsafe { std::mem::transmute(free_ptr) };
+
+    struct HandleBatch {
+        values: Vec<u64>,
+        free: extern "C" fn(u64),
+    }
+    impl Drop for HandleBatch {
+        fn drop(&mut self) {
+            for handle in self.values.drain(..) {
+                (self.free)(handle);
+            }
+        }
+    }
+
+    let mut world = World::new();
+    insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
+    world.insert_resource(ScriptTypeMap::new());
+    world.insert_resource(FieldMapResource::from_entries(woven_field_map_entries(
+        &assembly_dll,
+    )));
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
+
+    let script_type_id = managed_script_type_id("ScriptTestAssembly.PlayerMover");
+    let callback_mask = CallbackMask(CallbackMask::CB_UPDATE);
+    let script_component =
+        register_script_type(&mut world, script_type_id, "PlayerMover", callback_mask);
+    let field_component = ComponentTypeId::next_dynamic();
+    world.component_registry_mut().register_by_id(
+        field_component,
+        Layout::new::<f32>(),
+        None,
+        None,
+        "ScriptFieldBlob",
+    );
+    world.resource_mut::<ScriptTypeMap>().register_field_blob(
+        script_type_id,
+        field_component,
+        std::mem::size_of::<f32>(),
+        std::mem::size_of::<f32>(),
+    );
+
+    let speed = 10.0f32;
+    let local = LocalTransform3D::identity();
+    let mut entities = Vec::with_capacity(SCRIPT_COUNT);
+    let mut handles = HandleBatch {
+        values: Vec::with_capacity(SCRIPT_COUNT),
+        free,
+    };
+    for _ in 0..SCRIPT_COUNT {
+        let entity = world.spawn();
+        let handle = create();
+        assert_ne!(handle, 0);
+        handles.values.push(handle);
+        let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
+        let mut slot = ScriptSlot::new(GCHandle(handle), entity_bits, callback_mask);
+        slot.started = 1;
+        let components = [
+            (
+                ComponentTypeId::of::<LocalTransform3D>(),
+                (&local as *const LocalTransform3D).cast::<u8>(),
+                std::mem::size_of::<LocalTransform3D>(),
+            ),
+            (
+                script_component,
+                (&slot as *const ScriptSlot).cast::<u8>(),
+                std::mem::size_of::<ScriptSlot>(),
+            ),
+            (
+                field_component,
+                (&speed as *const f32).cast::<u8>(),
+                std::mem::size_of::<f32>(),
+            ),
+        ];
+        unsafe {
+            world
+                .add_components_by_id(entity, &components)
+                .expect("stress entity storage must attach in one transition");
+        }
+        entities.push(entity);
+    }
+
+    script_update(&mut world, 1.0 / 60.0);
+
+    let expected_x = speed / 60.0;
+    let updated = entities
+        .iter()
+        .filter(|entity| {
+            world
+                .get_component::<LocalTransform3D>(**entity)
+                .is_some_and(|transform| (transform.position.x - expected_x).abs() < 1e-5)
+        })
+        .count();
+    assert_eq!(updated, SCRIPT_COUNT);
+}
+
 /// Full ALC hot-reload cycle.
 ///
 /// Exercises the full serialize -> unload -> reload -> deserialize path

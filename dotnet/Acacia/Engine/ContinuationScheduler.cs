@@ -8,8 +8,8 @@ namespace Acacia.Engine;
 /// </summary>
 internal static class ContinuationScheduler
 {
-    private static readonly List<PendingContinuation> Pending = new();
-    private static readonly List<PendingContinuation> ToAdd = new();
+    private static readonly ContinuationSet Pending = new();
+    private static readonly ContinuationSet ToAdd = new();
     private static bool _ticking;
 
     internal static void Add(PendingContinuation cont)
@@ -23,27 +23,30 @@ internal static class ContinuationScheduler
     internal static void Tick()
     {
         _ticking = true;
-        for (int i = Pending.Count - 1; i >= 0; i--)
+        try
         {
-            var cont = Pending[i];
-            // Skip and discard continuations whose cancellation token fired.
-            if (cont.CancellationToken.IsCancellationRequested)
+            for (int index = Pending.SlotCount - 1; index >= 0; index--)
             {
-                Pending.RemoveAt(i);
-                continue;
-            }
-            if (cont.IsReady())
-            {
-                Pending.RemoveAt(i);
-                cont.Invoke();
+                PendingContinuation? continuation = Pending.At(index);
+                if (continuation is null)
+                    continue;
+                if (continuation.CancellationToken.IsCancellationRequested)
+                {
+                    Pending.RemoveAt(index);
+                    continue;
+                }
+                if (continuation.IsReady())
+                {
+                    Pending.RemoveAt(index);
+                    continuation.Invoke();
+                }
             }
         }
-        _ticking = false;
-
-        if (ToAdd.Count > 0)
+        finally
         {
-            Pending.AddRange(ToAdd);
-            ToAdd.Clear();
+            _ticking = false;
+            Pending.Compact();
+            ToAdd.MoveTo(Pending);
         }
     }
 
@@ -53,14 +56,120 @@ internal static class ContinuationScheduler
     /// </summary>
     internal static void PurgeEntity(ulong entityBits)
     {
-        Pending.RemoveAll(c => c.EntityBits == entityBits);
-        ToAdd.RemoveAll(c => c.EntityBits == entityBits);
+        Pending.RemoveEntity(entityBits);
+        ToAdd.RemoveEntity(entityBits);
     }
 
     internal static void Clear()
     {
         Pending.Clear();
         ToAdd.Clear();
+    }
+
+    private sealed class ContinuationSet
+    {
+        private readonly List<Entry?> _entries = new();
+        private readonly Dictionary<long, int> _positions = new();
+        private readonly Dictionary<ulong, HashSet<long>> _byEntity = new();
+        private long _nextId;
+
+        internal int SlotCount => _entries.Count;
+
+        internal void Add(PendingContinuation continuation)
+        {
+            long id = NextId();
+            _positions.Add(id, _entries.Count);
+            _entries.Add(new Entry(id, continuation));
+            if (continuation.EntityBits == 0)
+                return;
+            if (!_byEntity.TryGetValue(continuation.EntityBits, out HashSet<long>? ids))
+            {
+                ids = new HashSet<long>();
+                _byEntity.Add(continuation.EntityBits, ids);
+            }
+            ids.Add(id);
+        }
+
+        internal PendingContinuation? At(int index) =>
+            index < _entries.Count ? _entries[index]?.Continuation : null;
+
+        internal void RemoveAt(int index)
+        {
+            Entry? entry = _entries[index];
+            if (entry is null)
+                return;
+            _entries[index] = null;
+            _positions.Remove(entry.Value.Id);
+            RemoveEntityIndex(entry.Value);
+        }
+
+        internal void RemoveEntity(ulong entityBits)
+        {
+            if (entityBits == 0 || !_byEntity.Remove(entityBits, out HashSet<long>? ids))
+                return;
+            foreach (long id in ids)
+            {
+                if (!_positions.Remove(id, out int position))
+                    continue;
+                _entries[position] = null;
+            }
+        }
+
+        internal void Compact()
+        {
+            if (_entries.Count == _positions.Count)
+                return;
+            int destination = 0;
+            for (int source = 0; source < _entries.Count; source++)
+            {
+                Entry? entry = _entries[source];
+                if (entry is null)
+                    continue;
+                if (destination != source)
+                    _entries[destination] = entry;
+                _positions[entry.Value.Id] = destination;
+                destination++;
+            }
+            if (destination < _entries.Count)
+                _entries.RemoveRange(destination, _entries.Count - destination);
+        }
+
+        internal void MoveTo(ContinuationSet destination)
+        {
+            foreach (Entry? entry in _entries)
+            {
+                if (entry is not null)
+                    destination.Add(entry.Value.Continuation);
+            }
+            Clear();
+        }
+
+        internal void Clear()
+        {
+            _entries.Clear();
+            _positions.Clear();
+            _byEntity.Clear();
+        }
+
+        private long NextId()
+        {
+            _nextId = unchecked(_nextId + 1);
+            if (_nextId == 0)
+                _nextId = 1;
+            return _nextId;
+        }
+
+        private void RemoveEntityIndex(Entry entry)
+        {
+            ulong entityBits = entry.Continuation.EntityBits;
+            if (entityBits == 0 || !_byEntity.TryGetValue(entityBits, out HashSet<long>? ids))
+                return;
+            ids.Remove(entry.Id);
+            if (ids.Count == 0)
+                _byEntity.Remove(entityBits);
+        }
+
+        private readonly record struct Entry(long Id, PendingContinuation Continuation);
     }
 }
 

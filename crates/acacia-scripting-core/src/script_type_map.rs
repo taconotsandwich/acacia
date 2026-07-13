@@ -43,6 +43,7 @@ pub struct ScriptTypeMap {
     /// Flat list of (ComponentTypeId, ScriptTypeId) pairs for dispatch iteration.
     /// Kept in sync with `type_map` insertions.
     script_component_ids: Vec<(ComponentTypeId, ScriptTypeId)>,
+    registration_indices: HashMap<ScriptTypeId, u32>,
     /// Fresh registration set being assembled by one managed initial-load or
     /// reload pass. It is invisible to runtime lookups until paired metadata
     /// validates and commits the complete set.
@@ -53,6 +54,7 @@ pub struct ScriptTypeMap {
 struct StagedScriptRegistrations {
     type_map: HashMap<ScriptTypeId, ScriptTypeInfo>,
     script_component_ids: Vec<(ComponentTypeId, ScriptTypeId)>,
+    registration_indices: HashMap<ScriptTypeId, u32>,
 }
 
 impl ScriptTypeMap {
@@ -60,6 +62,7 @@ impl ScriptTypeMap {
         Self {
             type_map: HashMap::new(),
             script_component_ids: Vec::new(),
+            registration_indices: HashMap::new(),
             staged: None,
             dispatch_revision: 1,
         }
@@ -70,6 +73,7 @@ impl ScriptTypeMap {
         self.staged = Some(StagedScriptRegistrations {
             type_map: HashMap::new(),
             script_component_ids: Vec::new(),
+            registration_indices: HashMap::new(),
         });
     }
 
@@ -90,6 +94,7 @@ impl ScriptTypeMap {
         };
         self.type_map = staged.type_map;
         self.script_component_ids = staged.script_component_ids;
+        self.registration_indices = staged.registration_indices;
         self.bump_dispatch_revision();
     }
 
@@ -162,6 +167,7 @@ impl ScriptTypeMap {
                         existing.user_field_size,
                     )
                 });
+            let registration_index = staged.script_component_ids.len() as u32;
             staged.type_map.insert(
                 script_type_id,
                 ScriptTypeInfo {
@@ -180,6 +186,9 @@ impl ScriptTypeMap {
             staged
                 .script_component_ids
                 .push((component_id, script_type_id));
+            staged
+                .registration_indices
+                .insert(script_type_id, registration_index);
         } else if let Some(existing) = self.type_map.get_mut(&script_type_id) {
             debug_assert_eq!(
                 existing.component_id, component_id,
@@ -190,6 +199,7 @@ impl ScriptTypeMap {
             existing.callback_mask = callback_mask;
             self.bump_dispatch_revision();
         } else {
+            let registration_index = self.script_component_ids.len() as u32;
             self.type_map.insert(
                 script_type_id,
                 ScriptTypeInfo {
@@ -207,6 +217,8 @@ impl ScriptTypeMap {
             );
             self.script_component_ids
                 .push((component_id, script_type_id));
+            self.registration_indices
+                .insert(script_type_id, registration_index);
             self.bump_dispatch_revision();
         }
     }
@@ -216,6 +228,19 @@ impl ScriptTypeMap {
         self.type_map
             .get(&script_type_id)
             .map(|info| info.component_id)
+    }
+
+    /// Return the committed deterministic dispatch position for a script type.
+    pub fn dispatch_registration_index(
+        &self,
+        script_type_id: ScriptTypeId,
+        component_id: ComponentTypeId,
+    ) -> Option<u32> {
+        let info = self.type_map.get(&script_type_id)?;
+        if info.component_id != component_id {
+            return None;
+        }
+        self.registration_indices.get(&script_type_id).copied()
     }
 
     /// Look up the full info for a script type.
@@ -542,6 +567,65 @@ mod tests {
         assert_eq!(pairs.len(), 2);
         assert!(pairs.contains(&&(ComponentTypeId(10), make_id(1))));
         assert!(pairs.contains(&&(ComponentTypeId(20), make_id(2))));
+    }
+
+    #[test]
+    fn dispatch_registration_index_tracks_many_types_and_staged_commit_order() {
+        const TYPE_COUNT: usize = 4_096;
+
+        let mut map = ScriptTypeMap::new();
+        for index in 0..TYPE_COUNT {
+            let script_type = make_id(index as u64 + 1);
+            let component = ComponentTypeId(10_000 + index);
+            map.register(
+                script_type,
+                format!("Script{index}"),
+                LAYOUT_FINGERPRINT,
+                CallbackMask::ALL,
+                component,
+            );
+        }
+        for index in 0..TYPE_COUNT {
+            assert_eq!(
+                map.dispatch_registration_index(
+                    make_id(index as u64 + 1),
+                    ComponentTypeId(10_000 + index),
+                ),
+                Some(index as u32)
+            );
+        }
+        assert_eq!(
+            map.dispatch_registration_index(make_id(1), ComponentTypeId(99)),
+            None
+        );
+
+        map.begin_registration_set();
+        for index in (0..TYPE_COUNT).rev() {
+            let script_type = make_id(index as u64 + 1);
+            let component = ComponentTypeId(10_000 + index);
+            map.register(
+                script_type,
+                format!("ReloadedScript{index}"),
+                LAYOUT_FINGERPRINT,
+                CallbackMask::ALL,
+                component,
+            );
+        }
+        assert_eq!(
+            map.dispatch_registration_index(make_id(1), ComponentTypeId(10_000)),
+            Some(0)
+        );
+
+        map.commit_registration_set();
+        for index in 0..TYPE_COUNT {
+            assert_eq!(
+                map.dispatch_registration_index(
+                    make_id(index as u64 + 1),
+                    ComponentTypeId(10_000 + index),
+                ),
+                Some((TYPE_COUNT - index - 1) as u32)
+            );
+        }
     }
 
     #[test]

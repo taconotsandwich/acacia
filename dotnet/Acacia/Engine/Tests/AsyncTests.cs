@@ -204,6 +204,32 @@ public class AsyncTests
     }
 
     [Fact]
+    public void PurgeEntity_RemovesOnlyIndexedContinuations()
+    {
+        const ulong purgedEntity = 0x4a01;
+        int purgedInvocations = 0;
+        int survivingInvocations = 0;
+        for (int index = 0; index < 1_024; index++)
+        {
+            ulong entityBits = index % 4 == 0
+                ? purgedEntity
+                : checked(0x5a00UL + (ulong)index);
+            var pending = new PendingContinuation(() => true, entityBits);
+            if (entityBits == purgedEntity)
+                pending.Register(() => purgedInvocations++);
+            else
+                pending.Register(() => survivingInvocations++);
+            ContinuationScheduler.Add(pending);
+        }
+
+        ContinuationScheduler.PurgeEntity(purgedEntity);
+        ContinuationScheduler.Tick();
+
+        Assert.Equal(0, purgedInvocations);
+        Assert.Equal(768, survivingInvocations);
+    }
+
+    [Fact]
     public void Runtime_Timing_State_Rejects_Invalid_Internal_Values()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => Time.DeltaTime = float.NaN);

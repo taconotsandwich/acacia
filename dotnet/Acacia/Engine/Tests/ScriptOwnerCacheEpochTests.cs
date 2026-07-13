@@ -400,6 +400,38 @@ public sealed class ScriptOwnerCacheEpochTests : IDisposable
         }
     }
 
+    [Fact]
+    public void EvictEntityInvalidatesEveryIndexedOwnerAndKeepsOtherEntities()
+    {
+        const ulong targetEntity = 0x0000000100000e01;
+        const ulong survivingEntity = 0x0000000100000e02;
+        var targetCaches = new ScriptOwnerCache[256];
+        for (int index = 0; index < targetCaches.Length; index++)
+        {
+            targetCaches[index] = ScriptOwnerCache.For(
+                ScriptOwnerKey.ForScript(
+                    targetEntity,
+                    checked((ulong)index + 1),
+                    1));
+        }
+        ScriptOwnerKey survivingOwner = ScriptOwnerKey.ForScript(survivingEntity, 1, 1);
+        ScriptOwnerCache survivor = ScriptOwnerCache.For(survivingOwner);
+
+        ScriptOwnerCache.EvictEntity(targetEntity);
+
+        for (int index = 0; index < targetCaches.Length; index++)
+        {
+            ScriptOwnerKey owner = ScriptOwnerKey.ForScript(
+                targetEntity,
+                checked((ulong)index + 1),
+                1);
+            Assert.False(targetCaches[index].IsReusableFor(owner));
+            Assert.NotSame(targetCaches[index], ScriptOwnerCache.For(owner));
+        }
+        Assert.True(survivor.IsReusableFor(survivingOwner));
+        Assert.Same(survivor, ScriptOwnerCache.For(survivingOwner));
+    }
+
     private static void AssertAmbiguousCommittedPatch(EpochExchange exchange)
     {
         ScriptOwnerCache.EvictAll();

@@ -36,6 +36,13 @@ internal sealed partial class DispatchPacketNoopAwakeScript : AcaciaScript, IAwa
     }
 }
 
+internal sealed partial class DispatchPacketUpdateStressScript : AcaciaScript, IUpdate
+{
+    internal static int UpdateCount;
+
+    public void Update() => UpdateCount++;
+}
+
 [Collection(ScriptPacketDataPlaneCollection.Name)]
 public sealed class ScriptDispatchPacketTests : IDisposable
 {
@@ -633,6 +640,29 @@ public sealed class ScriptDispatchPacketTests : IDisposable
         }
     }
 
+    [Fact]
+    public void UpdatePhaseDispatchesThousandsOfManagedScripts()
+    {
+        const int scriptCount = 8_192;
+        var handles = new ulong[scriptCount];
+        DispatchPacketUpdateStressScript.UpdateCount = 0;
+        try
+        {
+            for (int index = 0; index < handles.Length; index++)
+                handles[index] = MarshalHelper.Alloc(new DispatchPacketUpdateStressScript());
+            byte[] packet = BuildUpdatePhase(handles);
+
+            Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
+            Assert.Equal(scriptCount, DispatchPacketUpdateStressScript.UpdateCount);
+            Assert.Null(AcaciaScript.Current);
+        }
+        finally
+        {
+            foreach (ulong handle in handles)
+                MarshalHelper.Free(handle);
+        }
+    }
+
     private static byte[] BuildLifecycleControl(
         ulong gcHandle,
         int entryOffset,
@@ -697,6 +727,51 @@ public sealed class ScriptDispatchPacketTests : IDisposable
                 0,
                 1,
                 entityBits));
+        return packet;
+    }
+
+    private static byte[] BuildUpdatePhase(ReadOnlySpan<ulong> handles)
+    {
+        int entriesOffset = ScriptPacketWire.Align8(
+            ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchPhaseSize);
+        int usedBytes = checked(
+            entriesOffset + handles.Length * ScriptPacketWire.DispatchPhaseEntrySize);
+        var packet = new byte[usedBytes];
+        ScriptPacketWire.WriteHeader(
+            packet,
+            new ScriptPacketHeader(
+                ScriptPacketOpcode.DispatchPhase,
+                ScriptPacketFlags.None,
+                ScriptPacketStatus.Ok,
+                checked((uint)usedBytes),
+                0,
+                1,
+                ScriptPacketWire.HeaderSize,
+                checked((uint)entriesOffset),
+                checked((uint)(handles.Length * ScriptPacketWire.DispatchPhaseEntrySize)),
+                18,
+                0,
+                7));
+        ScriptPacketWire.WriteDispatchPhase(
+            packet.AsSpan(ScriptPacketWire.HeaderSize),
+            new ScriptDispatchPhaseRecord(
+                ScriptDispatchPhase.Update,
+                checked((uint)entriesOffset),
+                checked((uint)handles.Length),
+                1,
+                1f / 60f));
+        for (int index = 0; index < handles.Length; index++)
+        {
+            ScriptPacketWire.WriteDispatchPhaseEntry(
+                packet.AsSpan(
+                    entriesOffset + index * ScriptPacketWire.DispatchPhaseEntrySize,
+                    ScriptPacketWire.DispatchPhaseEntrySize),
+                new ScriptDispatchPhaseEntry(
+                    handles[index],
+                    checked(0x0000000100000001UL + (ulong)index),
+                    1,
+                    ScriptDispatchEntryFlags.Invoke));
+        }
         return packet;
     }
 

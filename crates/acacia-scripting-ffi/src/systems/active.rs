@@ -3,7 +3,7 @@ use acacia_scripting_core::managed_dispatch::{dispatch_controls, DispatchControl
 use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl};
 
-use super::index::{ensure_dispatch_index, DispatchIndexKey, ScriptDispatchIndex};
+use super::index::{ensure_dispatch_index, ScriptDispatchIndex};
 use super::slots::ScriptDispatchScratch;
 
 pub fn dispatch_active_transitions(world: &mut World) {
@@ -14,31 +14,9 @@ pub fn dispatch_active_transitions(world: &mut World) {
         .remove_resource::<ScriptDispatchScratch>()
         .unwrap_or_default();
     scratch.transitions.clear();
-    let mut stale = Vec::<DispatchIndexKey>::new();
     let mut index = world.remove_resource::<ScriptDispatchIndex>().unwrap();
-    for entry in index.ordered_mut() {
-        if !world.is_alive(entry.key.entity)
-            || !world.has_component_by_id(entry.key.entity, entry.key.component_id)
-        {
-            stale.push(entry.key);
-            continue;
-        }
-        let active = world.is_active_in_hierarchy(entry.key.entity);
-        if active != entry.active_in_hierarchy && entry.enabled != 0 {
-            scratch.transitions.push((
-                entry.gc_handle,
-                entry.entity_bits,
-                entry.script_type_id,
-                entry.callback_mask,
-                active,
-            ));
-        }
-        entry.active_in_hierarchy = active;
-        entry.phase_active_in_hierarchy = active;
-    }
-    for key in stale {
-        index.remove(key);
-    }
+    index.capture_activity_changes(world);
+    index.collect_active_transitions(world, &mut scratch.transitions);
     world.insert_resource(index);
 
     if scratch.transitions.is_empty() {

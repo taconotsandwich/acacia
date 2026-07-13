@@ -25,7 +25,7 @@ pub(super) fn build_update_batch(
 ) {
     entries.clear();
     started.clear();
-    for s in index.ordered() {
+    for s in index.update_phase() {
         if !s.phase_active_in_hierarchy || s.enabled == 0 {
             continue;
         }
@@ -63,7 +63,7 @@ pub(super) fn build_tick_batch(
     mask_bit: u8,
 ) {
     entries.clear();
-    for s in index.ordered() {
+    for s in index.tick_phase(mask_bit) {
         if !s.phase_active_in_hierarchy || s.enabled == 0 || s.started == 0 {
             continue;
         }
@@ -101,8 +101,6 @@ pub(super) fn mark_started(world: &mut World, started: &[DispatchIndexKey]) {
         }
     }
     if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
-        for &key in started {
-            index.mark_started(key);
-        }
+        index.mark_started(started);
     }
 }

@@ -87,8 +87,8 @@ fn dispatch_world(script_count: usize) -> World {
     world
 }
 
-fn bench_steady_dispatch_index(c: &mut Criterion) {
-    let mut group = c.benchmark_group("managed_script_dispatch_index");
+fn bench_native_dispatch_index(c: &mut Criterion) {
+    let mut group = c.benchmark_group("script_dispatch_index_native_stub");
     for script_count in [128, 1_024, 8_192] {
         let mut world = dispatch_world(script_count);
         group.bench_with_input(
@@ -100,5 +100,5 @@ fn bench_steady_dispatch_index(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, bench_steady_dispatch_index);
+criterion_group!(benches, bench_native_dispatch_index);
 criterion_main!(benches);

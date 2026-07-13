@@ -88,17 +88,17 @@ public static class TestHelper
         }
     }
 
-    /// <summary>
-    /// Create a detached PlayerMover. Its <c>Speed</c> field is woven into the
-    /// ECS field blob, so no value is (or can be) assigned here: the test's
-    /// native side seeds the entity's blob component — the same authority the
-    /// TOML→blob loader has in production — before the first dispatch reads it.
-    /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "create_player_mover")]
     public static ulong CreatePlayerMover()
     {
         EnsureGeneratedRuntime();
         return MarshalHelper.Alloc(new PlayerMover());
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "free_test_handle")]
+    public static void FreeTestHandle(ulong handle)
+    {
+        MarshalHelper.Free(handle);
     }
 
     [UnmanagedCallersOnly(EntryPoint = "create_start_counter")]

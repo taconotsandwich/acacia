@@ -2,7 +2,7 @@ using Acacia.Engine;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Running;
 
-BenchmarkRunner.Run<FfiBoundaryBenchmarks>();
+BenchmarkSwitcher.FromAssembly(typeof(FfiBoundaryBenchmarks).Assembly).Run(args);
 
 [MemoryDiagnoser]
 public class FfiBoundaryBenchmarks
@@ -78,5 +78,89 @@ public class FfiBoundaryBenchmarks
         {
             TransformFrameCache.Discard();
         }
+    }
+}
+
+[MemoryDiagnoser]
+public class ManagedScriptDispatchBenchmarks
+{
+    private byte[] _request = null!;
+    private byte[] _packet = null!;
+    private ulong[] _handles = null!;
+
+    [Params(1_024, 8_192)]
+    public int ScriptCount { get; set; }
+
+    [GlobalSetup]
+    public void Setup()
+    {
+        ScriptOwnerCache.EvictAll();
+        _handles = new ulong[ScriptCount];
+        int entriesOffset = ScriptPacketWire.Align8(
+            ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchPhaseSize);
+        int usedBytes = checked(
+            entriesOffset + ScriptCount * ScriptPacketWire.DispatchPhaseEntrySize);
+        _request = new byte[usedBytes];
+        _packet = new byte[usedBytes];
+        ScriptPacketWire.WriteHeader(
+            _request,
+            new ScriptPacketHeader(
+                ScriptPacketOpcode.DispatchPhase,
+                ScriptPacketFlags.None,
+                ScriptPacketStatus.Ok,
+                checked((uint)usedBytes),
+                0,
+                1,
+                ScriptPacketWire.HeaderSize,
+                checked((uint)entriesOffset),
+                checked((uint)(ScriptCount * ScriptPacketWire.DispatchPhaseEntrySize)),
+                1,
+                0,
+                1));
+        ScriptPacketWire.WriteDispatchPhase(
+            _request.AsSpan(ScriptPacketWire.HeaderSize),
+            new ScriptDispatchPhaseRecord(
+                ScriptDispatchPhase.Update,
+                checked((uint)entriesOffset),
+                checked((uint)ScriptCount),
+                1,
+                1f / 60f));
+        for (int index = 0; index < ScriptCount; index++)
+        {
+            ulong handle = MarshalHelper.Alloc(new ManagedUpdateBenchmarkScript());
+            _handles[index] = handle;
+            ScriptPacketWire.WriteDispatchPhaseEntry(
+                _request.AsSpan(
+                    entriesOffset + index * ScriptPacketWire.DispatchPhaseEntrySize,
+                    ScriptPacketWire.DispatchPhaseEntrySize),
+                new ScriptDispatchPhaseEntry(
+                    handle,
+                    checked(0x0000000100000001UL + (ulong)index),
+                    1,
+                    ScriptDispatchEntryFlags.Invoke));
+        }
+    }
+
+    [GlobalCleanup]
+    public void Cleanup()
+    {
+        foreach (ulong handle in _handles)
+            MarshalHelper.Free(handle);
+        ScriptOwnerCache.EvictAll();
+    }
+
+    [Benchmark]
+    public unsafe uint DispatchManagedUpdate()
+    {
+        _request.CopyTo(_packet, 0);
+        fixed (byte* packet = _packet)
+            return ScriptBridge.InvokeDispatchPacket((nint)packet, checked((uint)_packet.Length));
+    }
+
+    private sealed class ManagedUpdateBenchmarkScript : AcaciaScript, IUpdate
+    {
+        private int _updates;
+
+        public void Update() => _updates++;
     }
 }
