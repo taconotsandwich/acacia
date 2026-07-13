@@ -11,7 +11,7 @@ use acacia_scripting_core::script_packet::{ScriptDispatchControl, ScriptDispatch
 use super::active::dispatch_active_transitions;
 use super::batch::{build_tick_batch, build_update_batch, mark_started};
 use super::guards::DeferredDispatchGuard;
-use super::index::{ensure_dispatch_index, ScriptDispatchIndex};
+use super::index::{ensure_dispatch_index, refresh_indexed_phase_activity, ScriptDispatchIndex};
 use super::slots::ScriptDispatchScratch;
 
 /// Run the script update dispatch with exclusive World access.
@@ -29,7 +29,9 @@ pub fn script_update(world: &mut World, delta_time: f32) {
     {
         return;
     }
-    ensure_dispatch_index(world);
+    if !ensure_dispatch_index(world) || !refresh_indexed_phase_activity(world) {
+        return;
+    }
     let mut scratch = world
         .remove_resource::<ScriptDispatchScratch>()
         .unwrap_or_default();
@@ -108,7 +110,9 @@ fn dispatch_tick_phase(
     {
         return;
     }
-    ensure_dispatch_index(world);
+    if !ensure_dispatch_index(world) || !refresh_indexed_phase_activity(world) {
+        return;
+    }
     let mut scratch = world
         .remove_resource::<ScriptDispatchScratch>()
         .unwrap_or_default();

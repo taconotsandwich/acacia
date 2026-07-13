@@ -29,6 +29,7 @@ pub(crate) struct IndexedScript {
     pub(crate) started: u8,
     pub(crate) script_type_id: u64,
     pub(crate) active_in_hierarchy: bool,
+    pub(crate) phase_active_in_hierarchy: bool,
 }
 
 pub struct ScriptDispatchIndex {
@@ -115,6 +116,7 @@ impl ScriptDispatchIndex {
             started: slot.started,
             script_type_id: script_type_id.0,
             active_in_hierarchy,
+            phase_active_in_hierarchy: active_in_hierarchy,
         };
         self.ordered.insert(sort_key, indexed);
         self.positions.insert(key, sort_key);
@@ -212,6 +214,22 @@ impl ScriptDispatchIndex {
         self.ordered.values_mut()
     }
 
+    fn refresh_phase_activity(&mut self, world: &World) {
+        let mut stale = Vec::new();
+        for entry in self.ordered.values_mut() {
+            if !world.is_alive(entry.key.entity)
+                || !world.has_component_by_id(entry.key.entity, entry.key.component_id)
+            {
+                stale.push(entry.key);
+                continue;
+            }
+            entry.phase_active_in_hierarchy = world.is_active_in_hierarchy(entry.key.entity);
+        }
+        for key in stale {
+            self.remove(key);
+        }
+    }
+
     pub(crate) fn handles_for_entity(
         &self,
         entity: Entity,
@@ -295,15 +313,15 @@ impl ScriptDispatchIndex {
 
 impl Resource for ScriptDispatchIndex {}
 
-pub(crate) fn ensure_dispatch_index(world: &mut World) {
+pub(crate) fn ensure_dispatch_index(world: &mut World) -> bool {
     if world.get_resource::<ScriptTypeMap>().is_none() {
         world.remove_resource::<ScriptDispatchIndex>();
-        return;
+        return false;
     }
     if world.get_resource::<ScriptDispatchIndex>().is_none() {
         let index = ScriptDispatchIndex::rebuilt(world);
         world.insert_resource(index);
-        return;
+        return true;
     }
     let revision = world
         .get_resource::<ScriptTypeMap>()
@@ -314,11 +332,12 @@ pub(crate) fn ensure_dispatch_index(world: &mut World) {
         .observed_type_revision
         == revision
     {
-        return;
+        return true;
     }
     let mut index = world.remove_resource::<ScriptDispatchIndex>().unwrap();
     index.synchronize_metadata(world.resource::<ScriptTypeMap>());
     world.insert_resource(index);
+    true
 }
 
 pub(crate) fn index_attached_script(
@@ -342,6 +361,15 @@ pub(crate) fn index_attached_script(
         );
     }
     world.insert_resource(index);
+}
+
+pub(crate) fn refresh_indexed_phase_activity(world: &mut World) -> bool {
+    let Some(mut index) = world.remove_resource::<ScriptDispatchIndex>() else {
+        return false;
+    };
+    index.refresh_phase_activity(world);
+    world.insert_resource(index);
+    true
 }
 
 pub(crate) fn remove_indexed_script(

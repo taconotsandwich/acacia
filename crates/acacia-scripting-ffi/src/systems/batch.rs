@@ -26,7 +26,7 @@ pub(super) fn build_update_batch(
     entries.clear();
     started.clear();
     for s in index.ordered() {
-        if !s.active_in_hierarchy || s.enabled == 0 {
+        if !s.phase_active_in_hierarchy || s.enabled == 0 {
             continue;
         }
         let mask = CallbackMask(s.callback_mask);
@@ -64,7 +64,7 @@ pub(super) fn build_tick_batch(
 ) {
     entries.clear();
     for s in index.ordered() {
-        if !s.active_in_hierarchy || s.enabled == 0 || s.started == 0 {
+        if !s.phase_active_in_hierarchy || s.enabled == 0 || s.started == 0 {
             continue;
         }
 

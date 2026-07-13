@@ -165,6 +165,8 @@ internal sealed class ScriptOwnerCache
     private static ulong s_storageEpoch;
     [ThreadStatic]
     private static ImplicitWriteBatch? t_implicitWriteBatch;
+    [ThreadStatic]
+    private static int t_implicitWriteDepth;
 
     private readonly ScriptPacketTransport _transport;
     private readonly Dictionary<uint, ScriptCachedDynamicField> _dynamicFields = new();
@@ -223,29 +225,31 @@ internal sealed class ScriptOwnerCache
 
     internal static void BeginImplicitWriteBatch()
     {
-        if (t_implicitWriteBatch is null)
-            t_implicitWriteBatch = new ImplicitWriteBatch();
-        t_implicitWriteBatch.Depth++;
+        t_implicitWriteDepth++;
     }
 
     internal static void EndImplicitWriteBatch()
     {
+        if (t_implicitWriteDepth == 0)
+            return;
+        t_implicitWriteDepth--;
+        if (t_implicitWriteDepth > 0)
+            return;
         ImplicitWriteBatch? batch = t_implicitWriteBatch;
-        if (batch is null)
-            return;
-        batch.Depth--;
-        if (batch.Depth > 0)
-            return;
         t_implicitWriteBatch = null;
-        batch.CommitAll();
+        batch?.CommitAll();
     }
 
     internal static void DiscardImplicitWriteBatch()
     {
         ImplicitWriteBatch? batch = t_implicitWriteBatch;
         t_implicitWriteBatch = null;
+        t_implicitWriteDepth = 0;
         batch?.DiscardAll();
     }
+
+    internal static bool ImplicitWriteBatchAllocatedForTests =>
+        t_implicitWriteBatch is not null;
 
     internal static void Evict(ScriptOwnerKey owner)
     {
@@ -382,11 +386,11 @@ internal sealed class ScriptOwnerCache
         byte[] fixedBytes = cache.RequireCommittedFixedBytes();
         ValidateFixedRange(fixedBytes.Length, offset, value.Length, fieldId);
         byte[] encoded = value.ToArray();
-        if (t_implicitWriteBatch is ImplicitWriteBatch batch)
+        if (t_implicitWriteDepth > 0)
         {
             cache._pendingFixedBytes ??= fixedBytes.ToArray();
             encoded.CopyTo(cache._pendingFixedBytes, offset);
-            batch.Stage(cache, fieldId, isFixed: true, encoded);
+            ImplicitBatchForWrite().Stage(cache, fieldId, isFixed: true, encoded);
             return;
         }
         byte[] staged = fixedBytes.ToArray();
@@ -427,9 +431,9 @@ internal sealed class ScriptOwnerCache
         ScriptCachedDynamicField field = cache._dynamicFields[fieldId];
         byte[] staged = value.ToArray();
         field.StagePending(staged);
-        if (t_implicitWriteBatch is ImplicitWriteBatch batch)
+        if (t_implicitWriteDepth > 0)
         {
-            batch.Stage(cache, fieldId, isFixed: false, staged);
+            ImplicitBatchForWrite().Stage(cache, fieldId, isFixed: false, staged);
             return;
         }
         try
@@ -450,64 +454,94 @@ internal sealed class ScriptOwnerCache
         ArgumentNullException.ThrowIfNull(writes);
         if (writes.Count == 0)
             throw new ArgumentException("A script patch batch cannot be empty.", nameof(writes));
-        FlushImplicitWritesFor(this);
         ScriptBatchFieldWrite[] ordered = writes.OrderBy(static write => write.FieldId).ToArray();
         var seen = new HashSet<uint>();
+        foreach (ScriptBatchFieldWrite write in ordered)
+        {
+            if (write.FieldId == 0 || !seen.Add(write.FieldId))
+                throw new ArgumentException("A script patch batch contains a zero or duplicate field ID.", nameof(writes));
+        }
+
+        ScriptOwnerCache cache = this;
+        cache.RequireActive();
+        bool implicitScope = t_implicitWriteDepth > 0;
+        uint[] dynamicFieldIdsToFetch = ordered
+            .Where(write => write.FixedOffset < 0 &&
+                (!implicitScope || !cache._dynamicFields.ContainsKey(write.FieldId)))
+            .Select(static write => write.FieldId)
+            .ToArray();
+        bool requireFixed = ordered.Any(static write => write.FixedOffset >= 0) &&
+            (!implicitScope || !cache._fixedFetched);
+        if (dynamicFieldIdsToFetch.Length > 0 || requireFixed)
+        {
+            cache = cache.Fetch(
+                dynamicFieldIdsToFetch,
+                requireFixed ? ScriptFetchFlags.Fixed : ScriptFetchFlags.None,
+                requireFixed);
+        }
+
         var patches = new ScriptFieldPatch[ordered.Length];
         var fixedFieldIds = new List<uint>();
-        var stagedDynamic = new List<ScriptCachedDynamicField>();
-        ScriptOwnerCache cache = this;
+        var values = new byte[ordered.Length][];
+        var dynamicFields = new ScriptCachedDynamicField?[ordered.Length];
         byte[]? stagedFixed = null;
-        try
+        for (int index = 0; index < ordered.Length; index++)
         {
-            uint[] dynamicFieldIds = ordered
-                .Where(static write => write.FixedOffset < 0)
-                .Select(static write => write.FieldId)
-                .ToArray();
-            bool hasFixed = ordered.Any(static write => write.FixedOffset >= 0);
-            cache = cache.Fetch(
-                dynamicFieldIds,
-                hasFixed ? ScriptFetchFlags.Fixed : ScriptFetchFlags.None,
-                requireFixed: hasFixed);
+            ScriptBatchFieldWrite write = ordered[index];
+            byte[] value = write.Value.ToArray();
+            values[index] = value;
+            if (write.FixedOffset >= 0)
+            {
+                stagedFixed ??= cache.RequireFixedBytes().ToArray();
+                ValidateFixedRange(stagedFixed.Length, write.FixedOffset, value.Length, write.FieldId);
+                value.CopyTo(stagedFixed, write.FixedOffset);
+                patches[index] = new ScriptFieldPatch(
+                    write.FieldId,
+                    cache.FixedRevision,
+                    ScriptMutationPatchFlags.None,
+                    value);
+                fixedFieldIds.Add(write.FieldId);
+            }
+            else
+            {
+                ScriptCachedDynamicField field = cache._dynamicFields[write.FieldId];
+                dynamicFields[index] = field;
+                patches[index] = new ScriptFieldPatch(
+                    write.FieldId,
+                    field.Revision,
+                    ScriptMutationPatchFlags.None,
+                    value);
+            }
+        }
+
+        if (stagedFixed is not null)
+            cache._pendingFixedBytes = stagedFixed;
+        for (int index = 0; index < dynamicFields.Length; index++)
+            dynamicFields[index]?.StagePending(values[index]);
+
+        if (t_implicitWriteDepth > 0)
+        {
+            ImplicitWriteBatch batch = ImplicitBatchForWrite();
             for (int index = 0; index < ordered.Length; index++)
             {
-                ScriptBatchFieldWrite write = ordered[index];
-                if (write.FieldId == 0 || !seen.Add(write.FieldId))
-                    throw new ArgumentException("A script patch batch contains a zero or duplicate field ID.", nameof(writes));
-                byte[] value = write.Value.ToArray();
-                if (write.FixedOffset >= 0)
-                {
-                    byte[] committed = cache.RequireCommittedFixedBytes();
-                    ValidateFixedRange(committed.Length, write.FixedOffset, value.Length, write.FieldId);
-                    stagedFixed ??= committed.ToArray();
-                    value.CopyTo(stagedFixed, write.FixedOffset);
-                    patches[index] = new ScriptFieldPatch(
-                        write.FieldId,
-                        cache.FixedRevision,
-                        ScriptMutationPatchFlags.None,
-                        value);
-                    fixedFieldIds.Add(write.FieldId);
-                }
-                else
-                {
-                    ScriptCachedDynamicField field = cache._dynamicFields[write.FieldId];
-                    field.StagePending(value);
-                    stagedDynamic.Add(field);
-                    patches[index] = new ScriptFieldPatch(
-                        write.FieldId,
-                        field.Revision,
-                        ScriptMutationPatchFlags.None,
-                        value);
-                }
+                batch.Stage(
+                    cache,
+                    ordered[index].FieldId,
+                    ordered[index].FixedOffset >= 0,
+                    values[index]);
             }
-            cache._pendingFixedBytes = stagedFixed;
+            return;
+        }
+
+        try
+        {
             cache.CommitPatches(patches, fixedFieldIds.ToArray());
         }
         catch
         {
             cache._pendingFixedBytes = null;
-            foreach (ScriptCachedDynamicField field in stagedDynamic)
-                field.DiscardPending();
+            foreach (ScriptCachedDynamicField? field in dynamicFields)
+                field?.DiscardPending();
             throw;
         }
     }
@@ -545,9 +579,13 @@ internal sealed class ScriptOwnerCache
     private ScriptOwnerCache EnsureFixed(bool resolveReferences = false)
     {
         RequireActive();
+        if (resolveReferences && t_implicitWriteBatch?.HasPendingFixed(this) == true)
+        {
+            throw new InvalidOperationException(
+                "Resolved fixed references cannot be fetched while the callback has uncommitted fixed-field writes.");
+        }
         if (_fixedFetched && (!resolveReferences || _resolvedFixedFetched))
             return this;
-        FlushImplicitWritesFor(this);
         ScriptFetchFlags flags = ScriptFetchFlags.Fixed;
         if (resolveReferences)
             flags |= ScriptFetchFlags.ResolveReferences;
@@ -558,9 +596,13 @@ internal sealed class ScriptOwnerCache
     {
         RequireActive();
         bool hasField = _dynamicFields.ContainsKey(fieldId);
+        if (resolveReferences && t_implicitWriteBatch?.HasPending(this, fieldId) == true)
+        {
+            throw new InvalidOperationException(
+                $"Resolved references for field {fieldId} cannot be fetched while the callback has an uncommitted write to that field.");
+        }
         if (hasField && (!resolveReferences || _resolvedDynamicFields.Contains(fieldId)))
             return this;
-        FlushImplicitWritesFor(this);
         Span<uint> fields = stackalloc uint[1];
         fields[0] = fieldId;
         ScriptFetchFlags flags = resolveReferences
@@ -1087,10 +1129,8 @@ internal sealed class ScriptOwnerCache
         }
     }
 
-    private static void FlushImplicitWritesFor(ScriptOwnerCache cache)
-    {
-        t_implicitWriteBatch?.CommitOwner(cache);
-    }
+    private static ImplicitWriteBatch ImplicitBatchForWrite()
+        => t_implicitWriteBatch ??= new ImplicitWriteBatch();
 
     private void CommitImplicitWrites(IReadOnlyDictionary<uint, ImplicitFieldWrite> writes)
     {
@@ -1139,11 +1179,8 @@ internal sealed class ScriptOwnerCache
 
     private sealed class ImplicitWriteBatch
     {
-        private readonly Dictionary<ScriptOwnerCache, Dictionary<uint, ImplicitFieldWrite>> _writes =
-            new(ReferenceEqualityComparer.Instance);
-        private readonly List<ScriptOwnerCache> _owners = new();
-
-        internal int Depth;
+        private Dictionary<ScriptOwnerCache, Dictionary<uint, ImplicitFieldWrite>>? _writes;
+        private List<ScriptOwnerCache>? _owners;
 
         internal void Stage(
             ScriptOwnerCache cache,
@@ -1151,6 +1188,10 @@ internal sealed class ScriptOwnerCache
             bool isFixed,
             byte[] value)
         {
+            _writes ??= new Dictionary<
+                ScriptOwnerCache,
+                Dictionary<uint, ImplicitFieldWrite>>(ReferenceEqualityComparer.Instance);
+            _owners ??= new List<ScriptOwnerCache>();
             if (!_writes.TryGetValue(cache, out Dictionary<uint, ImplicitFieldWrite>? writes))
             {
                 writes = new Dictionary<uint, ImplicitFieldWrite>();
@@ -1160,28 +1201,42 @@ internal sealed class ScriptOwnerCache
             writes[fieldId] = new ImplicitFieldWrite(fieldId, isFixed, value);
         }
 
-        internal void CommitOwner(ScriptOwnerCache cache)
+        internal bool HasPending(ScriptOwnerCache cache, uint fieldId)
         {
-            if (!_writes.Remove(cache, out Dictionary<uint, ImplicitFieldWrite>? writes))
-                return;
-            _owners.Remove(cache);
-            try
-            {
-                cache.CommitImplicitWrites(writes);
-            }
-            catch
-            {
-                cache.DiscardImplicitWrites(writes);
-                throw;
-            }
+            return _writes is not null &&
+                _writes.TryGetValue(cache, out Dictionary<uint, ImplicitFieldWrite>? writes) &&
+                writes.ContainsKey(fieldId);
+        }
+
+        internal bool HasPendingFixed(ScriptOwnerCache cache)
+        {
+            return _writes is not null &&
+                _writes.TryGetValue(cache, out Dictionary<uint, ImplicitFieldWrite>? writes) &&
+                writes.Values.Any(static write => write.Fixed);
         }
 
         internal void CommitAll()
         {
+            if (_owners is null || _writes is null)
+                return;
             try
             {
                 while (_owners.Count > 0)
-                    CommitOwner(_owners[0]);
+                {
+                    ScriptOwnerCache owner = _owners[0];
+                    Dictionary<uint, ImplicitFieldWrite> writes = _writes[owner];
+                    _owners.RemoveAt(0);
+                    _writes.Remove(owner);
+                    try
+                    {
+                        owner.CommitImplicitWrites(writes);
+                    }
+                    catch
+                    {
+                        owner.DiscardImplicitWrites(writes);
+                        throw;
+                    }
+                }
             }
             catch
             {
@@ -1202,6 +1257,8 @@ internal sealed class ScriptOwnerCache
 
         internal void DiscardAll()
         {
+            if (_owners is null || _writes is null)
+                return;
             foreach (ScriptOwnerCache owner in _owners)
             {
                 if (_writes.TryGetValue(

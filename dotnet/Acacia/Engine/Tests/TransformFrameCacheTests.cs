@@ -185,17 +185,22 @@ public class TransformFrameCacheTests
     public void NativeReadCheckpointFlushesEarlierSuccessfulCallbackWrites()
     {
         var entity = new Entity { Bits = 0x0000000100000750UL };
+        var secondEntity = new Entity { Bits = 0x0000000100000760UL };
         var transform = new FfiTransform2D
         {
             Position = new Vec2 { X = 3f, Y = 8f },
             Rotation = 0.5f,
             Scale = new Vec2 { X = 1f, Y = 1f },
         };
-        var flushed = new Dictionary<ulong, FfiTransform2D>();
+        var secondTransform = transform;
+        secondTransform.Position.X = 11f;
+        var flushes = new List<Dictionary<ulong, FfiTransform2D>>();
         TransformFrameCache.FlushOverrideForTests = (local2D, _) =>
         {
+            var flushed = new Dictionary<ulong, FfiTransform2D>();
             foreach ((ulong bits, FfiTransform2D value) in local2D)
                 flushed.Add(bits, value);
+            flushes.Add(flushed);
         };
 
         try
@@ -207,8 +212,26 @@ public class TransformFrameCacheTests
 
             TransformFrameCache.Begin();
             Assert.False(TransformFrameCache.TryReadWorld2D(entity, out _));
-            Assert.Equal([entity.Bits], flushed.Keys);
+            Assert.Equal([entity.Bits], flushes.Single().Keys);
             Assert.Equal(0, TransformFrameCache.PendingPhaseLocal2DWriteCountForTests);
+            Assert.True(TransformFrameCache.TryQueueLocal2D(secondEntity, secondTransform));
+            TransformFrameCache.End();
+
+            TransformFrameCache.Begin();
+            Assert.True(TransformFrameCache.TryReadLocal2D(entity, out FfiTransform2D visible));
+            Assert.Equal(3f, visible.Position.X);
+            Assert.True(TransformFrameCache.TryReadLocal2D(secondEntity, out visible));
+            Assert.Equal(11f, visible.Position.X);
+            Assert.False(TransformFrameCache.TryReadWorld2D(entity, out _));
+            Assert.Equal(2, flushes.Count);
+            Assert.Equal([secondEntity.Bits], flushes[1].Keys);
+            TransformFrameCache.End();
+
+            TransformFrameCache.Begin();
+            Assert.False(TransformFrameCache.TryReadWorld2D(entity, out _));
+            Assert.Equal(2, flushes.Count);
+            Assert.True(TransformFrameCache.TryReadLocal2D(entity, out visible));
+            Assert.Equal(3f, visible.Position.X);
             TransformFrameCache.End();
             TransformFrameCache.EndPhase();
         }

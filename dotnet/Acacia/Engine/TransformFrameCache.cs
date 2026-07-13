@@ -53,7 +53,9 @@ internal static class TransformFrameCache
         }
 
         if (state.Depth == 0)
+        {
             state.ClearCallback();
+        }
         state.Depth++;
     }
 
@@ -70,9 +72,15 @@ internal static class TransformFrameCache
         if (state.PhaseActive)
         {
             foreach (var (bits, transform) in state.DirtyLocal2D)
+            {
                 state.PhaseDirtyLocal2D[bits] = transform;
+                state.PhaseLatestLocal2D[bits] = transform;
+            }
             foreach (var (bits, transform) in state.DirtyLocal3D)
+            {
                 state.PhaseDirtyLocal3D[bits] = transform;
+                state.PhaseLatestLocal3D[bits] = transform;
+            }
             state.ClearCallback();
             return;
         }
@@ -117,7 +125,7 @@ internal static class TransformFrameCache
                 return true;
             if (state.Local2D.TryGetValue(key, out transform))
                 return true;
-            if (state.PhaseDirtyLocal2D.TryGetValue(key, out transform))
+            if (state.PhaseLatestLocal2D.TryGetValue(key, out transform))
                 return true;
         }
 
@@ -141,7 +149,7 @@ internal static class TransformFrameCache
             return true;
         if (state.Local2D.TryGetValue(key, out var current) && Same(current, transform))
             return true;
-        if (state.PhaseDirtyLocal2D.TryGetValue(key, out var pending) && Same(pending, transform))
+        if (state.PhaseLatestLocal2D.TryGetValue(key, out var pending) && Same(pending, transform))
         {
             state.Local2D[key] = transform;
             return true;
@@ -180,7 +188,7 @@ internal static class TransformFrameCache
                 return true;
             if (state.Local3D.TryGetValue(key, out transform))
                 return true;
-            if (state.PhaseDirtyLocal3D.TryGetValue(key, out transform))
+            if (state.PhaseLatestLocal3D.TryGetValue(key, out transform))
                 return true;
         }
 
@@ -204,7 +212,7 @@ internal static class TransformFrameCache
             return true;
         if (state.Local3D.TryGetValue(key, out var current) && Same(current, transform))
             return true;
-        if (state.PhaseDirtyLocal3D.TryGetValue(key, out var pending) && Same(pending, transform))
+        if (state.PhaseLatestLocal3D.TryGetValue(key, out var pending) && Same(pending, transform))
         {
             state.Local3D[key] = transform;
             return true;
@@ -314,6 +322,8 @@ internal static class TransformFrameCache
         internal readonly Dictionary<ulong, FfiTransform3D> DirtyLocal3D = new();
         internal readonly Dictionary<ulong, FfiTransform2D> PhaseDirtyLocal2D = new();
         internal readonly Dictionary<ulong, FfiTransform3D> PhaseDirtyLocal3D = new();
+        internal readonly Dictionary<ulong, FfiTransform2D> PhaseLatestLocal2D = new();
+        internal readonly Dictionary<ulong, FfiTransform3D> PhaseLatestLocal3D = new();
 
         internal void ClearCallback()
         {

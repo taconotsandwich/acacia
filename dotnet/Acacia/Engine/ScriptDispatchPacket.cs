@@ -23,26 +23,33 @@ internal static class ScriptDispatchPacket
         DispatchIdentity identity = DispatchIdentity.ReadBestEffort(packet);
         try
         {
-            ScriptPacketHeader header = ScriptPacketWire.ReadHeader(packet);
-            identity = new DispatchIdentity(header.Opcode, header.RequestId, header.StorageEpoch);
-            ValidateRequest(header);
+            try
+            {
+                ScriptPacketHeader header = ScriptPacketWire.ReadHeader(packet);
+                identity = new DispatchIdentity(header.Opcode, header.RequestId, header.StorageEpoch);
+                ValidateRequest(header);
 
-            Exception? fatal = header.Opcode switch
-            {
-                ScriptPacketOpcode.DispatchPhase => DispatchPhase(packet, header),
-                ScriptPacketOpcode.DispatchControl => DispatchControls(packet, header),
-                _ => throw new InvalidDataException("Reverse managed dispatch only accepts phase or control packets."),
-            };
-            if (fatal is not null)
-            {
-                return WriteResponse(
-                    packet,
-                    identity,
-                    ScriptPacketStatus.FatalManaged,
-                    fatal: true,
-                    fatal.Message);
+                Exception? fatal = header.Opcode switch
+                {
+                    ScriptPacketOpcode.DispatchPhase => DispatchPhase(packet, header),
+                    ScriptPacketOpcode.DispatchControl => DispatchControls(packet, header),
+                    _ => throw new InvalidDataException("Reverse managed dispatch only accepts phase or control packets."),
+                };
+                if (fatal is not null)
+                {
+                    return WriteResponse(
+                        packet,
+                        identity,
+                        ScriptPacketStatus.FatalManaged,
+                        fatal: true,
+                        fatal.Message);
+                }
+                return WriteResponse(packet, identity, ScriptPacketStatus.Ok, fatal: false, null);
             }
-            return WriteResponse(packet, identity, ScriptPacketStatus.Ok, fatal: false, null);
+            finally
+            {
+                EndOverlayScope();
+            }
         }
         catch (Exception error) when (error is IScriptDispatchFatal or EngineAccessException)
         {
@@ -70,10 +77,6 @@ internal static class ScriptDispatchPacket
                 ScriptPacketStatus.Internal,
                 fatal: true,
                 $"Managed reverse dispatch failed: {error.Message}");
-        }
-        finally
-        {
-            EndOverlayScope();
         }
     }
 

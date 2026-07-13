@@ -7,7 +7,9 @@ use super::index::{ensure_dispatch_index, DispatchIndexKey, ScriptDispatchIndex}
 use super::slots::ScriptDispatchScratch;
 
 pub fn dispatch_active_transitions(world: &mut World) {
-    ensure_dispatch_index(world);
+    if !ensure_dispatch_index(world) {
+        return;
+    }
     let mut scratch = world
         .remove_resource::<ScriptDispatchScratch>()
         .unwrap_or_default();
@@ -15,7 +17,9 @@ pub fn dispatch_active_transitions(world: &mut World) {
     let mut stale = Vec::<DispatchIndexKey>::new();
     let mut index = world.remove_resource::<ScriptDispatchIndex>().unwrap();
     for entry in index.ordered_mut() {
-        if !world.is_alive(entry.key.entity) {
+        if !world.is_alive(entry.key.entity)
+            || !world.has_component_by_id(entry.key.entity, entry.key.component_id)
+        {
             stale.push(entry.key);
             continue;
         }
@@ -30,6 +34,7 @@ pub fn dispatch_active_transitions(world: &mut World) {
             ));
         }
         entry.active_in_hierarchy = active;
+        entry.phase_active_in_hierarchy = active;
     }
     for key in stale {
         index.remove(key);

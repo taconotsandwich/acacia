@@ -167,56 +167,51 @@ pub struct PendingBillboardRenderer {
 
 thread_local! {
     static OVERLAY_SCOPE_ACTIVE: Cell<bool> = const { Cell::new(false) };
-    /// Read-through overlay holding ONLY the currently-dispatching script's
-    /// pending writes. Cleared at each script scope boundary so cross-script
-    /// reads see the start-of-phase snapshot, never another script's pending
-    /// writes.
+    /// Phase-wide read-through overlay for successful deferred 3D transform
+    /// writes. Cleared when the managed packet scope ends.
     static OVERLAY: RefCell<HashMap<Entity, PendingTransform>> =
         RefCell::new(HashMap::new());
-    /// Per-script 2D transform overlay; see [`PendingTransform2D`]. Cleared
-    /// alongside [`OVERLAY`] at every script scope boundary.
+    /// Phase-wide 2D transform overlay; see [`PendingTransform2D`].
     static OVERLAY_2D: RefCell<HashMap<Entity, PendingTransform2D>> =
         RefCell::new(HashMap::new());
-    /// Per-script camera overlay; see [`PendingCamera3D`]. Cleared alongside
-    /// [`OVERLAY`] at every script scope boundary.
+    /// Per-script camera overlay; see [`PendingCamera3D`]. Cleared at every
+    /// script scope boundary.
     static CAMERA_OVERLAY: RefCell<HashMap<Entity, PendingCamera3D>> =
         RefCell::new(HashMap::new());
     /// Per-script rigidbody overlay. The only deferred rigidbody value-write
     /// (`acacia_rigidbody3d_set`) replaces the whole component, so the overlay
-    /// stores the whole pending [`FfiRigidbody3D`]. Cleared alongside [`OVERLAY`]
-    /// at every script scope boundary.
+    /// stores the whole pending [`FfiRigidbody3D`]. Cleared at every script
+    /// scope boundary.
     static RIGIDBODY_OVERLAY: RefCell<HashMap<Entity, FfiRigidbody3D>> =
         RefCell::new(HashMap::new());
-    /// Per-script 2D rigidbody overlay; see [`PendingRigidbody2D`]. Cleared
-    /// alongside [`OVERLAY`] at every script scope boundary.
+    /// Per-script 2D rigidbody overlay; see [`PendingRigidbody2D`]. Cleared at
+    /// every script scope boundary.
     static RIGIDBODY_2D_OVERLAY: RefCell<HashMap<Entity, PendingRigidbody2D>> =
         RefCell::new(HashMap::new());
-    /// Per-script 2D camera overlay; see [`PendingCamera2D`]. Cleared alongside
-    /// [`OVERLAY`] at every script scope boundary.
+    /// Per-script 2D camera overlay; see [`PendingCamera2D`]. Cleared at every
+    /// script scope boundary.
     static CAMERA_2D_OVERLAY: RefCell<HashMap<Entity, PendingCamera2D>> =
         RefCell::new(HashMap::new());
     /// Per-script sprite-renderer overlay; see [`PendingSpriteRenderer`].
     static SPRITE_RENDERER_OVERLAY: RefCell<HashMap<Entity, PendingSpriteRenderer>> =
         RefCell::new(HashMap::new());
     /// Per-script tilemap tile overlay: pending `acacia_tilemap_set_tile`
-    /// writes keyed by cell, `None` meaning "clear the cell". Cleared
-    /// alongside [`OVERLAY`] at every script scope boundary.
+    /// writes keyed by cell, `None` meaning "clear the cell". Cleared at every
+    /// script scope boundary.
     static TILEMAP_TILE_OVERLAY: RefCell<HashMap<Entity, HashMap<(u32, u32), Option<u16>>>> =
         RefCell::new(HashMap::new());
     /// Per-script 3D light overlay. The only deferred light value-write
     /// (`acacia_light_set`) replaces the whole component, so the overlay stores
-    /// the whole pending [`FfiLight`]. Cleared alongside [`OVERLAY`] at every
-    /// script scope boundary.
+    /// the whole pending [`FfiLight`]. Cleared at every script scope boundary.
     static LIGHT_OVERLAY: RefCell<HashMap<Entity, FfiLight>> = RefCell::new(HashMap::new());
     /// Per-script 2D light overlay. The only deferred 2D-light value-write
     /// (`acacia_light2d_set`) replaces the whole component, so the overlay stores
-    /// the whole pending [`FfiLight2D`]. Cleared alongside [`OVERLAY`] at every
-    /// script scope boundary.
+    /// the whole pending [`FfiLight2D`]. Cleared at every script scope boundary.
     static LIGHT_2D_OVERLAY: RefCell<HashMap<Entity, FfiLight2D>> = RefCell::new(HashMap::new());
     /// Per-script 2D shadow-caster overlay. The deferred shadow-caster writes
     /// (`acacia_shadow_caster2d_set`, `acacia_shadow_caster2d_clear`) replace the
     /// whole polygon, so the overlay stores the pending vertex buffer. Cleared
-    /// alongside [`OVERLAY`] at every script scope boundary.
+    /// at every script scope boundary.
     static SHADOW_CASTER_2D_OVERLAY: RefCell<HashMap<Entity, Vec<Vec2>>> =
         RefCell::new(HashMap::new());
     static BYTE_OVERLAY: RefCell<HashMap<(Entity, &'static str), Vec<u8>>> =
@@ -236,19 +231,18 @@ thread_local! {
         RefCell::new(HashMap::new());
 }
 
-/// Begin a per-script overlay scope, discarding any prior script's pending
-/// writes. Call immediately before invoking a script's callback.
+/// Begin a per-script overlay scope. Callback-local overlays are discarded,
+/// while successful phase-batched transform writes remain visible until the
+/// packet scope ends.
 pub fn begin_script_overlay() {
     let already_active = OVERLAY_SCOPE_ACTIVE.with(|active| active.replace(true));
     if !already_active {
         return;
     }
-    clear_script_overlays();
+    clear_callback_overlays();
 }
 
-fn clear_script_overlays() {
-    OVERLAY.with(|o| o.borrow_mut().clear());
-    OVERLAY_2D.with(|o| o.borrow_mut().clear());
+fn clear_callback_overlays() {
     CAMERA_OVERLAY.with(|o| o.borrow_mut().clear());
     RIGIDBODY_OVERLAY.with(|o| o.borrow_mut().clear());
     RIGIDBODY_2D_OVERLAY.with(|o| o.borrow_mut().clear());
@@ -270,12 +264,17 @@ fn clear_script_overlays() {
     BLEND_SHAPE_OVERLAY.with(|o| o.borrow_mut().clear());
 }
 
-/// End the current per-script overlay scope, discarding this script's pending
-/// writes. Call immediately after a script's callback returns.
+fn clear_transform_overlays() {
+    OVERLAY.with(|o| o.borrow_mut().clear());
+    OVERLAY_2D.with(|o| o.borrow_mut().clear());
+}
+
+/// End the current packet overlay scope and discard every pending overlay.
 pub fn end_script_overlay() {
     let was_active = OVERLAY_SCOPE_ACTIVE.with(|active| active.replace(false));
     if was_active {
-        clear_script_overlays();
+        clear_callback_overlays();
+        clear_transform_overlays();
     }
 }
 

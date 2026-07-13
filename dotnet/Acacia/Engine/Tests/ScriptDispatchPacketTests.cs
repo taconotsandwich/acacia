@@ -205,6 +205,42 @@ public sealed class ScriptDispatchPacketTests : IDisposable
     }
 
     [Fact]
+    public unsafe void OverlayEndExceptionIsContainedAsInternalResponse()
+    {
+        RuntimeGCHandle handle = RuntimeGCHandle.Alloc(new DispatchPacketNoopAwakeScript());
+        ScriptDispatchPacket.OverlayEndForTests = static () =>
+            throw new InvalidOperationException("injected overlay end failure");
+        try
+        {
+            byte[] packet = BuildLifecycleControl(
+                HandleBits(handle),
+                CanonicalEntryOffset,
+                CanonicalEntryOffset + ScriptPacketWire.DispatchLifecycleEntrySize,
+                CanonicalEntryOffset,
+                ScriptPacketWire.DispatchLifecycleEntrySize);
+
+            uint returned = Invoke(packet);
+            ScriptPacketHeader response = ScriptPacketWire.ReadHeader(packet);
+            string detail = new UTF8Encoding(false, true).GetString(
+                packet,
+                checked((int)response.PayloadOffset),
+                checked((int)response.PayloadLength));
+
+            Assert.Equal((uint)ScriptPacketStatus.Internal, returned);
+            Assert.Equal(ScriptPacketStatus.Internal, response.Status);
+            Assert.Equal(
+                ScriptPacketFlags.Response | ScriptPacketFlags.Fatal,
+                response.Flags);
+            Assert.Contains("injected overlay end failure", detail);
+        }
+        finally
+        {
+            ScriptDispatchPacket.OverlayEndForTests = static () => { };
+            handle.Free();
+        }
+    }
+
+    [Fact]
     public void ThrowingDestroyStillClearsCurrentAndFreesHandle()
     {
         ulong handle = MarshalHelper.Alloc(new DispatchPacketThrowingDestroyScript());

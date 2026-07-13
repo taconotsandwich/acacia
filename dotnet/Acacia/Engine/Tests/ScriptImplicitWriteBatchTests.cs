@@ -66,7 +66,7 @@ public sealed class ScriptImplicitWriteBatchTests : IDisposable
     }
 
     [Fact]
-    public void UncachedReadFlushesCurrentOwnerBeforeFetch()
+    public void UncachedReadFetchesBeforeCallbackCommit()
     {
         (ScriptOwnerCache owner, ImplicitBatchExchange exchange) = CreateOwner();
         _ = owner.DynamicField(FieldA);
@@ -78,9 +78,83 @@ public sealed class ScriptImplicitWriteBatchTests : IDisposable
             Assert.Equal([0x20], owner.DynamicField(FieldB).Bytes);
         }));
 
-        Assert.Equal(["PATCH:1", "FETCH:2"], exchange.Operations);
+        Assert.Equal(["FETCH:2", "PATCH:1"], exchange.Operations);
         Assert.Equal(1, exchange.PatchCount);
         Assert.Equal([0x13], owner.DynamicField(FieldA).Bytes);
+    }
+
+    [Fact]
+    public void UncachedReadThenExceptionRollsBackWithoutPatch()
+    {
+        (ScriptOwnerCache owner, ImplicitBatchExchange exchange) = CreateOwner();
+        _ = owner.DynamicField(FieldA);
+        exchange.Operations.Clear();
+
+        Assert.Null(ScriptBridge.GuardForDispatchPacket("early-read-rollback", 1, () =>
+        {
+            owner.WriteDynamic(FieldA, [0x13]);
+            Assert.Equal([0x20], owner.DynamicField(FieldB).Bytes);
+            throw new InvalidOperationException("callback failed after fetch");
+        }));
+
+        Assert.Equal(["FETCH:2"], exchange.Operations);
+        Assert.Equal(0, exchange.PatchCount);
+        Assert.Equal([0x10], owner.DynamicField(FieldA).Bytes);
+    }
+
+    [Fact]
+    public void ExplicitBatchThenExceptionRollsBackAllPendingWritesWithoutPatch()
+    {
+        (ScriptOwnerCache owner, ImplicitBatchExchange exchange) = CreateOwner();
+        _ = owner.DynamicField(FieldA);
+        _ = owner.DynamicField(FieldB);
+        exchange.Operations.Clear();
+
+        Assert.Null(ScriptBridge.GuardForDispatchPacket("explicit-batch-rollback", 1, () =>
+        {
+            owner.WriteDynamic(FieldA, [0x15]);
+            owner.WriteBatch(
+                [new ScriptBatchFieldWrite(FieldB, -1, new byte[] { 0x25 })]);
+            Assert.Equal([0x15], owner.DynamicField(FieldA).Bytes);
+            Assert.Equal([0x25], owner.DynamicField(FieldB).Bytes);
+            throw new InvalidOperationException("callback failed after explicit batch");
+        }));
+
+        Assert.Empty(exchange.Operations);
+        Assert.Equal(0, exchange.PatchCount);
+        Assert.Equal([0x10], owner.DynamicField(FieldA).Bytes);
+        Assert.Equal([0x20], owner.DynamicField(FieldB).Bytes);
+    }
+
+    [Fact]
+    public void NoWriteCallbackDoesNotAllocateImplicitBatchState()
+    {
+        Assert.False(ScriptOwnerCache.ImplicitWriteBatchAllocatedForTests);
+
+        Assert.Null(ScriptBridge.GuardForDispatchPacket("no-write", 1, static () =>
+        {
+            Assert.False(ScriptOwnerCache.ImplicitWriteBatchAllocatedForTests);
+        }));
+
+        Assert.False(ScriptOwnerCache.ImplicitWriteBatchAllocatedForTests);
+    }
+
+    [Fact]
+    public void PreviouslyResolvedFieldRejectsPendingResolutionAndRollsBack()
+    {
+        (ScriptOwnerCache owner, ImplicitBatchExchange exchange) = CreateOwner();
+        _ = owner.DynamicReferenceField(FieldA);
+        exchange.Operations.Clear();
+
+        Assert.Null(ScriptBridge.GuardForDispatchPacket("pending-resolve", 1, () =>
+        {
+            owner.WriteDynamic(FieldA, [0x16]);
+            _ = owner.DynamicReferenceField(FieldA);
+        }));
+
+        Assert.Empty(exchange.Operations);
+        Assert.Equal(0, exchange.PatchCount);
+        Assert.Equal([0x10], owner.DynamicField(FieldA).Bytes);
     }
 
     [Fact]

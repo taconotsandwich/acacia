@@ -98,6 +98,19 @@ mod tests {
     }
 
     #[test]
+    fn plugin_fresh_world_without_script_type_map_updates_without_dispatch_index() {
+        let mut app = App::new();
+        app.add_plugin(ScriptingPlugin);
+
+        app.update();
+
+        assert!(app
+            .world
+            .get_resource::<crate::systems::ScriptDispatchIndex>()
+            .is_none());
+    }
+
+    #[test]
     fn plugin_registers_clone_safe_reference_table_component() {
         let mut app = App::new();
         app.add_plugin(ScriptingPlugin);
