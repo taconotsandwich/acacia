@@ -12,12 +12,15 @@
          (TestHelper drives it directly). -->
     <AcaciaEntryAssembly>true</AcaciaEntryAssembly>
     <AcaciaEditor>true</AcaciaEditor>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+    <CompilerGeneratedFilesOutputPath>$(BaseIntermediateOutputPath)generated</CompilerGeneratedFilesOutputPath>
   </PropertyGroup>
   <ItemGroup>
     <CompilerVisibleProperty Include="AcaciaGameAssembly" />
     <CompilerVisibleProperty Include="AcaciaEntryAssembly" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../ScriptPackageAssembly/ScriptPackageAssembly.csproj" />
     <ProjectReference Include="../../../../../dotnet/Acacia/Engine/Acacia.Engine.csproj"
                       AdditionalProperties="AcaciaEditor=true" />
     <ProjectReference Include="../../../../../dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj"
@@ -39,7 +42,7 @@
   <Target Name="AcaciaWeaveAssembly"
           Condition="'$(AcaciaGameAssembly)' == 'true'"
           AfterTargets="Compile"
-          Inputs="@(IntermediateAssembly)"
+          Inputs="@(IntermediateAssembly);@(AcaciaWeaverTool)"
           Outputs="@(IntermediateAssembly-&gt;'%(FullPath).acaciaweaved')">
     <Error Condition="'@(AcaciaWeaverTool)' == ''"
            Text="Acacia IL weaver tool path was not resolved from the Weaver ProjectReference; the fixture assembly cannot be woven." />
@@ -48,5 +51,17 @@
                       Overwrite="true" />
     <Exec Command="dotnet &quot;@(AcaciaWeaverTool)&quot; --assembly &quot;@(IntermediateAssembly-&gt;'%(FullPath)')&quot; --references-file &quot;$(IntermediateOutputPath)acacia-weaver-refs.txt&quot;" />
     <Touch Files="@(IntermediateAssembly-&gt;'%(FullPath).acaciaweaved')" AlwaysCreate="true" />
+  </Target>
+  <Target Name="AcaciaWriteMetadataAssemblyList"
+          Condition="'$(AcaciaEntryAssembly)' == 'true' And '$(AcaciaMetadataAssemblyList)' != ''"
+          AfterTargets="Build">
+    <ItemGroup>
+      <_AcaciaMetadataAssembly Include="$(TargetPath)" />
+      <_AcaciaMetadataAssembly Include="@(ReferencePath)"
+          Condition="'%(ReferencePath.ReferenceSourceTarget)' == 'ProjectReference' And '%(ReferencePath.Extension)' == '.dll' And '%(ReferencePath.Filename)' != 'Acacia.Engine'" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(AcaciaMetadataAssemblyList)"
+                      Lines="@(_AcaciaMetadataAssembly-&gt;'%(FullPath)')"
+                      Overwrite="true" />
   </Target>
 </Project>

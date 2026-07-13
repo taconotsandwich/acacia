@@ -15709,47 +15709,47 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Register a script type with the engine.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_type")]
+    /// <summary>Begin a fresh transactional managed script registration set.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_registration_begin")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_script_register_type_native(ScriptTypeId type_id, IntPtr name_ptr, int name_len, byte callback_mask);
+    private static partial StatusCode acacia_script_registration_begin_native();
 
-    internal static StatusCode acacia_script_register_type(ScriptTypeId type_id, IntPtr name_ptr, int name_len, byte callback_mask)
+    internal static StatusCode acacia_script_registration_begin()
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_script_register_type_native(type_id, name_ptr, name_len, callback_mask);
+            return acacia_script_registration_begin_native();
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_script_register_type_native(type_id, name_ptr, name_len, callback_mask);
+            return acacia_script_registration_begin_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_registration_begin", __ffiStart);
+        }
+    }
+
+    /// <summary>Register a script type with the engine.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_type")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_register_type_native(ScriptTypeId type_id, ulong layout_fingerprint, IntPtr name_ptr, int name_len, byte callback_mask);
+
+    internal static StatusCode acacia_script_register_type(ScriptTypeId type_id, ulong layout_fingerprint, IntPtr name_ptr, int name_len, byte callback_mask)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_register_type_native(type_id, layout_fingerprint, name_ptr, name_len, callback_mask);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_register_type_native(type_id, layout_fingerprint, name_ptr, name_len, callback_mask);
         }
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_register_type", __ffiStart);
-        }
-    }
-
-    /// <summary>Register a script field blob layout with the engine.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_field_blob")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_script_register_field_blob_native(ScriptTypeId type_id, uint blob_size, uint blob_alignment);
-
-    internal static StatusCode acacia_script_register_field_blob(ScriptTypeId type_id, uint blob_size, uint blob_alignment)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_script_register_field_blob_native(type_id, blob_size, blob_alignment);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_script_register_field_blob_native(type_id, blob_size, blob_alignment);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_register_field_blob", __ffiStart);
         }
     }
 

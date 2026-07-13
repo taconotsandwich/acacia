@@ -30,6 +30,9 @@ namespace Acacia.SourceGenerator
         private const string TaskAttributeName = "TaskAttribute";
         private const string ActionAttributeName = "ActionAttribute";
 
+        private const string EngineAssemblyName = "Acacia.Engine";
+        private const string BehaviorNamespace = "Acacia.Engine.Behavior";
+
         private const string LeafTableType = "global::Acacia.Engine.Behavior.LeafTable";
         private const string LeafProviderType = "global::Acacia.Engine.Behavior.ILeafProvider";
         private const string LeafKindType = "global::Acacia.Engine.Behavior.LeafKind";
@@ -191,6 +194,8 @@ namespace Acacia.SourceGenerator
             foreach (AttributeData attr in method.GetAttributes())
             {
                 string? attrName = attr.AttributeClass?.Name;
+                if (!IsExactBehaviorType(attr.AttributeClass, attrName))
+                    continue;
                 LeafKind? matched = attrName switch
                 {
                     ConditionAttributeName => LeafKind.Condition,
@@ -260,30 +265,39 @@ namespace Acacia.SourceGenerator
             switch (kind)
             {
                 case LeafKind.Condition:
-                {
-                    bool returnsBool = method.ReturnType.SpecialType == SpecialType.System_Boolean;
-                    if (returnsBool && noParams && noTypeParams && notStatic)
-                        return null;
-                    return $"[Condition] method '{method.Name}' must be a non-static parameterless method returning bool (bool {method.Name}()).";
-                }
+                    {
+                        bool returnsBool = method.ReturnType.SpecialType == SpecialType.System_Boolean;
+                        if (returnsBool && noParams && noTypeParams && notStatic)
+                            return null;
+                        return $"[Condition] method '{method.Name}' must be a non-static parameterless method returning bool (bool {method.Name}()).";
+                    }
                 case LeafKind.Task:
-                {
-                    bool returnsStatus =
-                        method.ReturnType.Name == "LayerStatus" &&
-                        method.ReturnType.ContainingNamespace?.ToDisplayString() == "Acacia.Engine.Behavior";
-                    if (returnsStatus && noParams && noTypeParams && notStatic)
-                        return null;
-                    return $"[Task] method '{method.Name}' must be a non-static parameterless method returning Acacia.Engine.Behavior.LayerStatus (LayerStatus {method.Name}()).";
-                }
+                    {
+                        bool returnsStatus =
+                            method.ReturnType is INamedTypeSymbol namedReturn &&
+                            IsExactBehaviorType(namedReturn, "LayerStatus");
+                        if (returnsStatus && noParams && noTypeParams && notStatic)
+                            return null;
+                        return $"[Task] method '{method.Name}' must be a non-static parameterless method returning Acacia.Engine.Behavior.LayerStatus (LayerStatus {method.Name}()).";
+                    }
                 case LeafKind.Action:
-                {
-                    if (method.ReturnsVoid && noParams && noTypeParams && notStatic)
-                        return null;
-                    return $"[Action] method '{method.Name}' must be a non-static parameterless method returning void (void {method.Name}()).";
-                }
+                    {
+                        if (method.ReturnsVoid && noParams && noTypeParams && notStatic)
+                            return null;
+                        return $"[Action] method '{method.Name}' must be a non-static parameterless method returning void (void {method.Name}()).";
+                    }
                 default:
                     return null;
             }
+        }
+
+        private static bool IsExactBehaviorType(INamedTypeSymbol? symbol, string? name)
+        {
+            return symbol != null &&
+                name != null &&
+                symbol.Name == name &&
+                symbol.ContainingNamespace?.ToDisplayString() == BehaviorNamespace &&
+                symbol.ContainingAssembly?.Name == EngineAssemblyName;
         }
 
         private static void EmitForClass(SourceProductionContext spc, LeafClassInfo info)

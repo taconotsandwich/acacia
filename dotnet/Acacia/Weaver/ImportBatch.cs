@@ -1,6 +1,8 @@
+using System.Buffers.Binary;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
 using Mono.Cecil;
 using Acacia.Weaver.Passes;
@@ -13,9 +15,9 @@ namespace Acacia.Weaver;
 /// <param name="Candidates">
 /// Prebuilt reference DLLs to consider (MSBuild <c>@(ReferencePath)</c> after a
 /// coarse pre-filter). The batch itself applies the authoritative
-/// qualification: references the engine, is not the engine, contains
-/// <c>AcaciaScript</c> subclasses, and is not already woven by this exact
-/// weaver version. An existing facade does not skip validation.
+/// qualification: references the engine, is not the engine, contains game script
+/// or data types, and either needs weaving or already carries exact-current shipped
+/// metadata. An existing facade does not skip validation.
 /// </param>
 /// <param name="ReferencePaths">
 /// The full <c>@(ReferencePath)</c> set, seeding the Cecil resolver so the base
@@ -24,18 +26,21 @@ namespace Acacia.Weaver;
 /// <param name="CacheDir">
 /// Per-project intermediate cache directory (under <c>obj</c>). Each qualifying
 /// original is woven into
-/// <c>{CacheDir}/v{Weaver.Version}-{contentHash}/{fileName}</c>; the original is
-/// never mutated. Versioning the identity prevents an older facade-only weave
-/// from masquerading as a current cache hit.
+/// <c>{CacheDir}/v{Weaver.Version}-{contentHash}-{referenceHash}/{fileName}</c>;
+/// the original is never mutated. Versioning the identity prevents an older
+/// facade-only weave or one resolved against different dependencies from
+/// masquerading as a current cache hit.
 /// </param>
 /// <param name="OriginalsOut">Plan file listing the originals that were retargeted.</param>
 /// <param name="WovensOut">Plan file listing the parallel woven copies.</param>
+/// <param name="MetadataOut">Plan file listing every exact-current metadata input.</param>
 public sealed record ImportBatchOptions(
     IReadOnlyList<string> Candidates,
     IReadOnlyList<string> ReferencePaths,
     string CacheDir,
     string OriginalsOut,
-    string WovensOut);
+    string WovensOut,
+    string MetadataOut);
 
 /// <summary>
 /// Weaves every qualifying prebuilt game-library reference into a per-project
@@ -56,10 +61,12 @@ public static class ImportBatch
     public static void Run(ImportBatchOptions options)
     {
         Directory.CreateDirectory(options.CacheDir);
+        string referenceInputsHash = ReferenceInputsHash(options.ReferencePaths);
 
         var originals = new List<string>();
         var wovens = new List<string>();
         var diagnostics = new List<string>();
+        var metadata = new List<string>();
 
         foreach (string candidate in options.Candidates)
         {
@@ -68,17 +75,24 @@ public static class ImportBatch
                 continue;
             }
 
-            if (!Qualifies(candidate, options.ReferencePaths))
+            ImportCandidateKind kind = Classify(candidate, options.ReferencePaths);
+            if (kind == ImportCandidateKind.Excluded)
             {
                 continue;
             }
+            if (kind == ImportCandidateKind.CurrentWoven)
+            {
+                _ = ShippedMetadataCompiler.Extract(candidate);
+                metadata.Add(Path.GetFullPath(candidate));
+                continue;
+            }
 
-            string cacheIdentity = $"v{Weaver.Version}-{ContentHash(candidate)}";
+            string cacheIdentity =
+                $"v{Weaver.Version}-{ContentHash(candidate)}-{referenceInputsHash}";
             string wovenDir = Path.Combine(options.CacheDir, cacheIdentity);
             string wovenPath = Path.Combine(wovenDir, Path.GetFileName(candidate));
 
-            bool cacheHit = File.Exists(wovenPath) &&
-                Weaver.Inspect(wovenPath) == Weaver.Version;
+            bool cacheHit = IsValidCacheHit(candidate, wovenPath);
             if (!cacheHit)
             {
                 Directory.CreateDirectory(wovenDir);
@@ -99,10 +113,14 @@ public static class ImportBatch
 
             originals.Add(Path.GetFullPath(candidate));
             wovens.Add(Path.GetFullPath(wovenPath));
+            metadata.Add(Path.GetFullPath(wovenPath));
         }
 
         File.WriteAllLines(options.OriginalsOut, originals);
         File.WriteAllLines(options.WovensOut, wovens);
+        File.WriteAllLines(
+            options.MetadataOut,
+            metadata.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
 
         // Canonical MSBuild warnings on stdout: the Exec task parses these and
         // raises them as real build warnings so the gaps are never silent.
@@ -113,10 +131,12 @@ public static class ImportBatch
     }
 
     /// <summary>
-    /// The authoritative import-qualification test. A candidate qualifies only
-    /// when it is a prebuilt game library the source generator never processed.
+    /// The authoritative import-qualification test for generatorless imports,
+    /// source-built references, and exact-current woven metadata inputs.
     /// </summary>
-    private static bool Qualifies(string path, IReadOnlyList<string> references)
+    private static ImportCandidateKind Classify(
+        string path,
+        IReadOnlyList<string> references)
     {
         string directory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".";
         using var resolver = new WeaverAssemblyResolver(directory, references);
@@ -131,22 +151,29 @@ public static class ImportBatch
         ModuleDefinition module = assembly.MainModule;
         if (ImportFacadePass.IsEngineAssembly(module))
         {
-            return false;
+            return ImportCandidateKind.Excluded;
         }
         if (!ImportFacadePass.ReferencesEngine(module))
         {
-            return false;
+            return ImportCandidateKind.Excluded;
         }
-        if (ImportFacadePass.EnumerateScripts(module).Count == 0)
+        bool containsDataAssets = ImportFacadePass.ContainsDataAssets(module);
+        bool hasGeneratedEcsManifest = ImportFacadePass.HasGeneratedEcsManifest(module);
+        ImportFacadePass.ThrowIfGeneratedDataFacadeMissing(module);
+        if (containsDataAssets && !hasGeneratedEcsManifest)
         {
-            return false;
+            ImportFacadePass.ThrowIfImportedDataAssets(module);
+        }
+        if (ImportFacadePass.EnumerateScripts(module).Count == 0 && !containsDataAssets)
+        {
+            return ImportCandidateKind.Excluded;
         }
 
         if (MarkerPass.TryGetVersion(assembly, out int markerVersion))
         {
             if (markerVersion == Weaver.Version)
             {
-                return false;
+                return ImportCandidateKind.CurrentWoven;
             }
 
             throw new WeaverException(
@@ -155,13 +182,87 @@ public static class ImportBatch
                 $"version {Weaver.Version}. Supply the original unweaved DLL so it can be fully " +
                 "qualified and validated.");
         }
-        return true;
+        return ImportCandidateKind.NeedsWeave;
+    }
+
+    private enum ImportCandidateKind
+    {
+        Excluded,
+        NeedsWeave,
+        CurrentWoven,
     }
 
     private static string ContentHash(string path)
     {
-        ulong hash = XxHash64.Hash(File.ReadAllBytes(path));
-        return hash.ToString("x16");
+        return Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
+    }
+
+    private static string ReferenceInputsHash(IReadOnlyList<string> references)
+    {
+        string[] paths = references
+            .Where(File.Exists)
+            .Select(Path.GetFullPath)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        using IncrementalHash digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (string path in paths)
+        {
+            byte[] snapshot = File.ReadAllBytes(path);
+            AppendDigestValue(digest, Encoding.UTF8.GetBytes(path));
+            AppendDigestValue(digest, Encoding.UTF8.GetBytes(AssemblyIdentity(snapshot)));
+            AppendDigestValue(digest, SHA256.HashData(snapshot));
+        }
+        return Convert.ToHexString(digest.GetHashAndReset()).ToLowerInvariant();
+    }
+
+    private static string AssemblyIdentity(byte[] snapshot)
+    {
+        try
+        {
+            using var stream = new MemoryStream(snapshot, writable: false);
+            using AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(stream);
+            return assembly.Name.FullName;
+        }
+        catch (BadImageFormatException)
+        {
+            return "<non-managed>";
+        }
+    }
+
+    private static void AppendDigestValue(IncrementalHash digest, byte[] value)
+    {
+        Span<byte> length = stackalloc byte[sizeof(uint)];
+        BinaryPrimitives.WriteUInt32LittleEndian(length, checked((uint)value.Length));
+        digest.AppendData(length);
+        digest.AppendData(value);
+    }
+
+    private static bool IsValidCacheHit(string originalPath, string wovenPath)
+    {
+        if (!File.Exists(wovenPath))
+            return false;
+        try
+        {
+            if (Weaver.Inspect(wovenPath) != Weaver.Version)
+                return false;
+            using AssemblyDefinition original = AssemblyDefinition.ReadAssembly(originalPath);
+            using AssemblyDefinition woven = AssemblyDefinition.ReadAssembly(wovenPath);
+            if (!string.Equals(
+                    original.Name.FullName,
+                    woven.Name.FullName,
+                    StringComparison.Ordinal) ||
+                original.MainModule.Mvid != woven.MainModule.Mvid)
+            {
+                return false;
+            }
+            _ = ShippedMetadataCompiler.Extract(wovenPath);
+            return true;
+        }
+        catch (Exception error) when (error is IOException or BadImageFormatException or WeaverException)
+        {
+            return false;
+        }
     }
 
     private static void CopySiblingPdb(string original, string wovenPath)

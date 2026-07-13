@@ -530,7 +530,9 @@ public sealed partial class Tier1FieldWeavePass
             return false;
         }
         return field.IsPublic || field.CustomAttributes.Any(attribute =>
-            attribute.AttributeType.Name is "SerializeField" or "SerializeFieldAttribute");
+            IsExactEngineType(
+                attribute.AttributeType,
+                "Acacia.Engine.SerializeFieldAttribute"));
     }
 
     private static void ValidateAggregateDynamicReferenceLeafPlan(
@@ -734,6 +736,7 @@ public sealed partial class Tier1FieldWeavePass
             manifest.HasInitializer)
         {
             StorageName = leaf.StorageName,
+            FieldId = leaf.FieldId,
         };
         CreateAggregateScalarLeafMethods(module, api, owner, scalar, leaf);
     }
@@ -759,7 +762,8 @@ public sealed partial class Tier1FieldWeavePass
             return (FieldWeaveKind.Value, null);
         }
         if (manifest.Tag == AssetRefTypeTag && valueType is GenericInstanceType asset &&
-            asset.ElementType.FullName == AssetRefOpenTypeName && asset.GenericArguments.Count == 1)
+            IsExactEngineType(asset.ElementType, AssetRefOpenTypeName) &&
+            asset.GenericArguments.Count == 1)
         {
             ValidateFixedStorageShape(manifest, site.FullName);
             return (FieldWeaveKind.AssetRef, asset.GenericArguments[0]);
@@ -812,6 +816,7 @@ public sealed partial class Tier1FieldWeavePass
             leaf.DynamicField!.HasInitializer)
         {
             StorageName = leaf.StorageName,
+            FieldId = leaf.FieldId,
         };
         CreateAggregateScalarLeafMethods(module, api, owner, scalar, leaf);
     }
@@ -891,6 +896,7 @@ public sealed partial class Tier1FieldWeavePass
             manifest.HasInitializer)
         {
             AggregateCodec = codec,
+            FieldId = leaf.FieldId,
         };
         CreateArrayForwarders(module, api, field);
         leaf.Array = field;
@@ -933,6 +939,7 @@ public sealed partial class Tier1FieldWeavePass
             manifest.HasInitializer)
         {
             AggregateCodec = codec,
+            FieldId = leaf.FieldId,
         };
         CreateListForwarders(module, api, field);
         leaf.List = field;
@@ -991,6 +998,7 @@ public sealed partial class Tier1FieldWeavePass
         {
             KeyAggregateCodec = keyCodec,
             ValueAggregateCodec = valueCodec,
+            FieldId = leaf.FieldId,
         };
         CreateDictionaryForwarders(module, api, field);
         leaf.Dictionary = field;
@@ -1034,6 +1042,7 @@ public sealed partial class Tier1FieldWeavePass
             manifest.HasInitializer)
         {
             AggregateCodec = codec,
+            FieldId = leaf.FieldId,
         };
         CreateSetForwarders(module, api, field);
         leaf.Set = field;
@@ -1067,6 +1076,7 @@ public sealed partial class Tier1FieldWeavePass
         var loopCheck = Instruction.Create(OpCodes.Nop);
         var loopBody = Instruction.Create(OpCodes.Nop);
         il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldc_I4, checked((int)leaf.FieldId));
         il.Emit(OpCodes.Ldstr, leaf.StorageName);
         il.Emit(OpCodes.Call, api.IsDynamicCollectionNull);
         il.Emit(OpCodes.Brfalse, nonNull);
@@ -1119,6 +1129,7 @@ public sealed partial class Tier1FieldWeavePass
         ILProcessor il = getter.Body.GetILProcessor();
         var nonNull = Instruction.Create(OpCodes.Nop);
         il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldc_I4, checked((int)leaf.FieldId));
         il.Emit(OpCodes.Ldstr, leaf.StorageName);
         il.Emit(OpCodes.Call, api.IsDynamicCollectionNull);
         il.Emit(OpCodes.Brfalse, nonNull);
@@ -2727,7 +2738,7 @@ public sealed partial class Tier1FieldWeavePass
         }
 
         if (tag == AssetRefTypeTag && type is GenericInstanceType assetRef &&
-            assetRef.ElementType.FullName == AssetRefOpenTypeName &&
+            IsExactEngineType(assetRef.ElementType, AssetRefOpenTypeName) &&
             assetRef.GenericArguments.Count == 1)
         {
             return (AggregateLeafKind.AssetRef, assetRef.GenericArguments[0]);

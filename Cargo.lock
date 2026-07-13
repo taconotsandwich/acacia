@@ -346,6 +346,7 @@ dependencies = [
  "acacia-light",
  "acacia-mesh",
  "acacia-node",
+ "acacia-pkg",
  "acacia-project",
  "acacia-scripting-core",
  "acacia-shader",

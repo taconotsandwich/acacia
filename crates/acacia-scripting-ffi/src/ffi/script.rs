@@ -12,16 +12,17 @@ pub use attach::{
     acacia_script_detach_for_reload_from_world, acacia_script_set_enabled,
 };
 pub use fatal::acacia_script_report_engine_access_fatal;
-pub use fields::{acacia_field_map_load, acacia_script_register_field_blob};
+pub use fields::acacia_field_map_load;
 #[cfg(test)]
-use fields::{align_up, pending_script_blob};
+use fields::{align_up, pending_script_blob, register_field_blob_layout};
 pub use lookup::acacia_script_collect_handles;
 pub use overlay::{acacia_script_overlay_begin, acacia_script_overlay_end};
 pub use packet::acacia_script_exchange;
 pub use reference::collect_deferred_script_references_from_world;
 pub use registry::{
-    acacia_script_register_type, acacia_script_set_disallow_multiple,
-    acacia_script_set_execution_order, acacia_script_set_required_components,
+    acacia_script_register_type, acacia_script_registration_begin,
+    acacia_script_set_disallow_multiple, acacia_script_set_execution_order,
+    acacia_script_set_required_components,
 };
 
 pub(crate) fn remove_script_packet_entity(

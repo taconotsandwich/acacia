@@ -208,6 +208,8 @@ pub struct DynamicFieldDefault {
 pub struct FieldBlobEntry {
     /// xxHash64 of the fully-qualified type name.
     pub type_id: u64,
+    /// Canonical packet/reference layout fingerprint shipped by the weaver.
+    pub layout_fingerprint: u64,
     /// xxHash64 IDs of historical fully-qualified type names.
     pub type_aliases: Vec<u64>,
     /// Total blob size in bytes (including padding).
@@ -254,9 +256,7 @@ impl FieldMapMetadata {
     }
 }
 
-/// Version 6 adds normalized serialized-reference contracts, RID-bearing
-/// roles, and concrete reference-type mini-layouts.
-pub const VERSION: u16 = 6;
+pub const VERSION: u16 = 7;
 
 pub(crate) fn u64_to_toml(value: u64) -> toml::Value {
     match i64::try_from(value) {

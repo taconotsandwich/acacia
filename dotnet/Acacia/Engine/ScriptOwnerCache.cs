@@ -552,7 +552,8 @@ internal sealed class ScriptOwnerCache
         {
             EvictAll();
             throw new ScriptDispatchFatalException(
-                "Script owner FETCH response was not observable; all owner caches were evicted.",
+                "Script owner FETCH response was not observable; all owner caches were evicted. " +
+                $"Cause: {error.Message}",
                 error);
         }
         using (response)

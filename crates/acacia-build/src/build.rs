@@ -30,8 +30,8 @@ mod fs;
 mod managed;
 #[path = "build/managed_coreclr.rs"]
 mod managed_coreclr;
-#[path = "build/managed_field_scanner.rs"]
-mod managed_field_scanner;
+#[path = "build/managed_metadata.rs"]
+mod managed_metadata;
 #[path = "build/managed_msbuild.rs"]
 mod managed_msbuild;
 #[path = "build/managed_packages.rs"]

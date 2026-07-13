@@ -19,6 +19,8 @@ use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::DynamicScriptFields;
 
 type TestSerializationInitFn = unsafe extern "C" fn() -> i32;
+type VerifySerializerCompositionFn = unsafe extern "C" fn() -> i32;
+const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
 
 fn fixture_dir() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -65,60 +67,94 @@ fn engine_dll_path() -> std::path::PathBuf {
         .join("Acacia.Engine.dll")
 }
 
-fn run_field_scanner(assembly_dll: &Path, output_name: &str) -> std::path::PathBuf {
+fn emit_woven_metadata(assembly_dll: &Path, output_name: &str) -> std::path::PathBuf {
     let _guard = BUILD_LOCK
         .get_or_init(|| Mutex::new(()))
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
-    let scanner = workspace
+    let weaver = workspace
         .join("dotnet")
         .join("Acacia")
-        .join("FieldScanner")
-        .join("FieldScanner.csproj");
+        .join("Weaver")
+        .join("Acacia.Weaver.csproj");
     let output = fixture_dir().join("obj").join(output_name);
     let rust_output = output.join("rust");
     let bin_output = output.join("bin");
-    let status = std::process::Command::new("dotnet")
+    let mut command = std::process::Command::new("dotnet");
+    command
         .arg("run")
         .arg("-c")
         .arg("Release")
         .arg("--project")
-        .arg(scanner)
+        .arg(weaver)
         .arg("--")
+        .arg("--metadata")
         .arg("--assembly")
-        .arg(assembly_dll)
-        .arg("--rust-output")
+        .arg(assembly_dll);
+    let package_dll = assembly_dll.with_file_name("ScriptPackageAssembly.dll");
+    if package_dll.is_file() {
+        command.arg("--assembly").arg(package_dll);
+    }
+    let status = command
+        .arg("--rust-output-dir")
         .arg(&rust_output)
-        .arg("--bin-output")
+        .arg("--binary-output-dir")
         .arg(&bin_output)
         .status()
-        .expect("failed to run the field scanner");
+        .expect("failed to run Weaver metadata extraction");
     assert!(
         status.success(),
-        "field scanner must accept the woven fixture"
+        "Weaver metadata extraction must accept the exact woven fixture"
     );
+    assert!(rust_output.join("script_fields.rs").is_file());
+    assert!(bin_output.join("field_map.bin").is_file());
+    assert!(bin_output.join("behavior_manifest.json").is_file());
+    assert!(bin_output.join("data_manifest.json").is_file());
+    assert!(bin_output.join("descriptor_manifest.json").is_file());
     bin_output
 }
 
-fn scanned_field_map_dir(assembly_dll: &Path) -> std::path::PathBuf {
+fn woven_metadata_dir(assembly_dll: &Path) -> std::path::PathBuf {
     static BIN_OUTPUT: OnceLock<std::path::PathBuf> = OnceLock::new();
     BIN_OUTPUT
-        .get_or_init(|| run_field_scanner(assembly_dll, "aggregate-lifecycle-field-map"))
+        .get_or_init(|| emit_woven_metadata(assembly_dll, "aggregate-lifecycle-field-map"))
         .clone()
 }
 
-fn scanned_field_map_entries(assembly_dll: &Path) -> Vec<FieldBlobEntry> {
+fn woven_field_map_entries(assembly_dll: &Path) -> Vec<FieldBlobEntry> {
     static ENTRIES: OnceLock<Vec<FieldBlobEntry>> = OnceLock::new();
     ENTRIES
         .get_or_init(|| {
             acacia_scripting_core::field_map::load_field_map(
-                &scanned_field_map_dir(assembly_dll).join("field_map.bin"),
+                &woven_metadata_dir(assembly_dll).join("field_map.bin"),
             )
             .expect("field_map.bin emitted for the woven fixture must load")
             .script_types
         })
         .clone()
+}
+
+#[test]
+fn woven_fixture_emits_complete_weaver_metadata() {
+    let (assembly_dll, _) = build_and_get_paths();
+    let metadata_dir = woven_metadata_dir(&assembly_dll);
+    let field_map = acacia_scripting_core::field_map::load_named_field_map(&metadata_dir)
+        .expect("load paired Weaver metadata for the exact woven fixture");
+    assert!(field_map
+        .get_by_name("ScriptTestAssembly.AggregateLifecycleScript")
+        .is_some());
+    assert!(field_map
+        .get_by_name("ScriptPackageAssembly.ReferencedPackageScript")
+        .is_some());
+}
+
+fn script_layout_fingerprint(world: &World, type_id: ScriptTypeId) -> u64 {
+    world
+        .resource::<FieldMapResource>()
+        .get_by_id(type_id.0)
+        .expect("registered script field metadata")
+        .layout_fingerprint
 }
 
 struct ScopedEnvironmentVariable {
@@ -223,6 +259,23 @@ fn initialize_test_serialization(runtime: &CoreClrRuntime, assembly_dll: &Path) 
     });
 }
 
+#[test]
+fn entry_and_package_generated_serializers_compose() {
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let runtime = shared_host().runtime();
+    initialize_test_serialization(runtime, &assembly_dll);
+    let pointer = runtime
+        .get_function_pointer(
+            &assembly_dll,
+            "ScriptTestAssembly.TestHelper, ScriptTestAssembly",
+            "VerifyEntryPackageSerializerComposition",
+        )
+        .expect("entry/package serializer composition helper must resolve");
+    let verify: VerifySerializerCompositionFn = unsafe { std::mem::transmute(pointer) };
+    assert_eq!(unsafe { verify() }, 0);
+}
+
 fn proxy_dispatcher(runtime: &CoreClrRuntime, assembly_dll: &Path) -> ScriptDispatcher {
     let pointer = runtime
         .get_function_pointer(
@@ -255,6 +308,17 @@ fn setup_world_with_managed_dispatcher() -> (MutexGuard<'static, ()>, World) {
     let mut world = World::new();
     insert_dispatcher(&mut world, dispatcher);
     world.insert_resource(data_dispatcher);
+    world.insert_resource(ScriptTypeMap::new());
+    (serial, world)
+}
+
+fn setup_world_with_fixture_dispatcher(assembly_dll: &Path) -> (MutexGuard<'static, ()>, World) {
+    let serial = serial();
+    let mut world = World::new();
+    insert_dispatcher(
+        &mut world,
+        proxy_dispatcher(shared_host().runtime(), assembly_dll),
+    );
     world.insert_resource(ScriptTypeMap::new());
     (serial, world)
 }
@@ -308,6 +372,15 @@ fn retain_managed_pinvoke_exports() {
             as unsafe extern "C" fn(FfiEntity, *const FfiTransform3D) -> StatusCode,
     );
     std::hint::black_box(
+        acacia_scripting::ffi::transform3d::acacia_entity_set_transform_3d_batch
+            as unsafe extern "C" fn(
+                *const FfiEntity,
+                *const FfiTransform3D,
+                *mut StatusCode,
+                usize,
+            ) -> StatusCode,
+    );
+    std::hint::black_box(
         acacia_scripting::ffi::transform3d::acacia_entity_get_position_3d
             as unsafe extern "C" fn(FfiEntity, *mut FfiVec3) -> StatusCode,
     );
@@ -349,6 +422,10 @@ fn retain_managed_pinvoke_exports() {
         acacia_scripting::ffi::script::acacia_script_report_engine_access_fatal
             as unsafe extern "C" fn(u64, u64, u32, *const u8, i32),
     );
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_exchange
+            as unsafe extern "C" fn(*mut u8, u32) -> u32,
+    );
     // The managed batch loop brackets every Start/Update/FixedUpdate/LateUpdate
     // callback with a per-script command overlay via these exports.
     std::hint::black_box(
@@ -384,9 +461,20 @@ fn register_script_type(
     if world.get_resource::<ScriptTypeMap>().is_none() {
         world.insert_resource(ScriptTypeMap::new());
     }
-    world
-        .resource_mut::<ScriptTypeMap>()
-        .register(script_type_id, name.to_owned(), mask, comp_id);
+    let layout_fingerprint = world
+        .get_resource::<FieldMapResource>()
+        .and_then(|field_map| field_map.get_by_id(script_type_id.0))
+        .map(|entry| entry.layout_fingerprint)
+        // Only synthetic fieldless bookkeeping tests omit shipped metadata;
+        // production registration has no fingerprint fallback.
+        .unwrap_or(TEST_LAYOUT_FINGERPRINT);
+    world.resource_mut::<ScriptTypeMap>().register(
+        script_type_id,
+        name.to_owned(),
+        layout_fingerprint,
+        mask,
+        comp_id,
+    );
     comp_id
 }
 
@@ -656,7 +744,7 @@ dimension = "general"
     let mut world = World::new();
     insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
     world.insert_resource(ScriptTypeMap::new());
-    world.insert_resource(FieldMapResource::from_entries(scanned_field_map_entries(
+    world.insert_resource(FieldMapResource::from_entries(woven_field_map_entries(
         &assembly_dll,
     )));
     acacia_node::register_node_runtime_components(&mut world);
@@ -676,6 +764,7 @@ dimension = "general"
     let register_status = unsafe {
         acacia_scripting::ffi::script::acacia_script_register_type(
             acacia_scripting::types::FfiScriptTypeId(type_id.0),
+            script_layout_fingerprint(&world, type_id),
             type_name.as_ptr(),
             type_name.len() as i32,
             mask.0,
@@ -707,7 +796,7 @@ dimension = "general"
 #[test]
 fn start_called_once_across_frames() {
     let (assembly_dll, _) = build_and_get_paths();
-    let (_serial, mut world) = setup_world_with_managed_dispatcher();
+    let (_serial, mut world) = setup_world_with_fixture_dispatcher(&assembly_dll);
     let handle = create_start_counter_handle(&assembly_dll);
     let entity = world.spawn();
     let tid = ScriptTypeId(1);
@@ -750,7 +839,7 @@ fn disabled_script_skips_start_and_update() {
 #[test]
 fn multiple_scripts_per_entity_all_started() {
     let (assembly_dll, _) = build_and_get_paths();
-    let (_serial, mut world) = setup_world_with_managed_dispatcher();
+    let (_serial, mut world) = setup_world_with_fixture_dispatcher(&assembly_dll);
     let handle1 = create_start_counter_handle(&assembly_dll);
     let handle2 = create_start_counter_handle(&assembly_dll);
     let entity = world.spawn();
@@ -824,7 +913,7 @@ fn already_started_script_skips_on_start() {
 #[test]
 fn multiple_entities_all_get_started() {
     let (assembly_dll, _) = build_and_get_paths();
-    let (_serial, mut world) = setup_world_with_managed_dispatcher();
+    let (_serial, mut world) = setup_world_with_fixture_dispatcher(&assembly_dll);
     let h1 = create_start_counter_handle(&assembly_dll);
     let h2 = create_start_counter_handle(&assembly_dll);
     let h3 = create_start_counter_handle(&assembly_dll);
@@ -1007,34 +1096,38 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
     let label = b"awake-default";
     let mut label_default = (label.len() as i32).to_le_bytes().to_vec();
     label_default.extend_from_slice(label);
-    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: type_id.0,
-        type_aliases: Vec::new(),
-        blob_size: 4,
-        blob_alignment: 4,
-        fields: vec![FieldEntry {
-            type_tag: 0,
-            ecs_offset: 0,
-            name: "Speed".to_string(),
-            aliases: Vec::new(),
-        }],
-        dynamic_fields: vec![DynamicFieldEntry {
-            kind: DynamicFieldKind::Scalar,
-            element_tag: 0,
-            key_tag: 0,
-            value_tag: DYNAMIC_TAG_STRING,
-            name: "Label".to_string(),
-            aliases: Vec::new(),
-            element_layout: Vec::new(),
-            key_layout: Vec::new(),
-            value_layout: Vec::new(),
-        }],
-        default_blob: 2.5f32.to_le_bytes().to_vec(),
-        dynamic_defaults: vec![DynamicFieldDefault {
-            name: "Label".to_string(),
-            bytes: label_default,
-        }],
-    }]));
+    world.insert_resource(FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: type_id.0,
+            layout_fingerprint: 0,
+            type_aliases: Vec::new(),
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                type_tag: 0,
+                ecs_offset: 0,
+                name: "Speed".to_string(),
+                aliases: Vec::new(),
+            }],
+            dynamic_fields: vec![DynamicFieldEntry {
+                kind: DynamicFieldKind::Scalar,
+                element_tag: 0,
+                key_tag: 0,
+                value_tag: DYNAMIC_TAG_STRING,
+                name: "Label".to_string(),
+                aliases: Vec::new(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            }],
+            default_blob: 2.5f32.to_le_bytes().to_vec(),
+            dynamic_defaults: vec![DynamicFieldDefault {
+                name: "Label".to_string(),
+                bytes: label_default,
+            }],
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ]));
 
     PendingScriptFields::register(&mut world);
     let entity = world.spawn();
@@ -1048,6 +1141,7 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
     let register_status = unsafe {
         acacia_scripting::ffi::script::acacia_script_register_type(
             acacia_scripting::types::FfiScriptTypeId(type_id.0),
+            script_layout_fingerprint(&world, type_id),
             type_name.as_ptr(),
             type_name.len() as i32,
             mask.0,
@@ -1122,34 +1216,38 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
     let mut counters_default = 2i32.to_le_bytes().to_vec();
     counters_default.extend_from_slice(&10i32.to_le_bytes());
     counters_default.extend_from_slice(&20i32.to_le_bytes());
-    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: type_id.0,
-        type_aliases: Vec::new(),
-        blob_size: 12,
-        blob_alignment: 4,
-        fields: vec![FieldEntry {
-            type_tag: 9,
-            ecs_offset: 0,
-            name: "Position".to_string(),
-            aliases: Vec::new(),
-        }],
-        dynamic_fields: vec![DynamicFieldEntry {
-            kind: DynamicFieldKind::Array,
-            element_tag: DYNAMIC_TAG_I32,
-            key_tag: 0,
-            value_tag: 0,
-            name: "Counters".to_string(),
-            aliases: Vec::new(),
-            element_layout: Vec::new(),
-            key_layout: Vec::new(),
-            value_layout: Vec::new(),
-        }],
-        default_blob: position_default,
-        dynamic_defaults: vec![DynamicFieldDefault {
-            name: "Counters".to_string(),
-            bytes: counters_default,
-        }],
-    }]));
+    world.insert_resource(FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: type_id.0,
+            layout_fingerprint: 0,
+            type_aliases: Vec::new(),
+            blob_size: 12,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                type_tag: 9,
+                ecs_offset: 0,
+                name: "Position".to_string(),
+                aliases: Vec::new(),
+            }],
+            dynamic_fields: vec![DynamicFieldEntry {
+                kind: DynamicFieldKind::Array,
+                element_tag: DYNAMIC_TAG_I32,
+                key_tag: 0,
+                value_tag: 0,
+                name: "Counters".to_string(),
+                aliases: Vec::new(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            }],
+            default_blob: position_default,
+            dynamic_defaults: vec![DynamicFieldDefault {
+                name: "Counters".to_string(),
+                bytes: counters_default,
+            }],
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ]));
 
     let entity = world.spawn();
     let world_scope = acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
@@ -1159,6 +1257,7 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
     let register_status = unsafe {
         acacia_scripting::ffi::script::acacia_script_register_type(
             acacia_scripting::types::FfiScriptTypeId(type_id.0),
+            script_layout_fingerprint(&world, type_id),
             type_name.as_ptr(),
             type_name.len() as i32,
             mask.0,
@@ -1252,78 +1351,82 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
     for component in [0.1f32, 0.2f32, 0.3f32, 0.9f32] {
         rotations_default.extend_from_slice(&component.to_le_bytes());
     }
-    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: type_id.0,
-        type_aliases: Vec::new(),
-        blob_size: 0,
-        blob_alignment: 1,
-        fields: Vec::new(),
-        dynamic_fields: vec![
-            DynamicFieldEntry {
-                kind: DynamicFieldKind::Array,
-                element_tag: DYNAMIC_TAG_VECTOR2,
-                key_tag: 0,
-                value_tag: 0,
-                name: "Points".to_string(),
-                aliases: Vec::new(),
-                element_layout: Vec::new(),
-                key_layout: Vec::new(),
-                value_layout: Vec::new(),
-            },
-            DynamicFieldEntry {
-                kind: DynamicFieldKind::List,
-                element_tag: DYNAMIC_TAG_VECTOR3,
-                key_tag: 0,
-                value_tag: 0,
-                name: "Path".to_string(),
-                aliases: Vec::new(),
-                element_layout: Vec::new(),
-                key_layout: Vec::new(),
-                value_layout: Vec::new(),
-            },
-            DynamicFieldEntry {
-                kind: DynamicFieldKind::Dictionary,
-                element_tag: 0,
-                key_tag: DYNAMIC_TAG_VECTOR2,
-                value_tag: DYNAMIC_TAG_QUATERNION,
-                name: "Rotations".to_string(),
-                aliases: Vec::new(),
-                element_layout: Vec::new(),
-                key_layout: Vec::new(),
-                value_layout: Vec::new(),
-            },
-            DynamicFieldEntry {
-                kind: DynamicFieldKind::Set,
-                element_tag: DYNAMIC_TAG_VECTOR4,
-                key_tag: 0,
-                value_tag: 0,
-                name: "Seen".to_string(),
-                aliases: Vec::new(),
-                element_layout: Vec::new(),
-                key_layout: Vec::new(),
-                value_layout: Vec::new(),
-            },
-        ],
-        default_blob: Vec::new(),
-        dynamic_defaults: vec![
-            DynamicFieldDefault {
-                name: "Points".to_string(),
-                bytes: encode_vectors(&[[1f32, 2f32], [3f32, 4f32]]),
-            },
-            DynamicFieldDefault {
-                name: "Path".to_string(),
-                bytes: encode_vectors(&[[5f32, 6f32, 7f32]]),
-            },
-            DynamicFieldDefault {
-                name: "Rotations".to_string(),
-                bytes: rotations_default,
-            },
-            DynamicFieldDefault {
-                name: "Seen".to_string(),
-                bytes: encode_vectors(&[[1f32, 2f32, 3f32, 4f32]]),
-            },
-        ],
-    }]));
+    world.insert_resource(FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: type_id.0,
+            layout_fingerprint: 0,
+            type_aliases: Vec::new(),
+            blob_size: 0,
+            blob_alignment: 1,
+            fields: Vec::new(),
+            dynamic_fields: vec![
+                DynamicFieldEntry {
+                    kind: DynamicFieldKind::Array,
+                    element_tag: DYNAMIC_TAG_VECTOR2,
+                    key_tag: 0,
+                    value_tag: 0,
+                    name: "Points".to_string(),
+                    aliases: Vec::new(),
+                    element_layout: Vec::new(),
+                    key_layout: Vec::new(),
+                    value_layout: Vec::new(),
+                },
+                DynamicFieldEntry {
+                    kind: DynamicFieldKind::List,
+                    element_tag: DYNAMIC_TAG_VECTOR3,
+                    key_tag: 0,
+                    value_tag: 0,
+                    name: "Path".to_string(),
+                    aliases: Vec::new(),
+                    element_layout: Vec::new(),
+                    key_layout: Vec::new(),
+                    value_layout: Vec::new(),
+                },
+                DynamicFieldEntry {
+                    kind: DynamicFieldKind::Dictionary,
+                    element_tag: 0,
+                    key_tag: DYNAMIC_TAG_VECTOR2,
+                    value_tag: DYNAMIC_TAG_QUATERNION,
+                    name: "Rotations".to_string(),
+                    aliases: Vec::new(),
+                    element_layout: Vec::new(),
+                    key_layout: Vec::new(),
+                    value_layout: Vec::new(),
+                },
+                DynamicFieldEntry {
+                    kind: DynamicFieldKind::Set,
+                    element_tag: DYNAMIC_TAG_VECTOR4,
+                    key_tag: 0,
+                    value_tag: 0,
+                    name: "Seen".to_string(),
+                    aliases: Vec::new(),
+                    element_layout: Vec::new(),
+                    key_layout: Vec::new(),
+                    value_layout: Vec::new(),
+                },
+            ],
+            default_blob: Vec::new(),
+            dynamic_defaults: vec![
+                DynamicFieldDefault {
+                    name: "Points".to_string(),
+                    bytes: encode_vectors(&[[1f32, 2f32], [3f32, 4f32]]),
+                },
+                DynamicFieldDefault {
+                    name: "Path".to_string(),
+                    bytes: encode_vectors(&[[5f32, 6f32, 7f32]]),
+                },
+                DynamicFieldDefault {
+                    name: "Rotations".to_string(),
+                    bytes: rotations_default,
+                },
+                DynamicFieldDefault {
+                    name: "Seen".to_string(),
+                    bytes: encode_vectors(&[[1f32, 2f32, 3f32, 4f32]]),
+                },
+            ],
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ]));
 
     let entity = world.spawn();
     let world_scope = acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
@@ -1333,6 +1436,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
     let register_status = unsafe {
         acacia_scripting::ffi::script::acacia_script_register_type(
             acacia_scripting::types::FfiScriptTypeId(type_id.0),
+            script_layout_fingerprint(&world, type_id),
             type_name.as_ptr(),
             type_name.len() as i32,
             mask.0,
@@ -1429,11 +1533,11 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
 
     let type_name = "ScriptTestAssembly.AggregateLifecycleScript";
     let type_id = managed_script_type_id(type_name);
-    let entries = scanned_field_map_entries(&assembly_dll);
+    let entries = woven_field_map_entries(&assembly_dll);
     let field_entry = entries
         .iter()
         .find(|entry| entry.type_id == type_id.0)
-        .expect("real scanner output must contain AggregateLifecycleScript")
+        .expect("real Weaver output must contain AggregateLifecycleScript")
         .clone();
     for name in [
         "Settings._baseValue",
@@ -1492,6 +1596,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
         let register_status = unsafe {
             acacia_scripting::ffi::script::acacia_script_register_type(
                 acacia_scripting::types::FfiScriptTypeId(type_id.0),
+                script_layout_fingerprint(&world, type_id),
                 type_name.as_ptr(),
                 type_name.len() as i32,
                 mask.0,
@@ -1651,6 +1756,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
         let register_status = unsafe {
             acacia_scripting::ffi::script::acacia_script_register_type(
                 acacia_scripting::types::FfiScriptTypeId(type_id.0),
+                script_layout_fingerprint(&loaded_world, type_id),
                 type_name.as_ptr(),
                 type_name.len() as i32,
                 mask.0,
@@ -1837,6 +1943,9 @@ fn player_mover_60_frames() {
     let mut world = World::new();
     insert_dispatcher(&mut world, dispatcher);
     world.insert_resource(ScriptTypeMap::new());
+    world.insert_resource(FieldMapResource::from_entries(woven_field_map_entries(
+        &assembly_dll,
+    )));
 
     let entity = world.spawn();
     add_transform_3d(&mut world, entity);
@@ -1916,12 +2025,12 @@ fn nativeaot_parity_scenario() {
 
     retain_managed_pinvoke_exports();
     let _ = build_and_get_paths();
-    let field_map_dir = run_field_scanner(&engine_dll_path(), "nativeaot-parity-field-map");
+    let field_map_dir = emit_woven_metadata(&engine_dll_path(), "nativeaot-parity-field-map");
     let field_map_path = field_map_dir.join("field_map.bin");
-    assert!(field_map_path.is_file(), "scanner must emit field_map.bin");
+    assert!(field_map_path.is_file(), "Weaver must emit field_map.bin");
     assert!(
         field_map_dir.join("behavior_manifest.json").is_file(),
-        "scanner must emit the paired behavior manifest"
+        "Weaver must emit the paired behavior manifest"
     );
     let _serial = serial();
     let _field_map_path =
@@ -1952,7 +2061,7 @@ fn nativeaot_parity_scenario() {
         world
             .get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
             .is_some(),
-        "NativeAOT initialization must load the scanner-authored field map"
+        "NativeAOT initialization must load the Weaver-authored field map"
     );
 
     assert!(
@@ -1997,6 +2106,9 @@ fn position_trace_snapshot() {
     let mut world = World::new();
     insert_dispatcher(&mut world, dispatcher);
     world.insert_resource(ScriptTypeMap::new());
+    world.insert_resource(FieldMapResource::from_entries(woven_field_map_entries(
+        &assembly_dll,
+    )));
 
     let entity = world.spawn();
     add_transform_3d(&mut world, entity);

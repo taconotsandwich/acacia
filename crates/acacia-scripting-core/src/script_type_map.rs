@@ -9,6 +9,8 @@ use crate::script_host::{CallbackMask, ScriptTypeId};
 pub struct ScriptTypeInfo {
     /// Human-readable name of the script type (e.g. "PlayerController").
     pub name: String,
+    /// Exact canonical packet layout fingerprint embedded by the weaver.
+    pub layout_fingerprint: u64,
     /// Bitmask of lifecycle callbacks this type implements.
     pub callback_mask: CallbackMask,
     /// Execution order (lower runs first).
@@ -41,6 +43,15 @@ pub struct ScriptTypeMap {
     /// Flat list of (ComponentTypeId, ScriptTypeId) pairs for dispatch iteration.
     /// Kept in sync with `type_map` insertions.
     script_component_ids: Vec<(ComponentTypeId, ScriptTypeId)>,
+    /// Fresh registration set being assembled by one managed initial-load or
+    /// reload pass. It is invisible to runtime lookups until paired metadata
+    /// validates and commits the complete set.
+    staged: Option<StagedScriptRegistrations>,
+}
+
+struct StagedScriptRegistrations {
+    type_map: HashMap<ScriptTypeId, ScriptTypeInfo>,
+    script_component_ids: Vec<(ComponentTypeId, ScriptTypeId)>,
 }
 
 impl ScriptTypeMap {
@@ -48,7 +59,69 @@ impl ScriptTypeMap {
         Self {
             type_map: HashMap::new(),
             script_component_ids: Vec::new(),
+            staged: None,
         }
+    }
+
+    /// Begin a fresh transactional managed registration pass.
+    pub fn begin_registration_set(&mut self) {
+        self.staged = Some(StagedScriptRegistrations {
+            type_map: HashMap::new(),
+            script_component_ids: Vec::new(),
+        });
+    }
+
+    /// Return whether registrations are currently being staged.
+    pub fn registration_set_active(&self) -> bool {
+        self.staged.is_some()
+    }
+
+    /// Discard an incomplete registration pass without changing active types.
+    pub fn abort_registration_set(&mut self) {
+        self.staged = None;
+    }
+
+    /// Atomically replace the active registration set with the validated pass.
+    pub fn commit_registration_set(&mut self) {
+        let Some(staged) = self.staged.take() else {
+            return;
+        };
+        self.type_map = staged.type_map;
+        self.script_component_ids = staged.script_component_ids;
+    }
+
+    /// Return the registration being assembled, falling back to active state
+    /// for direct native/test registration outside a managed batch.
+    pub fn registration_info(&self, script_type_id: ScriptTypeId) -> Option<&ScriptTypeInfo> {
+        self.staged
+            .as_ref()
+            .and_then(|staged| staged.type_map.get(&script_type_id))
+            .or_else(|| self.type_map.get(&script_type_id))
+    }
+
+    /// Return only the committed runtime registration for a type.
+    pub fn active_info(&self, script_type_id: ScriptTypeId) -> Option<&ScriptTypeInfo> {
+        self.type_map.get(&script_type_id)
+    }
+
+    /// Return whether a type exists in the current registration target.
+    pub fn is_registration_registered(&self, script_type_id: ScriptTypeId) -> bool {
+        self.staged.as_ref().map_or_else(
+            || self.type_map.contains_key(&script_type_id),
+            |staged| staged.type_map.contains_key(&script_type_id),
+        )
+    }
+
+    /// Snapshot the complete canonical set to validate against paired metadata.
+    pub fn registration_snapshot(&self) -> Vec<(ScriptTypeId, String, u64)> {
+        let source = self
+            .staged
+            .as_ref()
+            .map_or(&self.type_map, |staged| &staged.type_map);
+        source
+            .iter()
+            .map(|(type_id, info)| (*type_id, info.name.clone(), info.layout_fingerprint))
+            .collect()
     }
 
     /// Register a script type, allocating a `ComponentTypeId` for it.
@@ -59,21 +132,65 @@ impl ScriptTypeMap {
         &mut self,
         script_type_id: ScriptTypeId,
         name: String,
+        layout_fingerprint: u64,
         callback_mask: CallbackMask,
         component_id: ComponentTypeId,
     ) {
-        if let Some(existing) = self.type_map.get_mut(&script_type_id) {
+        debug_assert_ne!(layout_fingerprint, 0);
+        if let Some(staged) = self.staged.as_mut() {
+            if let Some(existing) = staged.type_map.get_mut(&script_type_id) {
+                debug_assert_eq!(
+                    existing.component_id, component_id,
+                    "re-registering a staged script type must preserve its component id"
+                );
+                existing.name = name;
+                existing.layout_fingerprint = layout_fingerprint;
+                existing.callback_mask = callback_mask;
+                return;
+            }
+
+            let (field_blob_component_id, field_blob_size, user_field_size) = self
+                .type_map
+                .get(&script_type_id)
+                .map_or((None, 0, 0), |existing| {
+                    (
+                        existing.field_blob_component_id,
+                        existing.field_blob_size,
+                        existing.user_field_size,
+                    )
+                });
+            staged.type_map.insert(
+                script_type_id,
+                ScriptTypeInfo {
+                    name,
+                    layout_fingerprint,
+                    callback_mask,
+                    execution_order: 0,
+                    component_id,
+                    field_blob_component_id,
+                    field_blob_size,
+                    user_field_size,
+                    required_components: Vec::new(),
+                    disallow_multiple: false,
+                },
+            );
+            staged
+                .script_component_ids
+                .push((component_id, script_type_id));
+        } else if let Some(existing) = self.type_map.get_mut(&script_type_id) {
             debug_assert_eq!(
                 existing.component_id, component_id,
                 "re-registering a script type must preserve its component id"
             );
             existing.name = name;
+            existing.layout_fingerprint = layout_fingerprint;
             existing.callback_mask = callback_mask;
         } else {
             self.type_map.insert(
                 script_type_id,
                 ScriptTypeInfo {
                     name,
+                    layout_fingerprint,
                     callback_mask,
                     execution_order: 0,
                     component_id,
@@ -111,6 +228,13 @@ impl ScriptTypeMap {
         self.type_map.get(&script_type_id).map(|i| i.name.as_str())
     }
 
+    /// Return the exact woven packet layout fingerprint for a script type.
+    pub fn layout_fingerprint(&self, script_type_id: ScriptTypeId) -> Option<u64> {
+        self.type_map
+            .get(&script_type_id)
+            .map(|info| info.layout_fingerprint)
+    }
+
     /// Return true if the given script type has been registered.
     pub fn is_registered(&self, script_type_id: ScriptTypeId) -> bool {
         self.type_map.contains_key(&script_type_id)
@@ -118,6 +242,12 @@ impl ScriptTypeMap {
 
     /// Set the execution order for a registered script type.
     pub fn set_execution_order(&mut self, script_type_id: ScriptTypeId, order: i32) {
+        if let Some(staged) = self.staged.as_mut() {
+            if let Some(info) = staged.type_map.get_mut(&script_type_id) {
+                info.execution_order = order;
+            }
+            return;
+        }
         if let Some(info) = self.type_map.get_mut(&script_type_id) {
             info.execution_order = order;
         }
@@ -136,6 +266,12 @@ impl ScriptTypeMap {
         script_type_id: ScriptTypeId,
         components: Vec<ScriptTypeId>,
     ) {
+        if let Some(staged) = self.staged.as_mut() {
+            if let Some(info) = staged.type_map.get_mut(&script_type_id) {
+                info.required_components = components;
+            }
+            return;
+        }
         if let Some(info) = self.type_map.get_mut(&script_type_id) {
             info.required_components = components;
         }
@@ -150,6 +286,12 @@ impl ScriptTypeMap {
 
     /// Set whether a script type disallows multiple instances on the same entity.
     pub fn set_disallow_multiple(&mut self, script_type_id: ScriptTypeId, disallow: bool) {
+        if let Some(staged) = self.staged.as_mut() {
+            if let Some(info) = staged.type_map.get_mut(&script_type_id) {
+                info.disallow_multiple = disallow;
+            }
+            return;
+        }
         if let Some(info) = self.type_map.get_mut(&script_type_id) {
             info.disallow_multiple = disallow;
         }
@@ -173,10 +315,35 @@ impl ScriptTypeMap {
         blob_size: usize,
         user_field_size: usize,
     ) {
+        if let Some(staged) = self.staged.as_mut() {
+            if let Some(info) = staged.type_map.get_mut(&script_type_id) {
+                info.field_blob_component_id = Some(blob_component_id);
+                info.field_blob_size = blob_size;
+                info.user_field_size = user_field_size;
+            }
+            return;
+        }
         if let Some(info) = self.type_map.get_mut(&script_type_id) {
             info.field_blob_component_id = Some(blob_component_id);
             info.field_blob_size = blob_size;
             info.user_field_size = user_field_size;
+        }
+    }
+
+    /// Clear staged/active fixed-field storage metadata for a fieldless type.
+    pub fn clear_field_blob(&mut self, script_type_id: ScriptTypeId) {
+        if let Some(staged) = self.staged.as_mut() {
+            if let Some(info) = staged.type_map.get_mut(&script_type_id) {
+                info.field_blob_component_id = None;
+                info.field_blob_size = 0;
+                info.user_field_size = 0;
+            }
+            return;
+        }
+        if let Some(info) = self.type_map.get_mut(&script_type_id) {
+            info.field_blob_component_id = None;
+            info.field_blob_size = 0;
+            info.user_field_size = 0;
         }
     }
 
@@ -230,6 +397,8 @@ impl Default for ScriptTypeMap {
 mod tests {
     use super::*;
 
+    const LAYOUT_FINGERPRINT: u64 = 0x9a6d_4467_667b_832d;
+
     fn make_id(n: u64) -> ScriptTypeId {
         ScriptTypeId(n)
     }
@@ -238,7 +407,13 @@ mod tests {
     fn register_and_lookup() {
         let mut map = ScriptTypeMap::new();
         let comp_id = ComponentTypeId(100);
-        map.register(make_id(1), "Player".to_owned(), CallbackMask::ALL, comp_id);
+        map.register(
+            make_id(1),
+            "Player".to_owned(),
+            LAYOUT_FINGERPRINT,
+            CallbackMask::ALL,
+            comp_id,
+        );
 
         assert!(map.is_registered(make_id(1)));
         assert!(!map.is_registered(make_id(2)));
@@ -252,12 +427,24 @@ mod tests {
         let mut map = ScriptTypeMap::new();
         let comp_id = ComponentTypeId(100);
         let blob_id = ComponentTypeId(200);
-        map.register(make_id(1), "Old".to_owned(), CallbackMask::ALL, comp_id);
+        map.register(
+            make_id(1),
+            "Old".to_owned(),
+            LAYOUT_FINGERPRINT,
+            CallbackMask::ALL,
+            comp_id,
+        );
         map.set_execution_order(make_id(1), 17);
         map.set_required_components(make_id(1), vec![make_id(2)]);
         map.set_disallow_multiple(make_id(1), true);
         map.register_field_blob(make_id(1), blob_id, 24, 20);
-        map.register(make_id(1), "New".to_owned(), CallbackMask::NONE, comp_id);
+        map.register(
+            make_id(1),
+            "New".to_owned(),
+            LAYOUT_FINGERPRINT,
+            CallbackMask::NONE,
+            comp_id,
+        );
 
         assert_eq!(map.type_name(make_id(1)), Some("New"));
         assert_eq!(map.callback_mask(make_id(1)), Some(CallbackMask::NONE));
@@ -286,6 +473,7 @@ mod tests {
         map.register(
             make_id(1),
             "Test".to_owned(),
+            LAYOUT_FINGERPRINT,
             CallbackMask::ALL,
             ComponentTypeId(1),
         );
@@ -298,6 +486,7 @@ mod tests {
         map.register(
             make_id(1),
             "Test".to_owned(),
+            LAYOUT_FINGERPRINT,
             CallbackMask::ALL,
             ComponentTypeId(1),
         );
@@ -318,12 +507,14 @@ mod tests {
         map.register(
             make_id(1),
             "A".to_owned(),
+            LAYOUT_FINGERPRINT,
             CallbackMask::ALL,
             ComponentTypeId(10),
         );
         map.register(
             make_id(2),
             "B".to_owned(),
+            LAYOUT_FINGERPRINT,
             CallbackMask::ALL,
             ComponentTypeId(20),
         );
@@ -340,6 +531,7 @@ mod tests {
         map.register(
             make_id(1),
             "Test".to_owned(),
+            LAYOUT_FINGERPRINT,
             CallbackMask::ALL,
             ComponentTypeId(1),
         );
@@ -353,6 +545,7 @@ mod tests {
         map.register(
             make_id(1),
             "Test".to_owned(),
+            LAYOUT_FINGERPRINT,
             CallbackMask::ALL,
             ComponentTypeId(1),
         );
@@ -378,10 +571,22 @@ mod tests {
     fn field_blob_preserved_across_register_overwrite() {
         let mut map = ScriptTypeMap::new();
         let comp_id = ComponentTypeId(1);
-        map.register(make_id(1), "Old".to_owned(), CallbackMask::ALL, comp_id);
+        map.register(
+            make_id(1),
+            "Old".to_owned(),
+            LAYOUT_FINGERPRINT,
+            CallbackMask::ALL,
+            comp_id,
+        );
         map.register_field_blob(make_id(1), ComponentTypeId(200), 20, 16);
 
-        map.register(make_id(1), "New".to_owned(), CallbackMask::NONE, comp_id);
+        map.register(
+            make_id(1),
+            "New".to_owned(),
+            LAYOUT_FINGERPRINT,
+            CallbackMask::NONE,
+            comp_id,
+        );
         assert_eq!(
             map.field_blob_component_id(make_id(1)),
             Some(ComponentTypeId(200))
@@ -396,6 +601,7 @@ mod tests {
         map.register(
             make_id(1),
             "Test".to_owned(),
+            LAYOUT_FINGERPRINT,
             CallbackMask::ALL,
             ComponentTypeId(1),
         );
@@ -408,6 +614,7 @@ mod tests {
         map.register(
             make_id(1),
             "Test".to_owned(),
+            LAYOUT_FINGERPRINT,
             CallbackMask::ALL,
             ComponentTypeId(1),
         );
@@ -431,6 +638,7 @@ mod tests {
         map.register(
             make_id(1),
             "Test".to_owned(),
+            LAYOUT_FINGERPRINT,
             CallbackMask::ALL,
             ComponentTypeId(1),
         );
@@ -443,6 +651,7 @@ mod tests {
         map.register(
             make_id(1),
             "Test".to_owned(),
+            LAYOUT_FINGERPRINT,
             CallbackMask::ALL,
             ComponentTypeId(1),
         );
@@ -472,6 +681,7 @@ mod tests {
         map.register(
             make_id(1),
             "A".to_owned(),
+            LAYOUT_FINGERPRINT,
             CallbackMask::ALL,
             ComponentTypeId(1),
         );

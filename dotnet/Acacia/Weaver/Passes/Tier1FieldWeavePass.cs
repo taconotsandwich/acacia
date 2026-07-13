@@ -40,7 +40,7 @@ namespace Acacia.Weaver.Passes;
 /// managed-reference escapes, atomic/unsafe uses, and ambiguous control flow.</description></item>
 /// </list>
 /// The field offsets are computed from the same manifest and the same repr(C)
-/// layout the FieldScanner runs, so the woven property offset, the FieldScanner's
+/// layout the shipped metadata compiler runs, so the woven property offset, the
 /// <c>field_map.bin</c> offset, and the native blob offset all agree by
 /// construction. Because reference slots are blob-authoritative, their values
 /// survive an ALC hot-reload in native ECS storage and the native instantiate
@@ -245,7 +245,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         if (elementTag == AssetRefTypeTag)
         {
             if (elementType is not GenericInstanceType asset ||
-                asset.ElementType.FullName != AssetRefOpenTypeName ||
+                !IsExactEngineType(asset.ElementType, AssetRefOpenTypeName) ||
                 asset.GenericArguments.Count != 1)
             {
                 throw new WeaverException(
@@ -326,12 +326,17 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
         ParsedManifest manifest = ParseManifest(module, manifestJson);
         List<ManifestType> manifestTypes = manifest.ScriptTypes;
-        Dictionary<TypeDefinition, OwnerLayoutMetadata> ownerLayoutMetadata =
+        Dictionary<string, OwnerLayoutMetadata> ownerLayoutMetadata =
             BuildOwnerLayoutMetadata(
                 module,
                 manifest.ScriptTypes,
                 manifest.ReferenceTypes);
         EmbedOwnerLayoutMetadata(
+            module,
+            manifest.ScriptTypes,
+            manifest.ReferenceTypes,
+            ownerLayoutMetadata);
+        PatchGeneratedLayoutPlaceholders(
             module,
             manifest.ScriptTypes,
             manifest.ReferenceTypes,
@@ -520,13 +525,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             module,
             api,
             ownerLayoutMetadata,
-            WovenTableRecords(
-                plan.Values,
-                arrayPlan.Values,
-                listPlan.Values,
-                dictionaryPlan.Values,
-                setPlan.Values,
-                aggregatePlan.Values));
+            manifest.ScriptTypes.Concat(manifest.ReferenceTypes).ToArray());
         return true;
     }
 
@@ -601,82 +600,6 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                             $"at removed IL_{boundary.Offset:x4} {boundary.OpCode.Name}.");
                     }
                 }
-            }
-        }
-    }
-
-    /// <summary>
-    /// The flattened woven-fields metadata records for the scalar/reference/string
-    /// fields, the dynamic array fields, and the dynamic list fields, stamped into
-    /// the per-type <c>[AcaciaWovenFields]</c> table. An array or list carries no
-    /// fixed blob slot, so it is recorded with offset/size 0 and its dynamic tag.
-    /// </summary>
-    private static IEnumerable<WovenTableRecord> WovenTableRecords(
-        IEnumerable<WovenField> scalarFields,
-        IEnumerable<WovenArrayField> arrayFields,
-        IEnumerable<WovenListField> listFields,
-        IEnumerable<WovenDictionaryField> dictionaryFields,
-        IEnumerable<WovenSetField> setFields,
-        IEnumerable<WovenAggregateField> aggregateFields)
-    {
-        foreach (WovenField woven in scalarFields)
-        {
-            yield return new WovenTableRecord(
-                woven.DeclaringType, woven.FieldId, woven.Field.Name, woven.Offset, woven.Size, woven.Tag);
-        }
-
-        foreach (WovenArrayField woven in arrayFields)
-        {
-            yield return new WovenTableRecord(
-                woven.DeclaringType, woven.FieldId, woven.Field.Name, 0, 0, WovenArrayTableTag);
-        }
-
-        foreach (WovenListField woven in listFields)
-        {
-            yield return new WovenTableRecord(
-                woven.DeclaringType, woven.FieldId, woven.Field.Name, 0, 0, WovenListTableTag);
-        }
-
-        foreach (WovenDictionaryField woven in dictionaryFields)
-        {
-            yield return new WovenTableRecord(
-                woven.DeclaringType, woven.FieldId, woven.Field.Name, 0, 0, WovenDictionaryTableTag);
-        }
-
-        foreach (WovenSetField woven in setFields)
-        {
-            yield return new WovenTableRecord(
-                woven.DeclaringType, woven.FieldId, woven.Field.Name, 0, 0, WovenSetTableTag);
-        }
-
-        foreach (WovenAggregateField aggregate in aggregateFields)
-        {
-            foreach (AggregateRootLeaf leaf in aggregate.Leaves)
-            {
-                if (leaf.FixedField is ManifestField fixedField)
-                {
-                    yield return new WovenTableRecord(
-                        aggregate.DeclaringType,
-                        leaf.FieldId,
-                        leaf.StorageName,
-                        leaf.FixedOffset,
-                        fixedField.Size,
-                        fixedField.Tag);
-                    continue;
-                }
-                ManifestDynamicField dynamic = leaf.DynamicField!;
-                byte tag = dynamic.Kind switch
-                {
-                    DynamicScalarKind => DynamicStringTypeTag,
-                    DynamicArrayKind => WovenArrayTableTag,
-                    DynamicListKind => WovenListTableTag,
-                    DynamicDictionaryKind => WovenDictionaryTableTag,
-                    DynamicSetKind => WovenSetTableTag,
-                    _ => throw new WeaverException(
-                        $"unsupported aggregate dynamic leaf kind {dynamic.Kind}."),
-                };
-                yield return new WovenTableRecord(
-                    aggregate.DeclaringType, leaf.FieldId, leaf.StorageName, 0, 0, tag);
             }
         }
     }
@@ -1880,7 +1803,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     {
         for (TypeDefinition? current = type; current is not null; current = SafeResolve(current.BaseType))
         {
-            if (string.Equals(current.FullName, baseFullName, StringComparison.Ordinal))
+            if (IsExactEngineType(current, baseFullName))
             {
                 return true;
             }
@@ -1992,16 +1915,18 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         string targetFullName,
         HashSet<string> visited)
     {
-        string candidateName = candidate.FullName;
-        if (string.Equals(candidateName, targetFullName, StringComparison.Ordinal))
+        if (IsExactEngineType(candidate, targetFullName))
         {
             return true;
         }
-        if (!visited.Add(candidateName))
+        TypeDefinition? definition = SafeResolve(candidate);
+        string candidateKey =
+            (definition?.Module.Assembly.Name.Name ?? candidate.Scope?.Name ?? string.Empty) +
+            ":" + candidate.FullName;
+        if (!visited.Add(candidateKey))
         {
             return false;
         }
-        TypeDefinition? definition = SafeResolve(candidate);
         return definition is not null && definition.Interfaces.Any(@interface =>
             InterfaceExtends(@interface.InterfaceType, targetFullName, visited));
     }
@@ -2219,7 +2144,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     }
 
     /// <summary>
-    /// Reproduces the FieldScanner's repr(C) layout over the manifest's fixed
+    /// Reproduces the shipped metadata compiler's repr(C) layout over the manifest's fixed
     /// fields, byte-for-byte, so the woven offsets equal the authoritative ones.
     /// Returns the byte offset of each fixed field, parallel to
     /// <paramref name="fields"/>.
@@ -2332,7 +2257,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     // which was woven when that assembly was built. Its blob offset
                     // there may differ from this derived type's layout (derived-first
                     // ordering), so re-weaving here is unsound. Cross-assembly
-                    // inherited fields are a later stage; surface the gap and
+                    // Cross-assembly inherited fields cannot be re-woven safely;
                     // leave the inherited accessor to serve the base's offset.
                     context.Diagnostics.Add(
                         $"Acacia.Weaver : warning ACACIAWEAVE011 : script '{manifestType.FullName}' inherits " +
@@ -2431,7 +2356,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
     private static (TypeDefinition, FieldDefinition)? LocateField(TypeDefinition start, string name)
     {
-        for (TypeDefinition? type = start; type is not null && type.FullName != AcaciaScriptFullName;)
+        for (TypeDefinition? type = start;
+             type is not null && !IsExactEngineType(type, AcaciaScriptFullName);)
         {
             FieldDefinition? field = type.Fields.FirstOrDefault(f => f.Name == name && !f.IsStatic);
             if (field is not null)
@@ -3075,7 +3001,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         if (field.Tag == AssetRefTypeTag)
         {
             if (compiledFieldType is not GenericInstanceType asset ||
-                asset.ElementType.FullName != AssetRefOpenTypeName ||
+                !IsExactEngineType(asset.ElementType, AssetRefOpenTypeName) ||
                 asset.GenericArguments.Count != 1)
             {
                 throw new WeaverException(
@@ -3175,9 +3101,11 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     /// </summary>
     private static bool InheritsFrom(TypeReference type, string baseFullName)
     {
-        for (TypeDefinition? current = type.Resolve(); current is not null; current = current.BaseType?.Resolve())
+        for (TypeDefinition? current = SafeResolve(type);
+             current is not null;
+             current = SafeResolve(current.BaseType))
         {
-            if (current.FullName == baseFullName)
+            if (IsExactEngineType(current, baseFullName))
             {
                 return true;
             }
@@ -5346,7 +5274,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     private static bool CanCarryAggregateMutation(TypeReference type)
     {
         if (ScalarTagForType(type) is not null || type.FullName == StringFullName ||
-            type is GenericInstanceType asset && asset.ElementType.FullName == AssetRefOpenTypeName ||
+            type is GenericInstanceType asset &&
+            IsExactEngineType(asset.ElementType, AssetRefOpenTypeName) ||
             type is GenericInstanceType nullable &&
             nullable.ElementType.FullName == "System.Nullable`1" ||
             InheritsFrom(type, NodeFullName) ||
@@ -5435,7 +5364,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         }
         if (type.FullName == "System.Void" || ScalarTagForType(type) is not null ||
             type is GenericInstanceType asset &&
-            asset.ElementType.FullName == AssetRefOpenTypeName ||
+            IsExactEngineType(asset.ElementType, AssetRefOpenTypeName) ||
             InheritsFrom(type, NodeFullName) ||
             InheritsFrom(type, ComponentFullName))
         {
@@ -8085,6 +8014,17 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         }
     }
 
+    private static bool IsExactEngineType(TypeReference? type, string fullName)
+    {
+        TypeDefinition? definition = SafeResolve(type);
+        return definition is not null &&
+            string.Equals(definition.FullName, fullName, StringComparison.Ordinal) &&
+            string.Equals(
+                definition.Module.Assembly.Name.Name,
+                EngineAssemblyName,
+                StringComparison.Ordinal);
+    }
+
     private static bool IsLiveViewAssignable(
         TypeReference target, string concreteSourceFullName, HashSet<string> interfaceClosure)
     {
@@ -8549,30 +8489,56 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     private static void StampWovenFieldAttributes(
         ModuleDefinition module,
         WeaveApi api,
-        IReadOnlyDictionary<TypeDefinition, OwnerLayoutMetadata> ownerMetadata,
-        IEnumerable<WovenTableRecord> wovenFields)
+        IReadOnlyDictionary<string, OwnerLayoutMetadata> ownerMetadata,
+        IReadOnlyList<ManifestType> manifestTypes)
     {
-        Dictionary<TypeDefinition, WovenTableRecord[]> recordsByType = wovenFields
-            .GroupBy(record => record.DeclaringType)
-            .ToDictionary(group => group.Key, group => group.ToArray());
-        foreach ((TypeDefinition type, OwnerLayoutMetadata metadata) in ownerMetadata
-                     .OrderBy(item => item.Key.FullName, System.StringComparer.Ordinal))
+        foreach (ManifestType manifestType in manifestTypes
+                     .OrderBy(item => item.FullName, System.StringComparer.Ordinal))
         {
-            if (TotalGenericArity(type) != 0)
-                continue;
-            WovenTableRecord[] records = recordsByType.GetValueOrDefault(type) ?? [];
-            string table = string.Join(";", records
-                .OrderBy(record => record.FieldId)
-                .Select(record =>
-                    $"{record.FieldId}:{record.Name}:{record.Offset}:{record.Size}:{record.Tag}"));
+            TypeDefinition type = ResolveLocalManifestTypeDefinition(module, manifestType.FullName);
+            OwnerLayoutMetadata metadata = ownerMetadata[manifestType.FullName];
+            string table = BuildWovenFieldTable(manifestType, metadata);
 
             var attribute = new CustomAttribute(api.WovenFieldsAttributeCtor);
+            attribute.ConstructorArguments.Add(
+                new CustomAttributeArgument(module.TypeSystem.UInt64, manifestType.TypeId));
             attribute.ConstructorArguments.Add(
                 new CustomAttributeArgument(module.TypeSystem.UInt64, metadata.LayoutId));
             attribute.ConstructorArguments.Add(
                 new CustomAttributeArgument(module.TypeSystem.String, table));
             type.CustomAttributes.Add(attribute);
         }
+    }
+
+    private static string BuildWovenFieldTable(
+        ManifestType manifestType,
+        OwnerLayoutMetadata metadata)
+    {
+        int[] offsets = ComputeLayout(manifestType.FixedFields);
+        var records = new List<(uint FieldId, string Name, int Offset, int Size, byte Tag)>();
+        for (int index = 0; index < manifestType.FixedFields.Count; index++)
+        {
+            ManifestField field = manifestType.FixedFields[index];
+            records.Add((metadata.FieldIds[field.Name], field.Name, offsets[index], field.Size, field.Tag));
+        }
+        foreach (ManifestDynamicField field in manifestType.DynamicFields)
+        {
+            byte tag = field.Kind switch
+            {
+                DynamicScalarKind => field.ValueTag,
+                DynamicArrayKind => WovenArrayTableTag,
+                DynamicListKind => WovenListTableTag,
+                DynamicDictionaryKind => WovenDictionaryTableTag,
+                DynamicSetKind => WovenSetTableTag,
+                _ => throw new WeaverException(
+                    $"unsupported dynamic field kind {field.Kind} in '{manifestType.FullName}'."),
+            };
+            records.Add((metadata.FieldIds[field.Name], field.Name, 0, 0, tag));
+        }
+        return string.Join(";", records
+            .OrderBy(record => record.FieldId)
+            .Select(record =>
+                $"{record.FieldId}:{record.Name}:{record.Offset}:{record.Size}:{record.Tag}"));
     }
 
     // ------------------------------------------------------------------
@@ -8616,10 +8582,6 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         string FullName, ulong TypeId, IReadOnlyList<string> TypeAliases,
         List<ManifestField> FixedFields, List<ManifestDynamicField> DynamicFields,
         List<ManifestAggregateField> AggregateFields);
-
-    /// <summary>One row of a type's <c>[AcaciaWovenFields]</c> table.</summary>
-    private sealed record WovenTableRecord(
-        TypeDefinition DeclaringType, uint FieldId, string Name, int Offset, int Size, byte Tag);
 
     /// <summary>
     /// A woven single-dimension array field: the removed backing array field plus
@@ -9400,11 +9362,12 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             TypeDefinition attributeType = ResolveEngineType(
                 module, WovenFieldsAttributeFullName, out bool local);
             MethodDefinition ctor = attributeType.Methods.FirstOrDefault(
-                m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 2 &&
+                m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 3 &&
                     m.Parameters[0].ParameterType.MetadataType == MetadataType.UInt64 &&
-                    m.Parameters[1].ParameterType.MetadataType == MetadataType.String)
+                    m.Parameters[1].ParameterType.MetadataType == MetadataType.UInt64 &&
+                    m.Parameters[2].ParameterType.MetadataType == MetadataType.String)
                 ?? throw new WeaverException(
-                    $"'{WovenFieldsAttributeFullName}' has no layout-and-fields constructor; the referenced " +
+                    $"'{WovenFieldsAttributeFullName}' has no type-layout-and-fields constructor; the referenced " +
                     "engine assembly predates the field weaver.");
             return local ? ctor : module.ImportReference(ctor);
         }

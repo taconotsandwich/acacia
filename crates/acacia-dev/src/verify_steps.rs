@@ -135,11 +135,11 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(300)),
         Step::command(
-            "C# FieldScanner tests",
+            "C# Weaver tests",
             "dotnet",
             vec![
                 "test",
-                "dotnet/Acacia/FieldScanner/Tests/ScannerTests.csproj",
+                "dotnet/Acacia/Weaver/Tests/WeaverTests.csproj",
                 "--nologo",
             ],
         )

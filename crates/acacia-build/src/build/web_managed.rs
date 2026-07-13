@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use super::browser_wasm::{clean_browser_wasm_publish_cache, stage_relinked_browser_native_assets};
 use super::managed::managed_engine_package_defines;
-use super::managed_field_scanner::{generate_field_map_from_debug_il, managed_assembly_name};
+use super::managed_metadata::reset_metadata_assembly_list;
 use super::managed_msbuild::msbuild_property_arg;
 use super::managed_source_generator::{
     ensure_source_generator_dll, inject_source_generator_targets_with_extra_compile,
@@ -19,11 +19,14 @@ pub(super) fn build_web_csharp_project(
     ctx: &BuildContext,
     csproj: &Path,
     output_dir: &Path,
+    metadata_assembly_list: &Path,
+    directory_build_props: &Path,
 ) -> Result<(), CliError> {
     if output_dir.exists() {
         std::fs::remove_dir_all(output_dir)?;
     }
     std::fs::create_dir_all(output_dir)?;
+    reset_metadata_assembly_list(metadata_assembly_list)?;
 
     ensure_source_generator_dll()?;
     let (bridge_c, bridge_js, host_js, browser_exports_cs) = write_web_bridge_artifacts(ctx)?;
@@ -65,6 +68,14 @@ pub(super) fn build_web_csharp_project(
             "AcaciaEnginePackageDefines",
             &package_defines,
         ))
+        .arg(msbuild_property_arg(
+            "AcaciaMetadataAssemblyList",
+            &metadata_assembly_list.to_string_lossy(),
+        ))
+        .arg(msbuild_property_arg(
+            "DirectoryBuildPropsPath",
+            &directory_build_props.to_string_lossy(),
+        ))
         .arg(format!("-p:AcaciaWebBridgeC={}", bridge_c_arg.display()))
         .output();
 
@@ -83,14 +94,7 @@ pub(super) fn build_web_csharp_project(
     }
 
     stage_relinked_browser_native_assets(ctx, output_dir, configuration)?;
-    generate_field_map_from_debug_il(
-        csproj,
-        output_dir,
-        &ctx.cache_dir.join("field-scanner/browser-il"),
-        &ctx.cache_dir.join("field-scanner/browser"),
-        &package_defines,
-    )?;
-    let assembly_name = managed_assembly_name(csproj);
+    let assembly_name = acacia_project::scaffold::csproj_assembly_name(csproj);
     let browser_runtime_token = web_cache_token_for_files(
         output_dir,
         &[

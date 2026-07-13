@@ -65,14 +65,23 @@ pub(super) fn validate_web_script_registrations(app: &App) -> Result<(), Runtime
             script_types
                 .iter_script_components()
                 .map(|(_, type_id)| {
-                    script_types
+                    let name = script_types
                         .type_name(*type_id)
-                        .map(|name| (name.to_owned(), type_id.0))
+                        .map(str::to_owned)
                         .ok_or_else(|| {
                             RuntimeError::Web(
                                 "registered browser script type has no canonical name".to_string(),
                             )
-                        })
+                        })?;
+                    let layout_fingerprint = script_types
+                        .layout_fingerprint(*type_id)
+                        .ok_or_else(|| {
+                            RuntimeError::Web(format!(
+                                "registered browser script type {:#018x} has no woven layout fingerprint",
+                                type_id.0
+                            ))
+                        })?;
+                    Ok::<_, RuntimeError>((name, type_id.0, layout_fingerprint))
                 })
                 .collect::<Result<Vec<_>, _>>()
         })
@@ -93,10 +102,10 @@ pub(super) fn validate_web_script_registrations(app: &App) -> Result<(), Runtime
     };
 
     field_map
-        .validate_canonical_registrations(
+        .validate_runtime_registrations(
             registrations
                 .iter()
-                .map(|(name, type_id)| (name.as_str(), *type_id)),
+                .map(|(name, type_id, fingerprint)| (name.as_str(), *type_id, *fingerprint)),
         )
         .map_err(|error| {
             RuntimeError::Web(format!(

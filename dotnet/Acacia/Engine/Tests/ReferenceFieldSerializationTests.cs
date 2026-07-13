@@ -138,14 +138,16 @@ namespace Acacia.Engine
         }
     }
 
-    // Minimal host the generated GeneratedScriptSerializer.Register() binds into. The
-    // round-trip drives Serialize/DeserializeFields directly, so only these delegate
-    // fields need to exist for the generated file to compile.
+    // Minimal host the generated GeneratedScriptSerializer.Register() binds into.
     public static class ScriptSerializer
     {
-        public static System.Action<AcaciaScript, System.IO.BinaryWriter>? GeneratedSerialize;
-        public static System.Action<AcaciaScript, System.IO.BinaryReader, int>? GeneratedDeserialize;
-        public static System.Func<AcaciaScript, string?>? GeneratedTypeName;
+        public static void RegisterGeneratedModule(
+            string moduleName,
+            System.Collections.Generic.IReadOnlyList<string> ownedTypeNames,
+            System.Collections.Generic.IReadOnlyDictionary<string, string> acceptedTypeAliases,
+            System.Action<AcaciaScript, System.IO.BinaryWriter> serialize,
+            System.Action<AcaciaScript, System.IO.BinaryReader, int> deserialize,
+            System.Func<AcaciaScript, string?> typeName) { }
     }
 }
 ";
@@ -199,7 +201,7 @@ namespace Acacia.Engine
     {
         var tree = CSharpSyntaxTree.ParseText(source);
         var compilation = CSharpCompilation.Create(
-            "TestAssembly",
+            "Acacia.Engine",
             new[] { tree },
             CoreReferences(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
@@ -214,7 +216,7 @@ namespace Acacia.Engine
     {
         var tree = CSharpSyntaxTree.ParseText(source);
         var compilation = CSharpCompilation.Create(
-            "TestAssembly",
+            "Acacia.Engine",
             new[] { tree },
             CoreReferences(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
@@ -529,7 +531,7 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
         MetadataReference[] refs = PlatformReferences();
 
         var compilation = CSharpCompilation.Create(
-            "RefSerRuntime_" + Guid.NewGuid().ToString("N"),
+            "Acacia.Engine",
             new[] { userTree },
             refs,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));

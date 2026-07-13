@@ -688,6 +688,7 @@ mod tests {
     use crate::ffi::script::packet::owner::ScriptPacketRevisionStore;
 
     const TYPE_ID: u64 = 0x1234;
+    const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
 
     #[test]
     fn mixed_patch_missing_dynamic_storage_keeps_fixed_storage_unchanged() {
@@ -698,6 +699,7 @@ mod tests {
         types.register(
             ScriptTypeId(TYPE_ID),
             "Game.PacketAtomic".to_owned(),
+            TEST_LAYOUT_FINGERPRINT,
             CallbackMask::NONE,
             acacia_core::ComponentTypeId::of::<ScriptSlot>(),
         );
@@ -725,34 +727,37 @@ mod tests {
             entity,
             ScriptSlot::new(GCHandle(1), FfiEntity::from(entity).0, CallbackMask::NONE),
         );
-        let blob = FieldBlobEntry {
-            type_id: TYPE_ID,
-            type_aliases: Vec::new(),
-            blob_size: 4,
-            blob_alignment: 4,
-            fields: vec![FieldEntry {
-                type_tag: DYNAMIC_TAG_I32,
-                ecs_offset: 0,
-                name: "Value".to_owned(),
-                aliases: Vec::new(),
-            }],
-            dynamic_fields: vec![DynamicFieldEntry {
-                kind: DynamicFieldKind::Scalar,
-                element_tag: 0,
-                key_tag: 0,
-                value_tag: DYNAMIC_TAG_STRING,
-                name: "Name".to_owned(),
-                aliases: Vec::new(),
-                element_layout: Vec::new(),
-                key_layout: Vec::new(),
-                value_layout: Vec::new(),
-            }],
-            default_blob: initial_fixed.to_vec(),
-            dynamic_defaults: vec![DynamicFieldDefault {
-                name: "Name".to_owned(),
-                bytes: (-1i32).to_le_bytes().to_vec(),
-            }],
-        };
+        let blob =
+            acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                type_id: TYPE_ID,
+                layout_fingerprint: 0,
+                type_aliases: Vec::new(),
+                blob_size: 4,
+                blob_alignment: 4,
+                fields: vec![FieldEntry {
+                    type_tag: DYNAMIC_TAG_I32,
+                    ecs_offset: 0,
+                    name: "Value".to_owned(),
+                    aliases: Vec::new(),
+                }],
+                dynamic_fields: vec![DynamicFieldEntry {
+                    kind: DynamicFieldKind::Scalar,
+                    element_tag: 0,
+                    key_tag: 0,
+                    value_tag: DYNAMIC_TAG_STRING,
+                    name: "Name".to_owned(),
+                    aliases: Vec::new(),
+                    element_layout: Vec::new(),
+                    key_layout: Vec::new(),
+                    value_layout: Vec::new(),
+                }],
+                default_blob: initial_fixed.to_vec(),
+                dynamic_defaults: vec![DynamicFieldDefault {
+                    name: "Name".to_owned(),
+                    bytes: (-1i32).to_le_bytes().to_vec(),
+                }],
+            })
+            .expect("seal canonical v7 field-map fixture");
         let fields = FieldMapResource::from_entries(vec![blob]);
         let layout_id = fields.script_packet_layout_id(TYPE_ID).unwrap();
         world.insert_resource(fields);

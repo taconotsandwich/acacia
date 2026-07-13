@@ -1,12 +1,14 @@
 //! `field_map.bin` container: the versioned header (`ACSF` magic + version)
-//! and the per-type blob table that the post-build FieldScanner emits. Parsing
+//! and the per-type blob table that the Weaver emits with the woven assembly. Parsing
 //! yields the complete [`FieldMapMetadata`] document registered at engine startup.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::{self, Read};
 use std::path::Path;
 
 use serde_json::Value as JsonValue;
+
+use crate::reference_table::{reference_layout_fingerprint, script_packet_layout_fingerprint};
 
 use super::dynamic_field::{
     dictionary_row, dynamic_toml_to_binary, null_toml_value, validate_dynamic_field_payload,
@@ -132,12 +134,66 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<FieldMapMetadata> {
     }
     validate_reference_graph(&reference_contracts, &reference_types, &reference_bindings)?;
 
-    Ok(FieldMapMetadata {
+    let metadata = FieldMapMetadata {
         script_types,
         reference_types,
         reference_contracts,
         reference_bindings,
-    })
+    };
+    validate_layout_fingerprints(&metadata)?;
+    Ok(metadata)
+}
+
+fn validate_layout_fingerprints(metadata: &FieldMapMetadata) -> io::Result<()> {
+    let resource = super::resource::FieldMapResource::from_metadata(metadata.clone());
+    let mut signatures = HashMap::<u64, Vec<u8>>::new();
+    for entry in &metadata.script_types {
+        let (computed, signature) =
+            script_packet_layout_fingerprint(entry).map_err(invalid_data)?;
+        validate_layout_fingerprint(
+            entry.type_id,
+            entry.layout_fingerprint,
+            computed,
+            signature,
+            &mut signatures,
+        )?;
+    }
+    for entry in &metadata.reference_types {
+        let (computed, signature) =
+            reference_layout_fingerprint(&resource, entry).map_err(invalid_data)?;
+        validate_layout_fingerprint(
+            entry.field_blob.type_id,
+            entry.field_blob.layout_fingerprint,
+            computed.get(),
+            signature,
+            &mut signatures,
+        )?;
+    }
+    Ok(())
+}
+
+fn validate_layout_fingerprint(
+    type_id: u64,
+    shipped: u64,
+    computed: u64,
+    signature: Vec<u8>,
+    signatures: &mut HashMap<u64, Vec<u8>>,
+) -> io::Result<()> {
+    if shipped != computed {
+        return Err(invalid_data(format!(
+            "field-map type {type_id:#018x} ships layout fingerprint {shipped:#018x}, computed {computed:#018x}"
+        )));
+    }
+    if let Some(existing) = signatures.get(&shipped) {
+        if existing != &signature {
+            return Err(invalid_data(format!(
+                "distinct canonical field-map layouts collide at fingerprint {shipped:#018x}"
+            )));
+        }
+    } else {
+        signatures.insert(shipped, signature);
+    }
+    Ok(())
 }
 
 fn read_reference_contracts(cursor: &mut io::Cursor<&[u8]>) -> io::Result<Vec<ReferenceContract>> {
@@ -207,6 +263,12 @@ fn read_field_blob_entry(
     bindings: &mut Vec<ReferenceBinding>,
 ) -> io::Result<FieldBlobEntry> {
     let type_id = read_u64_le(cursor)?;
+    let layout_fingerprint = read_u64_le(cursor)?;
+    if layout_fingerprint == 0 {
+        return Err(invalid_data(format!(
+            "field-map type {type_id:#018x} uses reserved layout fingerprint zero"
+        )));
+    }
     let type_alias_count = read_u16_le(cursor)? as usize;
     let mut type_aliases = Vec::with_capacity(type_alias_count);
     for _ in 0..type_alias_count {
@@ -397,6 +459,7 @@ fn read_field_blob_entry(
 
     Ok(FieldBlobEntry {
         type_id,
+        layout_fingerprint,
         type_aliases,
         blob_size,
         blob_alignment,

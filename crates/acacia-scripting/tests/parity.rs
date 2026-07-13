@@ -164,7 +164,13 @@ fn mock_dispatcher_parity() {
             );
             world
                 .resource_mut::<acacia_scripting_core::ScriptTypeMap>()
-                .register(script_type_id, format!("Script{i}"), mask, comp_id);
+                .register(
+                    script_type_id,
+                    format!("Script{i}"),
+                    0xA11C_E000_0000_0000 | script_type_id.0,
+                    mask,
+                    comp_id,
+                );
 
             let slot = acacia_scripting_core::ScriptSlot::new(gc_handle, entity_bits, mask);
             unsafe {

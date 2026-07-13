@@ -4,7 +4,7 @@
 //! [`crate::material_fields`] — data-asset schemas are discovered from the game's
 //! own C# `AcaciaData` subclasses. The `DataAssetGenerator` bakes a
 //! `Acacia.Generated.DataAssetManifest.Json` constant into the compiled game DLL;
-//! `Acacia.FieldScanner` reads it and writes `data_manifest.json` beside
+//! `Acacia.Weaver --metadata` reads it and writes `data_manifest.json` beside
 //! `behavior_manifest.json` in the editor's scripts-native output. This module
 //! parses that file into a lookup keyed by the data type's name so the inspector
 //! can render a typed, editable row per harvested field.
@@ -24,7 +24,7 @@ use std::path::Path;
 use acacia_api_desc::{DescriptorKey, DescriptorRef, FieldType};
 use serde::Deserialize;
 
-/// File name of the harvested data-asset manifest, written by `FieldScanner`
+/// File name of the harvested data-asset manifest, written by shipped metadata extraction
 /// into the same `scripts-native` output directory as `behavior_manifest.json`.
 pub const DATA_MANIFEST_FILE: &str = "data_manifest.json";
 

@@ -3403,7 +3403,7 @@ public sealed partial class Tier1FieldWeavePass
                 getterIl.Emit(OpCodes.Ret);
                 getterIl.Append(next);
             }
-            EmitUnsupportedReferenceLayout(module, getterIl, physicalOwner);
+            EmitUnsupportedWovenLayout(module, getterIl, physicalOwner, "reference");
         }
         else
         {
@@ -3453,7 +3453,7 @@ public sealed partial class Tier1FieldWeavePass
                 setterIl.Emit(OpCodes.Ret);
                 setterIl.Append(next);
             }
-            EmitUnsupportedReferenceLayout(module, setterIl, physicalOwner);
+            EmitUnsupportedWovenLayout(module, setterIl, physicalOwner, "reference");
         }
         else
         {
@@ -3632,13 +3632,14 @@ public sealed partial class Tier1FieldWeavePass
         il.Emit(OpCodes.Brfalse, mismatch);
     }
 
-    private static void EmitUnsupportedReferenceLayout(
+    private static void EmitUnsupportedWovenLayout(
         ModuleDefinition module,
         ILProcessor il,
-        TypeDefinition owner)
+        TypeDefinition owner,
+        string layoutKind)
     {
         il.Emit(OpCodes.Ldstr,
-            $"runtime type has no woven closed reference layout for '{owner.FullName}'.");
+            $"runtime type has no woven closed {layoutKind} layout for '{owner.FullName}'.");
         il.Emit(OpCodes.Newobj, module.ImportReference(
             typeof(InvalidOperationException).GetConstructor(new[] { typeof(string) })!));
         il.Emit(OpCodes.Throw);

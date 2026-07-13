@@ -29,26 +29,31 @@ static class WeaverCli
 {
     public static int Run(string[] args)
     {
-        string? assemblyPath = null;
+        var assemblyPaths = new List<string>();
         string? referencesFile = null;
         string? candidatesFile = null;
         string? cacheDir = null;
         string? originalsOut = null;
         string? wovensOut = null;
+        string? metadataOut = null;
+        string? rustOutputDir = null;
+        string? binaryOutputDir = null;
         var references = new List<string>();
         var inspect = false;
         var import = false;
         var importReferences = false;
+        var metadata = false;
 
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
             {
                 case "--assembly":
-                    if (!TryTakeValue(args, ref i, out assemblyPath))
+                    if (!TryTakeValue(args, ref i, out var assemblyPath))
                     {
                         return Fail("--assembly requires a path argument");
                     }
+                    assemblyPaths.Add(assemblyPath);
                     break;
                 case "--references-file":
                     if (!TryTakeValue(args, ref i, out referencesFile))
@@ -87,6 +92,24 @@ static class WeaverCli
                         return Fail("--wovens-out requires a path argument");
                     }
                     break;
+                case "--metadata-out":
+                    if (!TryTakeValue(args, ref i, out metadataOut))
+                    {
+                        return Fail("--metadata-out requires a path argument");
+                    }
+                    break;
+                case "--rust-output-dir":
+                    if (!TryTakeValue(args, ref i, out rustOutputDir))
+                    {
+                        return Fail("--rust-output-dir requires a path argument");
+                    }
+                    break;
+                case "--binary-output-dir":
+                    if (!TryTakeValue(args, ref i, out binaryOutputDir))
+                    {
+                        return Fail("--binary-output-dir requires a path argument");
+                    }
+                    break;
                 case "--inspect":
                     inspect = true;
                     break;
@@ -96,6 +119,9 @@ static class WeaverCli
                 case "--import-references":
                     importReferences = true;
                     break;
+                case "--metadata":
+                    metadata = true;
+                    break;
                 default:
                     return Fail($"unknown argument: {args[i]}");
             }
@@ -103,6 +129,17 @@ static class WeaverCli
 
         try
         {
+            if (metadata)
+            {
+                if (inspect || import || importReferences || referencesFile is not null ||
+                    references.Count != 0 || candidatesFile is not null || cacheDir is not null ||
+                    originalsOut is not null || wovensOut is not null || metadataOut is not null)
+                {
+                    return Fail("--metadata cannot be combined with weave, inspect, import, or reference options");
+                }
+                return RunMetadata(assemblyPaths, rustOutputDir, binaryOutputDir);
+            }
+
             if (referencesFile is not null)
             {
                 references.AddRange(ReadReferencesFile(referencesFile));
@@ -110,15 +147,22 @@ static class WeaverCli
 
             if (importReferences)
             {
-                return RunImportBatch(candidatesFile, cacheDir, originalsOut, wovensOut, references);
+                return RunImportBatch(
+                    candidatesFile,
+                    cacheDir,
+                    originalsOut,
+                    wovensOut,
+                    metadataOut,
+                    references);
             }
 
-            if (string.IsNullOrEmpty(assemblyPath))
+            if (assemblyPaths.Count != 1)
             {
                 return Fail(
                     "usage: Acacia.Weaver --assembly <path> " +
                     "[--references-file <path>] [--reference <path>]... [--inspect] [--import]");
             }
+            string assemblyPath = assemblyPaths[0];
 
             if (inspect)
             {
@@ -162,20 +206,49 @@ static class WeaverCli
         }
     }
 
+    private static int RunMetadata(
+        IReadOnlyList<string> assemblyPaths,
+        string? rustOutputDir,
+        string? binaryOutputDir)
+    {
+        if (assemblyPaths.Count == 0 || string.IsNullOrWhiteSpace(rustOutputDir) ||
+            string.IsNullOrWhiteSpace(binaryOutputDir))
+        {
+            return Fail(
+                "usage: Acacia.Weaver --metadata --assembly <woven-path> " +
+                "[--assembly <woven-path>]... --rust-output-dir <dir> " +
+                "--binary-output-dir <dir>");
+        }
+        ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Compile(assemblyPaths);
+        ShippedMetadataCompiler.Write(artifacts, rustOutputDir, binaryOutputDir);
+        Console.WriteLine(
+            $"acacia-weaver: emitted shipped metadata for {assemblyPaths.Count} woven assembly(s)");
+        return 0;
+    }
+
     private static int RunImportBatch(
         string? candidatesFile, string? cacheDir, string? originalsOut, string? wovensOut,
+        string? metadataOut,
         List<string> references)
     {
         if (string.IsNullOrEmpty(candidatesFile) || string.IsNullOrEmpty(cacheDir) ||
-            string.IsNullOrEmpty(originalsOut) || string.IsNullOrEmpty(wovensOut))
+            string.IsNullOrEmpty(originalsOut) || string.IsNullOrEmpty(wovensOut) ||
+            string.IsNullOrEmpty(metadataOut))
         {
             return Fail(
                 "usage: Acacia.Weaver --import-references --candidates-file <path> --cache-dir <dir> " +
-                "--originals-out <path> --wovens-out <path> [--references-file <path>]");
+                "--originals-out <path> --wovens-out <path> --metadata-out <path> " +
+                "[--references-file <path>]");
         }
 
         var candidates = ImportBatch.ReadListFile(candidatesFile);
-        ImportBatch.Run(new ImportBatchOptions(candidates, references, cacheDir, originalsOut, wovensOut));
+        ImportBatch.Run(new ImportBatchOptions(
+            candidates,
+            references,
+            cacheDir,
+            originalsOut,
+            wovensOut,
+            metadataOut));
         return 0;
     }
 

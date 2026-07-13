@@ -80,6 +80,64 @@ public class SourceGeneratorTests
         Assert.Equal(0, type.GetProperty("fixedFields").GetArrayLength());
         Assert.Equal(0, type.GetProperty("dynamicFields").GetArrayLength());
         Assert.Equal(0, type.GetProperty("aggregateFields").GetArrayLength());
+
+        string serializer = Assert.Single(
+                result.GeneratedSources,
+                generated => generated.HintName == "ScriptSerializer.g.cs")
+            .SourceText.ToString();
+        Assert.Contains("ScriptSerializer.RegisterGeneratedModule(", serializer, StringComparison.Ordinal);
+        Assert.Contains("\"FieldlessManifestTest\"", serializer, StringComparison.Ordinal);
+        Assert.Contains("\"Game.Marker\"", serializer, StringComparison.Ordinal);
+        Assert.Contains(
+            "runtimeType == typeof(global::Game.Marker)",
+            serializer,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("GeneratedSerialize", serializer, StringComparison.Ordinal);
+        Assert.DoesNotContain("GeneratedDeserialize", serializer, StringComparison.Ordinal);
+        Assert.DoesNotContain("GeneratedTypeName", serializer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ScriptSerializer_Uses_Exact_Runtime_Type_For_Concrete_Base_And_Derived_Scripts()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace SerializerInheritance;
+
+            public class ConcreteBase : AcaciaScript { }
+            public sealed class ConcreteDerived : ConcreteBase { }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out var diagnostics);
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(
+            outputCompilation.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+
+        string serializer = Assert.Single(
+                result.GeneratedSources,
+                generated => generated.HintName == "ScriptSerializer.g.cs")
+            .SourceText.ToString();
+        Assert.Contains(
+            "runtimeType == typeof(global::SerializerInheritance.ConcreteBase)",
+            serializer,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "runtimeType == typeof(global::SerializerInheritance.ConcreteDerived)",
+            serializer,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "case global::SerializerInheritance.ConcreteBase",
+            serializer,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "case global::SerializerInheritance.ConcreteDerived",
+            serializer,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -146,9 +204,11 @@ public class SourceGeneratorTests
                 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
                 internal static class GeneratedReferenceFactoryRegistration
                 {
+                    private static ulong Type_{{typeId:X16}} => 0UL;
+
                     internal static void RegisterAll()
                     {
-                        ScriptReferenceRuntime.RegisterFactory(0x{{typeId:X16}}UL, "FactoryGame.Container.Payload", static () => new global::FactoryGame.Container.Payload());
+                        ScriptReferenceRuntime.RegisterFactory(0x{{typeId:X16}}UL, Type_{{typeId:X16}}, "FactoryGame.Container.Payload", static () => new global::FactoryGame.Container.Payload());
                     }
                 }
             }
@@ -1361,6 +1421,53 @@ value = "HandJoint"
             "ScriptRuntime.LoadFieldMapForRegisteredScripts();",
             StringComparison.Ordinal);
         Assert.InRange(referenceFactoryRegistration, 0, fieldMapValidation - 1);
+        int registrationBegin = source.IndexOf(
+            "ScriptRuntime.BeginScriptRegistration();",
+            StringComparison.Ordinal);
+        Assert.InRange(registrationBegin, 0, referenceFactoryRegistration - 1);
+        int entryRegistration = source.IndexOf(
+            "ScriptRegistration.RegisterAll();",
+            registrationBegin,
+            StringComparison.Ordinal);
+        int moduleRegistration = source.IndexOf(
+            "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterScriptsForNativeHost();",
+            entryRegistration,
+            StringComparison.Ordinal);
+        Assert.InRange(referenceFactoryRegistration, registrationBegin + 1, entryRegistration - 1);
+        Assert.InRange(entryRegistration, registrationBegin + 1, moduleRegistration - 1);
+        Assert.InRange(moduleRegistration, entryRegistration + 1, fieldMapValidation - 1);
+        int managedOnly = source.IndexOf(
+            "private static void InitializeManagedOnly()",
+            StringComparison.Ordinal);
+        int managedReferenceFactories = source.IndexOf(
+            "GeneratedReferenceFactoryRegistration.RegisterAll();",
+            managedOnly,
+            StringComparison.Ordinal);
+        Assert.InRange(managedReferenceFactories, managedOnly + 1, source.Length - 1);
+        Assert.DoesNotContain("ScriptRuntime.BeginManagedRegistration();", source);
+
+        int browserBootstrap = source.IndexOf(
+            "internal static int InitializeForAcaciaBrowserHostManaged()",
+            StringComparison.Ordinal);
+        int browserBegin = source.IndexOf(
+            "ScriptRuntime.BeginScriptRegistration();",
+            browserBootstrap,
+            StringComparison.Ordinal);
+        int browserReferenceFactories = source.IndexOf(
+            "GeneratedReferenceFactoryRegistration.RegisterAll();",
+            browserBegin,
+            StringComparison.Ordinal);
+        int browserScripts = source.IndexOf(
+            "ScriptRegistration.RegisterAll();",
+            browserReferenceFactories,
+            StringComparison.Ordinal);
+        int browserFieldMap = source.IndexOf(
+            "ScriptRuntime.LoadFieldMapForRegisteredScripts();",
+            browserScripts,
+            StringComparison.Ordinal);
+        Assert.InRange(browserBegin, browserBootstrap + 1, browserReferenceFactories - 1);
+        Assert.InRange(browserReferenceFactories, browserBegin + 1, browserScripts - 1);
+        Assert.InRange(browserScripts, browserReferenceFactories + 1, browserFieldMap - 1);
     }
 
     [Fact]
@@ -2499,6 +2606,289 @@ value = "HandJoint"
     }
 
     [Fact]
+    public void BehaviourRegistrationGenerator_RequiresExactEngineAndSystemIdentities()
+    {
+        const string userCode = """
+            using System;
+            using Acacia.Engine;
+
+            namespace Acacia.Engine
+            {
+                [AttributeUsage(AttributeTargets.Class)]
+                public sealed class ExecutionOrderAttribute : Attribute
+                {
+                    public ExecutionOrderAttribute(int order) { }
+                }
+
+                [AttributeUsage(AttributeTargets.Class)]
+                public sealed class DisallowMultipleComponentAttribute : Attribute { }
+
+                [AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
+                public sealed class RequireComponentAttribute : Attribute
+                {
+                    public RequireComponentAttribute(Type componentType) { }
+                }
+
+                [AttributeUsage(AttributeTargets.Class | AttributeTargets.Field, AllowMultiple = true)]
+                public sealed class RenamedFromAttribute : Attribute
+                {
+                    public RenamedFromAttribute(string name) { }
+                }
+
+                [AttributeUsage(AttributeTargets.Field)]
+                public sealed class SerializeFieldAttribute : Attribute { }
+
+                [AttributeUsage(AttributeTargets.Field)]
+                public sealed class ReferenceAttribute : Attribute { }
+
+                [AttributeUsage(AttributeTargets.Field)]
+                public sealed class RangeAttribute : Attribute
+                {
+                    public RangeAttribute(float min, float max) { }
+                }
+
+                [AttributeUsage(AttributeTargets.Class)]
+                public sealed class AssetCatalogTypeAttribute : Attribute
+                {
+                    public AssetCatalogTypeAttribute(string key) { }
+                }
+            }
+
+            namespace Spoof
+            {
+                [AttributeUsage(AttributeTargets.Field)]
+                public sealed class NonSerializedAttribute : Attribute { }
+
+                public interface IUpdate
+                {
+                    void Update();
+                }
+
+                public abstract class AcaciaScript : global::Acacia.Engine.AcaciaScript
+                {
+                    public int Inherited;
+                }
+            }
+
+            namespace Game
+            {
+                public interface IContract { }
+
+                [Serializable]
+                public sealed class Contract : IContract { }
+
+                [AssetCatalogType("spoof-catalog")]
+                public sealed class CatalogAsset : Asset { }
+
+                [ExecutionOrder(99)]
+                [DisallowMultipleComponent]
+                [RequireComponent(typeof(Transform3D))]
+                [RenamedFrom("Game.LegacyIdentityScript")]
+                public partial class IdentityScript : Spoof.AcaciaScript, Spoof.IUpdate
+                {
+                    [SerializeField] private int Hidden;
+                    [Spoof.NonSerialized] public int Kept;
+                    [Range(1, 2)] public int Ranged;
+                    [Reference] private IContract? Contract;
+                    public AssetRef<CatalogAsset> Catalog;
+
+                    public void Update() { }
+                }
+
+                public partial class ExactCallbackScript : global::Acacia.Engine.AcaciaScript,
+                    global::Acacia.Engine.IUpdate
+                {
+                    public void Update() { }
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(
+            outputCompilation.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+
+        string behaviorSource = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "GeneratedBehaviorManifest.g.cs")
+            .SourceText.ToString();
+        using JsonDocument behaviorDocument = JsonDocument.Parse(
+            ExtractGeneratedConstString(behaviorSource, "Json"));
+        Dictionary<string, JsonElement> behaviors = behaviorDocument.RootElement
+            .GetProperty("behaviors")
+            .EnumerateArray()
+            .ToDictionary(item => item.GetProperty("fullName").GetString()!);
+        Assert.Equal(0, behaviors["Game.IdentityScript"].GetProperty("callbackMask").GetByte());
+        Assert.Equal(4, behaviors["Game.ExactCallbackScript"].GetProperty("callbackMask").GetByte());
+
+        string ecsSource = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
+            .SourceText.ToString();
+        using JsonDocument ecsDocument = JsonDocument.Parse(
+            ExtractGeneratedConstString(ecsSource, "Json"));
+        JsonElement identityType = Assert.Single(
+            ecsDocument.RootElement.GetProperty("types").EnumerateArray(),
+            item => item.GetProperty("fullName").GetString() == "Game.IdentityScript");
+        Assert.Empty(identityType.GetProperty("typeAliases").EnumerateArray());
+        string[] fixedNames = identityType.GetProperty("fixedFields")
+            .EnumerateArray()
+            .Select(field => field.GetProperty("name").GetString()!)
+            .ToArray();
+        Assert.Contains("Inherited", fixedNames);
+        Assert.Contains("Kept", fixedNames);
+        Assert.Contains("Ranged", fixedNames);
+        Assert.DoesNotContain("Hidden", fixedNames);
+        Assert.Empty(ecsDocument.RootElement.GetProperty("referenceTypes").EnumerateArray());
+
+        ulong identityTypeId = XxHash64.Hash(Encoding.UTF8.GetBytes("Game.IdentityScript"));
+        string registrationSource = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "ScriptRegistration.g.cs")
+            .SourceText.ToString();
+        Assert.DoesNotContain(
+            $"SetScriptExecutionOrder(0x{identityTypeId:X16}UL",
+            registrationSource,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            $"SetScriptDisallowMultiple(0x{identityTypeId:X16}UL",
+            registrationSource,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            $"SetScriptRequiredComponents(0x{identityTypeId:X16}UL",
+            registrationSource,
+            StringComparison.Ordinal);
+
+        string fieldMetadataSource = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "FieldMetadata.g.cs")
+            .SourceText.ToString();
+        Assert.DoesNotContain("new FieldAttributeInfo(\"Range\"", fieldMetadataSource, StringComparison.Ordinal);
+
+        string descriptorSource = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "GeneratedDescriptorManifest.g.cs")
+            .SourceText.ToString();
+        Assert.DoesNotContain("spoof-catalog", descriptorSource, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DataAssetGenerator_RequiresExactEngineIdentities()
+    {
+        const string spoofedCode = """
+            using System;
+
+            namespace Acacia.Engine
+            {
+                [AttributeUsage(AttributeTargets.Field)]
+                public sealed class SerializeFieldAttribute : Attribute { }
+
+                [AttributeUsage(AttributeTargets.Class)]
+                public sealed class ProjectSettingsAttribute : Attribute
+                {
+                    public ProjectSettingsAttribute(string name) { }
+                }
+            }
+
+            namespace FalseBase
+            {
+                public class AcaciaData { }
+            }
+
+            namespace Spoof
+            {
+                public abstract class AcaciaData : global::Acacia.Engine.AcaciaData
+                {
+                    public int Inherited;
+                }
+            }
+
+            namespace Game
+            {
+                public sealed class Ignored : FalseBase.AcaciaData
+                {
+                    public int Value;
+                }
+
+                [global::Acacia.Engine.ProjectSettings("spoof-settings")]
+                public sealed class Imported : Spoof.AcaciaData
+                {
+                    [global::Acacia.Engine.SerializeField] internal int Hidden;
+                    public int Visible;
+                }
+            }
+            """;
+
+        GeneratorRunResult spoofedResult = RunDataAssetGenerator(
+            spoofedCode,
+            out Compilation spoofedOutput,
+            out ImmutableArray<Diagnostic> spoofedDiagnostics);
+        Assert.DoesNotContain(
+            spoofedDiagnostics,
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(
+            spoofedOutput.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+
+        string spoofedManifestSource = Assert.Single(
+                spoofedResult.GeneratedSources,
+                source => source.HintName == "DataAssetManifest.g.cs")
+            .SourceText.ToString();
+        using JsonDocument spoofedDocument = JsonDocument.Parse(
+            ExtractGeneratedConstString(spoofedManifestSource, "Json"));
+        JsonElement type = Assert.Single(spoofedDocument.RootElement.GetProperty("types").EnumerateArray());
+        Assert.Equal("Game.Imported", type.GetProperty("fullName").GetString());
+        string[] fieldNames = type.GetProperty("fields")
+            .EnumerateArray()
+            .Select(field => field.GetProperty("name").GetString()!)
+            .ToArray();
+        Assert.Contains("Inherited", fieldNames);
+        Assert.Contains("Visible", fieldNames);
+        Assert.DoesNotContain("Hidden", fieldNames);
+
+        string spoofedRegistration = Assert.Single(
+                spoofedResult.GeneratedSources,
+                source => source.HintName == "DataRegistration.g.cs")
+            .SourceText.ToString();
+        Assert.DoesNotContain("spoof-settings", spoofedRegistration, StringComparison.Ordinal);
+
+        const string exactCode = """
+            using Acacia.Engine;
+
+            namespace Game;
+
+            [ProjectSettings("exact-settings")]
+            public sealed class ExactData : AcaciaData
+            {
+                [SerializeField] internal int Internal;
+                public int Public;
+            }
+            """;
+        GeneratorRunResult exactResult = RunDataAssetGenerator(
+            exactCode,
+            out Compilation exactOutput,
+            out ImmutableArray<Diagnostic> exactDiagnostics);
+        Assert.DoesNotContain(
+            exactDiagnostics,
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(
+            exactOutput.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        string exactRegistration = Assert.Single(
+                exactResult.GeneratedSources,
+                source => source.HintName == "DataRegistration.g.cs")
+            .SourceText.ToString();
+        Assert.Contains("exact-settings", exactRegistration, StringComparison.Ordinal);
+        Assert.Contains("Internal", exactRegistration, StringComparison.Ordinal);
+        Assert.Contains("Public", exactRegistration, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void BehaviourRegistrationGenerator_EmitsBehaviorManifest_ForAllConcreteScripts()
     {
         const string userCode = """
@@ -2808,6 +3198,7 @@ value = "HandJoint"
                 {
                     public string CurrentLevel { get; set; } = "";
                     public int[] UnlockedAchievements { get; set; } = System.Array.Empty<int>();
+                    public System.Collections.Generic.List<int> Scores { get; set; } = new();
                     public PlayerStats Stats { get; set; } = new PlayerStats();
                 }
 
@@ -2848,6 +3239,7 @@ value = "HandJoint"
         Assert.Contains("PersistenceFieldKind.Float32", source);
         Assert.Contains("\"master_volume\"", source);
         Assert.Contains("\"unlocked_achievements\"", source);
+        Assert.Contains("\"scores\"", source);
         Assert.Contains("value.MasterVolume", source);
         Assert.Contains("value.Stats", source);
         Assert.DoesNotContain("System.Reflection", source);
@@ -2927,6 +3319,178 @@ value = "HandJoint"
 
         Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics()), d => d.Id == "ACAPERSIST002");
         Assert.Empty(result.GeneratedSources);
+    }
+
+    [Fact]
+    public void PersistenceGenerator_IgnoresForeignSameNameOptionsAttribute()
+    {
+        const string userCode = """
+            namespace Foreign
+            {
+                public sealed class OptionsAttribute : System.Attribute { }
+            }
+
+            namespace MyGame
+            {
+                [Foreign.Options]
+                public sealed class NotEngineOptions
+                {
+                    public int Value { get; set; }
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunPersistenceGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(
+            outputCompilation.GetDiagnostics(),
+            d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Empty(result.GeneratedSources);
+    }
+
+    [Fact]
+    public void PersistenceGenerator_DoesNotTrustForeignSerializableOrListNames()
+    {
+        const string userCode = """
+            using Acacia.Engine.Persistence;
+
+            namespace Foreign
+            {
+                public sealed class SerializableAttribute : System.Attribute { }
+                public sealed class List<T>
+                {
+                    public int Count => 0;
+                    public T this[int index] => default!;
+                    public void Add(T value) { }
+                }
+            }
+
+            namespace MyGame
+            {
+                [Foreign.Serializable]
+                public sealed class Nested
+                {
+                    public int Value { get; set; }
+                }
+
+                [Options]
+                public sealed class EngineOptions
+                {
+                    public Nested Nested { get; set; } = new();
+                    public Foreign.List<int> Values { get; set; } = new();
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunPersistenceGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out var diagnostics);
+
+        ImmutableArray<Diagnostic> allDiagnostics =
+            diagnostics.Concat(outputCompilation.GetDiagnostics()).ToImmutableArray();
+        Assert.Contains(allDiagnostics, d =>
+            d.Id == "ACAPERSIST003" && d.GetMessage().Contains("Nested", StringComparison.Ordinal));
+        Assert.Contains(allDiagnostics, d =>
+            d.Id == "ACAPERSIST003" && d.GetMessage().Contains("Values", StringComparison.Ordinal));
+        Assert.Empty(result.GeneratedSources);
+    }
+
+    [Fact]
+    public void PersistenceGenerator_IgnoresForeignSameIdentitySaveSystem()
+    {
+        MetadataReference foreignPersistence = CompileReference(
+                "Foreign.Persistence",
+                """
+                namespace Acacia.Engine.Persistence
+                {
+                    public static class SaveSystem
+                    {
+                        public static void Register<T>() where T : class { }
+                    }
+                }
+                """)
+            .WithProperties(new MetadataReferenceProperties(
+                aliases: ImmutableArray.Create("foreign")));
+        const string userCode = """
+            extern alias foreign;
+
+            public sealed class SaveData
+            {
+                public int Value { get; set; }
+            }
+
+            public static class Boot
+            {
+                public static void Register()
+                {
+                    foreign::Acacia.Engine.Persistence.SaveSystem.Register<SaveData>();
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences()
+            .Append(foreignPersistence)
+            .ToArray();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "PersistenceForeignIdentityTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(new PersistenceGenerator());
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out Compilation outputCompilation,
+            out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(
+            outputCompilation.GetDiagnostics(),
+            d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Empty(Assert.Single(driver.GetRunResult().Results).GeneratedSources);
+    }
+
+    [Fact]
+    public void PersistenceGenerator_DoesNotTreatForeignSameIdentityInterfaceAsSystemEnumerable()
+    {
+        const string userCode = """
+            using Acacia.Engine.Persistence;
+
+            namespace System.Collections
+            {
+                public interface IEnumerable { }
+            }
+
+            namespace MyGame
+            {
+                [System.Serializable]
+                public sealed class ForeignEnumerable : System.Collections.IEnumerable
+                {
+                    public int Value { get; set; }
+                }
+
+                [Options]
+                public sealed class EngineOptions
+                {
+                    public ForeignEnumerable Value { get; set; } = new();
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunPersistenceGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out var diagnostics);
+
+        Assert.DoesNotContain(
+            diagnostics.Concat(outputCompilation.GetDiagnostics()),
+            d => d.Id == "ACAPERSIST001");
+        Assert.Single(result.GeneratedSources);
     }
 
     [Fact]
@@ -3633,11 +4197,11 @@ value = "HandJoint"
                 generated => generated.HintName == "ScriptRegistration.g.cs")
             .SourceText.ToString();
         Assert.Contains(
-            $"RegisterManagedScriptFactory<global::RenameGame.RenameScript>(0x{canonicalTypeId:X16}UL, \"RenameGame.RenameScript\"",
+            $"RegisterManagedScriptFactory<global::RenameGame.RenameScript>(0x{canonicalTypeId:X16}UL, Type_{canonicalTypeId:X16}, \"RenameGame.RenameScript\"",
             registrationSource,
             StringComparison.Ordinal);
         Assert.Contains(
-            $"RegisterManagedScriptFactory(0x{canonicalTypeId:X16}UL, \"RenameGame.LegacyScript\", 0x00, static () => new global::RenameGame.RenameScript());",
+            $"RegisterManagedScriptFactory(0x{canonicalTypeId:X16}UL, Type_{canonicalTypeId:X16}, \"RenameGame.LegacyScript\", 0x00, static () => new global::RenameGame.RenameScript());",
             registrationSource,
             StringComparison.Ordinal);
         Assert.DoesNotContain(
@@ -3647,6 +4211,15 @@ value = "HandJoint"
         Assert.DoesNotContain(
             $"RegisterScript(0x{canonicalTypeId:X16}UL, \"RenameGame.LegacyScript\"",
             registrationSource,
+            StringComparison.Ordinal);
+
+        string serializerSource = Assert.Single(
+                result.GeneratedSources,
+                generated => generated.HintName == "ScriptSerializer.g.cs")
+            .SourceText.ToString();
+        Assert.Contains(
+            "{ \"RenameGame.LegacyScript\", \"RenameGame.RenameScript\" }",
+            serializerSource,
             StringComparison.Ordinal);
 
         JsonElement fixedLeaf = type.GetProperty("fixedFields").EnumerateArray()
@@ -3941,6 +4514,27 @@ value = "HandJoint"
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out outputCompilation,
+            out diagnostics);
+        return Assert.Single(driver.GetRunResult().Results);
+    }
+
+    private static GeneratorRunResult RunDataAssetGenerator(
+        string userCode,
+        out Compilation outputCompilation,
+        out ImmutableArray<Diagnostic> diagnostics)
+    {
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "DataAssetGeneratorIdentityTest",
+            new[] { tree },
+            PlatformReferences(),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new DataAssetGenerator().AsSourceGenerator() });
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out outputCompilation,

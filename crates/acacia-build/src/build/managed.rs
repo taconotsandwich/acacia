@@ -1,8 +1,10 @@
 use std::path::PathBuf;
 
 use super::managed_coreclr::{build_coreclr_project, publish_coreclr_self_contained};
-use super::managed_field_scanner::generate_field_map_for_nativeaot;
-use super::managed_packages::{compile_package_scripts, ensure_web_has_no_package_script_exports};
+use super::managed_metadata::{emit_script_metadata, reset_metadata_assembly_list};
+use super::managed_packages::{
+    ensure_web_has_no_package_script_exports, resolve_package_script_projects,
+};
 use super::managed_source_generator::{
     ensure_source_generator_dll, inject_source_generator_targets,
 };
@@ -40,6 +42,12 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
         Err(EntryProjectError::NoCsproj(_)) => None,
         Err(err) => return Err(CliError::Other(err.to_string())),
     };
+    let package_script_projects = if ctx.target == TargetPlatform::Web {
+        ensure_web_has_no_package_script_exports(ctx)?;
+        Vec::new()
+    } else {
+        resolve_package_script_projects(ctx)?
+    };
 
     // Build the IL weaver before regenerating Directory.Build.props so
     // `resolve_engine_paths` (inside `refresh_project_directory_build_props`) finds
@@ -51,24 +59,50 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
 
     if ctx.target == TargetPlatform::Web {
         if let Some(csproj) = csproj {
-            refresh_project_directory_build_props(&ctx, Some(&csproj))?;
-            build_web_csharp_project(ctx, &csproj, &output_dir)?;
+            let paths = refresh_project_directory_build_props(
+                &ctx,
+                Some(&csproj),
+                &package_script_projects,
+            )?;
+            let metadata_assembly_list = ctx.cache_dir.join("script-metadata/web-assemblies.txt");
+            build_web_csharp_project(
+                ctx,
+                &csproj,
+                &output_dir,
+                &metadata_assembly_list,
+                &ctx.project_dir.join("Directory.Build.props"),
+            )?;
+            let weaver_dll = require_weaver_dll(&paths)?;
+            emit_script_metadata(
+                weaver_dll,
+                &[metadata_assembly_list],
+                &ctx.cache_dir.join("script-metadata/web-rust"),
+                &output_dir,
+            )?;
             eprintln!("  browser-wasm script build complete");
         } else {
             eprintln!("  no .csproj found in assets/scripts/, skipping");
             reset_empty_script_output(&output_dir)?;
         }
-        ensure_web_has_no_package_script_exports(ctx)?;
         return Ok(output_dir);
     }
 
     let Some(csproj) = csproj else {
+        if !package_script_projects.is_empty() {
+            return Err(CliError::Other(
+                "package script exports require one entry C# project under assets/scripts so the runtime has a single managed bootstrap"
+                    .to_string(),
+            ));
+        }
         eprintln!("  no .csproj found in assets/scripts/, skipping");
         reset_empty_script_output(&output_dir)?;
         return Ok(output_dir);
     };
 
-    refresh_project_directory_build_props(&ctx, Some(&csproj))?;
+    reset_empty_script_output(&output_dir)?;
+    let engine_paths =
+        refresh_project_directory_build_props(&ctx, Some(&csproj), &package_script_projects)?;
+    let metadata_assembly_list = ctx.cache_dir.join("script-metadata/game-assemblies.txt");
     let package_defines = managed_engine_package_defines(ctx);
 
     // The managed runtime hosting mode is chosen by the TARGET, not the profile.
@@ -87,7 +121,8 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
                     &csproj,
                     &output_dir,
                     "Debug",
-                    &ctx.cache_dir.join("field-scanner/project"),
+                    &metadata_assembly_list,
+                    Some(&ctx.project_dir.join("Directory.Build.props")),
                     &package_defines,
                 )?;
                 eprintln!("  CoreCLR (framework-dependent) script build complete");
@@ -97,7 +132,8 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
                     &csproj,
                     &output_dir,
                     ctx.target.dotnet_rid(),
-                    &ctx.cache_dir.join("field-scanner/project"),
+                    &metadata_assembly_list,
+                    Some(&ctx.project_dir.join("Directory.Build.props")),
                     &package_defines,
                 )?;
                 eprintln!("  CoreCLR (self-contained, ReadyToRun) script publish complete");
@@ -111,38 +147,35 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
         // host returns null.
         ensure_source_generator_dll()?;
         let injected_targets = inject_source_generator_targets(&csproj)?;
+        reset_metadata_assembly_list(&metadata_assembly_list)?;
         let builder = acacia_scripting_build::NativeAotBuilder::new(&csproj)
             .output_dir(&output_dir)
             .configuration("Release")
             .runtime_identifier(ctx.target.dotnet_rid())
             .msbuild_property("AcaciaEnginePackageDefines", package_defines.clone())
+            .msbuild_property(
+                "AcaciaMetadataAssemblyList",
+                metadata_assembly_list.to_string_lossy().into_owned(),
+            )
+            .msbuild_property(
+                "DirectoryBuildPropsPath",
+                ctx.project_dir
+                    .join("Directory.Build.props")
+                    .to_string_lossy()
+                    .into_owned(),
+            )
             .prepend_path(nativeaot_path_prepends.clone());
         let result = builder.build();
         injected_targets.cleanup()?;
         result?;
-        // The NativeAOT publish emits only the native GameAssembly.dylib into
-        // `output_dir`; there is no IL assembly there for Acacia.FieldScanner to
-        // reflect over. Produce one with a lightweight CoreCLR build of the same
-        // csproj (mirroring `build_coreclr_project`) and scan it so `field_map.bin`
-        // lands in `output_dir` for step_link to stage. Unlike the browser path,
-        // the NativeAOT runtime loader hard-requires the field-map/behavior-
-        // manifest pair, so this is required, not best-effort.
-        generate_field_map_for_nativeaot(
-            &csproj,
-            &output_dir,
-            &ctx.cache_dir.join("field-scanner/il"),
-            &ctx.cache_dir.join("field-scanner/project"),
-            &package_defines,
-        )?;
         eprintln!("  NativeAOT compilation complete");
     }
 
-    compile_package_scripts(
-        ctx,
+    emit_script_metadata(
+        require_weaver_dll(&engine_paths)?,
+        &[metadata_assembly_list],
+        &ctx.cache_dir.join("script-metadata/rust"),
         &output_dir,
-        use_aot,
-        &nativeaot_path_prepends,
-        &package_defines,
     )?;
 
     Ok(output_dir)
@@ -159,7 +192,8 @@ fn reset_empty_script_output(output_dir: &std::path::Path) -> Result<(), CliErro
 fn refresh_project_directory_build_props(
     ctx: &BuildContext,
     entry_csproj: Option<&std::path::Path>,
-) -> Result<(), CliError> {
+    managed_project_references: &[PathBuf],
+) -> Result<acacia_project::scaffold::EnginePaths, CliError> {
     let paths = match resolve_engine_paths() {
         Some(paths) => paths,
         None => {
@@ -182,8 +216,18 @@ fn refresh_project_directory_build_props(
         &paths,
         &package_defines,
         entry_csproj,
+        managed_project_references,
     )
-    .map_err(|err| CliError::Other(err.to_string()))
+    .map_err(|err| CliError::Other(err.to_string()))?;
+    Ok(paths)
+}
+
+fn require_weaver_dll(
+    paths: &acacia_project::scaffold::EnginePaths,
+) -> Result<&std::path::Path, CliError> {
+    paths.weaver_dll.as_deref().ok_or_else(|| {
+        CliError::Other("Acacia.Weaver.dll is required for shipped metadata extraction".to_string())
+    })
 }
 
 fn ensure_engine_dll_for_scripts() -> Result<(), CliError> {

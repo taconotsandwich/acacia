@@ -30,6 +30,13 @@ struct GenericReferenceOwner {
     root: i64,
 }
 
+#[cfg(feature = "scripting")]
+fn canonical_field_blob(
+    entry: acacia_scripting_core::field_map::FieldBlobEntry,
+) -> acacia_scripting_core::field_map::FieldBlobEntry {
+    acacia_scripting_core::field_map::seal_script_layout_fingerprint(entry).unwrap()
+}
+
 fn setup_world() -> World {
     let mut world = World::new();
     world.register_component::<LocalTransform3D>("LocalTransform3D");
@@ -511,16 +518,18 @@ fn renamed_script_field_map() -> acacia_scripting_core::field_map::FieldMapResou
     const LEGACY_NAME: &str = "Game.Legacy";
     let current_id = xxhash_rust::xxh64::xxh64(CURRENT_NAME.as_bytes(), 0);
     let legacy_id = xxhash_rust::xxh64::xxh64(LEGACY_NAME.as_bytes(), 0);
-    let mut field_map = FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: current_id,
-        type_aliases: vec![legacy_id],
-        blob_size: 0,
-        blob_alignment: 1,
-        fields: vec![],
-        dynamic_fields: vec![],
-        default_blob: vec![],
-        dynamic_defaults: vec![],
-    }]);
+    let mut field_map =
+        FieldMapResource::from_entries(vec![canonical_field_blob(FieldBlobEntry {
+            type_id: current_id,
+            layout_fingerprint: 0,
+            type_aliases: vec![legacy_id],
+            blob_size: 0,
+            blob_alignment: 1,
+            fields: vec![],
+            dynamic_fields: vec![],
+            default_blob: vec![],
+            dynamic_defaults: vec![],
+        })]);
     field_map.register_name(CURRENT_NAME.to_owned(), current_id);
     field_map
 }
@@ -533,71 +542,77 @@ const SERIALIZED_REFERENCE_ROOT_SCRIPT_TYPE: u64 = 0xa102;
 #[cfg(feature = "scripting")]
 fn serialized_reference_field_map() -> acacia_scripting_core::field_map::FieldMapResource {
     use acacia_scripting_core::field_map::{
-        FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource, ReferenceBinding,
-        ReferenceContract, ReferenceContractId, ReferenceFieldRole, ReferenceImplementer,
-        ReferenceTypeEntry, SerializedTypeOwnerKind, FIELD_TAG_REFERENCE_RID,
+        seal_field_map_metadata_layout_fingerprints, FieldBlobEntry, FieldEntry, FieldMapMetadata,
+        FieldMapResource, ReferenceBinding, ReferenceContract, ReferenceContractId,
+        ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry, SerializedTypeOwnerKind,
+        FIELD_TAG_REFERENCE_RID,
     };
 
     const TYPE_ID: u64 = 0xa100;
-    let mut field_map = FieldMapResource::from_metadata(FieldMapMetadata {
-        script_types: vec![FieldBlobEntry {
-            type_id: SERIALIZED_REFERENCE_ROOT_SCRIPT_TYPE,
-            type_aliases: Vec::new(),
-            blob_size: 8,
-            blob_alignment: 8,
-            fields: vec![FieldEntry {
-                type_tag: FIELD_TAG_REFERENCE_RID,
-                ecs_offset: 0,
-                name: "Root".to_string(),
-                aliases: Vec::new(),
-            }],
-            dynamic_fields: Vec::new(),
-            default_blob: vec![0; 8],
-            dynamic_defaults: Vec::new(),
-        }],
-        reference_types: vec![ReferenceTypeEntry {
-            full_name: "Game.Link".to_string(),
-            factory_eligible: true,
-            field_blob: FieldBlobEntry {
-                type_id: TYPE_ID,
-                type_aliases: vec![0xa101],
+    let mut field_map = FieldMapResource::from_metadata(
+        seal_field_map_metadata_layout_fingerprints(FieldMapMetadata {
+            script_types: vec![FieldBlobEntry {
+                type_id: SERIALIZED_REFERENCE_ROOT_SCRIPT_TYPE,
+                layout_fingerprint: 0,
+                type_aliases: Vec::new(),
                 blob_size: 8,
                 blob_alignment: 8,
                 fields: vec![FieldEntry {
                     type_tag: FIELD_TAG_REFERENCE_RID,
                     ecs_offset: 0,
-                    name: "Next".to_string(),
+                    name: "Root".to_string(),
                     aliases: Vec::new(),
                 }],
                 dynamic_fields: Vec::new(),
                 default_blob: vec![0; 8],
                 dynamic_defaults: Vec::new(),
-            },
-        }],
-        reference_contracts: vec![ReferenceContract {
-            declared_type: "Game.Link".to_string(),
-            implementers: vec![ReferenceImplementer {
-                full_name: "Game.Link".to_string(),
-                type_id: TYPE_ID,
             }],
-        }],
-        reference_bindings: vec![
-            ReferenceBinding {
-                owner_kind: SerializedTypeOwnerKind::Reference,
-                owner_type_id: TYPE_ID,
-                field_name: "Next".to_string(),
-                role: ReferenceFieldRole::Fixed,
-                contract_id: ReferenceContractId(0),
-            },
-            ReferenceBinding {
-                owner_kind: SerializedTypeOwnerKind::Script,
-                owner_type_id: SERIALIZED_REFERENCE_ROOT_SCRIPT_TYPE,
-                field_name: "Root".to_string(),
-                role: ReferenceFieldRole::Fixed,
-                contract_id: ReferenceContractId(0),
-            },
-        ],
-    });
+            reference_types: vec![ReferenceTypeEntry {
+                full_name: "Game.Link".to_string(),
+                factory_eligible: true,
+                field_blob: FieldBlobEntry {
+                    type_id: TYPE_ID,
+                    layout_fingerprint: 0,
+                    type_aliases: vec![0xa101],
+                    blob_size: 8,
+                    blob_alignment: 8,
+                    fields: vec![FieldEntry {
+                        type_tag: FIELD_TAG_REFERENCE_RID,
+                        ecs_offset: 0,
+                        name: "Next".to_string(),
+                        aliases: Vec::new(),
+                    }],
+                    dynamic_fields: Vec::new(),
+                    default_blob: vec![0; 8],
+                    dynamic_defaults: Vec::new(),
+                },
+            }],
+            reference_contracts: vec![ReferenceContract {
+                declared_type: "Game.Link".to_string(),
+                implementers: vec![ReferenceImplementer {
+                    full_name: "Game.Link".to_string(),
+                    type_id: TYPE_ID,
+                }],
+            }],
+            reference_bindings: vec![
+                ReferenceBinding {
+                    owner_kind: SerializedTypeOwnerKind::Reference,
+                    owner_type_id: TYPE_ID,
+                    field_name: "Next".to_string(),
+                    role: ReferenceFieldRole::Fixed,
+                    contract_id: ReferenceContractId(0),
+                },
+                ReferenceBinding {
+                    owner_kind: SerializedTypeOwnerKind::Script,
+                    owner_type_id: SERIALIZED_REFERENCE_ROOT_SCRIPT_TYPE,
+                    field_name: "Root".to_string(),
+                    role: ReferenceFieldRole::Fixed,
+                    contract_id: ReferenceContractId(0),
+                },
+            ],
+        })
+        .unwrap(),
+    );
     field_map.register_name(
         SERIALIZED_REFERENCE_ROOT_SCRIPT.to_string(),
         SERIALIZED_REFERENCE_ROOT_SCRIPT_TYPE,
@@ -646,11 +661,11 @@ const REFERENCE_SCRIPT_NAME: &str = "Game.ReferenceHolder";
 #[cfg(feature = "scripting")]
 fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::FieldMapResource {
     use acacia_scripting_core::field_map::{
-        AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
-        DynamicReferenceRole, FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource,
-        ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
-        ReferenceImplementer, ReferenceTypeEntry, SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE,
-        DYNAMIC_TAG_I32, FIELD_TAG_REFERENCE_RID,
+        seal_field_map_metadata_layout_fingerprints, AggregateLeaf, DynamicFieldDefault,
+        DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry, FieldEntry,
+        FieldMapMetadata, FieldMapResource, ReferenceBinding, ReferenceContract,
+        ReferenceContractId, ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry,
+        SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_I32, FIELD_TAG_REFERENCE_RID,
     };
 
     let aggregate_layout = vec![
@@ -732,6 +747,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
     let metadata = FieldMapMetadata {
         script_types: vec![FieldBlobEntry {
             type_id: REFERENCE_SCRIPT_TYPE,
+            layout_fingerprint: 0,
             type_aliases: Vec::new(),
             blob_size: 8,
             blob_alignment: 8,
@@ -751,6 +767,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
                 factory_eligible: true,
                 field_blob: FieldBlobEntry {
                     type_id: SURVIVING_REFERENCE_TYPE,
+                    layout_fingerprint: 0,
                     type_aliases: vec![SURVIVING_REFERENCE_ALIAS],
                     blob_size: 8,
                     blob_alignment: 8,
@@ -770,6 +787,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
                 factory_eligible: true,
                 field_blob: FieldBlobEntry {
                     type_id: OTHER_REFERENCE_TYPE,
+                    layout_fingerprint: 0,
                     type_aliases: Vec::new(),
                     blob_size: 0,
                     blob_alignment: 1,
@@ -864,7 +882,9 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
             },
         ],
     };
-    let mut field_map = FieldMapResource::from_metadata(metadata);
+    let mut field_map = FieldMapResource::from_metadata(
+        seal_field_map_metadata_layout_fingerprints(metadata).unwrap(),
+    );
     field_map.register_name(REFERENCE_SCRIPT_NAME.to_string(), REFERENCE_SCRIPT_TYPE);
     field_map
 }
@@ -1437,9 +1457,15 @@ fn install_live_existing_native_reference_owner(world: &mut World, entity: acaci
     }
     let mut script_types = ScriptTypeMap::new();
     let script_type_id = ScriptTypeId(REFERENCE_SCRIPT_TYPE);
+    let layout_fingerprint = world
+        .get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
+        .and_then(|field_map| field_map.get_by_id(script_type_id.0))
+        .map(|entry| entry.layout_fingerprint)
+        .expect("reference script metadata must be installed before registration");
     script_types.register(
         script_type_id,
         REFERENCE_SCRIPT_NAME.to_string(),
+        layout_fingerprint,
         CallbackMask::ALL,
         script_component_id,
     );
@@ -3190,8 +3216,9 @@ fn instantiate_remaps_node_ref_to_freshly_spawned_sibling() {
 
     // The script type "RefHolder" has a single node-ref field "TargetNode"
     // occupying a 16-byte UUID slot (tag 18), mirroring the C# generator.
-    let entry = FieldBlobEntry {
+    let entry = canonical_field_blob(FieldBlobEntry {
         type_id: 0xF00D_0001_u64, // arbitrary; only the name mapping is exercised here
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 16,
         blob_alignment: 1,
@@ -3204,7 +3231,7 @@ fn instantiate_remaps_node_ref_to_freshly_spawned_sibling() {
         dynamic_fields: Vec::new(),
         default_blob: vec![0; 16],
         dynamic_defaults: Vec::new(),
-    };
+    });
     let type_id = entry.type_id;
     let mut field_map = FieldMapResource::from_entries(vec![entry]);
     field_map.register_name("RefHolder".to_owned(), type_id);
@@ -3290,8 +3317,9 @@ fn instantiate_leaves_external_node_ref_untouched() {
         FieldBlobEntry, FieldEntry, FieldMapResource, FIELD_TAG_NODE_REF,
     };
 
-    let entry = FieldBlobEntry {
+    let entry = canonical_field_blob(FieldBlobEntry {
         type_id: 0xF00D_0002_u64,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 16,
         blob_alignment: 1,
@@ -3304,7 +3332,7 @@ fn instantiate_leaves_external_node_ref_untouched() {
         dynamic_fields: Vec::new(),
         default_blob: vec![0; 16],
         dynamic_defaults: Vec::new(),
-    };
+    });
     let type_id = entry.type_id;
     let mut field_map = FieldMapResource::from_entries(vec![entry]);
     field_map.register_name("RefHolder".to_owned(), type_id);
@@ -3370,8 +3398,9 @@ fn instantiate_remaps_node_ref_collection_elements() {
     // The script type "RefListHolder" has one dynamic list field "Targets"
     // whose elements are node refs (kind = List, element tag 18), mirroring the
     // C# generator's classification of `List<Node>`.
-    let entry = FieldBlobEntry {
+    let entry = canonical_field_blob(FieldBlobEntry {
         type_id: 0xF00D_0003_u64,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
@@ -3389,7 +3418,7 @@ fn instantiate_remaps_node_ref_collection_elements() {
         }],
         default_blob: Vec::new(),
         dynamic_defaults: Vec::new(),
-    };
+    });
     let type_id = entry.type_id;
     let mut field_map = FieldMapResource::from_entries(vec![entry]);
     field_map.register_name("RefListHolder".to_owned(), type_id);
@@ -3511,8 +3540,9 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
         key_layout: Vec::new(),
         value_layout: Vec::new(),
     };
-    let entry = FieldBlobEntry {
+    let entry = canonical_field_blob(FieldBlobEntry {
         type_id: 0xF00D_0004,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 16,
         blob_alignment: 1,
@@ -3605,7 +3635,7 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
         ],
         default_blob: vec![0; 16],
         dynamic_defaults: Vec::new(),
-    };
+    });
     let mut field_map = FieldMapResource::from_entries(vec![entry]);
     field_map.register_name("MapSetRefs".to_owned(), 0xF00D_0004);
 

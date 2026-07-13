@@ -12,6 +12,9 @@ namespace Acacia.SourceGenerator
     [Generator]
     public sealed class PersistenceGenerator : IIncrementalGenerator
     {
+        private const string EngineAssemblyName = "Acacia.Engine";
+        private const string PersistenceNamespace = "Acacia.Engine.Persistence";
+
         private static readonly DiagnosticDescriptor UnsupportedFieldRule =
             new DiagnosticDescriptor(
                 "ACAPERSIST001",
@@ -90,7 +93,7 @@ namespace Acacia.SourceGenerator
             ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;
             if (ctx.SemanticModel.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol)
                 return null;
-            if (!HasAttribute(symbol, "OptionsAttribute", "Options"))
+            if (!HasExactEngineAttribute(symbol, "OptionsAttribute"))
                 return null;
             return new PersistenceRoot(symbol, isOptions: true);
         }
@@ -100,9 +103,7 @@ namespace Acacia.SourceGenerator
             InvocationExpressionSyntax invocation = (InvocationExpressionSyntax)ctx.Node;
             if (ctx.SemanticModel.GetSymbolInfo(invocation).Symbol is not IMethodSymbol method)
                 return null;
-            if (method.ContainingType?.Name != "SaveSystem")
-                return null;
-            if (method.ContainingNamespace?.ToDisplayString() != "Acacia.Engine.Persistence")
+            if (!IsExactEnginePersistenceType(method.ContainingType, "SaveSystem"))
                 return null;
             if (!IsSaveCodecMethod(method.Name))
                 return null;
@@ -128,19 +129,40 @@ namespace Acacia.SourceGenerator
                 || name == "ConfigureAutoSave";
         }
 
-        private static bool HasAttribute(ISymbol symbol, params string[] names)
+        private static bool HasExactEngineAttribute(ISymbol symbol, string name)
         {
             foreach (AttributeData attr in symbol.GetAttributes())
             {
-                string? attrName = attr.AttributeClass?.Name;
-                if (attrName == null)
-                    continue;
+                if (IsExactEnginePersistenceType(attr.AttributeClass, name))
+                    return true;
+            }
 
-                foreach (string name in names)
+            return false;
+        }
+
+        private static bool IsExactEnginePersistenceType(INamedTypeSymbol? symbol, string name)
+        {
+            return symbol != null &&
+                symbol.Name == name &&
+                symbol.ContainingNamespace?.ToDisplayString() == PersistenceNamespace &&
+                symbol.ContainingAssembly?.Name == EngineAssemblyName;
+        }
+
+        private static bool HasSystemSerializableAttribute(ISymbol symbol)
+        {
+            foreach (AttributeData attr in symbol.GetAttributes())
+            {
+                INamedTypeSymbol? attributeType = attr.AttributeClass;
+                if (attributeType == null ||
+                    attributeType.Name != "SerializableAttribute" ||
+                    attributeType.ContainingNamespace?.ToDisplayString() != "System")
                 {
-                    if (attrName == name)
-                        return true;
+                    continue;
                 }
+
+                string? assemblyName = attributeType.ContainingAssembly?.Name;
+                if (assemblyName is "System.Private.CoreLib" or "System.Runtime" or "mscorlib" or "netstandard")
+                    return true;
             }
 
             return false;
@@ -674,7 +696,7 @@ namespace Acacia.SourceGenerator
                     && (named.TypeKind == TypeKind.Class || named.TypeKind == TypeKind.Struct)
                     && HasParameterlessConstructor(named))
                 {
-                    if (!HasAttribute(named, "SerializableAttribute", "Serializable"))
+                    if (!HasSystemSerializableAttribute(named))
                     {
                         Report(Diagnostic.Create(
                             SerializableNestedTypeRule,
@@ -753,7 +775,10 @@ namespace Acacia.SourceGenerator
             if (type is not INamedTypeSymbol named || !named.IsGenericType)
                 return false;
 
-            if (named.Name == "List" && named.TypeArguments.Length == 1)
+            if (named.Name == "List" &&
+                named.TypeArguments.Length == 1 &&
+                named.ContainingNamespace?.ToDisplayString() == "System.Collections.Generic" &&
+                named.ContainingAssembly?.Name is "System.Private.CoreLib" or "System.Collections" or "mscorlib" or "netstandard")
             {
                 element = named.TypeArguments[0];
                 return true;
@@ -765,7 +790,16 @@ namespace Acacia.SourceGenerator
         private static bool IsEnumerable(ITypeSymbol type)
         {
             return type.AllInterfaces.Any(static iface =>
-                iface.ToDisplayString() == "System.Collections.IEnumerable");
+            {
+                if (iface.Name != "IEnumerable" ||
+                    iface.ContainingNamespace?.ToDisplayString() != "System.Collections")
+                {
+                    return false;
+                }
+
+                string? assemblyName = iface.ContainingAssembly?.Name;
+                return assemblyName is "System.Private.CoreLib" or "System.Runtime" or "mscorlib" or "netstandard";
+            });
         }
 
         private static bool HasParameterlessConstructor(INamedTypeSymbol symbol)

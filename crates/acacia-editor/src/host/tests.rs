@@ -9,12 +9,12 @@ use acacia_api_desc::{
 };
 use acacia_node::NodeFile;
 use acacia_scripting_core::field_map::{
-    dynamic_toml_to_binary, AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry,
-    DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry, FieldEntry, FieldMapMetadata,
-    FieldMapResource, ReferenceBinding, ReferenceContract as FieldMapReferenceContract,
-    ReferenceContractId, ReferenceFieldRole, ReferenceImplementer as FieldMapReferenceImplementer,
-    ReferenceTypeEntry, SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_U8,
-    FIELD_TAG_REFERENCE_RID,
+    dynamic_toml_to_binary, seal_field_map_metadata_layout_fingerprints, AggregateLeaf,
+    DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry,
+    FieldEntry, FieldMapMetadata, FieldMapResource, ReferenceBinding,
+    ReferenceContract as FieldMapReferenceContract, ReferenceContractId, ReferenceFieldRole,
+    ReferenceImplementer as FieldMapReferenceImplementer, ReferenceTypeEntry,
+    SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_U8, FIELD_TAG_REFERENCE_RID,
 };
 use std::path::Path;
 
@@ -3149,94 +3149,99 @@ fn host_reference_metadata(
     let label =
         host_reference_dynamic_field("Label", DynamicFieldKind::Array, DYNAMIC_TAG_U8, Vec::new());
     let label_default = toml::Value::Array(vec![toml::Value::Integer(7), toml::Value::Integer(8)]);
-    let resource = FieldMapResource::from_metadata(FieldMapMetadata {
-        script_types: vec![FieldBlobEntry {
-            type_id: owner_type_id,
-            type_aliases: Vec::new(),
-            blob_size: 8,
-            blob_alignment: 8,
-            fields: vec![FieldEntry {
-                type_tag: FIELD_TAG_REFERENCE_RID,
-                ecs_offset: 0,
-                name: "target".to_string(),
-                aliases: Vec::new(),
+    let resource = FieldMapResource::from_metadata(
+        seal_field_map_metadata_layout_fingerprints(FieldMapMetadata {
+            script_types: vec![FieldBlobEntry {
+                type_id: owner_type_id,
+                layout_fingerprint: 0,
+                type_aliases: Vec::new(),
+                blob_size: 8,
+                blob_alignment: 8,
+                fields: vec![FieldEntry {
+                    type_tag: FIELD_TAG_REFERENCE_RID,
+                    ecs_offset: 0,
+                    name: "target".to_string(),
+                    aliases: Vec::new(),
+                }],
+                dynamic_fields: vec![targets.clone(), aggregate_targets.clone()],
+                default_blob: vec![0; 8],
+                dynamic_defaults: vec![
+                    DynamicFieldDefault {
+                        name: targets.name.clone(),
+                        bytes: dynamic_toml_to_binary(&empty, &targets).unwrap(),
+                    },
+                    DynamicFieldDefault {
+                        name: aggregate_targets.name.clone(),
+                        bytes: dynamic_toml_to_binary(&empty, &aggregate_targets).unwrap(),
+                    },
+                ],
             }],
-            dynamic_fields: vec![targets.clone(), aggregate_targets.clone()],
-            default_blob: vec![0; 8],
-            dynamic_defaults: vec![
-                DynamicFieldDefault {
-                    name: targets.name.clone(),
-                    bytes: dynamic_toml_to_binary(&empty, &targets).unwrap(),
+            reference_types: vec![ReferenceTypeEntry {
+                full_name: implementer_name.to_string(),
+                factory_eligible: true,
+                field_blob: FieldBlobEntry {
+                    type_id: implementer_id,
+                    layout_fingerprint: 0,
+                    type_aliases: Vec::new(),
+                    blob_size: 3,
+                    blob_alignment: 1,
+                    fields: ["A", "B", "C"]
+                        .into_iter()
+                        .enumerate()
+                        .map(|(offset, name)| FieldEntry {
+                            type_tag: DYNAMIC_TAG_U8,
+                            ecs_offset: offset as u16,
+                            name: name.to_string(),
+                            aliases: Vec::new(),
+                        })
+                        .collect(),
+                    dynamic_fields: vec![label.clone()],
+                    default_blob: vec![4, 5, 6],
+                    dynamic_defaults: vec![DynamicFieldDefault {
+                        name: label.name.clone(),
+                        bytes: dynamic_toml_to_binary(&label_default, &label).unwrap(),
+                    }],
                 },
-                DynamicFieldDefault {
-                    name: aggregate_targets.name.clone(),
-                    bytes: dynamic_toml_to_binary(&empty, &aggregate_targets).unwrap(),
+            }],
+            reference_contracts: vec![FieldMapReferenceContract {
+                declared_type: "Game.ITarget".to_string(),
+                implementers: vec![FieldMapReferenceImplementer {
+                    full_name: implementer_name.to_string(),
+                    type_id: implementer_id,
+                }],
+            }],
+            reference_bindings: vec![
+                ReferenceBinding {
+                    owner_kind: SerializedTypeOwnerKind::Script,
+                    owner_type_id,
+                    field_name: "target".to_string(),
+                    role: ReferenceFieldRole::Fixed,
+                    contract_id: ReferenceContractId(0),
+                },
+                ReferenceBinding {
+                    owner_kind: SerializedTypeOwnerKind::Script,
+                    owner_type_id,
+                    field_name: "targets".to_string(),
+                    role: ReferenceFieldRole::Dynamic {
+                        role: DynamicReferenceRole::Element,
+                        aggregate_path: None,
+                    },
+                    contract_id: ReferenceContractId(0),
+                },
+                ReferenceBinding {
+                    owner_kind: SerializedTypeOwnerKind::Script,
+                    owner_type_id,
+                    field_name: "aggregate_targets".to_string(),
+                    role: ReferenceFieldRole::Dynamic {
+                        role: DynamicReferenceRole::Element,
+                        aggregate_path: Some("Holder.Target".to_string()),
+                    },
+                    contract_id: ReferenceContractId(0),
                 },
             ],
-        }],
-        reference_types: vec![ReferenceTypeEntry {
-            full_name: implementer_name.to_string(),
-            factory_eligible: true,
-            field_blob: FieldBlobEntry {
-                type_id: implementer_id,
-                type_aliases: Vec::new(),
-                blob_size: 3,
-                blob_alignment: 1,
-                fields: ["A", "B", "C"]
-                    .into_iter()
-                    .enumerate()
-                    .map(|(offset, name)| FieldEntry {
-                        type_tag: DYNAMIC_TAG_U8,
-                        ecs_offset: offset as u16,
-                        name: name.to_string(),
-                        aliases: Vec::new(),
-                    })
-                    .collect(),
-                dynamic_fields: vec![label.clone()],
-                default_blob: vec![4, 5, 6],
-                dynamic_defaults: vec![DynamicFieldDefault {
-                    name: label.name.clone(),
-                    bytes: dynamic_toml_to_binary(&label_default, &label).unwrap(),
-                }],
-            },
-        }],
-        reference_contracts: vec![FieldMapReferenceContract {
-            declared_type: "Game.ITarget".to_string(),
-            implementers: vec![FieldMapReferenceImplementer {
-                full_name: implementer_name.to_string(),
-                type_id: implementer_id,
-            }],
-        }],
-        reference_bindings: vec![
-            ReferenceBinding {
-                owner_kind: SerializedTypeOwnerKind::Script,
-                owner_type_id,
-                field_name: "target".to_string(),
-                role: ReferenceFieldRole::Fixed,
-                contract_id: ReferenceContractId(0),
-            },
-            ReferenceBinding {
-                owner_kind: SerializedTypeOwnerKind::Script,
-                owner_type_id,
-                field_name: "targets".to_string(),
-                role: ReferenceFieldRole::Dynamic {
-                    role: DynamicReferenceRole::Element,
-                    aggregate_path: None,
-                },
-                contract_id: ReferenceContractId(0),
-            },
-            ReferenceBinding {
-                owner_kind: SerializedTypeOwnerKind::Script,
-                owner_type_id,
-                field_name: "aggregate_targets".to_string(),
-                role: ReferenceFieldRole::Dynamic {
-                    role: DynamicReferenceRole::Element,
-                    aggregate_path: Some("Holder.Target".to_string()),
-                },
-                contract_id: ReferenceContractId(0),
-            },
-        ],
-    });
+        })
+        .unwrap(),
+    );
     SerializedReferenceEditorMetadata::from_field_map(&resource)
 }
 

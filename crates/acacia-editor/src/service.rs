@@ -251,8 +251,9 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::EngineBuildFailed(_)
         | EditorProjectError::WeaverBuildFailed(_)
         | EditorProjectError::BuildCancelled
-        | EditorProjectError::FieldScannerFailed(_)
-        | EditorProjectError::FieldScannerUnavailable(_)
+        | EditorProjectError::ScriptMetadataFailed(_)
+        | EditorProjectError::WeaverUnavailable(_)
+        | EditorProjectError::PackageScriptsInvalid(_)
         | EditorProjectError::BehaviorManifestUnavailable(_)
         | EditorProjectError::BehaviorManifestInvalid(_)
         | EditorProjectError::DotnetUnavailable(_)

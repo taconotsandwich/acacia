@@ -53,20 +53,34 @@ impl FieldMapResource {
         let mut signatures = HashMap::<u64, (u64, Vec<u8>)>::new();
         let result = (|| {
             for entry in self.entries.values() {
-                let (layout_id, signature) = script_packet_layout_fingerprint(entry)?;
-                if let Some((previous_type_id, previous)) = signatures.get(&layout_id) {
+                if entry.layout_fingerprint == 0 {
+                    return Err(format!(
+                        "script type {:#018x} ships reserved zero packet layout fingerprint",
+                        entry.type_id
+                    ));
+                }
+                let (computed_layout_id, signature) = script_packet_layout_fingerprint(entry)?;
+                if computed_layout_id != entry.layout_fingerprint {
+                    return Err(format!(
+                        "script type {:#018x} ships packet layout fingerprint {:#018x}, computed {computed_layout_id:#018x}",
+                        entry.type_id, entry.layout_fingerprint
+                    ));
+                }
+                if let Some((previous_type_id, previous)) =
+                    signatures.get(&entry.layout_fingerprint)
+                {
                     if previous != &signature {
                         return Err(format!(
-                            "script packet layouts {previous_type_id:#018x} and {:#018x} collide at {layout_id:#018x}",
-                            entry.type_id
+                            "script packet layouts {previous_type_id:#018x} and {:#018x} collide at {:#018x}",
+                            entry.type_id, entry.layout_fingerprint
                         ));
                     }
                 } else {
-                    signatures.insert(layout_id, (entry.type_id, signature));
+                    signatures.insert(entry.layout_fingerprint, (entry.type_id, signature));
                 }
                 let fields = DeterministicFieldIds::from_blob(entry)
                     .map_err(|error| format!("invalid packet field IDs: {error}"))?;
-                layout_ids.insert(entry.type_id, layout_id);
+                layout_ids.insert(entry.type_id, entry.layout_fingerprint);
                 packet_fields.insert(entry.type_id, fields);
             }
             Ok::<(), String>(())
@@ -143,7 +157,7 @@ impl FieldMapResource {
         res
     }
 
-    /// Create from a complete v6 field-map document.
+    /// Create from a complete v7 field-map document.
     pub fn from_metadata(metadata: FieldMapMetadata) -> Self {
         let mut resource = Self::from_entries(metadata.script_types);
         resource.reference_contracts = metadata.reference_contracts;
@@ -171,15 +185,40 @@ impl FieldMapResource {
         }
     }
 
-    /// Validate one runtime registration against sealed paired metadata. Raw
-    /// programmatic field maps have no manifest contract and accept registration
-    /// names as before.
-    pub fn validate_canonical_registration(&self, name: &str, type_id: u64) -> io::Result<()> {
+    /// Validate one runtime registration against sealed paired metadata. An
+    /// unsealed programmatic resource enforces the nonzero fingerprint invariant.
+    pub fn validate_canonical_registration(
+        &self,
+        name: &str,
+        type_id: u64,
+        layout_fingerprint: u64,
+    ) -> io::Result<()> {
+        if layout_fingerprint == 0 {
+            return Err(invalid_registration(format!(
+                "runtime script {name:?} ({type_id:#018x}) uses reserved layout fingerprint zero"
+            )));
+        }
         if !self.canonical_names_sealed {
             return Ok(());
         }
         match self.name_to_id.get(name) {
-            Some(expected_id) if *expected_id == type_id => Ok(()),
+            Some(expected_id) if *expected_id == type_id => {
+                let expected_fingerprint = self
+                    .entries
+                    .get(expected_id)
+                    .map(|entry| entry.layout_fingerprint)
+                    .ok_or_else(|| {
+                        invalid_registration(format!(
+                            "paired metadata has no field-map entry for script {name:?} ({expected_id:#018x})"
+                        ))
+                    })?;
+                if layout_fingerprint != expected_fingerprint {
+                    return Err(invalid_registration(format!(
+                        "runtime script {name:?} uses layout fingerprint {layout_fingerprint:#018x}, but paired metadata requires {expected_fingerprint:#018x}"
+                    )));
+                }
+                Ok(())
+            }
             Some(expected_id) => Err(invalid_registration(format!(
                 "runtime script {name:?} uses type ID {type_id:#018x}, but paired metadata requires {expected_id:#018x}"
             ))),
@@ -187,6 +226,32 @@ impl FieldMapResource {
                 "runtime script {name:?} is absent from the paired behavior manifest"
             ))),
         }
+    }
+
+    pub fn validate_reference_reload_compatibility(&self, next: &Self) -> Result<(), String> {
+        if self.reference_contracts == next.reference_contracts
+            && self.reference_bindings == next.reference_bindings
+            && self.reference_types == next.reference_types
+        {
+            return Ok(());
+        }
+
+        for (type_id, active) in &self.reference_types {
+            if let Some(reloaded) = next.reference_types.get(type_id) {
+                if active.field_blob.layout_fingerprint != reloaded.field_blob.layout_fingerprint {
+                    return Err(format!(
+                        "reference type {type_id:#018x} changed its woven layout fingerprint during live reload ({:#018x} to {:#018x})",
+                        active.field_blob.layout_fingerprint,
+                        reloaded.field_blob.layout_fingerprint
+                    ));
+                }
+            }
+        }
+
+        Err(
+            "reference schema changed during live reload while existing reference tables retain the active schema"
+                .to_owned(),
+        )
     }
 
     /// Look up field blob entry by type ID.
@@ -357,9 +422,7 @@ impl FieldMapResource {
             .find_map(|(name, type_id)| (type_id == canonical_id).then_some(name.as_str()))
     }
 
-    /// Require a runtime registration table to match the paired behavior
-    /// manifest exactly. Canonical IDs must match literally; historical type
-    /// aliases are not accepted as runtime registrations.
+    /// Require manifest name/type rows to match the paired field map exactly.
     pub fn validate_canonical_registrations<'a>(
         &self,
         registrations: impl IntoIterator<Item = (&'a str, u64)>,
@@ -369,12 +432,65 @@ impl FieldMapResource {
         for (name, type_id) in registrations {
             if let Some(previous) = actual_names.insert(name, type_id) {
                 return Err(invalid_registration(format!(
-                    "runtime registers script name {name:?} more than once ({previous:#018x} and {type_id:#018x})"
+                    "manifest registers script name {name:?} more than once ({previous:#018x} and {type_id:#018x})"
                 )));
             }
             if let Some(previous) = actual_ids.insert(type_id, name) {
                 return Err(invalid_registration(format!(
-                    "runtime registers script type ID {type_id:#018x} for both {previous:?} and {name:?}"
+                    "manifest registers script type ID {type_id:#018x} for both {previous:?} and {name:?}"
+                )));
+            }
+        }
+
+        if actual_names.len() != self.name_to_id.len() {
+            return Err(invalid_registration(format!(
+                "manifest registers {} canonical script types, but paired metadata contains {}",
+                actual_names.len(),
+                self.name_to_id.len()
+            )));
+        }
+        for (name, expected_id) in &self.name_to_id {
+            match actual_names.get(name.as_str()) {
+                Some(actual_id) if actual_id == expected_id => {}
+                Some(actual_id) => {
+                    return Err(invalid_registration(format!(
+                        "manifest script {name:?} uses type ID {actual_id:#018x}, but paired metadata requires {expected_id:#018x}"
+                    )));
+                }
+                None => {
+                    return Err(invalid_registration(format!(
+                        "manifest is missing canonical script registration {name:?} ({expected_id:#018x})"
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Require one runtime registration set to match paired v7 names, type IDs,
+    /// and shipped layout fingerprints exactly.
+    pub fn validate_runtime_registrations<'a>(
+        &self,
+        registrations: impl IntoIterator<Item = (&'a str, u64, u64)>,
+    ) -> io::Result<()> {
+        let mut actual_names = HashMap::new();
+        let mut actual_ids = HashMap::new();
+        for (name, type_id, layout_fingerprint) in registrations {
+            if layout_fingerprint == 0 {
+                return Err(invalid_registration(format!(
+                    "runtime script {name:?} ({type_id:#018x}) uses reserved layout fingerprint zero"
+                )));
+            }
+            if let Some(previous) = actual_names.insert(name, (type_id, layout_fingerprint)) {
+                return Err(invalid_registration(format!(
+                    "runtime registers script name {name:?} more than once ({:#018x}/{:#018x} and {type_id:#018x}/{layout_fingerprint:#018x})",
+                    previous.0, previous.1
+                )));
+            }
+            if let Some(previous) = actual_ids.insert(type_id, (name, layout_fingerprint)) {
+                return Err(invalid_registration(format!(
+                    "runtime registers script type ID {type_id:#018x} for both {:?} ({:#018x}) and {name:?} ({layout_fingerprint:#018x})",
+                    previous.0, previous.1
                 )));
             }
         }
@@ -387,9 +503,24 @@ impl FieldMapResource {
             )));
         }
         for (name, expected_id) in &self.name_to_id {
+            let expected_fingerprint = self
+                .entries
+                .get(expected_id)
+                .map(|entry| entry.layout_fingerprint)
+                .ok_or_else(|| {
+                    invalid_registration(format!(
+                        "paired metadata has no field-map entry for script {name:?} ({expected_id:#018x})"
+                    ))
+                })?;
             match actual_names.get(name.as_str()) {
-                Some(actual_id) if actual_id == expected_id => {}
-                Some(actual_id) => {
+                Some((actual_id, actual_fingerprint)) if actual_id == expected_id => {
+                    if *actual_fingerprint != expected_fingerprint {
+                        return Err(invalid_registration(format!(
+                            "runtime script {name:?} uses layout fingerprint {actual_fingerprint:#018x}, but paired metadata requires {expected_fingerprint:#018x}"
+                        )));
+                    }
+                }
+                Some((actual_id, _)) => {
                     return Err(invalid_registration(format!(
                         "runtime script {name:?} uses type ID {actual_id:#018x}, but paired metadata requires {expected_id:#018x}"
                     )));

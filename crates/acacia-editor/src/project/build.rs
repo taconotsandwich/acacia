@@ -18,7 +18,8 @@ mod platform;
 mod process;
 use managed::{
     ensure_editor_engine_dll, ensure_weaver_dll, refresh_directory_build_props,
-    resolve_editor_dotnet_tools, run_field_scanner, EditorDotnetTools,
+    reset_metadata_assembly_list, resolve_editor_dotnet_tools, run_script_metadata_extraction,
+    EditorDotnetTools,
 };
 pub(super) use managed::{
     ensure_source_generator_dll, managed_package_defines_for_manifest, msbuild_property_arg,
@@ -26,7 +27,8 @@ pub(super) use managed::{
 };
 #[cfg(test)]
 pub(super) use managed::{
-    resolve_editor_dotnet_tools_from_candidates, workspace_root, EditorDotnetToolSource,
+    resolve_editor_dotnet_tools_from_candidates, resolve_existing_package_script_projects,
+    workspace_root, EditorDotnetToolSource,
 };
 pub use platform::{
     prepare_platform_build_params, run_platform_build_blocking, PlatformBuildError,
@@ -169,7 +171,7 @@ pub fn prepare_build_scripts_params(
 }
 
 /// Run the blocking C# script build: scaffold/refresh build inputs, shell out to
-/// `dotnet build`, run the field scanner, and load the resulting behavior
+/// `dotnet build`, extract shipped metadata, and load the resulting behavior
 /// manifest. Takes no `EditorState`, so it is safe to call on a background
 /// thread; the success data is returned as a [`BuildOutcome`] for the UI thread
 /// to apply via [`EditorService::apply_script_build_result`].
@@ -228,6 +230,9 @@ pub fn run_build_scripts_blocking(
     )?;
     let output_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
     std::fs::create_dir_all(&output_dir)?;
+    let metadata_assembly_list =
+        project_dir.join(".acacia-cache/script-metadata/editor-assemblies.txt");
+    reset_metadata_assembly_list(&metadata_assembly_list)?;
 
     let mut command = Command::new("dotnet");
     command
@@ -242,6 +247,14 @@ pub fn run_build_scripts_blocking(
         .arg(msbuild_property_arg(
             "AcaciaEnginePackageDefines",
             &package_defines,
+        ))
+        .arg(msbuild_property_arg(
+            "AcaciaMetadataAssemblyList",
+            &metadata_assembly_list.to_string_lossy(),
+        ))
+        .arg(msbuild_property_arg(
+            "DirectoryBuildPropsPath",
+            &project_dir.join("Directory.Build.props").to_string_lossy(),
         ))
         .current_dir(project_dir)
         .env("PWD", project_dir);
@@ -259,17 +272,17 @@ pub fn run_build_scripts_blocking(
         )));
     }
 
-    let script_assembly_path = run_field_scanner(
+    let script_assembly_path = run_script_metadata_extraction(
         &csproj,
         &output_dir,
-        &project_dir.join(".acacia-cache/field-scanner/editor"),
+        &metadata_assembly_list,
         editor_dotnet_tools.as_ref(),
         cancel,
     )?;
 
     let (behaviors, descriptor_status) = load_script_behavior_manifest(project_dir)?;
     let reference_metadata = load_reference_editor_metadata(project_dir)?;
-    // The scanner just ran and would have failed the build above on a hard
+    // Metadata extraction just ran and would have failed the build above on a hard
     // descriptor-load error, but a behaviour-without-descriptor mismatch can still
     // slip through (e.g. a partial/older output). Surface it on the success line so
     // the user knows why the freshly built scripts show no inspector fields.

@@ -50,7 +50,7 @@ fn xml_escape(s: &str) -> String {
 
 /// Derive the produced assembly name of a `.csproj`: the `<AssemblyName>` value
 /// when present, otherwise the file stem. Mirrors the derivation used by the
-/// field scanner and the runtime host so the same name resolves the entry
+/// metadata extractor and the runtime host so the same name resolves the entry
 /// everywhere.
 pub fn csproj_assembly_name(csproj: &Path) -> String {
     let stem = csproj
@@ -161,6 +161,7 @@ pub fn generate_directory_build_props(
     paths: &EnginePaths,
     package_defines: &str,
     entry_csproj: Option<&Path>,
+    managed_project_references: &[PathBuf],
 ) -> Result<(), ProjectError> {
     let engine_path = xml_escape(&paths.engine_dll.to_string_lossy());
     let package_define_property = if package_defines.is_empty() {
@@ -188,11 +189,28 @@ pub fn generate_directory_build_props(
         ),
         None => String::new(),
     };
+    let managed_project_reference_section = if managed_project_references.is_empty() {
+        String::new()
+    } else {
+        let references = managed_project_references
+            .iter()
+            .map(|project| {
+                format!(
+                    "    <ProjectReference Include=\"{}\" />",
+                    xml_escape(&project.to_string_lossy())
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        format!(
+            "\n  <ItemGroup Condition=\"'$(AcaciaEntryAssembly)' == 'true'\">\n{references}\n  </ItemGroup>"
+        )
+    };
 
     // The IL weave target runs the Acacia weaver over the freshly compiled game
     // assembly. It hooks `AfterTargets="Compile"`, so it sees generated code and
-    // runs before the assembly is copied to the output directory or scanned by the
-    // field scanner. It is gated on `AcaciaGameAssembly` (only the leaf game
+    // runs before the assembly is copied to the output directory or consumed by
+    // metadata extraction. It is gated on `AcaciaGameAssembly` (only game
     // assembly is woven), and covers every managed build path -- CLI desktop,
     // release publish, NativeAOT, editor build, and reload rebuilds -- because they
     // all import this generated props.
@@ -206,16 +224,16 @@ pub fn generate_directory_build_props(
     // field-rewriting passes must resolve. For the framework only the ref pack
     // exists at build time regardless, and it carries full type metadata.
     //
-    // Incremental builds: `Inputs`/`Outputs` let MSBuild skip the target when the
-    // intermediate assembly is unchanged; the weaver's own idempotency marker is
-    // the belt-and-suspenders guard when the target does re-run.
+    // Incremental builds: `Inputs`/`Outputs` let MSBuild skip the target when both
+    // the intermediate assembly and Weaver are unchanged. Including Weaver itself
+    // invalidates an old `.acaciaweaved` stamp whenever the tool is rebuilt.
     let weave_target = match &paths.weaver_dll {
         Some(weaver_dll) => format!(
             r#"
   <Target Name="AcaciaWeaveAssembly"
           Condition="'$(AcaciaGameAssembly)' == 'true'"
           AfterTargets="Compile"
-          Inputs="@(IntermediateAssembly)"
+          Inputs="@(IntermediateAssembly);{weaver_dll}"
           Outputs="@(IntermediateAssembly-&gt;'%(FullPath).acaciaweaved')">
     <WriteLinesToFile File="$(IntermediateOutputPath)acacia-weaver-refs.txt"
                       Lines="@(ReferencePath)"
@@ -245,10 +263,11 @@ pub fn generate_directory_build_props(
     // content-addressed copy under `obj/.../acacia-imported/<hash>/` (the weaver's
     // own idempotency marker makes cache hits reweave-free), and only
     // `@(ReferencePath)` and `@(ReferenceCopyLocalPaths)` are retargeted to that
-    // copy. The authoritative "is this a prebuilt game library" test lives in the
-    // weaver (references the engine, not the engine, no facade yet, has scripts,
-    // not already woven); the item filter here is only a coarse pre-pass that
-    // hands loose `HintPath` DLL references (minus the engine itself) to the batch.
+    // copy. The authoritative qualification test lives in Weaver. The coarse
+    // filter deliberately passes every resolved managed DLL except the engine so
+    // transitive loose dependencies that lost their original HintPath metadata
+    // cannot appear in the generated bootstrap while being omitted from shipped
+    // metadata; framework and unrelated assemblies are excluded by Weaver.
     //
     // NativeAOT/trimming: the woven copy is rooted by assembly name through
     // `@(TrimmerRootAssembly)`, so ILC preserves and AOT-compiles it exactly like
@@ -267,10 +286,10 @@ pub fn generate_directory_build_props(
   <Target Name="AcaciaImportWeaveReferences"
           Condition="'$(AcaciaGameAssembly)' == 'true' And '$(DesignTimeBuild)' != 'true'"
           AfterTargets="ResolveAssemblyReferences">
-    <Delete Files="$(IntermediateOutputPath)acacia-import-originals.txt;$(IntermediateOutputPath)acacia-import-wovens.txt" />
+    <Delete Files="$(IntermediateOutputPath)acacia-import-originals.txt;$(IntermediateOutputPath)acacia-import-wovens.txt;$(IntermediateOutputPath)acacia-import-metadata.txt" />
     <ItemGroup>
       <_AcaciaImportCandidate Include="@(ReferencePath)"
-          Condition="'%(ReferencePath.HintPath)' != '' And '%(ReferencePath.Extension)' == '.dll' And '%(ReferencePath.Filename)' != 'Acacia.Engine'" />
+          Condition="'%(ReferencePath.Extension)' == '.dll' And '%(ReferencePath.Filename)' != 'Acacia.Engine'" />
     </ItemGroup>
     <WriteLinesToFile File="$(IntermediateOutputPath)acacia-import-candidates.txt"
                       Lines="@(_AcaciaImportCandidate)"
@@ -281,12 +300,15 @@ pub fn generate_directory_build_props(
                       Overwrite="true"
                       Condition="'@(_AcaciaImportCandidate)' != ''" />
     <Exec Condition="'@(_AcaciaImportCandidate)' != ''"
-          Command="dotnet &quot;{weaver_dll}&quot; --import-references --candidates-file &quot;$(IntermediateOutputPath)acacia-import-candidates.txt&quot; --cache-dir &quot;$(IntermediateOutputPath)acacia-imported&quot; --originals-out &quot;$(IntermediateOutputPath)acacia-import-originals.txt&quot; --wovens-out &quot;$(IntermediateOutputPath)acacia-import-wovens.txt&quot; --references-file &quot;$(IntermediateOutputPath)acacia-import-refs.txt&quot;" />
+          Command="dotnet &quot;{weaver_dll}&quot; --import-references --candidates-file &quot;$(IntermediateOutputPath)acacia-import-candidates.txt&quot; --cache-dir &quot;$(IntermediateOutputPath)acacia-imported&quot; --originals-out &quot;$(IntermediateOutputPath)acacia-import-originals.txt&quot; --wovens-out &quot;$(IntermediateOutputPath)acacia-import-wovens.txt&quot; --metadata-out &quot;$(IntermediateOutputPath)acacia-import-metadata.txt&quot; --references-file &quot;$(IntermediateOutputPath)acacia-import-refs.txt&quot;" />
     <ReadLinesFromFile File="$(IntermediateOutputPath)acacia-import-originals.txt">
       <Output TaskParameter="Lines" ItemName="_AcaciaImportOriginal" />
     </ReadLinesFromFile>
     <ReadLinesFromFile File="$(IntermediateOutputPath)acacia-import-wovens.txt">
       <Output TaskParameter="Lines" ItemName="_AcaciaImportWoven" />
+    </ReadLinesFromFile>
+    <ReadLinesFromFile File="$(IntermediateOutputPath)acacia-import-metadata.txt">
+      <Output TaskParameter="Lines" ItemName="_AcaciaImportMetadata" />
     </ReadLinesFromFile>
     <ItemGroup Condition="'@(_AcaciaImportWoven)' != ''">
       <ReferencePath Remove="@(_AcaciaImportOriginal)" />
@@ -299,6 +321,37 @@ pub fn generate_directory_build_props(
             weaver_dll = xml_escape(&weaver_dll.to_string_lossy()),
         ),
         None => String::new(),
+    };
+
+    // The Rust build/editor process passes `AcaciaMetadataAssemblyList` for the
+    // one active entry build. At the end of that exact Debug/Release/publish
+    // graph, record the post-weave entry image, every post-weave ProjectReference,
+    // and every import-weave output. Metadata extraction consumes this list
+    // directly; it never guesses an obj path or performs a surrogate build.
+    //
+    // `ReferenceSourceTarget=ProjectReference` excludes framework/analyzer DLLs,
+    // while `_AcaciaImportMetadata` contributes every exact-current reference the
+    // import weaver accepted, whether already current or rewritten into its cache.
+    // `AcaciaEntryAssembly` prevents transitive
+    // project builds from racing to overwrite the shared list.
+    let metadata_target = if paths.weaver_dll.is_some() {
+        r#"
+  <Target Name="AcaciaWriteMetadataAssemblyList"
+          Condition="'$(AcaciaEntryAssembly)' == 'true' And '$(AcaciaMetadataAssemblyList)' != ''"
+          AfterTargets="Build">
+    <ItemGroup>
+      <_AcaciaMetadataAssembly Include="$(TargetPath)" />
+      <_AcaciaMetadataAssembly Include="@(ReferencePath)"
+          Condition="'%(ReferencePath.ReferenceSourceTarget)' == 'ProjectReference' And '%(ReferencePath.Extension)' == '.dll' And '%(ReferencePath.Filename)' != 'Acacia.Engine'" />
+      <_AcaciaMetadataAssembly Include="@(_AcaciaImportMetadata)"
+          Condition="'@(_AcaciaImportMetadata)' != ''" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(AcaciaMetadataAssemblyList)"
+                      Lines="@(_AcaciaMetadataAssembly-&gt;'%(FullPath)')"
+                      Overwrite="true" />
+  </Target>"#
+    } else {
+        ""
     };
 
     // Every game csproj under the project root imports this props, so
@@ -341,7 +394,7 @@ pub fn generate_directory_build_props(
     <DefineConstants>$(DefineConstants);$(AcaciaEnginePackageDefines)</DefineConstants>
   </PropertyGroup>
   <!-- Redirect IL build outputs into .acacia-cache so the project tree stays
-       clean for normal C# tooling (IDE, `dotnet build`, FieldScanner reload).
+       clean for normal C# tooling (IDE, `dotnet build`, metadata reload).
        The `$(MSBuildProjectName)` subfolder keeps the entry and every library
        ProjectReference in separate obj/bin trees: they all import this one props,
        so a shared intermediate path would race on project.assets.json and other
@@ -357,7 +410,7 @@ pub fn generate_directory_build_props(
       <HintPath>{engine_path}</HintPath>
     </Reference>{analyzer_section}
     <Using Include="System.Numerics" />
-  </ItemGroup>{weave_target}{import_target}
+  </ItemGroup>{managed_project_reference_section}{weave_target}{import_target}{metadata_target}
 </Project>
 "#
     );

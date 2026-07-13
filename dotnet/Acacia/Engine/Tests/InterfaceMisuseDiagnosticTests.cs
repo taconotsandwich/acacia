@@ -19,7 +19,7 @@ public class InterfaceMisuseDiagnosticTests
         };
 
         CSharpCompilation compilation = CSharpCompilation.Create(
-            "TestAssembly",
+            "Acacia.Engine",
             new[] { tree },
             references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
@@ -68,10 +68,10 @@ namespace Acacia.Engine
     public interface IOnDisable { void OnDisable(); }
     public interface IHandle<TEvent> { void Handle(TEvent e); }
 }
-";
+    ";
 
     // Unified field model test harness.
-private const string FieldStubs = Stubs + @"
+    private const string FieldStubs = Stubs + @"
 namespace Acacia.Engine
 {
     public sealed class SerializeFieldAttribute : System.Attribute { }
@@ -94,7 +94,7 @@ namespace Acacia.Engine
         SyntaxTree tree = CSharpSyntaxTree.ParseText(source);
 
         CSharpCompilation compilation = CSharpCompilation.Create(
-            "TestAssembly",
+            "Acacia.Engine",
             new[] { tree },
             GetCoreReferences(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
@@ -120,7 +120,7 @@ namespace Acacia.Engine
         SyntaxTree tree = CSharpSyntaxTree.ParseText(source);
 
         CSharpCompilation compilation = CSharpCompilation.Create(
-            "TestAssembly",
+            "Acacia.Engine",
             new[] { tree },
             GetCoreReferences(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
@@ -139,7 +139,7 @@ namespace Acacia.Engine
         SyntaxTree tree = CSharpSyntaxTree.ParseText(source);
 
         CSharpCompilation compilation = CSharpCompilation.Create(
-            "TestAssembly",
+            "Acacia.Engine",
             new[] { tree },
             GetCoreReferences(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
@@ -158,7 +158,7 @@ namespace Acacia.Engine
         SyntaxTree tree = CSharpSyntaxTree.ParseText(source);
 
         CSharpCompilation compilation = CSharpCompilation.Create(
-            "TestAssembly",
+            "Acacia.Engine",
             new[] { tree },
             GetCoreReferences(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));

@@ -9,9 +9,8 @@ namespace Acacia.Engine.Tests;
 
 // In-memory generator harness for the LeafBindingGenerator, mirroring the
 // CSharpGeneratorDriver pattern used by InterfaceMisuseDiagnosticTests. The
-// kernel surface the generator references is provided as source stubs so the
-// synthetic compilation resolves [Condition]/[Task]/[Action], LeafTable,
-// LayerStatus, ILeafProvider, LeafKind, and LeafCatalogEntry by symbol name.
+// synthetic compilation references the real engine assembly so the generator
+// resolves the exact [Condition]/[Task]/[Action] symbol identities it targets.
 public class LeafBindingDiagnosticTests
 {
     // The user-code `using` directive must precede the stub namespace block to
@@ -20,53 +19,7 @@ public class LeafBindingDiagnosticTests
     // per-test source snippets must NOT declare their own using.
     private const string Usings = "using Acacia.Engine.Behavior;\n";
 
-    private const string KernelStubs = @"
-namespace Acacia.Engine.Behavior
-{
-    public enum LayerStatus { Running, Success, Failure }
-    public enum LeafKind { Condition, Task, Action }
-
-    public sealed class LeafTable
-    {
-        public void Condition(string name, System.Func<bool> fn) {}
-        public void Task(string name, System.Func<LayerStatus> fn) {}
-        public void Action(string name, System.Action fn) {}
-    }
-
-    public interface ILeafProvider { void BindLeaves(LeafTable table); }
-
-    public readonly struct LeafCatalogEntry
-    {
-        public LeafCatalogEntry(string name, LeafKind kind, string signature, string? category, string? tooltip) {}
-    }
-
-    [System.AttributeUsage(System.AttributeTargets.Method)]
-    public sealed class ConditionAttribute : System.Attribute
-    {
-        public ConditionAttribute(string? name = null) {}
-        public string? Category { get; set; }
-        public string? Tooltip { get; set; }
-    }
-
-    [System.AttributeUsage(System.AttributeTargets.Method)]
-    public sealed class TaskAttribute : System.Attribute
-    {
-        public TaskAttribute(string? name = null) {}
-        public string? Category { get; set; }
-        public string? Tooltip { get; set; }
-    }
-
-    [System.AttributeUsage(System.AttributeTargets.Method)]
-    public sealed class ActionAttribute : System.Attribute
-    {
-        public ActionAttribute(string? name = null) {}
-        public string? Category { get; set; }
-        public string? Tooltip { get; set; }
-    }
-}
-";
-
-    private static MetadataReference[] CoreReferences()
+    private static MetadataReference[] RuntimeReferences()
     {
         var runtimeDir = System.IO.Path.GetDirectoryName(typeof(object).Assembly.Location)!;
         return new[]
@@ -77,9 +30,36 @@ namespace Acacia.Engine.Behavior
         };
     }
 
+    private static MetadataReference[] CoreReferences() =>
+        RuntimeReferences()
+            .Append(MetadataReference.CreateFromFile(
+                typeof(global::Acacia.Engine.Behavior.LayerStatus).Assembly.Location))
+            .ToArray();
+
+    private static MetadataReference ForeignBehaviorReference()
+    {
+        const string source = @"
+namespace Acacia.Engine.Behavior
+{
+    public enum LayerStatus { Running, Success, Failure }
+}
+";
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "Foreign.Behavior",
+            new[] { CSharpSyntaxTree.ParseText(source) },
+            RuntimeReferences(),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var stream = new System.IO.MemoryStream();
+        var result = compilation.Emit(stream);
+        Assert.True(result.Success, string.Join("\n", result.Diagnostics));
+        return MetadataReference.CreateFromImage(stream.ToArray())
+            .WithProperties(new MetadataReferenceProperties(
+                aliases: ImmutableArray.Create("foreign")));
+    }
+
     private static GeneratorDriver Run(string source)
     {
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(Usings + KernelStubs + source);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(Usings + source);
         CSharpCompilation compilation = CSharpCompilation.Create(
             "LeafBindingTestAssembly",
             new[] { tree },
@@ -87,6 +67,26 @@ namespace Acacia.Engine.Behavior
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new LeafBindingGenerator().AsSourceGenerator());
+        return driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out _);
+    }
+
+    private static GeneratorDriver RunWithForeignBehavior(string source)
+    {
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(
+            "extern alias foreign;\n" + Usings + source);
+        MetadataReference[] references = CoreReferences()
+            .Append(ForeignBehaviorReference())
+            .ToArray();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "LeafBindingForeignIdentityTestAssembly",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(
+                OutputKind.DynamicallyLinkedLibrary,
+                nullableContextOptions: NullableContextOptions.Enable));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new LeafBindingGenerator().AsSourceGenerator());
         return driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out _);
     }
 
@@ -119,6 +119,50 @@ partial class Brain
         Assert.Contains("table.Task(\"Attack\", this.Attack);", generated);
         Assert.Contains("table.Action(\"Roar\", this.Roar);", generated);
         Assert.Contains("public static readonly global::Acacia.Engine.Behavior.LeafCatalogEntry[] LeafCatalog", generated);
+    }
+
+    [Fact]
+    public void ForeignSameNameLeafAttributes_AreIgnored()
+    {
+        const string source = @"
+namespace Foreign
+{
+    public sealed class ConditionAttribute : System.Attribute { }
+    public sealed class TaskAttribute : System.Attribute { }
+    public sealed class ActionAttribute : System.Attribute { }
+}
+
+partial class Brain
+{
+    [Foreign.Condition] public bool IsHungry() => true;
+    [Foreign.Task] public Acacia.Engine.Behavior.LayerStatus Attack() =>
+        Acacia.Engine.Behavior.LayerStatus.Success;
+    [Foreign.Action] public void Roar() { }
+}
+";
+
+        GeneratorRunResult result = Assert.Single(Run(source).GetRunResult().Results);
+        Assert.Empty(result.Diagnostics);
+        Assert.Empty(result.GeneratedSources);
+    }
+
+    [Fact]
+    public void ForeignSameNameLayerStatus_IsRejectedForRealTaskAttribute()
+    {
+        const string source = @"
+using ForeignBehavior = foreign::Acacia.Engine.Behavior;
+
+partial class Brain
+{
+    [Task]
+    public ForeignBehavior.LayerStatus Attack() => ForeignBehavior.LayerStatus.Success;
+}
+";
+
+        GeneratorRunResult result = Assert.Single(
+            RunWithForeignBehavior(source).GetRunResult().Results);
+        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Id == "ACACIA201");
+        Assert.Empty(result.GeneratedSources);
     }
 
     [Fact]

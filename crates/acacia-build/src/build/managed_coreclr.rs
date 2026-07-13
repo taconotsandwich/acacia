@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::managed_field_scanner::run_field_scanner_required;
+use super::managed_metadata::reset_metadata_assembly_list;
 use super::managed_msbuild::msbuild_property_arg;
 use super::managed_source_generator::inject_source_generator_targets;
 use super::CliError;
@@ -9,15 +9,17 @@ pub(super) fn build_coreclr_project(
     csproj: &Path,
     output_dir: &Path,
     configuration: &str,
-    field_scan_output_dir: &Path,
+    metadata_assembly_list: &Path,
+    directory_build_props: Option<&Path>,
     package_defines: &str,
 ) -> Result<(), CliError> {
     std::fs::create_dir_all(output_dir)?;
+    reset_metadata_assembly_list(metadata_assembly_list)?;
 
     // The script csproj only needs to reference Acacia.Engine -- we silently
     // attach the source generator here so the user's project doesn't have
-    // to know about engine-internal analyzers. Without this the FieldScanner
-    // step downstream fails with "Generated ECS field manifest not found".
+    // to know about engine-internal analyzers. The shipped metadata extractor
+    // consumes the generated manifests embedded in the final woven assemblies.
     let injected_targets = inject_source_generator_targets(csproj)?;
 
     let mut command = std::process::Command::new("dotnet");
@@ -28,7 +30,17 @@ pub(super) fn build_coreclr_project(
         .arg(configuration)
         .arg("-o")
         .arg(output_dir)
-        .arg("-p:GenerateRuntimeConfigurationFiles=true");
+        .arg("-p:GenerateRuntimeConfigurationFiles=true")
+        .arg(msbuild_property_arg(
+            "AcaciaMetadataAssemblyList",
+            &metadata_assembly_list.to_string_lossy(),
+        ));
+    if let Some(props) = directory_build_props {
+        command.arg(msbuild_property_arg(
+            "DirectoryBuildPropsPath",
+            &props.to_string_lossy(),
+        ));
+    }
     if !package_defines.is_empty() {
         command.arg(msbuild_property_arg(
             "AcaciaEnginePackageDefines",
@@ -53,7 +65,7 @@ pub(super) fn build_coreclr_project(
         )));
     }
 
-    run_field_scanner_required(csproj, output_dir, field_scan_output_dir)
+    Ok(())
 }
 
 /// Publish the game's C# scripts as a self-contained CoreCLR (JIT) payload for a
@@ -73,23 +85,24 @@ pub(super) fn build_coreclr_project(
 /// framework. The runtime loader keys managed hosting on that config's presence.
 ///
 /// Like a CoreCLR build, the published `GameAssembly.dll` is still IL (ReadyToRun
-/// adds precompiled native code alongside it, it does not strip the IL), so
-/// `Acacia.FieldScanner` reflects over it directly here - no separate IL build is
-/// needed (that dance is only required for NativeAOT, which emits no IL).
+/// adds precompiled native code alongside it, it does not strip the IL), so its
+/// exact Release graph can be harvested without a second build.
 pub(super) fn publish_coreclr_self_contained(
     csproj: &Path,
     output_dir: &Path,
     rid: &str,
-    field_scan_output_dir: &Path,
+    metadata_assembly_list: &Path,
+    directory_build_props: Option<&Path>,
     package_defines: &str,
 ) -> Result<(), CliError> {
     if output_dir.exists() {
         std::fs::remove_dir_all(output_dir)?;
     }
     std::fs::create_dir_all(output_dir)?;
+    reset_metadata_assembly_list(metadata_assembly_list)?;
 
     // Attach the Acacia source generator (GeneratedRuntimeBootstrap + the ECS
-    // field manifest the FieldScanner needs), exactly as the dev CoreCLR build
+    // field manifest the metadata extractor needs), exactly as the dev CoreCLR build
     // does. Without it the user assembly has no managed hosting surface.
     let injected_targets = inject_source_generator_targets(csproj)?;
 
@@ -106,7 +119,17 @@ pub(super) fn publish_coreclr_self_contained(
         .arg("-p:PublishReadyToRun=true")
         .arg("-p:GenerateRuntimeConfigurationFiles=true")
         .arg("-o")
-        .arg(output_dir);
+        .arg(output_dir)
+        .arg(msbuild_property_arg(
+            "AcaciaMetadataAssemblyList",
+            &metadata_assembly_list.to_string_lossy(),
+        ));
+    if let Some(props) = directory_build_props {
+        command.arg(msbuild_property_arg(
+            "DirectoryBuildPropsPath",
+            &props.to_string_lossy(),
+        ));
+    }
     if !package_defines.is_empty() {
         command.arg(msbuild_property_arg(
             "AcaciaEnginePackageDefines",
@@ -132,5 +155,5 @@ pub(super) fn publish_coreclr_self_contained(
         )));
     }
 
-    run_field_scanner_required(csproj, output_dir, field_scan_output_dir)
+    Ok(())
 }

@@ -230,6 +230,20 @@ struct Fixture {
 
 impl Fixture {
     fn new(two_scripts: bool) -> Self {
+        let type_ids = if two_scripts {
+            vec![TYPE_A, TYPE_B]
+        } else {
+            vec![TYPE_A]
+        };
+        let metadata = field_map_metadata(&type_ids);
+        let layout_fingerprint = |type_id| {
+            metadata
+                .script_types
+                .iter()
+                .find(|entry| entry.type_id == type_id)
+                .expect("packet fixture layout")
+                .layout_fingerprint
+        };
         let mut world = World::new();
         let component_a = world.register_clonable_component::<ScriptA>("PacketTestScriptA");
         let component_b =
@@ -241,6 +255,7 @@ impl Fixture {
         types.register(
             ScriptTypeId(TYPE_A),
             "Packet.TestA".to_owned(),
+            layout_fingerprint(TYPE_A),
             CallbackMask::NONE,
             component_a,
         );
@@ -248,6 +263,7 @@ impl Fixture {
             types.register(
                 ScriptTypeId(TYPE_B),
                 "Packet.TestB".to_owned(),
+                layout_fingerprint(TYPE_B),
                 CallbackMask::NONE,
                 component_b,
             );
@@ -273,12 +289,7 @@ impl Fixture {
                 .field_blob_component_id(ScriptTypeId(TYPE_B))
                 .unwrap()
         });
-        let type_ids = if two_scripts {
-            vec![TYPE_A, TYPE_B]
-        } else {
-            vec![TYPE_A]
-        };
-        let fields = FieldMapResource::from_metadata(field_map_metadata(&type_ids));
+        let fields = FieldMapResource::from_metadata(metadata);
         let layout_a = fields.script_packet_layout_id(TYPE_A).unwrap();
         let layout_b = two_scripts.then(|| fields.script_packet_layout_id(TYPE_B).unwrap());
         world.insert_resource(fields);
@@ -1697,52 +1708,56 @@ fn patch_script_and_reference_responses_are_exact_and_failures_are_atomic() {
 fn field_map_metadata(script_types: &[u64]) -> FieldMapMetadata {
     let scripts = script_types
         .iter()
-        .map(|type_id| FieldBlobEntry {
-            type_id: *type_id,
-            type_aliases: Vec::new(),
-            blob_size: 8,
-            blob_alignment: 8,
-            fields: vec![FieldEntry {
-                type_tag: FIELD_TAG_REFERENCE_RID,
-                ecs_offset: 0,
-                name: "Target".to_owned(),
-                aliases: Vec::new(),
-            }],
-            dynamic_fields: vec![
-                DynamicFieldEntry {
-                    kind: DynamicFieldKind::Scalar,
-                    element_tag: 0,
-                    key_tag: 0,
-                    value_tag: FIELD_TAG_REFERENCE_RID,
-                    name: "DynamicTarget".to_owned(),
+        .map(|type_id| {
+            acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                type_id: *type_id,
+                layout_fingerprint: 0,
+                type_aliases: Vec::new(),
+                blob_size: 8,
+                blob_alignment: 8,
+                fields: vec![FieldEntry {
+                    type_tag: FIELD_TAG_REFERENCE_RID,
+                    ecs_offset: 0,
+                    name: "Target".to_owned(),
                     aliases: Vec::new(),
-                    element_layout: Vec::new(),
-                    key_layout: Vec::new(),
-                    value_layout: Vec::new(),
-                },
-                DynamicFieldEntry {
-                    kind: DynamicFieldKind::Scalar,
-                    element_tag: 0,
-                    key_tag: 0,
-                    value_tag: DYNAMIC_TAG_STRING,
-                    name: "Label".to_owned(),
-                    aliases: Vec::new(),
-                    element_layout: Vec::new(),
-                    key_layout: Vec::new(),
-                    value_layout: Vec::new(),
-                },
-            ],
-            default_blob: vec![0; 8],
-            dynamic_defaults: vec![
-                DynamicFieldDefault {
-                    name: "DynamicTarget".to_owned(),
-                    bytes: vec![0; 8],
-                },
-                DynamicFieldDefault {
-                    name: "Label".to_owned(),
-                    bytes: (-1i32).to_le_bytes().to_vec(),
-                },
-            ],
+                }],
+                dynamic_fields: vec![
+                    DynamicFieldEntry {
+                        kind: DynamicFieldKind::Scalar,
+                        element_tag: 0,
+                        key_tag: 0,
+                        value_tag: FIELD_TAG_REFERENCE_RID,
+                        name: "DynamicTarget".to_owned(),
+                        aliases: Vec::new(),
+                        element_layout: Vec::new(),
+                        key_layout: Vec::new(),
+                        value_layout: Vec::new(),
+                    },
+                    DynamicFieldEntry {
+                        kind: DynamicFieldKind::Scalar,
+                        element_tag: 0,
+                        key_tag: 0,
+                        value_tag: DYNAMIC_TAG_STRING,
+                        name: "Label".to_owned(),
+                        aliases: Vec::new(),
+                        element_layout: Vec::new(),
+                        key_layout: Vec::new(),
+                        value_layout: Vec::new(),
+                    },
+                ],
+                default_blob: vec![0; 8],
+                dynamic_defaults: vec![
+                    DynamicFieldDefault {
+                        name: "DynamicTarget".to_owned(),
+                        bytes: vec![0; 8],
+                    },
+                    DynamicFieldDefault {
+                        name: "Label".to_owned(),
+                        bytes: (-1i32).to_le_bytes().to_vec(),
+                    },
+                ],
+            })
+            .expect("seal canonical v7 field-map fixture")
         })
         .collect::<Vec<_>>();
     let mut bindings = script_types
@@ -1774,44 +1789,48 @@ fn field_map_metadata(script_types: &[u64]) -> FieldMapMetadata {
             contract_id: ReferenceContractId(0),
         });
     }
-    FieldMapMetadata {
-        script_types: scripts,
-        reference_types: vec![ReferenceTypeEntry {
-            full_name: "Packet.Reference".to_owned(),
-            factory_eligible: true,
-            field_blob: FieldBlobEntry {
-                type_id: REFERENCE_TYPE,
-                type_aliases: Vec::new(),
-                blob_size: 16,
-                blob_alignment: 8,
-                fields: vec![
-                    FieldEntry {
-                        type_tag: DYNAMIC_TAG_I32,
-                        ecs_offset: 0,
-                        name: "Value".to_owned(),
-                        aliases: Vec::new(),
-                    },
-                    FieldEntry {
-                        type_tag: FIELD_TAG_REFERENCE_RID,
-                        ecs_offset: 8,
-                        name: "Child".to_owned(),
-                        aliases: Vec::new(),
-                    },
-                ],
-                dynamic_fields: Vec::new(),
-                default_blob: vec![0; 16],
-                dynamic_defaults: Vec::new(),
-            },
-        }],
-        reference_contracts: vec![ReferenceContract {
-            declared_type: "Packet.IReference".to_owned(),
-            implementers: vec![ReferenceImplementer {
+    acacia_scripting_core::field_map::seal_field_map_metadata_layout_fingerprints(
+        FieldMapMetadata {
+            script_types: scripts,
+            reference_types: vec![ReferenceTypeEntry {
                 full_name: "Packet.Reference".to_owned(),
-                type_id: REFERENCE_TYPE,
+                factory_eligible: true,
+                field_blob: FieldBlobEntry {
+                    type_id: REFERENCE_TYPE,
+                    layout_fingerprint: 0,
+                    type_aliases: Vec::new(),
+                    blob_size: 16,
+                    blob_alignment: 8,
+                    fields: vec![
+                        FieldEntry {
+                            type_tag: DYNAMIC_TAG_I32,
+                            ecs_offset: 0,
+                            name: "Value".to_owned(),
+                            aliases: Vec::new(),
+                        },
+                        FieldEntry {
+                            type_tag: FIELD_TAG_REFERENCE_RID,
+                            ecs_offset: 8,
+                            name: "Child".to_owned(),
+                            aliases: Vec::new(),
+                        },
+                    ],
+                    dynamic_fields: Vec::new(),
+                    default_blob: vec![0; 16],
+                    dynamic_defaults: Vec::new(),
+                },
             }],
-        }],
-        reference_bindings: bindings,
-    }
+            reference_contracts: vec![ReferenceContract {
+                declared_type: "Packet.IReference".to_owned(),
+                implementers: vec![ReferenceImplementer {
+                    full_name: "Packet.Reference".to_owned(),
+                    type_id: REFERENCE_TYPE,
+                }],
+            }],
+            reference_bindings: bindings,
+        },
+    )
+    .expect("seal packet reference metadata")
 }
 
 fn add_fixed(world: &mut World, entity: Entity, component: ComponentTypeId, bytes: &[u8]) {

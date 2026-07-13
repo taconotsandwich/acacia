@@ -1,0 +1,364 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Acacia.Weaver.Passes;
+using Mono.Cecil;
+using Mono.Cecil.Cil;
+using Xunit;
+
+namespace Acacia.Weaver.Tests;
+
+public sealed partial class ShippedMetadataTests
+{
+    [Fact]
+    public void Extract_reads_the_actual_post_weave_engine_IL()
+    {
+        ShippedAssemblyMetadata metadata = ShippedMetadataCompiler.Extract(
+            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
+
+        Assert.All(metadata.TypeFingerprints, type => Assert.NotEqual(0UL, type.LayoutFingerprint));
+    }
+
+    [Fact]
+    public void Extract_requires_the_exact_current_weave_marker()
+    {
+        string path = CreateAssembly(
+            "UnwovenMetadata",
+            ScriptManifest("Game.UnwovenScript", 11),
+            markerVersion: null);
+
+        WeaverException error = Assert.Throws<WeaverException>(() =>
+            ShippedMetadataCompiler.Extract(path));
+
+        Assert.Contains("is not woven", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Extract_rejects_woven_fingerprint_disagreement()
+    {
+        string path = CreateAssembly(
+            "WrongFingerprint",
+            ScriptManifest("Game.WrongFingerprintScript", 12),
+            fingerprintDelta: 1);
+
+        WeaverException error = Assert.Throws<WeaverException>(() =>
+            ShippedMetadataCompiler.Extract(path));
+
+        Assert.Contains("layout fingerprint mismatch", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Extract_rejects_woven_field_table_disagreement()
+    {
+        string path = CreateAssembly(
+            "WrongFieldTable",
+            ScriptManifest("Game.WrongFieldTableScript", 13),
+            replaceFieldTable: "1:Other:0:4:1");
+
+        WeaverException error = Assert.Throws<WeaverException>(() =>
+            ShippedMetadataCompiler.Extract(path));
+
+        Assert.Contains("woven field table disagrees", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Extract_reads_v1_dotted_aggregate_layout_paths()
+    {
+        ShippedAssemblyMetadata metadata = ShippedMetadataCompiler.Extract(CreateAssembly(
+            "AggregateLayout",
+            AggregateManifest("Game.AggregateScript", 14)));
+
+        Assert.Single(metadata.TypeFingerprints);
+        Assert.NotEqual(0UL, metadata.TypeFingerprints[0].LayoutFingerprint);
+    }
+
+    [Fact]
+    public void Merge_is_byte_stable_across_assembly_input_order()
+    {
+        ShippedAssemblyMetadata alpha = ShippedMetadataCompiler.Extract(CreateAssembly(
+            "Alpha.Game",
+            ScriptManifest("Alpha.PlayerScript", 21)));
+        ShippedAssemblyMetadata beta = ShippedMetadataCompiler.Extract(CreateAssembly(
+            "Beta.Game",
+            ScriptManifest("Beta.PlayerScript", 22)));
+
+        ShippedMetadataArtifacts forward = ShippedMetadataCompiler.Merge([alpha, beta]);
+        ShippedMetadataArtifacts reverse = ShippedMetadataCompiler.Merge([beta, alpha]);
+
+        Assert.Equal(forward.FieldMap, reverse.FieldMap);
+        Assert.Equal(forward.ScriptFields, reverse.ScriptFields);
+        Assert.Equal(forward.BehaviorManifest, reverse.BehaviorManifest);
+        Assert.Equal(forward.DataManifest, reverse.DataManifest);
+        Assert.Equal(forward.DescriptorManifest, reverse.DescriptorManifest);
+        Assert.Equal("ACSF", Encoding.ASCII.GetString(forward.FieldMap, 0, 4));
+        Assert.Equal(
+            ShippedMetadataCompiler.FieldMapV1,
+            BitConverter.ToUInt16(forward.FieldMap, 4));
+        Assert.Equal(2, forward.TypeFingerprints.Count);
+        Assert.Equal(
+            forward.TypeFingerprints[0].LayoutFingerprint,
+            forward.TypeFingerprints[1].LayoutFingerprint);
+        Assert.Contains(
+            $"PlayerScript_{CanonicalTypeId("Alpha.PlayerScript"):x16}Fields",
+            forward.ScriptFields);
+        Assert.Contains(
+            $"PlayerScript_{CanonicalTypeId("Beta.PlayerScript"):x16}Fields",
+            forward.ScriptFields);
+    }
+
+    [Fact]
+    public void Merge_unions_cross_assembly_reference_contract_implementers()
+    {
+        string firstReference = "Contracts.FirstPayload";
+        string secondReference = "Contracts.SecondPayload";
+        ShippedAssemblyMetadata first = ShippedMetadataCompiler.Extract(CreateAssembly(
+            "Contracts.First",
+            ReplicatedReferenceManifest("Contracts.FirstScript", 31, firstReference)));
+        ShippedAssemblyMetadata second = ShippedMetadataCompiler.Extract(CreateAssembly(
+            "Contracts.Second",
+            ReplicatedReferenceManifest("Contracts.SecondScript", 32, secondReference)));
+
+        ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Merge([second, first]);
+        ulong[] networkSchemaIds = artifacts.TypeFingerprints
+            .Where(type => !type.IsReferenceType)
+            .Select(type => type.NetworkSchemaId)
+            .ToArray();
+        Assert.Equal(2, networkSchemaIds.Length);
+        Assert.DoesNotContain(0UL, networkSchemaIds);
+        Assert.Single(networkSchemaIds.Distinct());
+        using var reader = new BinaryReader(
+            new MemoryStream(artifacts.FieldMap),
+            Encoding.UTF8,
+            leaveOpen: false);
+        Assert.Equal("ACSF", Encoding.ASCII.GetString(reader.ReadBytes(4)));
+        Assert.Equal(ShippedMetadataCompiler.FieldMapV1, reader.ReadUInt16());
+        Assert.Equal(1, reader.ReadUInt16());
+        Assert.Equal("Contracts.IPayload", ReadString(reader));
+        Assert.Equal(2, reader.ReadUInt16());
+        Assert.Equal(firstReference, ReadString(reader));
+        Assert.Equal(XxHash64.Hash(Encoding.UTF8.GetBytes(firstReference)), reader.ReadUInt64());
+        Assert.Equal(secondReference, ReadString(reader));
+        Assert.Equal(XxHash64.Hash(Encoding.UTF8.GetBytes(secondReference)), reader.ReadUInt64());
+        Assert.Equal(2, reader.ReadUInt16());
+        Assert.Equal(CanonicalTypeId("Contracts.FirstScript"), reader.ReadUInt64());
+        Assert.NotEqual(0UL, reader.ReadUInt64());
+        Assert.Equal(networkSchemaIds[0], reader.ReadUInt64());
+        Assert.Equal(8U, reader.ReadUInt32());
+        Assert.Equal(8U, reader.ReadUInt32());
+        Assert.Equal(1, reader.ReadUInt16());
+        Assert.Equal(20, reader.ReadByte());
+        Assert.Equal(1, reader.ReadByte());
+        Assert.Equal(0, reader.ReadUInt16());
+        Assert.Equal(0, reader.ReadUInt16());
+        Assert.Equal("Payload", ReadString(reader));
+    }
+
+    [Fact]
+    public void Merge_deduplicates_exact_copies_and_rejects_conflicting_identity()
+    {
+        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(CreateAssembly(
+            "Duplicate.Game",
+            ScriptManifest("Duplicate.Script", 41)));
+
+        ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Merge([assembly, assembly]);
+        Assert.Single(artifacts.TypeFingerprints);
+
+        var conflict = new ShippedAssemblyMetadata(
+            assembly.AssemblyIdentity,
+            Guid.NewGuid(),
+            [9],
+            "conflicting-copy.dll",
+            assembly.Canonical,
+            assembly.BehaviorManifestJson,
+            assembly.DataManifestJson,
+            assembly.DescriptorManifestJson);
+        WeaverException error = Assert.Throws<WeaverException>(() =>
+            ShippedMetadataCompiler.Merge([assembly, conflict]));
+
+        Assert.Contains("conflicting", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Merge_allows_repeated_fingerprints_only_for_identical_signatures()
+    {
+        CanonicalTypeMetadata first = SyntheticType("Collision.First", 51, [1], 99);
+        CanonicalTypeMetadata second = SyntheticType("Collision.Second", 52, [2], 99);
+        var firstAssembly = new ShippedAssemblyMetadata(
+            "Collision.First, Version=1.0.0.0",
+            Guid.NewGuid(),
+            [1],
+            "first.dll",
+            new CanonicalAssemblyMetadata([first], [], []),
+            EmptyBehaviorManifest,
+            EmptyDataManifest,
+            EmptyDescriptorManifest);
+        var secondAssembly = new ShippedAssemblyMetadata(
+            "Collision.Second, Version=1.0.0.0",
+            Guid.NewGuid(),
+            [2],
+            "second.dll",
+            new CanonicalAssemblyMetadata([second], [], []),
+            EmptyBehaviorManifest,
+            EmptyDataManifest,
+            EmptyDescriptorManifest);
+
+        WeaverException error = Assert.Throws<WeaverException>(() =>
+            ShippedMetadataCompiler.Merge([firstAssembly, secondAssembly]));
+
+        Assert.Contains("distinct shipped layouts collide", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Field_map_v1_carries_each_woven_layout_and_network_fingerprint()
+    {
+        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(CreateAssembly(
+            "Fingerprint.Game",
+            ScriptManifest("Fingerprint.Script", 61)));
+
+        ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Merge([assembly]);
+        using var reader = new BinaryReader(
+            new MemoryStream(artifacts.FieldMap),
+            Encoding.UTF8,
+            leaveOpen: false);
+        Assert.Equal("ACSF", Encoding.ASCII.GetString(reader.ReadBytes(4)));
+        Assert.Equal(ShippedMetadataCompiler.FieldMapV1, reader.ReadUInt16());
+        Assert.Equal(0, reader.ReadUInt16());
+        Assert.Equal(1, reader.ReadUInt16());
+        Assert.Equal(CanonicalTypeId("Fingerprint.Script"), reader.ReadUInt64());
+        Assert.Equal(assembly.TypeFingerprints.Single().LayoutFingerprint, reader.ReadUInt64());
+        Assert.Equal(assembly.TypeFingerprints.Single().NetworkSchemaId, reader.ReadUInt64());
+    }
+
+    [Fact]
+    public void Field_map_v1_preserves_aggregate_layouts_and_defaults()
+    {
+        JsonObject type = TypeJson("Metadata.ComplexScript", 76, false, new JsonArray
+        {
+            FixedFieldJson("Count", 1, "i32", 4, 4, null),
+        });
+        JsonObject fixedField = type["fixedFields"]!.AsArray()[0]!.AsObject();
+        fixedField["hasInitializer"] = true;
+        fixedField["defaultValue"] = 7;
+        type["dynamicFields"] = new JsonArray
+        {
+            new JsonObject
+            {
+                ["name"] = "Values",
+                ["kind"] = 1,
+                ["elementTag"] = 19,
+                ["keyTag"] = 0,
+                ["valueTag"] = 0,
+                ["replicated"] = false,
+                ["predict"] = false,
+                ["hasInitializer"] = true,
+                ["defaultValue"] = new JsonArray(),
+                ["memberPath"] = new JsonArray("Values"),
+                ["referenceContract"] = null,
+                ["elementLayout"] = new JsonArray
+                {
+                    new JsonObject
+                    {
+                        ["path"] = "Nested.Value",
+                        ["tag"] = 1,
+                        ["referenceContract"] = null,
+                    },
+                },
+                ["keyLayout"] = new JsonArray(),
+                ["valueLayout"] = new JsonArray(),
+            },
+        };
+        string manifest = new JsonObject
+        {
+            ["schemaVersion"] = 1,
+            ["referenceTypes"] = new JsonArray(),
+            ["types"] = new JsonArray { type },
+        }.ToJsonString();
+        ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Compile([
+            CreateAssembly("ComplexMetadata", manifest),
+        ]);
+        using var reader = new BinaryReader(
+            new MemoryStream(artifacts.FieldMap),
+            Encoding.UTF8,
+            leaveOpen: false);
+
+        Assert.Equal("ACSF", Encoding.ASCII.GetString(reader.ReadBytes(4)));
+        Assert.Equal(ShippedMetadataCompiler.FieldMapV1, reader.ReadUInt16());
+        Assert.Equal(0, reader.ReadUInt16());
+        Assert.Equal(1, reader.ReadUInt16());
+        Assert.Equal(CanonicalTypeId("Metadata.ComplexScript"), reader.ReadUInt64());
+        Assert.NotEqual(0UL, reader.ReadUInt64());
+        Assert.Equal(0UL, reader.ReadUInt64());
+        Assert.Equal(4U, reader.ReadUInt32());
+        Assert.Equal(4U, reader.ReadUInt32());
+        Assert.Equal(1, reader.ReadUInt16());
+        Assert.Equal(1, reader.ReadByte());
+        Assert.Equal(0, reader.ReadByte());
+        Assert.Equal(ushort.MaxValue, reader.ReadUInt16());
+        Assert.Equal(0, reader.ReadUInt16());
+        Assert.Equal("Count", ReadString(reader));
+        Assert.Equal(1, reader.ReadUInt16());
+        Assert.Equal(1, reader.ReadByte());
+        Assert.Equal(19, reader.ReadByte());
+        Assert.Equal(0, reader.ReadByte());
+        Assert.Equal(0, reader.ReadByte());
+        Assert.Equal(0, reader.ReadByte());
+        Assert.Equal(ushort.MaxValue, reader.ReadUInt16());
+        Assert.Equal("Values", ReadString(reader));
+        Assert.Equal(1, reader.ReadUInt16());
+        Assert.Equal(1, reader.ReadByte());
+        Assert.Equal(ushort.MaxValue, reader.ReadUInt16());
+        Assert.Equal("Nested.Value", ReadString(reader));
+        Assert.Equal(0, reader.ReadUInt16());
+        Assert.Equal(0, reader.ReadUInt16());
+        uint defaultsLength = reader.ReadUInt32();
+        Assert.Equal(
+            "{\"Count\":7,\"Values\":[]}",
+            Encoding.UTF8.GetString(reader.ReadBytes(checked((int)defaultsLength))));
+        Assert.Equal(0, reader.ReadUInt16());
+        Assert.Equal(reader.BaseStream.Length, reader.BaseStream.Position);
+    }
+
+    [Fact]
+    public void Network_schema_identity_is_selected_shape_and_policy_only()
+    {
+        CanonicalTypeMetadata baseline = Parse(false, false, false);
+        CanonicalTypeMetadata predicted = Parse(true, false, false);
+        CanonicalTypeMetadata selectedShapeChanged = Parse(false, true, false);
+        CanonicalTypeMetadata localShapeAdded = Parse(false, false, true);
+
+        Assert.NotEqual(0UL, baseline.NetworkSchemaId);
+        Assert.Equal(baseline.LayoutFingerprint, predicted.LayoutFingerprint);
+        Assert.NotEqual(baseline.NetworkSchemaId, predicted.NetworkSchemaId);
+        Assert.NotEqual(baseline.LayoutFingerprint, selectedShapeChanged.LayoutFingerprint);
+        Assert.NotEqual(baseline.NetworkSchemaId, selectedShapeChanged.NetworkSchemaId);
+        Assert.NotEqual(baseline.LayoutFingerprint, localShapeAdded.LayoutFingerprint);
+        Assert.Equal(baseline.NetworkSchemaId, localShapeAdded.NetworkSchemaId);
+
+        static CanonicalTypeMetadata Parse(
+            bool predict,
+            bool selectedShapeChanged,
+            bool addLocalField)
+        {
+            JsonObject selected = selectedShapeChanged
+                ? FixedFieldJson("Health", 0, "f32", 4, 4, null)
+                : FixedFieldJson("Health", 1, "i32", 4, 4, null);
+            selected["replicated"] = true;
+            selected["predict"] = predict;
+            var fields = new JsonArray { selected };
+            if (addLocalField)
+                fields.Add(FixedFieldJson("LocalOnly", 1, "i32", 4, 4, null));
+            string manifest = new JsonObject
+            {
+                ["schemaVersion"] = 1,
+                ["referenceTypes"] = new JsonArray(),
+                ["types"] = new JsonArray
+                {
+                    TypeJson("Metadata.NetworkShape", 1, false, fields),
+                },
+            }.ToJsonString();
+            return Assert.Single(ShippedMetadataCanonicalizer.Parse(
+                manifest,
+                "Metadata.NetworkShape").ScriptTypes);
+        }
+    }
+}

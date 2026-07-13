@@ -2,18 +2,17 @@ use std::alloc::Layout;
 
 use acacia_core::ComponentTypeId;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::field_map::{
     canonicalize_authored_script_table, validate_dynamic_field_payload, FieldMapResource,
     SerializedTypeOwnerKind,
 };
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::{
     DynamicFieldValue, DynamicScriptFields, PendingScriptFieldOrigin, PendingScriptFields,
     ReferencePayload, ScriptReferenceTable,
 };
-use acacia_scripting_core::{FfiScriptTypeId, StatusCode};
 
 pub(super) fn align_up(value: usize, align: usize) -> Option<usize> {
     debug_assert!(align.is_power_of_two());
@@ -45,7 +44,7 @@ pub(super) fn register_field_blob_layout(
 
     let existing = world
         .get_resource::<ScriptTypeMap>()
-        .and_then(|script_types| script_types.get(type_id))
+        .and_then(|script_types| script_types.registration_info(type_id))
         .map(|info| {
             (
                 info.field_blob_component_id,
@@ -78,6 +77,9 @@ pub(super) fn register_field_blob_layout(
 
     // Scripts with no serialized user fields need no field blob component.
     if total_blob_size == 0 {
+        world
+            .resource_mut::<ScriptTypeMap>()
+            .clear_field_blob(type_id);
         return StatusCode::Ok;
     }
 
@@ -129,52 +131,6 @@ pub(super) fn script_has_dynamic_fields(world: &acacia_ecs::World, type_id: Scri
 
 mod loader;
 pub use loader::acacia_field_map_load;
-
-/// Register a field blob `ComponentTypeId` for a script type's ECS-backed
-/// serialized fields.
-///
-/// Called during engine init after `field_map.bin` is loaded. Allocates a new
-/// dynamic `ComponentTypeId` for the blob and registers it with both the ECS
-/// `ComponentRegistry` and `ScriptTypeMap`. `blob_size` is the user serialized
-/// field size; the registered blob is that size rounded up to `blob_alignment`.
-/// A `blob_size` of zero registers no component.
-#[no_mangle]
-pub extern "C" fn acacia_script_register_field_blob(
-    type_id: FfiScriptTypeId,
-    blob_size: u32,
-    blob_alignment: u32,
-) -> StatusCode {
-    tracing::trace!(
-        "acacia_script_register_field_blob called type_id={:?} blob_size={} blob_alignment={}",
-        type_id,
-        blob_size,
-        blob_alignment
-    );
-
-    let user_field_size = blob_size as usize;
-    let requested_alignment = blob_alignment as usize;
-
-    match with_world_mut(|world| {
-        let tid = ScriptTypeId::from(type_id);
-
-        if world
-            .get_resource::<ScriptTypeMap>()
-            .and_then(|m| m.component_id(tid))
-            .is_none()
-        {
-            set_last_error("script type not registered");
-            return StatusCode::ScriptNotFound;
-        }
-
-        register_field_blob_layout(world, tid, user_field_size, requested_alignment)
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
 
 fn pending_script_payload(
     world: &acacia_ecs::World,

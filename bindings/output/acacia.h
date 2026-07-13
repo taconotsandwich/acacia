@@ -1433,8 +1433,8 @@ acacia_status_code acacia_rigidbody2d_get_angular_velocity(acacia_entity entity,
 acacia_status_code acacia_rigidbody2d_set_angular_velocity(acacia_entity entity, float velocity);
 acacia_status_code acacia_rigidbody2d_wake_up(acacia_entity entity);
 uint32_t acacia_script_exchange(uint8_t* packet_ptr, uint32_t packet_len);
-acacia_status_code acacia_script_register_type(acacia_script_type_id type_id, const uint8_t* name_ptr, int32_t name_len, uint8_t callback_mask);
-acacia_status_code acacia_script_register_field_blob(acacia_script_type_id type_id, uint32_t blob_size, uint32_t blob_alignment);
+acacia_status_code acacia_script_registration_begin(void);
+acacia_status_code acacia_script_register_type(acacia_script_type_id type_id, uint64_t layout_fingerprint, const uint8_t* name_ptr, int32_t name_len, uint8_t callback_mask);
 acacia_status_code acacia_script_attach(acacia_entity entity, acacia_script_type_id type_id, acacia_g_c_handle gc_handle);
 acacia_status_code acacia_script_detach(acacia_entity entity, acacia_script_type_id type_id);
 acacia_status_code acacia_script_set_enabled(acacia_entity entity, acacia_script_type_id type_id, uint8_t enabled);

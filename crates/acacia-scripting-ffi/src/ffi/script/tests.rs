@@ -30,6 +30,7 @@ use std::path::PathBuf;
 const TYPE_ID: FfiScriptTypeId = FfiScriptTypeId(42);
 const GC_HANDLE: FfiGCHandle = FfiGCHandle(0xDEAD);
 const FIELD_MAP_SCRIPT_NAME: &str = "TestScript";
+const TEST_LAYOUT_FINGERPRINT: u64 = 0x9a6d_4467_667b_832d;
 
 fn field_map_script_type_id() -> FfiScriptTypeId {
     FfiScriptTypeId(xxhash_rust::xxh64::xxh64(
@@ -45,8 +46,23 @@ fn setup_world() -> World {
 }
 
 fn register_type(type_id: FfiScriptTypeId) -> StatusCode {
-    let name = "TestScript";
-    unsafe { acacia_script_register_type(type_id, name.as_ptr(), name.len() as i32, 0xFF) }
+    register_type_with_metadata(type_id, FIELD_MAP_SCRIPT_NAME, TEST_LAYOUT_FINGERPRINT)
+}
+
+fn register_type_with_metadata(
+    type_id: FfiScriptTypeId,
+    name: &str,
+    layout_fingerprint: u64,
+) -> StatusCode {
+    unsafe {
+        acacia_script_register_type(
+            type_id,
+            layout_fingerprint,
+            name.as_ptr(),
+            name.len() as i32,
+            0xFF,
+        )
+    }
 }
 
 #[test]
@@ -73,26 +89,30 @@ fn pending_script_blob_matches_full_or_simple_type_name() {
 #[test]
 fn existing_native_intent_accepts_absent_nullable_dynamic_storage() {
     let mut world = setup_world();
-    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: TYPE_ID.0,
-        type_aliases: Vec::new(),
-        blob_size: 0,
-        blob_alignment: 1,
-        fields: Vec::new(),
-        dynamic_fields: vec![DynamicFieldEntry {
-            kind: DynamicFieldKind::Scalar,
-            element_tag: 0,
-            key_tag: 0,
-            value_tag: DYNAMIC_TAG_STRING,
-            name: "optional".to_string(),
-            aliases: Vec::new(),
-            element_layout: Vec::new(),
-            key_layout: Vec::new(),
-            value_layout: Vec::new(),
-        }],
-        default_blob: Vec::new(),
-        dynamic_defaults: Vec::new(),
-    }]));
+    world.insert_resource(FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            type_aliases: Vec::new(),
+            blob_size: 0,
+            blob_alignment: 1,
+            fields: Vec::new(),
+            dynamic_fields: vec![DynamicFieldEntry {
+                kind: DynamicFieldKind::Scalar,
+                element_tag: 0,
+                key_tag: 0,
+                value_tag: DYNAMIC_TAG_STRING,
+                name: "optional".to_string(),
+                aliases: Vec::new(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            }],
+            default_blob: Vec::new(),
+            dynamic_defaults: Vec::new(),
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ]));
     set_world_ptr(&mut world as *mut World);
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
@@ -126,6 +146,8 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
 
     for entry in entries {
         data.extend_from_slice(&entry.type_id.to_le_bytes());
+        assert_ne!(entry.layout_fingerprint, 0);
+        data.extend_from_slice(&entry.layout_fingerprint.to_le_bytes());
         data.extend_from_slice(&(entry.type_aliases.len() as u16).to_le_bytes());
         for alias in &entry.type_aliases {
             data.extend_from_slice(&alias.to_le_bytes());
@@ -160,8 +182,21 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             write_aggregate_layout(&mut data, &field.value_layout);
         }
 
-        data.extend_from_slice(&2u32.to_le_bytes());
-        data.extend_from_slice(b"{}");
+        let mut defaults = serde_json::Map::new();
+        for field in &entry.fields {
+            assert_eq!(field.type_tag, DYNAMIC_TAG_I32);
+            let offset = field.ecs_offset as usize;
+            let bytes: [u8; 4] = entry.default_blob[offset..offset + 4]
+                .try_into()
+                .expect("fixed i32 declaration default");
+            defaults.insert(
+                field.name.clone(),
+                serde_json::Value::from(i32::from_le_bytes(bytes)),
+            );
+        }
+        let defaults = serde_json::to_vec(&defaults).expect("serialize declaration defaults");
+        data.extend_from_slice(&(defaults.len() as u32).to_le_bytes());
+        data.extend_from_slice(&defaults);
     }
 
     data.extend_from_slice(&0u16.to_le_bytes());
@@ -247,16 +282,20 @@ fn field_map_layout(user_field_size: usize, requested_alignment: usize) -> (usiz
 }
 
 fn empty_blob_field_map(blob_size: u32, blob_alignment: u32) -> FieldMapResource {
-    FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: TYPE_ID.0,
-        type_aliases: vec![],
-        blob_size,
-        blob_alignment,
-        fields: Vec::new(),
-        dynamic_fields: Vec::new(),
-        default_blob: vec![0; blob_size as usize],
-        dynamic_defaults: Vec::new(),
-    }])
+    FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size,
+            blob_alignment,
+            fields: Vec::new(),
+            dynamic_fields: Vec::new(),
+            default_blob: vec![0; blob_size as usize],
+            dynamic_defaults: Vec::new(),
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ])
 }
 
 #[test]
@@ -276,7 +315,7 @@ fn register_field_blob_aligns_user_field_size() {
     set_world_ptr(&mut world as *mut World);
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
-    let status = acacia_script_register_field_blob(TYPE_ID, 1, 16);
+    let status = register_field_blob_layout(&mut world, ScriptTypeId::from(TYPE_ID), 1, 16);
     assert_eq!(status, StatusCode::Ok);
 
     let tid = ScriptTypeId::from(TYPE_ID);
@@ -305,7 +344,7 @@ fn register_field_blob_zero_size_registers_no_component() {
     set_world_ptr(&mut world as *mut World);
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
-    let status = acacia_script_register_field_blob(TYPE_ID, 0, 16);
+    let status = register_field_blob_layout(&mut world, ScriptTypeId::from(TYPE_ID), 0, 16);
     assert_eq!(status, StatusCode::Ok);
 
     let tid = ScriptTypeId::from(TYPE_ID);
@@ -395,7 +434,7 @@ fn mismatched_blob_reregistration_fails_without_mutating_native_storage() {
     let registry_len = world.component_registry().iter().count();
 
     assert_eq!(
-        acacia_script_register_field_blob(TYPE_ID, 16, 8),
+        register_field_blob_layout(&mut world, type_id, 16, 8),
         StatusCode::InvalidArgument
     );
 
@@ -428,7 +467,9 @@ fn register_type_null_ptr_returns_invalid_argument() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
-    let status = unsafe { acacia_script_register_type(TYPE_ID, std::ptr::null(), 0, 0xFF) };
+    let status = unsafe {
+        acacia_script_register_type(TYPE_ID, TEST_LAYOUT_FINGERPRINT, std::ptr::null(), 0, 0xFF)
+    };
     assert_eq!(status, StatusCode::InvalidArgument);
 
     clear_world_ptr();
@@ -440,7 +481,9 @@ fn register_type_negative_len_returns_invalid_argument() {
     set_world_ptr(&mut world as *mut World);
 
     let name = "x";
-    let status = unsafe { acacia_script_register_type(TYPE_ID, name.as_ptr(), -1, 0xFF) };
+    let status = unsafe {
+        acacia_script_register_type(TYPE_ID, TEST_LAYOUT_FINGERPRINT, name.as_ptr(), -1, 0xFF)
+    };
     assert_eq!(status, StatusCode::InvalidArgument);
 
     clear_world_ptr();
@@ -452,8 +495,9 @@ fn field_map_load_rejects_nonempty_metadata_before_script_registration() {
     set_world_ptr(&mut world as *mut World);
 
     let type_id = field_map_script_type_id();
-    let entry = FieldBlobEntry {
+    let entry = acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: type_id.0,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 12,
         blob_alignment: 16,
@@ -461,7 +505,8 @@ fn field_map_load_rejects_nonempty_metadata_before_script_registration() {
         dynamic_fields: Vec::new(),
         default_blob: vec![0; 12],
         dynamic_defaults: Vec::new(),
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
     let path = write_field_map(
         std::slice::from_ref(&entry),
         &[(FIELD_MAP_SCRIPT_NAME, type_id.0)],
@@ -480,12 +525,9 @@ fn field_map_load_after_register_updates_layout() {
     set_world_ptr(&mut world as *mut World);
 
     let type_id = field_map_script_type_id();
-    assert_eq!(register_type(type_id), StatusCode::Ok);
-    let tid = ScriptTypeId::from(type_id);
-    assert_eq!(world.resource::<ScriptTypeMap>().user_field_size(tid), 0);
-
-    let entry = FieldBlobEntry {
+    let entry = acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: type_id.0,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 32,
         blob_alignment: 32,
@@ -493,7 +535,14 @@ fn field_map_load_after_register_updates_layout() {
         dynamic_fields: Vec::new(),
         default_blob: vec![0; 32],
         dynamic_defaults: Vec::new(),
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
+    assert_eq!(
+        register_type_with_metadata(type_id, FIELD_MAP_SCRIPT_NAME, entry.layout_fingerprint),
+        StatusCode::Ok
+    );
+    let tid = ScriptTypeId::from(type_id);
+    assert_eq!(world.resource::<ScriptTypeMap>().user_field_size(tid), 0);
     let path = write_field_map(
         std::slice::from_ref(&entry),
         &[(FIELD_MAP_SCRIPT_NAME, type_id.0)],
@@ -519,6 +568,159 @@ fn field_map_load_after_register_updates_layout() {
     clear_world_ptr();
 }
 
+fn fixed_i32_field_map_entry(name: &str, field_name: &str) -> FieldBlobEntry {
+    acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        type_id: xxhash_rust::xxh64::xxh64(name.as_bytes(), 0),
+        layout_fingerprint: 0,
+        type_aliases: Vec::new(),
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            type_tag: DYNAMIC_TAG_I32,
+            ecs_offset: 0,
+            name: field_name.to_owned(),
+            aliases: Vec::new(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: vec![0; 4],
+        dynamic_defaults: Vec::new(),
+    })
+    .expect("seal transactional registration fixture")
+}
+
+fn load_staged_registration_set(entries: &[FieldBlobEntry], names: &[&str]) -> StatusCode {
+    assert_eq!(entries.len(), names.len());
+    assert_eq!(acacia_script_registration_begin(), StatusCode::Ok);
+    for (entry, name) in entries.iter().zip(names) {
+        assert_eq!(
+            register_type_with_metadata(
+                FfiScriptTypeId(entry.type_id),
+                name,
+                entry.layout_fingerprint,
+            ),
+            StatusCode::Ok
+        );
+    }
+    let behaviors = entries
+        .iter()
+        .zip(names)
+        .map(|(entry, name)| (*name, entry.type_id))
+        .collect::<Vec<_>>();
+    let path = write_field_map(entries, &behaviors);
+    let status = call_field_map_load(&path);
+    remove_field_map_pair(&path);
+    status
+}
+
+#[test]
+fn registration_set_commit_replaces_removed_types_and_accepts_empty_set() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let first_name = "Game.FirstScript";
+    let first = fixed_i32_field_map_entry(first_name, "Value");
+    assert_eq!(
+        load_staged_registration_set(std::slice::from_ref(&first), &[first_name]),
+        StatusCode::Ok
+    );
+    assert!(world
+        .resource::<ScriptTypeMap>()
+        .get(ScriptTypeId(first.type_id))
+        .is_some());
+
+    let second_name = "Game.SecondScript";
+    let second = fixed_i32_field_map_entry(second_name, "Value");
+    assert_eq!(
+        load_staged_registration_set(std::slice::from_ref(&second), &[second_name]),
+        StatusCode::Ok
+    );
+    let script_types = world.resource::<ScriptTypeMap>();
+    assert!(script_types.get(ScriptTypeId(first.type_id)).is_none());
+    assert!(script_types.get(ScriptTypeId(second.type_id)).is_some());
+    let field_map = world.resource::<FieldMapResource>();
+    assert!(field_map.get_by_id(first.type_id).is_none());
+    assert!(field_map.get_by_id(second.type_id).is_some());
+
+    assert_eq!(load_staged_registration_set(&[], &[]), StatusCode::Ok);
+    assert!(world
+        .resource::<ScriptTypeMap>()
+        .registration_snapshot()
+        .is_empty());
+    assert!(world
+        .resource::<FieldMapResource>()
+        .get_by_id(second.type_id)
+        .is_none());
+
+    clear_world_ptr();
+}
+
+#[test]
+fn failed_registration_sets_preserve_active_metadata_and_native_registry() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let active_name = "Game.ReloadableScript";
+    let active = fixed_i32_field_map_entry(active_name, "Value");
+    assert_eq!(
+        load_staged_registration_set(std::slice::from_ref(&active), &[active_name]),
+        StatusCode::Ok
+    );
+    let active_type_id = ScriptTypeId(active.type_id);
+    let active_info = world
+        .resource::<ScriptTypeMap>()
+        .get(active_type_id)
+        .expect("active registration")
+        .clone();
+    let registry_len = world.component_registry().iter().count();
+
+    let extra_name = "Game.UnshippedScript";
+    let extra = fixed_i32_field_map_entry(extra_name, "Value");
+    assert_eq!(acacia_script_registration_begin(), StatusCode::Ok);
+    assert_eq!(
+        register_type_with_metadata(
+            FfiScriptTypeId(extra.type_id),
+            extra_name,
+            extra.layout_fingerprint,
+        ),
+        StatusCode::Ok
+    );
+    let mismatched_path = write_field_map(
+        std::slice::from_ref(&active),
+        &[(active_name, active.type_id)],
+    );
+    assert_eq!(
+        call_field_map_load(&mismatched_path),
+        StatusCode::InternalError
+    );
+    remove_field_map_pair(&mismatched_path);
+    assert_eq!(world.component_registry().iter().count(), registry_len);
+    assert_eq!(
+        world.resource::<ScriptTypeMap>().get(active_type_id),
+        Some(&active_info)
+    );
+    assert!(!world.resource::<ScriptTypeMap>().registration_set_active());
+
+    let changed = fixed_i32_field_map_entry(active_name, "RenamedValue");
+    assert_ne!(changed.layout_fingerprint, active.layout_fingerprint);
+    assert_eq!(
+        load_staged_registration_set(std::slice::from_ref(&changed), &[active_name]),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(world.component_registry().iter().count(), registry_len);
+    assert_eq!(
+        world.resource::<ScriptTypeMap>().get(active_type_id),
+        Some(&active_info)
+    );
+    let retained = world
+        .resource::<FieldMapResource>()
+        .get_by_id(active.type_id)
+        .expect("previous field map remains active");
+    assert_eq!(retained.layout_fingerprint, active.layout_fingerprint);
+    assert_eq!(retained.fields[0].name, "Value");
+
+    clear_world_ptr();
+}
+
 #[test]
 fn field_map_load_rejects_historical_alias_as_runtime_registration() {
     let mut world = setup_world();
@@ -528,8 +730,9 @@ fn field_map_load_rejects_historical_alias_as_runtime_registration() {
     assert_eq!(register_type(stale_type_id), StatusCode::Ok);
     let canonical_name = "Game.RenamedScript";
     let canonical_type_id = xxhash_rust::xxh64::xxh64(canonical_name.as_bytes(), 0);
-    let entry = FieldBlobEntry {
+    let entry = acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: canonical_type_id,
+        layout_fingerprint: 0,
         type_aliases: vec![stale_type_id.0],
         blob_size: 0,
         blob_alignment: 1,
@@ -537,7 +740,8 @@ fn field_map_load_rejects_historical_alias_as_runtime_registration() {
         dynamic_fields: Vec::new(),
         default_blob: Vec::new(),
         dynamic_defaults: Vec::new(),
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
     let path = write_field_map(
         std::slice::from_ref(&entry),
         &[(canonical_name, canonical_type_id)],
@@ -556,8 +760,9 @@ fn sealed_field_map_accepts_exact_registration_and_rejects_alias_rewrite() {
     let mut world = setup_world();
     let canonical_type_id = field_map_script_type_id();
     let alias_type_id = FfiScriptTypeId(xxhash_rust::xxh64::xxh64(b"Old.TestScript", 0));
-    let entry = FieldBlobEntry {
+    let entry = acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: canonical_type_id.0,
+        layout_fingerprint: 0,
         type_aliases: vec![alias_type_id.0],
         blob_size: 0,
         blob_alignment: 1,
@@ -565,7 +770,8 @@ fn sealed_field_map_accepts_exact_registration_and_rejects_alias_rewrite() {
         dynamic_fields: Vec::new(),
         default_blob: Vec::new(),
         dynamic_defaults: Vec::new(),
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
     let path = write_field_map(
         std::slice::from_ref(&entry),
         &[(FIELD_MAP_SCRIPT_NAME, canonical_type_id.0)],
@@ -582,7 +788,14 @@ fn sealed_field_map_accepts_exact_registration_and_rejects_alias_rewrite() {
     world.insert_resource(resource);
     set_world_ptr(&mut world as *mut World);
 
-    assert_eq!(register_type(canonical_type_id), StatusCode::Ok);
+    assert_eq!(
+        register_type_with_metadata(
+            canonical_type_id,
+            FIELD_MAP_SCRIPT_NAME,
+            entry.layout_fingerprint,
+        ),
+        StatusCode::Ok
+    );
     assert_eq!(register_type(alias_type_id), StatusCode::InvalidArgument);
     let script_types = world.resource::<ScriptTypeMap>();
     assert!(script_types
@@ -991,21 +1204,25 @@ fn attach_installs_authored_ecs_blob_before_awake() {
     AWAKE_HOOK.with(|hook| hook.set(Some(mock_awake_reads_blob)));
     set_world_ptr(&mut world as *mut World);
 
-    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: TYPE_ID.0,
-        type_aliases: vec![],
-        blob_size: 4,
-        blob_alignment: 4,
-        fields: vec![FieldEntry {
-            type_tag: 0,
-            ecs_offset: 0,
-            name: "speed".to_string(),
-            aliases: vec![],
-        }],
-        dynamic_fields: Vec::new(),
-        default_blob: vec![0; 4],
-        dynamic_defaults: Vec::new(),
-    }]));
+    world.insert_resource(FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                type_tag: 0,
+                ecs_offset: 0,
+                name: "speed".to_string(),
+                aliases: vec![],
+            }],
+            dynamic_fields: Vec::new(),
+            default_blob: vec![0; 4],
+            dynamic_defaults: Vec::new(),
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ]));
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
@@ -1074,24 +1291,28 @@ fn attach_to_world_installs_native_defaults_before_awake() {
     };
     let mut label_default = 5i32.to_le_bytes().to_vec();
     label_default.extend_from_slice(b"Ready");
-    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: TYPE_ID.0,
-        type_aliases: vec![],
-        blob_size: 4,
-        blob_alignment: 4,
-        fields: vec![FieldEntry {
-            type_tag: 0,
-            ecs_offset: 0,
-            name: "speed".to_string(),
-            aliases: vec![],
-        }],
-        dynamic_fields: vec![label_field.clone()],
-        default_blob: 12.5f32.to_le_bytes().to_vec(),
-        dynamic_defaults: vec![DynamicFieldDefault {
-            name: "Label".to_string(),
-            bytes: label_default,
-        }],
-    }]));
+    world.insert_resource(FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                type_tag: 0,
+                ecs_offset: 0,
+                name: "speed".to_string(),
+                aliases: vec![],
+            }],
+            dynamic_fields: vec![label_field.clone()],
+            default_blob: 12.5f32.to_le_bytes().to_vec(),
+            dynamic_defaults: vec![DynamicFieldDefault {
+                name: "Label".to_string(),
+                bytes: label_default,
+            }],
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ]));
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
     let entity = acacia_entity_create();
@@ -1134,19 +1355,23 @@ fn attach_hydrates_pending_dynamic_fields() {
     };
     let mut label_default = 7i32.to_le_bytes().to_vec();
     label_default.extend_from_slice(b"Default");
-    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: TYPE_ID.0,
-        type_aliases: vec![],
-        blob_size: 0,
-        blob_alignment: 1,
-        fields: Vec::new(),
-        dynamic_fields: vec![label_field.clone()],
-        default_blob: Vec::new(),
-        dynamic_defaults: vec![DynamicFieldDefault {
-            name: "label".to_string(),
-            bytes: label_default,
-        }],
-    }]));
+    world.insert_resource(FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 0,
+            blob_alignment: 1,
+            fields: Vec::new(),
+            dynamic_fields: vec![label_field.clone()],
+            default_blob: Vec::new(),
+            dynamic_defaults: vec![DynamicFieldDefault {
+                name: "label".to_string(),
+                bytes: label_default,
+            }],
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ]));
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
@@ -1184,29 +1409,33 @@ fn attach_seeds_fixed_defaults_before_partial_toml_overlay() {
     let mut default_blob = Vec::new();
     default_blob.extend_from_slice(&12.5f32.to_le_bytes());
     default_blob.extend_from_slice(&42i32.to_le_bytes());
-    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: TYPE_ID.0,
-        type_aliases: vec![],
-        blob_size: 8,
-        blob_alignment: 4,
-        fields: vec![
-            FieldEntry {
-                type_tag: 0,
-                ecs_offset: 0,
-                name: "speed".to_string(),
-                aliases: vec![],
-            },
-            FieldEntry {
-                type_tag: 1,
-                ecs_offset: 4,
-                name: "health".to_string(),
-                aliases: vec![],
-            },
-        ],
-        dynamic_fields: Vec::new(),
-        default_blob,
-        dynamic_defaults: Vec::new(),
-    }]));
+    world.insert_resource(FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 8,
+            blob_alignment: 4,
+            fields: vec![
+                FieldEntry {
+                    type_tag: 0,
+                    ecs_offset: 0,
+                    name: "speed".to_string(),
+                    aliases: vec![],
+                },
+                FieldEntry {
+                    type_tag: 1,
+                    ecs_offset: 4,
+                    name: "health".to_string(),
+                    aliases: vec![],
+                },
+            ],
+            dynamic_fields: Vec::new(),
+            default_blob,
+            dynamic_defaults: Vec::new(),
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ]));
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
     let entity = acacia_entity_create();
@@ -1247,21 +1476,25 @@ fn attach_parses_authored_toml_even_when_its_length_matches_blob_size() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
-    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: TYPE_ID.0,
-        type_aliases: vec![],
-        blob_size: 12,
-        blob_alignment: 4,
-        fields: vec![FieldEntry {
-            type_tag: 0,
-            ecs_offset: 0,
-            name: "speed".to_string(),
-            aliases: vec![],
-        }],
-        dynamic_fields: Vec::new(),
-        default_blob: vec![0; 12],
-        dynamic_defaults: Vec::new(),
-    }]));
+    world.insert_resource(FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 12,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                type_tag: 0,
+                ecs_offset: 0,
+                name: "speed".to_string(),
+                aliases: vec![],
+            }],
+            dynamic_fields: Vec::new(),
+            default_blob: vec![0; 12],
+            dynamic_defaults: Vec::new(),
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ]));
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
     let authored = b"speed = 3.5\n".to_vec();
@@ -1300,21 +1533,25 @@ fn attach_uses_explicit_materialized_blob_origin_verbatim() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
-    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: TYPE_ID.0,
-        type_aliases: vec![],
-        blob_size: 4,
-        blob_alignment: 4,
-        fields: vec![FieldEntry {
-            type_tag: 0,
-            ecs_offset: 0,
-            name: "speed".to_string(),
-            aliases: vec![],
-        }],
-        dynamic_fields: Vec::new(),
-        default_blob: 12.5f32.to_le_bytes().to_vec(),
-        dynamic_defaults: Vec::new(),
-    }]));
+    world.insert_resource(FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                type_tag: 0,
+                ecs_offset: 0,
+                name: "speed".to_string(),
+                aliases: vec![],
+            }],
+            dynamic_fields: Vec::new(),
+            default_blob: 12.5f32.to_le_bytes().to_vec(),
+            dynamic_defaults: Vec::new(),
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ]));
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
     let entity = acacia_entity_create();
@@ -1350,21 +1587,25 @@ fn attach_uses_explicit_materialized_blob_origin_verbatim() {
 fn failed_materialized_attach_is_atomic_and_retry_succeeds() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
-    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: TYPE_ID.0,
-        type_aliases: vec![],
-        blob_size: 4,
-        blob_alignment: 4,
-        fields: vec![FieldEntry {
-            type_tag: 0,
-            ecs_offset: 0,
-            name: "speed".to_string(),
-            aliases: vec![],
-        }],
-        dynamic_fields: Vec::new(),
-        default_blob: 12.5f32.to_le_bytes().to_vec(),
-        dynamic_defaults: Vec::new(),
-    }]));
+    world.insert_resource(FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                type_tag: 0,
+                ecs_offset: 0,
+                name: "speed".to_string(),
+                aliases: vec![],
+            }],
+            dynamic_fields: Vec::new(),
+            default_blob: 12.5f32.to_le_bytes().to_vec(),
+            dynamic_defaults: Vec::new(),
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ]));
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
     let entity = acacia_entity_create();
@@ -1409,21 +1650,25 @@ fn failed_materialized_attach_is_atomic_and_retry_succeeds() {
 fn invalid_authored_fixed_fields_fail_atomically_and_can_be_retried() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
-    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: TYPE_ID.0,
-        type_aliases: vec![],
-        blob_size: 4,
-        blob_alignment: 4,
-        fields: vec![FieldEntry {
-            type_tag: 1,
-            ecs_offset: 0,
-            name: "count".to_string(),
-            aliases: vec![],
-        }],
-        dynamic_fields: Vec::new(),
-        default_blob: 42i32.to_le_bytes().to_vec(),
-        dynamic_defaults: Vec::new(),
-    }]));
+    world.insert_resource(FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                type_tag: 1,
+                ecs_offset: 0,
+                name: "count".to_string(),
+                aliases: vec![],
+            }],
+            dynamic_fields: Vec::new(),
+            default_blob: 42i32.to_le_bytes().to_vec(),
+            dynamic_defaults: Vec::new(),
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ]));
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
     PendingScriptFields::register(&mut world);
 
@@ -1494,24 +1739,28 @@ fn alias_ambiguity_fails_attach_before_fixed_dynamic_or_slot_mutation() {
     };
     let mut default_label = 7i32.to_le_bytes().to_vec();
     default_label.extend_from_slice(b"Default");
-    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: TYPE_ID.0,
-        type_aliases: vec![],
-        blob_size: 4,
-        blob_alignment: 4,
-        fields: vec![FieldEntry {
-            type_tag: 1,
-            ecs_offset: 0,
-            name: "New.Count".into(),
-            aliases: vec!["Old.Count".into()],
-        }],
-        dynamic_fields: vec![label_field.clone()],
-        default_blob: 42i32.to_le_bytes().to_vec(),
-        dynamic_defaults: vec![DynamicFieldDefault {
-            name: "New.Label".into(),
-            bytes: default_label,
-        }],
-    }]));
+    world.insert_resource(FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                type_tag: 1,
+                ecs_offset: 0,
+                name: "New.Count".into(),
+                aliases: vec!["Old.Count".into()],
+            }],
+            dynamic_fields: vec![label_field.clone()],
+            default_blob: 42i32.to_le_bytes().to_vec(),
+            dynamic_defaults: vec![DynamicFieldDefault {
+                name: "New.Label".into(),
+                bytes: default_label,
+            }],
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ]));
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
     PendingScriptFields::register(&mut world);
 
@@ -1573,7 +1822,7 @@ fn attach_rejects_registered_blob_without_field_map_entry() {
     set_world_ptr(&mut world as *mut World);
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
     assert_eq!(
-        acacia_script_register_field_blob(TYPE_ID, 4, 4),
+        register_field_blob_layout(&mut world, ScriptTypeId::from(TYPE_ID), 4, 4),
         StatusCode::Ok
     );
 
@@ -1595,21 +1844,25 @@ fn attach_rejects_registered_blob_without_field_map_entry() {
 fn attach_rejects_field_map_default_blob_layout_mismatch() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
-    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: TYPE_ID.0,
-        type_aliases: vec![],
-        blob_size: 4,
-        blob_alignment: 4,
-        fields: vec![FieldEntry {
-            type_tag: 0,
-            ecs_offset: 0,
-            name: "speed".to_string(),
-            aliases: vec![],
-        }],
-        dynamic_fields: Vec::new(),
-        default_blob: Vec::new(),
-        dynamic_defaults: Vec::new(),
-    }]));
+    world.insert_resource(FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                type_tag: 0,
+                ecs_offset: 0,
+                name: "speed".to_string(),
+                aliases: vec![],
+            }],
+            dynamic_fields: Vec::new(),
+            default_blob: Vec::new(),
+            dynamic_defaults: Vec::new(),
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ]));
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
     let entity = acacia_entity_create();
     assert_eq!(
@@ -1662,33 +1915,37 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
     let mut scores = 2i32.to_le_bytes().to_vec();
     scores.extend_from_slice(&3i32.to_le_bytes());
     scores.extend_from_slice(&5i32.to_le_bytes());
-    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: TYPE_ID.0,
-        type_aliases: vec![],
-        blob_size: 0,
-        blob_alignment: 1,
-        fields: Vec::new(),
-        dynamic_fields: dynamic_fields.clone(),
-        default_blob: Vec::new(),
-        dynamic_defaults: vec![
-            DynamicFieldDefault {
-                name: "Label".to_string(),
-                bytes: 0i32.to_le_bytes().to_vec(),
-            },
-            DynamicFieldDefault {
-                name: "OptionalLabel".to_string(),
-                bytes: (-1i32).to_le_bytes().to_vec(),
-            },
-            DynamicFieldDefault {
-                name: "Scores".to_string(),
-                bytes: scores,
-            },
-            DynamicFieldDefault {
-                name: "OptionalScores".to_string(),
-                bytes: (-1i32).to_le_bytes().to_vec(),
-            },
-        ],
-    }]));
+    world.insert_resource(FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 0,
+            blob_alignment: 1,
+            fields: Vec::new(),
+            dynamic_fields: dynamic_fields.clone(),
+            default_blob: Vec::new(),
+            dynamic_defaults: vec![
+                DynamicFieldDefault {
+                    name: "Label".to_string(),
+                    bytes: 0i32.to_le_bytes().to_vec(),
+                },
+                DynamicFieldDefault {
+                    name: "OptionalLabel".to_string(),
+                    bytes: (-1i32).to_le_bytes().to_vec(),
+                },
+                DynamicFieldDefault {
+                    name: "Scores".to_string(),
+                    bytes: scores,
+                },
+                DynamicFieldDefault {
+                    name: "OptionalScores".to_string(),
+                    bytes: (-1i32).to_le_bytes().to_vec(),
+                },
+            ],
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ]));
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
     let entity = acacia_entity_create();
@@ -1744,44 +2001,48 @@ fn attach_seeds_fixed_default_without_seeding_absent_dynamic_defaults() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
-    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: TYPE_ID.0,
-        type_aliases: vec![],
-        blob_size: 4,
-        blob_alignment: 4,
-        fields: vec![FieldEntry {
-            type_tag: 0,
-            ecs_offset: 0,
-            name: "speed".to_string(),
-            aliases: vec![],
-        }],
-        dynamic_fields: vec![
-            DynamicFieldEntry {
-                kind: DynamicFieldKind::Dictionary,
-                element_tag: 0,
-                key_tag: DYNAMIC_TAG_STRING,
-                value_tag: DYNAMIC_TAG_I32,
-                name: "Lookup".to_string(),
+    world.insert_resource(FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                type_tag: 0,
+                ecs_offset: 0,
+                name: "speed".to_string(),
                 aliases: vec![],
-                element_layout: Vec::new(),
-                key_layout: Vec::new(),
-                value_layout: Vec::new(),
-            },
-            DynamicFieldEntry {
-                kind: DynamicFieldKind::Scalar,
-                element_tag: 0,
-                key_tag: 0,
-                value_tag: DYNAMIC_TAG_CHAR,
-                name: "Letter".to_string(),
-                aliases: vec![],
-                element_layout: Vec::new(),
-                key_layout: Vec::new(),
-                value_layout: Vec::new(),
-            },
-        ],
-        default_blob: 12.5f32.to_le_bytes().to_vec(),
-        dynamic_defaults: Vec::new(),
-    }]));
+            }],
+            dynamic_fields: vec![
+                DynamicFieldEntry {
+                    kind: DynamicFieldKind::Dictionary,
+                    element_tag: 0,
+                    key_tag: DYNAMIC_TAG_STRING,
+                    value_tag: DYNAMIC_TAG_I32,
+                    name: "Lookup".to_string(),
+                    aliases: vec![],
+                    element_layout: Vec::new(),
+                    key_layout: Vec::new(),
+                    value_layout: Vec::new(),
+                },
+                DynamicFieldEntry {
+                    kind: DynamicFieldKind::Scalar,
+                    element_tag: 0,
+                    key_tag: 0,
+                    value_tag: DYNAMIC_TAG_CHAR,
+                    name: "Letter".to_string(),
+                    aliases: vec![],
+                    element_layout: Vec::new(),
+                    key_layout: Vec::new(),
+                    value_layout: Vec::new(),
+                },
+            ],
+            default_blob: 12.5f32.to_le_bytes().to_vec(),
+            dynamic_defaults: Vec::new(),
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ]));
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
     let entity = acacia_entity_create();
@@ -2294,21 +2555,25 @@ fn timer_teardown_ondestroy_despawns_another_entity() {
 
 /// A field map with a single fixed `speed: f32` field for the test script.
 fn speed_field_map() -> FieldMapResource {
-    FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: TYPE_ID.0,
-        type_aliases: vec![],
-        blob_size: 4,
-        blob_alignment: 4,
-        fields: vec![FieldEntry {
-            type_tag: 0,
-            ecs_offset: 0,
-            name: "speed".to_string(),
-            aliases: vec![],
-        }],
-        dynamic_fields: Vec::new(),
-        default_blob: 12.5f32.to_le_bytes().to_vec(),
-        dynamic_defaults: Vec::new(),
-    }])
+    FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                type_tag: 0,
+                ecs_offset: 0,
+                name: "speed".to_string(),
+                aliases: vec![],
+            }],
+            dynamic_fields: Vec::new(),
+            default_blob: 12.5f32.to_le_bytes().to_vec(),
+            dynamic_defaults: Vec::new(),
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ])
 }
 
 /// Attach a `TestScript` with the given `speed` to a fresh entity and return it.
@@ -2743,19 +3008,23 @@ fn clone_deep_copies_dynamic_script_fields() {
     };
     let mut label_default = 7i32.to_le_bytes().to_vec();
     label_default.extend_from_slice(b"Default");
-    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
-        type_id: TYPE_ID.0,
-        type_aliases: vec![],
-        blob_size: 0,
-        blob_alignment: 1,
-        fields: Vec::new(),
-        dynamic_fields: vec![label_field.clone()],
-        default_blob: Vec::new(),
-        dynamic_defaults: vec![DynamicFieldDefault {
-            name: "label".to_string(),
-            bytes: label_default,
-        }],
-    }]));
+    world.insert_resource(FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 0,
+            blob_alignment: 1,
+            fields: Vec::new(),
+            dynamic_fields: vec![label_field.clone()],
+            default_blob: Vec::new(),
+            dynamic_defaults: vec![DynamicFieldDefault {
+                name: "label".to_string(),
+                bytes: label_default,
+            }],
+        })
+        .expect("seal canonical v7 field-map fixture"),
+    ]));
     crate::systems::install_script_clone_observer(&mut world);
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
@@ -3059,7 +3328,15 @@ fn attach_with_required_component_present_succeeds() {
 // two-call contract behaviors that the managed `ScriptLookup` builds on.
 
 fn register_named_type(type_id: FfiScriptTypeId, name: &str) -> StatusCode {
-    unsafe { acacia_script_register_type(type_id, name.as_ptr(), name.len() as i32, 0xFF) }
+    unsafe {
+        acacia_script_register_type(
+            type_id,
+            TEST_LAYOUT_FINGERPRINT,
+            name.as_ptr(),
+            name.len() as i32,
+            0xFF,
+        )
+    }
 }
 
 /// Drive the two-call contract exactly as the managed `ScriptLookup` does: probe

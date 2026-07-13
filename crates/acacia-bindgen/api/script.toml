@@ -8,25 +8,22 @@ params = [
 doc = "Exchange one bounded little-endian script/reference data-plane packet in place."
 
 [[functions]]
+name = "acacia_script_registration_begin"
+returns = "StatusCode"
+params = []
+doc = "Begin a fresh transactional managed script registration set."
+
+[[functions]]
 name = "acacia_script_register_type"
 returns = "StatusCode"
 params = [
     { name = "type_id", type = "ScriptTypeId" },
+    { name = "layout_fingerprint", type = "u64" },
     { name = "name_ptr", type = "*const u8" },
     { name = "name_len", type = "i32" },
     { name = "callback_mask", type = "u8" },
 ]
 doc = "Register a script type with the engine."
-
-[[functions]]
-name = "acacia_script_register_field_blob"
-returns = "StatusCode"
-params = [
-    { name = "type_id", type = "ScriptTypeId" },
-    { name = "blob_size", type = "u32" },
-    { name = "blob_alignment", type = "u32" },
-]
-doc = "Register a script field blob layout with the engine."
 
 [[functions]]
 name = "acacia_script_attach"

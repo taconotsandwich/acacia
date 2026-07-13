@@ -1033,21 +1033,25 @@ mod tests {
 
     #[cfg(feature = "scripting")]
     fn alias_field_map() -> FieldMapResource {
-        let mut map = FieldMapResource::from_entries(vec![FieldBlobEntry {
-            type_id: 1,
-            type_aliases: vec![],
-            blob_size: 4,
-            blob_alignment: 4,
-            fields: vec![FieldEntry {
-                type_tag: 1,
-                ecs_offset: 0,
-                name: "New.Value".into(),
-                aliases: vec!["Old.Value".into()],
-            }],
-            dynamic_fields: vec![],
-            default_blob: vec![0; 4],
-            dynamic_defaults: vec![],
-        }]);
+        let mut map = FieldMapResource::from_entries(vec![
+            acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                type_id: 1,
+                layout_fingerprint: 0,
+                type_aliases: vec![],
+                blob_size: 4,
+                blob_alignment: 4,
+                fields: vec![FieldEntry {
+                    type_tag: 1,
+                    ecs_offset: 0,
+                    name: "New.Value".into(),
+                    aliases: vec!["Old.Value".into()],
+                }],
+                dynamic_fields: vec![],
+                default_blob: vec![0; 4],
+                dynamic_defaults: vec![],
+            })
+            .unwrap(),
+        ]);
         map.register_name("Game.Script".into(), 1);
         map
     }

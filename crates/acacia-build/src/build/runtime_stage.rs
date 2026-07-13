@@ -4,6 +4,7 @@ use crate::platform::TargetPlatform;
 
 use super::{
     fs::{copy_dir_recursive, walk_files},
+    managed_metadata::{BUILD_METADATA_ARTIFACTS, RUNTIME_METADATA_ARTIFACTS},
     wasm, BuildContext, CliError,
 };
 
@@ -169,6 +170,20 @@ pub(super) fn copy_payload_dir(src: &Path, dst: &Path) -> Result<(), CliError> {
 pub(super) fn prune_non_runtime_script_artifacts(scripts_dir: &Path) -> Result<(), CliError> {
     if !scripts_dir.exists() {
         return Ok(());
+    }
+    let runtime_metadata_present =
+        RUNTIME_METADATA_ARTIFACTS.map(|artifact| scripts_dir.join(artifact).is_file());
+    if runtime_metadata_present[0] != runtime_metadata_present[1] {
+        return Err(CliError::Other(format!(
+            "runtime script metadata must stage {} and {} together",
+            RUNTIME_METADATA_ARTIFACTS[0], RUNTIME_METADATA_ARTIFACTS[1]
+        )));
+    }
+    for artifact in BUILD_METADATA_ARTIFACTS {
+        let path = scripts_dir.join(artifact);
+        if path.exists() {
+            std::fs::remove_file(path)?;
+        }
     }
     let mut entry_stem: Option<String> = None;
     for entry in std::fs::read_dir(scripts_dir)? {

@@ -282,7 +282,7 @@ namespace Acacia.SourceGenerator
             // populated-or-empty ref); the per-field `__ref{i}` name keeps the
             // temporary unique across the flattened populate delegate.
             if (type is INamedTypeSymbol named &&
-                named.Name == "AssetRef" &&
+                IsExactEngineType(named.ConstructedFrom, "AssetRef") &&
                 named.TypeArguments.Length == 1)
             {
                 string assetRef = named.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
@@ -370,7 +370,7 @@ namespace Acacia.SourceGenerator
             // would be silently ignored (the Option field defaults to None, losing
             // the picker filter).
             if (type is INamedTypeSymbol named &&
-                named.Name == "AssetRef" &&
+                IsExactEngineType(named.ConstructedFrom, "AssetRef") &&
                 named.TypeArguments.Length == 1)
             {
                 if (named.TypeArguments[0] is not INamedTypeSymbol assetType)
@@ -388,8 +388,7 @@ namespace Acacia.SourceGenerator
         {
             foreach (AttributeData attr in assetType.GetAttributes())
             {
-                if (attr.AttributeClass?.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                    != "global::Acacia.Engine.AssetCatalogTypeAttribute")
+                if (!IsExactEngineType(attr.AttributeClass, "AssetCatalogTypeAttribute"))
                 {
                     continue;
                 }
@@ -474,7 +473,7 @@ namespace Acacia.SourceGenerator
         {
             HashSet<string> seen = new HashSet<string>();
             INamedTypeSymbol? current = symbol;
-            while (current != null && current.Name != DataBaseName)
+            while (current != null && !IsExactEngineType(current, DataBaseName))
             {
                 foreach (ISymbol member in current.GetMembers())
                 {
@@ -485,7 +484,7 @@ namespace Acacia.SourceGenerator
 
                     bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
                     bool isInternal = field.DeclaredAccessibility == Accessibility.Internal;
-                    bool hasSerializeField = HasAttribute(field, "SerializeFieldAttribute", "SerializeField");
+                    bool hasSerializeField = HasSerializeFieldAttribute(field);
 
                     if (!field.IsStatic &&
                         !field.IsConst &&
@@ -500,23 +499,12 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static bool HasAttribute(ISymbol symbol, params string[] names)
+        private static bool HasSerializeFieldAttribute(ISymbol symbol)
         {
             foreach (AttributeData attr in symbol.GetAttributes())
             {
-                string? attrName = attr.AttributeClass?.Name;
-                if (attrName == null)
-                {
-                    continue;
-                }
-
-                foreach (string name in names)
-                {
-                    if (attrName == name)
-                    {
-                        return true;
-                    }
-                }
+                if (IsExactEngineType(attr.AttributeClass, "SerializeFieldAttribute"))
+                    return true;
             }
 
             return false;
@@ -527,7 +515,7 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol? current = symbol.BaseType;
             while (current != null)
             {
-                if (current.Name == DataBaseName)
+                if (IsExactEngineType(current, DataBaseName))
                 {
                     return true;
                 }
@@ -540,8 +528,7 @@ namespace Acacia.SourceGenerator
         {
             foreach (AttributeData attr in symbol.GetAttributes())
             {
-                string? attrName = attr.AttributeClass?.Name;
-                if (attrName != "ProjectSettingsAttribute" && attrName != "ProjectSettings")
+                if (!IsExactEngineType(attr.AttributeClass, "ProjectSettingsAttribute"))
                     continue;
 
                 if (attr.ConstructorArguments.Length == 1 &&
@@ -552,6 +539,14 @@ namespace Acacia.SourceGenerator
             }
 
             return null;
+        }
+
+        private static bool IsExactEngineType(INamedTypeSymbol? symbol, string name)
+        {
+            return symbol != null &&
+                symbol.Name == name &&
+                symbol.ContainingNamespace?.ToDisplayString() == "Acacia.Engine" &&
+                symbol.ContainingAssembly?.Name == "Acacia.Engine";
         }
 
         private static string EscapeString(string value)
@@ -713,12 +708,12 @@ namespace Acacia.SourceGenerator
         /// <summary>
         /// Emit the baked <c>Acacia.Generated.DataAssetManifest.Json</c> constant
         /// describing every concrete data-asset type and its harvestable fields.
-        /// FieldScanner reads this constant from the compiled DLL (the same convention
-        /// as the behavior/ECS manifests) and writes <c>data_manifest.json</c> so the
+        /// The shipped metadata compiler reads this constant from the compiled DLL
+        /// and writes <c>data_manifest.json</c> so the
         /// editor can render a typed, editable inspector for <c>.acaciadata</c> assets.
         /// Abstract bases are excluded — only instantiable types carry a TOML type
         /// header. The constant is always emitted (an empty <c>types</c> array when a
-        /// project has no data assets) so the scanner never special-cases its absence.
+        /// project has no data assets) so metadata extraction never special-cases its absence.
         /// </summary>
         private static string BuildManifest(List<DataAssetInfo> dataAssets)
         {

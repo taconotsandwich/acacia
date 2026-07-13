@@ -18,7 +18,7 @@ use super::{register_project_asset, write_directory_build_props_if_available, Ed
 pub(super) const EDITOR_SCRIPT_OUTPUT_DIR: &str = "build/editor/debug/scripts-native";
 pub(super) const BEHAVIOR_MANIFEST_FILE: &str = "behavior_manifest.json";
 /// Sibling of `behavior_manifest.json` in the scripts-native output, written by
-/// `FieldScanner` from the generator's baked `GeneratedDescriptorManifest`. Holds
+/// `Acacia.Weaver --metadata` from the generator's baked `GeneratedDescriptorManifest`. Holds
 /// the full typed `FieldDescriptor` set per script (keyed by `script://`), which
 /// the inspector renders and attach seeds from. `behavior_manifest.json` itself
 /// carries no fields, so this is the script-field source of truth.

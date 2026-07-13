@@ -15,6 +15,8 @@ use crate::world_boot::apply_project_renderer_merge;
 #[cfg(all(feature = "acacia-render3d", feature = "acacia-ui"))]
 use crate::world_boot::ensure_visible_world;
 
+const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
+
 fn runtime_config_with_packages(packages: &[&str]) -> RuntimeConfig {
     RuntimeConfig {
         engine_packages: packages
@@ -634,22 +636,27 @@ fn attach_pending_managed_scripts_uses_canonical_name_for_historical_type() {
     script_types.register(
         type_id,
         CURRENT_NAME.to_owned(),
+        TEST_LAYOUT_FINGERPRINT,
         acacia_scripting_core::CallbackMask::NONE,
         script_component_id,
     );
     world.insert_resource(script_types);
 
     let mut field_map = acacia_scripting::field_map::FieldMapResource::from_entries(vec![
-        acacia_scripting::field_map::FieldBlobEntry {
-            type_id: type_id.0,
-            type_aliases: vec![script_type_id_from_name(LEGACY_NAME)],
-            blob_size: 0,
-            blob_alignment: 1,
-            fields: vec![],
-            dynamic_fields: vec![],
-            default_blob: vec![],
-            dynamic_defaults: vec![],
-        },
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(
+            acacia_scripting_core::field_map::FieldBlobEntry {
+                type_id: type_id.0,
+                layout_fingerprint: 0,
+                type_aliases: vec![script_type_id_from_name(LEGACY_NAME)],
+                blob_size: 0,
+                blob_alignment: 1,
+                fields: vec![],
+                dynamic_fields: vec![],
+                default_blob: vec![],
+                dynamic_defaults: vec![],
+            },
+        )
+        .expect("seal canonical v7 field-map fixture"),
     ]);
     field_map.register_name(CURRENT_NAME.to_owned(), type_id.0);
     world.insert_resource(field_map);
@@ -701,16 +708,20 @@ fn attach_pending_managed_scripts_rejects_historical_name_collision() {
     });
     let current_id = script_type_id_from_name(CURRENT_NAME);
     let mut field_map = acacia_scripting::field_map::FieldMapResource::from_entries(vec![
-        acacia_scripting::field_map::FieldBlobEntry {
-            type_id: current_id,
-            type_aliases: vec![script_type_id_from_name(LEGACY_NAME)],
-            blob_size: 0,
-            blob_alignment: 1,
-            fields: vec![],
-            dynamic_fields: vec![],
-            default_blob: vec![],
-            dynamic_defaults: vec![],
-        },
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(
+            acacia_scripting_core::field_map::FieldBlobEntry {
+                type_id: current_id,
+                layout_fingerprint: 0,
+                type_aliases: vec![script_type_id_from_name(LEGACY_NAME)],
+                blob_size: 0,
+                blob_alignment: 1,
+                fields: vec![],
+                dynamic_fields: vec![],
+                default_blob: vec![],
+                dynamic_defaults: vec![],
+            },
+        )
+        .expect("seal canonical v7 field-map fixture"),
     ]);
     field_map.register_name(CURRENT_NAME.to_owned(), current_id);
     world.insert_resource(field_map);
@@ -891,6 +902,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_native_storage
     script_types.register(
         type_id,
         SCRIPT_NAME.to_string(),
+        TEST_LAYOUT_FINGERPRINT,
         acacia_scripting_core::CallbackMask::NONE,
         script_component_id,
     );
@@ -898,21 +910,25 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_native_storage
     world.insert_resource(script_types);
 
     let mut field_map = acacia_scripting::field_map::FieldMapResource::from_entries(vec![
-        acacia_scripting::field_map::FieldBlobEntry {
-            type_id: type_id.0,
-            type_aliases: vec![],
-            blob_size: 16,
-            blob_alignment: 16,
-            fields: vec![acacia_scripting::field_map::FieldEntry {
-                type_tag: acacia_scripting::field_map::FIELD_TAG_ASSET_REF,
-                ecs_offset: 0,
-                name: "MusicLoop".to_string(),
-                aliases: vec![],
-            }],
-            dynamic_fields: Vec::new(),
-            default_blob: vec![0; 16],
-            dynamic_defaults: Vec::new(),
-        },
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(
+            acacia_scripting_core::field_map::FieldBlobEntry {
+                type_id: type_id.0,
+                layout_fingerprint: 0,
+                type_aliases: vec![],
+                blob_size: 16,
+                blob_alignment: 16,
+                fields: vec![acacia_scripting::field_map::FieldEntry {
+                    type_tag: acacia_scripting::field_map::FIELD_TAG_ASSET_REF,
+                    ecs_offset: 0,
+                    name: "MusicLoop".to_string(),
+                    aliases: vec![],
+                }],
+                dynamic_fields: Vec::new(),
+                default_blob: vec![0; 16],
+                dynamic_defaults: Vec::new(),
+            },
+        )
+        .expect("seal canonical v7 field-map fixture"),
     ]);
     field_map.register_name(SCRIPT_NAME.to_string(), type_id.0);
     world.insert_resource(field_map);
@@ -1071,51 +1087,56 @@ fn cloned_reference_table_binds_before_save_without_managed_awake() {
 
     let script_type = script_type_id_from_name(SCRIPT_NAME);
     let mut field_map = acacia_scripting_core::field_map::FieldMapResource::from_metadata(
-        acacia_scripting_core::field_map::FieldMapMetadata {
-            script_types: vec![acacia_scripting_core::field_map::FieldBlobEntry {
-                type_id: script_type,
-                type_aliases: Vec::new(),
-                blob_size: 8,
-                blob_alignment: 8,
-                fields: vec![acacia_scripting_core::field_map::FieldEntry {
-                    type_tag: acacia_scripting_core::field_map::FIELD_TAG_REFERENCE_RID,
-                    ecs_offset: 0,
-                    name: "Root".to_owned(),
-                    aliases: Vec::new(),
-                }],
-                dynamic_fields: Vec::new(),
-                default_blob: vec![0; 8],
-                dynamic_defaults: Vec::new(),
-            }],
-            reference_types: vec![acacia_scripting_core::field_map::ReferenceTypeEntry {
-                full_name: "Game.CloneSaveReference".to_owned(),
-                factory_eligible: true,
-                field_blob: acacia_scripting_core::field_map::FieldBlobEntry {
-                    type_id: REFERENCE_TYPE,
+        acacia_scripting_core::field_map::seal_field_map_metadata_layout_fingerprints(
+            acacia_scripting_core::field_map::FieldMapMetadata {
+                script_types: vec![acacia_scripting_core::field_map::FieldBlobEntry {
+                    type_id: script_type,
+                    layout_fingerprint: 0,
                     type_aliases: Vec::new(),
-                    blob_size: 0,
-                    blob_alignment: 1,
-                    fields: Vec::new(),
+                    blob_size: 8,
+                    blob_alignment: 8,
+                    fields: vec![acacia_scripting_core::field_map::FieldEntry {
+                        type_tag: acacia_scripting_core::field_map::FIELD_TAG_REFERENCE_RID,
+                        ecs_offset: 0,
+                        name: "Root".to_owned(),
+                        aliases: Vec::new(),
+                    }],
                     dynamic_fields: Vec::new(),
-                    default_blob: Vec::new(),
+                    default_blob: vec![0; 8],
                     dynamic_defaults: Vec::new(),
-                },
-            }],
-            reference_contracts: vec![acacia_scripting_core::field_map::ReferenceContract {
-                declared_type: "Game.CloneSaveReference".to_owned(),
-                implementers: vec![acacia_scripting_core::field_map::ReferenceImplementer {
-                    full_name: "Game.CloneSaveReference".to_owned(),
-                    type_id: REFERENCE_TYPE,
                 }],
-            }],
-            reference_bindings: vec![acacia_scripting_core::field_map::ReferenceBinding {
-                owner_kind: acacia_scripting_core::field_map::SerializedTypeOwnerKind::Script,
-                owner_type_id: script_type,
-                field_name: "Root".to_owned(),
-                role: acacia_scripting_core::field_map::ReferenceFieldRole::Fixed,
-                contract_id: acacia_scripting_core::field_map::ReferenceContractId(0),
-            }],
-        },
+                reference_types: vec![acacia_scripting_core::field_map::ReferenceTypeEntry {
+                    full_name: "Game.CloneSaveReference".to_owned(),
+                    factory_eligible: true,
+                    field_blob: acacia_scripting_core::field_map::FieldBlobEntry {
+                        type_id: REFERENCE_TYPE,
+                        layout_fingerprint: 0,
+                        type_aliases: Vec::new(),
+                        blob_size: 0,
+                        blob_alignment: 1,
+                        fields: Vec::new(),
+                        dynamic_fields: Vec::new(),
+                        default_blob: Vec::new(),
+                        dynamic_defaults: Vec::new(),
+                    },
+                }],
+                reference_contracts: vec![acacia_scripting_core::field_map::ReferenceContract {
+                    declared_type: "Game.CloneSaveReference".to_owned(),
+                    implementers: vec![acacia_scripting_core::field_map::ReferenceImplementer {
+                        full_name: "Game.CloneSaveReference".to_owned(),
+                        type_id: REFERENCE_TYPE,
+                    }],
+                }],
+                reference_bindings: vec![acacia_scripting_core::field_map::ReferenceBinding {
+                    owner_kind: acacia_scripting_core::field_map::SerializedTypeOwnerKind::Script,
+                    owner_type_id: script_type,
+                    field_name: "Root".to_owned(),
+                    role: acacia_scripting_core::field_map::ReferenceFieldRole::Fixed,
+                    contract_id: acacia_scripting_core::field_map::ReferenceContractId(0),
+                }],
+            },
+        )
+        .expect("seal clone/save reference metadata"),
     );
     field_map.register_name(SCRIPT_NAME.to_owned(), script_type);
     let mut refs = acacia_node::file::SerializedReferenceTable::new();
@@ -1416,21 +1437,25 @@ fn write_test_dispatch_response(
 }
 
 fn attach_batch_field_blob(type_id: u64) -> acacia_scripting_core::field_map::FieldBlobEntry {
-    acacia_scripting_core::field_map::FieldBlobEntry {
-        type_id,
-        type_aliases: Vec::new(),
-        blob_size: 8,
-        blob_alignment: 8,
-        fields: vec![acacia_scripting_core::field_map::FieldEntry {
-            type_tag: acacia_scripting_core::field_map::FIELD_TAG_REFERENCE_RID,
-            ecs_offset: 0,
-            name: "Root".to_owned(),
-            aliases: Vec::new(),
-        }],
-        dynamic_fields: Vec::new(),
-        default_blob: vec![0; 8],
-        dynamic_defaults: Vec::new(),
-    }
+    acacia_scripting_core::field_map::seal_script_layout_fingerprint(
+        acacia_scripting_core::field_map::FieldBlobEntry {
+            type_id,
+            layout_fingerprint: 0,
+            type_aliases: Vec::new(),
+            blob_size: 8,
+            blob_alignment: 8,
+            fields: vec![acacia_scripting_core::field_map::FieldEntry {
+                type_tag: acacia_scripting_core::field_map::FIELD_TAG_REFERENCE_RID,
+                ecs_offset: 0,
+                name: "Root".to_owned(),
+                aliases: Vec::new(),
+            }],
+            dynamic_fields: Vec::new(),
+            default_blob: vec![0; 8],
+            dynamic_defaults: Vec::new(),
+        },
+    )
+    .expect("seal canonical v7 field-map fixture")
 }
 
 fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Entity) {
@@ -1492,10 +1517,13 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
             name,
         );
     }
+    let script_a_blob = attach_batch_field_blob(script_a.0);
+    let script_b_blob = attach_batch_field_blob(script_b.0);
     let mut script_types = acacia_scripting_core::ScriptTypeMap::new();
     script_types.register(
         script_a,
         ATTACH_BATCH_SCRIPT_A.to_owned(),
+        script_a_blob.layout_fingerprint,
         acacia_scripting_core::CallbackMask(acacia_scripting_core::CallbackMask::CB_AWAKE),
         script_a_component,
     );
@@ -1503,6 +1531,7 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
     script_types.register(
         script_b,
         ATTACH_BATCH_SCRIPT_B.to_owned(),
+        script_b_blob.layout_fingerprint,
         acacia_scripting_core::CallbackMask::NONE,
         script_b_component,
     );
@@ -1549,19 +1578,19 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
         },
     ];
     let mut field_map = acacia_scripting_core::field_map::FieldMapResource::from_metadata(
-        acacia_scripting_core::field_map::FieldMapMetadata {
-            script_types: vec![
-                attach_batch_field_blob(script_a.0),
-                attach_batch_field_blob(script_b.0),
-            ],
-            reference_types: vec![acacia_scripting_core::field_map::ReferenceTypeEntry {
-                full_name: "Game.AttachBatchReference".to_owned(),
-                factory_eligible: true,
-                field_blob: reference_blob,
-            }],
-            reference_contracts: vec![contract],
-            reference_bindings: bindings,
-        },
+        acacia_scripting_core::field_map::seal_field_map_metadata_layout_fingerprints(
+            acacia_scripting_core::field_map::FieldMapMetadata {
+                script_types: vec![script_a_blob, script_b_blob],
+                reference_types: vec![acacia_scripting_core::field_map::ReferenceTypeEntry {
+                    full_name: "Game.AttachBatchReference".to_owned(),
+                    factory_eligible: true,
+                    field_blob: reference_blob,
+                }],
+                reference_contracts: vec![contract],
+                reference_bindings: bindings,
+            },
+        )
+        .expect("seal attach-batch reference metadata"),
     );
     field_map.register_name(ATTACH_BATCH_SCRIPT_A.to_owned(), script_a.0);
     field_map.register_name(ATTACH_BATCH_SCRIPT_B.to_owned(), script_b.0);
@@ -1993,7 +2022,11 @@ fn observe_managed_reference_retirements(
                         && entry.concrete_type_id() == retired.concrete_type_id
                         && entry.layout_id().get() == retired.layout_id
                         && entry.gc_handle().0 == 0
-                        && entry.fixed().get(..8) == Some(expected_target.to_le_bytes().as_slice())
+                        && entry.links().len() == 2
+                        && entry
+                            .links()
+                            .iter()
+                            .all(|link| link.target().get() == expected_target)
                 })
             }
             MANAGED_REFERENCE_PROBE_TEARDOWN => world
@@ -2029,62 +2062,203 @@ fn install_managed_reference_collection_probe(world: &mut acacia_ecs::World, mod
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn build_managed_reference_scripts() -> tempfile::TempDir {
-    let fixture_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../acacia-scripting/tests/fixtures/ScriptTestAssembly");
-    let build = std::process::Command::new("dotnet")
-        .arg("build")
-        .arg("-c")
-        .arg("Release")
-        .arg("-p:AcaciaEditor=true")
-        .current_dir(&fixture_dir)
-        .output()
-        .expect("build ScriptTestAssembly fixture");
-    assert!(
-        build.status.success(),
-        "ScriptTestAssembly build failed:\nstdout: {}\nstderr: {}",
-        String::from_utf8_lossy(&build.stdout),
-        String::from_utf8_lossy(&build.stderr)
-    );
-
-    let scripts_dir = tempfile::tempdir().expect("create isolated managed scripts directory");
-    let fixture_bin = fixture_dir.join("bin/Release/net10.0");
-    for entry in std::fs::read_dir(&fixture_bin).expect("read ScriptTestAssembly output") {
-        let entry = entry.expect("read ScriptTestAssembly output entry");
-        if entry
-            .file_type()
-            .expect("read fixture output type")
-            .is_file()
-        {
-            std::fs::copy(entry.path(), scripts_dir.path().join(entry.file_name()))
-                .expect("copy ScriptTestAssembly output");
+fn find_generated_source(root: &std::path::Path, file_name: &str) -> Option<std::path::PathBuf> {
+    for entry in std::fs::read_dir(root).ok()? {
+        let entry = entry.ok()?;
+        let path = entry.path();
+        if entry.file_type().ok()?.is_dir() {
+            if let Some(found) = find_generated_source(&path, file_name) {
+                return Some(found);
+            }
+        } else if path.file_name().and_then(|name| name.to_str()) == Some(file_name) {
+            return Some(path);
         }
     }
+    None
+}
 
-    let scanner = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../dotnet/Acacia/FieldScanner/FieldScanner.csproj");
-    let scan = std::process::Command::new("dotnet")
-        .arg("run")
-        .arg("-c")
-        .arg("Release")
-        .arg("--project")
-        .arg(scanner)
-        .arg("--")
-        .arg("--assembly")
-        .arg(scripts_dir.path().join("ScriptTestAssembly.dll"))
-        .arg("--rust-output")
-        .arg(scripts_dir.path().join("rust"))
-        .arg("--bin-output")
-        .arg(scripts_dir.path())
-        .output()
-        .expect("scan ScriptTestAssembly fixture");
-    assert!(
-        scan.status.success(),
-        "ScriptTestAssembly scan failed:\nstdout: {}\nstderr: {}",
-        String::from_utf8_lossy(&scan.stdout),
-        String::from_utf8_lossy(&scan.stderr)
-    );
-    scripts_dir
+#[cfg(not(target_arch = "wasm32"))]
+static MANAGED_REFERENCE_SCRIPTS: std::sync::OnceLock<tempfile::TempDir> =
+    std::sync::OnceLock::new();
+
+#[cfg(not(target_arch = "wasm32"))]
+fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
+    MANAGED_REFERENCE_SCRIPTS.get_or_init(|| {
+        let fixture_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../acacia-scripting/tests/fixtures/ScriptTestAssembly");
+        let assembly_list = fixture_dir.join("obj/acacia-runtime-test-metadata-assemblies.txt");
+        let _ = std::fs::remove_file(&assembly_list);
+        let build = std::process::Command::new("dotnet")
+            .arg("build")
+            .arg("-c")
+            .arg("Release")
+            .arg("-p:AcaciaEditor=true")
+            .arg(format!(
+                "-p:AcaciaMetadataAssemblyList={}",
+                assembly_list.display()
+            ))
+            .current_dir(&fixture_dir)
+            .output()
+            .expect("build ScriptTestAssembly fixture");
+        assert!(
+            build.status.success(),
+            "ScriptTestAssembly build failed:\nstdout: {}\nstderr: {}",
+            String::from_utf8_lossy(&build.stdout),
+            String::from_utf8_lossy(&build.stderr)
+        );
+        let mut metadata_assemblies = std::fs::read_to_string(&assembly_list)
+            .expect("entry build must emit its metadata assembly list")
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(std::path::PathBuf::from)
+            .collect::<Vec<_>>();
+        metadata_assemblies.sort();
+        metadata_assemblies.dedup();
+        let mut metadata_names = metadata_assemblies
+            .iter()
+            .map(|path| {
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .expect("metadata assembly filename")
+                    .to_owned()
+            })
+            .collect::<Vec<_>>();
+        metadata_names.sort();
+        assert_eq!(
+            metadata_names,
+            ["ScriptPackageAssembly.dll", "ScriptTestAssembly.dll"]
+        );
+        let bootstrap_path = find_generated_source(
+            &fixture_dir.join("obj/generated"),
+            "GeneratedRuntimeBootstrap.g.cs",
+        )
+        .expect("entry build must emit GeneratedRuntimeBootstrap source");
+        let bootstrap = std::fs::read_to_string(bootstrap_path)
+            .expect("read generated entry runtime bootstrap");
+        assert!(bootstrap.contains("global::Acacia.Generated.Modules.ScriptPackageAssembly_"));
+        assert!(bootstrap.contains(".AcaciaGeneratedModule.RegisterScriptsForNativeHost();"));
+
+        let scripts_dir = tempfile::tempdir().expect("create isolated managed scripts directory");
+        let fixture_bin = fixture_dir.join("bin/Release/net10.0");
+        for entry in std::fs::read_dir(&fixture_bin).expect("read ScriptTestAssembly output") {
+            let entry = entry.expect("read ScriptTestAssembly output entry");
+            if entry
+                .file_type()
+                .expect("read fixture output type")
+                .is_file()
+            {
+                std::fs::copy(entry.path(), scripts_dir.path().join(entry.file_name()))
+                    .expect("copy ScriptTestAssembly output");
+            }
+        }
+
+        let weaver = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../dotnet/Acacia/Weaver/Acacia.Weaver.csproj");
+        let mut metadata_command = std::process::Command::new("dotnet");
+        metadata_command
+            .arg("run")
+            .arg("-c")
+            .arg("Release")
+            .arg("--project")
+            .arg(weaver)
+            .arg("--")
+            .arg("--metadata");
+        for assembly in &metadata_assemblies {
+            metadata_command.arg("--assembly").arg(
+                scripts_dir
+                    .path()
+                    .join(assembly.file_name().expect("metadata assembly filename")),
+            );
+        }
+        let metadata = metadata_command
+            .arg("--rust-output-dir")
+            .arg(scripts_dir.path().join("rust"))
+            .arg("--binary-output-dir")
+            .arg(scripts_dir.path())
+            .output()
+            .expect("extract metadata from the exact woven ScriptTestAssembly fixture");
+        assert!(
+            metadata.status.success(),
+            "ScriptTestAssembly metadata extraction failed:\nstdout: {}\nstderr: {}",
+            String::from_utf8_lossy(&metadata.stdout),
+            String::from_utf8_lossy(&metadata.stderr)
+        );
+        assert!(scripts_dir.path().join("rust/script_fields.rs").is_file());
+        assert!(scripts_dir.path().join("field_map.bin").is_file());
+        assert!(scripts_dir.path().join("behavior_manifest.json").is_file());
+        assert!(scripts_dir.path().join("data_manifest.json").is_file());
+        assert!(scripts_dir
+            .path()
+            .join("descriptor_manifest.json")
+            .is_file());
+        scripts_dir
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+static MANAGED_PLAY_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn managed_reference_fixture_emits_complete_weaver_metadata() {
+    let _managed_play_guard = MANAGED_PLAY_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let scripts_dir = build_managed_reference_scripts();
+    let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())
+        .expect("load paired Weaver metadata from the exact copied woven fixture");
+    assert!(field_map
+        .get_by_name("ScriptTestAssembly.ReferenceLifecycleScript")
+        .is_some());
+    assert!(field_map
+        .reference_type_by_name("ScriptTestAssembly.LifecycleReference")
+        .is_some());
+    assert!(field_map
+        .get_by_name("ScriptPackageAssembly.ReferencedPackageScript")
+        .is_some());
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn entry_bootstrap_registers_referenced_package_script_in_one_metadata_set() {
+    const PACKAGE_SCRIPT: &str = "ScriptPackageAssembly.ReferencedPackageScript";
+
+    let _managed_play_guard = MANAGED_PLAY_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    crate::retain_managed_pinvoke_exports();
+    let scripts_dir = build_managed_reference_scripts();
+    let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())
+        .expect("load aggregated entry and package metadata");
+    let expected = field_map
+        .get_by_name(PACKAGE_SCRIPT)
+        .expect("package script in aggregated metadata");
+    let expected_type_id = expected.type_id;
+    let expected_layout_fingerprint = expected.layout_fingerprint;
+
+    let mut app = acacia_app::App::new();
+    app.add_plugin(acacia_scripting::ScriptingPlugin);
+    app.world.insert_resource(field_map);
+    assert!(crate::setup_managed_play(&mut app, scripts_dir.path())
+        .expect("run the single entry managed bootstrap"));
+
+    let registration = app
+        .world
+        .resource::<acacia_scripting_core::script_type_map::ScriptTypeMap>()
+        .get(acacia_scripting_core::script_host::ScriptTypeId(
+            expected_type_id,
+        ))
+        .expect("entry bootstrap must register the referenced package script");
+    assert_eq!(registration.name, PACKAGE_SCRIPT);
+    assert_eq!(registration.layout_fingerprint, expected_layout_fingerprint);
+    let installed = app
+        .world
+        .resource::<acacia_scripting_core::field_map::FieldMapResource>()
+        .get_by_name(PACKAGE_SCRIPT)
+        .expect("installed paired metadata must retain the package script");
+    assert_eq!(installed.layout_fingerprint, expected_layout_fingerprint);
+
+    crate::teardown_managed_play(&mut app.world).expect("shutdown managed play runtime");
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -2302,10 +2476,13 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     const REFERENCE_NAME: &str = "ScriptTestAssembly.LifecycleReference";
     const COMPLETE_OBSERVATION: i32 = (1 << 6) - 1;
 
+    let _managed_play_guard = MANAGED_PLAY_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     crate::retain_managed_pinvoke_exports();
     let scripts_dir = build_managed_reference_scripts();
     let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())
-        .expect("load scanner-authored ScriptTestAssembly metadata");
+        .expect("load Weaver-authored ScriptTestAssembly metadata");
     let script_layout = field_map
         .get_by_name(SCRIPT_NAME)
         .expect("ReferenceLifecycleScript metadata")

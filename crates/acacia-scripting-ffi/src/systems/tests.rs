@@ -39,6 +39,7 @@ type PhaseHook = fn(u64, u64, f32);
 const PHASE_UPDATE: u32 = 0;
 const PHASE_FIXED_UPDATE: u32 = 1;
 const PHASE_LATE_UPDATE: u32 = 2;
+const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
 
 thread_local! {
     static HOOK_START: Cell<Option<LifecycleHook>> = const { Cell::new(None) };
@@ -356,9 +357,13 @@ fn register_script_type(
     if world.get_resource::<ScriptTypeMap>().is_none() {
         world.insert_resource(ScriptTypeMap::new());
     }
-    world
-        .resource_mut::<ScriptTypeMap>()
-        .register(script_type_id, name.to_owned(), mask, comp_id);
+    world.resource_mut::<ScriptTypeMap>().register(
+        script_type_id,
+        name.to_owned(),
+        TEST_LAYOUT_FINGERPRINT,
+        mask,
+        comp_id,
+    );
     comp_id
 }
 

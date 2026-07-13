@@ -16,7 +16,12 @@ internal static class DetachedScripts
             Encoding.UTF8.GetBytes(type.FullName ?? type.Name));
         if (typeId == 0)
             typeId = 1;
-        ScriptRuntime.RegisterManagedScriptFactory<T>(typeId, type.FullName ?? type.Name, 0, static () => new T());
+        ScriptRuntime.RegisterManagedScriptFactory<T>(
+            typeId,
+            LayoutIdOf(type),
+            type.FullName ?? type.Name,
+            0,
+            static () => new T());
 
         var script = new T();
         ulong ownerEntityBits = entityBits != 0
@@ -48,6 +53,19 @@ internal static class DetachedScripts
             }
         }
         return size;
+    }
+
+    private static ulong LayoutIdOf(Type type)
+    {
+        for (Type? current = type; current is not null && current != typeof(AcaciaScript);
+             current = current.BaseType)
+        {
+            AcaciaWovenFieldsAttribute? attribute =
+                current.GetCustomAttribute<AcaciaWovenFieldsAttribute>(inherit: false);
+            if (attribute is not null)
+                return attribute.LayoutId;
+        }
+        throw new InvalidOperationException($"Detached script '{type.FullName}' has no woven layout ID.");
     }
 
     private sealed class DetachedScriptExchange : IScriptPacketExchange

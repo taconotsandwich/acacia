@@ -119,19 +119,19 @@ fn managed_engine_package_defines_are_msbuild_safe() {
 }
 
 #[test]
-fn package_script_builds_are_split_from_managed_orchestrator() {
+fn package_script_projects_join_the_single_entry_build_graph() {
     let build_src = include_str!("../build.rs");
     let managed_src = include_str!("managed.rs");
     let managed_packages_src = include_str!("managed_packages.rs");
 
     assert!(
         build_src.contains("mod managed_packages;"),
-        "managed package script builds must have a focused build module"
+        "managed package script resolution must have a focused build module"
     );
     for token in [
-        "compile_package_scripts",
+        "resolve_package_script_projects",
         "ensure_web_has_no_package_script_exports",
-        "package '{name}': compiling",
+        "including {} scripts from {} in the entry assembly graph",
     ] {
         assert!(
             managed_packages_src.contains(token),
@@ -139,8 +139,14 @@ fn package_script_builds_are_split_from_managed_orchestrator() {
         );
     }
     assert!(
-        !managed_src.contains("package '{name}': compiling"),
-        "managed orchestrator must not own package script build details"
+        managed_src.contains("refresh_project_directory_build_props")
+            && managed_src.contains("&package_script_projects"),
+        "the entry build must receive resolved package project references"
+    );
+    assert!(
+        !managed_packages_src.contains("NativeAotBuilder")
+            && !managed_packages_src.contains("build_coreclr_project"),
+        "package scripts must not be compiled as independent bootstraps or native libraries"
     );
 }
 
@@ -956,11 +962,28 @@ order = 0
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let output = ctx.build_dir.join("scripts-native");
     std::fs::create_dir_all(&output).unwrap();
+    let type_id = 8616584889046387480u64;
+    let layout_fingerprint = acacia_scripting_core::field_map::seal_script_layout_fingerprint(
+        acacia_scripting_core::field_map::FieldBlobEntry {
+            type_id,
+            layout_fingerprint: 0,
+            type_aliases: Vec::new(),
+            blob_size: 0,
+            blob_alignment: 1,
+            fields: Vec::new(),
+            dynamic_fields: Vec::new(),
+            default_blob: Vec::new(),
+            dynamic_defaults: Vec::new(),
+        },
+    )
+    .unwrap()
+    .layout_fingerprint;
     let mut field_map = b"ACSF".to_vec();
-    field_map.extend_from_slice(&6u16.to_le_bytes());
+    field_map.extend_from_slice(&acacia_scripting_core::field_map::VERSION.to_le_bytes());
     field_map.extend_from_slice(&0u16.to_le_bytes());
     field_map.extend_from_slice(&1u16.to_le_bytes());
-    field_map.extend_from_slice(&8616584889046387480u64.to_le_bytes());
+    field_map.extend_from_slice(&type_id.to_le_bytes());
+    field_map.extend_from_slice(&layout_fingerprint.to_le_bytes());
     field_map.extend_from_slice(&0u16.to_le_bytes());
     field_map.extend_from_slice(&0u32.to_le_bytes());
     field_map.extend_from_slice(&1u32.to_le_bytes());
@@ -1654,33 +1677,50 @@ enabled = []
 }
 
 #[test]
-fn native_script_metadata_staging_requires_and_copies_the_exact_pair() {
+fn metadata_extraction_failure_preserves_the_last_complete_five_artifact_set() {
     let dir = tempfile::tempdir().unwrap();
-    let generated = dir.path().join("generated");
-    let output = dir.path().join("output");
-    std::fs::create_dir_all(&generated).unwrap();
-    std::fs::create_dir_all(&output).unwrap();
-    std::fs::write(generated.join("field_map.bin"), b"field-map").unwrap();
+    let rust_output = dir.path().join("rust");
+    let binary_output = dir.path().join("binary");
+    std::fs::create_dir_all(&rust_output).unwrap();
+    std::fs::create_dir_all(&binary_output).unwrap();
+    let artifacts = [
+        rust_output.join("script_fields.rs"),
+        binary_output.join("field_map.bin"),
+        binary_output.join("behavior_manifest.json"),
+        binary_output.join("data_manifest.json"),
+        binary_output.join("descriptor_manifest.json"),
+    ];
+    for (index, artifact) in artifacts.iter().enumerate() {
+        std::fs::write(artifact, format!("old-{index}")).unwrap();
+    }
+    let before = artifacts
+        .iter()
+        .map(std::fs::read)
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
 
-    let missing_pair = managed_field_scanner::copy_generated_script_metadata(&generated, &output);
-    assert!(missing_pair.is_err());
-    assert!(!output.join("field_map.bin").exists());
-    assert!(!output.join("behavior_manifest.json").exists());
-
+    let weaver = dir.path().join("Acacia.Weaver.dll");
+    let assembly_list = dir.path().join("assemblies.txt");
+    std::fs::write(&weaver, b"placeholder").unwrap();
     std::fs::write(
-        generated.join("behavior_manifest.json"),
-        b"behavior-manifest",
+        &assembly_list,
+        dir.path().join("missing.dll").display().to_string(),
     )
     .unwrap();
-    managed_field_scanner::copy_generated_script_metadata(&generated, &output).unwrap();
-    assert_eq!(
-        std::fs::read(output.join("field_map.bin")).unwrap(),
-        b"field-map"
-    );
-    assert_eq!(
-        std::fs::read(output.join("behavior_manifest.json")).unwrap(),
-        b"behavior-manifest"
-    );
+
+    assert!(managed_metadata::emit_script_metadata(
+        &weaver,
+        &[assembly_list],
+        &rust_output,
+        &binary_output,
+    )
+    .is_err());
+    let after = artifacts
+        .iter()
+        .map(std::fs::read)
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(after, before);
 }
 
 #[test]
@@ -1783,6 +1823,19 @@ fn prune_drops_source_generator_artifacts_and_keeps_entry_assembly() {
     std::fs::write(scripts_dir.join("Acacia.Engine.dll"), "fake").unwrap();
     std::fs::write(scripts_dir.join("GameAssembly.dll"), "fake").unwrap();
     std::fs::write(scripts_dir.join("GameAssembly.runtimeconfig.json"), "fake").unwrap();
+    std::fs::write(scripts_dir.join("field_map.bin"), "field-map").unwrap();
+    std::fs::write(
+        scripts_dir.join("behavior_manifest.json"),
+        "behavior-manifest",
+    )
+    .unwrap();
+    for artifact in [
+        "script_fields.rs",
+        "data_manifest.json",
+        "descriptor_manifest.json",
+    ] {
+        std::fs::write(scripts_dir.join(artifact), "build-only").unwrap();
+    }
     // Unrelated assembly that happens to share the SourceGenerator
     // prefix without a trailing dot — must NOT be pruned.
     std::fs::write(
@@ -1808,9 +1861,26 @@ fn prune_drops_source_generator_artifacts_and_keeps_entry_assembly() {
     assert!(scripts_dir.join("Acacia.Engine.dll").exists());
     assert!(scripts_dir.join("GameAssembly.dll").exists());
     assert!(scripts_dir.join("GameAssembly.runtimeconfig.json").exists());
+    assert!(scripts_dir.join("field_map.bin").exists());
+    assert!(scripts_dir.join("behavior_manifest.json").exists());
+    assert!(!scripts_dir.join("script_fields.rs").exists());
+    assert!(!scripts_dir.join("data_manifest.json").exists());
+    assert!(!scripts_dir.join("descriptor_manifest.json").exists());
     assert!(scripts_dir
         .join("Acacia.SourceGeneratorRuntime.dll")
         .exists());
+}
+
+#[test]
+fn prune_rejects_an_unpaired_runtime_metadata_artifact() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("field_map.bin"), "field-map").unwrap();
+
+    let error = prune_non_runtime_script_artifacts(dir.path()).unwrap_err();
+    assert!(error
+        .to_string()
+        .contains("field_map.bin and behavior_manifest.json together"));
+    assert!(dir.path().join("field_map.bin").exists());
 }
 
 #[test]

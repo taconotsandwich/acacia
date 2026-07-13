@@ -16,8 +16,14 @@ namespace Acacia.Engine;
 public static class ScriptRuntime
 {
     private const string FieldMapPathEnvironmentVariable = "ACACIA_MANAGED_FIELD_MAP_PATH";
+#if ACACIA_BROWSER
+    private const bool BrowserRegistrationBuild = true;
+#else
+    private const bool BrowserRegistrationBuild = false;
+#endif
 
     private static bool _fieldMapLoaded;
+    private static bool _registrationBatchStarted;
     private static readonly List<string> s_explicitFieldMapPaths = new();
     private static readonly Dictionary<ulong, ManagedScriptFactory> s_factoriesById = new();
     private static readonly Dictionary<string, ManagedScriptFactory> s_factoriesByName =
@@ -26,79 +32,161 @@ public static class ScriptRuntime
 
     private sealed class ManagedScriptFactory
     {
-        internal ManagedScriptFactory(ulong typeId, string name, byte callbackMask, Func<AcaciaScript> create)
+        internal ManagedScriptFactory(
+            ulong typeId,
+            ulong layoutFingerprint,
+            string name,
+            byte callbackMask,
+            Func<AcaciaScript> create)
         {
             TypeId = typeId;
+            LayoutFingerprint = layoutFingerprint;
             Name = name;
             CallbackMask = callbackMask;
             Create = create;
         }
 
         internal ulong TypeId { get; }
+        internal ulong LayoutFingerprint { get; }
         internal string Name { get; }
         internal byte CallbackMask { get; }
         internal Func<AcaciaScript> Create { get; }
     }
 
-    private static class ScriptTypeSlot<T>
-    {
-        internal static bool Registered;
-        internal static ulong TypeId;
-    }
-
     public static bool HasNativeRegistrationHost =>
+        BrowserRegistrationBuild ||
+        OperatingSystem.IsBrowser() ||
         NativeLibraryResolver.MainProgramHasNativeRegistrationFfi;
 
-    public static void RegisterScript(ulong typeId, string name, byte callbackMask)
+    internal static bool HasNativeRegistrationHostForPlatform(
+        bool browserBuild,
+        bool browserRuntime,
+        bool mainProgramHasNativeRegistrationFfi) =>
+        browserBuild || browserRuntime || mainProgramHasNativeRegistrationFfi;
+
+    public static void BeginScriptRegistration()
     {
+        PrepareScriptRegistrationState();
+        if (!HasNativeRegistrationHost)
+            return;
+
+        var status = NativeMethods.acacia_script_registration_begin();
+        if (status != StatusCode.Ok)
+        {
+            throw new InvalidOperationException(
+                NativeErrors.Describe("Failed to begin script registration", status));
+        }
+        _registrationBatchStarted = true;
+    }
+
+    internal static void PrepareScriptRegistrationState()
+    {
+        _fieldMapLoaded = false;
+        _registrationBatchStarted = false;
+    }
+
+    public static void RegisterScript(
+        ulong typeId,
+        ulong layoutFingerprint,
+        string name,
+        byte callbackMask)
+    {
+        if (!_registrationBatchStarted)
+        {
+            throw new InvalidOperationException(
+                "ScriptRuntime.BeginScriptRegistration must run before native script registrations.");
+        }
+        if (typeId == 0)
+            throw new ArgumentOutOfRangeException(nameof(typeId));
+        if (layoutFingerprint == 0)
+            throw new ArgumentOutOfRangeException(nameof(layoutFingerprint));
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
         unsafe
         {
             byte[] bytes = Encoding.UTF8.GetBytes(name);
             fixed (byte* ptr = bytes)
             {
-                NativeMethods.acacia_script_register_type(
+                var status = NativeMethods.acacia_script_register_type(
                     new ScriptTypeId { Id = typeId },
+                    layoutFingerprint,
                     (IntPtr)ptr,
                     bytes.Length,
                     callbackMask);
+                if (status != StatusCode.Ok)
+                {
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe($"Failed to register script '{name}'", status));
+                }
             }
         }
     }
 
     public static void RegisterScriptFactory(
         ulong typeId,
+        ulong layoutFingerprint,
         string name,
         byte callbackMask,
         Func<AcaciaScript> create)
     {
-        RegisterScript(typeId, name, callbackMask);
-        RegisterManagedScriptFactory(typeId, name, callbackMask, create);
+        RegisterScript(typeId, layoutFingerprint, name, callbackMask);
+        RegisterManagedScriptFactory(typeId, layoutFingerprint, name, callbackMask, create);
     }
 
     public static void RegisterManagedScriptFactory(
         ulong typeId,
+        ulong layoutFingerprint,
         string name,
         byte callbackMask,
         Func<AcaciaScript> create)
     {
+        if (typeId == 0)
+            throw new ArgumentOutOfRangeException(nameof(typeId));
+        if (layoutFingerprint == 0)
+            throw new ArgumentOutOfRangeException(nameof(layoutFingerprint));
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(create);
-        var factory = new ManagedScriptFactory(typeId, name, callbackMask, create);
+        if (s_factoriesById.TryGetValue(typeId, out var existingById) &&
+            existingById.LayoutFingerprint != layoutFingerprint)
+        {
+            throw new InvalidOperationException(
+                $"Managed script type 0x{typeId:X16} was registered with conflicting layout fingerprints " +
+                $"0x{existingById.LayoutFingerprint:X16} and 0x{layoutFingerprint:X16}.");
+        }
+        if (s_factoriesByName.TryGetValue(name, out var existingByName) &&
+            (existingByName.TypeId != typeId ||
+             existingByName.LayoutFingerprint != layoutFingerprint))
+        {
+            throw new InvalidOperationException(
+                $"Managed script name '{name}' was registered with conflicting type/layout identity.");
+        }
+
+        var factory = new ManagedScriptFactory(
+            typeId,
+            layoutFingerprint,
+            name,
+            callbackMask,
+            create);
         s_factoriesById[typeId] = factory;
         s_factoriesByName[name] = factory;
     }
 
     public static void RegisterManagedScriptFactory<T>(
         ulong typeId,
+        ulong layoutFingerprint,
         string name,
         byte callbackMask,
         Func<T> create)
         where T : AcaciaScript
     {
-        ScriptTypeSlot<T>.Registered = true;
-        ScriptTypeSlot<T>.TypeId = typeId;
         s_typeIdsByManagedType[typeof(T)] = typeId;
         Func<AcaciaScript> factory = create;
-        RegisterManagedScriptFactory(typeId, name, callbackMask, factory);
+        RegisterManagedScriptFactory(
+            typeId,
+            layoutFingerprint,
+            name,
+            callbackMask,
+            factory);
     }
 
     internal static bool TryCreateScriptByName(
@@ -126,8 +214,8 @@ public static class ScriptRuntime
         if (s_typeIdsByManagedType.TryGetValue(instance.GetType(), out typeId))
             return true;
 
-        var typeName = ScriptSerializer.GeneratedTypeName?.Invoke(instance);
-        if (typeName != null && s_factoriesByName.TryGetValue(typeName, out var factory))
+        if (ScriptSerializer.TryGetGeneratedTypeName(instance, out string? typeName) &&
+            s_factoriesByName.TryGetValue(typeName!, out var factory))
         {
             typeId = factory.TypeId;
             return true;
@@ -139,8 +227,7 @@ public static class ScriptRuntime
 
     internal static bool TryGetRegisteredScriptTypeId<T>(out ulong typeId)
     {
-        typeId = ScriptTypeSlot<T>.TypeId;
-        return ScriptTypeSlot<T>.Registered;
+        return s_typeIdsByManagedType.TryGetValue(typeof(T), out typeId);
     }
 
     internal static void ClearManagedScriptFactories()
@@ -148,11 +235,13 @@ public static class ScriptRuntime
         s_factoriesById.Clear();
         s_factoriesByName.Clear();
         s_typeIdsByManagedType.Clear();
+        _registrationBatchStarted = false;
     }
 
     internal static void ResetFieldMapLoadState()
     {
         _fieldMapLoaded = false;
+        _registrationBatchStarted = false;
     }
 
     internal static void ClearFieldMapCandidatePaths()
@@ -173,7 +262,7 @@ public static class ScriptRuntime
 
     public static void LoadFieldMapForRegisteredScripts()
     {
-        if (s_factoriesById.Count == 0)
+        if (!_registrationBatchStarted && s_factoriesById.Count == 0)
             return;
 
         TryLoadFieldMap();
@@ -219,29 +308,19 @@ public static class ScriptRuntime
         }
     }
 
-    public static void RegisterFieldBlob(ulong typeId, uint blobSize, uint blobAlignment)
-    {
-        NativeMethods.acacia_script_register_field_blob(
-            new ScriptTypeId { Id = typeId },
-            blobSize,
-            blobAlignment);
-    }
-
     public static void TryLoadFieldMap()
     {
         if (_fieldMapLoaded)
             return;
 
 #if ACACIA_BROWSER
-        if (!LoadFieldMap("field_map.bin"))
-            throw new InvalidOperationException("Failed to initialize browser ECS field map.");
+        LoadFieldMapOrThrow("field_map.bin", "Failed to initialize browser ECS field map");
         _fieldMapLoaded = true;
         return;
 #else
         if (OperatingSystem.IsBrowser())
         {
-            if (!LoadFieldMap("field_map.bin"))
-                throw new InvalidOperationException("Failed to initialize browser ECS field map.");
+            LoadFieldMapOrThrow("field_map.bin", "Failed to initialize browser ECS field map");
             _fieldMapLoaded = true;
             return;
         }
@@ -252,31 +331,41 @@ public static class ScriptRuntime
             if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
                 continue;
 
-            if (!LoadFieldMap(path))
-            {
-                throw new InvalidOperationException($"Failed to load ECS field map at '{path}'.");
-            }
+            LoadFieldMapOrThrow(path, $"Failed to load ECS field map at '{path}'");
 
             _fieldMapLoaded = true;
             return;
         }
 
+        _registrationBatchStarted = false;
         throw new FileNotFoundException(
-            "Paired ECS script metadata not found. Run Acacia.FieldScanner and deploy field_map.bin with behavior_manifest.json next to the managed assembly.",
+            "Paired ECS script metadata not found. Rebuild with the current Acacia Weaver and deploy field_map.bin with behavior_manifest.json next to the managed assembly.",
             string.Join(Path.PathSeparator, candidates));
 #endif
     }
 
     public static bool LoadFieldMap(string path)
+        => LoadFieldMapStatus(path) == StatusCode.Ok;
+
+    private static void LoadFieldMapOrThrow(string path, string operation)
+    {
+        var status = LoadFieldMapStatus(path);
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(operation, status));
+    }
+
+    private static StatusCode LoadFieldMapStatus(string path)
     {
         byte[] bytes = Encoding.UTF8.GetBytes(path);
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
-                return NativeMethods.acacia_field_map_load(
+                var status = NativeMethods.acacia_field_map_load(
                     (IntPtr)ptr,
-                    bytes.Length) == StatusCode.Ok;
+                    bytes.Length);
+                _registrationBatchStarted = false;
+                return status;
             }
         }
     }

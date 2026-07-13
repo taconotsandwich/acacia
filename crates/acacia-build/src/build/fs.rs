@@ -15,20 +15,6 @@ pub(super) fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), std::io::
     Ok(())
 }
 
-pub(super) fn find_csproj(dir: &Path) -> Option<PathBuf> {
-    if !dir.exists() {
-        return None;
-    }
-    let entries = std::fs::read_dir(dir).ok()?;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) == Some("csproj") {
-            return Some(path);
-        }
-    }
-    None
-}
-
 pub(super) fn walk_files(dir: &Path) -> Result<Vec<PathBuf>, std::io::Error> {
     let mut files = Vec::new();
     walk_files_inner(dir, &mut files)?;

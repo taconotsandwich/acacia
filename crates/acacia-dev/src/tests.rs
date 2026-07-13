@@ -263,15 +263,23 @@ fn fast_tier_is_a_baseline_repository_gate() {
         .any(|step| step.name == "editor shell unit tests"));
     assert!(steps.iter().any(|step| step.name == "C# Engine tests"));
     assert!(steps.iter().any(|step| step.name == "C# Editor tests"));
-    assert!(steps
-        .iter()
-        .any(|step| step.name == "C# FieldScanner tests"));
+    assert!(steps.iter().any(|step| step.name == "C# Weaver tests"));
     assert!(steps
         .iter()
         .any(|step| step.name == "generated FFI binding consistency"));
     assert!(steps
         .iter()
         .any(|step| step.name == "engine package catalog consistency"));
+}
+
+#[test]
+fn engine_weave_target_tracks_weaver_tool_as_an_incremental_input() {
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let project =
+        std::fs::read_to_string(workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj"))
+            .unwrap();
+
+    assert!(project.contains("Inputs=\"@(IntermediateAssembly);@(AcaciaWeaverTool)\""));
 }
 
 #[test]

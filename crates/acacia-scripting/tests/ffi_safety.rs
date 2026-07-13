@@ -16,6 +16,8 @@ use acacia_scripting::types::{
     FfiVec3,
 };
 
+const TEST_LAYOUT_FINGERPRINT: u64 = 0x9a6d_4467_667b_832d;
+
 fn setup_world() -> World {
     clear_world_ptr();
     let mut world = World::new();
@@ -36,16 +38,30 @@ fn component_registration_uniqueness() {
     let type_id = FfiScriptTypeId(0xCAFE_BABE_1234_5678);
     let name = "MyScript";
 
-    let status_first =
-        unsafe { acacia_script_register_type(type_id, name.as_ptr(), name.len() as i32, 0xFF) };
+    let status_first = unsafe {
+        acacia_script_register_type(
+            type_id,
+            TEST_LAYOUT_FINGERPRINT,
+            name.as_ptr(),
+            name.len() as i32,
+            0xFF,
+        )
+    };
     assert_eq!(
         status_first,
         StatusCode::Ok,
         "first registration must succeed",
     );
 
-    let status_second =
-        unsafe { acacia_script_register_type(type_id, name.as_ptr(), name.len() as i32, 0xFF) };
+    let status_second = unsafe {
+        acacia_script_register_type(
+            type_id,
+            TEST_LAYOUT_FINGERPRINT,
+            name.as_ptr(),
+            name.len() as i32,
+            0xFF,
+        )
+    };
     assert_eq!(
         status_second,
         StatusCode::Ok,

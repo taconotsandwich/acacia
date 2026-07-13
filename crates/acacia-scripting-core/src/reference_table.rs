@@ -766,17 +766,38 @@ impl ReferenceSchema {
 
         for entry in resource.reference_types() {
             let canonical_type_id = entry.field_blob.type_id;
+            let shipped_layout_id = ReferenceLayoutId(entry.field_blob.layout_fingerprint);
             let layout_id = match reference_layout_fingerprint(resource, entry) {
-                Ok((layout_id, signature)) => {
-                    if let Err(error) = record_layout_signature(
-                        &mut fingerprint_signatures,
-                        layout_id,
-                        signature,
-                        &entry.full_name,
-                    ) {
-                        schema.build_error.get_or_insert(error);
+                Ok((computed_layout_id, signature)) => {
+                    if shipped_layout_id.get() == 0 {
+                        schema.build_error.get_or_insert_with(|| {
+                            format!(
+                                "reference type {:?} ships reserved zero layout fingerprint",
+                                entry.full_name
+                            )
+                        });
+                        ReferenceLayoutId(0)
+                    } else if computed_layout_id != shipped_layout_id {
+                        schema.build_error.get_or_insert_with(|| {
+                            format!(
+                                "reference type {:?} ships layout fingerprint {:#018x}, computed {:#018x}",
+                                entry.full_name,
+                                shipped_layout_id.get(),
+                                computed_layout_id.get()
+                            )
+                        });
+                        ReferenceLayoutId(0)
+                    } else {
+                        if let Err(error) = record_layout_signature(
+                            &mut fingerprint_signatures,
+                            shipped_layout_id,
+                            signature,
+                            &entry.full_name,
+                        ) {
+                            schema.build_error.get_or_insert(error);
+                        }
+                        shipped_layout_id
                     }
-                    layout_id
                 }
                 Err(error) => {
                     schema.build_error.get_or_insert(error);
@@ -1791,7 +1812,7 @@ fn record_layout_signature(
     Ok(())
 }
 
-fn reference_layout_fingerprint(
+pub(crate) fn reference_layout_fingerprint(
     resource: &FieldMapResource,
     reference_type: &crate::field_map::ReferenceTypeEntry,
 ) -> Result<(ReferenceLayoutId, Vec<u8>), String> {
@@ -4243,6 +4264,7 @@ mod tests {
     ) -> FieldBlobEntry {
         FieldBlobEntry {
             type_id,
+            layout_fingerprint: 0,
             type_aliases: Vec::new(),
             blob_size,
             blob_alignment: if blob_size == 0 { 1 } else { 8 },
@@ -4435,12 +4457,13 @@ mod tests {
             },
             contract_id: ReferenceContractId(0),
         });
-        FieldMapMetadata {
+        crate::field_map::seal_field_map_metadata_layout_fingerprints(FieldMapMetadata {
             script_types: vec![script],
             reference_types: vec![type_a, type_b],
             reference_contracts: contracts,
             reference_bindings: bindings,
-        }
+        })
+        .expect("seal canonical reference-table fixture metadata")
     }
 
     fn schema() -> Arc<ReferenceSchema> {

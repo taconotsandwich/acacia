@@ -18,6 +18,7 @@ public static class NativeEntry
     {
         try
         {
+            ScriptRuntime.BeginScriptRegistration();
             GeneratedReferenceFactoryRegistration.RegisterAll();
             if (ScriptRuntime.HasNativeRegistrationHost)
             {

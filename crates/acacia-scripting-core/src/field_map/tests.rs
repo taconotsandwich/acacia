@@ -8,17 +8,21 @@ use super::{
     toml_to_blob, try_apply_toml_to_blob, validate_dynamic_field_payload,
     validate_dynamic_role_payload, AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry,
     DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry, FieldEntry, FieldMapResource,
-    ReferenceFieldRole, SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL,
-    DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I8,
-    DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U64,
+    ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
+    ReferenceImplementer, ReferenceTypeEntry, SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE,
+    DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32,
+    DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U64,
     DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF,
     FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID, VERSION,
 };
 
+const MALFORMED_LAYOUT_FINGERPRINT: u64 = u64::MAX;
+
 #[test]
 fn script_packet_layout_and_field_metadata_are_built_once_and_reused() {
-    let entry = FieldBlobEntry {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 0x1234,
+        layout_fingerprint: 0,
         type_aliases: vec![0x5678],
         blob_size: 4,
         blob_alignment: 4,
@@ -31,7 +35,8 @@ fn script_packet_layout_and_field_metadata_are_built_once_and_reused() {
         dynamic_fields: vec![],
         default_blob: vec![0; 4],
         dynamic_defaults: vec![],
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
     let resource = FieldMapResource::from_entries(vec![entry]);
     assert_eq!(resource.script_packet_metadata_build_count(), 1);
     let layout = resource.script_packet_layout_id(0x1234).unwrap();
@@ -56,6 +61,8 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
 
     for entry in entries {
         data.extend_from_slice(&entry.type_id.to_le_bytes());
+        assert_ne!(entry.layout_fingerprint, 0);
+        data.extend_from_slice(&entry.layout_fingerprint.to_le_bytes());
         data.extend_from_slice(&(entry.type_aliases.len() as u16).to_le_bytes());
         for alias in &entry.type_aliases {
             data.extend_from_slice(&alias.to_le_bytes());
@@ -143,12 +150,26 @@ fn build_single_dynamic_field_map(
     field: &DynamicFieldEntry,
     default: serde_json::Value,
 ) -> Vec<u8> {
+    let entry = FieldBlobEntry {
+        type_id: 0xD1A6,
+        layout_fingerprint: 0,
+        type_aliases: Vec::new(),
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![field.clone()],
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
+    };
+    let layout_fingerprint = crate::field_map::canonical_script_layout_fingerprint(&entry)
+        .unwrap_or(MALFORMED_LAYOUT_FINGERPRINT);
     let mut data = Vec::new();
     data.extend_from_slice(MAGIC);
     data.extend_from_slice(&VERSION.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&1u16.to_le_bytes());
     data.extend_from_slice(&0xD1A6u64.to_le_bytes());
+    data.extend_from_slice(&layout_fingerprint.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u32.to_le_bytes());
     data.extend_from_slice(&1u32.to_le_bytes());
@@ -202,6 +223,137 @@ fn write_test_string(data: &mut Vec<u8>, value: &str) {
 fn build_reference_field_map_bin() -> Vec<u8> {
     let implementer_name = "Game.FireAbility";
     let implementer_id = xxhash_rust::xxh64::xxh64(implementer_name.as_bytes(), 0);
+    let script_entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        type_id: 0x51,
+        layout_fingerprint: 0,
+        type_aliases: Vec::new(),
+        blob_size: 8,
+        blob_alignment: 8,
+        fields: vec![FieldEntry {
+            type_tag: FIELD_TAG_REFERENCE_RID,
+            ecs_offset: 0,
+            name: "Ability".into(),
+            aliases: Vec::new(),
+        }],
+        dynamic_fields: vec![
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::List,
+                element_tag: FIELD_TAG_REFERENCE_RID,
+                key_tag: 0,
+                value_tag: 0,
+                name: "Abilities".into(),
+                aliases: Vec::new(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            },
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Dictionary,
+                element_tag: 0,
+                key_tag: DYNAMIC_TAG_I32,
+                value_tag: FIELD_TAG_REFERENCE_RID,
+                name: "Lookup".into(),
+                aliases: Vec::new(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            },
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::List,
+                element_tag: DYNAMIC_TAG_AGGREGATE,
+                key_tag: 0,
+                value_tag: 0,
+                name: "Nested".into(),
+                aliases: Vec::new(),
+                element_layout: vec![AggregateLeaf {
+                    path: "Ability".into(),
+                    tag: FIELD_TAG_REFERENCE_RID,
+                    aliases: Vec::new(),
+                }],
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            },
+        ],
+        default_blob: vec![0; 8],
+        dynamic_defaults: Vec::new(),
+    })
+    .expect("seal reference fixture script layout");
+    let reference_entry = ReferenceTypeEntry {
+        full_name: implementer_name.into(),
+        factory_eligible: true,
+        field_blob: FieldBlobEntry {
+            type_id: implementer_id,
+            layout_fingerprint: 0,
+            type_aliases: vec![xxhash_rust::xxh64::xxh64(b"Game.LegacyFireAbility", 0)],
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                type_tag: DYNAMIC_TAG_I32,
+                ecs_offset: 0,
+                name: "Power".into(),
+                aliases: Vec::new(),
+            }],
+            dynamic_fields: Vec::new(),
+            default_blob: vec![0; 4],
+            dynamic_defaults: Vec::new(),
+        },
+    };
+    let contract = ReferenceContract {
+        declared_type: "Game.IAbility".into(),
+        implementers: vec![ReferenceImplementer {
+            full_name: implementer_name.into(),
+            type_id: implementer_id,
+        }],
+    };
+    let bindings = vec![
+        ReferenceBinding {
+            owner_kind: SerializedTypeOwnerKind::Script,
+            owner_type_id: 0x51,
+            field_name: "Ability".into(),
+            role: ReferenceFieldRole::Fixed,
+            contract_id: ReferenceContractId(0),
+        },
+        ReferenceBinding {
+            owner_kind: SerializedTypeOwnerKind::Script,
+            owner_type_id: 0x51,
+            field_name: "Abilities".into(),
+            role: ReferenceFieldRole::Dynamic {
+                role: DynamicReferenceRole::Element,
+                aggregate_path: None,
+            },
+            contract_id: ReferenceContractId(0),
+        },
+        ReferenceBinding {
+            owner_kind: SerializedTypeOwnerKind::Script,
+            owner_type_id: 0x51,
+            field_name: "Lookup".into(),
+            role: ReferenceFieldRole::Dynamic {
+                role: DynamicReferenceRole::Value,
+                aggregate_path: None,
+            },
+            contract_id: ReferenceContractId(0),
+        },
+        ReferenceBinding {
+            owner_kind: SerializedTypeOwnerKind::Script,
+            owner_type_id: 0x51,
+            field_name: "Nested".into(),
+            role: ReferenceFieldRole::Dynamic {
+                role: DynamicReferenceRole::Element,
+                aggregate_path: Some("Ability".into()),
+            },
+            contract_id: ReferenceContractId(0),
+        },
+    ];
+    let resource = FieldMapResource::from_metadata(super::FieldMapMetadata {
+        script_types: vec![script_entry.clone()],
+        reference_types: vec![reference_entry],
+        reference_contracts: vec![contract],
+        reference_bindings: bindings,
+    });
+    let reference_type = resource.reference_type_by_id(implementer_id).unwrap();
+    let (reference_layout_id, _) =
+        crate::reference_table::reference_layout_fingerprint(&resource, reference_type)
+            .expect("compute reference fixture layout");
     let mut data = Vec::new();
     data.extend_from_slice(MAGIC);
     data.extend_from_slice(&VERSION.to_le_bytes());
@@ -213,6 +365,7 @@ fn build_reference_field_map_bin() -> Vec<u8> {
 
     data.extend_from_slice(&1u16.to_le_bytes());
     data.extend_from_slice(&0x51u64.to_le_bytes());
+    data.extend_from_slice(&script_entry.layout_fingerprint.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&8u32.to_le_bytes());
     data.extend_from_slice(&8u32.to_le_bytes());
@@ -265,6 +418,7 @@ fn build_reference_field_map_bin() -> Vec<u8> {
     write_test_string(&mut data, implementer_name);
     data.push(1);
     data.extend_from_slice(&implementer_id.to_le_bytes());
+    data.extend_from_slice(&reference_layout_id.get().to_le_bytes());
     data.extend_from_slice(&1u16.to_le_bytes());
     data.extend_from_slice(&xxhash_rust::xxh64::xxh64(b"Game.LegacyFireAbility", 0).to_le_bytes());
     data.extend_from_slice(&4u32.to_le_bytes());
@@ -283,6 +437,30 @@ fn build_reference_field_map_bin() -> Vec<u8> {
 }
 
 #[test]
+fn reference_reload_requires_the_exact_active_schema() {
+    let metadata = parse_field_map(&build_reference_field_map_bin()).unwrap();
+    let active = FieldMapResource::from_metadata(metadata.clone());
+    let exact = FieldMapResource::from_metadata(metadata.clone());
+    assert!(active
+        .validate_reference_reload_compatibility(&exact)
+        .is_ok());
+
+    let mut changed_metadata = metadata;
+    changed_metadata.reference_types[0].field_blob.fields[0].name = "Force".to_owned();
+    changed_metadata.reference_types[0]
+        .field_blob
+        .layout_fingerprint = 0;
+    let changed_metadata =
+        crate::field_map::seal_field_map_metadata_layout_fingerprints(changed_metadata)
+            .expect("seal changed reference schema");
+    let changed = FieldMapResource::from_metadata(changed_metadata);
+    let error = active
+        .validate_reference_reload_compatibility(&changed)
+        .unwrap_err();
+    assert!(error.contains("changed its woven layout fingerprint"));
+}
+
+#[test]
 fn parse_empty_field_map() {
     let data = build_field_map_bin(&[]);
     let entries = parse_field_map(&data).unwrap();
@@ -290,7 +468,7 @@ fn parse_empty_field_map() {
 }
 
 #[test]
-fn field_map_v6_parses_normalized_reference_contracts_types_and_role_bindings() {
+fn field_map_v7_parses_normalized_reference_contracts_types_and_role_bindings() {
     let metadata = parse_field_map(&build_reference_field_map_bin()).unwrap();
     assert_eq!(metadata.script_types.len(), 1);
     assert_eq!(metadata.reference_types.len(), 1);
@@ -459,19 +637,20 @@ fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
 }
 
 #[test]
-fn field_map_v6_rejects_v5_without_a_compatibility_path() {
+fn field_map_v7_rejects_v6_without_a_compatibility_path() {
     let mut data = build_field_map_bin(&[]);
-    data[4..6].copy_from_slice(&5u16.to_le_bytes());
+    data[4..6].copy_from_slice(&6u16.to_le_bytes());
     assert!(parse_field_map(&data)
         .unwrap_err()
         .to_string()
-        .contains("unsupported field_map version: 5"));
+        .contains("unsupported field_map version: 6"));
 }
 
 #[test]
-fn field_map_v6_rejects_rid_roles_without_a_contract() {
-    let entry = FieldBlobEntry {
+fn field_map_v7_rejects_rid_roles_without_a_contract() {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 0x20,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 8,
         blob_alignment: 8,
@@ -484,7 +663,8 @@ fn field_map_v6_rejects_rid_roles_without_a_contract() {
         dynamic_fields: vec![],
         default_blob: vec![0; 8],
         dynamic_defaults: vec![],
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
     assert!(parse_field_map(&build_field_map_bin(&[entry]))
         .unwrap_err()
         .to_string()
@@ -498,6 +678,7 @@ fn fixed_layout_entry(
 ) -> FieldBlobEntry {
     FieldBlobEntry {
         type_id: 0xF1ED,
+        layout_fingerprint: MALFORMED_LAYOUT_FINGERPRINT,
         type_aliases: vec![],
         blob_size,
         blob_alignment,
@@ -518,7 +699,7 @@ fn fixed_field(name: &str, type_tag: u8, ecs_offset: u16) -> FieldEntry {
 }
 
 #[test]
-fn field_map_v6_rejects_invalid_fixed_layout_offsets_and_bounds() {
+fn field_map_v7_rejects_invalid_fixed_layout_offsets_and_bounds() {
     let non_monotonic = fixed_layout_entry(
         vec![
             fixed_field("Enabled", DYNAMIC_TAG_BOOL, 0),
@@ -568,7 +749,7 @@ fn field_map_v6_rejects_invalid_fixed_layout_offsets_and_bounds() {
 }
 
 #[test]
-fn field_map_v6_rejects_unsupported_fixed_tags_and_invalid_blob_geometry() {
+fn field_map_v7_rejects_unsupported_fixed_tags_and_invalid_blob_geometry() {
     let unsupported = fixed_layout_entry(vec![fixed_field("Text", DYNAMIC_TAG_STRING, 0)], 4, 1);
     assert!(parse_field_map(&build_field_map_bin(&[unsupported]))
         .unwrap_err()
@@ -595,7 +776,7 @@ fn field_map_v6_rejects_unsupported_fixed_tags_and_invalid_blob_geometry() {
 }
 
 #[test]
-fn field_map_v6_rejects_unsorted_and_unused_reference_contracts() {
+fn field_map_v7_rejects_unsorted_and_unused_reference_contracts() {
     let mut unsorted = Vec::new();
     unsorted.extend_from_slice(MAGIC);
     unsorted.extend_from_slice(&VERSION.to_le_bytes());
@@ -626,6 +807,7 @@ fn field_map_v6_rejects_unsorted_and_unused_reference_contracts() {
     write_test_string(&mut unused, implementer_name);
     unused.push(1);
     unused.extend_from_slice(&implementer_id.to_le_bytes());
+    unused.extend_from_slice(&MALFORMED_LAYOUT_FINGERPRINT.to_le_bytes());
     unused.extend_from_slice(&0u16.to_le_bytes());
     unused.extend_from_slice(&0u32.to_le_bytes());
     unused.extend_from_slice(&1u32.to_le_bytes());
@@ -633,15 +815,17 @@ fn field_map_v6_rejects_unsorted_and_unused_reference_contracts() {
     unused.extend_from_slice(&0u16.to_le_bytes());
     unused.extend_from_slice(&2u32.to_le_bytes());
     unused.extend_from_slice(b"{}");
-    assert!(parse_field_map(&unused)
-        .unwrap_err()
-        .to_string()
-        .contains("not used by any RID role"));
+    let error = parse_field_map(&unused).unwrap_err();
+    assert!(
+        error.to_string().contains("not used by any RID role"),
+        "unexpected error: {error}"
+    );
 }
 
 fn aliased_field_map_entry() -> FieldBlobEntry {
-    FieldBlobEntry {
+    crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 10,
+        layout_fingerprint: 0,
         type_aliases: vec![2, 3],
         blob_size: 4,
         blob_alignment: 4,
@@ -671,11 +855,12 @@ fn aliased_field_map_entry() -> FieldBlobEntry {
             name: "Items".into(),
             bytes: 0i32.to_le_bytes().to_vec(),
         }],
-    }
+    })
+    .expect("seal canonical v7 field-map fixture")
 }
 
 #[test]
-fn field_map_v6_round_trips_alias_metadata_and_resolves_type_aliases() {
+fn field_map_v7_round_trips_alias_metadata_and_resolves_type_aliases() {
     let entry = aliased_field_map_entry();
     let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
     assert_eq!(parsed.script_types, vec![entry]);
@@ -685,7 +870,7 @@ fn field_map_v6_round_trips_alias_metadata_and_resolves_type_aliases() {
 }
 
 #[test]
-fn field_map_v6_rejects_v5_and_invalid_alias_contracts() {
+fn field_map_v7_rejects_v5_and_invalid_alias_contracts() {
     let mut v5 = build_field_map_bin(&[]);
     v5[4..6].copy_from_slice(&5u16.to_le_bytes());
     assert!(parse_field_map(&v5)
@@ -746,7 +931,7 @@ fn field_map_v6_rejects_v5_and_invalid_alias_contracts() {
 }
 
 #[test]
-fn field_map_v6_defaults_accept_only_canonical_paths() {
+fn field_map_v7_defaults_accept_only_canonical_paths() {
     let data = replace_single_entry_defaults(
         build_field_map_bin(&[aliased_field_map_entry()]),
         r#"{"Legacy.Count":0,"Items":[]}"#,
@@ -773,8 +958,9 @@ fn named_field_map_loader_requires_exact_manifest_entries_including_fieldless_be
     current.type_id = current_id;
     current.type_aliases.push(legacy_id);
     current.type_aliases.sort_unstable();
-    let fieldless = FieldBlobEntry {
+    let fieldless = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: fieldless_id,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
@@ -782,7 +968,8 @@ fn named_field_map_loader_requires_exact_manifest_entries_including_fieldless_be
         dynamic_fields: vec![],
         default_blob: vec![],
         dynamic_defaults: vec![],
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
     std::fs::write(
         dir.join("field_map.bin"),
         build_field_map_bin(&[current, fieldless]),
@@ -824,13 +1011,17 @@ fn named_field_map_loader_requires_exact_manifest_entries_including_fieldless_be
     assert!(map
         .validate_canonical_registrations([("Game.Current", current_id)])
         .is_err());
-    map.validate_canonical_registration("Game.Current", current_id)
+    let current_layout = map.get_by_id(current_id).unwrap().layout_fingerprint;
+    map.validate_canonical_registration("Game.Current", current_id, current_layout)
         .unwrap();
     assert!(map
-        .validate_canonical_registration("Game.Current", 2)
+        .validate_canonical_registration("Game.Current", 2, current_layout)
         .is_err());
     assert!(map
-        .validate_canonical_registration("Game.Unknown", current_id)
+        .validate_canonical_registration("Game.Unknown", current_id, current_layout)
+        .is_err());
+    assert!(map
+        .validate_canonical_registration("Game.Current", current_id, current_layout ^ 1)
         .is_err());
     map.register_name("Game.Current".to_string(), 2);
     map.register_name("Game.Injected".to_string(), current_id);
@@ -906,8 +1097,9 @@ fn parse_single_entry() {
     let mut default_blob = Vec::new();
     default_blob.extend_from_slice(&12.5f32.to_le_bytes());
     default_blob.extend_from_slice(&42i32.to_le_bytes());
-    let entry = FieldBlobEntry {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 0xDEADBEEF,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 8,
         blob_alignment: 4,
@@ -928,7 +1120,8 @@ fn parse_single_entry() {
         dynamic_fields: Vec::new(),
         default_blob,
         dynamic_defaults: Vec::new(),
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
     let data = build_field_map_bin(std::slice::from_ref(&entry));
     let parsed = parse_field_map(&data).unwrap();
     assert_eq!(parsed.script_types.len(), 1);
@@ -937,8 +1130,9 @@ fn parse_single_entry() {
 
 #[test]
 fn parse_dynamic_fields() {
-    let entry = FieldBlobEntry {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 0xD1A,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
@@ -1008,21 +1202,23 @@ fn parse_dynamic_fields() {
                 bytes: (-1i32).to_le_bytes().to_vec(),
             },
         ],
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
     let data = build_field_map_bin(std::slice::from_ref(&entry));
     let parsed = parse_field_map(&data).unwrap();
     assert_eq!(parsed.script_types, vec![entry]);
 }
 
 #[test]
-fn field_map_v6_parses_math_collection_declaration_defaults() {
-    assert_eq!(VERSION, 6);
+fn field_map_v7_parses_math_collection_declaration_defaults() {
+    assert_eq!(VERSION, 7);
     let mut default = 1i32.to_le_bytes().to_vec();
     for component in [1.25f32, -2.5, 3.75] {
         default.extend_from_slice(&component.to_le_bytes());
     }
-    let entry = FieldBlobEntry {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 0x0A7A,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
@@ -1043,7 +1239,8 @@ fn field_map_v6_parses_math_collection_declaration_defaults() {
             name: "Positions".to_owned(),
             bytes: default,
         }],
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
 
     let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
     assert_eq!(parsed.script_types, vec![entry]);
@@ -1051,8 +1248,9 @@ fn field_map_v6_parses_math_collection_declaration_defaults() {
 
 #[test]
 fn field_map_rejects_malformed_math_collection_declaration_defaults() {
-    let entry = FieldBlobEntry {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 0x0A7B,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
@@ -1073,7 +1271,8 @@ fn field_map_rejects_malformed_math_collection_declaration_defaults() {
             name: "Positions".to_owned(),
             bytes: 0i32.to_le_bytes().to_vec(),
         }],
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
     let data = replace_single_entry_defaults(
         build_field_map_bin(&[entry]),
         r#"{"Positions":[[1.0,2.0]]}"#,
@@ -1310,8 +1509,9 @@ fn field_map_rejects_reference_tags_as_dictionary_keys() {
 
 #[test]
 fn parse_seeds_native_dictionary_defaults() {
-    let entry = FieldBlobEntry {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 0xD1C7,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
@@ -1332,7 +1532,8 @@ fn parse_seeds_native_dictionary_defaults() {
             name: "Lookup".to_owned(),
             bytes: (-1i32).to_le_bytes().to_vec(),
         }],
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
 
     let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
     assert_eq!(parsed.script_types, vec![entry]);
@@ -1340,8 +1541,9 @@ fn parse_seeds_native_dictionary_defaults() {
 
 #[test]
 fn parse_accepts_ordered_pair_defaults_for_string_key_dictionaries() {
-    let entry = FieldBlobEntry {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 0xD1C8,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
@@ -1362,7 +1564,8 @@ fn parse_accepts_ordered_pair_defaults_for_string_key_dictionaries() {
             name: "Lookup".to_owned(),
             bytes: (-1i32).to_le_bytes().to_vec(),
         }],
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
     let data = replace_single_entry_defaults(
         build_field_map_bin(&[entry]),
         r#"{"Lookup":[["beta",2],["alpha",1]]}"#,
@@ -1381,8 +1584,9 @@ fn parse_accepts_ordered_pair_defaults_for_string_key_dictionaries() {
 
 #[test]
 fn parse_rejects_json_object_dictionary_declaration_defaults() {
-    let entry = FieldBlobEntry {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 0xD1C9,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
@@ -1403,7 +1607,8 @@ fn parse_rejects_json_object_dictionary_declaration_defaults() {
             name: "Lookup".to_owned(),
             bytes: (-1i32).to_le_bytes().to_vec(),
         }],
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
     let data = replace_single_entry_defaults(
         build_field_map_bin(&[entry]),
         r#"{"Lookup":{"beta":2,"alpha":1}}"#,
@@ -1416,12 +1621,13 @@ fn parse_rejects_json_object_dictionary_declaration_defaults() {
 }
 
 #[test]
-fn field_map_v6_parses_set_kind_and_declaration_default() {
-    assert_eq!(VERSION, 6);
+fn field_map_v7_parses_set_kind_and_declaration_default() {
+    assert_eq!(VERSION, 7);
     let mut default = 1i32.to_le_bytes().to_vec();
     default.extend_from_slice(&7i32.to_le_bytes());
-    let entry = FieldBlobEntry {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 0x5E7,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
@@ -1442,7 +1648,8 @@ fn field_map_v6_parses_set_kind_and_declaration_default() {
             name: "Values".to_owned(),
             bytes: default,
         }],
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
 
     let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
     assert_eq!(parsed.script_types, vec![entry]);
@@ -1450,8 +1657,9 @@ fn field_map_v6_parses_set_kind_and_declaration_default() {
 
 #[test]
 fn parse_does_not_seed_unwoven_dynamic_scalar_defaults() {
-    let entry = FieldBlobEntry {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 0xD1C8,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
@@ -1469,7 +1677,8 @@ fn parse_does_not_seed_unwoven_dynamic_scalar_defaults() {
         }],
         default_blob: Vec::new(),
         dynamic_defaults: Vec::new(),
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
 
     let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
     assert_eq!(parsed.script_types, vec![entry]);
@@ -1477,8 +1686,9 @@ fn parse_does_not_seed_unwoven_dynamic_scalar_defaults() {
 
 #[test]
 fn parse_rejects_malformed_fixed_declaration_default() {
-    let entry = FieldBlobEntry {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 0xBAD1,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 4,
         blob_alignment: 4,
@@ -1491,7 +1701,8 @@ fn parse_rejects_malformed_fixed_declaration_default() {
         dynamic_fields: Vec::new(),
         default_blob: vec![0; 4],
         dynamic_defaults: Vec::new(),
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
     let data =
         replace_single_entry_defaults(build_field_map_bin(&[entry]), r#"{"Speed":"not-a-number"}"#);
     let error = parse_field_map(&data).unwrap_err();
@@ -1500,8 +1711,9 @@ fn parse_rejects_malformed_fixed_declaration_default() {
 
 #[test]
 fn parse_accepts_csharp_round_trip_text_for_f32_max() {
-    let entry = FieldBlobEntry {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 0xF32A,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 12,
         blob_alignment: 4,
@@ -1522,7 +1734,8 @@ fn parse_accepts_csharp_round_trip_text_for_f32_max() {
         dynamic_fields: Vec::new(),
         default_blob: vec![0; 12],
         dynamic_defaults: Vec::new(),
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
     let data = replace_single_entry_defaults(
         build_field_map_bin(&[entry]),
         r#"{"Scalar":3.4028235e38,"Vector":[3.4028235e38,-3.4028235e38]}"#,
@@ -1550,8 +1763,9 @@ fn parse_accepts_csharp_round_trip_text_for_dynamic_f32_max() {
         name: "Values".to_owned(),
         aliases: vec![],
     };
-    let entry = FieldBlobEntry {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 0xF32B,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
@@ -1562,7 +1776,8 @@ fn parse_accepts_csharp_round_trip_text_for_dynamic_f32_max() {
             name: "Values".to_owned(),
             bytes: 0i32.to_le_bytes().to_vec(),
         }],
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
     let data = replace_single_entry_defaults(
         build_field_map_bin(&[entry]),
         r#"{"Values":[3.4028235e38]}"#,
@@ -1591,8 +1806,9 @@ fn parse_rejects_out_of_range_dynamic_float_default() {
     };
     let mut bytes = 1i32.to_le_bytes().to_vec();
     bytes.extend_from_slice(&1.0f32.to_le_bytes());
-    let entry = FieldBlobEntry {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 0xBAD2,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
@@ -1603,7 +1819,8 @@ fn parse_rejects_out_of_range_dynamic_float_default() {
             name: "Values".to_owned(),
             bytes,
         }],
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
     let data =
         replace_single_entry_defaults(build_field_map_bin(&[entry]), r#"{"Values":[1e300]}"#);
     assert!(parse_field_map(&data).is_err());
@@ -1624,8 +1841,9 @@ fn parse_rejects_invalid_dynamic_reference_default() {
     };
     let mut bytes = 1i32.to_le_bytes().to_vec();
     bytes.extend_from_slice(&[0; 16]);
-    let entry = FieldBlobEntry {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 0xBAD3,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
@@ -1636,7 +1854,8 @@ fn parse_rejects_invalid_dynamic_reference_default() {
             name: "Targets".to_owned(),
             bytes,
         }],
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
     let data = replace_single_entry_defaults(
         build_field_map_bin(&[entry]),
         r#"{"Targets":["not-a-uuid"]}"#,
@@ -1647,8 +1866,9 @@ fn parse_rejects_invalid_dynamic_reference_default() {
 #[test]
 fn parse_multiple_entries() {
     let entries = vec![
-        FieldBlobEntry {
+        crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: 1,
+            layout_fingerprint: 0,
             type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
@@ -1661,9 +1881,11 @@ fn parse_multiple_entries() {
             dynamic_fields: Vec::new(),
             default_blob: vec![0; 4],
             dynamic_defaults: Vec::new(),
-        },
-        FieldBlobEntry {
+        })
+        .expect("seal canonical v7 field-map fixture"),
+        crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: 2,
+            layout_fingerprint: 0,
             type_aliases: vec![],
             blob_size: 16,
             blob_alignment: 8,
@@ -1676,7 +1898,8 @@ fn parse_multiple_entries() {
             dynamic_fields: Vec::new(),
             default_blob: vec![0; 16],
             dynamic_defaults: Vec::new(),
-        },
+        })
+        .expect("seal canonical v7 field-map fixture"),
     ];
     let data = build_field_map_bin(&entries);
     let parsed = parse_field_map(&data).unwrap();
@@ -1705,7 +1928,7 @@ fn unsupported_version_returns_error() {
 }
 
 #[test]
-fn field_map_v6_rejects_truncated_layouts_and_trailing_bytes() {
+fn field_map_v7_rejects_truncated_layouts_and_trailing_bytes() {
     let field = DynamicFieldEntry {
         element_layout: Vec::new(),
         key_layout: Vec::new(),
@@ -1718,15 +1941,23 @@ fn field_map_v6_rejects_truncated_layouts_and_trailing_bytes() {
         aliases: vec![],
     };
     let mut truncated = build_single_dynamic_field_map(&field, serde_json::json!([]));
-    let layout_start = 34 + field.name.len();
+    let layout_start = truncated
+        .windows(field.name.len())
+        .position(|window| window == field.name.as_bytes())
+        .expect("dynamic field name")
+        + field.name.len()
+        + 2;
     truncated.truncate(layout_start);
     truncated.extend_from_slice(&1u16.to_le_bytes());
     truncated.push(DYNAMIC_TAG_I32);
+    truncated.extend_from_slice(&u16::MAX.to_le_bytes());
     truncated.extend_from_slice(&5u16.to_le_bytes());
     truncated.extend_from_slice(b"ab");
+    let error = parse_field_map(&truncated).unwrap_err();
     assert_eq!(
-        parse_field_map(&truncated).unwrap_err().kind(),
-        std::io::ErrorKind::UnexpectedEof
+        error.kind(),
+        std::io::ErrorKind::UnexpectedEof,
+        "unexpected error: {error}"
     );
 
     let mut trailing = build_field_map_bin(&[]);
@@ -1994,8 +2225,9 @@ fn extended_fixed_integer_tags_round_trip_through_defaults_and_toml() {
     default_blob[0] = (-7i8).to_le_bytes()[0];
     default_blob[2..4].copy_from_slice(&65000u16.to_le_bytes());
     default_blob[4..6].copy_from_slice(&937u16.to_le_bytes());
-    let entry = FieldBlobEntry {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 0xE17E,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 6,
         blob_alignment: 2,
@@ -2003,7 +2235,8 @@ fn extended_fixed_integer_tags_round_trip_through_defaults_and_toml() {
         dynamic_fields: Vec::new(),
         default_blob,
         dynamic_defaults: Vec::new(),
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
 
     let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
     assert_eq!(parsed.script_types, vec![entry.clone()]);
@@ -2703,8 +2936,9 @@ fn round_trip_via_file() {
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("field_map.bin");
 
-    let entry = FieldBlobEntry {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: 42,
+        layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 4,
         blob_alignment: 4,
@@ -2717,7 +2951,8 @@ fn round_trip_via_file() {
         dynamic_fields: Vec::new(),
         default_blob: vec![0; 4],
         dynamic_defaults: Vec::new(),
-    };
+    })
+    .expect("seal canonical v7 field-map fixture");
     let data = build_field_map_bin(std::slice::from_ref(&entry));
     std::fs::write(&path, &data).unwrap();
 
@@ -2783,7 +3018,7 @@ fn aggregate_value(number: i64, weight: f64, target: &str, label: &str) -> toml:
 }
 
 #[test]
-fn field_map_v6_round_trips_aggregate_role_layouts_and_defaults() {
+fn field_map_v7_round_trips_aggregate_role_layouts_and_defaults() {
     let target = "12345678-1234-5678-9abc-def012345678";
     let field = DynamicFieldEntry {
         element_layout: Vec::new(),
@@ -2843,7 +3078,7 @@ fn field_map_v6_round_trips_aggregate_role_layouts_and_defaults() {
 }
 
 #[test]
-fn field_map_v6_rejects_malformed_aggregate_layout_contracts() {
+fn field_map_v7_rejects_malformed_aggregate_layout_contracts() {
     let leaf = AggregateLeaf {
         path: "Value".to_owned(),
         tag: DYNAMIC_TAG_I32,

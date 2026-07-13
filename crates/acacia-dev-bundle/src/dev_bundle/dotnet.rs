@@ -19,7 +19,7 @@ pub(super) fn clean_dotnet(
     let mut projects = vec![
         "dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj",
         "dotnet/Acacia/Engine/Acacia.Engine.csproj",
-        "dotnet/Acacia/FieldScanner/FieldScanner.csproj",
+        "dotnet/Acacia/Weaver/Acacia.Weaver.csproj",
     ];
     if artifacts.contains(&BundleArtifact::ManagedEditor) {
         projects.push("dotnet/Acacia/Editor/Acacia.Editor.csproj");
@@ -99,7 +99,7 @@ pub(super) fn build_dotnet(
         "dotnet",
         &[
             "build".to_string(),
-            root.join("dotnet/Acacia/FieldScanner/FieldScanner.csproj")
+            root.join("dotnet/Acacia/Weaver/Acacia.Weaver.csproj")
                 .display()
                 .to_string(),
             "-c".to_string(),
@@ -139,8 +139,8 @@ pub(super) fn copy_dotnet_bundle(
         .join("dotnet/Acacia/SourceGenerator/bin")
         .join(dotnet_config)
         .join("netstandard2.0");
-    let field_scanner_dir = root
-        .join("dotnet/Acacia/FieldScanner/bin")
+    let weaver_dir = root
+        .join("dotnet/Acacia/Weaver/bin")
         .join(dotnet_config)
         .join("net10.0");
     let mut files = vec![
@@ -157,5 +157,5 @@ pub(super) fn copy_dotnet_bundle(
     for file in files {
         copy_file_to_dir(&file, bundle_dir)?;
     }
-    copy_dir_contents(&field_scanner_dir, bundle_dir)
+    copy_dir_contents(&weaver_dir, bundle_dir)
 }

@@ -3,8 +3,7 @@ use super::{workspace_root, CliError};
 /// Build the Acacia IL weaver host tool so the weave target injected into the
 /// game's `Directory.Build.props` has a binary to invoke.
 ///
-/// The weaver is a standalone `dotnet` tool (mirroring `Acacia.FieldScanner` and
-/// the source generator): the Rust build compiles it once from the in-repo
+/// The weaver is a standalone `dotnet` tool: the Rust build compiles it once from the in-repo
 /// managed tree and the generated MSBuild target references the built
 /// `Acacia.Weaver.dll` by absolute path. The build is incremental (~1s when up to
 /// date). Built in `Release` so the tool binary is deterministic and matches the

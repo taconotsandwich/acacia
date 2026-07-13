@@ -198,7 +198,7 @@ fn run_dotnet_coverage(root: &Path, coverage_dir: &Path) -> Result<(), String> {
     for project in [
         "dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj",
         "dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj",
-        "dotnet/Acacia/FieldScanner/Tests/ScannerTests.csproj",
+        "dotnet/Acacia/Weaver/Tests/WeaverTests.csproj",
     ] {
         println!();
         println!("==> dotnet test: {project}");

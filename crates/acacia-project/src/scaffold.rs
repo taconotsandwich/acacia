@@ -286,6 +286,7 @@ fn finalize_sample_project(
                     paths,
                     &package_defines,
                     entry_csproj.as_deref(),
+                    &[],
                 )?;
             }
             None => {
@@ -524,6 +525,7 @@ fn create_project_package_driven(
                 paths,
                 &package_defines,
                 Some(&entry_csproj),
+                &[],
             )?,
             None => {
                 tracing::warn!(
@@ -1011,6 +1013,18 @@ mod tests {
         );
         assert!(content.contains("AfterTargets=\"ResolveAssemblyReferences\""));
         assert!(content.contains("--import-references"));
+        assert!(content.contains("--metadata-out"));
+        assert!(!content.contains("'%(ReferencePath.HintPath)' != ''"));
+        assert!(content.contains("Name=\"AcaciaWriteMetadataAssemblyList\""));
+        assert!(content.contains("$(AcaciaMetadataAssemblyList)"));
+        assert!(content.contains("<_AcaciaMetadataAssembly Include=\"$(TargetPath)\" />"));
+        assert!(content.contains("ReferenceSourceTarget)' == 'ProjectReference"));
+        assert!(content.contains("Filename)' != 'Acacia.Engine'"));
+        assert!(content.contains("@(_AcaciaImportMetadata)"));
+        assert!(content.contains(&format!(
+            "Inputs=\"@(IntermediateAssembly);{}\"",
+            weaver_dll.to_string_lossy()
+        )));
         // The build-output redirect is emitted unconditionally now that the
         // engine is native-only.
         assert!(
@@ -1021,6 +1035,75 @@ mod tests {
             !content.contains("AcaciaBrowserWasm"),
             "native-only props must not reference AcaciaBrowserWasm"
         );
+    }
+
+    #[test]
+    fn rebuilt_weaver_invalidates_the_incremental_weave_marker() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("weaver-input-test");
+        std::fs::create_dir_all(&project_path).unwrap();
+        let engine_dll = dir.path().join("Acacia.Engine.dll");
+        let weaver_dll = dir.path().join("Acacia.Weaver.dll");
+        std::fs::write(&engine_dll, b"engine").unwrap();
+        std::fs::write(&weaver_dll, b"weaver-v1").unwrap();
+        let paths = EnginePaths {
+            engine_dll,
+            source_generator_dll: None,
+            weaver_dll: Some(weaver_dll.clone()),
+        };
+
+        generate_directory_build_props(&project_path, &paths, "", None, &[]).unwrap();
+        let content = std::fs::read_to_string(project_path.join("Directory.Build.props")).unwrap();
+
+        assert!(content.contains(&format!(
+            "Inputs=\"@(IntermediateAssembly);{}\"",
+            weaver_dll.to_string_lossy()
+        )));
+        assert!(
+            content.contains("Outputs=\"@(IntermediateAssembly-&gt;'%(FullPath).acaciaweaved')\"")
+        );
+    }
+
+    #[test]
+    fn managed_package_projects_are_modules_in_the_single_entry_graph() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("package-reference-test");
+        std::fs::create_dir_all(&project_path).unwrap();
+        let engine_dll = dir.path().join("Acacia.Engine.dll");
+        let weaver_dll = dir.path().join("Acacia.Weaver.dll");
+        let entry_csproj = project_path.join("Game.csproj");
+        let package_csproj = dir.path().join("PackageScripts.csproj");
+        for path in [&engine_dll, &weaver_dll, &entry_csproj, &package_csproj] {
+            std::fs::write(path, b"fixture").unwrap();
+        }
+        let paths = EnginePaths {
+            engine_dll,
+            source_generator_dll: None,
+            weaver_dll: Some(weaver_dll),
+        };
+
+        generate_directory_build_props(
+            &project_path,
+            &paths,
+            "",
+            Some(&entry_csproj),
+            std::slice::from_ref(&package_csproj),
+        )
+        .unwrap();
+        let content = std::fs::read_to_string(project_path.join("Directory.Build.props")).unwrap();
+
+        assert!(content.contains(&format!(
+            "<PropertyGroup Condition=\"'$(MSBuildProjectFullPath)' == '{}'\">",
+            entry_csproj.canonicalize().unwrap().display()
+        )));
+        assert!(content.contains("<ItemGroup Condition=\"'$(AcaciaEntryAssembly)' == 'true'\">"));
+        assert!(content.contains(&format!(
+            "<ProjectReference Include=\"{}\" />",
+            package_csproj.display()
+        )));
+        assert!(content.contains("<_AcaciaMetadataAssembly Include=\"$(TargetPath)\" />"));
+        assert!(content.contains("ReferenceSourceTarget)' == 'ProjectReference"));
+        assert!(content.contains("Filename)' != 'Acacia.Engine'"));
     }
 
     #[test]

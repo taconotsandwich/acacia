@@ -9,7 +9,6 @@ use super::process::{run_cancellable_command, BuildCancelHandle};
 
 pub(in crate::project) struct EditorDotnetTools {
     pub(in crate::project) engine_paths: scaffold::EnginePaths,
-    pub(in crate::project) field_scanner_dll: Option<PathBuf>,
     pub(in crate::project) source: EditorDotnetToolSource,
 }
 
@@ -34,12 +33,14 @@ pub(in crate::project) fn write_directory_build_props_if_available(
     };
     let manifest = ProjectManifest::load(project_dir)?;
     let package_defines = managed_package_defines_for_manifest(&manifest)?;
+    let package_script_projects = resolve_existing_package_script_projects(project_dir, &manifest)?;
     let entry_csproj = resolve_entry_game_csproj(project_dir, &manifest);
     scaffold::generate_directory_build_props(
         project_dir,
         &paths,
         &package_defines,
         entry_csproj.as_deref(),
+        &package_script_projects,
     )?;
     Ok(())
 }
@@ -50,19 +51,93 @@ pub(super) fn refresh_directory_build_props(
     package_defines: &str,
     entry_csproj: Option<&Path>,
 ) -> Result<(), EditorProjectError> {
+    let manifest = ProjectManifest::load(project_dir)?;
+    let package_script_projects = resolve_existing_package_script_projects(project_dir, &manifest)?;
     if let Some(tools) = tools {
         scaffold::generate_directory_build_props(
             project_dir,
             &tools.engine_paths,
             package_defines,
             entry_csproj,
+            &package_script_projects,
         )?;
         return Ok(());
     }
-    if project_dir.join("Directory.Build.props").exists() {
+    if project_dir.join("Directory.Build.props").exists() && package_script_projects.is_empty() {
         return Ok(());
     }
     Err(EditorProjectError::EnginePathsUnavailable)
+}
+
+pub(in crate::project) fn resolve_existing_package_script_projects(
+    project_dir: &Path,
+    manifest: &ProjectManifest,
+) -> Result<Vec<PathBuf>, EditorProjectError> {
+    let mut package_dirs = std::collections::BTreeMap::<String, PathBuf>::new();
+    let mut unresolved = std::collections::BTreeSet::<String>::new();
+    let lockfile_path = project_dir.join("packages.lock");
+    if lockfile_path.is_file() {
+        let text = std::fs::read_to_string(&lockfile_path)?;
+        let lockfile = acacia_pkg::lockfile::Lockfile::from_toml(&text)
+            .map_err(|error| EditorProjectError::PackageScriptsInvalid(error.to_string()))?;
+        for package in lockfile.packages {
+            let checkout = project_dir.join(".acacia-packages").join(&package.name);
+            if checkout.is_dir() {
+                package_dirs.insert(package.name, checkout);
+            } else {
+                unresolved.insert(package.name);
+            }
+        }
+    }
+
+    let overrides = acacia_pkg::local_overrides::LocalOverrides::load(project_dir)
+        .map_err(|error| EditorProjectError::PackageScriptsInvalid(error.to_string()))?;
+    for (name, dependency) in &manifest.packages {
+        let path = overrides
+            .get(name)
+            .map(Path::to_path_buf)
+            .or_else(|| dependency.path.as_ref().map(PathBuf::from));
+        let Some(path) = path else {
+            continue;
+        };
+        let path = if path.is_absolute() {
+            path
+        } else {
+            project_dir.join(path)
+        };
+        if path.is_dir() {
+            package_dirs.insert(name.clone(), path);
+            unresolved.remove(name);
+        } else {
+            return Err(EditorProjectError::PackageScriptsInvalid(format!(
+                "package '{name}' resolves to missing directory {}; run an Acacia package build/install before Build Scripts",
+                path.display()
+            )));
+        }
+    }
+
+    for name in manifest.packages.keys() {
+        if !package_dirs.contains_key(name) {
+            unresolved.insert(name.clone());
+        }
+    }
+    if !unresolved.is_empty() {
+        return Err(EditorProjectError::PackageScriptsInvalid(format!(
+            "package sources are unavailable for {}; run an Acacia package build/install before Build Scripts",
+            unresolved.into_iter().collect::<Vec<_>>().join(", ")
+        )));
+    }
+
+    acacia_pkg::csharp::resolve_package_script_projects(
+        &package_dirs.into_iter().collect::<Vec<_>>(),
+    )
+    .map(|projects| {
+        projects
+            .into_iter()
+            .map(|project| project.project_path)
+            .collect()
+    })
+    .map_err(|error| EditorProjectError::PackageScriptsInvalid(error.to_string()))
 }
 
 /// Best-effort resolution of the entry game csproj for props generation. Returns
@@ -152,7 +227,6 @@ fn workspace_dotnet_tool_candidates() -> Vec<PathBuf> {
     vec![
         workspace.join("dotnet/Acacia/Engine/bin/Debug/net10.0"),
         workspace.join("dotnet/Acacia/SourceGenerator/bin/Debug/netstandard2.0"),
-        workspace.join("dotnet/Acacia/FieldScanner/bin/Debug/net10.0"),
         workspace.join("dotnet/Acacia/Weaver/bin/Release/net10.0"),
         workspace.join("dotnet/Acacia/Weaver/bin/Debug/net10.0"),
     ]
@@ -176,11 +250,6 @@ pub(in crate::project) fn resolve_editor_dotnet_tools_from_candidates(
         .find(|path| path.exists())
     });
 
-    let field_scanner_dll = candidates
-        .iter()
-        .map(|candidate| candidate.join("FieldScanner.dll"))
-        .find(|path| path.exists());
-
     let weaver_dll = candidates
         .iter()
         .map(|candidate| candidate.join("Acacia.Weaver.dll"))
@@ -192,7 +261,6 @@ pub(in crate::project) fn resolve_editor_dotnet_tools_from_candidates(
             source_generator_dll,
             weaver_dll,
         },
-        field_scanner_dll,
         source,
     })
 }
@@ -330,14 +398,14 @@ pub(super) fn ensure_editor_engine_dll(
     )))
 }
 
-/// Runs the field scanner over the just-built script assembly and returns its
+/// Extracts shipped metadata from the exact post-weave assembly graph and returns its
 /// resolved path, so callers (namely [`super::run_build_scripts_blocking`]) can
 /// report the exact assembly the build produced without re-deriving the
 /// `AssemblyName` convention a second time.
-pub(super) fn run_field_scanner(
+pub(super) fn run_script_metadata_extraction(
     csproj: &Path,
     output_dir: &Path,
-    field_scan_output_dir: &Path,
+    metadata_assembly_list: &Path,
     tools: Option<&EditorDotnetTools>,
     cancel: &BuildCancelHandle,
 ) -> Result<PathBuf, EditorProjectError> {
@@ -352,30 +420,19 @@ pub(super) fn run_field_scanner(
         )));
     }
 
-    std::fs::create_dir_all(field_scan_output_dir)?;
+    let weaver_dll = tools
+        .and_then(|resolved| resolved.engine_paths.weaver_dll.as_deref())
+        .ok_or_else(|| EditorProjectError::WeaverUnavailable("Acacia.Weaver.dll".to_string()))?;
+    let assemblies = load_metadata_assemblies(metadata_assembly_list)?;
     let mut command = Command::new("dotnet");
-    if let Some(scanner_dll) = tools.and_then(|tools| tools.field_scanner_dll.as_ref()) {
-        command.arg(scanner_dll);
-    } else {
-        let workspace = workspace_root();
-        let scanner_project = workspace.join("dotnet/Acacia/FieldScanner/FieldScanner.csproj");
-        if !scanner_project.exists() {
-            return Err(EditorProjectError::FieldScannerUnavailable(
-                scanner_project.display().to_string(),
-            ));
-        }
-        command
-            .arg("run")
-            .arg("--project")
-            .arg(&scanner_project)
-            .arg("--");
+    command.arg(weaver_dll).arg("--metadata");
+    for assembly in &assemblies {
+        command.arg("--assembly").arg(assembly);
     }
     command
-        .arg("--assembly")
-        .arg(&assembly)
-        .arg("--rust-output")
-        .arg(field_scan_output_dir)
-        .arg("--bin-output")
+        .arg("--rust-output-dir")
+        .arg(output_dir)
+        .arg("--binary-output-dir")
         .arg(output_dir)
         .current_dir(output_dir)
         .env("PWD", output_dir);
@@ -384,16 +441,78 @@ pub(super) fn run_field_scanner(
     })?;
 
     if output.status.success() {
+        for artifact in [
+            "script_fields.rs",
+            "field_map.bin",
+            "behavior_manifest.json",
+            "data_manifest.json",
+            "descriptor_manifest.json",
+        ] {
+            let path = output_dir.join(artifact);
+            if !path.is_file() {
+                return Err(EditorProjectError::ScriptMetadataFailed(format!(
+                    "Acacia.Weaver did not produce {}",
+                    path.display()
+                )));
+            }
+        }
         return Ok(assembly);
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
-    Err(EditorProjectError::FieldScannerFailed(format!(
+    Err(EditorProjectError::ScriptMetadataFailed(format!(
         "stdout: {}; stderr: {}",
         stdout.trim(),
         stderr.trim()
     )))
+}
+
+pub(super) fn reset_metadata_assembly_list(path: &Path) -> Result<(), EditorProjectError> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    if path.exists() {
+        std::fs::remove_file(path)?;
+    }
+    Ok(())
+}
+
+fn load_metadata_assemblies(path: &Path) -> Result<Vec<PathBuf>, EditorProjectError> {
+    let text = std::fs::read_to_string(path).map_err(|error| {
+        EditorProjectError::ScriptMetadataFailed(format!(
+            "managed build did not produce metadata assembly list {}: {error}",
+            path.display()
+        ))
+    })?;
+    let mut assemblies = Vec::new();
+    for raw in text.lines() {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let assembly = PathBuf::from(trimmed);
+        if assembly.extension().and_then(|value| value.to_str()) != Some("dll") {
+            return Err(EditorProjectError::ScriptMetadataFailed(format!(
+                "metadata assembly list contains a non-DLL path: {}",
+                assembly.display()
+            )));
+        }
+        assemblies.push(assembly.canonicalize().map_err(|error| {
+            EditorProjectError::ScriptMetadataFailed(format!(
+                "metadata assembly {} is unavailable: {error}",
+                assembly.display()
+            ))
+        })?);
+    }
+    assemblies.sort();
+    assemblies.dedup();
+    if assemblies.is_empty() {
+        return Err(EditorProjectError::ScriptMetadataFailed(
+            "managed build metadata assembly list was empty".to_string(),
+        ));
+    }
+    Ok(assemblies)
 }
 
 fn managed_assembly_name(csproj: &Path) -> String {

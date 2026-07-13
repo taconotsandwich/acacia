@@ -284,7 +284,8 @@
        Directory.Build.props), the engine is an in-repo project, so its weave hook
        lives here and mirrors the game target's discipline: it hooks
        AfterTargets="Compile" (so it rewrites the intermediate assembly before it
-       is copied to bin/scanned), stamps Inputs/Outputs for incrementality, and
+       is copied to bin or consumed by metadata extraction), stamps the assembly and exact Weaver tool as
+       Inputs for incrementality, and
        relies on the weaver's own idempotency marker as the belt-and-suspenders
        guard when the target re-runs. The @(ReferencePath) response file feeds the
        Cecil resolver the same implementation references the compiler saw (needed
@@ -293,7 +294,7 @@
        Acacia.Engine reference — the engine does not reference itself. -->
   <Target Name="AcaciaWeaveEngineAssembly"
           AfterTargets="Compile"
-          Inputs="@(IntermediateAssembly)"
+          Inputs="@(IntermediateAssembly);@(AcaciaWeaverTool)"
           Outputs="@(IntermediateAssembly-&gt;'%(FullPath).acaciaweaved')">
     <Error Condition="'@(AcaciaWeaverTool)' == ''"
            Text="Acacia IL weaver tool path was not resolved from the Weaver ProjectReference; the engine assembly cannot be woven." />

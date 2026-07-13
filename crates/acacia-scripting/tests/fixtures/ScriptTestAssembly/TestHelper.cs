@@ -38,6 +38,56 @@ public static class TestHelper
         }
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "verify_entry_package_serializer_composition")]
+    public static int VerifyEntryPackageSerializerComposition()
+    {
+        try
+        {
+            EnsureGeneratedRuntime();
+            ScriptSerializer.CompleteReload();
+            var entry = new PlayerMover();
+            var package = new ScriptPackageAssembly.ReferencedPackageScript();
+            byte[] snapshot = ScriptSerializer.SerializeAll();
+
+            using var stream = new MemoryStream(snapshot);
+            using var reader = new BinaryReader(stream);
+            if (reader.ReadInt32() != 2)
+                return -1;
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < 2; i++)
+            {
+                names.Add(reader.ReadString());
+                int fieldCount = reader.ReadInt32();
+                for (int fieldIndex = 0; fieldIndex < fieldCount; fieldIndex++)
+                {
+                    reader.ReadString();
+                    int length = reader.ReadInt32();
+                    if (length < 0 || reader.ReadBytes(length).Length != length)
+                        return -1;
+                }
+            }
+            if (stream.Position != stream.Length ||
+                !names.Contains("ScriptTestAssembly.PlayerMover") ||
+                !names.Contains("ScriptPackageAssembly.ReferencedPackageScript"))
+            {
+                return -1;
+            }
+
+            ScriptSerializer.DeserializeAll(snapshot);
+            GC.KeepAlive(entry);
+            GC.KeepAlive(package);
+            return 0;
+        }
+        catch
+        {
+            return -1;
+        }
+        finally
+        {
+            ScriptSerializer.CompleteReload();
+        }
+    }
+
     /// <summary>
     /// Create a detached PlayerMover. Its <c>Speed</c> field is woven into the
     /// ECS field blob, so no value is (or can be) assigned here: the test's

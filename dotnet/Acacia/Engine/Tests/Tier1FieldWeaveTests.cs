@@ -129,11 +129,11 @@ public class Tier1FieldWeaveTests
     [Fact]
     public void Woven_offsets_equal_the_generated_manifest_repr_c_layout()
     {
-        // Independent reproduction of the FieldScanner's repr(C) layout over the
+        // Independent reproduction of the shipped metadata compiler's repr(C) layout over the
         // generated manifest. Pinning the weaver's stamped offsets against this
-        // second implementation (fed the same manifest the FieldScanner and the
+        // second implementation (fed the same manifest the metadata compiler and the
         // native side consume) is the cross-implementation offset guarantee: the
-        // woven property, the FieldScanner's field_map, and the native blob all
+        // woven property, the shipped field_map, and the native blob all
         // address the same byte.
         var expected = ExpectedFixedFieldOffsets(ReadManifestJson());
 

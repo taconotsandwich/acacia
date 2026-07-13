@@ -176,11 +176,14 @@ pub enum EditorProjectError {
     #[error("script build was cancelled")]
     BuildCancelled,
 
-    #[error("Acacia.FieldScanner failed: {0}")]
-    FieldScannerFailed(String),
+    #[error("Acacia.Weaver metadata extraction failed: {0}")]
+    ScriptMetadataFailed(String),
 
-    #[error("Acacia.FieldScanner project was not found: {0}")]
-    FieldScannerUnavailable(String),
+    #[error("Acacia.Weaver metadata tool was not found: {0}")]
+    WeaverUnavailable(String),
+
+    #[error("package script build graph is invalid: {0}")]
+    PackageScriptsInvalid(String),
 
     #[error("compiled script manifest was not found: {0}")]
     BehaviorManifestUnavailable(String),

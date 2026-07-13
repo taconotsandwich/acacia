@@ -464,6 +464,7 @@ mod tests {
 
     #[test]
     fn reload_staging_preserves_multiple_scripts_on_one_entity() {
+        const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
         let mut world = acacia_ecs::World::new();
         let entity = world.spawn();
         let mut script_types = ScriptTypeMap::new();
@@ -480,6 +481,7 @@ mod tests {
             script_types.register(
                 script_type_id,
                 name.to_string(),
+                TEST_LAYOUT_FINGERPRINT,
                 CallbackMask::NONE,
                 component_id,
             );

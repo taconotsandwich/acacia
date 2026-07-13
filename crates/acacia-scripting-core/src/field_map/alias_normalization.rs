@@ -228,8 +228,9 @@ mod tests {
     use crate::field_map::{DynamicFieldDefault, FieldEntry, DYNAMIC_TAG_I32, FIELD_TAG_NODE_REF};
 
     fn entry() -> FieldBlobEntry {
-        FieldBlobEntry {
+        crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: 1,
+            layout_fingerprint: 0,
             type_aliases: vec![],
             blob_size: 8,
             blob_alignment: 4,
@@ -256,7 +257,8 @@ mod tests {
             }],
             default_blob: vec![0; 8],
             dynamic_defaults: Vec::<DynamicFieldDefault>::new(),
-        }
+        })
+        .expect("seal canonical v7 field-map fixture")
     }
 
     #[test]

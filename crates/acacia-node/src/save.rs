@@ -1087,6 +1087,11 @@ mod tests {
         world
     }
 
+    #[cfg(feature = "scripting")]
+    fn canonical_field_blob(entry: FieldBlobEntry) -> FieldBlobEntry {
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(entry).unwrap()
+    }
+
     /// Spawn a 3D node: stamps the authoritative `NodeDimension::D3` marker and
     /// the matching `LocalTransform3D`, mirroring `create_node` for tests that
     /// need a specific transform.
@@ -1177,10 +1182,22 @@ mod tests {
             "ScriptSlot",
         );
 
+        let field_entry = canonical_field_blob(FieldBlobEntry {
+            type_id: script_type_id.0,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 0,
+            blob_alignment: 1,
+            fields: vec![],
+            dynamic_fields: fields.clone(),
+            default_blob: vec![],
+            dynamic_defaults: vec![],
+        });
         let mut script_types = ScriptTypeMap::new();
         script_types.register(
             script_type_id,
             "DynamicScript".to_string(),
+            field_entry.layout_fingerprint,
             CallbackMask::ALL,
             script_component_id,
         );
@@ -1201,16 +1218,7 @@ mod tests {
         world.register_component::<DynamicScriptFields>("DynamicScriptFields");
         world.add_component(entity, dynamic);
 
-        let mut field_map = FieldMapResource::from_entries(vec![FieldBlobEntry {
-            type_id: script_type_id.0,
-            type_aliases: vec![],
-            blob_size: 0,
-            blob_alignment: 1,
-            fields: vec![],
-            dynamic_fields: fields,
-            default_blob: vec![],
-            dynamic_defaults: vec![],
-        }]);
+        let mut field_map = FieldMapResource::from_entries(vec![field_entry]);
         field_map.register_name("DynamicScript".to_string(), script_type_id.0);
         world.insert_resource(field_map);
 
@@ -1446,18 +1454,9 @@ mod tests {
             "ScriptFieldBlob",
         );
 
-        let mut script_types = ScriptTypeMap::new();
-        script_types.register(
-            script_type_id,
-            "EnemyAI".to_string(),
-            CallbackMask::ALL,
-            script_component_id,
-        );
-        script_types.register_field_blob(script_type_id, blob_component_id, 4, 4);
-        world.insert_resource(script_types);
-
-        let mut field_map = FieldMapResource::from_entries(vec![FieldBlobEntry {
+        let field_entry = canonical_field_blob(FieldBlobEntry {
             type_id: script_type_id.0,
+            layout_fingerprint: 0,
             type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
@@ -1480,7 +1479,19 @@ mod tests {
             }],
             default_blob: vec![0; 4],
             dynamic_defaults: Vec::new(),
-        }]);
+        });
+        let mut script_types = ScriptTypeMap::new();
+        script_types.register(
+            script_type_id,
+            "EnemyAI".to_string(),
+            field_entry.layout_fingerprint,
+            CallbackMask::ALL,
+            script_component_id,
+        );
+        script_types.register_field_blob(script_type_id, blob_component_id, 4, 4);
+        world.insert_resource(script_types);
+
+        let mut field_map = FieldMapResource::from_entries(vec![field_entry]);
         field_map.register_name("EnemyAI".to_string(), script_type_id.0);
         world.insert_resource(field_map);
 
@@ -1715,31 +1726,33 @@ mod tests {
         world.assign_id(entity);
 
         let type_id = 0xC10E_u64;
-        let mut field_map = FieldMapResource::from_entries(vec![FieldBlobEntry {
-            type_id,
-            type_aliases: vec![],
-            blob_size: 4,
-            blob_alignment: 4,
-            fields: vec![FieldEntry {
-                type_tag: 0,
-                ecs_offset: 0,
-                name: "speed".to_string(),
-                aliases: vec![],
-            }],
-            dynamic_fields: vec![DynamicFieldEntry {
-                kind: DynamicFieldKind::Scalar,
-                element_tag: 0,
-                key_tag: 0,
-                value_tag: DYNAMIC_TAG_STRING,
-                name: "label".to_string(),
-                aliases: vec![],
-                element_layout: Vec::new(),
-                key_layout: Vec::new(),
-                value_layout: Vec::new(),
-            }],
-            default_blob: vec![0; 4],
-            dynamic_defaults: Vec::new(),
-        }]);
+        let mut field_map =
+            FieldMapResource::from_entries(vec![canonical_field_blob(FieldBlobEntry {
+                type_id,
+                layout_fingerprint: 0,
+                type_aliases: vec![],
+                blob_size: 4,
+                blob_alignment: 4,
+                fields: vec![FieldEntry {
+                    type_tag: 0,
+                    ecs_offset: 0,
+                    name: "speed".to_string(),
+                    aliases: vec![],
+                }],
+                dynamic_fields: vec![DynamicFieldEntry {
+                    kind: DynamicFieldKind::Scalar,
+                    element_tag: 0,
+                    key_tag: 0,
+                    value_tag: DYNAMIC_TAG_STRING,
+                    name: "label".to_string(),
+                    aliases: vec![],
+                    element_layout: Vec::new(),
+                    key_layout: Vec::new(),
+                    value_layout: Vec::new(),
+                }],
+                default_blob: vec![0; 4],
+                dynamic_defaults: Vec::new(),
+            })]);
         field_map.register_name("EnemyAI".to_string(), type_id);
         world.insert_resource(field_map);
 
@@ -1774,21 +1787,23 @@ mod tests {
         world.assign_id(entity);
 
         let type_id = 0xA11A5_u64;
-        let mut field_map = FieldMapResource::from_entries(vec![FieldBlobEntry {
-            type_id,
-            type_aliases: vec![xxhash_rust::xxh64::xxh64(b"OldEnemyAI", 0)],
-            blob_size: 4,
-            blob_alignment: 4,
-            fields: vec![FieldEntry {
-                type_tag: 0,
-                ecs_offset: 0,
-                name: "New.Speed".into(),
-                aliases: vec!["Old.Speed".into()],
-            }],
-            dynamic_fields: vec![],
-            default_blob: vec![0; 4],
-            dynamic_defaults: vec![],
-        }]);
+        let mut field_map =
+            FieldMapResource::from_entries(vec![canonical_field_blob(FieldBlobEntry {
+                type_id,
+                layout_fingerprint: 0,
+                type_aliases: vec![xxhash_rust::xxh64::xxh64(b"OldEnemyAI", 0)],
+                blob_size: 4,
+                blob_alignment: 4,
+                fields: vec![FieldEntry {
+                    type_tag: 0,
+                    ecs_offset: 0,
+                    name: "New.Speed".into(),
+                    aliases: vec!["Old.Speed".into()],
+                }],
+                dynamic_fields: vec![],
+                default_blob: vec![0; 4],
+                dynamic_defaults: vec![],
+            })]);
         field_map.register_name("EnemyAI".into(), type_id);
         world.insert_resource(field_map);
 

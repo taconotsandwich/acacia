@@ -1,11 +1,9 @@
-//! Loader for `field_map.bin` -- the binary metadata emitted by the
-//! post-build FieldScanner. Each entry describes a script type's ECS-backed
-//! serialized field blob layout, which is used at engine startup to register
-//! the corresponding `ComponentTypeId` in the ECS.
+//! Loader for the strict v7 `field_map.bin` metadata emitted from shipped woven
+//! IL. Each entry describes a script type's ECS-backed serialized field blob
+//! layout and its canonical layout fingerprint.
 //!
 //! The implementation is split by concern into focused submodules; this
-//! entrypoint only wires them together and re-exports the public surface so
-//! every external caller of `field_map::*` compiles unchanged.
+//! entrypoint wires them together and defines the public field-map surface.
 //!
 //! - [`types`]: value types, tag constants, format version, `u64`<->TOML helpers.
 //! - [`container`]: the `ACSF` header + blob-table parser (`load`/`parse_field_map`).
@@ -73,3 +71,69 @@ pub use array_element::{
 };
 
 pub use resource::{load_named_field_map, parse_named_field_map, FieldMapResource};
+
+/// Recompute the canonical v7 script packet layout fingerprint for one entry.
+/// Writers and synthetic fixtures use this to seal metadata before shipping it;
+/// runtime readers still require and validate the shipped value.
+pub fn canonical_script_layout_fingerprint(entry: &FieldBlobEntry) -> Result<u64, String> {
+    crate::reference_table::script_packet_layout_fingerprint(entry)
+        .map(|(fingerprint, _)| fingerprint)
+}
+
+/// Seal a newly constructed script entry with its canonical v7 fingerprint.
+pub fn seal_script_layout_fingerprint(mut entry: FieldBlobEntry) -> Result<FieldBlobEntry, String> {
+    entry.layout_fingerprint = canonical_script_layout_fingerprint(&entry)?;
+    Ok(entry)
+}
+
+/// Seal every script and reference owner in one complete v7 metadata document.
+/// Reference fingerprints require the document's normalized contracts and
+/// bindings, so they cannot be computed from an isolated field blob.
+pub fn seal_field_map_metadata_layout_fingerprints(
+    mut metadata: FieldMapMetadata,
+) -> Result<FieldMapMetadata, String> {
+    let mut signatures = std::collections::HashMap::<u64, Vec<u8>>::new();
+    for entry in &mut metadata.script_types {
+        let (fingerprint, signature) =
+            crate::reference_table::script_packet_layout_fingerprint(entry)?;
+        record_fixture_layout_signature(&mut signatures, fingerprint, signature)?;
+        entry.layout_fingerprint = fingerprint;
+    }
+
+    let resource = FieldMapResource::from_metadata(metadata.clone());
+    for entry in &mut metadata.reference_types {
+        let source = resource
+            .reference_type_by_id(entry.field_blob.type_id)
+            .ok_or_else(|| {
+                format!(
+                    "reference fixture type {:#018x} is absent from its metadata resource",
+                    entry.field_blob.type_id
+                )
+            })?;
+        let (layout_id, signature) =
+            crate::reference_table::reference_layout_fingerprint(&resource, source)?;
+        record_fixture_layout_signature(&mut signatures, layout_id.get(), signature)?;
+        entry.field_blob.layout_fingerprint = layout_id.get();
+    }
+    Ok(metadata)
+}
+
+fn record_fixture_layout_signature(
+    signatures: &mut std::collections::HashMap<u64, Vec<u8>>,
+    fingerprint: u64,
+    signature: Vec<u8>,
+) -> Result<(), String> {
+    if fingerprint == 0 {
+        return Err("canonical field-map fixture produced reserved fingerprint zero".to_owned());
+    }
+    if let Some(previous) = signatures.get(&fingerprint) {
+        if previous != &signature {
+            return Err(format!(
+                "distinct canonical fixture layouts collide at fingerprint {fingerprint:#018x}"
+            ));
+        }
+    } else {
+        signatures.insert(fingerprint, signature);
+    }
+    Ok(())
+}

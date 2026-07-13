@@ -1,5 +1,6 @@
 using System;
-using System.Reflection;
+using System.Buffers.Binary;
+using System.Text;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -32,20 +33,42 @@ public class UnifiedComponentLookupTests
 {
     static UnifiedComponentLookupTests()
     {
-        // A bare `dotnet test` process has no generated [ModuleInitializer] to run
-        // the test assembly's script registration (that is emitted only for game
-        // assemblies). Invoke the test assembly's own generated
-        // `Acacia.Engine.ScriptRegistration.RegisterManagedFactories()` so the
-        // script-type-id slots the exact-match path reads are populated. This is
-        // the managed-only half; it never touches the native `acacia_ffi` library.
-        // (See CinemachineRegistrationTests for the same reflection pattern.)
-        Assembly testAssembly = typeof(LookupScript).Assembly;
-        var registration = testAssembly.GetType(
-            "Acacia.Engine.ScriptRegistration", throwOnError: true)!;
-        var register = registration.GetMethod(
-            "RegisterManagedFactories",
-            BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)!;
-        register.Invoke(null, null);
+        Register<LookupScript>();
+        Register<OtherLookupScript>();
+
+        static void Register<T>() where T : AcaciaScript, new()
+        {
+            string name = typeof(T).FullName ?? typeof(T).Name;
+            ulong typeId = System.IO.Hashing.XxHash64.HashToUInt64(
+                Encoding.UTF8.GetBytes(name));
+            ScriptRuntime.RegisterManagedScriptFactory<T>(
+                typeId,
+                FieldlessLayoutId(),
+                name,
+                0,
+                static () => new T());
+        }
+    }
+
+    private static ulong FieldlessLayoutId()
+    {
+        var bytes = new List<byte>();
+        byte[] marker = Encoding.UTF8.GetBytes("acacia-script-packet-layout-v1");
+        AddUInt32(bytes, checked((uint)marker.Length));
+        bytes.AddRange(marker);
+        bytes.Add(0);
+        AddUInt32(bytes, 0);
+        AddUInt32(bytes, 1);
+        AddUInt32(bytes, 0);
+        AddUInt32(bytes, 0);
+        return System.IO.Hashing.XxHash64.HashToUInt64(bytes.ToArray());
+
+        static void AddUInt32(List<byte> target, uint value)
+        {
+            Span<byte> encoded = stackalloc byte[sizeof(uint)];
+            BinaryPrimitives.WriteUInt32LittleEndian(encoded, value);
+            target.AddRange(encoded.ToArray());
+        }
     }
 
     [Fact]

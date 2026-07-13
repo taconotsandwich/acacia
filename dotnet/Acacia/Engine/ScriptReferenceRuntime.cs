@@ -725,12 +725,18 @@ public static class ScriptReferenceRuntime
     private sealed class FactoryEntry
     {
         internal ulong TypeId { get; }
+        internal ulong LayoutFingerprint { get; }
         internal string CanonicalTypeName { get; }
         internal Func<object> Factory { get; }
 
-        internal FactoryEntry(ulong typeId, string canonicalTypeName, Func<object> factory)
+        internal FactoryEntry(
+            ulong typeId,
+            ulong layoutFingerprint,
+            string canonicalTypeName,
+            Func<object> factory)
         {
             TypeId = typeId;
+            LayoutFingerprint = layoutFingerprint;
             CanonicalTypeName = canonicalTypeName;
             Factory = factory;
         }
@@ -747,11 +753,14 @@ public static class ScriptReferenceRuntime
 
     public static void RegisterFactory(
         ulong typeId,
+        ulong layoutFingerprint,
         string canonicalTypeName,
         Func<object> factory)
     {
         if (typeId == 0)
             throw new ArgumentOutOfRangeException(nameof(typeId), "A reference factory needs a non-zero canonical type ID.");
+        if (layoutFingerprint == 0)
+            throw new ArgumentOutOfRangeException(nameof(layoutFingerprint), "A reference factory needs a non-zero woven layout fingerprint.");
         ArgumentException.ThrowIfNullOrWhiteSpace(canonicalTypeName);
         ArgumentNullException.ThrowIfNull(factory);
 
@@ -761,7 +770,11 @@ public static class ScriptReferenceRuntime
             bool hasName = FactoriesByName.TryGetValue(canonicalTypeName, out FactoryEntry? byName);
             if (!hasId && !hasName)
             {
-                var entry = new FactoryEntry(typeId, canonicalTypeName, factory);
+                var entry = new FactoryEntry(
+                    typeId,
+                    layoutFingerprint,
+                    canonicalTypeName,
+                    factory);
                 FactoriesById.Add(typeId, entry);
                 FactoriesByName.Add(canonicalTypeName, entry);
                 return;
@@ -773,6 +786,7 @@ public static class ScriptReferenceRuntime
                     $"Reference factory registration conflicts for type ID 0x{typeId:X16} and canonical name '{canonicalTypeName}'.");
             }
             if (byId!.TypeId != typeId ||
+                byId.LayoutFingerprint != layoutFingerprint ||
                 !string.Equals(byId.CanonicalTypeName, canonicalTypeName, StringComparison.Ordinal) ||
                 !byId.Factory.Equals(factory))
             {
@@ -810,6 +824,14 @@ public static class ScriptReferenceRuntime
         {
             throw new InvalidOperationException(
                 $"Reference factory for '{entry.CanonicalTypeName}' (0x{entry.TypeId:X16}) returned an object that does not implement {nameof(IAcaciaReferenceObject)}.");
+        }
+        if (reference.AcaciaReferenceTypeId != entry.TypeId ||
+            reference.AcaciaReferenceLayoutId != entry.LayoutFingerprint)
+        {
+            throw new InvalidOperationException(
+                $"Reference factory for '{entry.CanonicalTypeName}' returned woven identity " +
+                $"0x{reference.AcaciaReferenceTypeId:X16}/0x{reference.AcaciaReferenceLayoutId:X16}, " +
+                $"but registration requires 0x{entry.TypeId:X16}/0x{entry.LayoutFingerprint:X16}.");
         }
         return ReferenceFactoryResult.Created(reference);
     }
