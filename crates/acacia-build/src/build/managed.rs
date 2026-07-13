@@ -6,7 +6,7 @@ use super::managed_packages::{
     ensure_web_has_no_package_script_exports, resolve_package_script_projects,
 };
 use super::managed_source_generator::{
-    ensure_source_generator_dll, inject_source_generator_targets,
+    ensure_source_generator_dll, inject_source_generator_targets, msbuild_absolute_path,
 };
 use super::managed_weaver::ensure_weaver_dll;
 use super::runtime::runtime_engine_package_ids_for_build;
@@ -172,6 +172,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
         ensure_source_generator_dll()?;
         let injected_targets = inject_source_generator_targets(&csproj)?;
         reset_metadata_assembly_list(&metadata_assembly_list)?;
+        let metadata_assembly_list_arg = msbuild_absolute_path(&metadata_assembly_list)?;
         let builder = acacia_scripting_build::NativeAotBuilder::new(&csproj)
             .output_dir(&output_dir)
             .configuration("Release")
@@ -179,12 +180,11 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
             .msbuild_property("AcaciaEnginePackageDefines", package_defines.clone())
             .msbuild_property(
                 "AcaciaMetadataAssemblyList",
-                metadata_assembly_list.to_string_lossy().into_owned(),
+                metadata_assembly_list_arg.to_string_lossy().into_owned(),
             )
             .msbuild_property(
                 "DirectoryBuildPropsPath",
-                ctx.project_dir
-                    .join("Directory.Build.props")
+                msbuild_absolute_path(&ctx.project_dir.join("Directory.Build.props"))?
                     .to_string_lossy()
                     .into_owned(),
             )

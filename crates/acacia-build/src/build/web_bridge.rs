@@ -45,7 +45,7 @@ namespace Acacia.Engine
 
         [JSExport]
         public static int BrowserDispatchPacket(int packetPtr, int packetLen) =>
-            checked((int)ScriptBridge.InvokeDispatchPacket((nint)packetPtr, checked((uint)packetLen)));
+            unchecked((int)ScriptBridge.InvokeDispatchPacket((nint)packetPtr, checked((uint)packetLen)));
 
         [JSExport]
         public static int BrowserPlayEnter(int bufPtr, int bufLen, int outBufPtrPtr, int outBufLenPtr) =>
