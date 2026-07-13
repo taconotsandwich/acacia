@@ -110,7 +110,10 @@ fn lifecycle_state_controls_do_not_depend_on_callback_mask() {
     let mut world = setup_world_with_lifecycle();
     set_world_ptr(&mut world as *mut World);
 
-    assert_eq!(register_type_with_callback_mask(TYPE_ID, 0), StatusCode::Ok);
+    assert_eq!(
+        register_default_type_with_callback_mask(TYPE_ID, 0),
+        StatusCode::Ok
+    );
     let entity = acacia_entity_create();
     assert_eq!(
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
@@ -285,7 +288,7 @@ fn callback_free_detach_synchronizes_disable_before_release_destroy() {
     set_world_ptr(&mut world as *mut World);
 
     assert_eq!(
-        register_type_with_callback_mask(TYPE_ID, CallbackMask::NONE.0),
+        register_default_type_with_callback_mask(TYPE_ID, CallbackMask::NONE.0),
         StatusCode::Ok
     );
     let entity = acacia_entity_create();

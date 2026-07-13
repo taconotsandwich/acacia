@@ -60,7 +60,7 @@ fn callback_free_attach_binds_identity_and_synchronizes_lifecycle_state() {
     set_world_ptr(&mut world as *mut World);
 
     assert_eq!(
-        register_type_with_callback_mask(TYPE_ID, CallbackMask::NONE.0),
+        register_default_type_with_callback_mask(TYPE_ID, CallbackMask::NONE.0),
         StatusCode::Ok
     );
     let entity = acacia_entity_create();
