@@ -9,7 +9,18 @@ public sealed class ScriptOwnerCacheEpochTests : IDisposable
 {
     private const uint FieldId = 1;
 
-    public void Dispose() => ScriptOwnerCache.EvictAll();
+    public ScriptOwnerCacheEpochTests()
+    {
+        ScriptDispatchPacket.OverlayBeginForTests = static () => { };
+        ScriptDispatchPacket.OverlayEndForTests = static () => { };
+    }
+
+    public void Dispose()
+    {
+        ScriptDispatchPacket.OverlayBeginForTests = null;
+        ScriptDispatchPacket.OverlayEndForTests = null;
+        ScriptOwnerCache.EvictAll();
+    }
 
     [Fact]
     public void Fetch_epoch_change_retries_unchanged_and_evicts_sibling_owner()

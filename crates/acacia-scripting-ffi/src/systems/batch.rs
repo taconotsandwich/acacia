@@ -5,7 +5,7 @@ use acacia_scripting_core::script_packet::{
 };
 use acacia_scripting_core::script_slot::ScriptSlot;
 
-use super::slots::SlotSnapshot;
+use super::index::{DispatchIndexKey, ScriptDispatchIndex};
 
 // ---------------------------------------------------------------------------
 // Batch-entry construction for the single managed crossing per dispatch phase.
@@ -18,10 +18,15 @@ use super::slots::SlotSnapshot;
 // ---------------------------------------------------------------------------
 
 /// Build the ordered entry array for the Update phase (Start + Update).
-pub(super) fn build_update_batch(slots: &[SlotSnapshot], entries: &mut Vec<DispatchPhaseEntry>) {
+pub(super) fn build_update_batch(
+    index: &ScriptDispatchIndex,
+    entries: &mut Vec<DispatchPhaseEntry>,
+    started: &mut Vec<DispatchIndexKey>,
+) {
     entries.clear();
-    for s in slots {
-        if s.enabled == 0 {
+    started.clear();
+    for s in index.ordered() {
+        if !s.phase_active_in_hierarchy || s.enabled == 0 {
             continue;
         }
         let mask = CallbackMask(s.callback_mask);
@@ -29,6 +34,9 @@ pub(super) fn build_update_batch(slots: &[SlotSnapshot], entries: &mut Vec<Dispa
         let mut flags = 0u32;
         if s.started == 0 && mask.has(CallbackMask::CB_START) {
             flags |= PHASE_ENTRY_FLAG_START;
+        }
+        if s.started == 0 {
+            started.push(s.key);
         }
         // Unstarted scripts are marked started between the start pass and the
         // update pass, so every enabled script is started by the update pass.
@@ -50,13 +58,13 @@ pub(super) fn build_update_batch(slots: &[SlotSnapshot], entries: &mut Vec<Dispa
 
 /// Build the ordered entry array for a tick phase (FixedUpdate or LateUpdate).
 pub(super) fn build_tick_batch(
-    slots: &[SlotSnapshot],
+    index: &ScriptDispatchIndex,
     entries: &mut Vec<DispatchPhaseEntry>,
     mask_bit: u8,
 ) {
     entries.clear();
-    for s in slots {
-        if s.enabled == 0 || s.started == 0 {
+    for s in index.ordered() {
+        if !s.phase_active_in_hierarchy || s.enabled == 0 || s.started == 0 {
             continue;
         }
 
@@ -83,16 +91,18 @@ pub(super) fn build_tick_batch(
 /// the per-script path's semantics: a fatal reported during the phase panics
 /// out before any script is marked started, while contained (ordinary) script
 /// exceptions still leave every enabled script marked.
-pub(super) fn mark_started(world: &mut World, slots: &mut [SlotSnapshot]) {
-    for s in slots.iter_mut() {
-        if s.enabled != 0 && s.started == 0 {
-            unsafe {
-                if let Some(ptr) = world.get_component_ptr_mut_by_id(s.entity, s.component_id) {
-                    let slot = &mut *(ptr as *mut ScriptSlot);
-                    slot.started = 1;
-                    s.started = 1;
-                }
+pub(super) fn mark_started(world: &mut World, started: &[DispatchIndexKey]) {
+    for key in started {
+        unsafe {
+            if let Some(ptr) = world.get_component_ptr_mut_by_id(key.entity, key.component_id) {
+                let slot = &mut *(ptr as *mut ScriptSlot);
+                slot.started = 1;
             }
+        }
+    }
+    if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
+        for &key in started {
+            index.mark_started(key);
         }
     }
 }

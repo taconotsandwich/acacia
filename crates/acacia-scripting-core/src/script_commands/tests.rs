@@ -551,7 +551,7 @@ fn overlay_records_transform_2d_all_fields() {
 }
 
 #[test]
-fn overlay_2d_begin_end_clears_pending() {
+fn overlay_2d_persists_between_callbacks_and_clears_at_packet_end() {
     let entity = Entity::new(23, 1);
 
     begin_script_overlay();
@@ -564,15 +564,17 @@ fn overlay_2d_begin_end_clears_pending() {
         "end_script_overlay must clear pending 2D writes"
     );
 
-    // A fresh begin must also start empty even without an intervening end.
+    // A subsequent callback keeps successful phase-batched transforms visible.
     begin_script_overlay();
     overlay_record_position_2d(entity, Vec2::new(2.0, 2.0));
     begin_script_overlay();
-    assert!(
-        overlay_get_2d(entity).is_none(),
-        "begin_script_overlay must clear any prior pending 2D writes"
+    assert_eq!(
+        overlay_get_2d(entity).and_then(|pending| pending.position),
+        Some(Vec2::new(2.0, 2.0)),
+        "begin_script_overlay must preserve phase-batched 2D writes"
     );
     end_script_overlay();
+    assert!(overlay_get_2d(entity).is_none());
 }
 
 #[test]
@@ -638,7 +640,7 @@ fn overlay_records_transform_all_fields() {
 }
 
 #[test]
-fn overlay_begin_end_clears_pending() {
+fn overlay_3d_persists_between_callbacks_and_clears_at_packet_end() {
     let entity = Entity::new(5, 1);
 
     begin_script_overlay();
@@ -651,13 +653,17 @@ fn overlay_begin_end_clears_pending() {
         "end_script_overlay must clear pending writes"
     );
 
-    // A fresh begin must also start empty even without an intervening end.
+    // A subsequent callback keeps successful phase-batched transforms visible.
     begin_script_overlay();
-    assert!(
-        overlay_get(entity).is_none(),
-        "begin_script_overlay must clear any prior pending writes"
+    overlay_record_position(entity, Vec3::new(2.0, 2.0, 2.0));
+    begin_script_overlay();
+    assert_eq!(
+        overlay_get(entity).and_then(|pending| pending.position),
+        Some(Vec3::new(2.0, 2.0, 2.0)),
+        "begin_script_overlay must preserve phase-batched 3D writes"
     );
     end_script_overlay();
+    assert!(overlay_get(entity).is_none());
 }
 
 #[test]

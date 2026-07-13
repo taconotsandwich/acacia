@@ -1,52 +1,45 @@
-use std::collections::HashMap;
-
-use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::world::World;
-use acacia_ecs::Resource;
 use acacia_scripting_core::managed_dispatch::{dispatch_controls, DispatchControlBatch};
 use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl};
 
-use super::slots::{collect_script_slots_into, ScriptDispatchScratch};
-
-#[derive(Default)]
-pub struct ScriptActiveStates {
-    pub(super) states: HashMap<(Entity, ComponentTypeId), bool>,
-}
-
-impl Resource for ScriptActiveStates {}
+use super::index::{ensure_dispatch_index, DispatchIndexKey, ScriptDispatchIndex};
+use super::slots::ScriptDispatchScratch;
 
 pub fn dispatch_active_transitions(world: &mut World) {
+    if !ensure_dispatch_index(world) {
+        return;
+    }
     let mut scratch = world
         .remove_resource::<ScriptDispatchScratch>()
         .unwrap_or_default();
-    collect_script_slots_into(world, false, &mut scratch.all_slots);
-    if world.get_resource::<ScriptActiveStates>().is_none() {
-        world.insert_resource(ScriptActiveStates::default());
-    }
-
-    scratch.live.clear();
     scratch.transitions.clear();
-    {
-        let states = world.resource_mut::<ScriptActiveStates>();
-        for slot in &scratch.all_slots {
-            let key = (slot.entity, slot.component_id);
-            scratch.live.insert(key);
-            match states.states.insert(key, slot.active_in_hierarchy) {
-                Some(previous) if previous != slot.active_in_hierarchy && slot.enabled != 0 => {
-                    scratch.transitions.push((
-                        slot.gc_handle,
-                        slot.entity_bits,
-                        slot.script_type_id,
-                        slot.callback_mask,
-                        slot.active_in_hierarchy,
-                    ));
-                }
-                _ => {}
-            }
+    let mut stale = Vec::<DispatchIndexKey>::new();
+    let mut index = world.remove_resource::<ScriptDispatchIndex>().unwrap();
+    for entry in index.ordered_mut() {
+        if !world.is_alive(entry.key.entity)
+            || !world.has_component_by_id(entry.key.entity, entry.key.component_id)
+        {
+            stale.push(entry.key);
+            continue;
         }
-        states.states.retain(|key, _| scratch.live.contains(key));
+        let active = world.is_active_in_hierarchy(entry.key.entity);
+        if active != entry.active_in_hierarchy && entry.enabled != 0 {
+            scratch.transitions.push((
+                entry.gc_handle,
+                entry.entity_bits,
+                entry.script_type_id,
+                entry.callback_mask,
+                active,
+            ));
+        }
+        entry.active_in_hierarchy = active;
+        entry.phase_active_in_hierarchy = active;
     }
+    for key in stale {
+        index.remove(key);
+    }
+    world.insert_resource(index);
 
     if scratch.transitions.is_empty() {
         world.insert_resource(scratch);

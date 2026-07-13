@@ -6,6 +6,10 @@ namespace Acacia.Engine;
 internal static class ScriptDispatchPacket
 {
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
+    [ThreadStatic]
+    internal static Action? OverlayBeginForTests;
+    [ThreadStatic]
+    internal static Action? OverlayEndForTests;
 
     internal static unsafe uint Invoke(nint packetPtr, uint packetLen)
     {
@@ -19,26 +23,33 @@ internal static class ScriptDispatchPacket
         DispatchIdentity identity = DispatchIdentity.ReadBestEffort(packet);
         try
         {
-            ScriptPacketHeader header = ScriptPacketWire.ReadHeader(packet);
-            identity = new DispatchIdentity(header.Opcode, header.RequestId, header.StorageEpoch);
-            ValidateRequest(header);
+            try
+            {
+                ScriptPacketHeader header = ScriptPacketWire.ReadHeader(packet);
+                identity = new DispatchIdentity(header.Opcode, header.RequestId, header.StorageEpoch);
+                ValidateRequest(header);
 
-            Exception? fatal = header.Opcode switch
-            {
-                ScriptPacketOpcode.DispatchPhase => DispatchPhase(packet, header),
-                ScriptPacketOpcode.DispatchControl => DispatchControls(packet, header),
-                _ => throw new InvalidDataException("Reverse managed dispatch only accepts phase or control packets."),
-            };
-            if (fatal is not null)
-            {
-                return WriteResponse(
-                    packet,
-                    identity,
-                    ScriptPacketStatus.FatalManaged,
-                    fatal: true,
-                    fatal.Message);
+                Exception? fatal = header.Opcode switch
+                {
+                    ScriptPacketOpcode.DispatchPhase => DispatchPhase(packet, header),
+                    ScriptPacketOpcode.DispatchControl => DispatchControls(packet, header),
+                    _ => throw new InvalidDataException("Reverse managed dispatch only accepts phase or control packets."),
+                };
+                if (fatal is not null)
+                {
+                    return WriteResponse(
+                        packet,
+                        identity,
+                        ScriptPacketStatus.FatalManaged,
+                        fatal: true,
+                        fatal.Message);
+                }
+                return WriteResponse(packet, identity, ScriptPacketStatus.Ok, fatal: false, null);
             }
-            return WriteResponse(packet, identity, ScriptPacketStatus.Ok, fatal: false, null);
+            finally
+            {
+                EndOverlayScope();
+            }
         }
         catch (Exception error) when (error is IScriptDispatchFatal or EngineAccessException)
         {
@@ -108,47 +119,57 @@ internal static class ScriptDispatchPacket
         ScriptOwnerCache.ObserveStorageEpoch(header.StorageEpoch, reset: false);
 
         EntityFrameCache.Begin();
+        TransformFrameCache.BeginPhase();
         try
         {
+            Exception? fatal = null;
             if (phase.Phase == ScriptDispatchPhase.Update)
             {
                 foreach (ScriptDispatchPhaseEntry entry in entries)
                 {
                     if ((entry.Flags & ScriptDispatchEntryFlags.Start) == 0)
                         continue;
-                    Exception? fatal = InvokeEntry(
+                    fatal = InvokeEntry(
                         nameof(ScriptBridge.InvokeStart),
                         entry,
                         () => ScriptBridge.InvokeStart(entry.GcHandle, entry.EntityBits));
                     if (fatal is not null)
-                        return fatal;
+                        break;
                 }
             }
 
-            foreach (ScriptDispatchPhaseEntry entry in entries)
+            if (fatal is null)
             {
-                if ((entry.Flags & ScriptDispatchEntryFlags.Invoke) == 0)
-                    continue;
-                Exception? fatal = phase.Phase switch
+                foreach (ScriptDispatchPhaseEntry entry in entries)
                 {
-                    ScriptDispatchPhase.Update => InvokeEntry(
-                        nameof(ScriptBridge.InvokeUpdate),
-                        entry,
-                        () => ScriptBridge.InvokeUpdate(entry.GcHandle, entry.EntityBits, phase.DeltaSeconds)),
-                    ScriptDispatchPhase.FixedUpdate => InvokeEntry(
-                        nameof(ScriptBridge.InvokeFixedUpdate),
-                        entry,
-                        () => ScriptBridge.InvokeFixedUpdate(entry.GcHandle, entry.EntityBits, phase.DeltaSeconds)),
-                    ScriptDispatchPhase.LateUpdate => InvokeEntry(
-                        nameof(ScriptBridge.InvokeLateUpdate),
-                        entry,
-                        () => ScriptBridge.InvokeLateUpdate(entry.GcHandle, entry.EntityBits, phase.DeltaSeconds)),
-                    _ => throw new InvalidDataException("DISPATCH_PHASE names an unknown phase."),
-                };
-                if (fatal is not null)
-                    return fatal;
+                    if ((entry.Flags & ScriptDispatchEntryFlags.Invoke) == 0)
+                        continue;
+                    fatal = phase.Phase switch
+                    {
+                        ScriptDispatchPhase.Update => InvokeEntry(
+                            nameof(ScriptBridge.InvokeUpdate),
+                            entry,
+                            () => ScriptBridge.InvokeUpdate(entry.GcHandle, entry.EntityBits, phase.DeltaSeconds)),
+                        ScriptDispatchPhase.FixedUpdate => InvokeEntry(
+                            nameof(ScriptBridge.InvokeFixedUpdate),
+                            entry,
+                            () => ScriptBridge.InvokeFixedUpdate(entry.GcHandle, entry.EntityBits, phase.DeltaSeconds)),
+                        ScriptDispatchPhase.LateUpdate => InvokeEntry(
+                            nameof(ScriptBridge.InvokeLateUpdate),
+                            entry,
+                            () => ScriptBridge.InvokeLateUpdate(entry.GcHandle, entry.EntityBits, phase.DeltaSeconds)),
+                        _ => throw new InvalidDataException("DISPATCH_PHASE names an unknown phase."),
+                    };
+                    if (fatal is not null)
+                        break;
+                }
             }
-            return null;
+            return ScriptBridge.CompleteTransformPhase(fatal);
+        }
+        catch
+        {
+            TransformFrameCache.Discard();
+            throw;
         }
         finally
         {
@@ -682,15 +703,24 @@ internal static class ScriptDispatchPacket
         ulong gcHandle,
         Action callback)
     {
-        NativeMethods.acacia_script_overlay_begin();
-        try
-        {
-            return ScriptBridge.GuardForDispatchPacket(operation, gcHandle, callback);
-        }
-        finally
-        {
+        BeginOverlayScope();
+        return ScriptBridge.GuardForDispatchPacket(operation, gcHandle, callback);
+    }
+
+    private static void BeginOverlayScope()
+    {
+        if (OverlayBeginForTests is { } begin)
+            begin();
+        else
+            NativeMethods.acacia_script_overlay_begin();
+    }
+
+    private static void EndOverlayScope()
+    {
+        if (OverlayEndForTests is { } end)
+            end();
+        else
             NativeMethods.acacia_script_overlay_end();
-        }
     }
 
     private static uint WriteResponse(

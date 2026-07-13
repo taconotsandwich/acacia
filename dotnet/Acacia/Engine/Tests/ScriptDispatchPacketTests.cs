@@ -43,9 +43,19 @@ public sealed class ScriptDispatchPacketTests : IDisposable
     private const int CanonicalEntryOffset =
         ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchControlSize;
 
-    public ScriptDispatchPacketTests() => ScriptOwnerCache.EvictAll();
+    public ScriptDispatchPacketTests()
+    {
+        ScriptOwnerCache.EvictAll();
+        ScriptDispatchPacket.OverlayBeginForTests = static () => { };
+        ScriptDispatchPacket.OverlayEndForTests = static () => { };
+    }
 
-    public void Dispose() => ScriptOwnerCache.EvictAll();
+    public void Dispose()
+    {
+        ScriptDispatchPacket.OverlayBeginForTests = null;
+        ScriptDispatchPacket.OverlayEndForTests = null;
+        ScriptOwnerCache.EvictAll();
+    }
 
     [Fact]
     public unsafe void HeaderOnlyCapacityIsRejectedWithoutClaimingAResponsePacket()
@@ -191,6 +201,42 @@ public sealed class ScriptDispatchPacketTests : IDisposable
         {
             AcaciaScript.Current = null;
             MarshalHelper.Free(handle);
+        }
+    }
+
+    [Fact]
+    public unsafe void OverlayEndExceptionIsContainedAsInternalResponse()
+    {
+        RuntimeGCHandle handle = RuntimeGCHandle.Alloc(new DispatchPacketNoopAwakeScript());
+        ScriptDispatchPacket.OverlayEndForTests = static () =>
+            throw new InvalidOperationException("injected overlay end failure");
+        try
+        {
+            byte[] packet = BuildLifecycleControl(
+                HandleBits(handle),
+                CanonicalEntryOffset,
+                CanonicalEntryOffset + ScriptPacketWire.DispatchLifecycleEntrySize,
+                CanonicalEntryOffset,
+                ScriptPacketWire.DispatchLifecycleEntrySize);
+
+            uint returned = Invoke(packet);
+            ScriptPacketHeader response = ScriptPacketWire.ReadHeader(packet);
+            string detail = new UTF8Encoding(false, true).GetString(
+                packet,
+                checked((int)response.PayloadOffset),
+                checked((int)response.PayloadLength));
+
+            Assert.Equal((uint)ScriptPacketStatus.Internal, returned);
+            Assert.Equal(ScriptPacketStatus.Internal, response.Status);
+            Assert.Equal(
+                ScriptPacketFlags.Response | ScriptPacketFlags.Fatal,
+                response.Flags);
+            Assert.Contains("injected overlay end failure", detail);
+        }
+        finally
+        {
+            ScriptDispatchPacket.OverlayEndForTests = static () => { };
+            handle.Free();
         }
     }
 

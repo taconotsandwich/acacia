@@ -191,6 +191,11 @@ tokio = { workspace = true, default-features = false, features = ["rt", "sync", 
 [dev-dependencies]
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
+criterion.workspace = true
 crossbeam-channel.workspace = true
 tempfile.workspace = true
 xxhash-rust.workspace = true
+
+[[bench]]
+name = "dispatch_index"
+harness = false

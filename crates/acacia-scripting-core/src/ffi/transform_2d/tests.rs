@@ -902,6 +902,35 @@ mod world_space_read_your_writes_tests_2d {
         clear_world_ptr();
     }
 
+    #[test]
+    fn phase_transform_overlay_survives_callback_boundaries_without_requeue() {
+        let mut world = fresh_world();
+        let entity = spawn_root(&mut world, local_at(0.0, 0.0));
+        world.propagate_transforms_2d();
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+        begin_script_overlay();
+
+        set_position(entity, 5.0, 6.0);
+        begin_script_overlay();
+        assert_vec2_eq(
+            get_global_position(entity),
+            Vec2::new(5.0, 6.0),
+            "second callback world read",
+        );
+        begin_script_overlay();
+        assert_vec2_eq(
+            get_global_position(entity),
+            Vec2::new(5.0, 6.0),
+            "third callback world read",
+        );
+        assert_eq!(take_commands().len(), 1);
+
+        end_script_overlay();
+        exit_deferred();
+        clear_world_ptr();
+    }
+
     // ---- Layer 2: cross-entity (ancestor) same-frame visibility ----
 
     /// THE HEADLINE: move a PARENT and read a CHILD's 2D world position the same

@@ -16,6 +16,7 @@ public abstract class AcaciaScript : Component
     [ThreadStatic]
     private static int s_hashReferenceScopeDepth;
     private ulong _scriptTypeId;
+    private ScriptOwnerCache? _ownerCache;
 
     internal static TResult WithHashReferenceScope<TResult>(Func<TResult> action)
     {
@@ -72,7 +73,17 @@ public abstract class AcaciaScript : Component
         ScriptTypeId,
         ScriptLayoutId);
 
-    internal ScriptOwnerCache OwnerCache => ScriptOwnerCache.For(PacketOwnerKey);
+    internal ScriptOwnerCache OwnerCache
+    {
+        get
+        {
+            ScriptOwnerKey owner = PacketOwnerKey;
+            if (_ownerCache is not null && _ownerCache.IsReusableFor(owner))
+                return _ownerCache;
+            _ownerCache = ScriptOwnerCache.For(owner);
+            return _ownerCache;
+        }
+    }
 
     public override bool Enabled
     {

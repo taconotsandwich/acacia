@@ -73,6 +73,7 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
             run_entity_teardown_payload(world, entity, entity_bits);
         }
     }
+    super::index::remove_indexed_entity(world, entity);
 }
 
 fn run_entity_teardown_payload(world: &mut World, entity: Entity, entity_bits: u64) {

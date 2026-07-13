@@ -4,6 +4,13 @@ namespace Acacia.Engine.Tests;
 
 public class TransformFrameCacheTests
 {
+    public TransformFrameCacheTests()
+    {
+        TransformFrameCache.Discard();
+        TransformFrameCache.EndFailureForTests = null;
+        TransformFrameCache.FlushOverrideForTests = null;
+    }
+
     [Fact]
     public void TransformFrameCache_ReadsQueued2DAnd3DWrites()
     {
@@ -110,6 +117,204 @@ public class TransformFrameCacheTests
         }
         finally
         {
+            TransformFrameCache.Discard();
+        }
+    }
+
+    [Fact]
+    public void PhaseMakesSuccessfulCallbackWritesVisibleAndCoalescesOverwrite()
+    {
+        var entity = new Entity { Bits = 0x0000000100000500UL };
+        var first = new FfiTransform2D
+        {
+            Position = new Vec2 { X = 1f, Y = 2f },
+            Rotation = 0.25f,
+            Scale = new Vec2 { X = 1f, Y = 1f },
+        };
+        var second = first;
+        second.Position.X = 9f;
+
+        TransformFrameCache.BeginPhase();
+        TransformFrameCache.Begin();
+        Assert.True(TransformFrameCache.TryQueueLocal2D(entity, first));
+        TransformFrameCache.End();
+
+        TransformFrameCache.Begin();
+        Assert.True(TransformFrameCache.TryReadLocal2D(entity, out FfiTransform2D visible));
+        Assert.Equal(1f, visible.Position.X);
+        Assert.True(TransformFrameCache.TryQueueLocal2D(entity, first));
+        Assert.Equal(0, TransformFrameCache.PendingLocal2DWriteCountForTests);
+        Assert.True(TransformFrameCache.TryQueueLocal2D(entity, second));
+        TransformFrameCache.End();
+
+        TransformFrameCache.Begin();
+        Assert.True(TransformFrameCache.TryReadLocal2D(entity, out visible));
+        Assert.Equal(9f, visible.Position.X);
+        TransformFrameCache.End();
+        Assert.Equal(1, TransformFrameCache.PendingPhaseLocal2DWriteCountForTests);
+        TransformFrameCache.Discard();
+    }
+
+    [Fact]
+    public void PhaseDiscardsOnlyFailedCallbackWrites()
+    {
+        var successfulEntity = new Entity { Bits = 0x0000000100000600UL };
+        var failedEntity = new Entity { Bits = 0x0000000100000700UL };
+        var transform = new FfiTransform3D
+        {
+            Position = new Vec3 { X = 3f, Y = 4f, Z = 5f },
+            Rotation = new Quat { W = 1f },
+            Scale = new Vec3 { X = 1f, Y = 1f, Z = 1f },
+        };
+
+        TransformFrameCache.BeginPhase();
+        TransformFrameCache.Begin();
+        Assert.True(TransformFrameCache.TryQueueLocal3D(successfulEntity, transform));
+        TransformFrameCache.End();
+        TransformFrameCache.Begin();
+        Assert.True(TransformFrameCache.TryQueueLocal3D(failedEntity, transform));
+        TransformFrameCache.DiscardCallback();
+
+        Assert.True(TransformFrameCache.TryReadLocal3D(successfulEntity, out _));
+        Assert.False(TransformFrameCache.TryReadLocal3D(failedEntity, out _));
+        Assert.Equal(1, TransformFrameCache.PendingPhaseLocal3DWriteCountForTests);
+        TransformFrameCache.Discard();
+    }
+
+    [Fact]
+    public void NativeReadCheckpointFlushesEarlierSuccessfulCallbackWrites()
+    {
+        var entity = new Entity { Bits = 0x0000000100000750UL };
+        var secondEntity = new Entity { Bits = 0x0000000100000760UL };
+        var transform = new FfiTransform2D
+        {
+            Position = new Vec2 { X = 3f, Y = 8f },
+            Rotation = 0.5f,
+            Scale = new Vec2 { X = 1f, Y = 1f },
+        };
+        var secondTransform = transform;
+        secondTransform.Position.X = 11f;
+        var flushes = new List<Dictionary<ulong, FfiTransform2D>>();
+        TransformFrameCache.FlushOverrideForTests = (local2D, _) =>
+        {
+            var flushed = new Dictionary<ulong, FfiTransform2D>();
+            foreach ((ulong bits, FfiTransform2D value) in local2D)
+                flushed.Add(bits, value);
+            flushes.Add(flushed);
+        };
+
+        try
+        {
+            TransformFrameCache.BeginPhase();
+            TransformFrameCache.Begin();
+            Assert.True(TransformFrameCache.TryQueueLocal2D(entity, transform));
+            TransformFrameCache.End();
+
+            TransformFrameCache.Begin();
+            Assert.False(TransformFrameCache.TryReadWorld2D(entity, out _));
+            Assert.Equal([entity.Bits], flushes.Single().Keys);
+            Assert.Equal(0, TransformFrameCache.PendingPhaseLocal2DWriteCountForTests);
+            Assert.True(TransformFrameCache.TryQueueLocal2D(secondEntity, secondTransform));
+            TransformFrameCache.End();
+
+            TransformFrameCache.Begin();
+            Assert.True(TransformFrameCache.TryReadLocal2D(entity, out FfiTransform2D visible));
+            Assert.Equal(3f, visible.Position.X);
+            Assert.True(TransformFrameCache.TryReadLocal2D(secondEntity, out visible));
+            Assert.Equal(11f, visible.Position.X);
+            Assert.False(TransformFrameCache.TryReadWorld2D(entity, out _));
+            Assert.Equal(2, flushes.Count);
+            Assert.Equal([secondEntity.Bits], flushes[1].Keys);
+            TransformFrameCache.End();
+
+            TransformFrameCache.Begin();
+            Assert.False(TransformFrameCache.TryReadWorld2D(entity, out _));
+            Assert.Equal(2, flushes.Count);
+            Assert.True(TransformFrameCache.TryReadLocal2D(entity, out visible));
+            Assert.Equal(3f, visible.Position.X);
+            TransformFrameCache.End();
+            TransformFrameCache.EndPhase();
+        }
+        finally
+        {
+            TransformFrameCache.FlushOverrideForTests = null;
+            TransformFrameCache.Discard();
+        }
+    }
+
+    [Fact]
+    public void FatalCallbackStillFlushesEarlierSuccessfulWrites()
+    {
+        var successfulEntity = new Entity { Bits = 0x0000000100000800UL };
+        var failedEntity = new Entity { Bits = 0x0000000100000900UL };
+        var transform = new FfiTransform2D
+        {
+            Position = new Vec2 { X = 4f, Y = 5f },
+            Rotation = 0.75f,
+            Scale = new Vec2 { X = 1f, Y = 1f },
+        };
+        var flushed = new Dictionary<ulong, FfiTransform2D>();
+        TransformFrameCache.FlushOverrideForTests = (local2D, _) =>
+        {
+            foreach ((ulong bits, FfiTransform2D value) in local2D)
+                flushed.Add(bits, value);
+        };
+
+        try
+        {
+            TransformFrameCache.BeginPhase();
+            TransformFrameCache.Begin();
+            Assert.True(TransformFrameCache.TryQueueLocal2D(successfulEntity, transform));
+            TransformFrameCache.End();
+            TransformFrameCache.Begin();
+            Assert.True(TransformFrameCache.TryQueueLocal2D(failedEntity, transform));
+            TransformFrameCache.DiscardCallback();
+            var fatal = new ScriptDispatchFatalException("callback failed");
+
+            Assert.Same(fatal, ScriptBridge.CompleteTransformPhase(fatal));
+            Assert.Equal([successfulEntity.Bits], flushed.Keys);
+        }
+        finally
+        {
+            TransformFrameCache.FlushOverrideForTests = null;
+            TransformFrameCache.Discard();
+        }
+    }
+
+    [Fact]
+    public void FatalPhaseFlushFailurePreservesCallbackFatal()
+    {
+        TransformFrameCache.BeginPhase();
+        TransformFrameCache.FlushOverrideForTests = static (_, _) =>
+            throw new ScriptDispatchFatalException("flush failed");
+        var callbackFatal = new ScriptDispatchFatalException("callback failed");
+
+        try
+        {
+            Assert.Same(callbackFatal, ScriptBridge.CompleteTransformPhase(callbackFatal));
+        }
+        finally
+        {
+            TransformFrameCache.FlushOverrideForTests = null;
+            TransformFrameCache.Discard();
+        }
+    }
+
+    [Fact]
+    public void FatalPhaseFlushFailureBecomesPhaseFatal()
+    {
+        TransformFrameCache.BeginPhase();
+        TransformFrameCache.FlushOverrideForTests = static (_, _) =>
+            throw new ScriptDispatchFatalException("flush failed");
+
+        try
+        {
+            Assert.IsType<ScriptDispatchFatalException>(
+                ScriptBridge.CompleteTransformPhase(null));
+        }
+        finally
+        {
+            TransformFrameCache.FlushOverrideForTests = null;
             TransformFrameCache.Discard();
         }
     }

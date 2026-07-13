@@ -11,7 +11,8 @@ use acacia_scripting_core::script_packet::{ScriptDispatchControl, ScriptDispatch
 use super::active::dispatch_active_transitions;
 use super::batch::{build_tick_batch, build_update_batch, mark_started};
 use super::guards::DeferredDispatchGuard;
-use super::slots::{collect_script_slots_into, ScriptDispatchScratch};
+use super::index::{ensure_dispatch_index, refresh_indexed_phase_activity, ScriptDispatchIndex};
+use super::slots::ScriptDispatchScratch;
 
 /// Run the script update dispatch with exclusive World access.
 ///
@@ -28,11 +29,17 @@ pub fn script_update(world: &mut World, delta_time: f32) {
     {
         return;
     }
+    if !ensure_dispatch_index(world) || !refresh_indexed_phase_activity(world) {
+        return;
+    }
     let mut scratch = world
         .remove_resource::<ScriptDispatchScratch>()
         .unwrap_or_default();
-    collect_script_slots_into(world, true, &mut scratch.active_slots);
-    build_update_batch(&scratch.active_slots, &mut scratch.phase_entries);
+    build_update_batch(
+        world.resource::<ScriptDispatchIndex>(),
+        &mut scratch.phase_entries,
+        &mut scratch.started,
+    );
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
             scratch.phase_entries.clear();
@@ -50,8 +57,9 @@ pub fn script_update(world: &mut World, delta_time: f32) {
     // Mark scripts started only after the crossing survived the fatal check,
     // matching the per-script path: a fatal during the phase panics out before
     // any slot is marked, so nothing is half-started in a halting world.
-    mark_started(world, &mut scratch.active_slots);
+    mark_started(world, &scratch.started);
     scratch.phase_entries.clear();
+    scratch.started.clear();
     world.insert_resource(scratch);
     flush_script_commands(world);
 }
@@ -102,11 +110,17 @@ fn dispatch_tick_phase(
     {
         return;
     }
+    if !ensure_dispatch_index(world) || !refresh_indexed_phase_activity(world) {
+        return;
+    }
     let mut scratch = world
         .remove_resource::<ScriptDispatchScratch>()
         .unwrap_or_default();
-    collect_script_slots_into(world, true, &mut scratch.active_slots);
-    build_tick_batch(&scratch.active_slots, &mut scratch.phase_entries, mask_bit);
+    build_tick_batch(
+        world.resource::<ScriptDispatchIndex>(),
+        &mut scratch.phase_entries,
+        mask_bit,
+    );
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
             scratch.phase_entries.clear();

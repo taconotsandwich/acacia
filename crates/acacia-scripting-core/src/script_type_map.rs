@@ -47,6 +47,7 @@ pub struct ScriptTypeMap {
     /// reload pass. It is invisible to runtime lookups until paired metadata
     /// validates and commits the complete set.
     staged: Option<StagedScriptRegistrations>,
+    dispatch_revision: u64,
 }
 
 struct StagedScriptRegistrations {
@@ -60,6 +61,7 @@ impl ScriptTypeMap {
             type_map: HashMap::new(),
             script_component_ids: Vec::new(),
             staged: None,
+            dispatch_revision: 1,
         }
     }
 
@@ -88,6 +90,7 @@ impl ScriptTypeMap {
         };
         self.type_map = staged.type_map;
         self.script_component_ids = staged.script_component_ids;
+        self.bump_dispatch_revision();
     }
 
     /// Return the registration being assembled, falling back to active state
@@ -185,6 +188,7 @@ impl ScriptTypeMap {
             existing.name = name;
             existing.layout_fingerprint = layout_fingerprint;
             existing.callback_mask = callback_mask;
+            self.bump_dispatch_revision();
         } else {
             self.type_map.insert(
                 script_type_id,
@@ -203,6 +207,7 @@ impl ScriptTypeMap {
             );
             self.script_component_ids
                 .push((component_id, script_type_id));
+            self.bump_dispatch_revision();
         }
     }
 
@@ -249,7 +254,10 @@ impl ScriptTypeMap {
             return;
         }
         if let Some(info) = self.type_map.get_mut(&script_type_id) {
-            info.execution_order = order;
+            if info.execution_order != order {
+                info.execution_order = order;
+                self.bump_dispatch_revision();
+            }
         }
     }
 
@@ -372,6 +380,17 @@ impl ScriptTypeMap {
     /// Used by the dispatch system to find all script columns across archetypes.
     pub fn iter_script_components(&self) -> impl Iterator<Item = &(ComponentTypeId, ScriptTypeId)> {
         self.script_component_ids.iter()
+    }
+
+    pub fn dispatch_revision(&self) -> u64 {
+        self.dispatch_revision
+    }
+
+    fn bump_dispatch_revision(&mut self) {
+        self.dispatch_revision = self.dispatch_revision.wrapping_add(1);
+        if self.dispatch_revision == 0 {
+            self.dispatch_revision = 1;
+        }
     }
 
     /// Return the number of registered script types.
