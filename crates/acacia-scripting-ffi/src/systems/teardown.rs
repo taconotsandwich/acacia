@@ -11,15 +11,40 @@
 //! [`ScriptingPlugin`]: crate::ScriptingPlugin
 
 use acacia_core::Entity;
-use acacia_ecs::world::World;
+use acacia_ecs::{Resource, World};
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_dispatch::{dispatch_controls, DispatchControlBatch};
 use acacia_scripting_core::script_teardown::{
     fire_entity_reference_teardown, fire_entity_script_teardown,
 };
+use std::collections::HashSet;
 use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
 use super::guards::DeferredDispatchGuard;
+
+#[derive(Default)]
+struct ScriptTeardownState {
+    retiring_entities: HashSet<Entity>,
+}
+
+impl Resource for ScriptTeardownState {}
+
+pub(crate) fn is_entity_retiring(world: &World, entity: Entity) -> bool {
+    world
+        .get_resource::<ScriptTeardownState>()
+        .is_some_and(|state| state.retiring_entities.contains(&entity))
+}
+
+fn mark_entity_retiring(world: &mut World, entity: Entity) {
+    let mut state = world
+        .remove_resource::<ScriptTeardownState>()
+        .unwrap_or_default();
+    state
+        .retiring_entities
+        .retain(|candidate| world.is_alive(*candidate));
+    state.retiring_entities.insert(entity);
+    world.insert_resource(state);
+}
 
 /// Register the script-teardown despawn observer on `world`.
 ///
@@ -52,6 +77,7 @@ pub fn install_script_teardown_observer(world: &mut World) {
 ///   further entities and re-enter this observer) runs in a clean context.
 fn run_despawn_teardown(world: &mut World, entity: Entity) {
     let entity_bits = ((entity.generation() as u64) << 32) | entity.index() as u64;
+    mark_entity_retiring(world, entity);
     match world_ptr::enter_world_ptr(world as *mut World) {
         Some(guard) => {
             // Situation (b): no ambient dispatch context. Bracket the managed
@@ -59,6 +85,7 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
             {
                 let _deferred = DeferredDispatchGuard::enter();
                 run_entity_teardown_payload(world, entity, entity_bits);
+                super::index::remove_indexed_entity(world, entity);
             }
             // Close the dispatch window (clear the world pointer, exit deferred)
             // before flushing so any despawns triggered by the flush re-enter
@@ -71,9 +98,9 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
             // pointer under an exclusive borrow. Fire directly; re-entrant world
             // access is blocked by that borrow, matching detach.
             run_entity_teardown_payload(world, entity, entity_bits);
+            super::index::remove_indexed_entity(world, entity);
         }
     }
-    super::index::remove_indexed_entity(world, entity);
 }
 
 fn run_entity_teardown_payload(world: &mut World, entity: Entity, entity_bits: u64) {

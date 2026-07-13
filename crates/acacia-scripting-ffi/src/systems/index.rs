@@ -232,6 +232,7 @@ impl ScriptDispatchIndex {
 
     pub(crate) fn handles_for_entity(
         &self,
+        world: &World,
         entity: Entity,
         enabled_only: bool,
     ) -> Option<Vec<u64>> {
@@ -239,8 +240,28 @@ impl ScriptDispatchIndex {
         Some(
             keys.iter()
                 .filter_map(|sort_key| self.ordered.get(sort_key))
-                .filter(|entry| !enabled_only || entry.enabled != 0)
-                .map(|entry| entry.gc_handle)
+                .filter_map(|entry| {
+                    let mut slot = std::mem::MaybeUninit::<ScriptSlot>::uninit();
+                    let copied = unsafe {
+                        world.get_component_bytes_by_id(
+                            entry.key.entity,
+                            entry.key.component_id,
+                            slot.as_mut_ptr().cast::<u8>(),
+                            std::mem::size_of::<ScriptSlot>(),
+                        )
+                    };
+                    if copied != Some(std::mem::size_of::<ScriptSlot>()) {
+                        return None;
+                    }
+                    let slot = unsafe { slot.assume_init() };
+                    if slot.gc_handle == 0
+                        || slot.entity_bits != entry.entity_bits
+                        || (enabled_only && !slot.is_enabled())
+                    {
+                        return None;
+                    }
+                    Some(slot.gc_handle)
+                })
                 .collect(),
         )
     }
@@ -413,15 +434,20 @@ pub(crate) fn indexed_handles_for_entity(
     entity: Entity,
     enabled_only: bool,
 ) -> Option<Vec<u64>> {
+    if super::teardown::is_entity_retiring(world, entity) {
+        return Some(Vec::new());
+    }
     world.get_resource::<ScriptDispatchIndex>().map(|index| {
         index
-            .handles_for_entity(entity, enabled_only)
+            .handles_for_entity(world, entity, enabled_only)
             .unwrap_or_default()
     })
 }
 
 #[cfg(test)]
 mod tests {
+    use std::alloc::Layout;
+
     use acacia_scripting_core::script_host::GCHandle;
 
     use super::*;
@@ -514,18 +540,40 @@ mod tests {
         let component = ComponentTypeId(300);
         let mut map = ScriptTypeMap::new();
         register(&mut map, script_type, component, CallbackMask::ALL);
-        let entity = Entity::new(3, 1);
-        let mut index = ScriptDispatchIndex::empty(map.dispatch_revision());
-        index.upsert(
-            entity,
+        let mut world = World::new();
+        world.component_registry_mut().register_by_id(
             component,
-            script_type,
-            &slot(entity, 30, CallbackMask::ALL),
-            &map,
-            true,
+            Layout::new::<ScriptSlot>(),
+            None,
+            None,
+            "IndexedLookupScript",
         );
+        let entity = world.spawn();
+        let script_slot = slot(entity, 30, CallbackMask::ALL);
+        unsafe {
+            world
+                .add_component_by_id(
+                    entity,
+                    component,
+                    (&script_slot as *const ScriptSlot).cast::<u8>(),
+                    std::mem::size_of::<ScriptSlot>(),
+                )
+                .expect("script slot");
+        }
+        let mut index = ScriptDispatchIndex::empty(map.dispatch_revision());
+        index.upsert(entity, component, script_type, &script_slot, &map, true);
 
-        assert_eq!(index.handles_for_entity(entity, true), Some(vec![30]));
+        assert_eq!(
+            index.handles_for_entity(&world, entity, true),
+            Some(vec![30])
+        );
+        unsafe {
+            let slot = world
+                .get_component_ptr_mut_by_id(entity, component)
+                .expect("script slot")
+                .cast::<ScriptSlot>();
+            (*slot).enabled = 0;
+        }
         index.set_enabled(
             DispatchIndexKey {
                 entity,
@@ -533,10 +581,16 @@ mod tests {
             },
             false,
         );
-        assert_eq!(index.handles_for_entity(entity, true), Some(Vec::new()));
-        assert_eq!(index.handles_for_entity(entity, false), Some(vec![30]));
+        assert_eq!(
+            index.handles_for_entity(&world, entity, true),
+            Some(Vec::new())
+        );
+        assert_eq!(
+            index.handles_for_entity(&world, entity, false),
+            Some(vec![30])
+        );
         index.remove_entity(entity);
         assert!(index.is_empty());
-        assert_eq!(index.handles_for_entity(entity, false), None);
+        assert_eq!(index.handles_for_entity(&world, entity, false), None);
     }
 }

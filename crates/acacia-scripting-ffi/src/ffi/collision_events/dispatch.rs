@@ -89,7 +89,7 @@ fn enabled_script_handles(world: &mut World, entity: Entity) -> Vec<u64> {
                 let pointer = world.get_component_ptr_mut_by_id(entity, *component_id)?;
                 &*(pointer as *const ScriptSlot)
             };
-            (slot.enabled != 0).then_some(slot.gc_handle)
+            (slot.enabled != 0 && slot.gc_handle != 0).then_some(slot.gc_handle)
         })
         .collect()
 }

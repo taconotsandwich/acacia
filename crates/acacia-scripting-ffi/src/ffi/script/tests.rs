@@ -2583,6 +2583,9 @@ fn timer_delayed_node_destroy_fires_teardown_for_subtree() {
 thread_local! {
     static TEARDOWN_VICTIM: Cell<Option<FfiEntity>> = const { Cell::new(None) };
     static REENTRANT_DESTROY_COUNT: Cell<u32> = const { Cell::new(0) };
+    static TEARDOWN_LOOKUP_TARGET: Cell<Option<FfiEntity>> = const { Cell::new(None) };
+    static TEARDOWN_LOOKUP_STATUS: Cell<Option<StatusCode>> = const { Cell::new(None) };
+    static TEARDOWN_LOOKUP_HANDLES: RefCell<Option<Vec<u64>>> = const { RefCell::new(None) };
 }
 
 /// `on_destroy` mock that despawns another entity (a structural mutation from
@@ -2598,14 +2601,38 @@ fn mock_destroy_despawns_victim(_gc: u64, _e: u64) {
             StatusCode::Ok,
             "OnDestroy despawn of another entity must be accepted"
         );
+    } else if let Some(target) = TEARDOWN_LOOKUP_TARGET.with(|value| value.take()) {
+        let (status, handles) = collect_handles(target);
+        TEARDOWN_LOOKUP_STATUS.with(|value| value.set(Some(status)));
+        TEARDOWN_LOOKUP_HANDLES.with(|value| *value.borrow_mut() = Some(handles));
     }
 }
 
+fn mock_second_destroy_looks_up_entity(_gc: u64, _e: u64) {
+    let count = REENTRANT_DESTROY_COUNT.with(|value| {
+        let count = value.get() + 1;
+        value.set(count);
+        count
+    });
+    if count != 2 {
+        return;
+    }
+    let target = TEARDOWN_LOOKUP_TARGET
+        .with(|value| value.take())
+        .expect("lookup target");
+    let (status, handles) = collect_handles(target);
+    TEARDOWN_LOOKUP_STATUS.with(|value| value.set(Some(status)));
+    TEARDOWN_LOOKUP_HANDLES.with(|value| *value.borrow_mut() = Some(handles));
+}
+
 #[test]
-fn timer_teardown_ondestroy_despawns_another_entity() {
+fn timer_teardown_nested_destroy_cannot_lookup_destroyed_source() {
     reset_lifecycle_counts();
     REENTRANT_DESTROY_COUNT.with(|c| c.set(0));
     TEARDOWN_VICTIM.with(|v| v.set(None));
+    TEARDOWN_LOOKUP_TARGET.with(|value| value.set(None));
+    TEARDOWN_LOOKUP_STATUS.with(|value| value.set(None));
+    TEARDOWN_LOOKUP_HANDLES.with(|value| *value.borrow_mut() = None);
 
     let mut world = setup_world_with_lifecycle();
     DESTROY_HOOK.with(|hook| hook.set(Some(mock_destroy_despawns_victim)));
@@ -2616,9 +2643,13 @@ fn timer_teardown_ondestroy_despawns_another_entity() {
     let b = acacia_entity_create();
     acacia_script_attach(a, TYPE_ID, GC_HANDLE);
     acacia_script_attach(b, TYPE_ID, FfiGCHandle(0xBEEF));
+    assert!(world
+        .get_resource::<crate::systems::ScriptDispatchIndex>()
+        .is_none());
 
     // A's OnDestroy will despawn B.
     TEARDOWN_VICTIM.with(|v| v.set(Some(b)));
+    TEARDOWN_LOOKUP_TARGET.with(|value| value.set(Some(a)));
 
     assert_eq!(acacia_entity_destroy_deferred(a, 1.0), StatusCode::Ok);
 
@@ -2638,6 +2669,53 @@ fn timer_teardown_ondestroy_despawns_another_entity() {
         2,
         "teardown must fire for A and, without being skipped, for the entity A destroyed"
     );
+    assert_eq!(
+        TEARDOWN_LOOKUP_HANDLES.with(|value| value.borrow().clone()),
+        Some(Vec::new()),
+        "B's nested teardown must not observe A's retired managed handle"
+    );
+    assert_eq!(TEARDOWN_LOOKUP_STATUS.with(Cell::get), Some(StatusCode::Ok));
+}
+
+#[test]
+fn later_destroy_callback_cannot_lookup_retiring_sibling_handle() {
+    reset_lifecycle_counts();
+    REENTRANT_DESTROY_COUNT.with(|value| value.set(0));
+    TEARDOWN_LOOKUP_TARGET.with(|value| value.set(None));
+    TEARDOWN_LOOKUP_STATUS.with(|value| value.set(None));
+    TEARDOWN_LOOKUP_HANDLES.with(|value| *value.borrow_mut() = None);
+
+    let mut world = setup_world_with_lifecycle();
+    DESTROY_HOOK.with(|hook| hook.set(Some(mock_second_destroy_looks_up_entity)));
+    set_world_ptr(&mut world as *mut World);
+
+    const TYPE_A: FfiScriptTypeId = FfiScriptTypeId(52);
+    const TYPE_B: FfiScriptTypeId = FfiScriptTypeId(53);
+    assert_eq!(register_named_type(TYPE_A, "RetiringA"), StatusCode::Ok);
+    assert_eq!(register_named_type(TYPE_B, "RetiringB"), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_A, FfiGCHandle(0xA11CE)),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_B, FfiGCHandle(0xB0B)),
+        StatusCode::Ok
+    );
+    assert!(world
+        .get_resource::<crate::systems::ScriptDispatchIndex>()
+        .is_none());
+    TEARDOWN_LOOKUP_TARGET.with(|value| value.set(Some(entity)));
+
+    assert_eq!(acacia_entity_destroy_deferred(entity, 1.0), StatusCode::Ok);
+    clear_world_ptr();
+    world.tick_delayed_destroys(1.0);
+    assert_eq!(REENTRANT_DESTROY_COUNT.with(|value| value.get()), 2);
+    assert_eq!(TEARDOWN_LOOKUP_STATUS.with(Cell::get), Some(StatusCode::Ok));
+    assert_eq!(
+        TEARDOWN_LOOKUP_HANDLES.with(|value| value.borrow().clone()),
+        Some(Vec::new())
+    );
 }
 
 #[test]
@@ -2645,6 +2723,9 @@ fn reentrant_same_entity_destroy_notifies_managed_once() {
     reset_lifecycle_counts();
     REENTRANT_DESTROY_COUNT.with(|count| count.set(0));
     TEARDOWN_VICTIM.with(|victim| victim.set(None));
+    TEARDOWN_LOOKUP_TARGET.with(|value| value.set(None));
+    TEARDOWN_LOOKUP_STATUS.with(|value| value.set(None));
+    TEARDOWN_LOOKUP_HANDLES.with(|value| *value.borrow_mut() = None);
 
     let mut world = setup_world_with_lifecycle();
     DESTROY_HOOK.with(|hook| hook.set(Some(mock_destroy_despawns_victim)));
@@ -3713,6 +3794,38 @@ fn collect_handles_skips_detached_script() {
         handles.is_empty(),
         "a detached script is no longer findable, though its entity lives on"
     );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn collect_handles_skips_raw_removed_script_before_phase_refresh() {
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    crate::systems::script_update(&mut world, 0.0);
+    assert_eq!(
+        world
+            .resource::<crate::systems::ScriptDispatchIndex>()
+            .len(),
+        1
+    );
+
+    let component_id = world
+        .resource::<ScriptTypeMap>()
+        .component_id(ScriptTypeId(TYPE_ID.0))
+        .expect("registered script component");
+    assert_eq!(
+        world.remove_component_by_id(acacia_core::Entity::from(entity), component_id),
+        Ok(true)
+    );
+
+    let (status, handles) = collect_handles(entity);
+    assert_eq!(status, StatusCode::Ok);
+    assert!(handles.is_empty());
 
     clear_world_ptr();
 }
