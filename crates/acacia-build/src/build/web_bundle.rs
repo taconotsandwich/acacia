@@ -66,7 +66,7 @@ pub(super) fn write_web_bundle_files(
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <link rel="icon" href="data:,">
   <title>{title}</title>
   <style>
@@ -75,9 +75,17 @@ pub(super) fn write_web_bundle_files(
       width: 100%;
       height: 100%;
       overflow: hidden;
+      overscroll-behavior: none;
       background: #0b0f14;
     }}
+    body {{
+      position: fixed;
+      inset: 0;
+    }}
     canvas {{
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
 {canvas_css}
     }}
     pre#acacia-error {{
@@ -147,7 +155,7 @@ async function ensureWebGpuAvailable() {{
   if (!gpu || typeof gpu.requestAdapter !== "function") {{
     throw new Error("Acacia web target requires WebGPU (navigator.gpu). Use a browser/runtime with WebGPU enabled.");
   }}
-  const adapter = await gpu.requestAdapter({{ powerPreference: "high-performance" }});
+  const adapter = await gpu.requestAdapter();
   if (!adapter) {{
     throw new Error("Acacia web target requires a usable WebGPU adapter. Headless browsers may need WebGPU flags or a headed browser with WebGPU enabled.");
   }}
@@ -241,7 +249,7 @@ fn web_canvas_attributes(config: &PlayerConfig) -> String {
 fn web_canvas_css(config: &PlayerConfig) -> String {
     match config.web_canvas_resize_policy {
         WebCanvasResizePolicy::Browser => {
-            "      display: block;\n      width: 100vw;\n      height: 100vh;\n      outline: none;"
+            "      display: block;\n      width: 100%;\n      height: 100%;\n      outline: none;"
                 .to_string()
         }
         WebCanvasResizePolicy::Project => format!(

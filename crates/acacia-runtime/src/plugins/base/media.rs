@@ -7,10 +7,7 @@ pub(super) fn add_media_plugins(app: &mut App, config: &RuntimeConfig) {
 
     #[cfg(all(feature = "acacia-audio", not(feature = "server")))]
     if config.has_package("acacia-audio") {
-        #[cfg(not(target_arch = "wasm32"))]
         app.add_plugin(acacia_audio::AudioPlugin);
-        #[cfg(target_arch = "wasm32")]
-        app.add_plugin(acacia_audio::AudioPlugin::without_output());
     }
     // `VfxPlugin` needs only the `AssetServer` (for effect resolution, set up
     // by `AssetLoaderPlugin`) and registers the `ParticleEmitter` component
