@@ -198,18 +198,17 @@ pub fn writeback_2d_exclusive(world: &mut World) {
 pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapshot2D>) {
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
-    let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
     let worlds = world.resource::<PhysicsWorlds2D>();
     out.clear();
     for table in world.archetypes().tables_iter() {
-        if !table.has_component(rb_tid)
-            || table.has_component(disabled_tid)
-            || table.has_component(disabled_by_parent_tid)
-        {
+        if !table.has_component(rb_tid) || table.has_component(disabled_tid) {
             continue;
         }
         for entity in table.entities() {
             let entity = *entity;
+            if !world.is_active_in_hierarchy(entity) {
+                continue;
+            }
             let rb = match world.get_component::<Rigidbody2D>(entity) {
                 Some(r) => *r,
                 None => continue,

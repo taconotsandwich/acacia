@@ -17,6 +17,7 @@ pub mod system;
 pub mod tags;
 pub mod transform2d;
 pub mod transform3d;
+mod transform_depth;
 pub mod world;
 pub mod world_cell;
 

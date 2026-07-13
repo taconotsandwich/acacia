@@ -23,11 +23,7 @@ fn get_active_in_hierarchy_from_world(world: &acacia_ecs::World, entity: FfiEnti
     if !world.is_alive(e) {
         return FfiBool::FALSE;
     }
-    let disabled = world.get::<acacia_ecs::disable::Disabled>(e).is_some();
-    let disabled_by_parent = world
-        .get::<acacia_ecs::disable::DisabledByParent>(e)
-        .is_some();
-    FfiBool::from(!disabled && !disabled_by_parent)
+    FfiBool::from(world.is_active_in_hierarchy(e))
 }
 
 /// Return whether the entity's own active state is true (i.e. it does NOT have

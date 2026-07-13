@@ -11,6 +11,7 @@ use acacia_core::{
 };
 
 use crate::archetype::Archetypes;
+use crate::blob_vec::BlobVec;
 use crate::change_detection::{
     ChangeClock, ChangeCursor, ChangeRead, ChangeReader, ComponentChange, RowChange,
 };
@@ -58,10 +59,8 @@ struct ResolvedRequirement {
 
 /// A borrowed, type-erased component value supplied by a typed bundle.
 ///
-/// The bundle retains ownership until [`World::insert_bundle_components`]
-/// returns. On success, the caller must forget the source values before any
-/// component hooks are dispatched because their bytes have moved into the
-/// world.
+/// The caller relinquishes ownership before [`World::insert_bundle_components`]
+/// so transferred values remain singly owned if insertion unwinds.
 #[derive(Clone, Copy)]
 pub(crate) struct BundleComponent {
     pub(crate) type_id: ComponentTypeId,
@@ -372,6 +371,8 @@ impl World {
             return true;
         }
 
+        self.cleanup_hierarchy_references_for_despawn(entity);
+
         let meta = self.entities[entity.index() as usize];
         let archetype_id = meta.archetype_id;
         let row = meta.row;
@@ -469,6 +470,10 @@ impl World {
         }
         let meta = self.entities[index];
         meta.alive && meta.generation == entity.generation()
+    }
+
+    pub(crate) fn is_despawning(&self, entity: Entity) -> bool {
+        self.despawn_in_progress.contains(&entity)
     }
 
     /// Return the number of live entities.
@@ -750,11 +755,11 @@ impl World {
     }
 
     /// Insert all values from one typed bundle with at most one archetype
-    /// transition. The caller retains ownership of the source values while
-    /// this method runs and must forget them after a successful return.
+    /// transition. The caller must relinquish ownership of the source values
+    /// before this method runs.
     ///
-    /// Hook dispatch is deliberately separate: source values must be forgotten
-    /// before a hook can panic or re-enter the world.
+    /// Hook dispatch is deliberately separate so a hook can panic or re-enter
+    /// the world only after storage ownership has transferred.
     ///
     /// # Safety
     ///
@@ -831,30 +836,17 @@ impl World {
         // in-place overwrites and does not invalidate unrelated pointers.
         if new_types.is_empty() {
             assert_ne!(old_row, u32::MAX, "reserved entity has no component row");
-            let row = old_row as usize;
             let change = self.change_clock.next();
-            for component in components {
-                let info = self
-                    .component_registry
-                    .get(component.type_id)
-                    .expect("registered component");
-                let size = info.layout.size();
-                let drop_fn = info.drop_fn;
-                let table = self.archetypes.get_mut(old_archetype_id);
-                let column = table
-                    .get_column_mut(component.type_id)
-                    .expect("component column must exist");
-                let destination = column.get_mut(row);
-
-                if let Some(drop_fn) = drop_fn {
-                    // SAFETY: `destination` holds the initialized old value.
-                    unsafe { drop_fn(destination) };
-                }
-                // SAFETY: the caller guarantees `component.data` points to a
-                // live value matching this registered component layout.
-                unsafe { ptr::copy_nonoverlapping(component.data, destination, size) };
-                table.mark_changed(component.type_id, row, change);
-            }
+            let replaced = unsafe {
+                self.replace_existing_bundle_components(
+                    old_archetype_id,
+                    old_row,
+                    &old_types,
+                    components,
+                    change,
+                )
+            };
+            drop(replaced);
             return hook_types;
         }
 
@@ -907,32 +899,19 @@ impl World {
         // carries their original Added cursor and this new Changed cursor into
         // the destination archetype instead of misclassifying replacements as
         // newly added components.
-        if old_row != u32::MAX {
-            for component in components {
-                if !old_types.contains(&component.type_id) {
-                    continue;
-                }
-                let info = self
-                    .component_registry
-                    .get(component.type_id)
-                    .expect("registered component");
-                let size = info.layout.size();
-                let drop_fn = info.drop_fn;
-                let table = self.archetypes.get_mut(old_archetype_id);
-                let destination = table
-                    .get_column_mut(component.type_id)
-                    .expect("component column must exist")
-                    .get_mut(old_row as usize);
-                if let Some(drop_fn) = drop_fn {
-                    // SAFETY: `destination` contains the initialized old value.
-                    unsafe { drop_fn(destination) };
-                }
-                // SAFETY: the bundle pointer contains an initialized value with
-                // the registered component layout.
-                unsafe { ptr::copy_nonoverlapping(component.data, destination, size) };
-                table.mark_changed(component.type_id, old_row as usize, change);
+        let replaced = if old_row == u32::MAX {
+            SmallVec::new()
+        } else {
+            unsafe {
+                self.replace_existing_bundle_components(
+                    old_archetype_id,
+                    old_row,
+                    &old_types,
+                    components,
+                    change,
+                )
             }
-        }
+        };
 
         self.move_entity_to_archetype(
             entity,
@@ -943,7 +922,51 @@ impl World {
             Some(change),
         );
 
+        drop(replaced);
+
         hook_types
+    }
+
+    unsafe fn replace_existing_bundle_components(
+        &mut self,
+        archetype_id: ArchetypeId,
+        row: u32,
+        existing_types: &[ComponentTypeId],
+        components: &[BundleComponent],
+        change: ChangeCursor,
+    ) -> SmallVec<[BlobVec; 8]> {
+        let mut replaced = SmallVec::new();
+        for component in components {
+            if !existing_types.contains(&component.type_id) {
+                continue;
+            }
+
+            let info = self
+                .component_registry
+                .get(component.type_id)
+                .expect("registered component");
+            let layout = info.layout;
+            let drop_fn = info.drop_fn;
+            let table = self.archetypes.get_mut(archetype_id);
+            let destination = table
+                .get_column_mut(component.type_id)
+                .expect("component column must exist")
+                .get_mut(row as usize);
+
+            let staged = drop_fn.map(|drop_fn| {
+                let mut old = BlobVec::new(layout, Some(drop_fn), None);
+                unsafe { old.push(destination) };
+                old
+            });
+            unsafe {
+                ptr::copy_nonoverlapping(component.data, destination, layout.size());
+            }
+            if let Some(old) = staged {
+                replaced.push(old);
+            }
+            table.mark_changed(component.type_id, row as usize, change);
+        }
+        replaced
     }
 
     /// Finish a successful bulk bundle insertion after its source values have
@@ -1130,6 +1153,7 @@ impl World {
     /// Panics if the entity index is out of range (i.e. the entity was never
     /// allocated). Call `is_alive` first if the entity may be dead.
     #[inline]
+    #[cfg(test)]
     pub(crate) fn entity_meta(&self, entity: Entity) -> acacia_core::EntityMeta {
         self.entities[entity.index() as usize]
     }
@@ -1144,6 +1168,23 @@ impl World {
         self.archetypes
             .get(meta.archetype_id)
             .has_component(type_id)
+    }
+
+    /// Return a raw pointer to a dynamically identified component.
+    ///
+    /// The pointer remains valid only while the world has not undergone a
+    /// structural mutation that can move component storage.
+    pub fn get_component_ptr_by_id(
+        &self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+    ) -> Option<*const u8> {
+        if !self.is_alive(entity) {
+            return None;
+        }
+        let meta = self.entities[entity.index() as usize];
+        let column = self.archetypes.get(meta.archetype_id).get_column(type_id)?;
+        Some(column.get(meta.row as usize))
     }
 
     /// Copy the raw bytes of a component into the caller-supplied buffer.
@@ -1266,6 +1307,64 @@ impl World {
         Ok(())
     }
 
+    /// Add or overwrite a type-erased component batch with at most one
+    /// archetype transition.
+    ///
+    /// Validation completes before any component is mutated. Sources with drop
+    /// glue must already have been placed in [`std::mem::ManuallyDrop`] (or
+    /// otherwise had their ownership relinquished) before this method is
+    /// called. On a validation error, the caller may reclaim them. Once storage
+    /// transfer begins, the world owns them even if an add hook unwinds.
+    ///
+    /// # Safety
+    ///
+    /// Each pointer must reference a live, properly initialized value matching
+    /// its registered component type and byte length. Component types must be
+    /// unique within the batch. A source with drop glue must not be dropped by
+    /// the caller during or after this call unless it returns `Err`. Source
+    /// pointers must not point into this world's component storage or overlap
+    /// one another.
+    pub unsafe fn add_components_by_id(
+        &mut self,
+        entity: Entity,
+        components: &[(ComponentTypeId, *const u8, usize)],
+    ) -> Result<(), &'static str> {
+        if !self.is_alive(entity) {
+            return Err("entity is dead");
+        }
+        if components.is_empty() {
+            return Err("component batch is empty");
+        }
+        for (index, (type_id, data, data_len)) in components.iter().copied().enumerate() {
+            if components[..index]
+                .iter()
+                .any(|(earlier, _, _)| *earlier == type_id)
+            {
+                return Err("component type appears more than once");
+            }
+            let Some(info) = self.component_registry.get(type_id) else {
+                return Err("component type not registered");
+            };
+            if data_len != info.layout.size() {
+                return Err("data size mismatch");
+            }
+            if data.is_null() {
+                return Err("component data pointer is null");
+            }
+        }
+
+        let bundle: SmallVec<[BundleComponent; 8]> = components
+            .iter()
+            .map(|(type_id, data, _)| BundleComponent {
+                type_id: *type_id,
+                data: *data,
+            })
+            .collect();
+        let hook_types = unsafe { self.insert_bundle_components(entity, &bundle) };
+        self.finish_bundle_insert(entity, &hook_types);
+        Ok(())
+    }
+
     /// Return a mutable raw pointer to a component on an entity, identified
     /// by dynamic component type id. Returns `None` if the entity is dead or
     /// does not have the component.
@@ -1309,6 +1408,23 @@ impl World {
         entity: Entity,
         type_id: ComponentTypeId,
     ) -> Result<bool, &'static str> {
+        self.remove_component_by_id_internal(entity, type_id, false)
+    }
+
+    pub(crate) fn force_remove_component_by_id(
+        &mut self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+    ) -> Result<bool, &'static str> {
+        self.remove_component_by_id_internal(entity, type_id, true)
+    }
+
+    fn remove_component_by_id_internal(
+        &mut self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+        force_cascade_dependents: bool,
+    ) -> Result<bool, &'static str> {
         if !self.is_alive(entity) {
             return Err("entity is dead");
         }
@@ -1321,8 +1437,16 @@ impl World {
             return Ok(false);
         }
 
-        // Check removal guards.
-        let cascade_ids = self.check_removal_guards(entity, type_id)?;
+        let cascade_ids = if force_cascade_dependents {
+            self.component_registry
+                .required_by(type_id)
+                .iter()
+                .copied()
+                .filter(|dependent| self.has_component_by_id(entity, *dependent))
+                .collect()
+        } else {
+            self.check_removal_guards(entity, type_id)?
+        };
 
         let target_id =
             if let Some(cached) = self.archetypes.find_remove_target(archetype_id, type_id) {
@@ -1377,9 +1501,17 @@ impl World {
         // Fire on_remove hook.
         self.fire_on_remove_hooks(entity, &[type_id]);
 
+        // A hook may despawn the entity or restore the removed requirement
+        // (for example by reparenting during hierarchy cleanup). In either
+        // case the precomputed dependent cascade no longer applies.
+        if !self.is_alive(entity) || self.has_component_by_id(entity, type_id) {
+            return Ok(true);
+        }
+
         // Cascade: remove dependent components.
         for dep_tid in cascade_ids {
-            self.remove_component_by_id(entity, dep_tid).ok();
+            self.remove_component_by_id_internal(entity, dep_tid, force_cascade_dependents)
+                .ok();
         }
 
         Ok(true)
@@ -1561,17 +1693,26 @@ impl World {
         type_id: ComponentTypeId,
         read: ChangeRead,
     ) -> impl Iterator<Item = ComponentChange> + '_ {
-        self.archetypes.tables_iter().flat_map(move |table| {
-            (0..table.len()).filter_map(move |row| {
-                let added = table.row_added_since(type_id, row, read);
-                let changed = table.row_changed_since(type_id, row, read);
-                (added || changed).then(|| ComponentChange {
-                    entity: table.entity_at(row),
-                    added,
-                    changed,
-                })
+        self.archetypes
+            .tables_iter()
+            .filter(move |table| table.has_component(type_id))
+            .flat_map(move |table| {
+                table
+                    .component_change_candidate_chunks(type_id, read)
+                    .into_iter()
+                    .flatten()
+                    .flat_map(move |rows| {
+                        rows.filter_map(move |row| {
+                            let added = table.row_added_since(type_id, row, read);
+                            let changed = table.row_changed_since(type_id, row, read);
+                            (added || changed).then(|| ComponentChange {
+                                entity: table.entity_at(row),
+                                added,
+                                changed,
+                            })
+                        })
+                    })
             })
-        })
     }
 
     pub fn component_change_by_id(
@@ -1830,6 +1971,24 @@ impl World {
         new_type_ids: &[ComponentTypeId],
         cache_primary_edge: bool,
     ) -> ArchetypeId {
+        let mut signature = new_type_ids.to_vec();
+        signature.sort_unstable();
+        signature.dedup();
+        if cache_primary_edge {
+            let primary = new_type_ids
+                .first()
+                .copied()
+                .expect("component add must include at least one type");
+            if let Some(target) = self.archetypes.find_add_target(base_archetype_id, primary) {
+                return target;
+            }
+        } else if let Some(target) = self
+            .archetypes
+            .find_bundle_add_target(base_archetype_id, &signature)
+        {
+            return target;
+        }
+
         let old_types = self
             .archetypes
             .get(base_archetype_id)
@@ -1862,6 +2021,9 @@ impl World {
         let refs: Vec<(ComponentTypeId, &ComponentInfo)> =
             infos.iter().map(|(tid, ci)| (*tid, ci)).collect();
         let target = self.archetypes.get_or_insert(&refs);
+
+        self.archetypes
+            .cache_bundle_add_edge(base_archetype_id, signature, target);
 
         // Cache add edge for the primary component (first in new_type_ids).
         if cache_primary_edge {
@@ -2288,15 +2450,17 @@ impl World {
     // Entity cloning
     // ------------------------------------------------------------------
 
-    /// Clone a single entity without its children. Copies all component data
-    /// except `Parent` and `Children`.
+    /// Clone a single entity without its children. Copies authored component
+    /// data while leaving hierarchy edges and inherited activity to the caller.
     pub(crate) fn clone_single_entity(&mut self, source: Entity) -> Entity {
+        use crate::disable::DisabledByParent;
         use crate::hierarchy::{Children, Parent};
 
         let cloned = self.spawn();
 
         let parent_type_id = ComponentTypeId::of::<Parent>();
         let children_type_id = ComponentTypeId::of::<Children>();
+        let disabled_by_parent_type_id = ComponentTypeId::of::<DisabledByParent>();
 
         // Get the archetype's component types for the source entity.
         let meta = self.entities[source.index() as usize];
@@ -2308,7 +2472,10 @@ impl World {
 
         for type_id in component_types {
             // Skip hierarchy components — they'll be rebuilt.
-            if type_id == parent_type_id || type_id == children_type_id {
+            if type_id == parent_type_id
+                || type_id == children_type_id
+                || type_id == disabled_by_parent_type_id
+            {
                 continue;
             }
 

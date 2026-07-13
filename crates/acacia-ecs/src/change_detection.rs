@@ -2,6 +2,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_core::Entity;
 
+pub(crate) const CHANGE_CHUNK_ROWS: usize = 64;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ChangeCursor(u64);
 
@@ -118,6 +120,8 @@ pub(crate) struct RowChange {
 pub(crate) struct ComponentChangeTrackers {
     added: Vec<AtomicU64>,
     changed: Vec<AtomicU64>,
+    chunk_added_max: Vec<AtomicU64>,
+    chunk_changed_max: Vec<AtomicU64>,
 }
 
 impl ComponentChangeTrackers {
@@ -125,6 +129,8 @@ impl ComponentChangeTrackers {
         Self {
             added: Vec::new(),
             changed: Vec::new(),
+            chunk_added_max: Vec::new(),
+            chunk_changed_max: Vec::new(),
         }
     }
 
@@ -135,8 +141,16 @@ impl ComponentChangeTrackers {
     }
 
     pub(crate) fn push(&mut self, change: RowChange) {
+        let row = self.added.len();
+        let chunk = row / CHANGE_CHUNK_ROWS;
+        if chunk == self.chunk_added_max.len() {
+            self.chunk_added_max.push(AtomicU64::new(0));
+            self.chunk_changed_max.push(AtomicU64::new(0));
+        }
         self.added.push(AtomicU64::new(change.added.0));
         self.changed.push(AtomicU64::new(change.changed.0));
+        self.chunk_added_max[chunk].fetch_max(change.added.0, Ordering::Release);
+        self.chunk_changed_max[chunk].fetch_max(change.changed.0, Ordering::Release);
     }
 
     pub(crate) fn get(&self, row: usize) -> RowChange {
@@ -148,15 +162,29 @@ impl ComponentChangeTrackers {
 
     pub(crate) fn mark_changed(&self, row: usize, cursor: ChangeCursor) {
         self.changed[row].store(cursor.0, Ordering::Release);
-    }
-
-    pub(crate) fn changed_slots(&self) -> &[AtomicU64] {
-        &self.changed
+        self.chunk_changed_max[row / CHANGE_CHUNK_ROWS].fetch_max(cursor.0, Ordering::Release);
     }
 
     pub(crate) fn swap_remove(&mut self, row: usize) {
         self.added.swap_remove(row);
         self.changed.swap_remove(row);
+        if row < self.added.len() {
+            let moved = self.get(row);
+            let chunk = row / CHANGE_CHUNK_ROWS;
+            self.chunk_added_max[chunk].fetch_max(moved.added.0, Ordering::Release);
+            self.chunk_changed_max[chunk].fetch_max(moved.changed.0, Ordering::Release);
+        }
+        let chunk_len = self.added.len().div_ceil(CHANGE_CHUNK_ROWS);
+        self.chunk_added_max.truncate(chunk_len);
+        self.chunk_changed_max.truncate(chunk_len);
+    }
+
+    pub(crate) fn candidate_chunks(&self, read: ChangeRead) -> ComponentChangeChunkIter<'_> {
+        ComponentChangeChunkIter {
+            trackers: self,
+            after: read.after().0,
+            next_chunk: 0,
+        }
     }
 
     pub(crate) fn clone_deep(&self) -> Self {
@@ -171,7 +199,43 @@ impl ComponentChangeTrackers {
                 .iter()
                 .map(|value| AtomicU64::new(value.load(Ordering::Relaxed)))
                 .collect(),
+            chunk_added_max: self
+                .chunk_added_max
+                .iter()
+                .map(|value| AtomicU64::new(value.load(Ordering::Relaxed)))
+                .collect(),
+            chunk_changed_max: self
+                .chunk_changed_max
+                .iter()
+                .map(|value| AtomicU64::new(value.load(Ordering::Relaxed)))
+                .collect(),
         }
+    }
+}
+
+pub(crate) struct ComponentChangeChunkIter<'a> {
+    trackers: &'a ComponentChangeTrackers,
+    after: u64,
+    next_chunk: usize,
+}
+
+impl Iterator for ComponentChangeChunkIter<'_> {
+    type Item = std::ops::Range<usize>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        while self.next_chunk < self.trackers.chunk_added_max.len() {
+            let chunk = self.next_chunk;
+            self.next_chunk += 1;
+            let added = self.trackers.chunk_added_max[chunk].load(Ordering::Acquire);
+            let changed = self.trackers.chunk_changed_max[chunk].load(Ordering::Acquire);
+            if added <= self.after && changed <= self.after {
+                continue;
+            }
+            let start = chunk * CHANGE_CHUNK_ROWS;
+            let end = ((chunk + 1) * CHANGE_CHUNK_ROWS).min(self.trackers.added.len());
+            return Some(start..end);
+        }
+        None
     }
 }
 
@@ -217,6 +281,26 @@ mod tests {
                 added: ChangeCursor(2),
                 changed: ChangeCursor(3),
             }
+        );
+    }
+
+    #[test]
+    fn candidate_chunks_skip_rows_older_than_reader() {
+        let mut trackers = ComponentChangeTrackers::new();
+        for row in 0..(CHANGE_CHUNK_ROWS * 3) {
+            trackers.push(RowChange {
+                added: ChangeCursor((row < CHANGE_CHUNK_ROWS) as u64),
+                changed: ChangeCursor::START,
+            });
+        }
+        trackers.mark_changed(CHANGE_CHUNK_ROWS * 2 + 3, ChangeCursor(9));
+
+        let chunks: Vec<_> = trackers
+            .candidate_chunks(ChangeRead::new(ChangeCursor(1), ChangeCursor(9)))
+            .collect();
+        assert_eq!(
+            chunks,
+            vec![(CHANGE_CHUNK_ROWS * 2)..(CHANGE_CHUNK_ROWS * 3)]
         );
     }
 }

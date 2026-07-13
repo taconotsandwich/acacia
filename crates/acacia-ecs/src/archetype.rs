@@ -3,7 +3,9 @@ use std::collections::HashMap;
 use acacia_core::{ArchetypeId, ComponentInfo, ComponentTypeId, Entity};
 
 use crate::blob_vec::BlobVec;
-use crate::change_detection::{ChangeCursor, ChangeRead, ComponentChangeTrackers, RowChange};
+use crate::change_detection::{
+    ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers, RowChange,
+};
 
 // ---------------------------------------------------------------------------
 // ArchetypeTable
@@ -245,6 +247,16 @@ impl ArchetypeTable {
             .is_some_and(|change| read.contains(change.added))
     }
 
+    pub(crate) fn component_change_candidate_chunks(
+        &self,
+        component: ComponentTypeId,
+        read: ChangeRead,
+    ) -> Option<ComponentChangeChunkIter<'_>> {
+        self.changes
+            .get(&component)
+            .map(|trackers| trackers.candidate_chunks(read))
+    }
+
     #[inline]
     pub(crate) fn mark_changed(
         &self,
@@ -259,13 +271,11 @@ impl ArchetypeTable {
     }
 
     #[inline]
-    pub(crate) fn changed_slots(
+    pub(crate) fn change_trackers(
         &self,
         component: ComponentTypeId,
-    ) -> Option<&[std::sync::atomic::AtomicU64]> {
-        self.changes
-            .get(&component)
-            .map(ComponentChangeTrackers::changed_slots)
+    ) -> Option<&ComponentChangeTrackers> {
+        self.changes.get(&component)
     }
 
     #[cfg(test)]
@@ -332,6 +342,9 @@ pub struct Archetypes {
     /// Graph edge cache for component additions:
     /// (source archetype, added component type) -> target archetype.
     add_edges: HashMap<(ArchetypeId, ComponentTypeId), ArchetypeId>,
+    /// Graph edges for multi-component insertions, grouped by source so a
+    /// canonical component slice can be borrowed for allocation-free lookup.
+    bundle_add_edges: HashMap<ArchetypeId, HashMap<Vec<ComponentTypeId>, ArchetypeId>>,
     /// Graph edge cache for component removals:
     /// (source archetype, removed component type) -> target archetype.
     remove_edges: HashMap<(ArchetypeId, ComponentTypeId), ArchetypeId>,
@@ -352,6 +365,7 @@ impl Archetypes {
             tables: vec![empty_table],
             by_components,
             add_edges: HashMap::new(),
+            bundle_add_edges: HashMap::new(),
             remove_edges: HashMap::new(),
             generation: 0,
         }
@@ -434,6 +448,31 @@ impl Archetypes {
         self.add_edges.insert((source, component), target);
     }
 
+    #[inline]
+    pub fn find_bundle_add_target(
+        &self,
+        source: ArchetypeId,
+        components: &[ComponentTypeId],
+    ) -> Option<ArchetypeId> {
+        self.bundle_add_edges
+            .get(&source)
+            .and_then(|edges| edges.get(components))
+            .copied()
+    }
+
+    #[inline]
+    pub fn cache_bundle_add_edge(
+        &mut self,
+        source: ArchetypeId,
+        components: Vec<ComponentTypeId>,
+        target: ArchetypeId,
+    ) {
+        self.bundle_add_edges
+            .entry(source)
+            .or_default()
+            .insert(components, target);
+    }
+
     /// Record a remove-edge in the cache.
     #[inline]
     pub fn cache_remove_edge(
@@ -491,6 +530,7 @@ impl Archetypes {
             tables,
             by_components: self.by_components.clone(),
             add_edges: self.add_edges.clone(),
+            bundle_add_edges: self.bundle_add_edges.clone(),
             remove_edges: self.remove_edges.clone(),
             generation: self.generation,
         }

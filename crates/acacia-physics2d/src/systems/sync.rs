@@ -352,18 +352,19 @@ fn collect_child_collider_snapshots_into(world: &World, out: &mut Vec<ChildColli
     let parent_tid = ComponentTypeId::of::<Parent>();
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
-    let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
     for table in world.archetypes().tables_iter() {
         if !table.has_component(collider_tid)
             || !table.has_component(parent_tid)
             || table.has_component(rb_tid)
             || table.has_component(disabled_tid)
-            || table.has_component(disabled_by_parent_tid)
         {
             continue;
         }
         for entity in table.entities() {
             let entity = *entity;
+            if !world.is_active_in_hierarchy(entity) {
+                continue;
+            }
             let collider = match world.get_component::<Collider2D>(entity) {
                 Some(c) => c.clone(),
                 None => continue,
@@ -387,15 +388,14 @@ fn collect_parent_map_into(world: &World, out: &mut HashMap<Entity, Entity>) {
     out.clear();
     let parent_tid = ComponentTypeId::of::<Parent>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
-    let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
     for table in world.archetypes().tables_iter() {
-        if !table.has_component(parent_tid)
-            || table.has_component(disabled_tid)
-            || table.has_component(disabled_by_parent_tid)
-        {
+        if !table.has_component(parent_tid) || table.has_component(disabled_tid) {
             continue;
         }
         for entity in table.entities() {
+            if !world.is_active_in_hierarchy(*entity) {
+                continue;
+            }
             if let Some(p) = world.get_component::<Parent>(*entity) {
                 out.insert(*entity, p.0);
             }
@@ -407,16 +407,15 @@ fn collect_rigidbody_snapshots_into(world: &World, out: &mut Vec<Rigidbody2DSnap
     out.clear();
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
-    let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
     for table in world.archetypes().tables_iter() {
-        if !table.has_component(rb_tid)
-            || table.has_component(disabled_tid)
-            || table.has_component(disabled_by_parent_tid)
-        {
+        if !table.has_component(rb_tid) || table.has_component(disabled_tid) {
             continue;
         }
         for entity in table.entities() {
             let entity = *entity;
+            if !world.is_active_in_hierarchy(entity) {
+                continue;
+            }
             let rb = match world.get_component::<Rigidbody2D>(entity) {
                 Some(r) => *r,
                 None => continue,
@@ -444,16 +443,15 @@ fn collect_interpolation_toggles_into(
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let prev_tid = ComponentTypeId::of::<PrevGlobalTransform2D>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
-    let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
     for table in world.archetypes().tables_iter() {
-        if !table.has_component(rb_tid)
-            || table.has_component(disabled_tid)
-            || table.has_component(disabled_by_parent_tid)
-        {
+        if !table.has_component(rb_tid) || table.has_component(disabled_tid) {
             continue;
         }
         for entity in table.entities() {
             let entity = *entity;
+            if !world.is_active_in_hierarchy(entity) {
+                continue;
+            }
             let needs_init = !table.has_component(prev_tid);
             let rb = match world.get_component::<Rigidbody2D>(entity) {
                 Some(r) => *r,

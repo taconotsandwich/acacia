@@ -7,6 +7,12 @@ struct Position {
     z: f32,
 }
 
+impl crate::component::Component for Position {
+    fn name() -> &'static str {
+        "Position"
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Velocity {
     x: f32,
@@ -211,6 +217,25 @@ fn get_component_mut_modifies() {
     }
 
     assert_eq!(world.get_component::<Health>(e), Some(&Health { hp: 50 }));
+}
+
+#[test]
+fn dynamic_component_pointer_lookup_is_entity_direct() {
+    let mut world = world_with_components();
+    let entity = world.spawn();
+    world.add_component(entity, Health { hp: 75 });
+    let health_type = ComponentTypeId::of::<Health>();
+
+    let pointer = world
+        .get_component_ptr_by_id(entity, health_type)
+        .expect("Health pointer");
+    let health = unsafe { &*(pointer as *const Health) };
+
+    assert_eq!(health, &Health { hp: 75 });
+    assert_eq!(
+        world.get_component_ptr_by_id(entity, ComponentTypeId::of::<Velocity>()),
+        None
+    );
 }
 
 #[test]
@@ -509,6 +534,168 @@ fn test_add_component_by_id_wrong_size() {
     let buf = [0u8; 1];
     let result = unsafe { world.add_component_by_id(e, type_id, buf.as_ptr(), buf.len()) };
     assert!(result.is_err());
+}
+
+#[test]
+fn add_components_by_id_uses_one_structural_transition() {
+    let mut world = world_with_components();
+    let entity = world.spawn();
+    let position = Position {
+        x: 1.0,
+        y: 2.0,
+        z: 3.0,
+    };
+    let velocity = Velocity {
+        x: 4.0,
+        y: 5.0,
+        z: 6.0,
+    };
+    let before = world.structural_epoch();
+    let components = [
+        (
+            ComponentTypeId::of::<Position>(),
+            &position as *const Position as *const u8,
+            std::mem::size_of::<Position>(),
+        ),
+        (
+            ComponentTypeId::of::<Velocity>(),
+            &velocity as *const Velocity as *const u8,
+            std::mem::size_of::<Velocity>(),
+        ),
+    ];
+
+    unsafe {
+        world
+            .add_components_by_id(entity, &components)
+            .expect("validated component batch");
+    }
+
+    assert_eq!(world.structural_epoch(), before + 1);
+    assert_eq!(world.get_component::<Position>(entity), Some(&position));
+    assert_eq!(world.get_component::<Velocity>(entity), Some(&velocity));
+}
+
+#[test]
+fn add_components_by_id_validation_is_atomic() {
+    let mut world = world_with_components();
+    let entity = world.spawn();
+    let position = Position {
+        x: 1.0,
+        y: 2.0,
+        z: 3.0,
+    };
+    let velocity = Velocity {
+        x: 4.0,
+        y: 5.0,
+        z: 6.0,
+    };
+    let components = [
+        (
+            ComponentTypeId::of::<Position>(),
+            &position as *const Position as *const u8,
+            std::mem::size_of::<Position>(),
+        ),
+        (
+            ComponentTypeId::of::<Velocity>(),
+            &velocity as *const Velocity as *const u8,
+            1,
+        ),
+    ];
+
+    let result = unsafe { world.add_components_by_id(entity, &components) };
+
+    assert_eq!(result, Err("data size mismatch"));
+    assert!(world.get_component::<Position>(entity).is_none());
+    assert!(world.get_component::<Velocity>(entity).is_none());
+}
+
+#[test]
+fn add_components_by_id_rejects_duplicate_types_before_mutation() {
+    let mut world = world_with_components();
+    let entity = world.spawn();
+    let position = Position {
+        x: 1.0,
+        y: 2.0,
+        z: 3.0,
+    };
+    let descriptor = (
+        ComponentTypeId::of::<Position>(),
+        &position as *const Position as *const u8,
+        std::mem::size_of::<Position>(),
+    );
+
+    let result = unsafe { world.add_components_by_id(entity, &[descriptor, descriptor]) };
+
+    assert_eq!(result, Err("component type appears more than once"));
+    assert!(world.get_component::<Position>(entity).is_none());
+}
+
+#[test]
+fn add_components_by_id_keeps_single_ownership_when_add_hook_unwinds() {
+    use std::mem::ManuallyDrop;
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct DropTracked(Arc<AtomicUsize>);
+
+    impl Drop for DropTracked {
+        fn drop(&mut self) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    let mut world = World::new();
+    let type_id = world.register_component::<DropTracked>("DropTracked");
+    world.on_add(
+        type_id,
+        ComponentHook {
+            label: "panic_after_dynamic_transfer",
+            callback: Arc::new(|_, _| panic!("hook panic")),
+        },
+    );
+    let entity = world.spawn();
+    let drops = Arc::new(AtomicUsize::new(0));
+    let source = ManuallyDrop::new(DropTracked(drops.clone()));
+    let descriptor = [(
+        type_id,
+        (&*source as *const DropTracked).cast::<u8>(),
+        std::mem::size_of::<DropTracked>(),
+    )];
+
+    let result = catch_unwind(AssertUnwindSafe(|| unsafe {
+        world.add_components_by_id(entity, &descriptor)
+    }));
+
+    assert!(result.is_err());
+    assert_eq!(drops.load(Ordering::SeqCst), 0);
+    assert!(world.remove_component::<DropTracked>(entity));
+    assert_eq!(drops.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn chunked_dynamic_changes_observe_mutable_query_writes() {
+    let mut world = world_with_components();
+    for index in 0..130 {
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            Position {
+                x: index as f32,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+    }
+    let reader = crate::change_detection::ChangeReader::from_cursor(world.change_cursor());
+
+    world.query_each_mut::<&mut Position, ()>(|position| position.y = 1.0);
+
+    let read = world.change_read(&reader);
+    let changed = world
+        .iter_component_changes_by_id(ComponentTypeId::of::<Position>(), read)
+        .filter(|change| change.changed)
+        .count();
+    assert_eq!(changed, 130);
 }
 
 #[test]

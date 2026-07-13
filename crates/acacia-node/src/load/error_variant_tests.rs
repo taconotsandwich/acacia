@@ -350,7 +350,9 @@ scale = [1.0, 1.0, 1.0]
         .unwrap();
 
     assert!(world.get_component::<Disabled>(parent).is_some());
-    assert!(world.get_component::<DisabledByParent>(child).is_some());
+    assert!(world
+        .get_component::<DisabledByParent>(child)
+        .is_some_and(|state| state.0));
     assert!(!world.is_active_in_hierarchy(child));
 }
 

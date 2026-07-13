@@ -6,7 +6,9 @@ use acacia_derive::Component;
 use glam::{Quat, Vec3};
 use smallvec::SmallVec;
 
+use crate::command::Bundle;
 use crate::disable::{Disabled, DisabledByParent};
+use crate::transform2d::LocalTransform2D;
 use crate::transform3d::LocalTransform3D;
 use crate::world::World;
 
@@ -65,10 +67,10 @@ impl World {
         child: Entity,
         parent: Entity,
     ) -> Result<(), SetParentError> {
-        if !self.is_alive(child) {
+        if !self.is_alive(child) || self.is_despawning(child) {
             return Err(SetParentError::ChildNotAlive);
         }
-        if !self.is_alive(parent) {
+        if !self.is_alive(parent) || self.is_despawning(parent) {
             return Err(SetParentError::ParentNotAlive);
         }
         if child == parent {
@@ -113,11 +115,15 @@ impl World {
                     self.remove_component::<Children>(old);
                 }
             }
-            self.remove_component::<Parent>(child);
         }
 
-        // Attach to new parent.
-        self.add_component(child, Parent(parent));
+        let parent_disabled =
+            self.get::<Disabled>(parent).is_some() || self.is_disabled_by_parent(parent);
+
+        // Parent and inherited activity enter storage together. First-time
+        // parenting is one transition; reparenting overwrites both values in
+        // place without moving the child at all.
+        (Parent(parent), DisabledByParent(parent_disabled)).apply(child, self);
 
         if let Some(children) = self.get_component_mut::<Children>(parent) {
             if !children.0.contains(&child) {
@@ -126,13 +132,13 @@ impl World {
         } else {
             self.add_component(parent, Children(smallvec::smallvec![child]));
         }
+        self.mark_hierarchy_transform_dirty(child);
 
         // Reconcile disabled state with new parent.
-        let parent_disabled = self.get::<Disabled>(parent).is_some()
-            || self.get::<DisabledByParent>(parent).is_some();
         if parent_disabled {
-            self.insert(child, DisabledByParent);
             self.propagate_disabled(child);
+        } else if self.get::<Disabled>(child).is_none() {
+            self.propagate_enabled(child);
         }
     }
 
@@ -157,14 +163,72 @@ impl World {
             }
         }
 
-        self.remove_component::<Parent>(child);
+        let removed = self
+            .force_remove_component_by_id(child, acacia_core::ComponentTypeId::of::<Parent>())
+            .unwrap_or(false);
+        if !removed || !self.is_alive(child) || self.get_component::<Parent>(child).is_some() {
+            return;
+        }
+        self.mark_hierarchy_transform_dirty(child);
 
-        // Reconcile disabled state: if child was DisabledByParent but doesn't
-        // have its own Disabled, remove DisabledByParent and propagate enabled
-        // to subtree.
-        if self.get::<Disabled>(child).is_none() && self.get::<DisabledByParent>(child).is_some() {
-            self.remove::<DisabledByParent>(child);
+        // A detached node has no disabled ancestor. Keep the derived component
+        // in place and mutate its value so future hierarchy toggles are
+        // nonstructural.
+        self.set_disabled_by_parent(child, false);
+        if self.get::<Disabled>(child).is_none() {
             self.propagate_enabled(child);
+        }
+    }
+
+    /// Remove every live hierarchy edge that points to or from an entity that
+    /// is about to be despawned. The dying entity keeps its own Parent and
+    /// Children components until normal removal so component hooks still fire
+    /// exactly once through the despawn path.
+    pub(crate) fn cleanup_hierarchy_references_for_despawn(&mut self, entity: Entity) {
+        if let Some(parent) = self.get_component::<Parent>(entity).map(|value| value.0) {
+            if self.is_alive(parent) {
+                let empty = if let Some(children) = self.get_component_mut::<Children>(parent) {
+                    children.0.retain(|child| *child != entity);
+                    children.0.is_empty()
+                } else {
+                    false
+                };
+                if empty {
+                    self.remove_component::<Children>(parent);
+                }
+            }
+        }
+
+        let children = self
+            .get_component::<Children>(entity)
+            .map(|children| children.0.clone())
+            .unwrap_or_default();
+        for child in children {
+            if !self.is_alive(child)
+                || self.get_component::<Parent>(child).map(|parent| parent.0) != Some(entity)
+            {
+                continue;
+            }
+            let removed = self
+                .force_remove_component_by_id(child, acacia_core::ComponentTypeId::of::<Parent>())
+                .unwrap_or(false);
+            if !removed || !self.is_alive(child) || self.get_component::<Parent>(child).is_some() {
+                continue;
+            }
+            self.mark_hierarchy_transform_dirty(child);
+            self.set_disabled_by_parent(child, false);
+            if self.get::<Disabled>(child).is_none() {
+                self.propagate_enabled(child);
+            }
+        }
+    }
+
+    fn mark_hierarchy_transform_dirty(&mut self, entity: Entity) {
+        if self.get_component::<LocalTransform2D>(entity).is_some() {
+            let _ = self.get_component_mut::<LocalTransform2D>(entity);
+        }
+        if self.get_component::<LocalTransform3D>(entity).is_some() {
+            let _ = self.get_component_mut::<LocalTransform3D>(entity);
         }
     }
 
@@ -315,8 +379,15 @@ impl World {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
     use crate::disable::{Disabled, DisabledByParent};
+    use crate::world::ComponentHook;
+    use acacia_core::{ComponentTypeId, RemovalPolicy};
+
+    #[derive(Debug, Clone, Copy)]
+    struct RequiresParent;
 
     fn setup_world() -> World {
         let mut world = World::new();
@@ -359,6 +430,7 @@ mod tests {
         let child = world.spawn();
 
         world.set_parent(child, parent_a);
+        let child_archetype = world.entity_meta(child).archetype_id;
         world.set_parent(child, parent_b);
 
         let a_children = world
@@ -377,6 +449,7 @@ mod tests {
 
         let child_parent = world.get_component::<Parent>(child).unwrap().0;
         assert_eq!(child_parent, parent_b);
+        assert_eq!(world.entity_meta(child).archetype_id, child_archetype);
     }
 
     #[test]
@@ -485,6 +558,137 @@ mod tests {
 
         assert!(world.is_alive(entity));
         assert!(world.get_component::<Parent>(entity).is_none());
+    }
+
+    #[test]
+    fn direct_child_despawn_removes_parent_back_reference() {
+        let mut world = setup_world();
+        let parent = world.spawn();
+        let child = world.spawn();
+        world.set_parent(child, parent);
+
+        assert!(world.despawn(child));
+
+        assert!(world.is_alive(parent));
+        assert!(world.get_component::<Children>(parent).is_none());
+    }
+
+    #[test]
+    fn direct_parent_despawn_detaches_live_children() {
+        let mut world = setup_world();
+        world.register_component::<Disabled>("Disabled");
+        let parent = world.spawn();
+        let child = world.spawn();
+        let grandchild = world.spawn();
+        world.set_parent(child, parent);
+        world.set_parent(grandchild, child);
+        world.set_active(parent, false);
+
+        assert!(world.despawn(parent));
+
+        assert!(world.is_alive(child));
+        assert!(world.is_alive(grandchild));
+        assert!(world.get_component::<Parent>(child).is_none());
+        assert!(world.is_active_in_hierarchy(child));
+        assert!(world.is_active_in_hierarchy(grandchild));
+    }
+
+    #[test]
+    fn direct_parent_despawn_forces_required_parent_dependents_to_detach() {
+        let mut world = setup_world();
+        world.register_component::<RequiresParent>("RequiresParent");
+        world
+            .component_registry_mut()
+            .get_mut(ComponentTypeId::of::<RequiresParent>())
+            .expect("registered dependent")
+            .add_required_by_id(
+                ComponentTypeId::of::<Parent>(),
+                "Parent",
+                None,
+                RemovalPolicy::Prevent,
+            );
+        world.component_registry_mut().rebuild_required_by();
+
+        let parent = world.spawn();
+        let child = world.spawn();
+        world.set_parent(child, parent);
+        world.add_component(child, RequiresParent);
+
+        assert!(world.despawn(parent));
+
+        assert!(world.is_alive(child));
+        assert!(world.get_component::<Parent>(child).is_none());
+        assert!(world.get_component::<RequiresParent>(child).is_none());
+    }
+
+    #[test]
+    fn direct_parent_despawn_respects_reentrant_child_reparenting() {
+        let mut world = setup_world();
+        world.register_component::<RequiresParent>("RequiresParent");
+        world
+            .component_registry_mut()
+            .get_mut(ComponentTypeId::of::<RequiresParent>())
+            .expect("registered dependent")
+            .add_required_by_id(
+                ComponentTypeId::of::<Parent>(),
+                "Parent",
+                None,
+                RemovalPolicy::Prevent,
+            );
+        world.component_registry_mut().rebuild_required_by();
+        let dying_parent = world.spawn();
+        let replacement_parent = world.spawn();
+        let child = world.spawn();
+        world.set_parent(child, dying_parent);
+        world.add_component(child, RequiresParent);
+
+        world.on_remove(
+            ComponentTypeId::of::<Parent>(),
+            ComponentHook {
+                label: "reparent_during_parent_removal",
+                callback: Arc::new(move |world, entity| {
+                    if entity == child && world.is_alive(replacement_parent) {
+                        world.set_parent(entity, replacement_parent);
+                    }
+                }),
+            },
+        );
+
+        assert!(world.despawn(dying_parent));
+
+        assert_eq!(
+            world.get_component::<Parent>(child).map(|parent| parent.0),
+            Some(replacement_parent)
+        );
+        assert_eq!(
+            world
+                .get_component::<Children>(replacement_parent)
+                .expect("replacement parent tracks child")
+                .0
+                .as_slice(),
+            &[child]
+        );
+        assert!(world.get_component::<RequiresParent>(child).is_some());
+    }
+
+    #[test]
+    fn cloning_inherited_disabled_child_as_root_resets_derived_state() {
+        let mut world = setup_world();
+        world.register_component::<Disabled>("Disabled");
+        world.register_component::<DisabledByParent>("DisabledByParent");
+        let parent = world.spawn();
+        let child = world.spawn();
+        world.set_parent(child, parent);
+        world.set_active(parent, false);
+        assert!(!world.is_active_in_hierarchy(child));
+
+        let cloned = world
+            .clone_entity_recursive(child, None, None)
+            .expect("live child clones");
+
+        assert!(world.get_component::<Parent>(cloned).is_none());
+        assert!(world.get_component::<DisabledByParent>(cloned).is_none());
+        assert!(world.is_active_in_hierarchy(cloned));
     }
 
     #[test]
@@ -722,9 +926,13 @@ mod tests {
         world.set_active(first, false);
         assert!(world.get::<Disabled>(first).is_some());
         assert!(world.get::<DisabledByParent>(first).is_none());
-        assert!(world.get::<DisabledByParent>(second).is_some());
+        assert!(world
+            .get::<DisabledByParent>(second)
+            .is_some_and(|state| state.0));
         world.set_active(first, true);
-        assert!(world.get::<DisabledByParent>(second).is_none());
+        assert!(!world
+            .get::<DisabledByParent>(second)
+            .is_some_and(|state| state.0));
 
         let cloned = world.clone_entity_recursive(first, None, None).unwrap();
         assert_eq!(world.collect_descendants(cloned).len(), 1);
@@ -755,9 +963,13 @@ mod tests {
         assert_eq!(descendants.last(), Some(&leaf));
 
         world.set_active(root, false);
-        assert!(world.get::<DisabledByParent>(leaf).is_some());
+        assert!(world
+            .get::<DisabledByParent>(leaf)
+            .is_some_and(|state| state.0));
         world.set_active(root, true);
-        assert!(world.get::<DisabledByParent>(leaf).is_none());
+        assert!(!world
+            .get::<DisabledByParent>(leaf)
+            .is_some_and(|state| state.0));
 
         let cloned = world.clone_entity_recursive(root, None, None).unwrap();
         assert_eq!(world.collect_descendants(cloned).len(), ENTITY_COUNT - 1);

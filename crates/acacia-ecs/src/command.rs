@@ -405,11 +405,11 @@ macro_rules! impl_bundle_tuple {
         impl<$($name: Component + Send + Sync),+> Bundle for ($($name,)+) {
             fn apply(self, entity: Entity, world: &mut World) {
                 $(world.register_component::<$name>($name::name());)+
-                let components = [$(BundleComponent::new(&self.$idx)),+];
+                let bundle = std::mem::ManuallyDrop::new(self);
+                let components = [$(BundleComponent::new(&bundle.$idx)),+];
                 let hook_types = unsafe {
                     world.insert_bundle_components(entity, &components)
                 };
-                std::mem::forget(self);
                 world.finish_bundle_insert(entity, &hook_types);
             }
         }
@@ -504,6 +504,27 @@ mod tests {
             self.drops.fetch_add(1, Ordering::SeqCst);
         }
     }
+
+    struct UnwindDropValue {
+        drops: Arc<AtomicUsize>,
+        value: u32,
+        panic_on_drop: bool,
+    }
+
+    impl Drop for UnwindDropValue {
+        fn drop(&mut self) {
+            self.drops.fetch_add(1, Ordering::SeqCst);
+            if self.panic_on_drop {
+                panic!("forced component drop panic");
+            }
+        }
+    }
+
+    #[derive(acacia_derive::Component)]
+    struct UnwindDropA(UnwindDropValue);
+
+    #[derive(acacia_derive::Component)]
+    struct UnwindDropB(UnwindDropValue);
 
     #[test]
     fn spawn_via_commands_and_flush() {
@@ -775,6 +796,62 @@ mod tests {
         assert_eq!(world.get::<DropTracked>(entity).unwrap().value, 2);
         drop(world);
         assert_eq!(drops.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn bundle_replacement_remains_owned_when_old_drop_unwinds() {
+        let old_a_drops = Arc::new(AtomicUsize::new(0));
+        let old_b_drops = Arc::new(AtomicUsize::new(0));
+        let new_a_drops = Arc::new(AtomicUsize::new(0));
+        let new_b_drops = Arc::new(AtomicUsize::new(0));
+        let mut world = World::new();
+        let entity = world.spawn_bundle((
+            UnwindDropA(UnwindDropValue {
+                drops: Arc::clone(&old_a_drops),
+                value: 1,
+                panic_on_drop: false,
+            }),
+            UnwindDropB(UnwindDropValue {
+                drops: Arc::clone(&old_b_drops),
+                value: 1,
+                panic_on_drop: true,
+            }),
+        ));
+        let epoch = world.structural_epoch();
+
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            world.insert_bundle(
+                entity,
+                (
+                    UnwindDropA(UnwindDropValue {
+                        drops: Arc::clone(&new_a_drops),
+                        value: 2,
+                        panic_on_drop: false,
+                    }),
+                    UnwindDropB(UnwindDropValue {
+                        drops: Arc::clone(&new_b_drops),
+                        value: 2,
+                        panic_on_drop: false,
+                    }),
+                    BundleMarker,
+                ),
+            );
+        }));
+
+        assert!(result.is_err());
+        assert_eq!(world.structural_epoch(), epoch + 1);
+        assert_eq!(world.get::<UnwindDropA>(entity).unwrap().0.value, 2);
+        assert_eq!(world.get::<UnwindDropB>(entity).unwrap().0.value, 2);
+        assert!(world.get::<BundleMarker>(entity).is_some());
+        assert_eq!(old_a_drops.load(Ordering::SeqCst), 1);
+        assert_eq!(old_b_drops.load(Ordering::SeqCst), 1);
+        assert_eq!(new_a_drops.load(Ordering::SeqCst), 0);
+        assert_eq!(new_b_drops.load(Ordering::SeqCst), 0);
+
+        assert!(world.remove_component::<UnwindDropA>(entity));
+        assert!(world.remove_component::<UnwindDropB>(entity));
+        assert_eq!(new_a_drops.load(Ordering::SeqCst), 1);
+        assert_eq!(new_b_drops.load(Ordering::SeqCst), 1);
     }
 
     #[test]

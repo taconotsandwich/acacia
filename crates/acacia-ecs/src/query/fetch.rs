@@ -1,10 +1,9 @@
 use acacia_core::ComponentTypeId;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::access::Access;
 use crate::archetype::ArchetypeTable;
 use crate::blob_vec::BlobVec;
-use crate::change_detection::ChangeCursor;
+use crate::change_detection::{ChangeCursor, ComponentChangeTrackers};
 use crate::component::Component;
 
 /// Trait for types that can be fetched from archetype tables during a query.
@@ -91,7 +90,7 @@ unsafe impl<T: Component> ReadOnlyWorldQuery for &T {}
 /// reads or writes the same component column.
 pub struct WriteFetch {
     blob: *const BlobVec,
-    changed_slots: *const AtomicU64,
+    change_trackers: *const ComponentChangeTrackers,
     write_cursor: ChangeCursor,
 }
 
@@ -118,12 +117,12 @@ unsafe impl<T: Component> WorldQuery for &mut T {
         let blob = table
             .get_column(ComponentTypeId::of::<T>())
             .expect("matches_archetype was true but column not found");
-        let changed_slots = table
-            .changed_slots(ComponentTypeId::of::<T>())
+        let change_trackers = table
+            .change_trackers(ComponentTypeId::of::<T>())
             .expect("matches_archetype was true but change tracker not found");
         WriteFetch {
             blob: blob as *const BlobVec,
-            changed_slots: changed_slots.as_ptr(),
+            change_trackers,
             write_cursor,
         }
     }
@@ -132,7 +131,7 @@ unsafe impl<T: Component> WorldQuery for &mut T {
         // SAFETY: Access the data through the raw pointer directly, without
         // creating an intermediate &BlobVec, to avoid Stacked Borrows violations.
         // The scheduler guarantees exclusive access to this component column.
-        (*fetch.changed_slots.add(row)).store(fetch.write_cursor.get(), Ordering::Release);
+        (*fetch.change_trackers).mark_changed(row, fetch.write_cursor);
         let ptr = (*fetch.blob).get(row);
         &mut *(ptr as *mut T)
     }
@@ -173,7 +172,7 @@ unsafe impl<T: Component> ReadOnlyWorldQuery for Option<&T> {}
 /// Fetch state for `Option<&mut T>` queries.
 pub struct OptionWriteFetch {
     blob: Option<*const BlobVec>,
-    changed_slots: Option<*const AtomicU64>,
+    change_trackers: Option<*const ComponentChangeTrackers>,
     write_cursor: ChangeCursor,
 }
 
@@ -199,12 +198,12 @@ unsafe impl<T: Component> WorldQuery for Option<&mut T> {
         let blob = table
             .get_column(ComponentTypeId::of::<T>())
             .map(|b| b as *const BlobVec);
-        let changed_slots = table
-            .changed_slots(ComponentTypeId::of::<T>())
-            .map(|slice| slice.as_ptr());
+        let change_trackers = table
+            .change_trackers(ComponentTypeId::of::<T>())
+            .map(|trackers| trackers as *const ComponentChangeTrackers);
         OptionWriteFetch {
             blob,
-            changed_slots,
+            change_trackers,
             write_cursor,
         }
     }
@@ -213,8 +212,8 @@ unsafe impl<T: Component> WorldQuery for Option<&mut T> {
         fetch.blob.map(|blob_ptr| {
             // SAFETY: Access through raw pointer without intermediate &BlobVec
             // to avoid Stacked Borrows violations.
-            if let Some(ptr) = fetch.changed_slots {
-                (*ptr.add(row)).store(fetch.write_cursor.get(), Ordering::Release);
+            if let Some(trackers) = fetch.change_trackers {
+                (*trackers).mark_changed(row, fetch.write_cursor);
             }
             let ptr = (*blob_ptr).get(row);
             &mut *(ptr as *mut T)

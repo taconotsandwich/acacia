@@ -49,9 +49,8 @@ fn collect_live_physics_entities_into(world: &World, alive: &mut HashSet<Entity>
     let collider_tid = ComponentTypeId::of::<Collider2D>();
     let parent_tid = ComponentTypeId::of::<Parent>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
-    let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
     for table in world.archetypes().tables_iter() {
-        if table.has_component(disabled_tid) || table.has_component(disabled_by_parent_tid) {
+        if table.has_component(disabled_tid) {
             continue;
         }
         let has_rb = table.has_component(rb_tid);
@@ -59,7 +58,9 @@ fn collect_live_physics_entities_into(world: &World, alive: &mut HashSet<Entity>
             !has_rb && table.has_component(collider_tid) && table.has_component(parent_tid);
         if has_rb || is_compound_child {
             for e in table.entities() {
-                alive.insert(*e);
+                if world.is_active_in_hierarchy(*e) {
+                    alive.insert(*e);
+                }
             }
         }
     }

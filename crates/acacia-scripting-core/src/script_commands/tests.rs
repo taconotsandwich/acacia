@@ -154,9 +154,28 @@ fn flush_skips_dead_entities() {
 
 #[test]
 fn flush_preserves_command_order() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    use acacia_core::ComponentTypeId;
+    use acacia_ecs::world::ComponentHook;
+
     let mut world = setup();
     let parent = world.spawn();
     let child = world.spawn();
+    let parent_was_added = Arc::new(AtomicBool::new(false));
+    let observed = parent_was_added.clone();
+    world.on_add(
+        ComponentTypeId::of::<acacia_ecs::hierarchy::Parent>(),
+        ComponentHook {
+            label: "observe_ordered_parent_add",
+            callback: Arc::new(move |_, entity| {
+                if entity == child {
+                    observed.store(true, Ordering::SeqCst);
+                }
+            }),
+        },
+    );
 
     push_command(CoreCommand::SetParent { child, parent });
     push_command(CoreCommand::Despawn(parent));
@@ -164,8 +183,13 @@ fn flush_preserves_command_order() {
     flush_core_commands(&mut world);
 
     assert!(!world.is_alive(parent));
-    let p = world.get_component::<acacia_ecs::hierarchy::Parent>(child);
-    assert!(p.is_some(), "set_parent must have run before despawn");
+    assert!(parent_was_added.load(Ordering::SeqCst));
+    assert!(
+        world
+            .get_component::<acacia_ecs::hierarchy::Parent>(child)
+            .is_none(),
+        "despawning the parent must not leave a dangling hierarchy edge"
+    );
 }
 
 #[test]

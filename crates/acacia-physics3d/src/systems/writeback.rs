@@ -95,16 +95,15 @@ fn collect_writeback_data(world: &World) -> Vec<(Entity, GlobalTransform3D, Loca
     let mut out = Vec::new();
     let rb_tid = ComponentTypeId::of::<Rigidbody3D>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
-    let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
     for table in world.archetypes().tables_iter() {
-        if !table.has_component(rb_tid)
-            || table.has_component(disabled_tid)
-            || table.has_component(disabled_by_parent_tid)
-        {
+        if !table.has_component(rb_tid) || table.has_component(disabled_tid) {
             continue;
         }
         for entity in table.entities() {
             let entity = *entity;
+            if !world.is_active_in_hierarchy(entity) {
+                continue;
+            }
             let Some(rb) = world.get_component::<Rigidbody3D>(entity) else {
                 continue;
             };

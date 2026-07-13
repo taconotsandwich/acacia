@@ -171,6 +171,38 @@ fn bench_change_high_water_churn(c: &mut Criterion) {
     group.finish();
 }
 
+fn bench_dynamic_change_scan_unrelated_rows(c: &mut Criterion) {
+    let mut group = c.benchmark_group("dynamic_change_scan_unrelated_rows");
+    for unrelated_rows in [0u32, 100_000, 1_000_000] {
+        let mut world = World::new();
+        let target = world.spawn_bundle((Position {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        },));
+        for index in 0..unrelated_rows {
+            world.spawn_bundle((Velocity {
+                x: index as f32,
+                y: 0.0,
+                z: 0.0,
+            },));
+        }
+
+        let reader = ChangeReader::from_cursor(world.change_cursor());
+        world.get_component_mut::<Position>(target).unwrap().x += 1.0;
+        let read = world.change_read(&reader);
+        let type_id = acacia_core::ComponentTypeId::of::<Position>();
+        assert_eq!(world.iter_component_changes_by_id(type_id, read).count(), 1);
+
+        group.bench_function(BenchmarkId::from_parameter(unrelated_rows), |b| {
+            b.iter(|| {
+                std::hint::black_box(world.iter_component_changes_by_id(type_id, read).count());
+            });
+        });
+    }
+    group.finish();
+}
+
 fn bench_structural_spawning(c: &mut Criterion) {
     let mut group = c.benchmark_group("structural_spawn_10k");
     group.sample_size(20);
@@ -240,6 +272,7 @@ criterion_group!(
     bench_change_reader_count,
     bench_change_mutable_rows,
     bench_change_high_water_churn,
+    bench_dynamic_change_scan_unrelated_rows,
     bench_structural_spawning
 );
 criterion_main!(benches);
