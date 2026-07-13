@@ -28,7 +28,7 @@ use crate::core::net::ConnectionId;
 /// `ReplicationClock` explicitly wraps (see `replication/ticks.rs`), so
 /// naive `<=` on raw `u32`s would discard a post-wrap ack of `1` against a
 /// `last_acked_tick` of `u32::MAX - 5`.
-fn cmp_tick(a: u32, b: u32) -> Ordering {
+pub(crate) fn cmp_tick(a: u32, b: u32) -> Ordering {
     let delta = a.wrapping_sub(b) as i32;
     match delta {
         0 => Ordering::Equal,

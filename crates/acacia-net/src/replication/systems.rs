@@ -7,6 +7,7 @@
 //! configuration (`configure_set_order`) reference the set by name, matching
 //! the W3 `net_drain` / `net_flush` pattern.
 
+use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::{ComponentTypeId, Entity, Resource};
@@ -14,7 +15,7 @@ use acacia_ecs::{ChangeReader, Phase, ResMut, World};
 
 use crate::core::net::Net;
 use crate::core::sender::Sender;
-use crate::replication::acks::ReplicationAcks;
+use crate::replication::acks::{cmp_tick, ReplicationAcks};
 use crate::replication::registry::ReplicationRegistry;
 use crate::replication::ticks::{ReplicationClock, ReplicationTicks};
 use crate::replication::wire::{DeltaEntry, ReplicatedTypeId, ReplicationAck, ReplicationMessage};
@@ -24,20 +25,20 @@ use crate::NetInbox;
 // W8.5 fix A4: per-(entity, component) encode_full cache.
 //
 // Pre-W8.5, `net_sync_server` called `encode_full(world, entity)` for every
-// replicated row on every tick, even when the row's per-slot tick had not
+// replicated row on every tick, even when the component tick had not
 // advanced (i.e. the row was unchanged since the last sync). The W8
 // stress harness measured this as the dominant cost at N=8 K=500
 // (server tick 26.5ms median, 43ms p95 vs 33.3ms budget).
 //
 // Strategy: cache `encode_full(ptr)` keyed by `(Entity, ComponentTypeId)`.
-// Invalidate when the per-slot tick column reports a newer tick than the
+// Invalidate when the entity/component tick reports a newer tick than the
 // cache entry's tick. Reads only allocate when the cached bytes are
 // stale; warm path is one HashMap lookup + an immutable byte-vector
 // clone (Vec<u8> -> Vec<u8> is `memcpy` for typical replication sizes).
 // ---------------------------------------------------------------------------
 
 /// Cache of `encode_full` output keyed by `(Entity, ComponentTypeId)`.
-/// Re-used across ticks; invalidated when the per-slot tick column
+/// Re-used across ticks; invalidated when the entity/component tick
 /// reports a newer value than the cached entry's tick.
 #[derive(Default)]
 pub struct EncodeFullCache {
@@ -107,7 +108,7 @@ impl Resource for ReplicationChangeReader {}
 ///   1. Advance the replication clock.
 ///   2. For each replicated component type, iterate matching archetypes:
 ///      - Detect mutated slots via the ECS change journal.
-///      - Advance the per-slot tick column to the current tick.
+///      - Advance the entity/component tick to the current tick.
 ///   3. For each connection, build a `ReplicationMessage` of deltas whose
 ///      slot tick exceeds the connection's last-acked tick. Use the
 ///      per-connection baseline bytes to produce the delta payload, or fall
@@ -132,7 +133,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
     // sweep is O(cache_size) per tick; the cache is bounded by the
     // working set of replicated entities so this is cheap in
     // production. We sweep before advancing the clock so the dropped
-    // entries cannot influence the per-slot tick column.
+    // entries cannot influence replication tick state.
     if world.get_resource::<EncodeFullCache>().is_some() {
         let dead_keys: Vec<(Entity, ComponentTypeId)> = {
             let cache = world.resource::<EncodeFullCache>();
@@ -156,7 +157,14 @@ pub(crate) fn net_sync_server(world: &mut World) {
         }
     }
 
-    // Advance clock first so all per-slot writes share the same tick.
+    if world.get_resource::<ReplicationTicks>().is_some() {
+        let live_entities: HashSet<Entity> = world.all_entities().collect();
+        world
+            .resource_mut::<ReplicationTicks>()
+            .retain_live_entities(&live_entities);
+    }
+
+    // Advance clock first so all observed component writes share one tick.
     let tick = {
         let clock = match world.get_resource_mut::<ReplicationClock>() {
             Some(c) => c,
@@ -165,7 +173,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
         clock.advance()
     };
 
-    // Step 1+2: discover dirty slots, advance per-slot ticks. We work on a
+    // Step 1+2: discover changed components and advance their ticks. We work on a
     // borrow-free snapshot of registered types (the registry is only
     // mutated at plugin construction).
     let registered_types: Vec<(
@@ -191,57 +199,29 @@ pub(crate) fn net_sync_server(world: &mut World) {
         None => return,
     };
 
-    // Reborrow world.archetypes for iteration. We need a list of (archetype,
-    // row, entity, ptr) per type. Use `iter_component_by_id` which returns
-    // (Entity, *const u8). For change detection and tick advance we need access
-    // to the archetype table directly.
-    //
-    // We perform the following per type:
-    //   a) Iterate archetype tables, find dirty rows for this type, set the
-    //      tick column to `tick`.
-    //   b) Snapshot full bytes for every live row.
-    //
-    // Step (b) is needed for the delta build below; doing both passes here
-    // keeps the unsafe block tight.
-    //
-    // The per-entity snapshot table is keyed by Entity (so it survives
-    // archetype moves between ticks). For W4, an entity that has moved
-    // archetypes since the last tick simply triggers a full snapshot to the
-    // receiver -- the tick column is sparse per-archetype, so a moved row
-    // looks like "tick 0" in the new archetype and the server will resend.
+    // The snapshot and tick tables are keyed by Entity so an unacknowledged
+    // component update survives unrelated archetype moves and swap-removes.
     let mut current_snapshots: HashMap<
         (acacia_core::Entity, acacia_core::ComponentTypeId),
         (Vec<u8>, u32, crate::replication::wire::ReplicatedTypeId),
     > = HashMap::new();
 
     for (rust_tid, encode_full, _encode_delta, wire_id) in &registered_types {
-        let changed_entities: HashSet<Entity> = world
+        let changed_entities: Vec<Entity> = world
             .iter_component_changes_by_id(*rust_tid, change_read)
             .map(|change| change.entity)
             .collect();
+        {
+            let ticks = world.resource_mut::<ReplicationTicks>();
+            for entity in changed_entities {
+                ticks.mark_changed(entity, *rust_tid, tick);
+            }
+        }
 
-        // Step (a): advance per-slot tick column for changed rows.
-        //
-        // We iterate archetypes (immutably) to find rows; advance ticks via
-        // `column_mut` on `ReplicationTicks` (which we borrow mutably).
-        // Doing this in-place requires careful borrow juggling: grab the
-        // archetypes pointer, then borrow ticks separately.
-        //
-        // SAFETY: archetypes and ticks live in separate fields of `World`;
-        // we hold `&mut World` so both are exclusively ours. We split the
-        // borrow via two short-lived references taken serially.
         let archetypes_ptr: *const acacia_ecs::Archetypes = world.archetypes();
-        // SAFETY: pointer valid for the lifetime of our &mut World.
+        // SAFETY: resource mutation below does not structurally mutate the
+        // world's archetype storage.
         let archetypes: &acacia_ecs::Archetypes = unsafe { &*archetypes_ptr };
-
-        // Get the component info to know layout size; we need it for the
-        // snapshot pass. Bail if the component isn't registered (i.e. no
-        // entity has this type yet).
-        let component_size = world
-            .component_registry()
-            .get(*rust_tid)
-            .map(|info| info.layout.size())
-            .unwrap_or(0);
 
         for table in archetypes.tables_iter() {
             if !table.has_component(*rust_tid) {
@@ -250,32 +230,6 @@ pub(crate) fn net_sync_server(world: &mut World) {
             let row_count = table.len();
             if row_count == 0 {
                 continue;
-            }
-            let archetype_id = table.id();
-
-            // Bump the per-slot tick for every entity observed by this
-            // reader. Retained component stamps survive archetype moves.
-            {
-                let ticks = world.resource_mut::<ReplicationTicks>();
-                let col = ticks.column_mut(*rust_tid, archetype_id, row_count);
-                for row in 0..row_count {
-                    if changed_entities.contains(&table.entity_at(row)) {
-                        col.set(row, tick);
-                    }
-                }
-                // Even rows that weren't dirty this tick may have been added
-                // last tick and never observed: make sure the column is
-                // sized so we can index it later. (column_mut already
-                // resized.)
-                let _ = col;
-            }
-
-            // Snapshot full bytes for every row (we use this both for delta
-            // baseline comparison and for the wire payload). Skip if the
-            // type was never observed (column len 0 here).
-            if component_size == 0 {
-                // Zero-sized type: no payload needed; encode_full will
-                // produce its serde form anyway.
             }
 
             let col = table
@@ -289,9 +243,8 @@ pub(crate) fn net_sync_server(world: &mut World) {
             // immutably first so the borrow scopes do not collide.
             let slot_ticks: Vec<u32> = {
                 let ticks = world.resource::<ReplicationTicks>();
-                let col_t = ticks.column(*rust_tid, archetype_id);
                 (0..row_count)
-                    .map(|row| col_t.map(|c| c.get(row)).unwrap_or(0))
+                    .map(|row| ticks.get(table.entity_at(row), *rust_tid))
                     .collect()
             };
 
@@ -459,7 +412,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
             // Skip if slot tick is stale AND we already have a baseline (no
             // change to ship). If no baseline yet, we must ship a full
             // snapshot regardless of tick (first observation).
-            if has_baseline && (*slot_tick == 0 || *slot_tick <= *last_acked_tick) {
+            if has_baseline && !tick_is_newer(*slot_tick, *last_acked_tick) {
                 continue;
             }
 
@@ -553,6 +506,14 @@ fn component_ptr_for(
     None
 }
 
+fn tick_is_newer(candidate: u32, current: u32) -> bool {
+    candidate != 0 && (current == 0 || matches!(cmp_tick(candidate, current), Ordering::Greater))
+}
+
+fn tick_is_newest(candidate: u32, current: Option<u32>) -> bool {
+    current.is_none_or(|current| matches!(cmp_tick(candidate, current), Ordering::Greater))
+}
+
 // ---------------------------------------------------------------------------
 // Client-side: NetApply + ack outbound
 // ---------------------------------------------------------------------------
@@ -631,14 +592,14 @@ pub(crate) fn net_apply_client(world: &mut World) {
         t
     };
 
-    let mut highest_tick = 0u32;
+    let mut highest_tick = None;
     let mut origin = None;
 
     for inc in messages {
-        if inc.message.tick > highest_tick {
-            highest_tick = inc.message.tick;
+        if tick_is_newest(inc.message.tick, highest_tick) {
+            highest_tick = Some(inc.message.tick);
+            origin = Some(inc.from);
         }
-        origin = Some(inc.from);
         for entry in inc.message.entries {
             let wire_id = crate::replication::wire::ReplicatedTypeId(entry.type_id);
             let entity = entity_from_bits(entry.entity);
@@ -671,10 +632,12 @@ pub(crate) fn net_apply_client(world: &mut World) {
     }
 
     // Track highest tick for ack send.
-    if let Some(state) = world.get_resource_mut::<crate::replication::acks::ClientAckCursor>() {
-        if highest_tick > state.last_received_tick {
-            state.last_received_tick = highest_tick;
-            state.pending_ack_to = origin;
+    if let Some(highest_tick) = highest_tick {
+        if let Some(state) = world.get_resource_mut::<crate::replication::acks::ClientAckCursor>() {
+            if tick_is_newer(highest_tick, state.last_received_tick) {
+                state.last_received_tick = highest_tick;
+                state.pending_ack_to = origin;
+            }
         }
     }
 }
@@ -769,3 +732,31 @@ pub(crate) fn register_net_sync_marker(app: &mut acacia_app::App) {
 }
 
 fn net_sync_marker(_: ResMut<Net>) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replication_tick_freshness_is_wraparound_safe() {
+        let before_wrap = u32::MAX - 5;
+
+        assert!(tick_is_newer(1, before_wrap));
+        assert!(!tick_is_newer(before_wrap, 1));
+        assert!(!tick_is_newer(0, before_wrap));
+        assert!(tick_is_newer(before_wrap, 0));
+    }
+
+    #[test]
+    fn newest_tick_selection_crosses_wraparound() {
+        let before_wrap = u32::MAX - 2;
+        let mut newest = None;
+        for candidate in [before_wrap, u32::MAX, 1] {
+            if tick_is_newest(candidate, newest) {
+                newest = Some(candidate);
+            }
+        }
+
+        assert_eq!(newest, Some(1));
+    }
+}
