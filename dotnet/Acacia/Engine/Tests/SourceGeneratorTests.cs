@@ -1578,13 +1578,19 @@ value = "HandJoint"
             "ScriptRegistration.RegisterAll();",
             browserReferenceFactories,
             StringComparison.Ordinal);
-        int browserFieldMap = source.IndexOf(
-            "ScriptRuntime.LoadFieldMapForRegisteredScripts();",
+        int browserRegistrationCommit = source.IndexOf(
+            "ScriptRuntime.CommitScriptRegistration();",
             browserScripts,
             StringComparison.Ordinal);
         Assert.InRange(browserBegin, browserBootstrap + 1, browserReferenceFactories - 1);
         Assert.InRange(browserReferenceFactories, browserBegin + 1, browserScripts - 1);
-        Assert.InRange(browserScripts, browserReferenceFactories + 1, browserFieldMap - 1);
+        Assert.InRange(
+            browserScripts,
+            browserReferenceFactories + 1,
+            browserRegistrationCommit - 1);
+        Assert.DoesNotContain(
+            "ScriptRuntime.LoadFieldMapForRegisteredScripts();",
+            source[browserBootstrap..]);
     }
 
     [Fact]

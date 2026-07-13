@@ -1588,7 +1588,7 @@ fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
 /// Build a headless world hosting a single overlay canvas from `html`, with the
 /// input/window resources native controls need, then resolve styles, lay out,
 /// and shape text so hit-testing and control geometry are ready.
-fn input_canvas(html: &str, width: u32, height: u32) -> (World, acacia_core::Entity) {
+pub(super) fn input_canvas(html: &str, width: u32, height: u32) -> (World, acacia_core::Entity) {
     let doc = crate::parse_ui_document(html);
     let state = build_canvas_state_from_doc(
         &doc,
@@ -1638,7 +1638,7 @@ fn input_canvas(html: &str, width: u32, height: u32) -> (World, acacia_core::Ent
     (world, entity)
 }
 
-fn node_index(world: &World, entity: acacia_core::Entity, selector: &str) -> u32 {
+pub(super) fn node_index(world: &World, entity: acacia_core::Entity, selector: &str) -> u32 {
     world
         .get_resource::<UiDocumentStore>()
         .unwrap()
@@ -1675,7 +1675,7 @@ fn key_frame(world: &mut World, position: [f32; 2], keys: &[&str]) {
     ui_input_system(world);
 }
 
-fn canvas(world: &World, entity: acacia_core::Entity) -> &UICanvasState {
+pub(super) fn canvas(world: &World, entity: acacia_core::Entity) -> &UICanvasState {
     world
         .get_resource::<UiDocumentStore>()
         .unwrap()
@@ -2030,33 +2030,6 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         hit_test_canvas_at(canvas(&world, entity), [10.0, 10.0]),
         Some(a),
         "a visibility:hidden element must not be hit"
-    );
-}
-
-#[test]
-fn z_index_controls_paint_and_hit_test_order() {
-    let doc = r#"<html><head><style>
-html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
-#high { position: absolute; left: 0; top: 0; width: 80px; height: 80px; background-color: red; z-index: 10; }
-#low { position: absolute; left: 0; top: 0; width: 80px; height: 80px; background-color: blue; z-index: 0; }
-</style></head><body><div id="high"></div><div id="low"></div></body></html>"#;
-    let (mut world, entity) = input_canvas(doc, 200, 200);
-    ui_paint_system(&mut world);
-
-    let high = node_index(&world, entity, "#high");
-    assert_eq!(
-        hit_test_canvas_at(canvas(&world, entity), [10.0, 10.0]),
-        Some(high),
-        "the highest z-index sibling should receive the hit"
-    );
-
-    let rects = &world.resource::<UiDrawList>().rect_instances;
-    let top = rects
-        .last()
-        .expect("overlapping elements should paint rects");
-    assert!(
-        top.color[0] > 0.9 && top.color[2] < 0.1,
-        "the highest z-index sibling should paint last"
     );
 }
 

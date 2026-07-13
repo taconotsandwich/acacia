@@ -5,7 +5,7 @@ params = [
     { name = "type_id", type = "u32" },
     { name = "out_buf", type = "*mut u8" },
     { name = "buf_len", type = "u32" },
-    { name = "out_written", type = "*mut u32" },
+    { name = "out_written", type = "*mut u32", web_single_value = true },
 ]
 doc = "Load persisted options for a generated options type."
 
@@ -48,8 +48,8 @@ params = [
     { name = "slot_index", type = "u32" },
     { name = "out_buf", type = "*mut u8" },
     { name = "buf_len", type = "u32" },
-    { name = "out_written", type = "*mut u32" },
-    { name = "out_schema_version", type = "*mut u32" },
+    { name = "out_written", type = "*mut u32", web_single_value = true },
+    { name = "out_schema_version", type = "*mut u32", web_single_value = true },
 ]
 doc = "Read a typed save payload from a save slot."
 
@@ -59,7 +59,7 @@ returns = "StatusCode"
 params = [
     { name = "out_buf", type = "*mut u8" },
     { name = "buf_len", type = "u32" },
-    { name = "out_written", type = "*mut u32" },
+    { name = "out_written", type = "*mut u32", web_single_value = true },
 ]
 doc = "List occupied save slots as UTF-8 JSON."
 
@@ -76,7 +76,7 @@ name = "acacia_save_exists"
 returns = "StatusCode"
 params = [
     { name = "slot_index", type = "u32" },
-    { name = "out_exists", type = "*mut u8" },
+    { name = "out_exists", type = "*mut u8", web_single_value = true },
 ]
 doc = "Check whether a save slot exists."
 
@@ -147,8 +147,8 @@ params = [
     { name = "handle", type = "u64" },
     { name = "out_buf", type = "*mut u8" },
     { name = "buf_len", type = "u32" },
-    { name = "out_written", type = "*mut u32" },
-    { name = "out_schema_version", type = "*mut u32" },
-    { name = "out_bool", type = "*mut u8" },
+    { name = "out_written", type = "*mut u32", web_single_value = true },
+    { name = "out_schema_version", type = "*mut u32", web_single_value = true },
+    { name = "out_bool", type = "*mut u8", web_single_value = true },
 ]
 doc = "Take a completed save async operation result."

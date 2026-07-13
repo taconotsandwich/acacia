@@ -332,16 +332,18 @@ class AcaciaManagedBridge {
     managedView.setInt32(managedOutLenCell, 0, true);
     try {
       const created = this.exports.BrowserPlayEnter(managedBufPtr, bufLen, managedOutPtrCell, managedOutLenCell);
-      const managedResponsePtr = managedView.getUint32(managedOutPtrCell, true);
-      const responseLen = managedView.getInt32(managedOutLenCell, true);
-      const rustView = this.rustView();
+      const managedResponseView = this.managedView();
+      const managedResponsePtr = managedResponseView.getUint32(managedOutPtrCell, true);
+      const responseLen = managedResponseView.getInt32(managedOutLenCell, true);
       if (managedResponsePtr === 0 || responseLen <= 0) {
+        const rustView = this.rustView();
         rustView.setUint32(Number(outPtrPtr), 0, true);
         rustView.setInt32(Number(outLenPtr), 0, true);
         return created;
       }
       const rustResponsePtr = acaciaRustMalloc(this.rust, responseLen, 1);
       this.rustHeap().set(this.managedHeap().subarray(managedResponsePtr, managedResponsePtr + responseLen), rustResponsePtr);
+      const rustView = this.rustView();
       rustView.setUint32(Number(outPtrPtr), rustResponsePtr, true);
       rustView.setInt32(Number(outLenPtr), responseLen, true);
       this.responseAllocations.set(rustResponsePtr, responseLen);

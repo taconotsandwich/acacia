@@ -346,3 +346,48 @@ assert(outbound.join(",") === "9,2,6,5,3", `outbound bytes ${outbound}`);
         assert!(content.contains("dotView.setInt32(lenItem.dotPtr, 0, true);"));
         assert!(content.contains("dotView.setInt32(lenItem.dotPtr, rustLen, true);"));
     }
+
+    #[test]
+    fn js_bridge_prefers_explicit_lengths_over_fixed_id_heuristic() {
+        let model = ApiModel::load_str(
+            r#"
+            [[types]]
+            name = "StatusCode"
+            kind = "enum"
+            variants = ["Ok", "InvalidArgument"]
+
+            [[types]]
+            name = "u64"
+            kind = "primitive"
+
+            [[types]]
+            name = "u8"
+            kind = "primitive"
+
+            [[types]]
+            name = "i32"
+            kind = "primitive"
+
+            [[functions]]
+            name = "acacia_ui_presentation_set_text"
+            returns = "StatusCode"
+            params = [
+                { name = "canvas_entity", type = "u64" },
+                { name = "element_id_ptr", type = "*const u8" },
+                { name = "element_id_len", type = "i32" },
+                { name = "value_ptr", type = "*const u8" },
+                { name = "value_len", type = "i32" },
+            ]
+        "#,
+        )
+        .unwrap();
+
+        let content = emit_web_bridge_js(&model);
+        assert!(content.contains(
+            "{ kind: \"ptr\", inner: \"u8\", size: 1, align: 1, mutable: false, pointerDepth: 1, lengthParam: 2 },"
+        ));
+        assert!(content.contains(
+            "{ kind: \"ptr\", inner: \"u8\", size: 1, align: 1, mutable: false, pointerDepth: 1, lengthParam: 4 },"
+        ));
+        assert!(!content.contains("fixedBytes: 16"));
+    }

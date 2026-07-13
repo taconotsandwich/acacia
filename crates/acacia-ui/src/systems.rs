@@ -200,3 +200,7 @@ pub(super) fn push_ui_event(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[path = "systems/tests/stacking.rs"]
+mod stacking_tests;

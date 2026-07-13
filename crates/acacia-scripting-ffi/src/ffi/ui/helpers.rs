@@ -31,6 +31,44 @@ pub struct FfiUiCanvas {
     pub face_camera: u8,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FfiUiActionEvent {
+    pub action_id: u64,
+    pub event_type: u8,
+    pub x: f32,
+    pub y: f32,
+    pub dx: f32,
+    pub dy: f32,
+    pub button: u8,
+}
+
+pub(crate) unsafe fn read_utf8(
+    ptr: *const u8,
+    len: i32,
+    label: &str,
+) -> Result<String, StatusCode> {
+    if len < 0 {
+        set_last_error(&format!("{label} length must not be negative"));
+        return Err(StatusCode::InvalidArgument);
+    }
+    if len == 0 {
+        return Ok(String::new());
+    }
+    if ptr.is_null() {
+        set_last_error(&format!("{label} pointer is null"));
+        return Err(StatusCode::InvalidArgument);
+    }
+    let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
+    match std::str::from_utf8(bytes) {
+        Ok(value) => Ok(value.to_owned()),
+        Err(_) => {
+            set_last_error(&format!("{label} is not valid UTF-8"));
+            Err(StatusCode::InvalidArgument)
+        }
+    }
+}
+
 pub(crate) fn render_mode_to_u8(mode: acacia_ui::RenderMode) -> u8 {
     match mode {
         acacia_ui::RenderMode::ScreenSpaceOverlay => 0,
