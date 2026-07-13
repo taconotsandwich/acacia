@@ -10,6 +10,72 @@ internal static class ScriptDispatchPacket
     internal static Action? OverlayBeginForTests;
     [ThreadStatic]
     internal static Action? OverlayEndForTests;
+    private static readonly Action SwapEventsCallback = ScriptBridge.InvokeSwapEvents;
+    private static readonly Action<LifecycleInvocation> AwakeCallback =
+        static state => ScriptBridge.InvokeAwake(state.GcHandle, state.EntityBits);
+    private static readonly Action<LifecycleInvocation> EnableCallback =
+        static state => ScriptBridge.InvokeEnable(state.GcHandle, state.EntityBits);
+    private static readonly Action<LifecycleInvocation> DisableCallback =
+        static state => ScriptBridge.InvokeDisable(state.GcHandle, state.EntityBits);
+    private static readonly Action<LifecycleInvocation> DestroyCallback =
+        static state => ScriptBridge.InvokeDestroy(state.GcHandle, state.EntityBits);
+    private static readonly Action<LifecycleInvocation> StartCallback =
+        static state => ScriptBridge.InvokeStart(state.GcHandle, state.EntityBits);
+    private static readonly Action<AttachmentInvocation> BindAttachmentCallback =
+        static state => ScriptBridge.InvokeBindAttachment(
+            state.GcHandle,
+            state.EntityBits,
+            state.TypeId,
+            state.AttachmentIdentity,
+            state.Enabled);
+    private static readonly Action<PhaseInvocation> UpdateCallback =
+        static state => ScriptBridge.InvokeUpdate(
+            state.GcHandle,
+            state.EntityBits,
+            state.DeltaSeconds);
+    private static readonly Action<PhaseInvocation> FixedUpdateCallback =
+        static state => ScriptBridge.InvokeFixedUpdate(
+            state.GcHandle,
+            state.EntityBits,
+            state.DeltaSeconds);
+    private static readonly Action<PhaseInvocation> LateUpdateCallback =
+        static state => ScriptBridge.InvokeLateUpdate(
+            state.GcHandle,
+            state.EntityBits,
+            state.DeltaSeconds);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
+    private static readonly Action<Collision3DInvocation> Collision3DCallback =
+        static state => ScriptBridge.InvokeCollision3D(
+            state.GcHandle,
+            state.EntityBits,
+            state.OtherEntityBits,
+            state.Kind,
+            state.Contacts,
+            state.TotalImpulse);
+    private static readonly Action<TriggerInvocation> Trigger3DCallback =
+        static state => ScriptBridge.InvokeTrigger3D(
+            state.GcHandle,
+            state.EntityBits,
+            state.OtherEntityBits,
+            state.Kind);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
+    private static readonly Action<Collision2DInvocation> Collision2DCallback =
+        static state => ScriptBridge.InvokeCollision2D(
+            state.GcHandle,
+            state.EntityBits,
+            state.OtherEntityBits,
+            state.Kind,
+            state.Contacts,
+            state.TotalNormalImpulse,
+            state.TotalTangentImpulse);
+    private static readonly Action<TriggerInvocation> Trigger2DCallback =
+        static state => ScriptBridge.InvokeTrigger2D(
+            state.GcHandle,
+            state.EntityBits,
+            state.OtherEntityBits,
+            state.Kind);
+#endif
 
     internal static unsafe uint Invoke(nint packetPtr, uint packetLen)
     {
@@ -132,7 +198,8 @@ internal static class ScriptDispatchPacket
                     fatal = InvokeEntry(
                         nameof(ScriptBridge.InvokeStart),
                         entry,
-                        () => ScriptBridge.InvokeStart(entry.GcHandle, entry.EntityBits));
+                        new LifecycleInvocation(entry.GcHandle, entry.EntityBits),
+                        StartCallback);
                     if (fatal is not null)
                         break;
                 }
@@ -149,15 +216,18 @@ internal static class ScriptDispatchPacket
                         ScriptDispatchPhase.Update => InvokeEntry(
                             nameof(ScriptBridge.InvokeUpdate),
                             entry,
-                            () => ScriptBridge.InvokeUpdate(entry.GcHandle, entry.EntityBits, phase.DeltaSeconds)),
+                            new PhaseInvocation(entry.GcHandle, entry.EntityBits, phase.DeltaSeconds),
+                            UpdateCallback),
                         ScriptDispatchPhase.FixedUpdate => InvokeEntry(
                             nameof(ScriptBridge.InvokeFixedUpdate),
                             entry,
-                            () => ScriptBridge.InvokeFixedUpdate(entry.GcHandle, entry.EntityBits, phase.DeltaSeconds)),
+                            new PhaseInvocation(entry.GcHandle, entry.EntityBits, phase.DeltaSeconds),
+                            FixedUpdateCallback),
                         ScriptDispatchPhase.LateUpdate => InvokeEntry(
                             nameof(ScriptBridge.InvokeLateUpdate),
                             entry,
-                            () => ScriptBridge.InvokeLateUpdate(entry.GcHandle, entry.EntityBits, phase.DeltaSeconds)),
+                            new PhaseInvocation(entry.GcHandle, entry.EntityBits, phase.DeltaSeconds),
+                            LateUpdateCallback),
                         _ => throw new InvalidDataException("DISPATCH_PHASE names an unknown phase."),
                     };
                     if (fatal is not null)
@@ -464,7 +534,7 @@ internal static class ScriptDispatchPacket
                 return InvokeManagedEntry(
                     nameof(ScriptBridge.InvokeSwapEvents),
                     0,
-                    ScriptBridge.InvokeSwapEvents);
+                    SwapEventsCallback);
             case ScriptDispatchControlKind.EntityDestroyed:
                 ScriptBridge.InvokeEntityDestroyed(control.ContextEntityBits);
                 return null;
@@ -516,19 +586,23 @@ internal static class ScriptDispatchPacket
                 ScriptDispatchControlKind.Awake => InvokeManagedEntry(
                     nameof(ScriptBridge.InvokeAwake),
                     entry.GcHandle,
-                    () => ScriptBridge.InvokeAwake(entry.GcHandle, entry.EntityBits)),
+                    new LifecycleInvocation(entry.GcHandle, entry.EntityBits),
+                    AwakeCallback),
                 ScriptDispatchControlKind.Enable => InvokeManagedEntry(
                     nameof(ScriptBridge.InvokeEnable),
                     entry.GcHandle,
-                    () => ScriptBridge.InvokeEnable(entry.GcHandle, entry.EntityBits)),
+                    new LifecycleInvocation(entry.GcHandle, entry.EntityBits),
+                    EnableCallback),
                 ScriptDispatchControlKind.Disable => InvokeManagedEntry(
                     nameof(ScriptBridge.InvokeDisable),
                     entry.GcHandle,
-                    () => ScriptBridge.InvokeDisable(entry.GcHandle, entry.EntityBits)),
+                    new LifecycleInvocation(entry.GcHandle, entry.EntityBits),
+                    DisableCallback),
                 ScriptDispatchControlKind.Destroy => InvokeManagedEntry(
                     nameof(ScriptBridge.InvokeDestroy),
                     entry.GcHandle,
-                    () => ScriptBridge.InvokeDestroy(entry.GcHandle, entry.EntityBits)),
+                    new LifecycleInvocation(entry.GcHandle, entry.EntityBits),
+                    DestroyCallback),
                 _ => throw new InvalidDataException("Lifecycle entry belongs to a non-lifecycle control."),
             };
             if (fatal is null)
@@ -558,12 +632,13 @@ internal static class ScriptDispatchPacket
             Exception? fatal = InvokeManagedEntry(
                 nameof(ScriptBridge.InvokeBindAttachment),
                 entry.GcHandle,
-                () => ScriptBridge.InvokeBindAttachment(
+                new AttachmentInvocation(
                     entry.GcHandle,
                     entry.EntityBits,
                     entry.TypeId,
                     entry.AttachmentIdentity,
-                    entry.Enabled));
+                    entry.Enabled),
+                BindAttachmentCallback);
             if (fatal is not null)
                 return fatal;
         }
@@ -606,13 +681,14 @@ internal static class ScriptDispatchPacket
             Exception? fatal = InvokeManagedEntry(
                 nameof(ScriptBridge.InvokeCollision3D),
                 entry.GcHandle,
-                () => ScriptBridge.InvokeCollision3D(
+                new Collision3DInvocation(
                     entry.GcHandle,
                     entry.EntityBits,
                     entry.OtherEntityBits,
                     entry.Kind,
                     contacts,
-                    entry.Impulse0));
+                    entry.Impulse0),
+                Collision3DCallback);
             if (fatal is not null)
                 return fatal;
         }
@@ -637,11 +713,12 @@ internal static class ScriptDispatchPacket
             Exception? fatal = InvokeManagedEntry(
                 nameof(ScriptBridge.InvokeTrigger3D),
                 entry.GcHandle,
-                () => ScriptBridge.InvokeTrigger3D(
+                new TriggerInvocation(
                     entry.GcHandle,
                     entry.EntityBits,
                     entry.OtherEntityBits,
-                    entry.Kind));
+                    entry.Kind),
+                Trigger3DCallback);
             if (fatal is not null)
                 return fatal;
         }
@@ -685,14 +762,15 @@ internal static class ScriptDispatchPacket
             Exception? fatal = InvokeManagedEntry(
                 nameof(ScriptBridge.InvokeCollision2D),
                 entry.GcHandle,
-                () => ScriptBridge.InvokeCollision2D(
+                new Collision2DInvocation(
                     entry.GcHandle,
                     entry.EntityBits,
                     entry.OtherEntityBits,
                     entry.Kind,
                     contacts,
                     entry.Impulse0,
-                    entry.Impulse1));
+                    entry.Impulse1),
+                Collision2DCallback);
             if (fatal is not null)
                 return fatal;
         }
@@ -717,11 +795,12 @@ internal static class ScriptDispatchPacket
             Exception? fatal = InvokeManagedEntry(
                 nameof(ScriptBridge.InvokeTrigger2D),
                 entry.GcHandle,
-                () => ScriptBridge.InvokeTrigger2D(
+                new TriggerInvocation(
                     entry.GcHandle,
                     entry.EntityBits,
                     entry.OtherEntityBits,
-                    entry.Kind));
+                    entry.Kind),
+                Trigger2DCallback);
             if (fatal is not null)
                 return fatal;
         }
@@ -749,10 +828,12 @@ internal static class ScriptDispatchPacket
         ScriptReferenceHandleRegistry.RetireBatch(identities, control.ContextEntityBits);
     }
 
-    private static Exception? InvokeEntry(
+    private static Exception? InvokeEntry<TState>(
         string operation,
         ScriptDispatchPhaseEntry entry,
-        Action callback) => InvokeManagedEntry(operation, entry.GcHandle, callback);
+        TState state,
+        Action<TState> callback) =>
+        InvokeManagedEntry(operation, entry.GcHandle, state, callback);
 
     private static Exception? InvokeManagedEntry(
         string operation,
@@ -777,6 +858,20 @@ internal static class ScriptDispatchPacket
             end();
         else
             NativeMethods.acacia_script_overlay_end();
+    }
+
+    private static Exception? InvokeManagedEntry<TState>(
+        string operation,
+        ulong gcHandle,
+        TState state,
+        Action<TState> callback)
+    {
+        BeginOverlayScope();
+        return ScriptBridge.GuardForDispatchPacket(
+            operation,
+            gcHandle,
+            state,
+            callback);
     }
 
     private static uint WriteResponse(
@@ -843,6 +938,49 @@ internal static class ScriptDispatchPacket
         }
         return 0;
     }
+
+    private readonly record struct LifecycleInvocation(
+        ulong GcHandle,
+        ulong EntityBits);
+
+    private readonly record struct AttachmentInvocation(
+        ulong GcHandle,
+        ulong EntityBits,
+        ulong TypeId,
+        ulong AttachmentIdentity,
+        byte Enabled);
+
+    private readonly record struct PhaseInvocation(
+        ulong GcHandle,
+        ulong EntityBits,
+        float DeltaSeconds);
+
+    private readonly record struct TriggerInvocation(
+        ulong GcHandle,
+        ulong EntityBits,
+        ulong OtherEntityBits,
+        byte Kind);
+
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
+    private readonly record struct Collision3DInvocation(
+        ulong GcHandle,
+        ulong EntityBits,
+        ulong OtherEntityBits,
+        byte Kind,
+        ContactPoint3D[] Contacts,
+        float TotalImpulse);
+#endif
+
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
+    private readonly record struct Collision2DInvocation(
+        ulong GcHandle,
+        ulong EntityBits,
+        ulong OtherEntityBits,
+        byte Kind,
+        ContactPoint2D[] Contacts,
+        float TotalNormalImpulse,
+        float TotalTangentImpulse);
+#endif
 
     private readonly record struct DispatchIdentity(
         ScriptPacketOpcode Opcode,
