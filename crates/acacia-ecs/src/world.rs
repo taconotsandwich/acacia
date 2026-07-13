@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::ptr;
 use std::sync::Arc;
 
+use smallvec::SmallVec;
 use uuid::Uuid;
 
 use acacia_core::{
@@ -53,6 +54,27 @@ type DefaultFn = Arc<dyn Fn(&mut Vec<u8>) + Send + Sync>;
 struct ResolvedRequirement {
     type_id: ComponentTypeId,
     default_fn: DefaultFn,
+}
+
+/// A borrowed, type-erased component value supplied by a typed bundle.
+///
+/// The bundle retains ownership until [`World::insert_bundle_components`]
+/// returns. On success, the caller must forget the source values before any
+/// component hooks are dispatched because their bytes have moved into the
+/// world.
+#[derive(Clone, Copy)]
+pub(crate) struct BundleComponent {
+    pub(crate) type_id: ComponentTypeId,
+    pub(crate) data: *const u8,
+}
+
+impl BundleComponent {
+    pub(crate) fn new<T: 'static>(value: &T) -> Self {
+        Self {
+            type_id: ComponentTypeId::of::<T>(),
+            data: value as *const T as *const u8,
+        }
+    }
 }
 
 /// A callback fired when a component is added to or removed from an entity.
@@ -707,7 +729,7 @@ impl World {
         // Determine target archetype containing old + primary + requirements.
         let all_new_types: Vec<ComponentTypeId> =
             extra_components.iter().map(|(tid, _)| *tid).collect();
-        let target_id = self.find_or_create_add_target(archetype_id, &all_new_types);
+        let target_id = self.find_or_create_add_target(archetype_id, &all_new_types, true);
 
         self.move_entity_to_archetype(
             entity,
@@ -725,6 +747,209 @@ impl World {
         let mut hook_types = vec![type_id];
         hook_types.extend(required.iter().map(|req| req.type_id));
         self.fire_on_add_hooks(entity, &hook_types);
+    }
+
+    /// Insert all values from one typed bundle with at most one archetype
+    /// transition. The caller retains ownership of the source values while
+    /// this method runs and must forget them after a successful return.
+    ///
+    /// Hook dispatch is deliberately separate: source values must be forgotten
+    /// before a hook can panic or re-enter the world.
+    ///
+    /// # Safety
+    ///
+    /// Every `data` pointer must reference a live, fully initialized value of
+    /// the registered type identified by `type_id`. A type may occur only once.
+    pub(crate) unsafe fn insert_bundle_components(
+        &mut self,
+        entity: Entity,
+        components: &[BundleComponent],
+    ) -> SmallVec<[ComponentTypeId; 16]> {
+        assert!(self.is_alive(entity), "entity is not alive");
+        assert!(!components.is_empty(), "bundle must not be empty");
+
+        for (index, component) in components.iter().enumerate() {
+            assert!(
+                !components[..index]
+                    .iter()
+                    .any(|earlier| earlier.type_id == component.type_id),
+                "bundle contains the same component type more than once"
+            );
+            assert!(
+                self.component_registry.get(component.type_id).is_some(),
+                "component type not registered"
+            );
+        }
+
+        let meta = self.entities[entity.index() as usize];
+        let old_archetype_id = meta.archetype_id;
+        let old_row = meta.row;
+        let old_types: Vec<ComponentTypeId> = self
+            .archetypes
+            .get(old_archetype_id)
+            .component_types()
+            .to_vec();
+        let mut present: SmallVec<[ComponentTypeId; 32]> = old_types.iter().copied().collect();
+        let mut new_types: SmallVec<[ComponentTypeId; 16]> = SmallVec::new();
+        let mut required_defaults: SmallVec<[ResolvedRequirement; 8]> = SmallVec::new();
+        let mut hook_types: SmallVec<[ComponentTypeId; 16]> = SmallVec::new();
+
+        // Simulate the tuple's previous left-to-right insertion semantics while
+        // only calculating storage once. An explicit value later in the bundle
+        // replaces a default introduced by an earlier requirement.
+        for component in components {
+            if present.contains(&component.type_id) {
+                continue;
+            }
+
+            present.push(component.type_id);
+            new_types.push(component.type_id);
+            hook_types.push(component.type_id);
+
+            let has_requirements = self
+                .component_registry
+                .get(component.type_id)
+                .is_some_and(|info| !info.required_components.is_empty());
+            if !has_requirements {
+                continue;
+            }
+
+            let present_set: HashSet<ComponentTypeId> = present.iter().copied().collect();
+            let required = self.resolve_requirements_from_types(&present_set, component.type_id);
+            for requirement in required {
+                if present.contains(&requirement.type_id) {
+                    continue;
+                }
+                present.push(requirement.type_id);
+                new_types.push(requirement.type_id);
+                hook_types.push(requirement.type_id);
+                required_defaults.push(requirement);
+            }
+        }
+
+        // A bundle containing only existing component types is a set of
+        // in-place overwrites and does not invalidate unrelated pointers.
+        if new_types.is_empty() {
+            assert_ne!(old_row, u32::MAX, "reserved entity has no component row");
+            let row = old_row as usize;
+            let change = self.change_clock.next();
+            for component in components {
+                let info = self
+                    .component_registry
+                    .get(component.type_id)
+                    .expect("registered component");
+                let size = info.layout.size();
+                let drop_fn = info.drop_fn;
+                let table = self.archetypes.get_mut(old_archetype_id);
+                let column = table
+                    .get_column_mut(component.type_id)
+                    .expect("component column must exist");
+                let destination = column.get_mut(row);
+
+                if let Some(drop_fn) = drop_fn {
+                    // SAFETY: `destination` holds the initialized old value.
+                    unsafe { drop_fn(destination) };
+                }
+                // SAFETY: the caller guarantees `component.data` points to a
+                // live value matching this registered component layout.
+                unsafe { ptr::copy_nonoverlapping(component.data, destination, size) };
+                table.mark_changed(component.type_id, row, change);
+            }
+            return hook_types;
+        }
+
+        let change = self.change_clock.next();
+
+        // Materialize requirement defaults only when no explicit bundle value
+        // supersedes them. The buffers retain the moved bytes until the final
+        // archetype row has been written.
+        let mut default_buffers: SmallVec<[(ComponentTypeId, Vec<u8>); 8]> = SmallVec::new();
+        for requirement in &required_defaults {
+            if components
+                .iter()
+                .any(|component| component.type_id == requirement.type_id)
+            {
+                continue;
+            }
+            let mut buffer = Vec::new();
+            (requirement.default_fn)(&mut buffer);
+            let expected_size = self
+                .component_registry
+                .get(requirement.type_id)
+                .expect("required component registered")
+                .layout
+                .size();
+            assert_eq!(
+                buffer.len(),
+                expected_size,
+                "required component default produced the wrong byte length"
+            );
+            default_buffers.push((requirement.type_id, buffer));
+        }
+
+        let mut extra_components: SmallVec<[(ComponentTypeId, *const u8); 16]> =
+            SmallVec::with_capacity(components.len() + default_buffers.len());
+        extra_components.extend(
+            components
+                .iter()
+                .filter(|component| !old_types.contains(&component.type_id))
+                .map(|component| (component.type_id, component.data)),
+        );
+        extra_components.extend(
+            default_buffers
+                .iter()
+                .map(|(type_id, buffer)| (*type_id, buffer.as_ptr())),
+        );
+
+        let target_id = self.find_or_create_add_target(old_archetype_id, &new_types, false);
+
+        // Replace existing values in place before the move. The move then
+        // carries their original Added cursor and this new Changed cursor into
+        // the destination archetype instead of misclassifying replacements as
+        // newly added components.
+        if old_row != u32::MAX {
+            for component in components {
+                if !old_types.contains(&component.type_id) {
+                    continue;
+                }
+                let info = self
+                    .component_registry
+                    .get(component.type_id)
+                    .expect("registered component");
+                let size = info.layout.size();
+                let drop_fn = info.drop_fn;
+                let table = self.archetypes.get_mut(old_archetype_id);
+                let destination = table
+                    .get_column_mut(component.type_id)
+                    .expect("component column must exist")
+                    .get_mut(old_row as usize);
+                if let Some(drop_fn) = drop_fn {
+                    // SAFETY: `destination` contains the initialized old value.
+                    unsafe { drop_fn(destination) };
+                }
+                // SAFETY: the bundle pointer contains an initialized value with
+                // the registered component layout.
+                unsafe { ptr::copy_nonoverlapping(component.data, destination, size) };
+                table.mark_changed(component.type_id, old_row as usize, change);
+            }
+        }
+
+        self.move_entity_to_archetype(
+            entity,
+            old_archetype_id,
+            old_row,
+            target_id,
+            &extra_components,
+            Some(change),
+        );
+
+        hook_types
+    }
+
+    /// Finish a successful bulk bundle insertion after its source values have
+    /// transferred ownership to the world.
+    pub(crate) fn finish_bundle_insert(&mut self, entity: Entity, hook_types: &[ComponentTypeId]) {
+        self.fire_on_add_hooks(entity, hook_types);
     }
 
     /// Remove a component from an entity. Returns true if the component was
@@ -1022,7 +1247,7 @@ impl World {
         // Determine target archetype containing old + primary + requirements.
         let all_new_types: Vec<ComponentTypeId> =
             extra_components.iter().map(|(tid, _)| *tid).collect();
-        let target_id = self.find_or_create_add_target(archetype_id, &all_new_types);
+        let target_id = self.find_or_create_add_target(archetype_id, &all_new_types, true);
 
         self.move_entity_to_archetype(
             entity,
@@ -1394,6 +1619,36 @@ impl World {
         extra_components: &[(ComponentTypeId, *const u8)],
         added_cursor: Option<ChangeCursor>,
     ) {
+        if old_row == u32::MAX {
+            let added = added_cursor.expect("reserved components require an addition cursor");
+            let change_data: SmallVec<[(ComponentTypeId, RowChange); 16]> = extra_components
+                .iter()
+                .map(|(type_id, _)| {
+                    (
+                        *type_id,
+                        RowChange {
+                            added,
+                            changed: ChangeCursor::START,
+                        },
+                    )
+                })
+                .collect();
+            let new_row = unsafe {
+                // SAFETY: a reserved entity has no retained columns, so the
+                // caller supplies every initialized value in the target row.
+                self.archetypes.get_mut(new_archetype_id).push_row(
+                    entity,
+                    extra_components,
+                    &change_data,
+                )
+            };
+            let meta = &mut self.entities[entity.index() as usize];
+            meta.archetype_id = new_archetype_id;
+            meta.row = new_row as u32;
+            self.bump_structural_epoch();
+            return;
+        }
+
         // Collect the target archetype's component types.
         let target_types: Vec<ComponentTypeId> = self
             .archetypes
@@ -1429,12 +1684,6 @@ impl World {
             }
 
             // Copy from old archetype column.
-            if old_row == u32::MAX {
-                panic!(
-                    "reserved entity move is missing component data for {:?}",
-                    tid
-                );
-            }
             let info = self.component_registry.get(tid).expect("registered");
             let size = info.layout.size();
             let mut buf = vec![0u8; size];
@@ -1460,14 +1709,12 @@ impl World {
         // Use swap_remove_row_forget: the bytes have already been copied to
         // `buffered` (or were dropped by the caller in the skip case), so we
         // must not run drop_fn again.
-        if old_row != u32::MAX {
-            let swapped = self
-                .archetypes
-                .get_mut(old_archetype_id)
-                .swap_remove_row_forget(old_row as usize);
-            if let Some(moved_entity) = swapped {
-                self.entities[moved_entity.index() as usize].row = old_row;
-            }
+        let swapped = self
+            .archetypes
+            .get_mut(old_archetype_id)
+            .swap_remove_row_forget(old_row as usize);
+        if let Some(moved_entity) = swapped {
+            self.entities[moved_entity.index() as usize].row = old_row;
         }
 
         // Push to new archetype.
@@ -1518,8 +1765,19 @@ impl World {
     ) -> Vec<ResolvedRequirement> {
         let meta = self.entities[entity.index() as usize];
         let current_types = self.archetypes.get(meta.archetype_id).component_types();
+        let present: HashSet<ComponentTypeId> = current_types.iter().copied().collect();
+        self.resolve_requirements_from_types(&present, primary_type_id)
+    }
 
-        let mut visited: HashSet<ComponentTypeId> = current_types.iter().copied().collect();
+    /// Resolve requirements against a prospective component set. This lets a
+    /// bundle account for requirements introduced by earlier tuple members
+    /// without moving the entity through intermediate archetypes.
+    fn resolve_requirements_from_types(
+        &self,
+        present: &HashSet<ComponentTypeId>,
+        primary_type_id: ComponentTypeId,
+    ) -> Vec<ResolvedRequirement> {
+        let mut visited = present.clone();
         visited.insert(primary_type_id);
 
         let mut result = Vec::new();
@@ -1570,6 +1828,7 @@ impl World {
         &mut self,
         base_archetype_id: ArchetypeId,
         new_type_ids: &[ComponentTypeId],
+        cache_primary_edge: bool,
     ) -> ArchetypeId {
         let old_types = self
             .archetypes
@@ -1605,7 +1864,11 @@ impl World {
         let target = self.archetypes.get_or_insert(&refs);
 
         // Cache add edge for the primary component (first in new_type_ids).
-        if let Some(&primary) = new_type_ids.first() {
+        if cache_primary_edge {
+            let primary = new_type_ids
+                .first()
+                .copied()
+                .expect("component add must include at least one type");
             self.archetypes
                 .cache_add_edge(base_archetype_id, primary, target);
         }

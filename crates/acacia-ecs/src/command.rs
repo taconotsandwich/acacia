@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use acacia_core::Entity;
 
 use crate::component::Component;
-use crate::world::World;
+use crate::world::{BundleComponent, World};
 use crate::world_cell::UnsafeWorldCell;
 
 /// A deferred operation to apply to the World.
@@ -105,14 +105,47 @@ impl<'a> Commands<'a> {
 
     /// Reserve entity + defer component insertion via Bundle.
     pub fn spawn<B: Bundle + Send + Sync>(&mut self, bundle: B) -> Entity {
-        let entity = self.spawn_empty();
+        // The bundle insertion can place a reserved entity directly into its
+        // final archetype, so it does not need a preceding SpawnCommand.
+        let entity = unsafe { self.world.reserve_entity() };
         self.queue.push(InsertBundleCommand { entity, bundle });
         entity
+    }
+
+    /// Reserve multiple entities and defer their bundles in one command-box
+    /// allocation. Each entity is inserted directly into its final archetype.
+    pub fn spawn_batch<B, I>(&mut self, bundles: I) -> Vec<Entity>
+    where
+        B: Bundle + Send + Sync,
+        I: IntoIterator<Item = B>,
+    {
+        let bundles: Vec<B> = bundles.into_iter().collect();
+        let mut entries = Vec::with_capacity(bundles.len());
+        let mut entities = Vec::with_capacity(bundles.len());
+        for bundle in bundles {
+            let entity = unsafe { self.world.reserve_entity() };
+            entries.push((entity, bundle));
+            entities.push(entity);
+        }
+        if !entries.is_empty() {
+            self.queue.push(InsertBundleBatchCommand { entries });
+        }
+        entities
     }
 
     /// Defer despawn.
     pub fn despawn(&mut self, entity: Entity) {
         self.queue.push(DespawnCommand { entity });
+    }
+
+    pub fn despawn_batch<I>(&mut self, entities: I)
+    where
+        I: IntoIterator<Item = Entity>,
+    {
+        let entities: Vec<Entity> = entities.into_iter().collect();
+        if !entities.is_empty() {
+            self.queue.push(DespawnBatchCommand { entities });
+        }
     }
 
     /// Defer despawn after `delay_secs` of game time.
@@ -126,12 +159,44 @@ impl<'a> Commands<'a> {
         self.queue.push(InsertCommand { entity, value });
     }
 
+    /// Defer one bulk bundle insertion.
+    pub fn insert_bundle<B: Bundle + Send + Sync>(&mut self, entity: Entity, bundle: B) {
+        self.queue.push(InsertBundleCommand { entity, bundle });
+    }
+
+    /// Defer homogeneous bundle insertions in one command-box allocation.
+    pub fn insert_batch<B, I>(&mut self, entries: I)
+    where
+        B: Bundle + Send + Sync,
+        I: IntoIterator<Item = (Entity, B)>,
+    {
+        let entries: Vec<(Entity, B)> = entries.into_iter().collect();
+        if !entries.is_empty() {
+            self.queue.push(InsertBundleBatchCommand { entries });
+        }
+    }
+
     /// Defer single component removal.
     pub fn remove<T: Component + Send + Sync>(&mut self, entity: Entity) {
         self.queue.push(RemoveCommand::<T> {
             entity,
             _marker: PhantomData,
         });
+    }
+
+    /// Defer homogeneous component removals in one command-box allocation.
+    pub fn remove_batch<T, I>(&mut self, entities: I)
+    where
+        T: Component + Send + Sync,
+        I: IntoIterator<Item = Entity>,
+    {
+        let entities: Vec<Entity> = entities.into_iter().collect();
+        if !entities.is_empty() {
+            self.queue.push(RemoveBatchCommand::<T> {
+                entities,
+                _marker: PhantomData,
+            });
+        }
     }
 
     /// Defer reparenting: sets `parent` as the new parent of `child`.
@@ -183,6 +248,18 @@ impl Command for DespawnCommand {
     }
 }
 
+struct DespawnBatchCommand {
+    entities: Vec<Entity>,
+}
+
+impl Command for DespawnBatchCommand {
+    fn apply(self: Box<Self>, world: &mut World) {
+        for entity in self.entities {
+            world.despawn(entity);
+        }
+    }
+}
+
 struct DespawnDelayedCommand {
     entity: Entity,
     delay_secs: f32,
@@ -222,6 +299,21 @@ impl<T: Component + Send + Sync> Command for RemoveCommand<T> {
     }
 }
 
+struct RemoveBatchCommand<T: Component + Send + Sync> {
+    entities: Vec<Entity>,
+    _marker: PhantomData<T>,
+}
+
+impl<T: Component + Send + Sync> Command for RemoveBatchCommand<T> {
+    fn apply(self: Box<Self>, world: &mut World) {
+        for entity in self.entities {
+            if world.is_alive(entity) {
+                world.remove::<T>(entity);
+            }
+        }
+    }
+}
+
 struct InsertBundleCommand<B: Bundle + Send + Sync> {
     entity: Entity,
     bundle: B,
@@ -231,6 +323,20 @@ impl<B: Bundle + Send + Sync> Command for InsertBundleCommand<B> {
     fn apply(self: Box<Self>, world: &mut World) {
         if world.is_alive(self.entity) {
             self.bundle.apply(self.entity, world);
+        }
+    }
+}
+
+struct InsertBundleBatchCommand<B: Bundle + Send + Sync> {
+    entries: Vec<(Entity, B)>,
+}
+
+impl<B: Bundle + Send + Sync> Command for InsertBundleBatchCommand<B> {
+    fn apply(self: Box<Self>, world: &mut World) {
+        for (entity, bundle) in self.entries {
+            if world.is_alive(entity) {
+                bundle.apply(entity, world);
+            }
         }
     }
 }
@@ -294,22 +400,23 @@ pub trait Bundle: Send + Sync + 'static {
     fn apply(self, entity: Entity, world: &mut World);
 }
 
-impl<T: Component + Send + Sync> Bundle for (T,) {
-    fn apply(self, entity: Entity, world: &mut World) {
-        world.insert(entity, self.0);
-    }
-}
-
 macro_rules! impl_bundle_tuple {
     ($($idx:tt : $name:ident),+) => {
         impl<$($name: Component + Send + Sync),+> Bundle for ($($name,)+) {
             fn apply(self, entity: Entity, world: &mut World) {
-                $(world.insert(entity, self.$idx);)+
+                $(world.register_component::<$name>($name::name());)+
+                let components = [$(BundleComponent::new(&self.$idx)),+];
+                let hook_types = unsafe {
+                    world.insert_bundle_components(entity, &components)
+                };
+                std::mem::forget(self);
+                world.finish_bundle_insert(entity, &hook_types);
             }
         }
     };
 }
 
+impl_bundle_tuple!(0: A);
 impl_bundle_tuple!(0: A, 1: B);
 impl_bundle_tuple!(0: A, 1: B, 2: C);
 impl_bundle_tuple!(0: A, 1: B, 2: C, 3: D);
@@ -322,6 +429,41 @@ impl_bundle_tuple!(0: A, 1: B, 2: C, 3: D, 4: E, 5: F1, 6: G, 7: H, 8: I1, 9: J)
 impl_bundle_tuple!(0: A, 1: B, 2: C, 3: D, 4: E, 5: F1, 6: G, 7: H, 8: I1, 9: J, 10: K);
 impl_bundle_tuple!(0: A, 1: B, 2: C, 3: D, 4: E, 5: F1, 6: G, 7: H, 8: I1, 9: J, 10: K, 11: L);
 
+impl World {
+    pub fn spawn_bundle<B: Bundle>(&mut self, bundle: B) -> Entity {
+        let entity = self.reserve_entity();
+        bundle.apply(entity, self);
+        entity
+    }
+
+    pub fn insert_bundle<B: Bundle>(&mut self, entity: Entity, bundle: B) {
+        bundle.apply(entity, self);
+    }
+
+    pub fn spawn_batch<B, I>(&mut self, bundles: I) -> Vec<Entity>
+    where
+        B: Bundle,
+        I: IntoIterator<Item = B>,
+    {
+        bundles
+            .into_iter()
+            .map(|bundle| self.spawn_bundle(bundle))
+            .collect()
+    }
+
+    pub fn insert_batch<B, I>(&mut self, entries: I)
+    where
+        B: Bundle,
+        I: IntoIterator<Item = (Entity, B)>,
+    {
+        for (entity, bundle) in entries {
+            if self.is_alive(entity) {
+                bundle.apply(entity, self);
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -330,6 +472,38 @@ impl_bundle_tuple!(0: A, 1: B, 2: C, 3: D, 4: E, 5: F1, 6: G, 7: H, 8: I1, 9: J,
 mod tests {
     use super::*;
     use crate::component::{Health, Position, Velocity};
+    use crate::world::ComponentHook;
+    use crate::ChangeReader;
+    use acacia_core::{ArchetypeId, ComponentTypeId, RemovalPolicy};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
+
+    #[derive(acacia_derive::Component)]
+    struct BundleMarker;
+
+    #[derive(acacia_derive::Component)]
+    struct RequiredValue(u32);
+
+    impl Default for RequiredValue {
+        fn default() -> Self {
+            Self(7)
+        }
+    }
+
+    #[derive(acacia_derive::Component)]
+    struct RequiresValue;
+
+    #[derive(acacia_derive::Component)]
+    struct DropTracked {
+        drops: Arc<AtomicUsize>,
+        value: u32,
+    }
+
+    impl Drop for DropTracked {
+        fn drop(&mut self) {
+            self.drops.fetch_add(1, Ordering::SeqCst);
+        }
+    }
 
     #[test]
     fn spawn_via_commands_and_flush() {
@@ -421,6 +595,325 @@ mod tests {
             })
         );
         assert_eq!(world.get::<Health>(entity), Some(&Health { hp: 50 }));
+    }
+
+    #[test]
+    fn world_bundle_uses_one_archetype_transition() {
+        let mut world = World::new();
+        let entity = world.spawn_bundle((
+            Position {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+            },
+            Velocity {
+                x: 4.0,
+                y: 5.0,
+                z: 6.0,
+            },
+            Health { hp: 70 },
+            BundleMarker,
+        ));
+
+        assert_eq!(world.structural_epoch(), 1);
+        assert_eq!(world.archetypes().len(), 2);
+        assert_eq!(
+            world
+                .archetypes()
+                .find_add_target(ArchetypeId::EMPTY, ComponentTypeId::of::<Position>()),
+            None
+        );
+        assert_eq!(world.get::<Health>(entity), Some(&Health { hp: 70 }));
+        assert!(world.get::<BundleMarker>(entity).is_some());
+    }
+
+    #[test]
+    fn deferred_bundle_skips_empty_archetype_transition() {
+        let mut world = World::new();
+        let mut queue = CommandQueue::new();
+        let entity = {
+            let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+            let mut commands = Commands::new(&mut queue, cell);
+            commands.spawn((Health { hp: 90 }, BundleMarker))
+        };
+
+        assert_eq!(world.structural_epoch(), 0);
+        assert_eq!(queue.commands.len(), 1);
+        assert!(queue.apply(&mut world));
+        assert_eq!(world.structural_epoch(), 1);
+        assert_eq!(world.archetypes().len(), 2);
+        assert_eq!(world.get::<Health>(entity), Some(&Health { hp: 90 }));
+    }
+
+    #[test]
+    fn bundle_overwrites_and_adds_with_one_transition() {
+        let mut world = World::new();
+        let entity = world.spawn();
+        world.insert(
+            entity,
+            Position {
+                x: 1.0,
+                y: 1.0,
+                z: 1.0,
+            },
+        );
+        let epoch = world.structural_epoch();
+
+        world.insert_bundle(
+            entity,
+            (
+                Position {
+                    x: 9.0,
+                    y: 8.0,
+                    z: 7.0,
+                },
+                Velocity {
+                    x: 2.0,
+                    y: 3.0,
+                    z: 4.0,
+                },
+                Health { hp: 55 },
+            ),
+        );
+
+        assert_eq!(world.structural_epoch(), epoch + 1);
+        assert_eq!(world.archetypes().len(), 3);
+        assert_eq!(world.get::<Position>(entity).unwrap().x, 9.0);
+        assert_eq!(world.get::<Health>(entity), Some(&Health { hp: 55 }));
+    }
+
+    #[test]
+    fn bundle_replacement_preserves_added_and_marks_changed() {
+        let mut world = World::new();
+        let entity = world.spawn_bundle((Position {
+            x: 1.0,
+            y: 2.0,
+            z: 3.0,
+        },));
+        let reader = ChangeReader::from_cursor(world.change_cursor());
+
+        world.insert_bundle(
+            entity,
+            (
+                Position {
+                    x: 9.0,
+                    y: 8.0,
+                    z: 7.0,
+                },
+                Velocity {
+                    x: 4.0,
+                    y: 5.0,
+                    z: 6.0,
+                },
+            ),
+        );
+
+        let read = world.change_read(&reader);
+        let position = world
+            .component_change_by_id(entity, ComponentTypeId::of::<Position>(), read)
+            .expect("position remains present");
+        assert!(!position.added);
+        assert!(position.changed);
+        let velocity = world
+            .component_change_by_id(entity, ComponentTypeId::of::<Velocity>(), read)
+            .expect("velocity was added");
+        assert!(velocity.added);
+        assert!(!velocity.changed);
+    }
+
+    #[test]
+    fn reserved_bundle_components_are_reported_added() {
+        let mut world = World::new();
+        let reader = ChangeReader::from_start();
+        let entity = world.spawn_bundle((
+            Position {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+            },
+            Velocity {
+                x: 4.0,
+                y: 5.0,
+                z: 6.0,
+            },
+        ));
+        let read = world.change_read(&reader);
+
+        for component_id in [
+            ComponentTypeId::of::<Position>(),
+            ComponentTypeId::of::<Velocity>(),
+        ] {
+            let change = world
+                .component_change_by_id(entity, component_id, read)
+                .expect("bundle component exists");
+            assert!(change.added);
+            assert!(!change.changed);
+        }
+    }
+
+    #[test]
+    fn bundle_replacement_drops_old_value_once() {
+        let drops = Arc::new(AtomicUsize::new(0));
+        let mut world = World::new();
+        let entity = world.spawn_bundle((DropTracked {
+            drops: Arc::clone(&drops),
+            value: 1,
+        },));
+
+        world.insert_bundle(
+            entity,
+            (
+                DropTracked {
+                    drops: Arc::clone(&drops),
+                    value: 2,
+                },
+                BundleMarker,
+            ),
+        );
+
+        assert_eq!(drops.load(Ordering::SeqCst), 1);
+        assert_eq!(world.get::<DropTracked>(entity).unwrap().value, 2);
+        drop(world);
+        assert_eq!(drops.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn bundle_in_place_replacement_keeps_structural_epoch() {
+        let drops = Arc::new(AtomicUsize::new(0));
+        let mut world = World::new();
+        let entity = world.spawn_bundle((
+            DropTracked {
+                drops: Arc::clone(&drops),
+                value: 1,
+            },
+            Health { hp: 1 },
+        ));
+        let epoch = world.structural_epoch();
+        let reader = ChangeReader::from_cursor(world.change_cursor());
+
+        world.insert_bundle(
+            entity,
+            (
+                DropTracked {
+                    drops: Arc::clone(&drops),
+                    value: 2,
+                },
+                Health { hp: 2 },
+            ),
+        );
+
+        assert_eq!(world.structural_epoch(), epoch);
+        assert_eq!(drops.load(Ordering::SeqCst), 1);
+        assert_eq!(world.get::<DropTracked>(entity).unwrap().value, 2);
+        assert_eq!(world.get::<Health>(entity), Some(&Health { hp: 2 }));
+        let read = world.change_read(&reader);
+        for component_id in [
+            ComponentTypeId::of::<DropTracked>(),
+            ComponentTypeId::of::<Health>(),
+        ] {
+            let change = world
+                .component_change_by_id(entity, component_id, read)
+                .expect("component remains present");
+            assert!(!change.added);
+            assert!(change.changed);
+        }
+        drop(world);
+        assert_eq!(drops.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    #[should_panic(expected = "bundle contains the same component type more than once")]
+    fn bundle_rejects_duplicate_component_types() {
+        let mut world = World::new();
+        world.spawn_bundle((Health { hp: 1 }, Health { hp: 2 }));
+    }
+
+    #[test]
+    fn explicit_bundle_value_overrides_requirement_default() {
+        let mut world = World::new();
+        world.register_component::<RequiredValue>(RequiredValue::name());
+        let requires_id = world.register_component::<RequiresValue>(RequiresValue::name());
+        world
+            .component_registry_mut()
+            .get_mut(requires_id)
+            .unwrap()
+            .add_required::<RequiredValue>(RequiredValue::name(), RemovalPolicy::Prevent);
+        world.component_registry_mut().rebuild_required_by();
+
+        let hook_order = Arc::new(Mutex::new(Vec::new()));
+        for (type_id, label) in [
+            (requires_id, "requires"),
+            (ComponentTypeId::of::<RequiredValue>(), "required"),
+        ] {
+            let hook_order = Arc::clone(&hook_order);
+            world.on_add(
+                type_id,
+                ComponentHook {
+                    label,
+                    callback: Arc::new(move |_, _| {
+                        hook_order.lock().unwrap().push(label);
+                    }),
+                },
+            );
+        }
+
+        let entity = world.spawn_bundle((RequiresValue, RequiredValue(42)));
+
+        assert_eq!(world.get::<RequiredValue>(entity).unwrap().0, 42);
+        assert_eq!(
+            hook_order.lock().unwrap().as_slice(),
+            &["requires", "required"]
+        );
+        assert_eq!(world.structural_epoch(), 1);
+    }
+
+    #[test]
+    fn command_batches_share_one_queue_entry() {
+        let mut world = World::new();
+        let mut queue = CommandQueue::new();
+        let entities = {
+            let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+            let mut commands = Commands::new(&mut queue, cell);
+            commands.spawn_batch((0..8).map(|hp| (Health { hp }, BundleMarker)))
+        };
+
+        assert_eq!(queue.commands.len(), 1);
+        assert!(queue.apply(&mut world));
+        assert_eq!(world.archetypes().len(), 2);
+        for (expected, entity) in entities.into_iter().enumerate() {
+            assert_eq!(world.get::<Health>(entity).unwrap().hp, expected as u32);
+        }
+    }
+
+    #[test]
+    fn insert_remove_and_despawn_batches_apply_in_order() {
+        let mut world = World::new();
+        let entities = world.spawn_batch((0..4).map(|_| (BundleMarker,)));
+        let mut queue = CommandQueue::new();
+
+        {
+            let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+            let mut commands = Commands::new(&mut queue, cell);
+            commands.insert_batch(
+                entities
+                    .iter()
+                    .copied()
+                    .enumerate()
+                    .map(|(hp, entity)| (entity, (Health { hp: hp as u32 },))),
+            );
+        }
+        assert_eq!(queue.commands.len(), 1);
+        assert!(queue.apply(&mut world));
+
+        {
+            let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+            let mut commands = Commands::new(&mut queue, cell);
+            commands.remove_batch::<Health, _>(entities.iter().copied());
+            commands.despawn_batch(entities.iter().copied());
+        }
+        assert_eq!(queue.commands.len(), 2);
+        assert!(queue.apply(&mut world));
+        assert!(entities.iter().all(|entity| !world.is_alive(*entity)));
     }
 
     #[test]
