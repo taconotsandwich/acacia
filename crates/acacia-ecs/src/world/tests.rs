@@ -1290,6 +1290,28 @@ fn despawn_observer_reentrant_despawn_is_safe() {
 }
 
 #[test]
+fn despawn_observer_same_entity_reentry_fires_once() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    let mut world = world_with_components();
+    let entity = world.spawn();
+    world.add_component(entity, Health { hp: 7 });
+
+    let calls = Arc::new(AtomicU32::new(0));
+    let captured = calls.clone();
+    world.register_despawn_observer(move |world, observed| {
+        captured.fetch_add(1, Ordering::SeqCst);
+        assert_eq!(observed, entity);
+        assert!(world.is_alive(entity));
+        assert!(!world.despawn(entity));
+    });
+
+    assert!(world.despawn(entity));
+    assert!(!world.is_alive(entity));
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+}
+
+#[test]
 fn clone_observer_fires_with_source_and_cloned() {
     use std::sync::Mutex;
 

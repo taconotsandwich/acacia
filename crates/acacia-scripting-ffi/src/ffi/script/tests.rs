@@ -1,5 +1,5 @@
 use acacia_ecs::world::World;
-use acacia_scripting_core::script_host::ScriptTypeId;
+use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{
     DynamicFieldEncoding, DynamicScriptFields, PendingScriptFields, ScriptReferenceTable,
@@ -61,6 +61,18 @@ fn register_type_with_metadata(
             name.as_ptr(),
             name.len() as i32,
             0xFF,
+        )
+    }
+}
+
+fn register_type_with_callback_mask(type_id: FfiScriptTypeId, callback_mask: u8) -> StatusCode {
+    unsafe {
+        acacia_script_register_type(
+            type_id,
+            TEST_LAYOUT_FINGERPRINT,
+            FIELD_MAP_SCRIPT_NAME.as_ptr(),
+            FIELD_MAP_SCRIPT_NAME.len() as i32,
+            callback_mask,
         )
     }
 }
@@ -967,6 +979,7 @@ thread_local! {
     static ENABLE_HOOK: Cell<Option<LifecycleHook>> = const { Cell::new(None) };
     static DISABLE_HOOK: Cell<Option<LifecycleHook>> = const { Cell::new(None) };
     static DESTROY_HOOK: Cell<Option<LifecycleHook>> = const { Cell::new(None) };
+    static DESTROYED_ENTITIES: RefCell<Vec<u64>> = const { RefCell::new(Vec::new()) };
 }
 
 type LifecycleHook = fn(u64, u64);
@@ -979,6 +992,11 @@ fn reset_lifecycle_counts() {
     AWAKE_BLOB_BITS.with(|c| c.set(None));
     AWAKE_DYNAMIC_FIELD.with(|c| *c.borrow_mut() = None);
     CALLBACK_ORDER.with(|c| c.borrow_mut().clear());
+    DESTROYED_ENTITIES.with(|entities| entities.borrow_mut().clear());
+}
+
+fn destroyed_entities() -> Vec<u64> {
+    DESTROYED_ENTITIES.with(|entities| entities.borrow().clone())
 }
 
 fn mock_awake(_gc: u64, _e: u64) {
@@ -1118,6 +1136,11 @@ fn dispatch_lifecycle_controls(view: &PacketView<'_>) -> WireResult<()> {
             ScriptDispatchControl::Enable => ENABLE_HOOK.with(Cell::get),
             ScriptDispatchControl::Disable => DISABLE_HOOK.with(Cell::get),
             ScriptDispatchControl::Destroy => DESTROY_HOOK.with(Cell::get),
+            ScriptDispatchControl::EntityDestroyed => {
+                DESTROYED_ENTITIES
+                    .with(|entities| entities.borrow_mut().push(control.context_entity_bits));
+                None
+            }
             ScriptDispatchControl::BeginFrame
             | ScriptDispatchControl::EndFrame
             | ScriptDispatchControl::RetireReferences
@@ -2227,6 +2250,43 @@ fn detach_disabled_only_fires_on_destroy() {
 // --- Despawn teardown tests ---
 
 #[test]
+fn scriptless_despawn_notifies_managed_once() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    let entity = world.spawn();
+    let entity_bits = FfiEntity::from(entity).0;
+
+    assert!(world.despawn(entity));
+
+    assert_eq!(destroyed_entities(), vec![entity_bits]);
+    assert_eq!(DESTROY_COUNT.with(|count| count.get()), 0);
+}
+
+#[test]
+fn despawn_without_destroy_callback_still_notifies_managed_once() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(
+        register_type_with_callback_mask(TYPE_ID, CallbackMask::CB_ON_DISABLE),
+        StatusCode::Ok
+    );
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    reset_lifecycle_counts();
+
+    assert_eq!(acacia_entity_destroy(entity), StatusCode::Ok);
+
+    assert_eq!(DESTROY_COUNT.with(|count| count.get()), 0);
+    assert_eq!(destroyed_entities(), vec![entity.0]);
+    clear_world_ptr();
+}
+
+#[test]
 fn immediate_despawn_fires_script_teardown() {
     reset_lifecycle_counts();
     let mut world = setup_world_with_lifecycle();
@@ -2251,6 +2311,7 @@ fn immediate_despawn_fires_script_teardown() {
         "on_destroy must fire on immediate despawn"
     );
     assert!(!world.is_alive(acacia_core::Entity::from(entity)));
+    assert_eq!(destroyed_entities(), vec![entity.0]);
 
     clear_world_ptr();
 }
@@ -2330,6 +2391,10 @@ fn node_destroy_fires_teardown_for_whole_subtree() {
     );
     assert!(!world.is_alive(parent), "parent must be despawned");
     assert!(!world.is_alive(child), "child must be despawned");
+    let notifications = destroyed_entities();
+    assert_eq!(notifications.len(), 2);
+    assert!(notifications.contains(&FfiEntity::from(parent).0));
+    assert!(notifications.contains(&FfiEntity::from(child).0));
 
     clear_world_ptr();
 }
@@ -2371,6 +2436,24 @@ fn despawn_after_detach_does_not_double_fire_teardown() {
 // script dispatch context installed. Teardown must fire there via the despawn
 // observer. The timer is driven with the world pointer cleared, matching the
 // real schedule.
+
+#[test]
+fn timer_delayed_scriptless_destroy_notifies_managed_once() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_entity_create();
+    assert_eq!(acacia_entity_destroy_deferred(entity, 1.0), StatusCode::Ok);
+    assert!(destroyed_entities().is_empty());
+
+    clear_world_ptr();
+    world.tick_delayed_destroys(1.0);
+
+    assert!(!world.is_alive(acacia_core::Entity::from(entity)));
+    assert_eq!(destroyed_entities(), vec![entity.0]);
+    assert_eq!(DESTROY_COUNT.with(|count| count.get()), 0);
+}
 
 #[test]
 fn timer_delayed_entity_destroy_fires_teardown_once() {
@@ -2417,6 +2500,7 @@ fn timer_delayed_entity_destroy_fires_teardown_once() {
         1,
         "on_destroy must fire exactly once on timer expiry"
     );
+    assert_eq!(destroyed_entities(), vec![entity.0]);
 }
 
 #[test]
@@ -2450,6 +2534,7 @@ fn timer_delayed_node_destroy_fires_teardown_once() {
         "on_destroy must fire exactly once on the timer path"
     );
     assert_eq!(DISABLE_COUNT.with(|c| c.get()), 1);
+    assert_eq!(destroyed_entities(), vec![FfiEntity::from(node).0]);
 }
 
 #[test]
@@ -2489,6 +2574,10 @@ fn timer_delayed_node_destroy_fires_teardown_for_subtree() {
         "on_destroy must fire for every node in the delayed subtree"
     );
     assert_eq!(DISABLE_COUNT.with(|c| c.get()), 2);
+    let notifications = destroyed_entities();
+    assert_eq!(notifications.len(), 2);
+    assert!(notifications.contains(&FfiEntity::from(parent).0));
+    assert!(notifications.contains(&FfiEntity::from(child).0));
 }
 
 thread_local! {
@@ -2549,6 +2638,31 @@ fn timer_teardown_ondestroy_despawns_another_entity() {
         2,
         "teardown must fire for A and, without being skipped, for the entity A destroyed"
     );
+}
+
+#[test]
+fn reentrant_same_entity_destroy_notifies_managed_once() {
+    reset_lifecycle_counts();
+    REENTRANT_DESTROY_COUNT.with(|count| count.set(0));
+    TEARDOWN_VICTIM.with(|victim| victim.set(None));
+
+    let mut world = setup_world_with_lifecycle();
+    DESTROY_HOOK.with(|hook| hook.set(Some(mock_destroy_despawns_victim)));
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    reset_lifecycle_counts();
+    TEARDOWN_VICTIM.with(|victim| victim.set(Some(entity)));
+
+    assert_eq!(acacia_entity_destroy_deferred(entity, 1.0), StatusCode::Ok);
+    clear_world_ptr();
+    world.tick_delayed_destroys(1.0);
+
+    assert_eq!(REENTRANT_DESTROY_COUNT.with(|count| count.get()), 1);
+    assert_eq!(destroyed_entities(), vec![entity.0]);
+    assert!(!world.is_alive(acacia_core::Entity::from(entity)));
 }
 
 // --- Entity clone re-shelling tests ---

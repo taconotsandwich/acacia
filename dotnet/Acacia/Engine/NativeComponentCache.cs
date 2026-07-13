@@ -1,11 +1,9 @@
 namespace Acacia.Engine;
 
-internal readonly record struct NativeComponentCacheKey(ulong EntityBits, ManagedComponentKind Kind);
-
 internal static class NativeComponentCache
 {
     private static readonly object Gate = new();
-    private static readonly Dictionary<NativeComponentCacheKey, Component> Components = new();
+    private static readonly Dictionary<ulong, Dictionary<ManagedComponentKind, Component>> ComponentsByEntity = new();
 
     internal static Component? GetOrCreate(
         Entity entity,
@@ -17,18 +15,22 @@ internal static class NativeComponentCache
         if (entity.Bits == 0)
             return null;
 
-        var key = new NativeComponentCacheKey(entity.Bits, kind);
         lock (Gate)
         {
-            if (Components.TryGetValue(key, out var existing) &&
-                existing.Entity.Inner.Bits == entity.Bits)
+            if (ComponentsByEntity.TryGetValue(entity.Bits, out var entityComponents) &&
+                entityComponents.TryGetValue(kind, out var existing))
                 return existing;
 
             var component = create();
             if (component == null)
                 return null;
 
-            Components[key] = component;
+            if (!ComponentsByEntity.TryGetValue(entity.Bits, out entityComponents))
+            {
+                entityComponents = new Dictionary<ManagedComponentKind, Component>();
+                ComponentsByEntity.Add(entity.Bits, entityComponents);
+            }
+            entityComponents[kind] = component;
             return component;
         }
     }
@@ -41,7 +43,12 @@ internal static class NativeComponentCache
 
         lock (Gate)
         {
-            Components.Remove(new NativeComponentCacheKey(entity.Bits, kind));
+            if (!ComponentsByEntity.TryGetValue(entity.Bits, out var entityComponents))
+                return;
+
+            entityComponents.Remove(kind);
+            if (entityComponents.Count == 0)
+                ComponentsByEntity.Remove(entity.Bits);
         }
     }
 
@@ -52,8 +59,17 @@ internal static class NativeComponentCache
 
         lock (Gate)
         {
-            foreach (var key in Components.Keys.Where(key => key.EntityBits == entity.Bits).ToArray())
-                Components.Remove(key);
+            ComponentsByEntity.Remove(entity.Bits);
+        }
+    }
+
+    internal static (int EntityCount, int ComponentCount) CountsForTests()
+    {
+        lock (Gate)
+        {
+            return (
+                ComponentsByEntity.Count,
+                ComponentsByEntity.Values.Sum(components => components.Count));
         }
     }
 
@@ -61,7 +77,7 @@ internal static class NativeComponentCache
     {
         lock (Gate)
         {
-            Components.Clear();
+            ComponentsByEntity.Clear();
         }
     }
 }

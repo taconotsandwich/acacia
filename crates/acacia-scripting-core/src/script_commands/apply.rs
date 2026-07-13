@@ -12,8 +12,7 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                 world.despawn(entity);
             }
             CoreCommand::SetParent { child, parent } => {
-                if world.is_alive(child)
-                    && world.is_alive(parent)
+                if world.validate_parent_assignment(child, parent).is_ok()
                     && crate::node_guard::edge_allowed(world, child, parent)
                 {
                     // Defense-in-depth: the FFI setter rejects dimension-edge

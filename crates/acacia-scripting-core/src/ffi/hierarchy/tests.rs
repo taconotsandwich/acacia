@@ -103,6 +103,28 @@ mod tests {
     }
 
     #[test]
+    fn set_parent_cycle_returns_invalid_argument_without_mutation() {
+        let mut world = setup();
+        set_world_ptr(&mut world as *mut World);
+
+        let root = acacia_entity_create();
+        let middle = acacia_entity_create();
+        let leaf = acacia_entity_create();
+        assert_eq!(acacia_entity_set_parent(middle, root), StatusCode::Ok);
+        assert_eq!(acacia_entity_set_parent(leaf, middle), StatusCode::Ok);
+
+        assert_eq!(
+            acacia_entity_set_parent(root, leaf),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_entity_get_parent(root), FfiEntity(0));
+        assert_eq!(acacia_entity_get_parent(middle), root);
+        assert_eq!(acacia_entity_get_parent(leaf), middle);
+
+        clear_world_ptr();
+    }
+
+    #[test]
     fn remove_parent_success() {
         let mut world = setup();
         set_world_ptr(&mut world as *mut World);
@@ -345,6 +367,51 @@ mod tests {
             ]
         );
 
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn deferred_set_parent_batch_rejects_pending_cycle() {
+        use crate::script_commands::{
+            apply_core_commands, begin_script_overlay, end_script_overlay, enter_deferred,
+            exit_deferred, take_commands,
+        };
+
+        let mut world = setup();
+        set_world_ptr(&mut world as *mut World);
+
+        let first = acacia_entity_create();
+        let second = acacia_entity_create();
+        let children = [second, first];
+        let parents = [first, second];
+        let mut statuses = [StatusCode::InternalError; 2];
+
+        enter_deferred();
+        begin_script_overlay();
+        let status = unsafe {
+            acacia_entity_set_parent_batch(
+                children.as_ptr(),
+                parents.as_ptr(),
+                statuses.as_mut_ptr(),
+                children.len(),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(statuses, [StatusCode::Ok, StatusCode::InvalidArgument]);
+        assert_eq!(acacia_entity_get_parent(second), first);
+        assert_eq!(acacia_entity_get_parent(first), FfiEntity(0));
+
+        end_script_overlay();
+        exit_deferred();
+        let commands = take_commands();
+        assert_eq!(commands.len(), 1);
+        apply_core_commands(&mut world, commands);
+
+        assert_eq!(
+            parent_of(&world, second),
+            Some(acacia_core::Entity::from(first))
+        );
+        assert!(parent_of(&world, first).is_none());
         clear_world_ptr();
     }
 

@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use acacia_core::ComponentTypeId;
 use acacia_core::Entity;
 use acacia_derive::Component;
@@ -77,35 +79,41 @@ impl World {
     }
 
     pub(crate) fn propagate_disabled(&mut self, entity: Entity) {
-        let children: Vec<Entity> = self
+        let mut visited = HashSet::from([entity]);
+        let mut stack: Vec<Entity> = self
             .get_component::<Children>(entity)
-            .map(|c| c.0.iter().copied().collect())
+            .map(|children| children.0.iter().rev().copied().collect())
             .unwrap_or_default();
 
-        for child in children {
-            if !self.is_alive(child) {
+        while let Some(child) = stack.pop() {
+            if !self.is_alive(child) || !visited.insert(child) {
                 continue;
             }
             self.insert(child, DisabledByParent);
-            self.propagate_disabled(child);
+            if let Some(children) = self.get_component::<Children>(child) {
+                stack.extend(children.0.iter().rev().copied());
+            }
         }
     }
 
     pub(crate) fn propagate_enabled(&mut self, entity: Entity) {
-        let children: Vec<Entity> = self
+        let mut visited = HashSet::from([entity]);
+        let mut stack: Vec<Entity> = self
             .get_component::<Children>(entity)
-            .map(|c| c.0.iter().copied().collect())
+            .map(|children| children.0.iter().rev().copied().collect())
             .unwrap_or_default();
 
-        for child in children {
-            if !self.is_alive(child) {
+        while let Some(child) = stack.pop() {
+            if !self.is_alive(child) || !visited.insert(child) {
                 continue;
             }
             if self.get::<Disabled>(child).is_some() {
                 continue;
             }
             self.remove::<DisabledByParent>(child);
-            self.propagate_enabled(child);
+            if let Some(children) = self.get_component::<Children>(child) {
+                stack.extend(children.0.iter().rev().copied());
+            }
         }
     }
 }

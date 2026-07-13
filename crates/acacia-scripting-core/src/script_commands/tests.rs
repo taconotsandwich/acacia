@@ -372,6 +372,30 @@ fn flush_set_parent_rejects_mismatched_edge() {
 }
 
 #[test]
+fn flush_set_parent_rejects_cycle() {
+    let mut world = setup();
+    let root = world.spawn();
+    let child = world.spawn();
+    world.set_parent(child, root);
+
+    push_command(CoreCommand::SetParent {
+        child: root,
+        parent: child,
+    });
+    flush_core_commands(&mut world);
+
+    assert!(world
+        .get_component::<acacia_ecs::hierarchy::Parent>(root)
+        .is_none());
+    assert_eq!(
+        world
+            .get_component::<acacia_ecs::hierarchy::Parent>(child)
+            .map(|parent| parent.0),
+        Some(root)
+    );
+}
+
+#[test]
 fn flush_set_position() {
     let mut world = setup();
     world.register_component::<LocalTransform3D>("LocalTransform3D");

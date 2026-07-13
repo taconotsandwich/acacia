@@ -155,6 +155,7 @@ internal enum ScriptDispatchControlKind : ushort
     Trigger3D = 9,
     Collision2D = 10,
     Trigger2D = 11,
+    EntityDestroyed = 12,
 }
 
 internal readonly record struct ScriptDispatchPhaseRecord(
@@ -1329,7 +1330,7 @@ internal static class ScriptPacketWire
     {
         RequireSource(source, DispatchControlSize, nameof(source));
         ushort kindValue = BinaryPrimitives.ReadUInt16LittleEndian(source);
-        if (kindValue > (ushort)ScriptDispatchControlKind.Trigger2D ||
+        if (kindValue > (ushort)ScriptDispatchControlKind.EntityDestroyed ||
             BinaryPrimitives.ReadUInt16LittleEndian(source[2..]) != 0 ||
             BinaryPrimitives.ReadUInt32LittleEndian(source[4..]) != 0)
         {
@@ -1687,6 +1688,7 @@ internal static class ScriptPacketWire
             throw new InvalidDataException("Dispatch control entry count exceeds the ABI limit.");
         bool emptyKind = record.Kind is ScriptDispatchControlKind.BeginFrame or
             ScriptDispatchControlKind.EndFrame or ScriptDispatchControlKind.PumpEvents;
+        bool entityDestroyedKind = record.Kind == ScriptDispatchControlKind.EntityDestroyed;
         bool lifecycleKind = record.Kind is ScriptDispatchControlKind.Awake or
             ScriptDispatchControlKind.Enable or ScriptDispatchControlKind.Disable or
             ScriptDispatchControlKind.Destroy;
@@ -1698,6 +1700,13 @@ internal static class ScriptPacketWire
             if (record.EntriesOffset != 0 || record.EntryCount != 0 ||
                 record.ContextEntityBits != 0)
                 throw new InvalidDataException("Empty dispatch control carries entries or context.");
+            return;
+        }
+        if (entityDestroyedKind)
+        {
+            if (record.EntriesOffset != 0 || record.EntryCount != 0 ||
+                record.ContextEntityBits == 0)
+                throw new InvalidDataException("Entity-destroyed dispatch control is not canonical.");
             return;
         }
         if (lifecycleKind)

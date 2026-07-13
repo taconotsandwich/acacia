@@ -54,6 +54,9 @@ impl Drop for ReverseDispatchGate {
 #[derive(Debug)]
 pub enum DispatchControlBatch {
     Empty(ScriptDispatchControl),
+    EntityDestroyed {
+        entity_bits: u64,
+    },
     Lifecycle {
         control: ScriptDispatchControl,
         entries: Vec<DispatchLifecycleEntry>,
@@ -384,6 +387,17 @@ pub fn dispatch_controls(world: &mut World, controls: &[DispatchControlBatch]) -
                     ));
                     (*kind, 0, 0, 0, 0, 0)
                 }
+                DispatchControlBatch::EntityDestroyed { entity_bits } => {
+                    assert_ne!(*entity_bits, 0);
+                    (
+                        ScriptDispatchControl::EntityDestroyed,
+                        0,
+                        0,
+                        0,
+                        0,
+                        *entity_bits,
+                    )
+                }
                 DispatchControlBatch::Lifecycle { control, entries } => {
                     assert!(matches!(
                         control,
@@ -514,7 +528,9 @@ pub fn dispatch_controls(world: &mut World, controls: &[DispatchControlBatch]) -
             .expect("failed to set dispatch control records");
         for (control, record) in controls.iter().zip(&records) {
             match control {
-                DispatchControlBatch::Empty(_) => continue,
+                DispatchControlBatch::Empty(_) | DispatchControlBatch::EntityDestroyed { .. } => {
+                    continue
+                }
                 DispatchControlBatch::Lifecycle { entries, .. } => {
                     let encoded = builder
                         .append_records(entries, "dispatch lifecycle entries")
@@ -1075,6 +1091,27 @@ mod tests {
         assert!(world
             .get_resource::<ActiveManagedDispatchSerial>()
             .is_none());
+    }
+
+    #[test]
+    fn entity_destroyed_control_carries_entity_context_without_entries() {
+        let mut world = world();
+        assert!(dispatch_controls(
+            &mut world,
+            &[DispatchControlBatch::EntityDestroyed {
+                entity_bits: 0x0000_0002_0000_0001,
+            }],
+        ));
+
+        CAPTURE.with(|capture| {
+            let capture = capture.borrow();
+            let control = capture.controls[0][0];
+            assert_eq!(control.control, ScriptDispatchControl::EntityDestroyed);
+            assert_eq!(control.entries_offset, 0);
+            assert_eq!(control.entry_count, 0);
+            assert_eq!(control.context_entity_bits, 0x0000_0002_0000_0001);
+            CLEANED_SERIAL.with(|serial| assert_eq!(serial.get(), control.dispatch_serial));
+        });
     }
 
     #[test]

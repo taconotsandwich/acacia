@@ -1,5 +1,10 @@
+use std::collections::HashSet;
+
 use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::{Resource, World};
+use acacia_ecs::{
+    hierarchy::{Parent, SetParentError},
+    Resource, World,
+};
 
 use crate::ffi::world_ptr::{with_world, with_world_mut};
 use crate::script_commands::{push_command, CoreCommand};
@@ -262,14 +267,9 @@ pub fn remove_dynamic_instance(
 
 pub fn set_parent(child: Entity, parent: Entity) -> StatusCode {
     with_world_mut(|world| {
-        if !world.is_alive(child) || !world.is_alive(parent) {
-            return StatusCode::EntityDead;
-        }
-        if child == parent {
-            return StatusCode::InvalidArgument;
-        }
-        if !crate::node_guard::edge_allowed(world, child, parent) {
-            return StatusCode::DimensionMismatch;
+        let status = parent_assignment_status(world, child, parent, false);
+        if status != StatusCode::Ok {
+            return status;
         }
         world.set_parent(child, parent);
         StatusCode::Ok
@@ -277,12 +277,69 @@ pub fn set_parent(child: Entity, parent: Entity) -> StatusCode {
     .unwrap_or(StatusCode::InternalError)
 }
 
-/// Whether `parent` may become the parent of `child` under the dimension-edge
-/// rules. Used by the deferred `set_parent` FFI path, which records an overlay
-/// and enqueues the actual reparent instead of going through [`set_parent`].
-/// Unmarked (non-node) entities are unconstrained -- see [`crate::node_guard`].
-pub fn set_parent_edge_allowed(child: Entity, parent: Entity) -> Option<bool> {
-    with_world(|world| crate::node_guard::edge_allowed(world, child, parent))
+pub fn validate_parent_assignment(
+    child: Entity,
+    parent: Entity,
+    include_pending: bool,
+) -> StatusCode {
+    with_world(|world| parent_assignment_status(world, child, parent, include_pending))
+        .unwrap_or(StatusCode::InternalError)
+}
+
+fn parent_assignment_status(
+    world: &World,
+    child: Entity,
+    parent: Entity,
+    include_pending: bool,
+) -> StatusCode {
+    let validation = if include_pending {
+        validate_pending_parent_assignment(world, child, parent)
+    } else {
+        world.validate_parent_assignment(child, parent)
+    };
+    match validation {
+        Err(SetParentError::ChildNotAlive | SetParentError::ParentNotAlive) => {
+            return StatusCode::EntityDead;
+        }
+        Err(SetParentError::SelfParent | SetParentError::Cycle) => {
+            return StatusCode::InvalidArgument;
+        }
+        Ok(()) => {}
+    }
+    if !crate::node_guard::edge_allowed(world, child, parent) {
+        return StatusCode::DimensionMismatch;
+    }
+    StatusCode::Ok
+}
+
+fn validate_pending_parent_assignment(
+    world: &World,
+    child: Entity,
+    parent: Entity,
+) -> Result<(), SetParentError> {
+    if !world.is_alive(child) {
+        return Err(SetParentError::ChildNotAlive);
+    }
+    if !world.is_alive(parent) {
+        return Err(SetParentError::ParentNotAlive);
+    }
+    if child == parent {
+        return Err(SetParentError::SelfParent);
+    }
+
+    let mut ancestor = parent;
+    let mut visited = HashSet::new();
+    loop {
+        if ancestor == child || !visited.insert(ancestor) {
+            return Err(SetParentError::Cycle);
+        }
+        let next = crate::script_commands::overlay_get_parent(ancestor)
+            .unwrap_or_else(|| world.get_component::<Parent>(ancestor).map(|value| value.0));
+        let Some(next) = next else {
+            return Ok(());
+        };
+        ancestor = next;
+    }
 }
 
 pub fn remove_parent(child: Entity) -> StatusCode {
