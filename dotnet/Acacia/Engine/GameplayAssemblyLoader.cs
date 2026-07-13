@@ -63,13 +63,13 @@ internal static class GameplayAssemblyLoader
         HttpTypeRegistry.BeginGameplayScope(context);
 #endif
         _context = context;
-        ScriptRuntime.ClearManagedScriptFactories();
-        ScriptReferenceRuntime.ResetForReload();
-        GeneratedReferenceFactoryRegistration.RegisterAll();
-        ScriptRuntime.ResetFieldMapLoadState();
-        ScriptSerializer.ClearGeneratedBindings();
         try
         {
+            ScriptRuntime.ClearManagedScriptFactories();
+            ScriptReferenceRuntime.ResetForReload();
+            GeneratedReferenceFactoryRegistration.RegisterAll();
+            ScriptRuntime.ResetFieldMapLoadState();
+            ScriptSerializer.ClearGeneratedBindings();
             _loadedAssembly = context.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
             RunRuntimeBootstrap(_loadedAssembly);
             DataBridge.RehydrateGameplayAssets();

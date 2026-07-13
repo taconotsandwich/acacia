@@ -49,6 +49,6 @@ internal static class GameplayRegistrationOwner
     private static AssemblyLoadContext? Resolve(System.Reflection.Assembly assembly)
     {
         AssemblyLoadContext? owner = AssemblyLoadContext.GetLoadContext(assembly);
-        return assembly.IsCollectible || owner?.IsCollectible == true ? owner : null;
+        return owner?.IsCollectible == true ? owner : null;
     }
 }
