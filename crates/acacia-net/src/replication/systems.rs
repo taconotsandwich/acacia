@@ -159,33 +159,6 @@ pub(crate) fn net_sync_server(world: &mut World) {
         })
         .collect();
 
-    let mut current_membership = HashSet::new();
-    for (rust_tid, _encode_full, _encode_delta, _wire_id) in &registered_types {
-        current_membership.extend(
-            world
-                .iter_component_by_id(*rust_tid)
-                .map(|(entity, _ptr)| (entity, *rust_tid)),
-        );
-    }
-
-    if world.get_resource::<EncodeFullCache>().is_some() {
-        let evicted = world
-            .resource_mut::<EncodeFullCache>()
-            .retain_membership(&current_membership);
-        if evicted != 0 {
-            tracing::debug!(
-                target: "acacia_net::replication",
-                "EncodeFullCache: evicted {evicted} stale membership entries"
-            );
-        }
-    }
-    world
-        .resource_mut::<ReplicationTicks>()
-        .retain_membership(&current_membership);
-    if let Some(acks) = world.get_resource_mut::<ReplicationAcks>() {
-        acks.retain_membership(&current_membership);
-    }
-
     let tick = {
         let clock = match world.get_resource_mut::<ReplicationClock>() {
             Some(c) => c,
@@ -205,6 +178,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
         (acacia_core::Entity, acacia_core::ComponentTypeId),
         (Vec<u8>, u32, crate::replication::wire::ReplicatedTypeId),
     > = HashMap::new();
+    let mut current_membership: HashSet<(Entity, ComponentTypeId)> = HashSet::new();
 
     for (rust_tid, encode_full, _encode_delta, wire_id) in &registered_types {
         let changed_keys: Vec<(Entity, ComponentTypeId)> = world
@@ -252,6 +226,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
             let cache_present = world.get_resource::<EncodeFullCache>().is_some();
             for row in 0..row_count {
                 let entity = table.entity_at(row);
+                current_membership.insert((entity, *rust_tid));
                 let (slot_tick, change_identity) = component_states[row];
 
                 let bytes = if cache_present {
@@ -293,6 +268,24 @@ pub(crate) fn net_sync_server(world: &mut World) {
         .resource_mut::<ReplicationChangeReader>()
         .0
         .commit(change_read);
+
+    if world.get_resource::<EncodeFullCache>().is_some() {
+        let evicted = world
+            .resource_mut::<EncodeFullCache>()
+            .retain_membership(&current_membership);
+        if evicted != 0 {
+            tracing::debug!(
+                target: "acacia_net::replication",
+                "EncodeFullCache: evicted {evicted} stale membership entries"
+            );
+        }
+    }
+    world
+        .resource_mut::<ReplicationTicks>()
+        .retain_membership(&current_membership);
+    if let Some(acks) = world.get_resource_mut::<ReplicationAcks>() {
+        acks.retain_membership(&current_membership);
+    }
 
     // Step 3: per connection, build deltas.
     let connections = world.resource::<Net>().connections();
@@ -338,6 +331,14 @@ pub(crate) fn net_sync_server(world: &mut World) {
             None => std::collections::HashMap::new(),
         }
     };
+
+    #[cfg(feature = "interest")]
+    if !relevancy_sets.is_empty() {
+        let acks = world.resource_mut::<ReplicationAcks>();
+        for (conn, relevant_entities) in &relevancy_sets {
+            acks.retain_connection_relevancy(*conn, relevant_entities);
+        }
+    }
 
     let conn_states: Vec<(
         crate::core::net::ConnectionId,

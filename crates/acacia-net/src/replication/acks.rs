@@ -171,6 +171,14 @@ impl ConnectionAckState {
             membership.contains(&(*entity, *component))
         });
     }
+
+    #[cfg(feature = "interest")]
+    fn retain_relevant_entities(&mut self, relevant_entities: &HashSet<Entity>) {
+        self.baselines
+            .retain(|(entity, _component), _bytes| relevant_entities.contains(entity));
+        self.pending
+            .retain(|(entity, _component, _tick), _bytes| relevant_entities.contains(entity));
+    }
 }
 
 /// Per-connection ack state. Server-side resource.
@@ -208,6 +216,17 @@ impl ReplicationAcks {
     pub(crate) fn retain_membership(&mut self, membership: &HashSet<(Entity, ComponentTypeId)>) {
         for state in self.by_conn.values_mut() {
             state.retain_membership(membership);
+        }
+    }
+
+    #[cfg(feature = "interest")]
+    pub(crate) fn retain_connection_relevancy(
+        &mut self,
+        conn: ConnectionId,
+        relevant_entities: &HashSet<Entity>,
+    ) {
+        if let Some(state) = self.by_conn.get_mut(&conn) {
+            state.retain_relevant_entities(relevant_entities);
         }
     }
 }
@@ -267,6 +286,41 @@ mod tests {
         assert!(state.pending.contains_key(&(e, cid, 3)));
         assert!(!state.pending.contains_key(&(e, cid, 1)));
         assert!(!state.pending.contains_key(&(e, cid, 2)));
+    }
+
+    #[cfg(feature = "interest")]
+    #[test]
+    fn connection_relevancy_prunes_only_the_tracked_connection() {
+        let tracked = ConnectionId(1);
+        let untracked = ConnectionId(2);
+        let relevant = Entity::new(1, 1);
+        let absent = Entity::new(2, 1);
+        let component = ComponentTypeId(42);
+        let mut acks = ReplicationAcks::new();
+
+        for conn in [tracked, untracked] {
+            let state = acks.ensure(conn);
+            state.baselines.insert((relevant, component), vec![1]);
+            state.baselines.insert((absent, component), vec![2]);
+            state.pending.insert((relevant, component, 3), vec![3]);
+            state.pending.insert((absent, component, 4), vec![4]);
+        }
+
+        acks.retain_connection_relevancy(tracked, &HashSet::from([relevant]));
+
+        let tracked_state = acks.get(tracked).unwrap();
+        assert!(tracked_state.baselines.contains_key(&(relevant, component)));
+        assert!(!tracked_state.baselines.contains_key(&(absent, component)));
+        assert!(tracked_state
+            .pending
+            .contains_key(&(relevant, component, 3)));
+        assert!(!tracked_state.pending.contains_key(&(absent, component, 4)));
+
+        let untracked_state = acks.get(untracked).unwrap();
+        assert!(untracked_state.baselines.contains_key(&(absent, component)));
+        assert!(untracked_state
+            .pending
+            .contains_key(&(absent, component, 4)));
     }
 
     #[test]
