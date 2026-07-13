@@ -125,6 +125,32 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "C# Engine input-only package build",
+            "dotnet",
+            vec![
+                "build",
+                "dotnet/Acacia/Engine/Acacia.Engine.csproj",
+                "--nologo",
+                "--artifacts-path",
+                "target/acacia-dev/managed-package-window-absent",
+                "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_INPUT",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "C# Engine window package build",
+            "dotnet",
+            vec![
+                "build",
+                "dotnet/Acacia/Engine/Acacia.Engine.csproj",
+                "--nologo",
+                "--artifacts-path",
+                "target/acacia-dev/managed-package-window-present",
+                "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_INPUT%3BACACIA_ENGINE_PACKAGE_ACACIA_RENDER%3BACACIA_ENGINE_PACKAGE_ACACIA_WINDOW",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
             "C# Editor tests",
             "dotnet",
             vec![
@@ -772,6 +798,32 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "editor-runtime render-only check",
+            "cargo",
+            vec![
+                "check",
+                "-p",
+                "acacia-editor-runtime",
+                "--no-default-features",
+                "--features",
+                "editor-package-acacia-editor,editor-package-acacia-render",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "editor-shell render-only check",
+            "cargo",
+            vec![
+                "check",
+                "-p",
+                "acacia-editor-shell",
+                "--no-default-features",
+                "--features",
+                "editor-package-acacia-editor,editor-package-acacia-render",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
             "runtime wasm32 featureless check",
             "cargo",
             vec![
@@ -794,7 +846,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "--target",
                 "wasm32-unknown-unknown",
                 "--features",
-                "acacia-render,internal-window",
+                "acacia-window",
             ],
         )
         .with_timeout(Duration::from_secs(600)),
@@ -808,7 +860,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "--target",
                 "wasm32-unknown-unknown",
                 "--features",
-                "acacia-render2d,acacia-render3d,internal-window",
+                "acacia-render2d,acacia-render3d,acacia-window",
             ],
         )
         .with_timeout(Duration::from_secs(600)),
@@ -835,7 +887,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "--target",
                 "wasm32-unknown-unknown",
                 "--features",
-                "acacia-render2d,internal-window",
+                "acacia-render2d,acacia-window",
             ],
         )
         .with_timeout(Duration::from_secs(600)),
@@ -851,7 +903,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "--target",
                 "wasm32-unknown-unknown",
                 "--features",
-                "acacia-render3d,internal-window",
+                "acacia-render3d,acacia-window",
             ],
         )
         .with_timeout(Duration::from_secs(600)),

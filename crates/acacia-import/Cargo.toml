@@ -9,6 +9,7 @@ default = [
     "acacia-core",
     "acacia-input",
     "acacia-render",
+    "acacia-window",
     "acacia-render2d",
     "acacia-light2d",
     "acacia-render3d",
@@ -75,10 +76,7 @@ acacia-terrain = [
     "dep:acacia-terrain",
     "acacia-terrain/runtime",
 ]
-acacia-ui = [
-    "acacia-input",
-    "acacia-render",
-]
+acacia-ui = ["acacia-window"]
 acacia-video = [
     "acacia-ui",
     "acacia-audio",
@@ -104,6 +102,10 @@ acacia-particles3d = ["acacia-render3d"]
 acacia-net = ["acacia-core"]
 acacia-collections = ["acacia-core"]
 acacia-light2d = ["acacia-render2d"]
+acacia-window = [
+    "acacia-input",
+    "acacia-render",
+]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }

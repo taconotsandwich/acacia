@@ -9,6 +9,7 @@ use super::managed_source_generator::{
     ensure_source_generator_dll, inject_source_generator_targets,
 };
 use super::managed_weaver::ensure_weaver_dll;
+use super::runtime::runtime_engine_package_ids_for_build;
 use super::runtime_toolchain::nativeaot_toolchain_path_prepends;
 use super::web_managed::build_web_csharp_project;
 use super::{resolve_engine_paths, workspace_root, BuildContext, CliError};
@@ -16,7 +17,21 @@ use crate::platform::{BuildProfile, TargetPlatform};
 use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
 
 pub(super) fn managed_engine_package_defines(ctx: &BuildContext) -> String {
-    acacia_engine_packages::managed_engine_package_defines(&ctx.engine_packages)
+    managed_engine_package_defines_for_build(&ctx.engine_packages, ctx.headless)
+}
+
+pub(super) fn managed_engine_package_defines_for_build(
+    packages: &acacia_engine_packages::ResolvedEnginePackages,
+    headless: bool,
+) -> String {
+    std::iter::once("ACACIA_ENGINE_PACKAGE_FILTERED".to_string())
+        .chain(
+            runtime_engine_package_ids_for_build(packages, headless)
+                .into_iter()
+                .map(acacia_engine_packages::managed_engine_package_define),
+        )
+        .collect::<Vec<_>>()
+        .join(";")
 }
 
 pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {

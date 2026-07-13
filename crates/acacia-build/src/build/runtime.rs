@@ -95,6 +95,7 @@ pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliErr
 
 const HEADLESS_RUNTIME_FEATURE_EXCLUSIONS: &[&str] = &[
     "acacia-input",
+    "acacia-window",
     "acacia-render",
     "acacia-render2d",
     "acacia-render3d",
@@ -107,6 +108,28 @@ const HEADLESS_RUNTIME_FEATURE_EXCLUSIONS: &[&str] = &[
     "acacia-particles3d",
 ];
 
+fn runtime_feature_is_enabled_for_build(feature: &str, headless: bool) -> bool {
+    !headless || !HEADLESS_RUNTIME_FEATURE_EXCLUSIONS.contains(&feature)
+}
+
+pub(super) fn runtime_engine_package_ids_for_build(
+    packages: &ResolvedEnginePackages,
+    headless: bool,
+) -> Vec<&str> {
+    packages
+        .enabled()
+        .iter()
+        .map(String::as_str)
+        .filter(|package| {
+            let features = runtime_cargo_features_for_package(package);
+            features.is_empty()
+                || features
+                    .iter()
+                    .any(|feature| runtime_feature_is_enabled_for_build(feature, headless))
+        })
+        .collect()
+}
+
 pub(super) fn runtime_cargo_features_for_build(
     packages: &ResolvedEnginePackages,
     headless: bool,
@@ -114,9 +137,9 @@ pub(super) fn runtime_cargo_features_for_build(
 ) -> Vec<String> {
     let mut features = Vec::new();
     let mut seen_features = HashSet::new();
-    for package in packages.enabled() {
+    for package in runtime_engine_package_ids_for_build(packages, headless) {
         for feature in runtime_cargo_features_for_package(package) {
-            if headless && HEADLESS_RUNTIME_FEATURE_EXCLUSIONS.contains(feature) {
+            if !runtime_feature_is_enabled_for_build(feature, headless) {
                 continue;
             }
             if seen_features.insert(*feature) {

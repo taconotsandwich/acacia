@@ -18697,6 +18697,7 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return the stable id of the primary runtime window.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_primary_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -18719,6 +18720,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return 1 when a runtime window id is known, 0 when absent, or 255 on FFI error.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_exists")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -18741,6 +18744,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return the number of known runtime windows, or i32::MIN on FFI error.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_windows_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -18763,6 +18768,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Copy known runtime window ids. Returns ids written, or negative required count when the buffer is too small.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_windows_get_ids")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -18785,6 +18792,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Create a runtime window from a descriptor and return its id.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -18807,6 +18816,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Get a runtime window width in physical pixels.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_width_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -18829,6 +18840,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Get a runtime window height in physical pixels.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_height_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -18851,6 +18864,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Request a runtime window size in physical pixels.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_size_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -18873,6 +18888,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Get a runtime window title. Returns bytes written, or negative required length when the buffer is too small.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_title_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -18895,6 +18912,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Set a runtime window title from UTF-8 bytes.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_title_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -18917,6 +18936,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Get a runtime window scale factor.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_scale_factor_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -18939,6 +18960,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return 1 when a runtime window is focused.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_focused_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -18961,6 +18984,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return 1 when a runtime window is minimized.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_minimized_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -18983,6 +19008,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return 1 after a runtime window has requested close.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_close_requested_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -19005,6 +19032,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return 1 when a runtime window was resized this frame.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_resized_this_frame_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -19027,6 +19056,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Get a runtime window mode. 0 = Windowed, 1 = Borderless, 2 = Exclusive.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_mode_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -19049,6 +19080,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Set a runtime window mode. 0 = Windowed, 1 = Borderless, 2 = Exclusive.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_mode_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -19071,6 +19104,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return 1 when a runtime window is resizable.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_resizable_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -19093,6 +19128,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Set whether a runtime window is resizable.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_resizable_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -19115,6 +19152,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return 1 when vsync is enabled for a runtime window surface.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_vsync_enabled_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -19137,6 +19176,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Set vsync for a runtime window surface.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_vsync_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -19159,6 +19200,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return 1 when the OS cursor is visible for a runtime window.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_cursor_visible_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -19181,6 +19224,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Set whether the OS cursor is visible for a runtime window.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_cursor_visible_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -19203,6 +19248,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Get a runtime window cursor lock mode. 0 = None, 1 = Locked, 2 = Confined.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_cursor_lock_mode_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -19225,6 +19272,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Set a runtime window cursor lock mode. 0 = None, 1 = Locked, 2 = Confined.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_cursor_lock_mode_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -19247,6 +19296,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return 1 when committed text input is enabled for a runtime window.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_text_input_enabled_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -19269,6 +19320,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Set whether committed text input is enabled for a runtime window.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_text_input_enabled_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -19291,6 +19344,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Request that a runtime window closes.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_request_close_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -19313,4 +19368,5 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
 }

@@ -764,12 +764,13 @@ mod tests {
     }
 
     #[test]
-    fn ui_package_uses_shared_render_not_strong_render2d_boundary() {
+    fn ui_package_uses_window_not_strong_render2d_boundary() {
         let ui = package_spec("acacia-ui").unwrap();
-        assert!(
-            ui.requires.contains(&"acacia-render"),
-            "UI should depend on the shared render package"
-        );
+        assert_eq!(ui.requires, ["acacia-window"]);
+        let resolved = crate::resolve_engine_packages(["acacia-ui"]).unwrap();
+        assert!(resolved.contains("acacia-input"));
+        assert!(resolved.contains("acacia-render"));
+        assert!(resolved.contains("acacia-window"));
         assert!(
             !ui.requires.contains(&"acacia-render2d"),
             "UI should not require the 2D renderer package"

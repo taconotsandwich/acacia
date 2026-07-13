@@ -120,6 +120,7 @@ mod tests {
         assert!(resolved.contains("acacia-ui"));
         assert!(resolved.contains("acacia-input"));
         assert!(resolved.contains("acacia-render"));
+        assert!(resolved.contains("acacia-window"));
         assert!(!resolved.contains("acacia-render2d"));
         assert!(!resolved.contains("acacia-render3d"));
     }
@@ -132,6 +133,7 @@ mod tests {
         assert!(resolved.contains("acacia-ui"));
         assert!(resolved.contains("acacia-input"));
         assert!(resolved.contains("acacia-render"));
+        assert!(resolved.contains("acacia-window"));
         assert!(!resolved.contains("acacia-render2d"));
     }
 
@@ -165,8 +167,42 @@ mod tests {
     #[test]
     fn ui_is_general_and_does_not_require_2d_or_3d_rendering() {
         let spec = package_spec("acacia-ui").unwrap();
+        assert_eq!(spec.requires, ["acacia-window"]);
         assert!(!spec.requires.contains(&"acacia-render2d"));
         assert!(!spec.requires.contains(&"acacia-render3d"));
+    }
+
+    #[test]
+    fn window_package_owns_continuous_hosting_without_ui() {
+        let resolved = resolve_engine_packages(["acacia-window"]).unwrap();
+        assert!(resolved.contains("acacia-core"));
+        assert!(resolved.contains("acacia-input"));
+        assert!(resolved.contains("acacia-render"));
+        assert!(resolved.contains("acacia-window"));
+        assert!(!resolved.contains("acacia-ui"));
+        assert!(!resolved.contains("acacia-render2d"));
+        assert!(!resolved.contains("acacia-render3d"));
+
+        let window = package_spec("acacia-window").unwrap();
+        assert_eq!(window.crates, ["acacia-window", "acacia-winit"]);
+        assert_eq!(
+            runtime_cargo_features_for_package("acacia-window"),
+            ["acacia-window"]
+        );
+        let window_entries = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "acacia-window");
+        assert!(window_entries.contains(&"internal-window".to_string()));
+        assert!(window_entries.contains(&"acacia-scripting/acacia-window".to_string()));
+        assert!(!window_entries.contains(&"acacia-ui".to_string()));
+
+        let ui_entries = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "acacia-ui");
+        assert!(ui_entries.contains(&"acacia-window".to_string()));
+        assert!(!ui_entries.contains(&"internal-window".to_string()));
+
+        let render = resolve_engine_packages(["acacia-render"]).unwrap();
+        assert!(!render.contains("acacia-window"));
+        let render_entries = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "acacia-render");
+        assert!(!render_entries.contains(&"internal-window".to_string()));
+        assert!(!render_entries.contains(&"acacia-window".to_string()));
     }
 
     #[test]
@@ -222,6 +258,7 @@ mod tests {
         assert!(features.contains(&"editor-package-acacia-input".to_string()));
         assert!(features.contains(&"editor-package-acacia-render".to_string()));
         assert!(features.contains(&"editor-package-acacia-render2d".to_string()));
+        assert!(features.contains(&"editor-package-acacia-window".to_string()));
         assert!(features.contains(&"editor-package-acacia-ui".to_string()));
         assert!(!features.contains(&"editor-package-acacia-render3d".to_string()));
         assert!(!features.contains(&"editor-package-acacia-audio".to_string()));
@@ -234,11 +271,13 @@ mod tests {
 
         assert!(resolved.contains("acacia-input"));
         assert!(resolved.contains("acacia-render"));
+        assert!(resolved.contains("acacia-window"));
         assert!(resolved.contains("acacia-ui"));
         assert!(!resolved.contains("acacia-render2d"));
         assert!(!resolved.contains("acacia-render3d"));
         assert!(features.contains(&"editor-package-acacia-input".to_string()));
         assert!(features.contains(&"editor-package-acacia-render".to_string()));
+        assert!(features.contains(&"editor-package-acacia-window".to_string()));
         assert!(features.contains(&"editor-package-acacia-ui".to_string()));
         assert!(!features.contains(&"editor-package-acacia-render2d".to_string()));
         assert!(!features.contains(&"editor-package-acacia-render3d".to_string()));
@@ -588,6 +627,7 @@ mod tests {
         assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_EDITOR"));
         assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_INPUT"));
         assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER"));
+        assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"));
         assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D"));
         assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_UI"));
         assert_eq!(
@@ -626,6 +666,7 @@ mod tests {
         assert!(!core.packages.contains(EDITOR_CORE_PACKAGE));
         assert!(!core.packages.contains("acacia-input"));
         assert!(!core.packages.contains("acacia-render"));
+        assert!(!core.packages.contains("acacia-window"));
         assert!(!core.packages.contains("acacia-storage"));
         assert!(!core.packages.contains("acacia-ui"));
         assert!(!core.packages.contains("acacia-render2d"));
@@ -637,6 +678,7 @@ mod tests {
         let headless = resolve_editor_build_profile(&root, "headless").unwrap();
         assert!(headless.packages.contains(REQUIRED_ENGINE_PACKAGE));
         assert!(headless.packages.contains("acacia-render"));
+        assert!(headless.packages.contains("acacia-window"));
         assert!(!headless.packages.contains(EDITOR_CORE_PACKAGE));
 
         let editor_core = resolve_editor_build_profile(&root, "editor-core").unwrap();

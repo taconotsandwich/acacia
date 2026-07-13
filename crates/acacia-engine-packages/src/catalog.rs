@@ -193,13 +193,8 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
 /// Crate names permitted to be listed in more than one engine package's
 /// `crates` ownership list. Kept to genuinely shared-domain crates (e.g. a
 /// mesh crate consumed by both the 2D and 3D render packages).
-pub(crate) const ALLOWED_SHARED_CRATES: &[&str] = &[
-    "acacia-mesh",
-    "acacia-vfx",
-    "acacia-navigation",
-    "acacia-window",
-    "acacia-winit",
-];
+pub(crate) const ALLOWED_SHARED_CRATES: &[&str] =
+    &["acacia-mesh", "acacia-vfx", "acacia-navigation"];
 
 fn validate_raw_catalog(packages: &[RawEnginePackageSpec]) {
     let mut ids = HashSet::new();

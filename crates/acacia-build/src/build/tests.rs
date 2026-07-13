@@ -112,10 +112,27 @@ fn managed_engine_package_defines_are_msbuild_safe() {
     assert_eq!(
         msbuild_property_arg(
             "AcaciaEnginePackageDefines",
-            "ACACIA_ENGINE_PACKAGE_ACACIA_UI;ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D"
+            "ACACIA_ENGINE_PACKAGE_ACACIA_UI;ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW;ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D"
         ),
-        "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_UI%3BACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D"
+        "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_UI%3BACACIA_ENGINE_PACKAGE_ACACIA_WINDOW%3BACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D"
     );
+}
+
+#[test]
+fn managed_window_sources_follow_the_explicit_package_define() {
+    let project = include_str!("../../../../dotnet/Acacia/Engine/Acacia.Engine.csproj");
+    let application = include_str!("../../../../dotnet/Acacia/Engine/Application.cs");
+
+    assert!(project.contains("ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"));
+    for source in ["Cursor.cs", "CursorMode.cs", "Window.cs"] {
+        assert!(
+            project.contains(&format!("<Compile Remove=\"{source}\" />")),
+            "window-free managed builds must remove {source}"
+        );
+    }
+    assert!(!project.contains("<Compile Remove=\"CursorLockMode.cs\" />"));
+    assert!(application
+        .contains("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"));
 }
 
 #[test]
@@ -1710,6 +1727,7 @@ fn headless_runtime_features_drop_client_only_packages() {
         "acacia-render2d",
         "acacia-ui",
         "acacia-audio",
+        "acacia-window",
     ] {
         assert!(
             !features.contains(&excluded.to_string()),
@@ -1731,9 +1749,75 @@ fn desktop_runtime_features_keep_client_packages() {
 
     assert!(!features.contains(&"server".to_string()));
     assert!(features.contains(&"acacia-render".to_string()));
+    assert!(features.contains(&"acacia-window".to_string()));
     assert!(features.contains(&"acacia-render2d".to_string()));
     assert!(features.contains(&"acacia-ui".to_string()));
     assert!(features.contains(&"acacia-audio".to_string()));
+}
+
+fn assert_managed_defines_match_native_runtime_packages(
+    packages: &acacia_engine_packages::ResolvedEnginePackages,
+    headless: bool,
+) {
+    let runtime_features =
+        runtime_cargo_features_for_build(packages, headless, TargetPlatform::Linux);
+    let managed_defines = managed_engine_package_defines_for_build(packages, headless);
+    let managed_defines = managed_defines
+        .split(';')
+        .collect::<std::collections::HashSet<_>>();
+
+    assert!(managed_defines.contains("ACACIA_ENGINE_PACKAGE_FILTERED"));
+    for package in packages.enabled() {
+        let package_features = acacia_engine_packages::runtime_cargo_features_for_package(package);
+        if package_features.len() != 1 {
+            continue;
+        }
+        let native_enabled = runtime_features.contains(&package_features[0].to_string());
+        let managed_define = acacia_engine_packages::managed_engine_package_define(package);
+        assert_eq!(
+            managed_defines.contains(managed_define.as_str()),
+            native_enabled,
+            "managed define parity mismatch for {package}: features={runtime_features:?}, defines={managed_defines:?}"
+        );
+    }
+}
+
+#[test]
+fn headless_managed_defines_match_native_runtime_package_filter() {
+    let packages = acacia_engine_packages::resolve_engine_packages([
+        "acacia-ui",
+        "acacia-audio",
+        "acacia-physics2d",
+        "acacia-net",
+    ])
+    .unwrap();
+
+    assert_managed_defines_match_native_runtime_packages(&packages, true);
+    let defines = managed_engine_package_defines_for_build(&packages, true);
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_NET"));
+    assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_INPUT"));
+    assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER"));
+    assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"));
+    assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_UI"));
+    assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO"));
+}
+
+#[test]
+fn desktop_managed_defines_match_native_runtime_package_filter() {
+    let packages = acacia_engine_packages::resolve_engine_packages([
+        "acacia-ui",
+        "acacia-audio",
+        "acacia-physics2d",
+        "acacia-net",
+    ])
+    .unwrap();
+
+    assert_managed_defines_match_native_runtime_packages(&packages, false);
+    let defines = managed_engine_package_defines_for_build(&packages, false);
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_UI"));
 }
 
 #[test]

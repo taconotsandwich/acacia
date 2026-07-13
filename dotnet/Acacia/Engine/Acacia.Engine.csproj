@@ -44,8 +44,6 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_INPUT'))">
     <Compile Remove="ControlScheme.cs" />
-    <Compile Remove="Cursor.cs" />
-    <Compile Remove="CursorMode.cs" />
     <Compile Remove="Gamepad.cs" />
     <Compile Remove="Input.cs" />
     <Compile Remove="InputAction.cs" />
@@ -64,6 +62,11 @@
     <Compile Remove="Keyboard.cs" />
     <Compile Remove="Mouse.cs" />
     <Compile Remove="SchemeChangedDispatcher.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW'))">
+    <Compile Remove="Cursor.cs" />
+    <Compile Remove="CursorMode.cs" />
+    <Compile Remove="Window.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))">
     <Compile Remove="UICanvas.cs" />

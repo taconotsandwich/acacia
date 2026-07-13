@@ -329,7 +329,7 @@ fn retainable_package(package: &str) -> Option<&str> {
 
 pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_window") || name.starts_with("acacia_windows") {
-        return Some("internal-window");
+        return Some("acacia-window");
     }
     if name.starts_with("acacia_entity_") && (name.ends_with("_3d") || name.contains("_3d_")) {
         return Some("internal-core3d");
@@ -687,6 +687,10 @@ mod tests {
             returns = "StatusCode"
 
             [[functions]]
+            name = "acacia_window_width"
+            returns = "StatusCode"
+
+            [[functions]]
             name = "acacia_texture_asset_width"
             returns = "StatusCode"
 
@@ -714,6 +718,8 @@ mod tests {
         assert!(
             output.contains("#[cfg(feature = \"acacia-ui\")]\n        fn acacia_ui_canvas_add();")
         );
+        assert!(output
+            .contains("#[cfg(feature = \"acacia-window\")]\n        fn acacia_window_width();"));
         assert!(output.contains(
             "#[cfg(feature = \"acacia-render\")]\n        fn acacia_texture_asset_width();"
         ));
@@ -731,6 +737,9 @@ mod tests {
         ));
         assert!(output.contains(
             "#[cfg(feature = \"acacia-ui\")]\n    black_box(acacia_ui_canvas_add as *const () as usize);"
+        ));
+        assert!(output.contains(
+            "#[cfg(feature = \"acacia-window\")]\n    black_box(acacia_window_width as *const () as usize);"
         ));
         assert!(output.contains(
             "#[cfg(feature = \"acacia-particles2d\")]\n    black_box(acacia_particle_emitter_2d_get as *const () as usize);"

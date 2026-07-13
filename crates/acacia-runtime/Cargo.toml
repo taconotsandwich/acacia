@@ -55,10 +55,8 @@ acacia-render3d = [
     "acacia-scripting/acacia-render3d",
 ]
 acacia-ui = [
-    "acacia-input",
-    "acacia-render",
+    "acacia-window",
     "dep:acacia-ui",
-    "internal-window",
     "acacia-render2d?/ui-integration",
     "acacia-scripting/acacia-ui",
 ]
@@ -177,6 +175,12 @@ acacia-light2d = [
     "dep:acacia-light2d",
     "acacia-render2d/lighting-2d",
     "acacia-scripting/acacia-light2d",
+]
+acacia-window = [
+    "acacia-input",
+    "acacia-render",
+    "internal-window",
+    "acacia-scripting/acacia-window",
 ]
 
 [dependencies]

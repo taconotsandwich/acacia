@@ -27,8 +27,7 @@ acacia-render3d = [
     "acacia-scripting-ffi/acacia-render3d",
 ]
 acacia-ui = [
-    "acacia-input",
-    "acacia-render",
+    "acacia-window",
     "acacia-scripting-ffi/acacia-ui",
 ]
 internal-physics = ["acacia-scripting-ffi/internal-physics"]
@@ -108,6 +107,11 @@ acacia-cloth = [
 acacia-light2d = [
     "acacia-render2d",
     "acacia-scripting-ffi/acacia-light2d",
+]
+acacia-window = [
+    "acacia-input",
+    "acacia-render",
+    "acacia-scripting-ffi/acacia-window",
 ]
 
 [dependencies]

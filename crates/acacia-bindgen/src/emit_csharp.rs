@@ -573,6 +573,9 @@ fn csharp_package_condition(package: &str) -> Option<&'static str> {
         "acacia-collections" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS")
         }
+        "acacia-window" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW")
+        }
         "internal-physics" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D",
         ),
@@ -1352,6 +1355,10 @@ mod tests {
             ]
 
             [[functions]]
+            name = "acacia_window_width"
+            returns = "StatusCode"
+
+            [[functions]]
             name = "acacia_entity_get_transform_3d"
             returns = "StatusCode"
             params = [
@@ -1390,6 +1397,9 @@ mod tests {
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_ui_canvas_add\")]"
         ));
         assert!(content.contains("internal static StatusCode acacia_ui_canvas_add("));
+        assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_window_width\")]"
+        ));
         assert!(content.contains("internal static StatusCode acacia_entity_get_transform_3d("));
         assert!(!content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_entity_get_transform_3d\")]"

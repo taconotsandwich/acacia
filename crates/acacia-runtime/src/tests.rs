@@ -32,6 +32,7 @@ fn runtime_2d_config() -> RuntimeConfig {
         "acacia-core",
         "acacia-input",
         "acacia-render",
+        "acacia-window",
         "acacia-render2d",
         "acacia-ui",
         "acacia-physics2d",
@@ -45,6 +46,12 @@ fn runtime_2d_config() -> RuntimeConfig {
 
 fn runtime_3d_config() -> RuntimeConfig {
     RuntimeConfig::default_3d()
+}
+
+#[test]
+fn window_output_requires_the_explicit_window_package() {
+    assert!(!runtime_config_with_packages(&["acacia-core", "acacia-render"]).has_window_output());
+    assert!(runtime_config_with_packages(&["acacia-core", "acacia-window"]).has_window_output());
 }
 
 #[test]

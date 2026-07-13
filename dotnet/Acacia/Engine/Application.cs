@@ -5,8 +5,10 @@ namespace Acacia.Engine;
 /// <summary>Provides global application state and lifecycle control.</summary>
 public static class Application
 {
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>The main runtime window.</summary>
     public static Window MainWindow => Window.Main;
+#endif
 
     /// <summary>Whether the engine is currently in play mode.</summary>
     public static bool IsPlaying => Time.TimeScale > 0f;

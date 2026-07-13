@@ -2,6 +2,7 @@ use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, TextureFormat, TextureHandle, TextureStore};
 use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor, FrameTargetKind};
 use acacia_render::ScreenSize;
+#[cfg(feature = "editor-package-acacia-window")]
 use acacia_window::{WindowState, Windows};
 
 pub(super) fn sanitize_scale_factor(scale_factor: f64) -> f64 {
@@ -20,37 +21,42 @@ pub(super) fn sync_display_resources(
 ) {
     let width = width.max(1);
     let height = height.max(1);
-    let scale_factor = sanitize_scale_factor(scale_factor);
     world.insert_resource(ScreenSize { width, height });
 
-    let state = if let Some(state) = world.get_resource_mut::<WindowState>() {
-        let resized = state.width != width
-            || state.height != height
-            || (state.scale_factor - scale_factor).abs() > f64::EPSILON;
-        state.width = width;
-        state.height = height;
-        state.scale_factor = scale_factor;
-        state.minimized = false;
-        state.resized = resized;
-        state.clone()
-    } else {
-        let state = WindowState {
-            width,
-            height,
-            scale_factor,
-            minimized: false,
-            resized: true,
-            ..WindowState::default()
+    #[cfg(feature = "editor-package-acacia-window")]
+    {
+        let scale_factor = sanitize_scale_factor(scale_factor);
+        let state = if let Some(state) = world.get_resource_mut::<WindowState>() {
+            let resized = state.width != width
+                || state.height != height
+                || (state.scale_factor - scale_factor).abs() > f64::EPSILON;
+            state.width = width;
+            state.height = height;
+            state.scale_factor = scale_factor;
+            state.minimized = false;
+            state.resized = resized;
+            state.clone()
+        } else {
+            let state = WindowState {
+                width,
+                height,
+                scale_factor,
+                minimized: false,
+                resized: true,
+                ..WindowState::default()
+            };
+            world.insert_resource(state.clone());
+            state
         };
-        world.insert_resource(state.clone());
-        state
-    };
 
-    if let Some(windows) = world.get_resource_mut::<Windows>() {
-        windows.sync_primary_state(&state);
-    } else {
-        world.insert_resource(Windows::from_primary(state));
+        if let Some(windows) = world.get_resource_mut::<Windows>() {
+            windows.sync_primary_state(&state);
+        } else {
+            world.insert_resource(Windows::from_primary(state));
+        }
     }
+    #[cfg(not(feature = "editor-package-acacia-window"))]
+    let _ = scale_factor;
 }
 
 /// Create an editor-viewport frame target with debug readback enabled.

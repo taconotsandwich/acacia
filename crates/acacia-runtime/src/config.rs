@@ -95,6 +95,7 @@ impl RuntimeConfig {
                 "acacia-core".to_string(),
                 "acacia-input".to_string(),
                 "acacia-render".to_string(),
+                "acacia-window".to_string(),
                 "acacia-render3d".to_string(),
                 "acacia-ui".to_string(),
                 "acacia-physics3d".to_string(),
@@ -128,7 +129,7 @@ impl RuntimeConfig {
         allow(dead_code)
     )]
     pub(crate) fn has_window_output(&self) -> bool {
-        self.has_rendering()
+        self.has_package("acacia-window")
     }
 
     #[cfg_attr(not(feature = "acacia-physics3d"), allow(dead_code))]

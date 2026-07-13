@@ -1531,61 +1531,61 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_video_player_set();
         #[cfg(feature = "acacia-video")]
         fn acacia_video_player_set_clip();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_create();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_exists();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_get_cursor_lock_mode_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_get_height_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_get_mode_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_get_scale_factor_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_get_title_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_get_width_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_is_close_requested_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_is_cursor_visible_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_is_focused_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_is_minimized_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_is_resizable_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_is_resized_this_frame_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_is_text_input_enabled_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_is_vsync_enabled_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_primary_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_request_close_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_set_cursor_lock_mode_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_set_cursor_visible_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_set_mode_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_set_resizable_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_set_size_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_set_text_input_enabled_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_set_title_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_set_vsync_by_id();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_windows_count();
-        #[cfg(feature = "internal-window")]
+        #[cfg(feature = "acacia-window")]
         fn acacia_windows_get_ids();
     }
     #[cfg(feature = "acacia-animation")]
@@ -3112,60 +3112,60 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_video_player_set as *const () as usize);
     #[cfg(feature = "acacia-video")]
     black_box(acacia_video_player_set_clip as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_create as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_exists as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_cursor_lock_mode_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_height_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_mode_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_scale_factor_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_title_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_width_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_is_close_requested_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_is_cursor_visible_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_is_focused_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_is_minimized_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_is_resizable_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_is_resized_this_frame_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_is_text_input_enabled_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_is_vsync_enabled_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_primary_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_request_close_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_cursor_lock_mode_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_cursor_visible_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_mode_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_resizable_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_size_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_text_input_enabled_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_title_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_vsync_by_id as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_windows_count as *const () as usize);
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_windows_get_ids as *const () as usize);
 }

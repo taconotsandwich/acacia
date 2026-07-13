@@ -13,6 +13,7 @@ default = [
     "editor-package-acacia-editor",
     "editor-package-acacia-input",
     "editor-package-acacia-render",
+    "editor-package-acacia-window",
     "editor-package-acacia-render2d",
     "editor-package-acacia-light2d",
     "editor-package-acacia-render3d",
@@ -44,9 +45,7 @@ editor-package-acacia-render = [
     "dep:acacia-material",
     "dep:acacia-mesh",
     "dep:acacia-render",
-    "dep:acacia-window",
     "acacia-runtime/acacia-render",
-    "acacia-runtime/internal-window",
 ]
 editor-package-acacia-render2d = [
     "editor-package-acacia-render",
@@ -64,8 +63,7 @@ editor-package-acacia-terrain = [
     "acacia-runtime/acacia-terrain",
 ]
 editor-package-acacia-ui = [
-    "editor-package-acacia-input",
-    "editor-package-acacia-render",
+    "editor-package-acacia-window",
     "dep:acacia-ui",
     "acacia-render2d?/ui-integration",
     "acacia-runtime/acacia-ui",
@@ -138,6 +136,12 @@ editor-package-acacia-editor = []
 editor-package-acacia-light2d = [
     "editor-package-acacia-render2d",
     "acacia-runtime/acacia-light2d",
+]
+editor-package-acacia-window = [
+    "editor-package-acacia-input",
+    "editor-package-acacia-render",
+    "dep:acacia-window",
+    "acacia-runtime/acacia-window",
 ]
 
 [dependencies]

@@ -77,6 +77,8 @@ pub use context::BuildContext;
 use engine_paths::{resolve_engine_paths, workspace_root};
 #[cfg(test)]
 use fs::{copy_dir_recursive, walk_files};
+#[cfg(test)]
+use managed::managed_engine_package_defines_for_build;
 use managed::step_compile_csharp;
 #[cfg(test)]
 use managed_msbuild::msbuild_property_arg;
