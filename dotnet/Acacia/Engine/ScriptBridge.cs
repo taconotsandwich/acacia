@@ -246,34 +246,34 @@ public static class ScriptBridge
             {
                 behaviour.CancelDestroy();
                 behaviour.SetManagedEnabled(false);
-                ContinuationScheduler.PurgeEntity(entityBits);
                 ((IOnDestroy)behaviour).OnDestroy();
             });
         }
         finally
         {
+            if (behaviour is not null)
+                MarshalHelper.Free(gcHandle);
+        }
+    }
+
+    internal static void InvokeEntityDestroyed(ulong entityBits)
+    {
+        if (entityBits == 0)
+            throw new ArgumentOutOfRangeException(nameof(entityBits));
+
+        try
+        {
+            ContinuationScheduler.PurgeEntity(entityBits);
+        }
+        finally
+        {
             try
             {
-                ContinuationScheduler.PurgeEntity(entityBits);
+                ScriptOwnerCache.EvictEntity(entityBits);
             }
             finally
             {
-                try
-                {
-                    ScriptOwnerCache.EvictEntity(entityBits);
-                }
-                finally
-                {
-                    try
-                    {
-                        NativeComponentCache.RemoveEntity(new Entity { Bits = entityBits });
-                    }
-                    finally
-                    {
-                        if (behaviour is not null)
-                            MarshalHelper.Free(gcHandle);
-                    }
-                }
+                NativeComponentCache.RemoveEntity(new Entity { Bits = entityBits });
             }
         }
     }

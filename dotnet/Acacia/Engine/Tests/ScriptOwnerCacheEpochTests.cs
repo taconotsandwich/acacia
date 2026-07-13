@@ -347,6 +347,7 @@ public sealed class ScriptOwnerCacheEpochTests : IDisposable
         {
             Assert.Throws<InvalidOperationException>(() =>
                 ScriptBridge.InvokeDestroy(handle, EpochExchange.OwnerB.EntityBits));
+            ScriptBridge.InvokeEntityDestroyed(EpochExchange.OwnerB.EntityBits);
 
             Assert.Throws<InvalidOperationException>(() => cache.DynamicField(FieldId));
             Assert.Null(MarshalHelper.GetBehaviour(handle));
@@ -375,6 +376,7 @@ public sealed class ScriptOwnerCacheEpochTests : IDisposable
         {
             Assert.Throws<ScriptDispatchFatalException>(() =>
                 ScriptBridge.InvokeDestroy(handleBits, EpochExchange.OwnerB.EntityBits));
+            ScriptBridge.InvokeEntityDestroyed(EpochExchange.OwnerB.EntityBits);
 
             Assert.Throws<InvalidOperationException>(() => cache.DynamicField(FieldId));
             Assert.Same(target, handle.Target);

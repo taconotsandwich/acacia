@@ -518,6 +518,38 @@ public sealed class ScriptDispatchPacketTests : IDisposable
     }
 
     [Fact]
+    public unsafe void EntityDestroyedControlPurgesNativeComponentCache()
+    {
+        NativeComponentCache.ClearForTests();
+        var entity = new Entity { Bits = 0x0000000100000001UL };
+        var cached = NativeComponentCache.GetOrCreate(
+            entity,
+            ManagedComponentKind.Rigidbody3D,
+            () => new Rigidbody3D(new EntityRef(entity)));
+        byte[] packet = BuildEntityDestroyedControl(entity.Bits);
+
+        Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
+        Assert.Equal((0, 0), NativeComponentCache.CountsForTests());
+
+        var recreated = NativeComponentCache.GetOrCreate(
+            entity,
+            ManagedComponentKind.Rigidbody3D,
+            () => new Rigidbody3D(new EntityRef(entity)));
+        Assert.NotSame(cached, recreated);
+    }
+
+    [Fact]
+    public void EntityDestroyedControlRejectsZeroEntityContext()
+    {
+        byte[] packet = BuildEntityDestroyedControl(1);
+        BinaryPrimitives.WriteUInt64LittleEndian(
+            packet.AsSpan(ScriptPacketWire.HeaderSize + 24),
+            0);
+
+        AssertInvalidPacket(packet);
+    }
+
+    [Fact]
     public unsafe void MalformedHigherEpochBodyDoesNotPoisonLaterValidDispatch()
     {
         ScriptOwnerCache.EvictAll();
@@ -589,6 +621,36 @@ public sealed class ScriptDispatchPacketTests : IDisposable
         ScriptPacketWire.WriteDispatchLifecycleEntry(
             packet.AsSpan(entryOffset),
             new ScriptDispatchLifecycleEntry(gcHandle, 1, 1));
+        return packet;
+    }
+
+    private static byte[] BuildEntityDestroyedControl(ulong entityBits)
+    {
+        const int usedBytes = ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchControlSize;
+        var packet = new byte[Capacity];
+        ScriptPacketWire.WriteHeader(
+            packet,
+            new ScriptPacketHeader(
+                ScriptPacketOpcode.DispatchControl,
+                ScriptPacketFlags.None,
+                ScriptPacketStatus.Ok,
+                usedBytes,
+                0,
+                1,
+                ScriptPacketWire.HeaderSize,
+                0,
+                0,
+                17,
+                0,
+                7));
+        ScriptPacketWire.WriteDispatchControl(
+            packet.AsSpan(ScriptPacketWire.HeaderSize),
+            new ScriptDispatchControlRecord(
+                ScriptDispatchControlKind.EntityDestroyed,
+                0,
+                0,
+                1,
+                entityBits));
         return packet;
     }
 

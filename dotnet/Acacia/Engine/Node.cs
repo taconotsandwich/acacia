@@ -610,8 +610,6 @@ public class Node : IEquatable<Node>
         var status = NativeMethods.acacia_node_destroy(Inner);
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Node destroy failed", status));
-
-        NativeComponentCache.RemoveEntity(Inner);
     }
 
     /// <summary>Destroy live nodes and their descendants in a batch.</summary>
@@ -635,11 +633,6 @@ public class Node : IEquatable<Node>
             ThrowIfDestroyBatchFailed(status, statuses, "Node destroy batch failed");
         }
 
-        for (int i = 0; i < count; i++)
-        {
-            if (statuses[i] == StatusCode.Ok)
-                NativeComponentCache.RemoveEntity(entities[i]);
-        }
     }
 
     /// <summary>Destroy this live node and its descendants on a later engine tick.</summary>

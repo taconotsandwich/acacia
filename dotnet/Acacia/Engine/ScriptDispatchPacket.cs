@@ -424,6 +424,9 @@ internal static class ScriptDispatchPacket
                     nameof(ScriptBridge.InvokeSwapEvents),
                     0,
                     ScriptBridge.InvokeSwapEvents);
+            case ScriptDispatchControlKind.EntityDestroyed:
+                ScriptBridge.InvokeEntityDestroyed(control.ContextEntityBits);
+                return null;
             case ScriptDispatchControlKind.RetireReferences:
                 DrainRetirements(packet, control);
                 return null;

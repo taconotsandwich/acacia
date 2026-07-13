@@ -240,6 +240,7 @@ public class AsyncTests
         ulong handle = MarshalHelper.Alloc(new AsyncDestroySchedulingScript());
 
         ScriptBridge.InvokeDestroy(handle, 0xd01);
+        ScriptBridge.InvokeEntityDestroyed(0xd01);
         ContinuationScheduler.Tick();
 
         Assert.False(AsyncDestroySchedulingScript.ContinuationRan);

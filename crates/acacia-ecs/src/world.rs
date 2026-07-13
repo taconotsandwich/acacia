@@ -24,6 +24,19 @@ type HookFn = Arc<dyn Fn(&mut World, Entity) + Send + Sync>;
 /// can still read the entity's component data. Shares [`HookFn`]'s signature.
 type DespawnObserverFn = HookFn;
 
+struct DespawnScopeGuard {
+    world: *mut World,
+    entity: Entity,
+}
+
+impl Drop for DespawnScopeGuard {
+    fn drop(&mut self) {
+        unsafe {
+            (*self.world).despawn_in_progress.remove(&self.entity);
+        }
+    }
+}
+
 /// Type-erased clone observer. Invoked once per cloned entity at the end of
 /// [`World::clone_single_entity`], receiving `(source, cloned)` after the
 /// clone's component storage has been fully populated. Lets a higher layer
@@ -85,6 +98,9 @@ pub struct World {
     /// while the `ScriptSlot` is still readable; the UI layer hooks its
     /// `Unmounted` event here too.
     despawn_observers: Vec<DespawnObserverFn>,
+    /// Entities whose despawn observers are currently running. Prevents an
+    /// observer from dispatching the same entity's observers recursively.
+    despawn_in_progress: HashSet<Entity>,
     /// Observers fired once per cloned entity at the end of
     /// [`clone_single_entity`](Self::clone_single_entity), after the clone's
     /// component storage is populated (with `Parent`/`Children` still unset).
@@ -142,6 +158,7 @@ impl World {
             delayed_destroys: Vec::new(),
             multi_instance_map: MultiInstanceMap::new(),
             despawn_observers: Vec::new(),
+            despawn_in_progress: HashSet::new(),
             clone_observers: Vec::new(),
             keyed_clone_observers: HashSet::new(),
             recursive_clone_scopes: Vec::new(),
@@ -309,6 +326,13 @@ impl World {
         if !self.is_alive(entity) {
             return false;
         }
+        if !self.despawn_in_progress.insert(entity) {
+            return false;
+        }
+        let _scope = DespawnScopeGuard {
+            world: self,
+            entity,
+        };
 
         // Fire despawn observers while the entity's component storage is still
         // intact, so an observer (e.g. the scripting layer's script teardown)
@@ -2062,6 +2086,7 @@ impl World {
             // Observers are runtime wiring (like hooks), not entity data; a
             // snapshot starts with none and is re-wired by its owner if needed.
             despawn_observers: Vec::new(),
+            despawn_in_progress: HashSet::new(),
             clone_observers: Vec::new(),
             keyed_clone_observers: HashSet::new(),
             recursive_clone_scopes: Vec::new(),

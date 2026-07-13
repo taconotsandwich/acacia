@@ -196,7 +196,8 @@ fn mock_dispatch_controls(view: &PacketView<'_>) -> WireResult<()> {
             | ScriptDispatchControl::Collision3D
             | ScriptDispatchControl::Trigger3D
             | ScriptDispatchControl::Collision2D
-            | ScriptDispatchControl::Trigger2D => {}
+            | ScriptDispatchControl::Trigger2D
+            | ScriptDispatchControl::EntityDestroyed => {}
         }
     }
     Ok(())

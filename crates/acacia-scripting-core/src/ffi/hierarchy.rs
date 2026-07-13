@@ -119,52 +119,36 @@ pub unsafe extern "C" fn acacia_entity_get_parent_batch(
 /// Set `parent` as the parent of `child`.
 ///
 /// Returns `StatusCode::Ok` on success, `StatusCode::EntityDead` if either
-/// entity is dead, or `StatusCode::InvalidArgument` if child == parent.
+/// entity is dead, or `StatusCode::InvalidArgument` for a self-parent or cycle.
 #[no_mangle]
 pub extern "C" fn acacia_entity_set_parent(child: FfiEntity, parent: FfiEntity) -> StatusCode {
     let c = acacia_core::Entity::from(child);
     let p = acacia_core::Entity::from(parent);
-    if is_deferred() {
-        match (access::is_alive(c), access::is_alive(p)) {
-            (Ok(true), Ok(true)) if c != p => {
-                // The dimension marker is authoritative: reject an edge that
-                // would violate the strict v1 hierarchy rules before recording
-                // the overlay or enqueueing the reparent.
-                if access::set_parent_edge_allowed(c, p) == Some(false) {
-                    set_last_error(
-                        "cannot reparent a node under a parent of a different dimension",
-                    );
-                    return StatusCode::DimensionMismatch;
-                }
-                crate::script_commands::overlay_record_parent(c, Some(p));
-                access::enqueue(CoreCommand::SetParent {
-                    child: c,
-                    parent: p,
-                });
-                return StatusCode::Ok;
-            }
-            (Ok(true), Ok(true)) => {
-                set_last_error("entity cannot be its own parent");
-                return StatusCode::InvalidArgument;
-            }
-            (Ok(false), _) | (_, Ok(false)) => {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
-            }
-            _ => {
-                set_last_error("no world pointer set");
-                return StatusCode::InternalError;
-            }
+    let status = if is_deferred() {
+        let status = access::validate_parent_assignment(c, p, true);
+        if status == StatusCode::Ok {
+            crate::script_commands::overlay_record_parent(c, Some(p));
+            access::enqueue(CoreCommand::SetParent {
+                child: c,
+                parent: p,
+            });
         }
-    }
-    match access::set_parent(c, p) {
+        status
+    } else {
+        access::set_parent(c, p)
+    };
+    match status {
         StatusCode::Ok => StatusCode::Ok,
         StatusCode::EntityDead => {
             set_last_error("entity is not alive");
             StatusCode::EntityDead
         }
         StatusCode::InvalidArgument => {
-            set_last_error("entity cannot be its own parent");
+            if c == p {
+                set_last_error("entity cannot be its own parent");
+            } else {
+                set_last_error("parent assignment would create a hierarchy cycle");
+            }
             StatusCode::InvalidArgument
         }
         StatusCode::DimensionMismatch => {

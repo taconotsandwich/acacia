@@ -13,9 +13,11 @@
 use acacia_core::Entity;
 use acacia_ecs::world::World;
 use acacia_scripting_core::ffi::world_ptr;
+use acacia_scripting_core::managed_dispatch::{dispatch_controls, DispatchControlBatch};
 use acacia_scripting_core::script_teardown::{
     fire_entity_reference_teardown, fire_entity_script_teardown,
 };
+use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
 use super::guards::DeferredDispatchGuard;
 
@@ -56,15 +58,7 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
             // callbacks with a dispatch window + deferred mode, then flush.
             {
                 let _deferred = DeferredDispatchGuard::enter();
-                fire_entity_script_teardown(world, entity);
-                if let Err(error) = fire_entity_reference_teardown(world, entity) {
-                    panic!("script reference teardown failed: {error}");
-                }
-                if let Err(error) =
-                    crate::ffi::script::remove_script_packet_entity(world, entity_bits)
-                {
-                    panic!("{error}");
-                }
+                run_entity_teardown_payload(world, entity, entity_bits);
             }
             // Close the dispatch window (clear the world pointer, exit deferred)
             // before flushing so any despawns triggered by the flush re-enter
@@ -76,14 +70,33 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
             // Situation (a): already inside an FFI dispatch holding the world
             // pointer under an exclusive borrow. Fire directly; re-entrant world
             // access is blocked by that borrow, matching detach.
-            fire_entity_script_teardown(world, entity);
-            if let Err(error) = fire_entity_reference_teardown(world, entity) {
-                panic!("script reference teardown failed: {error}");
-            }
-            if let Err(error) = crate::ffi::script::remove_script_packet_entity(world, entity_bits)
-            {
-                panic!("{error}");
-            }
+            run_entity_teardown_payload(world, entity, entity_bits);
         }
+    }
+}
+
+fn run_entity_teardown_payload(world: &mut World, entity: Entity, entity_bits: u64) {
+    let teardown = catch_unwind(AssertUnwindSafe(|| {
+        fire_entity_script_teardown(world, entity);
+        if let Err(error) = fire_entity_reference_teardown(world, entity) {
+            panic!("script reference teardown failed: {error}");
+        }
+        if let Err(error) = crate::ffi::script::remove_script_packet_entity(world, entity_bits) {
+            panic!("{error}");
+        }
+    }));
+
+    let notification = catch_unwind(AssertUnwindSafe(|| {
+        dispatch_controls(
+            world,
+            &[DispatchControlBatch::EntityDestroyed { entity_bits }],
+        );
+    }));
+
+    if let Err(payload) = teardown {
+        resume_unwind(payload);
+    }
+    if let Err(payload) = notification {
+        resume_unwind(payload);
     }
 }

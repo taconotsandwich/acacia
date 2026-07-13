@@ -199,4 +199,40 @@ public class NativeComponentCacheTests
         Assert.NotSame(rigidbody, nextRigidbody);
         Assert.NotSame(camera, nextCamera);
     }
+
+    [Fact]
+    public void EntityDestroyed_DropsOnlyTheDestroyedEntityBucket()
+    {
+        NativeComponentCache.ClearForTests();
+        var destroyed = new Entity { Bits = 0x0000000100000001UL };
+        var survivor = new Entity { Bits = 0x0000000100000002UL };
+
+        var destroyedRigidbody = NativeComponentCache.GetOrCreate(
+            destroyed,
+            ManagedComponentKind.Rigidbody3D,
+            () => new Rigidbody3D(new EntityRef(destroyed)));
+        NativeComponentCache.GetOrCreate(
+            destroyed,
+            ManagedComponentKind.Camera3D,
+            () => new Camera3D(new EntityRef(destroyed)));
+        var survivorRigidbody = NativeComponentCache.GetOrCreate(
+            survivor,
+            ManagedComponentKind.Rigidbody3D,
+            () => new Rigidbody3D(new EntityRef(survivor)));
+
+        Assert.Equal((2, 5), NativeComponentCache.CountsForTests());
+        ScriptBridge.InvokeEntityDestroyed(destroyed.Bits);
+        Assert.Equal((1, 2), NativeComponentCache.CountsForTests());
+
+        var nextDestroyedRigidbody = NativeComponentCache.GetOrCreate(
+            destroyed,
+            ManagedComponentKind.Rigidbody3D,
+            () => new Rigidbody3D(new EntityRef(destroyed)));
+        var nextSurvivorRigidbody = NativeComponentCache.GetOrCreate(
+            survivor,
+            ManagedComponentKind.Rigidbody3D,
+            () => new Rigidbody3D(new EntityRef(survivor)));
+        Assert.NotSame(destroyedRigidbody, nextDestroyedRigidbody);
+        Assert.Same(survivorRigidbody, nextSurvivorRigidbody);
+    }
 }

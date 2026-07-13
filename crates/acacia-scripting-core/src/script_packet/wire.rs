@@ -186,7 +186,8 @@ wire_enum! {
         Collision3D = 8,
         Trigger3D = 9,
         Collision2D = 10,
-        Trigger2D = 11
+        Trigger2D = 11,
+        EntityDestroyed = 12
     }
     field = "dispatch control"
 }
@@ -2857,12 +2858,14 @@ impl DispatchControlRecord {
             "DispatchControlRecord.dispatch_serial",
         )?;
 
-        let empty_control = matches!(
-            self.control,
-            ScriptDispatchControl::BeginFrame
-                | ScriptDispatchControl::EndFrame
-                | ScriptDispatchControl::PumpEvents
-        );
+        let context_control = self.control == ScriptDispatchControl::EntityDestroyed;
+        let empty_control = context_control
+            || matches!(
+                self.control,
+                ScriptDispatchControl::BeginFrame
+                    | ScriptDispatchControl::EndFrame
+                    | ScriptDispatchControl::PumpEvents
+            );
         if empty_control && self.entry_count != 0 {
             return Err(WireError::InvalidSemantics(
                 "frame and event-pump controls require an empty entry list",
@@ -2873,7 +2876,7 @@ impl DispatchControlRecord {
                 "lifecycle and retirement controls require entries",
             ));
         }
-        if self.control == ScriptDispatchControl::RetireReferences {
+        if self.control == ScriptDispatchControl::RetireReferences || context_control {
             validate_nonzero(
                 self.context_entity_bits,
                 "DispatchControlRecord.context_entity_bits",
@@ -3599,6 +3602,7 @@ mod tests {
         assert_eq!(u16::from(ScriptDispatchControl::Trigger3D), 9);
         assert_eq!(u16::from(ScriptDispatchControl::Collision2D), 10);
         assert_eq!(u16::from(ScriptDispatchControl::Trigger2D), 11);
+        assert_eq!(u16::from(ScriptDispatchControl::EntityDestroyed), 12);
         assert_eq!(PACKET_KNOWN_FLAGS, 0x000f);
     }
 
@@ -3986,12 +3990,26 @@ mod tests {
         };
         begin.encode(&mut bytes).unwrap();
 
+        let entity_destroyed = DispatchControlRecord {
+            control: ScriptDispatchControl::EntityDestroyed,
+            dispatch_serial: 3,
+            context_entity_bits: 4,
+            ..begin
+        };
+        entity_destroyed.encode(&mut bytes).unwrap();
+        assert!(DispatchControlRecord {
+            context_entity_bits: 0,
+            ..entity_destroyed
+        }
+        .encode(&mut bytes)
+        .is_err());
+
         let retire = DispatchControlRecord {
             control: ScriptDispatchControl::RetireReferences,
             flags: 0,
             entries_offset: 96,
             entry_count: 1,
-            dispatch_serial: 3,
+            dispatch_serial: 4,
             context_entity_bits: 4,
         };
         retire.encode(&mut bytes).unwrap();
