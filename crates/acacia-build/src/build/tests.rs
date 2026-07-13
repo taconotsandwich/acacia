@@ -1474,6 +1474,100 @@ fn browser_targets_scope_entry_only_app_properties_to_the_entry() {
 }
 
 #[test]
+fn coreclr_source_generator_project_reference_removes_game_global_properties() {
+    let dir = tempfile::tempdir().unwrap();
+    let scripts_dir = dir.path().join("assets/scripts");
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    let csproj = scripts_dir.join("GameAssembly.csproj");
+    std::fs::write(&csproj, "<Project />").unwrap();
+
+    let injected = inject_source_generator_targets_with_extra_compile(&csproj, None, None).unwrap();
+    let targets_path = injected.path.clone().unwrap();
+    let targets = std::fs::read_to_string(&targets_path).unwrap();
+    let generator_reference = targets
+        .split_once("<ProjectReference Include=\"")
+        .and_then(|(_, tail)| tail.split_once(" />"))
+        .map(|(reference, _)| reference)
+        .expect("generated targets must contain the source-generator ProjectReference");
+
+    assert!(
+        generator_reference.contains("Acacia.SourceGenerator.csproj"),
+        "isolated ProjectReference must target the source generator:\n{generator_reference}"
+    );
+    assert!(
+        generator_reference.contains("GlobalPropertiesToRemove=\""),
+        "source-generator ProjectReference must remove inherited global properties:\n{generator_reference}"
+    );
+    for property in [
+        "BaseOutputPath",
+        "BaseIntermediateOutputPath",
+        "AcaciaGameAssembly",
+        "AcaciaEntryAssembly",
+        "AcaciaEnginePackageDefines",
+        "AcaciaMetadataAssemblyList",
+        "DirectoryBuildPropsPath",
+        "DirectoryBuildTargetsPath",
+    ] {
+        assert!(
+            generator_reference.contains(property),
+            "source-generator ProjectReference must remove {property}:\n{generator_reference}"
+        );
+    }
+
+    injected.cleanup().unwrap();
+    assert!(!targets_path.exists());
+}
+
+#[test]
+fn coreclr_source_generator_restore_is_isolated_from_entry_restore() {
+    let dir = tempfile::tempdir().unwrap();
+    let scripts_dir = dir.path().join("assets/scripts");
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    let csproj = scripts_dir.join("GameAssembly.csproj");
+    std::fs::write(&csproj, "<Project />").unwrap();
+
+    let injected = inject_source_generator_targets_with_extra_compile(&csproj, None, None).unwrap();
+    let targets_path = injected.path.clone().unwrap();
+    let targets = std::fs::read_to_string(&targets_path).unwrap();
+    let (before_prepare_target, prepare_target_and_after) = targets
+        .split_once("<Target Name=\"AcaciaPrepareSourceGeneratorProjectReference\"")
+        .expect("generated targets must prepare the source-generator reference dynamically");
+    let prepare_target = prepare_target_and_after
+        .split_once("</Target>")
+        .map(|(target, _)| target)
+        .expect("source-generator preparation target must be closed");
+
+    assert!(
+        !before_prepare_target.contains("Acacia.SourceGenerator.csproj"),
+        "the source generator must not be a static ProjectReference in NuGet's entry restore graph:\n{before_prepare_target}"
+    );
+    assert!(prepare_target.contains("BeforeTargets=\"AssignProjectConfiguration\""));
+    assert!(prepare_target.contains("<MSBuild Projects=\""));
+    assert!(prepare_target.contains("Targets=\"Restore\""));
+    assert!(prepare_target.contains("RemoveProperties=\""));
+    assert!(prepare_target.contains("<ProjectReference Include=\""));
+    for property in [
+        "BaseOutputPath",
+        "BaseIntermediateOutputPath",
+        "AcaciaGameAssembly",
+        "AcaciaEntryAssembly",
+        "AcaciaEnginePackageDefines",
+        "AcaciaMetadataAssemblyList",
+        "DirectoryBuildPropsPath",
+        "DirectoryBuildTargetsPath",
+    ] {
+        assert_eq!(
+            prepare_target.matches(property).count(),
+            2,
+            "restore and build reference must both remove {property}:\n{prepare_target}"
+        );
+    }
+
+    injected.cleanup().unwrap();
+    assert!(!targets_path.exists());
+}
+
+#[test]
 fn browser_publish_cache_cleanup_removes_only_browser_wasm_slices() {
     let dir = tempfile::tempdir().unwrap();
     let scripts_dir = dir.path().join("assets/scripts");
