@@ -58,7 +58,7 @@ fn hit_test_node(
         (origin_x, origin_y)
     };
 
-    for &child_idx in &node.children {
+    super::for_each_child_in_paint_order(dom, idx, |child_idx| {
         hit_test_node(
             dom,
             layout_tree,
@@ -69,7 +69,7 @@ fn hit_test_node(
             my,
             hovered_node,
         );
-    }
+    });
 }
 
 pub fn hit_test_canvas_at(state: &UICanvasState, canvas_position: [f32; 2]) -> Option<u32> {

@@ -124,7 +124,7 @@ pub(super) fn text_measure_key(
         font_family: style.font_family.clone(),
         font_size_bits: style.font_size.to_bits(),
         font_weight: style.font_weight,
-        line_height_bits: style.line_height.to_bits(),
+        line_height_bits: style.line_height.resolve(style.font_size).to_bits(),
     }
 }
 
@@ -153,7 +153,7 @@ fn measure_text_node(
     };
 
     let font_size = node.computed_style.font_size;
-    let line_height = node.computed_style.line_height * font_size;
+    let line_height = node.computed_style.line_height.resolve(font_size);
 
     // Resolve the width taffy wants us to wrap at.
     let max_width = known.width.unwrap_or(match available.width {
@@ -201,7 +201,7 @@ fn shape_node_text(
     max_width: f32,
 ) -> ShapedText {
     let font_size = style.font_size;
-    let line_height = style.line_height * font_size;
+    let line_height = style.line_height.resolve(font_size);
     let family = style.font_family.clone();
     let weight = style.font_weight;
     let mut shaper = TextShaper::new(font_system, font_size, line_height);

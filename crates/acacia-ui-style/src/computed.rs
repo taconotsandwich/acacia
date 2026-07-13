@@ -1,7 +1,7 @@
 use crate::property::{
     AlignItems, BorderImage, BoxShadow, Color, Corners, Cursor, Display, FlexDirection, FlexWrap,
-    GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, Overflow, PointerEvents,
-    Position, Sides, TextAlign, TrackSize, Transition, Visibility,
+    GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, Overflow,
+    PointerEvents, Position, Sides, TextAlign, TrackSize, Transition, Visibility, ZIndex,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -10,6 +10,7 @@ pub struct ComputedStyle {
     pub flex_direction: FlexDirection,
     pub justify_content: JustifyContent,
     pub align_items: AlignItems,
+    pub align_self: Option<AlignItems>,
     pub flex_grow: f32,
     pub flex_shrink: f32,
     pub flex_basis: LengthPercentageAuto,
@@ -37,7 +38,7 @@ pub struct ComputedStyle {
     pub font_family: String,
     pub font_size: f32,
     pub font_weight: u16,
-    pub line_height: f32,
+    pub line_height: LineHeight,
 
     pub text_align: TextAlign,
     pub overflow: Overflow,
@@ -54,6 +55,7 @@ pub struct ComputedStyle {
     pub grid_row: GridLine,
 
     pub position: Position,
+    pub z_index: ZIndex,
     pub inset: Sides<LengthPercentageAuto>,
 
     pub transition: Vec<Transition>,
@@ -70,6 +72,7 @@ impl Default for ComputedStyle {
             flex_direction: FlexDirection::Row,
             justify_content: JustifyContent::FlexStart,
             align_items: AlignItems::Stretch,
+            align_self: None,
             flex_grow: 0.0,
             flex_shrink: 1.0,
             flex_basis: LengthPercentageAuto::Auto,
@@ -97,7 +100,7 @@ impl Default for ComputedStyle {
             font_family: String::from("sans-serif"),
             font_size: 16.0,
             font_weight: 400,
-            line_height: 1.2,
+            line_height: LineHeight::Normal,
 
             text_align: TextAlign::Left,
             overflow: Overflow::Visible,
@@ -111,6 +114,7 @@ impl Default for ComputedStyle {
             grid_row: GridLine { start: 1, end: 2 },
 
             position: Position::Static,
+            z_index: ZIndex::Auto,
             inset: Sides::all(LengthPercentageAuto::Auto),
 
             transition: Vec::new(),

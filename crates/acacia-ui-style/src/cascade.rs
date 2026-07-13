@@ -185,6 +185,12 @@ fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
         CssProperty::FlexDirection(v) => style.flex_direction = *v,
         CssProperty::JustifyContent(v) => style.justify_content = *v,
         CssProperty::AlignItems(v) => style.align_items = *v,
+        CssProperty::AlignSelf(v) => style.align_self = *v,
+        CssProperty::Flex(grow, shrink, basis) => {
+            style.flex_grow = *grow;
+            style.flex_shrink = *shrink;
+            style.flex_basis = *basis;
+        }
         CssProperty::FlexGrow(v) => style.flex_grow = *v,
         CssProperty::FlexShrink(v) => style.flex_shrink = *v,
         CssProperty::FlexBasis(v) => style.flex_basis = *v,
@@ -280,6 +286,7 @@ fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
         CssProperty::GridRow(v) => style.grid_row = *v,
 
         CssProperty::Position(v) => style.position = *v,
+        CssProperty::ZIndex(v) => style.z_index = *v,
         CssProperty::Top(v) => style.inset.top = *v,
         CssProperty::Right(v) => style.inset.right = *v,
         CssProperty::Bottom(v) => style.inset.bottom = *v,
@@ -306,6 +313,31 @@ fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
 mod tests {
     use super::*;
     use crate::property::{BorderImageSliceValue, BorderImageWidthValue, Sides};
+
+    #[test]
+    fn browserquest_layout_and_stacking_properties_reach_computed_style() {
+        let mut style = ComputedStyle::default();
+        apply_property(
+            &mut style,
+            &CssProperty::LineHeight(crate::LineHeight::Px(24.0)),
+        );
+        apply_property(
+            &mut style,
+            &CssProperty::AlignSelf(Some(crate::AlignItems::Center)),
+        );
+        apply_property(
+            &mut style,
+            &CssProperty::Flex(1.0, 1.0, LengthPercentageAuto::Percent(0.0)),
+        );
+        apply_property(&mut style, &CssProperty::ZIndex(crate::ZIndex::Integer(20)));
+
+        assert_eq!(style.line_height.resolve(style.font_size), 24.0);
+        assert_eq!(style.align_self, Some(crate::AlignItems::Center));
+        assert_eq!(style.flex_grow, 1.0);
+        assert_eq!(style.flex_shrink, 1.0);
+        assert_eq!(style.flex_basis, LengthPercentageAuto::Percent(0.0));
+        assert_eq!(style.z_index.paint_order(), 20);
+    }
 
     #[test]
     fn border_image_longhands_flow_into_computed_style() {

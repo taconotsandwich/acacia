@@ -321,7 +321,7 @@ fn paint_node_cached(
     }
 
     // Recurse into children.
-    for &child_idx in &node.children {
+    super::for_each_child_in_paint_order(dom, idx, |child_idx| {
         paint_node_cached(
             dom,
             layout_tree,
@@ -336,7 +336,7 @@ fn paint_node_cached(
             painter,
             builder,
         );
-    }
+    });
 
     if clip_pushed {
         painter.pop_clip();
