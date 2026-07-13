@@ -385,7 +385,8 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     server
         .world
         .resource::<Net>()
-        .disconnect(first_authoritative);
+        .disconnect(first_authoritative)
+        .unwrap();
     let disconnect_deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < disconnect_deadline {
         server.update();

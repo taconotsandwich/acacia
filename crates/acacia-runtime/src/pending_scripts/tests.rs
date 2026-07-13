@@ -6,6 +6,7 @@ use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::{PendingScriptFields, ScriptTypeMap};
 
 mod batch;
+mod ordering;
 
 #[test]
 fn managed_play_response_shape_rejects_noncanonical_lengths() {
@@ -118,6 +119,7 @@ fn managed_play_response_records_reject_zero_and_duplicate_handles() {
 fn pending_name_canonicalization_preserves_disabled_state() {
     let type_id = script_type_id_from_name("Game.DisabledScript");
     let entry = seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id,
         layout_fingerprint: 0,
         type_aliases: vec![],

@@ -16,6 +16,7 @@ pub(crate) use index::{
 };
 #[cfg(any(feature = "internal-physics", test))]
 pub(crate) use sequential::run_script_dispatch_scope;
+pub(crate) use sequential::run_script_dispatch_scope_dyn;
 pub use sequential::{
     script_active_transitions, script_fixed_update, script_late_update, script_swap_events,
     script_update,

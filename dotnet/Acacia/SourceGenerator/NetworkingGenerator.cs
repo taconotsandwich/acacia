@@ -6,11 +6,6 @@
 //     matching the Rust derive in acacia-net-derive) plus Encode/Decode
 //     methods that produce/consume bincode-1.3-compatible bytes.
 //
-//   - [Replicated] fields on AcaciaScript-derived classes: register the
-//     owning script so the engine knows to auto-inject NetworkIdentity, and
-//     emit per-field replicate / apply stubs (the actual diffing/wire
-//     plumbing is W4c follow-up; the generator emits the metadata table).
-//
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
 //     classes: emit a per-method dispatch helper that calls the FFI
 //     raw-bytes pathway (acacia_net_rpc_send for typed routing or
@@ -104,7 +99,7 @@ namespace Acacia.SourceGenerator
                     transform: static (ctx, _) => GetNetMessageInfo(ctx))
                 .Where(static info => info != null);
 
-            // Collect [Replicated]-field / RPC-method / side-restricted script classes.
+            // Collect RPC-method / side-restricted script classes.
             IncrementalValuesProvider<NetworkScriptInfo?> scriptProvider =
                 context.SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is ClassDeclarationSyntax,
@@ -431,7 +426,7 @@ namespace Acacia.SourceGenerator
         }
 
         // -----------------------------------------------------------------
-        // [Replicated] field / RPC method / side-restricted class discovery
+        // RPC method / side-restricted class discovery
         // -----------------------------------------------------------------
 
         private static NetworkScriptInfo? GetNetworkScriptInfo(GeneratorSyntaxContext ctx)
@@ -449,39 +444,6 @@ namespace Acacia.SourceGenerator
             {
                 if (IsEngineAttribute(attr, "ServerOnlyAttribute")) isServerOnly = true;
                 if (IsEngineAttribute(attr, "ClientOnlyAttribute")) isClientOnly = true;
-            }
-
-            // Collect [Replicated] fields (any access modifier; field declared on this type only).
-            List<ReplicatedFieldInfo> replicatedFields = new List<ReplicatedFieldInfo>();
-            foreach (ISymbol member in symbol.GetMembers())
-            {
-                if (member is not IFieldSymbol field) continue;
-                if (field.IsStatic || field.IsConst) continue;
-                bool isReplicated = false;
-                bool predict = false;
-                foreach (AttributeData attr in field.GetAttributes())
-                {
-                    if (IsEngineAttribute(attr, "ReplicatedAttribute"))
-                    {
-                        isReplicated = true;
-                        // Parse named argument `predict: true`.
-                        foreach (KeyValuePair<string, TypedConstant> kv in attr.NamedArguments)
-                        {
-                            if (kv.Key == "predict" && kv.Value.Value is bool b)
-                                predict = b;
-                        }
-                        // Or positional arg.
-                        if (attr.ConstructorArguments.Length == 1 && attr.ConstructorArguments[0].Value is bool bp)
-                            predict = bp;
-                    }
-                }
-                if (isReplicated)
-                {
-                    replicatedFields.Add(new ReplicatedFieldInfo(
-                        field.Name,
-                        DisplayType(field.Type),
-                        predict));
-                }
             }
 
             // Collect [ServerRpc] / [ClientRpc] / [Server] / [Client] methods.
@@ -599,8 +561,7 @@ namespace Acacia.SourceGenerator
                     decl.Identifier.GetLocation()));
             }
 
-            if (replicatedFields.Count == 0
-                && rpcMethods.Count == 0
+            if (rpcMethods.Count == 0
                 && sideMethods.Count == 0
                 && !isServerOnly && !isClientOnly
                 && sideViolations.Count == 0
@@ -626,7 +587,6 @@ namespace Acacia.SourceGenerator
                 scriptTypeId,
                 inheritsAcaciaScript,
                 sideRestriction,
-                replicatedFields,
                 rpcMethods,
                 sideMethods,
                 rpcReturnViolations,
@@ -752,8 +712,6 @@ namespace Acacia.SourceGenerator
             EmitRpcDispatchers(sb, scripts);
             sb.AppendLine();
             EmitSideRestrictionHelpers(sb, scripts);
-            sb.AppendLine();
-            EmitReplicatedRegistry(sb, scripts);
             sb.AppendLine("    }");
 
             // Module initializer host.
@@ -797,16 +755,6 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            public readonly byte DefaultTarget; // RpcTarget discriminant (255 = unspecified)");
             sb.AppendLine("            public RpcEntry(ulong id, string script, string method, byte direction, byte target)");
             sb.AppendLine("            { DispatchId = id; ScriptFullName = script; MethodName = method; Direction = direction; DefaultTarget = target; }");
-            sb.AppendLine("        }");
-            sb.AppendLine();
-            sb.AppendLine("        public readonly struct ReplicatedFieldEntry");
-            sb.AppendLine("        {");
-            sb.AppendLine("            public readonly string ScriptFullName;");
-            sb.AppendLine("            public readonly string FieldName;");
-            sb.AppendLine("            public readonly string FieldType;");
-            sb.AppendLine("            public readonly bool Predict;");
-            sb.AppendLine("            public ReplicatedFieldEntry(string s, string f, string t, bool p)");
-            sb.AppendLine("            { ScriptFullName = s; FieldName = f; FieldType = t; Predict = p; }");
             sb.AppendLine("        }");
             sb.AppendLine();
             sb.AppendLine("        public readonly struct SideRestriction");
@@ -870,18 +818,6 @@ namespace Acacia.SourceGenerator
             }
             sb.AppendLine("        };");
             sb.AppendLine();
-            sb.AppendLine("        public static readonly ReplicatedFieldEntry[] ReplicatedFields = new ReplicatedFieldEntry[]");
-            sb.AppendLine("        {");
-            foreach (NetworkScriptInfo s in scripts)
-            {
-                foreach (ReplicatedFieldInfo f in s.ReplicatedFields)
-                {
-                    string predict = f.Predict ? "true" : "false";
-                    sb.AppendLine($"            new ReplicatedFieldEntry(\"{Escape(s.FullyQualifiedName)}\", \"{Escape(f.FieldName)}\", \"{Escape(f.FieldType)}\", {predict}),");
-                }
-            }
-            sb.AppendLine("        };");
-            sb.AppendLine();
             sb.AppendLine("        public static readonly SideRestriction[] SideRestrictions = new SideRestriction[]");
             sb.AppendLine("        {");
             foreach (NetworkScriptInfo s in scripts)
@@ -904,17 +840,6 @@ namespace Acacia.SourceGenerator
             }
             sb.AppendLine("        };");
             sb.AppendLine();
-            sb.AppendLine("        /// <summary>Script type ids of [Replicated]-bearing scripts. Network identity is auto-injected.</summary>");
-            sb.AppendLine("        public static readonly ulong[] NetworkIdentityRequiredScriptIds = new ulong[]");
-            sb.AppendLine("        {");
-            HashSet<string> identityEmitted = new HashSet<string>();
-            foreach (NetworkScriptInfo s in scripts)
-            {
-                if (s.ReplicatedFields.Count == 0) continue;
-                if (!identityEmitted.Add(s.FullyQualifiedName)) continue;
-                sb.AppendLine($"            0x{s.ScriptTypeId:X16}UL, // {s.FullyQualifiedName}");
-            }
-            sb.AppendLine("        };");
         }
 
         private static void EmitRegisterAll(
@@ -1099,17 +1024,6 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("            return 255;");
             }
             sb.AppendLine("        }");
-        }
-
-        private static void EmitReplicatedRegistry(StringBuilder sb, List<NetworkScriptInfo> scripts)
-        {
-            sb.AppendLine("        /// <summary>");
-            sb.AppendLine("        /// Returns the script type ids that should auto-inject NetworkIdentity.");
-            sb.AppendLine("        /// Equivalent to the source generator having emitted");
-            sb.AppendLine("        /// <c>[RequireComponent(typeof(NetworkIdentity))]</c> on each one.");
-            sb.AppendLine("        /// </summary>");
-            sb.AppendLine("        public static ReadOnlySpan<ulong> ScriptsRequiringNetworkIdentity =>");
-            sb.AppendLine("            NetworkIdentityRequiredScriptIds;");
         }
 
         // -----------------------------------------------------------------
@@ -1443,7 +1357,6 @@ namespace Acacia.SourceGenerator
             public ulong ScriptTypeId { get; }
             public bool InheritsAcaciaScript { get; }
             public NetworkSide? SideRestriction { get; }
-            public List<ReplicatedFieldInfo> ReplicatedFields { get; }
             public List<RpcMethodInfo> RpcMethods { get; }
             public List<SideMethodInfo> SideMethods { get; }
             public List<RpcMethodViolation> RpcReturnViolations { get; }
@@ -1456,7 +1369,6 @@ namespace Acacia.SourceGenerator
                 ulong scriptTypeId,
                 bool inheritsAcaciaScript,
                 NetworkSide? sideRestriction,
-                List<ReplicatedFieldInfo> replicatedFields,
                 List<RpcMethodInfo> rpcMethods,
                 List<SideMethodInfo> sideMethods,
                 List<RpcMethodViolation> rpcReturnViolations,
@@ -1468,26 +1380,11 @@ namespace Acacia.SourceGenerator
                 ScriptTypeId = scriptTypeId;
                 InheritsAcaciaScript = inheritsAcaciaScript;
                 SideRestriction = sideRestriction;
-                ReplicatedFields = replicatedFields;
                 RpcMethods = rpcMethods;
                 SideMethods = sideMethods;
                 RpcReturnViolations = rpcReturnViolations;
                 SideAttributeViolations = sideAttributeViolations;
                 RpcParamViolations = rpcParamViolations;
-            }
-        }
-
-        private sealed class ReplicatedFieldInfo
-        {
-            public string FieldName { get; }
-            public string FieldType { get; }
-            public bool Predict { get; }
-
-            public ReplicatedFieldInfo(string fieldName, string fieldType, bool predict)
-            {
-                FieldName = fieldName;
-                FieldType = fieldType;
-                Predict = predict;
             }
         }
 

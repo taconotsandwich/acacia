@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::io;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use crate::reference_table::{script_packet_layout_fingerprint, ReferenceSchema};
@@ -17,11 +18,22 @@ use super::types::{
 #[cfg(test)]
 use super::types::{ReferenceFieldRole, SerializedTypeOwnerKind};
 
+static NEXT_FIELD_MAP_INSTANCE_ID: AtomicU64 = AtomicU64::new(1);
+
+fn mint_field_map_instance_id() -> u64 {
+    NEXT_FIELD_MAP_INSTANCE_ID
+        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
+            current.checked_add(1)
+        })
+        .expect("field-map instance identity space exhausted")
+}
+
 /// World resource storing loaded field map data for all registered script types.
 ///
 /// Populated during engine init by loading `field_map.bin`. Used by the script
 /// attach logic to convert `PendingScriptFields` TOML data into field blobs.
 pub struct FieldMapResource {
+    instance_id: u64,
     /// Maps script type ID (xxHash64) to field blob entry.
     entries: HashMap<u64, FieldBlobEntry>,
     /// Maps historical type IDs to the canonical entry ID.
@@ -40,13 +52,60 @@ pub struct FieldMapResource {
     script_packet_layout_ids: HashMap<u64, u64>,
     script_packet_fields: HashMap<u64, DeterministicFieldIds>,
     reference_packet_fields: HashMap<u64, DeterministicFieldIds>,
+    script_metadata_error: Option<String>,
+    reference_metadata_error: Option<String>,
     script_packet_metadata_error: Option<String>,
     script_packet_metadata_build_count: usize,
 }
 
 impl FieldMapResource {
+    fn insert_script_entry(&mut self, entry: FieldBlobEntry) {
+        let type_id = entry.type_id;
+        if type_id == 0 {
+            self.script_metadata_error
+                .get_or_insert_with(|| "script metadata contains reserved type ID zero".to_owned());
+        }
+        if self.entries.contains_key(&type_id) {
+            self.script_metadata_error.get_or_insert_with(|| {
+                format!("script metadata repeats canonical type ID {type_id:#018x}")
+            });
+        }
+        for alias in &entry.type_aliases {
+            if *alias == 0 || *alias == type_id {
+                self.script_metadata_error.get_or_insert_with(|| {
+                    format!("script type {type_id:#018x} has invalid alias {alias:#018x}")
+                });
+            }
+            if self.alias_to_id.insert(*alias, type_id).is_some() {
+                self.script_metadata_error
+                    .get_or_insert_with(|| format!("script metadata repeats alias {alias:#018x}"));
+            }
+        }
+        self.entries.insert(type_id, entry);
+    }
+
+    fn validate_script_aliases(&mut self) {
+        if let Some(type_id) = self
+            .entries
+            .keys()
+            .find(|type_id| self.alias_to_id.contains_key(type_id))
+            .copied()
+        {
+            self.script_metadata_error.get_or_insert_with(|| {
+                format!("script canonical type ID {type_id:#018x} is also registered as an alias")
+            });
+        }
+    }
+
     fn rebuild_script_packet_metadata(&mut self) {
         self.script_packet_metadata_build_count += 1;
+
+        if let Some(error) = &self.script_metadata_error {
+            self.script_packet_layout_ids.clear();
+            self.script_packet_fields.clear();
+            self.script_packet_metadata_error = Some(error.clone());
+            return;
+        }
 
         let mut layout_ids = HashMap::new();
         let mut packet_fields = HashMap::new();
@@ -64,6 +123,17 @@ impl FieldMapResource {
                     return Err(format!(
                         "script type {:#018x} ships packet layout fingerprint {:#018x}, computed {computed_layout_id:#018x}",
                         entry.type_id, entry.layout_fingerprint
+                    ));
+                }
+                let computed_network_schema_id = super::canonical_network_schema_id_with_contracts(
+                    entry,
+                    &self.reference_contracts,
+                    &self.reference_bindings,
+                )?;
+                if computed_network_schema_id != entry.network_schema_id {
+                    return Err(format!(
+                        "script type {:#018x} ships network schema ID {:#018x}, computed {computed_network_schema_id:#018x}",
+                        entry.type_id, entry.network_schema_id
                     ));
                 }
                 if let Some((previous_type_id, previous)) =
@@ -125,6 +195,7 @@ impl FieldMapResource {
     /// Create an empty resource.
     pub fn new() -> Self {
         Self {
+            instance_id: mint_field_map_instance_id(),
             entries: HashMap::new(),
             alias_to_id: HashMap::new(),
             name_to_id: HashMap::new(),
@@ -138,40 +209,85 @@ impl FieldMapResource {
             script_packet_layout_ids: HashMap::new(),
             script_packet_fields: HashMap::new(),
             reference_packet_fields: HashMap::new(),
+            script_metadata_error: None,
+            reference_metadata_error: None,
             script_packet_metadata_error: None,
             script_packet_metadata_build_count: 0,
         }
+    }
+
+    pub const fn instance_id(&self) -> u64 {
+        self.instance_id
     }
 
     /// Create from a loaded field map.
     pub fn from_entries(entries: Vec<FieldBlobEntry>) -> Self {
         let mut res = Self::new();
         for entry in entries {
-            for alias in &entry.type_aliases {
-                res.alias_to_id.insert(*alias, entry.type_id);
-            }
-            res.entries.insert(entry.type_id, entry);
+            res.insert_script_entry(entry);
         }
+        res.validate_script_aliases();
         res.rebuild_script_packet_metadata();
         res.reference_schema = Arc::new(ReferenceSchema::from_field_map(&res));
         res
     }
 
-    /// Create from a complete v7 field-map document.
+    /// Create from a complete v8 field-map document.
     pub fn from_metadata(metadata: FieldMapMetadata) -> Self {
-        let mut resource = Self::from_entries(metadata.script_types);
+        let mut resource = Self::new();
+        for entry in metadata.script_types {
+            resource.insert_script_entry(entry);
+        }
+        resource.validate_script_aliases();
         resource.reference_contracts = metadata.reference_contracts;
         resource.reference_bindings = metadata.reference_bindings;
         for entry in metadata.reference_types {
             let type_id = entry.field_blob.type_id;
-            for alias in &entry.field_blob.type_aliases {
-                resource.reference_alias_to_id.insert(*alias, type_id);
+            if resource.reference_types.contains_key(&type_id) {
+                resource.reference_metadata_error.get_or_insert_with(|| {
+                    format!("reference metadata repeats canonical type ID {type_id:#018x}")
+                });
             }
-            resource
+            for alias in &entry.field_blob.type_aliases {
+                if *alias == 0 || *alias == type_id {
+                    resource.reference_metadata_error.get_or_insert_with(|| {
+                        format!("reference type {type_id:#018x} has invalid alias {alias:#018x}")
+                    });
+                }
+                if resource
+                    .reference_alias_to_id
+                    .insert(*alias, type_id)
+                    .is_some()
+                {
+                    resource.reference_metadata_error.get_or_insert_with(|| {
+                        format!("reference metadata repeats alias {alias:#018x}")
+                    });
+                }
+            }
+            if resource
                 .reference_name_to_id
-                .insert(entry.full_name.clone(), type_id);
+                .insert(entry.full_name.clone(), type_id)
+                .is_some()
+            {
+                resource.reference_metadata_error.get_or_insert_with(|| {
+                    format!("reference metadata repeats full name {:?}", entry.full_name)
+                });
+            }
             resource.reference_types.insert(type_id, entry);
         }
+        if let Some(type_id) = resource
+            .reference_types
+            .keys()
+            .find(|type_id| resource.reference_alias_to_id.contains_key(type_id))
+            .copied()
+        {
+            resource.reference_metadata_error.get_or_insert_with(|| {
+                format!(
+                    "reference canonical type ID {type_id:#018x} is also registered as an alias"
+                )
+            });
+        }
+        resource.rebuild_script_packet_metadata();
         resource.rebuild_reference_packet_fields();
         resource.reference_schema = Arc::new(ReferenceSchema::from_field_map(&resource));
         resource
@@ -298,6 +414,16 @@ impl FieldMapResource {
             })
     }
 
+    pub fn script_network_schema_id(&self, type_id: u64) -> Result<u64, String> {
+        let entry = self
+            .get_by_id(type_id)
+            .ok_or_else(|| format!("unknown script type {type_id:#018x}"))?;
+        if let Some(error) = &self.script_packet_metadata_error {
+            return Err(error.clone());
+        }
+        Ok(entry.network_schema_id)
+    }
+
     pub fn reference_packet_field_ids(
         &self,
         type_id: u64,
@@ -360,6 +486,14 @@ impl FieldMapResource {
 
     pub(crate) fn reference_bindings(&self) -> &[ReferenceBinding] {
         &self.reference_bindings
+    }
+
+    pub(crate) fn reference_metadata_error(&self) -> Option<&str> {
+        self.reference_metadata_error.as_deref()
+    }
+
+    pub(crate) fn script_metadata_error(&self) -> Option<&str> {
+        self.script_metadata_error.as_deref()
     }
 
     pub fn reference_schema(&self) -> Arc<ReferenceSchema> {
@@ -467,7 +601,7 @@ impl FieldMapResource {
         Ok(())
     }
 
-    /// Require one runtime registration set to match paired v7 names, type IDs,
+    /// Require one runtime registration set to match paired v8 names, type IDs,
     /// and shipped layout fingerprints exactly.
     pub fn validate_runtime_registrations<'a>(
         &self,

@@ -1,4 +1,23 @@
-use acacia_ecs::resource::Resource;
+use acacia_ecs::{resource::Resource, World};
+
+pub type ScriptDispatchScopeFn = fn(&mut World, &mut dyn FnMut(&mut World)) -> bool;
+
+#[derive(Clone, Copy)]
+pub struct ScriptDispatchScope {
+    run: ScriptDispatchScopeFn,
+}
+
+impl ScriptDispatchScope {
+    pub const fn new(run: ScriptDispatchScopeFn) -> Self {
+        Self { run }
+    }
+
+    pub fn run(self, world: &mut World, callback: &mut dyn FnMut(&mut World)) -> bool {
+        (self.run)(world, callback)
+    }
+}
+
+impl Resource for ScriptDispatchScope {}
 
 /// The one native-to-managed script crossing.
 ///

@@ -26,7 +26,9 @@ use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::interest::relevancy::RelevancyPredicate;
 use acacia_net::interest::{InterestConfig, InterestTracker, NetworkRelevancy, TeamId};
-use acacia_net::replication::{ReplicationAcks, ReplicationPlugin};
+use acacia_net::replication::{
+    NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationPlugin,
+};
 use acacia_net::{
     ConnectionId, Net, NetPlugin, NetworkCredentials, NetworkOwner, QuicLocalDevelopmentIdentity,
     Replicated, TransportConfig, ValidationBaseline, ValidatorRegistry,
@@ -359,23 +361,15 @@ fn replication_gates_through_interest_tracker() {
         // No track_entity / no set_view_origin => set is empty.
     }
 
-    // Pre-spawn matching entity on the client.
-    let client_entity = client.world.spawn();
-    assert_eq!(client_entity, server_entity);
-
     // Pump the loopback for a few ticks and confirm the client never
-    // receives the InterestProbe (it's gated by interest, set is empty).
+    // materializes the entity (it's gated by interest, set is empty).
     for _ in 0..20 {
         server.update();
         client.update();
     }
     assert!(
-        client
-            .world
-            .get_component::<InterestProbe>(client_entity)
-            .is_none(),
-        "interest-gated client must not receive entities outside its set; got {:?}",
-        client.world.get_component::<InterestProbe>(client_entity)
+        client.world.resource::<NetworkEntityMappings>().is_empty(),
+        "interest-gated client must not materialize entities outside its set"
     );
 }
 
@@ -526,24 +520,39 @@ fn replication_without_interest_tracker_ships_to_all() {
     server
         .world
         .insert(server_entity, InterestProbe { value: 99 });
-    let client_entity = client.world.spawn();
-    assert_eq!(client_entity, server_entity);
 
     // Without an InterestTracker resource on the server, the client must
     // still receive the component.
-    let mut delivered = false;
+    let mut delivered = None;
     for _ in 0..20 {
         server.update();
         client.update();
-        if let Some(p) = client.world.get_component::<InterestProbe>(client_entity) {
-            if p.value == 99 {
-                delivered = true;
-                break;
-            }
+        let Some(network_id) = server
+            .world
+            .resource::<NetworkEntityRegistry>()
+            .id_for(server_entity)
+        else {
+            continue;
+        };
+        let client_peer = client.world.resource::<Net>().connections()[0];
+        let Some(client_entity) = client
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(client_peer, network_id)
+        else {
+            continue;
+        };
+        if client
+            .world
+            .get_component::<InterestProbe>(client_entity)
+            .is_some_and(|probe| probe.value == 99)
+        {
+            delivered = Some(client_entity);
+            break;
         }
     }
     assert!(
-        delivered,
+        delivered.is_some(),
         "replication must ship to every connection when no InterestTracker is present"
     );
 }

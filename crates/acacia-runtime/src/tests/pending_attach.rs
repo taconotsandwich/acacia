@@ -159,6 +159,7 @@ fn attach_pending_managed_scripts_uses_canonical_name_for_historical_type() {
     let mut field_map = acacia_scripting::field_map::FieldMapResource::from_entries(vec![
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(
             acacia_scripting_core::field_map::FieldBlobEntry {
+                network_schema_id: 0,
                 type_id: type_id.0,
                 layout_fingerprint: 0,
                 type_aliases: vec![script_type_id_from_name(LEGACY_NAME)],
@@ -170,7 +171,7 @@ fn attach_pending_managed_scripts_uses_canonical_name_for_historical_type() {
                 dynamic_defaults: vec![],
             },
         )
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v8 field-map fixture"),
     ]);
     field_map.register_name(CURRENT_NAME.to_owned(), type_id.0);
     world.insert_resource(field_map);
@@ -226,6 +227,7 @@ fn attach_pending_managed_scripts_rejects_historical_name_collision() {
     let mut field_map = acacia_scripting::field_map::FieldMapResource::from_entries(vec![
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(
             acacia_scripting_core::field_map::FieldBlobEntry {
+                network_schema_id: 0,
                 type_id: current_id,
                 layout_fingerprint: 0,
                 type_aliases: vec![script_type_id_from_name(LEGACY_NAME)],
@@ -237,7 +239,7 @@ fn attach_pending_managed_scripts_rejects_historical_name_collision() {
                 dynamic_defaults: vec![],
             },
         )
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v8 field-map fixture"),
     ]);
     field_map.register_name(CURRENT_NAME.to_owned(), current_id);
     world.insert_resource(field_map);

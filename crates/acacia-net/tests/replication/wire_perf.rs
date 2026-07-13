@@ -10,8 +10,10 @@ fn replication_wire_rejects_oversize_vec_header() {
     // are valid -- we only tamper the entries length header.
     let msg = ReplicationMessage {
         tick: 42,
+        spawns: vec![NetworkEntityId::new(1).unwrap()],
+        despawns: Vec::new(),
         entries: vec![DeltaEntry {
-            entity: 0,
+            entity: NetworkEntityId::new(1).unwrap(),
             type_id: 0,
             full: true,
             payload: vec![],
@@ -21,11 +23,14 @@ fn replication_wire_rejects_oversize_vec_header() {
 
     // Layout (bincode 1.x, fixed-int, little-endian):
     //   bytes[0..4]   = tick (u32)
-    //   bytes[4..12]  = entries.len() (u64)
-    //   bytes[12..]   = entries
+    //   bytes[4..12]  = spawns.len() (u64)
+    //   bytes[12..20] = spawns[0]
+    //   bytes[20..28] = despawns.len() (u64)
+    //   bytes[28..36] = entries.len() (u64)
+    //   bytes[36..]   = entries
     //
     // Sanity-check the original length header before tampering.
-    let orig_len = u64::from_le_bytes(bytes[4..12].try_into().unwrap());
+    let orig_len = u64::from_le_bytes(bytes[28..36].try_into().unwrap());
     assert_eq!(orig_len, 1, "wire format moved; update this test");
 
     // Overwrite the length header with a wildly oversized value. 1e6 entries
@@ -33,7 +38,7 @@ fn replication_wire_rejects_oversize_vec_header() {
     // MAX_APPLICATION_PAYLOAD_BYTES. bincode's `with_limit` should bail before
     // the Vec ever grows.
     let crafted_len: u64 = 1_000_000;
-    bytes[4..12].copy_from_slice(&crafted_len.to_le_bytes());
+    bytes[28..36].copy_from_slice(&crafted_len.to_le_bytes());
 
     // Sanity: the entire tampered buffer is still tiny (the real payload
     // didn't grow). This is exactly the asymmetry the DoS exploits.
@@ -88,9 +93,7 @@ fn encode_full_cache_avoids_recompute_on_unchanged_entity() {
         "server never observed client connection"
     );
 
-    // Spawn one server entity with Health. The client pre-spawns the
-    // matching entity bits so the wire id round-trips (same pattern as
-    // the e2e test above).
+    // Spawn one server entity with Health.
     let server_entity = server.world.spawn();
     server.world.insert(
         server_entity,
@@ -99,9 +102,6 @@ fn encode_full_cache_avoids_recompute_on_unchanged_entity() {
             max: 100.0,
         },
     );
-    let client_entity = client.world.spawn();
-    assert_eq!(client_entity, server_entity, "Entity bits mismatch");
-
     // Drive ticks until the client has observed the initial full
     // snapshot. By the time we reach this point the server's first
     // sync tick has populated the cache with one entry for the Health
@@ -110,9 +110,9 @@ fn encode_full_cache_avoids_recompute_on_unchanged_entity() {
         pump_until(
             &mut server,
             &mut client,
-            |_s, c| {
-                c.world
-                    .get_component::<Health>(client_entity)
+            |s, c| {
+                mapped_client_entity(s, c, server_entity)
+                    .and_then(|entity| c.world.get_component::<Health>(entity))
                     .map(|h| (h.current - 100.0).abs() < 0.001)
                     .unwrap_or(false)
             },
@@ -178,7 +178,6 @@ fn large_sparse_world_processes_only_changed_replication_rows() {
                 max: ENTITY_COUNT as f32,
             },
         );
-        assert_eq!(client.world.spawn(), entity);
         server_entities.push(entity);
     }
 
@@ -195,9 +194,8 @@ fn large_sparse_world_processes_only_changed_replication_rows() {
                 .is_some_and(|state| {
                     state.baselines.len() == ENTITY_COUNT && state.pending_records().is_empty()
                 });
-            let client_ready = client
-                .world
-                .get_component::<Health>(*server_entities.last().unwrap())
+            let client_ready = mapped_client_entity(server, client, *server_entities.last().unwrap())
+                .and_then(|entity| client.world.get_component::<Health>(entity))
                 .is_some();
             cache_ready && ack_ready && client_ready
         },
@@ -238,10 +236,11 @@ fn large_sparse_world_processes_only_changed_replication_rows() {
 
     client.update();
     for (index, entity) in server_entities.iter().take(CHANGED_COUNT).enumerate() {
+        let client_entity = mapped_client_entity(&server, &client, *entity).unwrap();
         assert_eq!(
             client
                 .world
-                .get_component::<Health>(*entity)
+                .get_component::<Health>(client_entity)
                 .unwrap()
                 .current,
             index as f32 + 1.0

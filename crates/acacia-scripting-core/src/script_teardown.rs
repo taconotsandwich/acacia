@@ -27,12 +27,17 @@
 
 mod lifecycle;
 mod references;
+mod retirement;
 
 pub use lifecycle::{
-    collect_entity_script_teardown, fire_entity_script_teardown, fire_subtree_script_teardown,
-    EntityScriptTeardown,
+    collect_entity_script_teardown, fire_entity_script_teardown, fire_script_teardown,
+    fire_subtree_script_teardown, EntityScriptTeardown,
 };
 pub use references::{drain_all_reference_handles, fire_entity_reference_teardown};
+pub use retirement::{
+    is_script_attachment_retiring, is_script_entity_retiring, with_script_attachment_retiring,
+    with_script_entity_retiring, ScriptTeardownObserverInstalled,
+};
 
 #[cfg(test)]
 mod tests;

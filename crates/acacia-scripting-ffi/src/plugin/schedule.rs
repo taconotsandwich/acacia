@@ -31,17 +31,36 @@ pub(super) fn install_script_schedule(app: &mut App) {
         time.fixed_delta_time = fixed_delta_time;
     });
 
-    app.add_exclusive_system(Phase::EarlyUpdate, |world| {
+    app.add_exclusive_system_to_set(Phase::EarlyUpdate, "script_network_pump", |world| {
         script_swap_events(world);
     });
 
-    app.add_exclusive_system(Phase::EarlyUpdate, |world| {
+    app.add_exclusive_system_to_set(Phase::EarlyUpdate, "script_active_transitions", |world| {
         script_active_transitions(world);
     });
 
     install_collision_event_dispatch(app);
-
     configure_collision_event_dispatch_order(app);
+}
+
+pub(super) fn configure_network_schedule_order(app: &mut App) {
+    app.schedule
+        .configure_set_order(Phase::EarlyUpdate, "net_drain", "script_network_pump");
+    app.schedule.configure_set_order(
+        Phase::EarlyUpdate,
+        "script_network_pump",
+        "net_replication_apply",
+    );
+    app.schedule.configure_set_order(
+        Phase::EarlyUpdate,
+        "net_replication_apply",
+        "script_active_transitions",
+    );
+    app.schedule.configure_set_order(
+        Phase::LateUpdate,
+        "acacia::managed::late::finish",
+        "net_replication_emit",
+    );
 }
 
 #[cfg(feature = "internal-physics")]

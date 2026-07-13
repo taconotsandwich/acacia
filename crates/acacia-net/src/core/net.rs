@@ -192,8 +192,8 @@ impl NetworkSession {
     }
 
     /// Close a connection. `NetEvent::Disconnected` follows.
-    pub fn disconnect(&self, conn: ConnectionId) {
-        let _ = self.runtime.send(NetCommand::Disconnect(conn));
+    pub fn disconnect(&self, conn: ConnectionId) -> Result<(), NetError> {
+        self.runtime.send(NetCommand::Disconnect(conn))
     }
 
     /// W8.5 fix A5: cancel a pending `connect`. If the handshake has not

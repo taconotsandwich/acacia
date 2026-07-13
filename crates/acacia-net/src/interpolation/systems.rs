@@ -45,13 +45,19 @@
 //! Ingest and apply share the same set; insertion order within the set is
 //! preserved, so ingest runs before apply.
 
+use std::collections::HashSet;
+
 use acacia_core::Entity;
 use acacia_ecs::{Phase, ResMut, World};
 
-use crate::core::net::{ConnectionId, NetEvent};
+use crate::core::net::{ConnectionId, Net, NetEvent};
 use crate::interpolation::config::{InterpolationConfig, RenderClock};
 use crate::interpolation::registry::InterpolationRegistry;
-use crate::replication::wire::{ReplicatedTypeId, ReplicationMessage};
+use crate::replication::wire::{
+    ReplicatedTypeId, ReplicationMessage, MAX_REPLICATION_ENTRIES_PER_MESSAGE,
+    MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
+};
+use crate::replication::{InboundEntityDomain, InboundEntityLeaseState};
 use crate::NetInbox;
 
 /// Spec-named system set for the interpolation pass. Lives in `Update`.
@@ -110,23 +116,6 @@ pub fn net_interp_ingest(world: &mut World) {
         return;
     };
 
-    // Update the render clock.
-    {
-        let rc = world.resource_mut::<RenderClock>();
-        match &source {
-            Source::FanOut(msgs) => {
-                for m in msgs {
-                    rc.observe(m.message.tick);
-                }
-            }
-            Source::Inbox(msgs) => {
-                for inc in msgs {
-                    rc.observe(inc.message.tick);
-                }
-            }
-        }
-    }
-
     // Snapshot the registry's per-type ingest closures so we can
     // release the `&` borrow on the registry before invoking them on
     // `&mut World`.
@@ -149,38 +138,73 @@ pub fn net_interp_ingest(world: &mut World) {
     };
 
     // Helper to ingest one message regardless of source.
-    let ingest_one =
-        |world: &mut World, tick: u32, entries: &[crate::replication::wire::DeltaEntry]| {
-            for entry in entries {
-                let wire_id = ReplicatedTypeId(entry.type_id);
-                let Some((ingest_full, ingest_current)) = ingest_table.get(&wire_id) else {
-                    continue;
-                };
-                let entity = entity_from_bits(entry.entity);
-                let result = if entry.full {
-                    ingest_full(world, entity, tick, &entry.payload)
-                } else {
-                    ingest_current(world, entity, tick)
-                };
-                if let Err(e) = result {
-                    tracing::warn!(
-                        target: "acacia_net::interpolation",
-                        "ingest for {:?} (entity={:?}, tick={}): {}",
-                        wire_id, entity, tick, e
-                    );
-                }
+    let ingest_one = |world: &mut World,
+                      peer: ConnectionId,
+                      tick: u32,
+                      entries: &[crate::replication::wire::DeltaEntry]| {
+        for entry in entries {
+            let wire_id = ReplicatedTypeId(entry.type_id);
+            let Some((ingest_full, ingest_current)) = ingest_table.get(&wire_id) else {
+                continue;
+            };
+            let Some(entity) = world
+                .resource::<crate::replication::entity::NetworkEntityMappings>()
+                .resolve(peer, entry.entity)
+            else {
+                tracing::warn!(
+                    target: "acacia_net::interpolation",
+                    "dropping interpolation entry for unmapped network entity {:?}",
+                    entry.entity
+                );
+                continue;
+            };
+            let result = if entry.full {
+                ingest_full(world, entity, tick, &entry.payload)
+            } else {
+                ingest_current(world, entity, tick)
+            };
+            if let Err(e) = result {
+                tracing::warn!(
+                    target: "acacia_net::interpolation",
+                    "ingest for {:?} (entity={:?}, tick={}): {}",
+                    wire_id, entity, tick, e
+                );
             }
-        };
+        }
+    };
 
     match source {
         Source::FanOut(msgs) => {
             for m in msgs {
-                ingest_one(world, m.message.tick, &m.message.entries);
+                world.resource_mut::<RenderClock>().observe(m.message.tick);
+                ingest_one(world, m.from, m.message.tick, &m.message.entries);
             }
         }
         Source::Inbox(msgs) => {
             for inc in msgs {
-                ingest_one(world, inc.message.tick, &inc.message.entries);
+                if let Err(error) = apply_standalone_structures(world, inc.from, &inc.message) {
+                    tracing::warn!(
+                        target: "acacia_net::interpolation",
+                        "rejecting standalone interpolation structures from {:?}: {}",
+                        inc.from,
+                        error
+                    );
+                    if let Some(net) = world.get_resource::<Net>() {
+                        if let Err(disconnect_error) = net.disconnect(inc.from) {
+                            tracing::warn!(
+                                target: "acacia_net::interpolation",
+                                "failed to enqueue disconnect for {:?}: {}",
+                                inc.from,
+                                disconnect_error
+                            );
+                        }
+                    }
+                    continue;
+                }
+                world
+                    .resource_mut::<RenderClock>()
+                    .observe(inc.message.tick);
+                ingest_one(world, inc.from, inc.message.tick, &inc.message.entries);
             }
         }
     }
@@ -247,46 +271,57 @@ pub fn net_interp_apply(world: &mut World) {
 // Disconnect cleanup.
 // ---------------------------------------------------------------------------
 //
-// `SnapshotBuffer<T>` is keyed by `Entity` only — not by
-// `ConnectionId`. On the client (the only side that runs
-// interpolation), a single connection to the server feeds every
-// remote entity. When that connection drops, game code despawns the
-// affected entities (driven by the despawn signal the interest
-// module emits in W4, or by manual cleanup). The interpolation
-// buffers then keep their last-known snapshots until either:
-//
-// 1. A new `Connected` brings the same entities back (which restarts
-//    the buffer with fresh ticks; older entries are overwritten on
-//    the next sample because `RenderClock` is reset on disconnect),
-//    OR
-// 2. Game code calls
-//    [`SnapshotBuffer::remove`](crate::interpolation::SnapshotBuffer::remove)
-//    explicitly during the despawn handler.
-//
-// We install a disconnect listener that resets [`RenderClock`] so an
-// interpolation pass after a reconnect does not stall on the stale
-// "latest server tick" value. The per-type buffers are not dropped
-// because the buffer-clearing closures would need to know the wire
-// ids of the source connection's entities, which is more state than
-// the W5 cut maintains.
-
 /// Reset [`RenderClock`] when **any** disconnect event arrives.
 ///
-/// Does **not** drop per-type `SnapshotBuffer<T>` entries; see the
-/// rationale above. Test
-/// `disconnect_resets_render_clock_but_keeps_buffers` covers this.
+/// In standalone client mode, remote local entities and their interpolation
+/// buffers are scoped to the disconnected peer and are removed at the same
+/// time.
 pub fn net_interp_handle_disconnect(world: &mut World) {
-    let saw_any: bool = match world.read_events::<NetEvent>() {
+    let disconnected: Vec<ConnectionId> = match world.read_events::<NetEvent>() {
         Some(events) => events
             .iter()
-            .any(|ev| matches!(ev, NetEvent::Disconnected { .. })),
-        None => false,
+            .filter_map(|event| match event {
+                NetEvent::Disconnected { conn, .. } => Some(*conn),
+                _ => None,
+            })
+            .collect(),
+        None => Vec::new(),
     };
-    if !saw_any {
+    if disconnected.is_empty() {
         return;
     }
     if let Some(rc) = world.get_resource_mut::<RenderClock>() {
         *rc = RenderClock::new();
+    }
+    if world
+        .get_resource::<crate::replication::registry::ReplicationRegistry>()
+        .is_some()
+    {
+        return;
+    }
+    for peer in disconnected {
+        let entities = world
+            .get_resource::<crate::replication::entity::NetworkEntityMappings>()
+            .map(|mappings| mappings.inbound_pairs(peer, InboundEntityDomain::Components))
+            .unwrap_or_default();
+        for (network_id, entity) in entities {
+            forget_interpolated_entity(world, entity);
+            let release = world
+                .resource_mut::<crate::replication::entity::NetworkEntityMappings>()
+                .release_inbound(peer, network_id, InboundEntityDomain::Components);
+            match release {
+                Ok(release) if release.physical_removed => {
+                    world.despawn(entity);
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    tracing::error!(
+                        target: "acacia_net::interpolation",
+                        "failed to release interpolation mapping for {peer:?}/{network_id:?}: {error}"
+                    );
+                }
+            }
+        }
     }
 }
 
@@ -296,16 +331,278 @@ pub fn net_interp_handle_disconnect(world: &mut World) {
 #[allow(dead_code)]
 fn _conn_id_doc_anchor(_c: ConnectionId) {}
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
+fn apply_standalone_structures(
+    world: &mut World,
+    peer: ConnectionId,
+    message: &ReplicationMessage,
+) -> Result<(), String> {
+    validate_standalone_structures(world, peer, message)?;
 
-/// Inverse of the `(index | (generation << 32))` packing the
-/// replication wire format uses.
-fn entity_from_bits(raw: u64) -> Entity {
-    let index = raw as u32;
-    let generation = (raw >> 32) as u32;
-    Entity::new(index, generation)
+    for network_id in &message.despawns {
+        let entity = world
+            .resource::<crate::replication::entity::NetworkEntityMappings>()
+            .resolve_inbound(peer, *network_id)
+            .map_err(|error| error.to_string())?
+            .ok_or_else(|| format!("unmapped despawn identity {network_id:?}"))?;
+        forget_interpolated_entity(world, entity);
+        let release = world
+            .resource_mut::<crate::replication::entity::NetworkEntityMappings>()
+            .release_inbound(peer, *network_id, InboundEntityDomain::Components)
+            .map_err(|error| error.to_string())?;
+        if release.physical_removed {
+            world.despawn(entity);
+        }
+    }
+    let mut spawned = Vec::with_capacity(message.spawns.len());
+    for network_id in &message.spawns {
+        let state = world
+            .resource::<crate::replication::entity::NetworkEntityMappings>()
+            .inbound_state(peer, *network_id, InboundEntityDomain::Components)
+            .map_err(|error| error.to_string())?;
+        if state == Some(InboundEntityLeaseState::Reserved) {
+            let entity = world
+                .resource_mut::<crate::replication::entity::NetworkEntityMappings>()
+                .hydrate_reserved(peer, *network_id, InboundEntityDomain::Components)
+                .map_err(|error| error.to_string())?
+                .ok_or_else(|| format!("spawn reservation {network_id:?} disappeared"))?;
+            spawned.push((
+                *network_id,
+                entity,
+                StandaloneSpawnAcquisition::HydratedReservation,
+            ));
+            continue;
+        }
+        let existing = world
+            .resource::<crate::replication::entity::NetworkEntityMappings>()
+            .resolve_inbound(peer, *network_id)
+            .map_err(|error| error.to_string())?;
+        let (entity, acquisition) = if let Some(entity) = existing {
+            (entity, StandaloneSpawnAcquisition::AddedDomain)
+        } else {
+            (world.spawn(), StandaloneSpawnAcquisition::CreatedPhysical)
+        };
+        if let Err(error) = world
+            .resource_mut::<crate::replication::entity::NetworkEntityMappings>()
+            .insert(peer, *network_id, entity, InboundEntityDomain::Components)
+        {
+            if acquisition == StandaloneSpawnAcquisition::CreatedPhysical {
+                world.despawn(entity);
+            }
+            rollback_standalone_spawns(world, peer, &spawned);
+            return Err(error.to_string());
+        }
+        spawned.push((*network_id, entity, acquisition));
+    }
+    Ok(())
+}
+
+fn validate_standalone_structures(
+    world: &World,
+    peer: ConnectionId,
+    message: &ReplicationMessage,
+) -> Result<(), String> {
+    if message.entries.len() > MAX_REPLICATION_ENTRIES_PER_MESSAGE {
+        return Err("component entry count exceeds the bounded limit".to_owned());
+    }
+    if message.spawns.len() > MAX_STRUCTURAL_ENTITIES_PER_MESSAGE
+        || message.despawns.len() > MAX_STRUCTURAL_ENTITIES_PER_MESSAGE
+    {
+        return Err("structural entry count exceeds the bounded limit".to_owned());
+    }
+
+    let mappings = world
+        .get_resource::<crate::replication::entity::NetworkEntityMappings>()
+        .ok_or_else(|| "NetworkEntityMappings is missing".to_owned())?;
+    let mut spawns = HashSet::with_capacity(message.spawns.len());
+    let mut new_spawn_count = 0usize;
+    for network_id in &message.spawns {
+        if !spawns.insert(*network_id) {
+            return Err(format!("duplicate spawn identity {network_id:?}"));
+        }
+        match mappings
+            .inbound_state(peer, *network_id, InboundEntityDomain::Components)
+            .map_err(|error| error.to_string())?
+        {
+            Some(InboundEntityLeaseState::Active) => {
+                return Err(format!(
+                    "spawn identity {network_id:?} already owns the component domain"
+                ));
+            }
+            Some(InboundEntityLeaseState::Reserved) | None => {}
+        }
+        if let Some(entity) = mappings
+            .resolve_inbound(peer, *network_id)
+            .map_err(|error| error.to_string())?
+        {
+            if !world.is_alive(entity) {
+                return Err(format!(
+                    "spawn identity {network_id:?} resolves to dead local entity {entity:?}"
+                ));
+            }
+        } else {
+            new_spawn_count += 1;
+        }
+    }
+
+    let mut despawns = HashSet::with_capacity(message.despawns.len());
+    let mut removed_physical_count = 0usize;
+    for network_id in &message.despawns {
+        if !despawns.insert(*network_id) {
+            return Err(format!("duplicate despawn identity {network_id:?}"));
+        }
+        if spawns.contains(network_id) {
+            return Err(format!(
+                "identity {network_id:?} is both spawned and despawned"
+            ));
+        }
+        match mappings
+            .inbound_state(peer, *network_id, InboundEntityDomain::Components)
+            .map_err(|error| error.to_string())?
+        {
+            Some(InboundEntityLeaseState::Active) => {}
+            Some(InboundEntityLeaseState::Reserved) => {
+                return Err(format!(
+                    "reserved identity {network_id:?} cannot despawn before hydration"
+                ));
+            }
+            None => {
+                return Err(format!(
+                    "despawn identity {network_id:?} has no component-domain lease"
+                ));
+            }
+        }
+        let entity = mappings
+            .resolve_inbound(peer, *network_id)
+            .map_err(|error| error.to_string())?
+            .ok_or_else(|| format!("despawn identity {network_id:?} is not mapped"))?;
+        if !world.is_alive(entity) {
+            return Err(format!(
+                "despawn identity {network_id:?} resolves to dead local entity {entity:?}"
+            ));
+        }
+        removed_physical_count += usize::from(
+            mappings
+                .inbound_release_removes_physical(
+                    peer,
+                    *network_id,
+                    InboundEntityDomain::Components,
+                )
+                .map_err(|error| error.to_string())?,
+        );
+    }
+
+    let mut component_keys = HashSet::with_capacity(message.entries.len());
+    let mut hydrated = HashSet::with_capacity(message.spawns.len());
+    for entry in &message.entries {
+        if !component_keys.insert((entry.entity, entry.type_id)) {
+            return Err(format!(
+                "duplicate component identity ({:?}, 0x{:016x})",
+                entry.entity, entry.type_id
+            ));
+        }
+        if despawns.contains(&entry.entity) {
+            return Err(format!(
+                "despawn identity {:?} also carries component state",
+                entry.entity
+            ));
+        }
+        if spawns.contains(&entry.entity) {
+            if !entry.full {
+                return Err(format!(
+                    "spawn identity {:?} carries a delta before hydration",
+                    entry.entity
+                ));
+            }
+            hydrated.insert(entry.entity);
+            continue;
+        }
+        match mappings
+            .inbound_state(peer, entry.entity, InboundEntityDomain::Components)
+            .map_err(|error| error.to_string())?
+        {
+            Some(InboundEntityLeaseState::Active) => {}
+            Some(InboundEntityLeaseState::Reserved) => {
+                return Err(format!(
+                    "reserved identity {:?} carries state without a spawn",
+                    entry.entity
+                ));
+            }
+            None => {
+                return Err(format!(
+                    "component identity {:?} has no component-domain lease",
+                    entry.entity
+                ));
+            }
+        }
+        let entity = mappings
+            .resolve_inbound(peer, entry.entity)
+            .map_err(|error| error.to_string())?
+            .ok_or_else(|| format!("component identity {:?} is not mapped", entry.entity))?;
+        if !world.is_alive(entity) {
+            return Err(format!(
+                "component identity {:?} resolves to dead local entity {entity:?}",
+                entry.entity
+            ));
+        }
+    }
+    if let Some(unhydrated) = spawns.difference(&hydrated).next() {
+        return Err(format!(
+            "spawn identity {unhydrated:?} has no full component hydration"
+        ));
+    }
+
+    mappings
+        .check_capacity(peer, new_spawn_count.saturating_sub(removed_physical_count))
+        .map_err(|error| error.to_string())
+}
+
+fn rollback_standalone_spawns(
+    world: &mut World,
+    peer: ConnectionId,
+    spawned: &[(
+        crate::replication::entity::NetworkEntityId,
+        Entity,
+        StandaloneSpawnAcquisition,
+    )],
+) {
+    for (network_id, entity, acquisition) in spawned {
+        match acquisition {
+            StandaloneSpawnAcquisition::HydratedReservation => {
+                let restored = world
+                    .resource_mut::<crate::replication::entity::NetworkEntityMappings>()
+                    .restore_reservation(peer, *network_id, InboundEntityDomain::Components);
+                debug_assert_eq!(restored, Ok(true));
+            }
+            StandaloneSpawnAcquisition::AddedDomain
+            | StandaloneSpawnAcquisition::CreatedPhysical => {
+                let release = world
+                    .resource_mut::<crate::replication::entity::NetworkEntityMappings>()
+                    .release_inbound(peer, *network_id, InboundEntityDomain::Components)
+                    .expect("standalone component-domain spawn exists during rollback");
+                if release.physical_removed {
+                    world.despawn(*entity);
+                }
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum StandaloneSpawnAcquisition {
+    HydratedReservation,
+    AddedDomain,
+    CreatedPhysical,
+}
+
+fn forget_interpolated_entity(world: &mut World, entity: Entity) {
+    let forgetters: Vec<crate::interpolation::registry::ForgetEntityFn> = world
+        .resource::<InterpolationRegistry>()
+        .iter()
+        .map(|record| record.forget_entity.clone())
+        .collect();
+    for forget in forgetters {
+        forget(world, entity);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -318,4 +615,79 @@ fn net_interp_marker(_: ResMut<RenderClock>) {}
 pub(crate) fn register_net_interp_marker(app: &mut acacia_app::App) {
     app.schedule
         .add_system_to_set(Phase::Update, NET_INTERP_SET, net_interp_marker);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::replication::entity::{NetworkEntityId, NetworkEntityMappings};
+    use crate::replication::wire::DeltaEntry;
+
+    fn world_with_mappings() -> World {
+        let mut world = World::new();
+        world.insert_resource(NetworkEntityMappings::new());
+        world
+    }
+
+    #[test]
+    fn standalone_duplicate_despawn_is_rejected_before_mutation() {
+        let mut world = world_with_mappings();
+        let peer = ConnectionId(1);
+        let id = NetworkEntityId::new(1).unwrap();
+        let entity = world.spawn();
+        world
+            .resource_mut::<NetworkEntityMappings>()
+            .insert(peer, id, entity, InboundEntityDomain::Components)
+            .unwrap();
+        let message = ReplicationMessage {
+            tick: 1,
+            spawns: Vec::new(),
+            despawns: vec![id, id],
+            entries: Vec::new(),
+        };
+
+        assert!(apply_standalone_structures(&mut world, peer, &message).is_err());
+        assert_eq!(
+            world.resource::<NetworkEntityMappings>().resolve(peer, id),
+            Some(entity)
+        );
+        assert!(world.is_alive(entity));
+    }
+
+    #[test]
+    fn standalone_spawn_hydrates_reserved_local_entity() {
+        let mut world = world_with_mappings();
+        let peer = ConnectionId(2);
+        let id = NetworkEntityId::new(1).unwrap();
+        let entity = world.spawn();
+        world
+            .resource_mut::<NetworkEntityMappings>()
+            .reserve(peer, id, entity, InboundEntityDomain::Components)
+            .unwrap();
+        let message = ReplicationMessage {
+            tick: 1,
+            spawns: vec![id],
+            despawns: Vec::new(),
+            entries: vec![DeltaEntry {
+                entity: id,
+                type_id: 1,
+                full: true,
+                payload: Vec::new(),
+            }],
+        };
+
+        apply_standalone_structures(&mut world, peer, &message).unwrap();
+        assert_eq!(
+            world.resource::<NetworkEntityMappings>().resolve(peer, id),
+            Some(entity)
+        );
+        assert_eq!(
+            world.resource::<NetworkEntityMappings>().inbound_state(
+                peer,
+                id,
+                InboundEntityDomain::Components
+            ),
+            Ok(Some(InboundEntityLeaseState::Active))
+        );
+    }
 }

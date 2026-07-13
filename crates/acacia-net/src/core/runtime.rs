@@ -10,6 +10,8 @@
 //! dedicated tokio runtime; the synchronous `poll` here just drains its
 //! flume channels. That keeps this module transport-agnostic.
 
+#[cfg(feature = "ffi")]
+use std::collections::HashSet;
 use std::collections::{HashMap, VecDeque};
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -193,6 +195,10 @@ const TYPED_INBOX_GLOBAL_BYTE_CAPACITY: usize = 64 * 1024 * 1024;
 const RAW_INBOX_BYTE_CAPACITY: usize = crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 #[cfg(feature = "ffi")]
 const RAW_INBOX_GLOBAL_BYTE_CAPACITY: usize = 64 * 1024 * 1024;
+#[cfg(feature = "ffi")]
+const RAW_INBOX_QUEUE_CAPACITY_PER_PEER: usize = 64;
+#[cfg(feature = "ffi")]
+const RAW_INBOX_BYTE_CAPACITY_PER_PEER: usize = RAW_INBOX_BYTE_CAPACITY;
 
 #[cfg(feature = "tap")]
 const TAP_QUEUE_CAPACITY: usize = 1_024;
@@ -211,10 +217,67 @@ pub(crate) type RawInboxQueue = Arc<Mutex<RawInboxBuffer>>;
 pub(crate) type RawInboxEntry = (ConnectionId, ChannelKind, Vec<u8>);
 
 #[cfg(feature = "ffi")]
-pub(crate) struct RawInboxBuffer {
-    queue: VecDeque<RawInboxEntry>,
+#[derive(Default)]
+struct RawPeerInbox {
+    queue: VecDeque<(ChannelKind, Vec<u8>)>,
     bytes: usize,
-    global_bytes: Arc<AtomicUsize>,
+}
+
+#[cfg(feature = "ffi")]
+#[derive(Default)]
+struct RawInboxBudget {
+    total_bytes: AtomicUsize,
+    peer_bytes: Mutex<HashMap<ConnectionId, usize>>,
+}
+
+#[cfg(feature = "ffi")]
+impl RawInboxBudget {
+    fn try_reserve(&self, peer: ConnectionId, bytes: usize) -> bool {
+        if bytes == 0 {
+            return true;
+        }
+        let mut peer_bytes = self.peer_bytes.lock().unwrap_or_else(|e| e.into_inner());
+        let retained = peer_bytes.get(&peer).copied().unwrap_or(0);
+        if retained.saturating_add(bytes) > RAW_INBOX_BYTE_CAPACITY_PER_PEER {
+            return false;
+        }
+        if !try_reserve_bytes(&self.total_bytes, bytes, RAW_INBOX_GLOBAL_BYTE_CAPACITY) {
+            return false;
+        }
+        peer_bytes.insert(peer, retained + bytes);
+        true
+    }
+
+    fn release(&self, peer: ConnectionId, bytes: usize) {
+        if bytes == 0 {
+            return;
+        }
+        let mut peer_bytes = self.peer_bytes.lock().unwrap_or_else(|e| e.into_inner());
+        let retained = peer_bytes
+            .get_mut(&peer)
+            .expect("raw-inbox peer byte budget disappeared");
+        assert!(*retained >= bytes, "raw-inbox peer byte budget underflow");
+        *retained -= bytes;
+        if *retained == 0 {
+            peer_bytes.remove(&peer);
+        }
+        release_bytes(&self.total_bytes, bytes);
+    }
+
+    #[cfg(test)]
+    fn total_bytes(&self) -> usize {
+        self.total_bytes.load(Ordering::Relaxed)
+    }
+}
+
+#[cfg(feature = "ffi")]
+pub(crate) struct RawInboxBuffer {
+    peers: HashMap<ConnectionId, RawPeerInbox>,
+    ready: VecDeque<ConnectionId>,
+    ready_set: HashSet<ConnectionId>,
+    len: usize,
+    bytes: usize,
+    budget: Arc<RawInboxBudget>,
 }
 
 #[cfg(feature = "ffi")]
@@ -227,27 +290,58 @@ pub(crate) struct RawInboxPush {
 
 #[cfg(feature = "ffi")]
 impl RawInboxBuffer {
-    fn new(global_bytes: Arc<AtomicUsize>) -> Self {
+    fn new(budget: Arc<RawInboxBudget>) -> Self {
         Self {
-            queue: VecDeque::new(),
+            peers: HashMap::new(),
+            ready: VecDeque::new(),
+            ready_set: HashSet::new(),
+            len: 0,
             bytes: 0,
-            global_bytes,
+            budget,
         }
     }
 
     pub(crate) fn len(&self) -> usize {
-        self.queue.len()
+        self.len
     }
 
     pub(crate) fn front_payload_len(&self) -> Option<usize> {
-        self.queue.front().map(|entry| entry.2.len())
+        let peer = self.ready.front()?;
+        self.peers
+            .get(peer)
+            .and_then(|queue| queue.queue.front())
+            .map(|entry| entry.1.len())
     }
 
     pub(crate) fn pop_front(&mut self) -> Option<RawInboxEntry> {
-        let entry = self.queue.pop_front()?;
-        self.bytes -= entry.2.len();
-        release_bytes(&self.global_bytes, entry.2.len());
-        Some(entry)
+        let peer = self.ready.pop_front()?;
+        assert!(self.ready_set.remove(&peer));
+        let ((channel, payload), empty) = {
+            let queue = self
+                .peers
+                .get_mut(&peer)
+                .expect("ready raw-inbox peer disappeared");
+            let entry = queue
+                .queue
+                .pop_front()
+                .expect("ready raw-inbox peer has no queued record");
+            queue.bytes -= entry.1.len();
+            let empty = queue.queue.is_empty();
+            (entry, empty)
+        };
+        self.len -= 1;
+        self.bytes -= payload.len();
+        self.budget.release(peer, payload.len());
+        if empty {
+            let removed = self
+                .peers
+                .remove(&peer)
+                .expect("empty raw-inbox peer disappeared");
+            debug_assert_eq!(removed.bytes, 0);
+        } else {
+            self.mark_ready(peer);
+        }
+        Some((peer, channel, payload))
     }
 
     fn push(&mut self, from: ConnectionId, channel: ChannelKind, payload: &[u8]) -> RawInboxPush {
@@ -258,37 +352,84 @@ impl RawInboxBuffer {
             return outcome;
         }
 
-        while self.queue.len() >= INBOX_QUEUE_CAPACITY
+        while self.len >= INBOX_QUEUE_CAPACITY
             || self.bytes.saturating_add(payload.len()) > RAW_INBOX_BYTE_CAPACITY
+            || self.peer_len(from) >= RAW_INBOX_QUEUE_CAPACITY_PER_PEER
+            || self.peer_bytes(from).saturating_add(payload.len())
+                > RAW_INBOX_BYTE_CAPACITY_PER_PEER
         {
-            let Some(dropped) = self.pop_front() else {
-                break;
+            let Some(dropped_bytes) = self.drop_oldest_from_peer(from) else {
+                outcome.messages_dropped += 1;
+                outcome.bytes_dropped += payload.len() as u64;
+                return outcome;
             };
             outcome.messages_dropped += 1;
-            outcome.bytes_dropped += dropped.2.len() as u64;
+            outcome.bytes_dropped += dropped_bytes as u64;
         }
 
-        if !try_reserve_bytes(
-            &self.global_bytes,
-            payload.len(),
-            RAW_INBOX_GLOBAL_BYTE_CAPACITY,
-        ) {
+        while !self.budget.try_reserve(from, payload.len()) {
+            let Some(dropped_bytes) = self.drop_oldest_from_peer(from) else {
+                outcome.messages_dropped += 1;
+                outcome.bytes_dropped += payload.len() as u64;
+                return outcome;
+            };
             outcome.messages_dropped += 1;
-            outcome.bytes_dropped += payload.len() as u64;
-            return outcome;
+            outcome.bytes_dropped += dropped_bytes as u64;
         }
 
         self.bytes += payload.len();
-        self.queue.push_back((from, channel, payload.to_vec()));
+        self.len += 1;
+        let queue = self.peers.entry(from).or_default();
+        queue.bytes += payload.len();
+        queue.queue.push_back((channel, payload.to_vec()));
+        self.mark_ready(from);
         outcome.stored = true;
         outcome
+    }
+
+    fn peer_len(&self, peer: ConnectionId) -> usize {
+        self.peers.get(&peer).map_or(0, |queue| queue.queue.len())
+    }
+
+    fn peer_bytes(&self, peer: ConnectionId) -> usize {
+        self.peers.get(&peer).map_or(0, |queue| queue.bytes)
+    }
+
+    fn mark_ready(&mut self, peer: ConnectionId) {
+        if self.ready_set.insert(peer) {
+            self.ready.push_back(peer);
+        }
+    }
+
+    fn drop_oldest_from_peer(&mut self, peer: ConnectionId) -> Option<usize> {
+        let (payload_bytes, empty) = {
+            let queue = self.peers.get_mut(&peer)?;
+            let (_, payload) = queue.queue.pop_front()?;
+            queue.bytes -= payload.len();
+            (payload.len(), queue.queue.is_empty())
+        };
+        self.len -= 1;
+        self.bytes -= payload_bytes;
+        self.budget.release(peer, payload_bytes);
+        if empty {
+            let removed = self
+                .peers
+                .remove(&peer)
+                .expect("empty raw-inbox peer disappeared");
+            debug_assert_eq!(removed.bytes, 0);
+            self.ready_set.remove(&peer);
+            self.ready.retain(|ready| *ready != peer);
+        }
+        Some(payload_bytes)
     }
 }
 
 #[cfg(feature = "ffi")]
 impl Drop for RawInboxBuffer {
     fn drop(&mut self) {
-        release_bytes(&self.global_bytes, self.bytes);
+        for (peer, queue) in &self.peers {
+            self.budget.release(*peer, queue.bytes);
+        }
     }
 }
 
@@ -312,7 +453,7 @@ pub(crate) struct RuntimeShared {
     command_bytes: AtomicUsize,
     typed_inbox_bytes: Arc<AtomicUsize>,
     #[cfg(feature = "ffi")]
-    raw_inbox_bytes: Arc<AtomicUsize>,
+    raw_inbox_budget: Arc<RawInboxBudget>,
     /// Engine-facing lifecycle queue drained into ECS events in EarlyUpdate.
     pub(crate) event_buffer: Mutex<VecDeque<NetEvent>>,
     /// Independent destructive queue for the C ABI. It must not read the ECS
@@ -661,7 +802,7 @@ impl NetRuntimeHandle {
     #[cfg(feature = "ffi")]
     pub(crate) fn new_raw_inbox(&self) -> RawInboxQueue {
         Arc::new(Mutex::new(RawInboxBuffer::new(
-            self.inner.raw_inbox_bytes.clone(),
+            self.inner.raw_inbox_budget.clone(),
         )))
     }
 
@@ -1865,7 +2006,7 @@ pub(crate) fn create(
         command_bytes: AtomicUsize::new(0),
         typed_inbox_bytes: Arc::new(AtomicUsize::new(0)),
         #[cfg(feature = "ffi")]
-        raw_inbox_bytes: Arc::new(AtomicUsize::new(0)),
+        raw_inbox_budget: Arc::new(RawInboxBudget::default()),
         event_buffer: Mutex::new(VecDeque::new()),
         #[cfg(feature = "ffi")]
         ffi_event_buffer: Mutex::new(VecDeque::new()),
@@ -2050,19 +2191,98 @@ mod tests {
     #[cfg(feature = "ffi")]
     #[test]
     fn raw_inbox_releases_bytes_on_drain_and_rejects_global_pressure() {
-        let global = Arc::new(AtomicUsize::new(0));
-        let mut inbox = RawInboxBuffer::new(global.clone());
+        let budget = Arc::new(RawInboxBudget::default());
+        let mut inbox = RawInboxBuffer::new(budget.clone());
         let stored = inbox.push(ConnectionId(1), ChannelKind::ReliableOrdered, &[1, 2, 3, 4]);
         assert!(stored.stored);
-        assert_eq!(global.load(Ordering::Relaxed), 4);
+        assert_eq!(budget.total_bytes(), 4);
         assert!(inbox.pop_front().is_some());
-        assert_eq!(global.load(Ordering::Relaxed), 0);
+        assert_eq!(budget.total_bytes(), 0);
 
-        global.store(RAW_INBOX_GLOBAL_BYTE_CAPACITY - 1, Ordering::Relaxed);
+        budget
+            .total_bytes
+            .store(RAW_INBOX_GLOBAL_BYTE_CAPACITY - 1, Ordering::Relaxed);
         let dropped = inbox.push(ConnectionId(2), ChannelKind::ReliableOrdered, &[5, 6]);
         assert!(!dropped.stored);
         assert_eq!(dropped.messages_dropped, 1);
         assert_eq!(dropped.bytes_dropped, 2);
+    }
+
+    #[cfg(feature = "ffi")]
+    #[test]
+    fn raw_inbox_flood_evicts_only_the_offender_and_drains_fairly() {
+        let budget = Arc::new(RawInboxBudget::default());
+        let mut inbox = RawInboxBuffer::new(budget);
+        let offender = ConnectionId(1);
+        let healthy = ConnectionId(2);
+        for value in 0..RAW_INBOX_QUEUE_CAPACITY_PER_PEER {
+            assert!(
+                inbox
+                    .push(offender, ChannelKind::ReliableOrdered, &[value as u8])
+                    .stored
+            );
+        }
+        assert!(
+            inbox
+                .push(healthy, ChannelKind::ReliableOrdered, b"healthy")
+                .stored
+        );
+
+        let overflow = inbox.push(offender, ChannelKind::ReliableOrdered, b"newest");
+
+        assert!(overflow.stored);
+        assert_eq!(overflow.messages_dropped, 1);
+        assert_eq!(inbox.len(), RAW_INBOX_QUEUE_CAPACITY_PER_PEER + 1);
+        let first = inbox.pop_front().unwrap();
+        let second = inbox.pop_front().unwrap();
+        assert_eq!(first.0, offender);
+        assert_eq!(second.0, healthy);
+        assert_eq!(second.2, b"healthy");
+    }
+
+    #[cfg(feature = "ffi")]
+    #[test]
+    fn raw_inbox_peer_byte_limit_is_shared_across_message_types() {
+        let budget = Arc::new(RawInboxBudget::default());
+        let mut first_type = RawInboxBuffer::new(budget.clone());
+        let mut second_type = RawInboxBuffer::new(budget.clone());
+        let mut third_type = RawInboxBuffer::new(budget.clone());
+        let offender = ConnectionId(1);
+        let healthy = ConnectionId(2);
+        let half_capacity = vec![0; RAW_INBOX_BYTE_CAPACITY_PER_PEER / 2];
+
+        assert!(
+            first_type
+                .push(offender, ChannelKind::ReliableOrdered, &half_capacity)
+                .stored
+        );
+        assert!(
+            second_type
+                .push(offender, ChannelKind::ReliableOrdered, &half_capacity)
+                .stored
+        );
+
+        let offender_overflow =
+            third_type.push(offender, ChannelKind::ReliableOrdered, b"overflow");
+        assert!(!offender_overflow.stored);
+        assert_eq!(offender_overflow.messages_dropped, 1);
+        assert!(
+            third_type
+                .push(healthy, ChannelKind::ReliableOrdered, b"healthy")
+                .stored
+        );
+
+        assert!(first_type.pop_front().is_some());
+        assert!(
+            third_type
+                .push(offender, ChannelKind::ReliableOrdered, b"recovered")
+                .stored
+        );
+
+        drop(first_type);
+        drop(second_type);
+        drop(third_type);
+        assert_eq!(budget.total_bytes(), 0);
     }
 
     #[test]

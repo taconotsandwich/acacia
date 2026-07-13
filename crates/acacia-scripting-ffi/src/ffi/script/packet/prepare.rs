@@ -464,6 +464,7 @@ fn prepare_script(
         observed.fixed_revision,
         decoded_patches,
     )?;
+    let mutation_field_ids = changed_field_ids(&patches, &field_ids)?;
     let nodes = build_nodes(world, decoded_nodes)?;
     let source = ReferenceMutationSource::script(blob.type_id);
     let external_owner = external_owner(request.external_table_owner_id)?;
@@ -551,6 +552,7 @@ fn prepare_script(
         predicted_fixed_revision: predicted.fixed_revision,
         created_table,
         no_table,
+        mutation_field_ids,
     })
 }
 
@@ -632,6 +634,7 @@ fn prepare_reference(
         entry.fixed_revision(),
         decoded_patches,
     )?;
+    let mutation_field_ids = changed_field_ids(&patches, &field_ids)?;
     let nodes = build_nodes(world, decoded_nodes)?;
     let source = ReferenceMutationSource::reference(entry.concrete_type_id(), reference_id);
     let table = world
@@ -677,7 +680,29 @@ fn prepare_reference(
         predicted_fixed_revision,
         created_table: false,
         no_table: false,
+        mutation_field_ids,
     })
+}
+
+fn changed_field_ids(
+    patches: &[ReferenceMutationPatch],
+    field_ids: &acacia_scripting_core::script_packet::DeterministicFieldIds,
+) -> PacketResult<Vec<u32>> {
+    let mut changed = patches
+        .iter()
+        .filter(|patch| patch.expected() != patch.replacement())
+        .map(|patch| {
+            field_ids.id_for_name(patch.field_name()).ok_or_else(|| {
+                PacketFailure::new(
+                    PacketStatus::Internal,
+                    "mutation patch has no deterministic field ID",
+                )
+            })
+        })
+        .collect::<PacketResult<Vec<_>>>()?;
+    changed.sort_unstable();
+    changed.dedup();
+    Ok(changed)
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -129,6 +129,8 @@ mod tests {
             channel: crate::core::channel::ChannelKind::ReliableOrdered,
             message: ReplicationMessage {
                 tick: 1,
+                spawns: Vec::new(),
+                despawns: Vec::new(),
                 entries: Vec::new(),
             },
         });

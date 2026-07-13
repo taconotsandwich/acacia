@@ -22,6 +22,7 @@ use acacia_scripting_core::script_packet::wire::{
 };
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::script_packet::{Revision, RevisionExhausted};
+use acacia_scripting_core::ScriptMutationJournal;
 
 use self::decode::{decode_request, error_response, PacketFailure, PacketResult};
 use self::owner::ScriptPacketRevisionStore;
@@ -86,6 +87,9 @@ fn exchange(packet: &[u8]) -> Result<(PacketHeader, Vec<u8>), (PacketHeader, Pac
     let response = write_world(|world| {
         if world.get_resource::<ScriptStorageEpoch>().is_none() {
             world.insert_resource(ScriptStorageEpoch::default());
+        }
+        if world.get_resource::<ScriptMutationJournal>().is_none() {
+            world.insert_resource(ScriptMutationJournal::default());
         }
         if world.get_resource::<ScriptPacketRevisionStore>().is_none() {
             world.insert_resource(ScriptPacketRevisionStore::default());
@@ -174,6 +178,7 @@ pub(super) fn script_owner_removed(
     world: &mut acacia_ecs::World,
     entity_bits: u64,
     type_id: u64,
+    attachment_identity: u64,
 ) -> Result<Revision, RevisionExhausted> {
     if let Some(revisions) = world.get_resource_mut::<ScriptPacketRevisionStore>() {
         revisions.evict_owner(owner::ScriptOwnerIdentity {
@@ -181,7 +186,26 @@ pub(super) fn script_owner_removed(
             type_id,
         });
     }
-    advance_storage_epoch(world)
+    let revision = advance_storage_epoch(world)?;
+    let owner = world
+        .get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
+        .and_then(|fields| fields.script_packet_layout_id(type_id).ok())
+        .and_then(|layout_id| {
+            acacia_scripting_core::script_packet::wire::OwnerKey::script(
+                entity_bits,
+                type_id,
+                layout_id,
+                attachment_identity,
+            )
+            .ok()
+        });
+    let journal = mutation_journal(world);
+    if let Some(owner) = owner {
+        journal.record_owner_resync(owner);
+    } else {
+        journal.force_full_resync();
+    }
+    Ok(revision)
 }
 
 #[cfg(test)]
@@ -233,7 +257,9 @@ pub(super) fn script_entity_removed(
     if let Some(revisions) = world.get_resource_mut::<ScriptPacketRevisionStore>() {
         revisions.evict_entity(entity_bits);
     }
-    advance_storage_epoch(world)
+    let revision = advance_storage_epoch(world)?;
+    mutation_journal(world).force_full_resync();
+    Ok(revision)
 }
 
 pub(super) fn script_storage_reset(
@@ -242,7 +268,34 @@ pub(super) fn script_storage_reset(
     if let Some(revisions) = world.get_resource_mut::<ScriptPacketRevisionStore>() {
         revisions.clear();
     }
-    advance_storage_epoch(world)
+    let revision = advance_storage_epoch(world)?;
+    mutation_journal(world).force_full_resync();
+    Ok(revision)
+}
+
+pub(super) fn publish_field_mutations(
+    world: &mut acacia_ecs::World,
+    owner: acacia_scripting_core::script_packet::wire::OwnerKey,
+    field_ids: impl IntoIterator<Item = u32>,
+) {
+    let journal = mutation_journal(world);
+    for field_id in field_ids {
+        journal.record_field(owner, field_id);
+    }
+}
+
+pub(super) fn publish_owner_resync(
+    world: &mut acacia_ecs::World,
+    owner: acacia_scripting_core::script_packet::wire::OwnerKey,
+) {
+    mutation_journal(world).record_owner_resync(owner);
+}
+
+fn mutation_journal(world: &mut acacia_ecs::World) -> &mut ScriptMutationJournal {
+    if world.get_resource::<ScriptMutationJournal>().is_none() {
+        world.insert_resource(ScriptMutationJournal::default());
+    }
+    world.resource_mut::<ScriptMutationJournal>()
 }
 
 fn advance_storage_epoch(world: &mut acacia_ecs::World) -> Result<Revision, RevisionExhausted> {

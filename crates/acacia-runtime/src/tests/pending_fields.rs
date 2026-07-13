@@ -150,12 +150,14 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
     let mut field_map = acacia_scripting::field_map::FieldMapResource::from_entries(vec![
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(
             acacia_scripting_core::field_map::FieldBlobEntry {
+                network_schema_id: 0,
                 type_id: type_id.0,
                 layout_fingerprint: 0,
                 type_aliases: vec![],
                 blob_size: 16,
                 blob_alignment: 16,
                 fields: vec![acacia_scripting::field_map::FieldEntry {
+                    replication: Default::default(),
                     type_tag: acacia_scripting::field_map::FIELD_TAG_ASSET_REF,
                     ecs_offset: 0,
                     name: "MusicLoop".to_string(),
@@ -166,7 +168,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
                 dynamic_defaults: Vec::new(),
             },
         )
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v8 field-map fixture"),
     ]);
     field_map.register_name(SCRIPT_NAME.to_string(), type_id.0);
     world.insert_resource(field_map);

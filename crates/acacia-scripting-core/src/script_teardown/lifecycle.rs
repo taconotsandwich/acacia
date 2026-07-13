@@ -8,6 +8,8 @@ use crate::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl};
 use crate::script_type_map::ScriptTypeMap;
 use crate::ManagedScriptStore;
 
+use super::retirement::{with_script_attachment_retiring, with_script_entity_retiring};
+
 struct TeardownSlot {
     gc_handle: u64,
     entity_bits: u64,
@@ -40,10 +42,57 @@ impl EntityScriptTeardown {
 /// the entity has no scripts.
 pub fn fire_entity_script_teardown(world: &mut World, entity: Entity) {
     let teardown = collect_entity_script_teardown(world, entity);
-    let (disable, destroy) = teardown.into_entries();
-    if destroy.is_empty() {
+    if teardown.is_empty() {
         return;
     }
+    with_script_entity_retiring(world, entity, move |world| {
+        dispatch_entity_script_teardown(world, teardown);
+    });
+}
+
+pub fn fire_script_teardown(world: &mut World, entity: Entity, script_type_id: u64) {
+    let script_type_id = crate::ScriptTypeId(script_type_id);
+    let Some((entry, attachment_identity, was_lifecycle_active)) = world
+        .get_resource::<ManagedScriptStore>()
+        .and_then(|store| store.get(entity, script_type_id))
+        .map(|stored| {
+            let slot = *stored.slot();
+            (
+                DispatchLifecycleEntry {
+                    gc_handle: slot.gc_handle,
+                    entity_bits: slot.entity_bits,
+                    script_type_id: script_type_id.0,
+                },
+                stored.attachment_identity(),
+                stored.is_lifecycle_active(),
+            )
+        })
+    else {
+        return;
+    };
+    if entry.gc_handle == 0 {
+        return;
+    }
+
+    with_script_attachment_retiring(
+        world,
+        entity,
+        script_type_id,
+        attachment_identity,
+        move |world| {
+            dispatch_entity_script_teardown(
+                world,
+                EntityScriptTeardown {
+                    disable: was_lifecycle_active.then_some(entry).into_iter().collect(),
+                    destroy: vec![entry],
+                },
+            );
+        },
+    );
+}
+
+fn dispatch_entity_script_teardown(world: &mut World, teardown: EntityScriptTeardown) {
+    let (disable, destroy) = teardown.into_entries();
     let mut controls = Vec::with_capacity(2);
     if !disable.is_empty() {
         controls.push(DispatchControlBatch::Lifecycle {

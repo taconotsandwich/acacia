@@ -111,6 +111,13 @@ impl Plugin for InterpolationPlugin {
         // very first frame.
         app.add_resource(self.config);
         app.add_resource(RenderClock::new());
+        if app
+            .world
+            .get_resource::<crate::replication::entity::NetworkEntityMappings>()
+            .is_none()
+        {
+            app.add_resource(crate::replication::entity::NetworkEntityMappings::new());
+        }
         let mut registry = InterpolationRegistry::new();
         let types: Vec<InterpolatedTypeRecord> = self
             .types
@@ -254,6 +261,7 @@ where
             if let Some(buf) = world.get_resource_mut::<SnapshotBuffer<T>>() {
                 buf.remove(entity);
             }
+            world.remove_component::<T>(entity);
         });
 
     let _ = PhantomData::<T>;

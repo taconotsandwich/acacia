@@ -51,6 +51,7 @@
 //! expected to be accessed concurrently.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_core::{Entity, Resource};
 use acacia_ecs::World;
@@ -59,6 +60,16 @@ use glam::Vec3;
 use crate::core::net::ConnectionId;
 use crate::interest::grid::SpatialGrid;
 use crate::interest::relevancy::{NetworkRelevancy, RelevancyPredicate, TeamId};
+
+static NEXT_INTEREST_TRACKER_INSTANCE: AtomicU64 = AtomicU64::new(1);
+
+fn take_interest_tracker_instance() -> u64 {
+    NEXT_INTEREST_TRACKER_INSTANCE
+        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |next| {
+            next.checked_add(1)
+        })
+        .unwrap_or(0)
+}
 
 fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
     let mut drained = Vec::with_capacity(source.len());
@@ -262,11 +273,14 @@ impl Default for InterestConfig {
 ///
 /// Register via [`InterestPlugin`](crate::interest::plugin::InterestPlugin).
 pub struct InterestTracker {
+    source_instance: u64,
     grid: SpatialGrid,
     pub rules: RelevancyRules,
     config: InterestConfig,
     /// Per-connection current relevancy sets.
     client_sets: HashMap<ConnectionId, HashSet<Entity>>,
+    client_revisions: HashMap<ConnectionId, u64>,
+    next_client_revision: u64,
     /// Per-connection view origins (the "camera" position used for radius
     /// queries).
     view_origins: HashMap<ConnectionId, Vec3>,
@@ -280,10 +294,13 @@ impl InterestTracker {
     pub fn new(config: InterestConfig) -> Self {
         let cell_size = config.cell_size;
         Self {
+            source_instance: take_interest_tracker_instance(),
             grid: SpatialGrid::new(cell_size),
             rules: RelevancyRules::new(),
             config,
             client_sets: HashMap::new(),
+            client_revisions: HashMap::new(),
+            next_client_revision: 1,
             view_origins: HashMap::new(),
             spawn_queue: Vec::new(),
             despawn_queue: Vec::new(),
@@ -317,13 +334,19 @@ impl InterestTracker {
     /// Register a connection. Must be called before calling `set_view_origin`
     /// or `update`.
     pub fn add_client(&mut self, conn: ConnectionId) {
-        self.client_sets.entry(conn).or_default();
+        if self.client_sets.contains_key(&conn) {
+            return;
+        }
+        self.client_sets.insert(conn, HashSet::new());
+        let revision = self.take_client_revision();
+        self.client_revisions.insert(conn, revision);
     }
 
     /// Remove a connection and clear its relevancy set (no despawn messages
     /// are generated for departed clients).
     pub fn remove_client(&mut self, conn: ConnectionId) {
         self.client_sets.remove(&conn);
+        self.client_revisions.remove(&conn);
         self.view_origins.remove(&conn);
     }
 
@@ -473,8 +496,20 @@ impl InterestTracker {
                 self.despawn_queue.push(DespawnMessage { conn, entity });
             }
 
-            *old_set = new_set;
+            if *old_set != new_set {
+                *old_set = new_set;
+                let revision = self.take_client_revision();
+                self.client_revisions.insert(conn, revision);
+            }
         }
+    }
+
+    fn take_client_revision(&mut self) -> u64 {
+        let revision = self.next_client_revision;
+        if revision != 0 {
+            self.next_client_revision = revision.checked_add(1).unwrap_or(0);
+        }
+        revision
     }
 
     /// Convenience: run all three phases against a non-aliasing `&World`.
@@ -531,6 +566,22 @@ impl InterestTracker {
     /// not tracked at all".
     pub fn has_client(&self, conn: ConnectionId) -> bool {
         self.client_sets.contains_key(&conn)
+    }
+
+    /// Exact registration-incarnation and relevancy-set revision for a
+    /// registered client.
+    ///
+    /// Re-registering a removed client always receives a fresh revision, so a
+    /// consumer cannot miss an ABA remove/re-add transition. Zero means the
+    /// global monotonic revision space was exhausted; consumers must then
+    /// compare the exact set instead of treating the revision as stable.
+    pub fn client_revision(&self, conn: ConnectionId) -> Option<u64> {
+        self.client_revisions.get(&conn).copied()
+    }
+
+    pub(crate) fn client_source_token(&self, conn: ConnectionId) -> Option<(u64, u64)> {
+        self.client_revision(conn)
+            .map(|revision| (self.source_instance, revision))
     }
 
     /// Read-only access to the rules table.
@@ -652,6 +703,54 @@ mod tests {
 
     fn world() -> World {
         World::new()
+    }
+
+    #[test]
+    fn client_revision_changes_only_with_exact_relevancy_membership() {
+        let mut tracker = InterestTracker::new(InterestConfig::new(50.0));
+        let client = conn(1);
+        let relevant = entity(7);
+        tracker.add_client(client);
+        assert_eq!(tracker.client_revision(client), Some(1));
+
+        tracker.apply_update(ResolvedInterestUpdate {
+            new_sets: HashMap::from([(client, HashSet::new())]),
+        });
+        assert_eq!(tracker.client_revision(client), Some(1));
+
+        tracker.apply_update(ResolvedInterestUpdate {
+            new_sets: HashMap::from([(client, HashSet::from([relevant]))]),
+        });
+        assert_eq!(tracker.client_revision(client), Some(2));
+
+        tracker.apply_update(ResolvedInterestUpdate {
+            new_sets: HashMap::from([(client, HashSet::from([relevant]))]),
+        });
+        assert_eq!(tracker.client_revision(client), Some(2));
+
+        tracker.remove_client(client);
+        assert_eq!(tracker.client_revision(client), None);
+
+        tracker.add_client(client);
+        assert_eq!(tracker.client_revision(client), Some(3));
+    }
+
+    #[test]
+    fn tracker_replacement_changes_the_client_source_token() {
+        let client = conn(1);
+        let mut first = InterestTracker::new(InterestConfig::new(50.0));
+        first.add_client(client);
+        let mut replacement = InterestTracker::new(InterestConfig::new(50.0));
+        replacement.add_client(client);
+
+        assert_eq!(
+            first.client_revision(client),
+            replacement.client_revision(client)
+        );
+        assert_ne!(
+            first.client_source_token(client),
+            replacement.client_source_token(client)
+        );
     }
 
     #[test]

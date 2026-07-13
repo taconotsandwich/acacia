@@ -1,4 +1,5 @@
 mod entries;
+mod ordering;
 mod response;
 
 #[cfg(test)]
@@ -41,8 +42,13 @@ pub(crate) fn attach_pending_managed_scripts_report(
     world: &mut acacia_ecs::World,
 ) -> ManagedScriptAttachReport {
     let name_collisions = canonicalize_pending_script_names(world);
-    let (entries, skipped) = collect_pending_managed_script_entries(world, &name_collisions);
-    if entries.is_empty() && name_collisions.is_empty() && skipped.is_empty() {
+    let (entries, skipped, ordering_failures) =
+        collect_pending_managed_script_entries(world, &name_collisions);
+    if entries.is_empty()
+        && name_collisions.is_empty()
+        && skipped.is_empty()
+        && ordering_failures.is_empty()
+    {
         return ManagedScriptAttachReport::default();
     }
     let name_collision_count = name_collisions
@@ -58,7 +64,13 @@ pub(crate) fn attach_pending_managed_scripts_report(
             .iter()
             .flat_map(|collision| collision.authored_names.iter().cloned()),
     );
-    let failed_details = name_collisions
+    attempted_names.extend(ordering_failures.iter().flat_map(|failure| {
+        failure
+            .entries
+            .iter()
+            .map(|entry| entry.script_name.clone())
+    }));
+    let mut failed_details = name_collisions
         .iter()
         .flat_map(|collision| {
             collision.authored_names.iter().map(|authored_name| {
@@ -70,11 +82,24 @@ pub(crate) fn attach_pending_managed_scripts_report(
                 )
             })
         })
-        .collect();
+        .collect::<Vec<_>>();
+    for failure in &ordering_failures {
+        let blocked = failure.blocked_names.join(", ");
+        failed_details.extend(failure.entries.iter().map(|entry| {
+            format!(
+                "{} on entity {:#x}: required-script graph contains a cycle or depends on one among [{}]",
+                entry.script_name, failure.entity_bits, blocked
+            )
+        }));
+    }
+    let ordering_failure_count = ordering_failures
+        .iter()
+        .map(|failure| failure.entries.len())
+        .sum::<usize>();
     let mut report = ManagedScriptAttachReport {
-        attempted: entries.len() + name_collision_count,
+        attempted: entries.len() + name_collision_count + ordering_failure_count,
         attached: 0,
-        failed: name_collision_count,
+        failed: name_collision_count + ordering_failure_count,
         attempted_names,
         failed_details,
     };

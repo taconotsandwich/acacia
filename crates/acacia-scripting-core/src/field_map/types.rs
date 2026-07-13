@@ -4,6 +4,50 @@
 
 use std::io;
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ReplicationPolicy {
+    pub replicated: bool,
+    pub predict: bool,
+}
+
+impl ReplicationPolicy {
+    pub const NONE: Self = Self {
+        replicated: false,
+        predict: false,
+    };
+
+    pub const fn replicated(predict: bool) -> Self {
+        Self {
+            replicated: true,
+            predict,
+        }
+    }
+
+    pub const fn wire_bits(self) -> u8 {
+        (self.replicated as u8) | ((self.predict as u8) << 1)
+    }
+
+    pub(crate) fn from_wire_bits(bits: u8) -> io::Result<Self> {
+        if bits & !0b11 != 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("replication policy contains reserved bits: {bits:#04x}"),
+            ));
+        }
+        let policy = Self {
+            replicated: bits & 1 != 0,
+            predict: bits & 2 != 0,
+        };
+        if policy.predict && !policy.replicated {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "prediction requires replication",
+            ));
+        }
+        Ok(policy)
+    }
+}
+
 /// One field inside a field blob.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FieldEntry {
@@ -12,6 +56,7 @@ pub struct FieldEntry {
     /// 16=char/u16, 17=asset ref UUID bytes, 18=node/component ref UUID bytes,
     /// 20=serialized-reference RID/u64).
     pub type_tag: u8,
+    pub replication: ReplicationPolicy,
     /// Byte offset of this field within the blob.
     pub ecs_offset: u16,
     /// Original C# field name.
@@ -155,6 +200,7 @@ pub const DYNAMIC_TAG_AGGREGATE: u8 = 19;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DynamicFieldEntry {
     pub kind: DynamicFieldKind,
+    pub replication: ReplicationPolicy,
     /// Element tag for arrays/lists/sets, otherwise 0.
     pub element_tag: u8,
     /// Key tag for dictionaries, otherwise 0.
@@ -210,6 +256,8 @@ pub struct FieldBlobEntry {
     pub type_id: u64,
     /// Canonical packet/reference layout fingerprint shipped by the weaver.
     pub layout_fingerprint: u64,
+    /// Canonical multiplayer schema identity, or zero when this owner has no replicated fields.
+    pub network_schema_id: u64,
     /// xxHash64 IDs of historical fully-qualified type names.
     pub type_aliases: Vec<u64>,
     /// Total blob size in bytes (including padding).
@@ -256,7 +304,7 @@ impl FieldMapMetadata {
     }
 }
 
-pub const VERSION: u16 = 7;
+pub const VERSION: u16 = 8;
 
 pub(crate) fn u64_to_toml(value: u64) -> toml::Value {
     match i64::try_from(value) {

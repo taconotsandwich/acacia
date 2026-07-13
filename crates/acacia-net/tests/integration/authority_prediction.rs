@@ -74,8 +74,6 @@ fn authority_clamped_value_replicates_not_raw() {
     server
         .world
         .insert(server_entity, ReplicatedVelocity::from_vec(Vec3::ZERO));
-    let client_entity = client.world.spawn();
-    assert_eq!(client_entity, server_entity);
 
     // Tick once to seed the authority baseline and replicate Velocity(0).
     server.update();
@@ -85,14 +83,17 @@ fn authority_clamped_value_replicates_not_raw() {
     let observed_initial = pump_until(
         &mut server,
         &mut client,
-        |_s, c| {
-            c.world
-                .get_component::<ReplicatedVelocity>(client_entity)
-                .is_some()
+        |s, c| {
+            mapped_client_entity(s, c, server_entity).is_some_and(|entity| {
+                c.world
+                    .get_component::<ReplicatedVelocity>(entity)
+                    .is_some()
+            })
         },
         50,
     );
     assert!(observed_initial, "client never received initial Velocity");
+    let client_entity = mapped_client_entity(&server, &client, server_entity).unwrap();
 
     // Cheater: set Velocity to a magnitude WAY above max_velocity (100).
     server.world.insert(
@@ -206,15 +207,25 @@ fn prediction_bridge_reconciles_from_replication() {
         "no connection"
     );
 
-    // Spawn the predicted entity on both sides.
+    // Bind the authoritative stable identity to the client's predicted entity
+    // so the incoming spawn hydrates it instead of allocating another slot.
     let server_entity = server.world.spawn();
     server
         .world
         .insert(server_entity, Position::from_vec(Vec3::new(42.0, 0.0, 0.0)));
     let client_entity = client.world.spawn();
-    assert_eq!(client_entity, server_entity);
-    // It is index=0, generation=1 — matches the bridge's predicted_entity.
     assert_eq!(client_entity, Entity::new(0, 1));
+    let client_peer = client.world.resource::<Net>().connections()[0];
+    client
+        .world
+        .resource_mut::<NetworkEntityMappings>()
+        .reserve(
+            client_peer,
+            NetworkEntityId::new(1).unwrap(),
+            client_entity,
+            InboundEntityDomain::Components,
+        )
+        .unwrap();
 
     // Drive ticks. We expect:
     //  1. Replication ships Position(42).

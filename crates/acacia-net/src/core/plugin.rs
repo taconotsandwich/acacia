@@ -252,6 +252,15 @@ fn do_build(app: &mut App, state: PluginState) {
 
     app.add_event::<NetEvent>();
 
+    #[cfg(feature = "replication")]
+    if app
+        .world
+        .get_resource::<crate::replication::ReplicationBridgeSession>()
+        .is_none()
+    {
+        app.add_resource(crate::replication::ReplicationBridgeSession::new());
+    }
+
     #[cfg(feature = "tap")]
     {
         let tap = RawTap::new();

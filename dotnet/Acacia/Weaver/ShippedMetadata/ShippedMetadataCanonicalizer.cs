@@ -32,11 +32,11 @@ internal static class ShippedMetadataCanonicalizer
                 error);
         }
 
-        if (manifest.SchemaVersion != 5)
+        if (manifest.SchemaVersion != 6)
         {
             throw new WeaverException(
                 $"assembly '{assemblyIdentity}' has unsupported ECS field manifest schema " +
-                $"version {manifest.SchemaVersion}; expected 5.");
+                $"version {manifest.SchemaVersion}; expected 6.");
         }
 
         ManifestType[] scriptTypes = manifest.Types
@@ -153,12 +153,22 @@ internal static class ShippedMetadataCanonicalizer
             fullName,
             assemblyIdentity,
             contracts)).ToArray();
+        if (isReferenceType &&
+            (fixedFields.Any(field => field.Replicated) ||
+             dynamicFields.Any(field => field.Replicated)))
+        {
+            throw new WeaverException(
+                $"reference type '{fullName}' cannot declare owner replication policy.");
+        }
         ValidateAcceptedNames(fullName, fixedFields, dynamicFields);
 
         CanonicalStructLayout layout = ComputeLayout(fixedFields);
         (ulong fingerprint, byte[] signature) = isReferenceType
             ? ComputeReferenceFingerprint(fullName, fixedFields, dynamicFields, layout)
             : ComputeScriptFingerprint(fullName, fixedFields, dynamicFields, layout);
+        ulong networkSchemaId = isReferenceType
+            ? 0
+            : ComputeNetworkSchemaId(fullName, dynamicFields, layout);
         string fieldTable = BuildFieldTable(fixedFields, dynamicFields, layout);
         return new CanonicalTypeMetadata(
             fullName,
@@ -168,6 +178,7 @@ internal static class ShippedMetadataCanonicalizer
             dynamicFields,
             layout,
             fingerprint,
+            networkSchemaId,
             signature,
             fieldTable,
             isReferenceType);
@@ -224,12 +235,15 @@ internal static class ShippedMetadataCanonicalizer
             tag == ReferenceRidTag,
             $"fixed field '{owner}.{name}'",
             contracts);
+        ValidateReplicationPolicy(owner, name, source.Replicated, source.Predict);
         return new CanonicalFixedField(
             name,
             rustType,
             source.Size,
             source.Align,
             tag,
+            source.Replicated,
+            source.Predict,
             aliases,
             source.DefaultValue.Clone(),
             contract);
@@ -296,12 +310,15 @@ internal static class ShippedMetadataCanonicalizer
             hasDirectReference,
             $"dynamic field '{owner}.{name}'",
             contracts);
+        ValidateReplicationPolicy(owner, name, source.Replicated, source.Predict);
         return new CanonicalDynamicField(
             name,
             kind,
             elementTag,
             keyTag,
             valueTag,
+            source.Replicated,
+            source.Predict,
             aliases,
             source.DefaultValue.Clone(),
             contract,
@@ -630,6 +647,177 @@ internal static class ShippedMetadataCanonicalizer
         return FinishFingerprint(bytes, fullName, "reference");
     }
 
+    private static ulong ComputeNetworkSchemaId(
+        string fullName,
+        IReadOnlyList<CanonicalDynamicField> dynamicFields,
+        CanonicalStructLayout layout,
+        IReadOnlyDictionary<string, CanonicalReferenceContract>? mergedContracts = null)
+    {
+        CanonicalFieldLayout[] fixedFields = layout.Fields
+            .OrderBy(field => field.Offset)
+            .ThenBy(field => field.Field.Name, StringComparer.Ordinal)
+            .ThenBy(field => field.Field.TypeTag)
+            .ToArray();
+        CanonicalDynamicField[] orderedDynamic = dynamicFields
+            .OrderBy(field => field.Name, StringComparer.Ordinal)
+            .ToArray();
+        int selectedCount = fixedFields.Count(field => field.Field.Replicated) +
+            orderedDynamic.Count(field => field.Replicated);
+        if (selectedCount == 0)
+            return 0;
+
+        var bytes = new List<byte>();
+        PushString(bytes, "acacia-script-network-schema-v1");
+        PushUInt32(bytes, checked((uint)selectedCount));
+        uint fieldId = 1;
+        foreach (CanonicalFieldLayout field in fixedFields)
+        {
+            if (field.Field.Replicated)
+            {
+                PushUInt32(bytes, fieldId);
+                bytes.Add(0);
+                bytes.Add(ReplicationPolicyByte(field.Field.Replicated, field.Field.Predict));
+                bytes.Add(field.Field.TypeTag);
+                if (field.Field.TypeTag == ReferenceRidTag)
+                {
+                    PushNetworkContract(
+                        bytes,
+                        field.Field.ReferenceContract,
+                        field.Field.Name,
+                        mergedContracts);
+                }
+            }
+            fieldId = checked(fieldId + 1);
+        }
+        foreach (CanonicalDynamicField field in orderedDynamic)
+        {
+            if (field.Replicated)
+            {
+                PushUInt32(bytes, fieldId);
+                bytes.Add(1);
+                bytes.Add(ReplicationPolicyByte(field.Replicated, field.Predict));
+                bytes.Add(field.Kind);
+                bytes.Add(field.ElementTag);
+                bytes.Add(field.KeyTag);
+                bytes.Add(field.ValueTag);
+                PushNetworkAggregateLayout(bytes, field.ElementLayout, mergedContracts);
+                PushNetworkAggregateLayout(bytes, field.KeyLayout, mergedContracts);
+                PushNetworkAggregateLayout(bytes, field.ValueLayout, mergedContracts);
+                switch (field.Kind)
+                {
+                    case 0 when field.ValueTag == ReferenceRidTag:
+                    case 3 when field.ValueTag == ReferenceRidTag:
+                        PushNetworkContract(
+                            bytes,
+                            field.ReferenceContract,
+                            field.Name,
+                            mergedContracts);
+                        break;
+                    case 1 or 2 or 4 when field.ElementTag == ReferenceRidTag:
+                        PushNetworkContract(
+                            bytes,
+                            field.ReferenceContract,
+                            field.Name,
+                            mergedContracts);
+                        break;
+                }
+            }
+            fieldId = checked(fieldId + 1);
+        }
+
+        ulong id = XxHash64.Hash(bytes.ToArray());
+        if (id == 0)
+            throw new WeaverException($"script type '{fullName}' produced reserved network schema ID zero.");
+        return id;
+    }
+
+    private static void PushNetworkAggregateLayout(
+        List<byte> bytes,
+        IReadOnlyList<CanonicalAggregateLeaf> layout,
+        IReadOnlyDictionary<string, CanonicalReferenceContract>? mergedContracts)
+    {
+        CanonicalAggregateLeaf[] leaves = layout
+            .OrderBy(leaf => leaf.Path, StringComparer.Ordinal)
+            .ThenBy(leaf => leaf.Tag)
+            .ToArray();
+        PushUInt32(bytes, checked((uint)leaves.Length));
+        foreach (CanonicalAggregateLeaf leaf in leaves)
+        {
+            PushString(bytes, leaf.Path);
+            bytes.Add(leaf.Tag);
+            if (leaf.Tag == ReferenceRidTag)
+                PushNetworkContract(bytes, leaf.ReferenceContract, leaf.Path, mergedContracts);
+        }
+    }
+
+    private static void PushNetworkContract(
+        List<byte> bytes,
+        CanonicalReferenceContract? contract,
+        string context,
+        IReadOnlyDictionary<string, CanonicalReferenceContract>? mergedContracts)
+    {
+        CanonicalReferenceContract required = contract
+            ?? throw new WeaverException($"network RID field '{context}' has no reference contract.");
+        if (mergedContracts is not null)
+        {
+            string declaredType = required.DeclaredType;
+            if (!mergedContracts.TryGetValue(
+                    declaredType,
+                    out CanonicalReferenceContract? mergedContract) ||
+                mergedContract is null)
+            {
+                throw new WeaverException(
+                    $"network RID field '{context}' references missing merged contract " +
+                    $"'{declaredType}'.");
+            }
+            required = mergedContract;
+        }
+        PushString(bytes, required.DeclaredType);
+        CanonicalReferenceImplementer[] implementers = required.Implementers
+            .OrderBy(implementer => implementer.FullName, StringComparer.Ordinal)
+            .ToArray();
+        PushUInt32(bytes, checked((uint)implementers.Length));
+        foreach (CanonicalReferenceImplementer implementer in implementers)
+        {
+            PushString(bytes, implementer.FullName);
+            PushUInt64(bytes, implementer.TypeId);
+        }
+    }
+
+    internal static CanonicalTypeMetadata RecomputeNetworkSchemaId(
+        CanonicalTypeMetadata type,
+        IReadOnlyDictionary<string, CanonicalReferenceContract> mergedContracts)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(mergedContracts);
+        return type with
+        {
+            NetworkSchemaId = type.IsReferenceType
+                ? 0
+                : ComputeNetworkSchemaId(
+                    type.FullName,
+                    type.DynamicFields,
+                    type.Layout,
+                    mergedContracts),
+        };
+    }
+
+    private static void ValidateReplicationPolicy(
+        string owner,
+        string field,
+        bool replicated,
+        bool predict)
+    {
+        if (predict && !replicated)
+        {
+            throw new WeaverException(
+                $"field '{owner}.{field}' enables prediction without replication.");
+        }
+    }
+
+    private static byte ReplicationPolicyByte(bool replicated, bool predict) =>
+        checked((byte)((replicated ? 1 : 0) | (predict ? 2 : 0)));
+
     private static (ulong Id, byte[] Signature) FinishFingerprint(
         List<byte> bytes,
         string fullName,
@@ -843,6 +1031,13 @@ internal static class ShippedMetadataCanonicalizer
     {
         Span<byte> encoded = stackalloc byte[sizeof(uint)];
         BinaryPrimitives.WriteUInt32LittleEndian(encoded, value);
+        bytes.AddRange(encoded.ToArray());
+    }
+
+    private static void PushUInt64(List<byte> bytes, ulong value)
+    {
+        Span<byte> encoded = stackalloc byte[sizeof(ulong)];
+        BinaryPrimitives.WriteUInt64LittleEndian(encoded, value);
         bytes.AddRange(encoded.ToArray());
     }
 

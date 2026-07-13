@@ -4,11 +4,16 @@ use acacia_core::{ComponentTypeId, Entity};
 
 use crate::core::error::NetError;
 use crate::replication::acks::{ClientAckCursor, ConnectionAckState};
+use crate::replication::entity::NetworkEntityId;
 use crate::replication::wire::{DeltaEntry, ReplicatedTypeId, ReplicationMessage};
 
 use super::client::{send_pending_ack_with, tick_is_newer, tick_is_newest};
-use super::server::{entity_bits, send_outbound_with, PendingUpdate};
+use super::server::{send_outbound_with, PendingUpdate};
 use super::state::{CacheEntry, EncodeFullCache};
+
+fn network_id(value: u64) -> NetworkEntityId {
+    NetworkEntityId::new(value).unwrap()
+}
 
 #[test]
 fn replication_tick_freshness_is_wraparound_safe() {
@@ -95,8 +100,10 @@ fn outbound_backpressure_does_not_create_pending_state() {
     state.baselines.insert(key, vec![1].into());
     let message = ReplicationMessage {
         tick: 11,
+        spawns: Vec::new(),
+        despawns: Vec::new(),
         entries: vec![DeltaEntry {
-            entity: entity_bits(entity),
+            entity: network_id(1),
             type_id: 3,
             full: false,
             payload: vec![1],
@@ -160,10 +167,13 @@ fn oversized_batch_splits_once_and_requeues_the_tail() {
     assert_eq!(state.take_dirty_keys(4), keys);
     let message = ReplicationMessage {
         tick: 11,
+        spawns: Vec::new(),
+        despawns: Vec::new(),
         entries: keys
             .iter()
-            .map(|(entity, _component)| DeltaEntry {
-                entity: entity_bits(*entity),
+            .enumerate()
+            .map(|(index, (_entity, _component))| DeltaEntry {
+                entity: network_id(index as u64 + 1),
                 type_id: 3,
                 full: true,
                 payload: vec![1],
@@ -216,10 +226,13 @@ fn backpressure_after_split_requeues_the_whole_batch_in_order() {
     state.take_dirty_keys(4);
     let message = ReplicationMessage {
         tick: 11,
+        spawns: Vec::new(),
+        despawns: Vec::new(),
         entries: keys
             .iter()
-            .map(|(entity, _component)| DeltaEntry {
-                entity: entity_bits(*entity),
+            .enumerate()
+            .map(|(index, (_entity, _component))| DeltaEntry {
+                entity: network_id(index as u64 + 1),
                 type_id: 3,
                 full: true,
                 payload: vec![1],
@@ -261,8 +274,10 @@ fn singleton_oversize_is_quarantined_until_the_value_changes() {
     state.take_dirty_keys(1);
     let message = ReplicationMessage {
         tick: 11,
+        spawns: Vec::new(),
+        despawns: Vec::new(),
         entries: vec![DeltaEntry {
-            entity: entity_bits(key.0),
+            entity: network_id(1),
             type_id: 3,
             full: true,
             payload: vec![1],
@@ -329,6 +344,8 @@ fn heartbeat_backpressure_keeps_the_heartbeat_retryable() {
     state.record_sent_message(Some(17));
     let heartbeat = ReplicationMessage {
         tick: 18,
+        spawns: Vec::new(),
+        despawns: Vec::new(),
         entries: Vec::new(),
     };
 
@@ -352,3 +369,5 @@ fn heartbeat_backpressure_keeps_the_heartbeat_retryable() {
     .unwrap();
     assert!(!state.heartbeat_due());
 }
+
+mod validation;

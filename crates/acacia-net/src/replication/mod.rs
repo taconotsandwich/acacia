@@ -25,16 +25,77 @@
 
 pub mod acks;
 pub mod applied;
+pub mod bridge;
+pub mod ecs_ir_client;
+pub mod ecs_ir_runtime;
+pub mod ecs_ir_server;
+pub mod ecs_ir_wire;
+pub mod entity;
 pub mod plugin;
 pub mod registry;
+pub mod schema;
+pub mod script;
+pub mod script_reference;
 pub mod systems;
 pub mod ticks;
 pub mod wire;
 
 pub use acks::{ClientAckCursor, ConnectionAckState, ReplicationAcks};
 pub use applied::{clear_replication_applied, AppliedMessage, ReplicationApplied};
+pub use bridge::{
+    ReplicationBridgeBatch, ReplicationBridgeDisconnectLease, ReplicationBridgeError,
+    ReplicationBridgeLease, ReplicationBridgeRole, ReplicationBridgeSession,
+    ReplicationBridgeStatus, MAX_REPLICATION_BRIDGE_BATCHES,
+    MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER, MAX_REPLICATION_BRIDGE_BYTES,
+    MAX_REPLICATION_BRIDGE_BYTES_PER_PEER, MAX_REPLICATION_BRIDGE_DISCONNECT_REQUESTS,
+    MAX_REPLICATION_BRIDGE_PEERS,
+};
+pub use ecs_ir_client::{EcsIrClientApplyError, EcsIrClientReplication};
+pub use ecs_ir_runtime::{
+    EcsIrReplicationPlugin, EcsIrReplicationStatus, ECS_IR_APPLY_SET, ECS_IR_EMIT_SET,
+    MAX_ECS_IR_RUNTIME_ERROR_BYTES,
+};
+pub use ecs_ir_server::{
+    EcsIrServerEmission, EcsIrServerError, EcsIrServerPeerFailure, EcsIrServerReplication,
+    MAX_ECS_IR_SERVER_SCRIPTS,
+};
+pub use ecs_ir_wire::{
+    decode_ecs_ir_message, encode_ecs_ir_message, EcsIrAck, EcsIrMessage, EcsIrScriptKey,
+    EcsIrSnapshotBatch, EcsIrWireError, MAX_SCRIPT_SNAPSHOTS_PER_BATCH,
+};
+pub use entity::{
+    InboundEntityDomain, InboundEntityLeaseState, InboundEntityRelease, NetworkEntityAllocator,
+    NetworkEntityError, NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry,
+    NetworkEntityRegistryDomain, MAX_ACTIVE_NETWORK_ENTITIES, MAX_NETWORK_ENTITY_MAPPINGS,
+    MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER, MAX_NETWORK_ENTITY_PEERS,
+};
 pub use plugin::{Replicated, ReplicationPlugin, ReplicationRole};
 pub use registry::{ReplicatedTypeRecord, ReplicationRegistry};
 pub use systems::ReplicationBudgets;
+pub use schema::{
+    PeerSchemaReadiness, SchemaGeneration, SchemaHandshakeError, ScriptReplicationSchema,
+    ScriptSchemaAccept, ScriptSchemaDigest, ScriptSchemaHandshake, ScriptSchemaOffer,
+    ScriptSchemaRow, ScriptSchemaRows, MAX_SCHEMA_HANDSHAKE_PEERS, MAX_SCRIPT_SCHEMA_ROWS,
+};
+pub use script::{
+    decode_script_snapshot, discover_script_replication_catalog, encode_script_snapshot,
+    extract_script_snapshot, prepare_script_snapshot, DetachedScriptReferences,
+    PreparedScriptApply, PreparedScriptReferenceApply, PreparedScriptStorageApply,
+    ReplicatedRecordId, ScriptFieldRecord, ScriptFieldSchema, ScriptFieldStorage,
+    ScriptRecordSchema, ScriptReferenceAttachment, ScriptReplicationCatalog,
+    ScriptReplicationError, ScriptSnapshot, MAX_SCRIPT_FIELDS_PER_SNAPSHOT,
+    MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES, MAX_SCRIPT_SNAPSHOT_BYTES,
+};
+pub use script_reference::{
+    detach_script_reference_fields, resolve_script_reference_fields,
+    resolve_script_reference_fields_in_transaction, NetworkReferenceApplyContext,
+    NetworkReferenceId, NetworkReferenceMap, ScriptReferenceCompositionError,
+    MAX_NETWORK_REFERENCES_PER_ENTITY, MAX_NETWORK_REFERENCE_ID, MAX_SCRIPT_REFERENCE_GRAPH_NODES,
+    MAX_SCRIPT_REFERENCE_GRAPH_PAYLOAD_BYTES, MAX_SCRIPT_REFERENCE_ROOT_OCCURRENCES,
+    SCRIPT_REFERENCE_GRAPH_LIMITS,
+};
 pub use ticks::{ReplicationClock, ReplicationTicks};
-pub use wire::{DeltaEntry, ReplicatedTypeId, ReplicationAck, ReplicationMessage};
+pub use wire::{
+    DeltaEntry, ReplicatedTypeId, ReplicationAck, ReplicationMessage,
+    MAX_REPLICATION_ENTRIES_PER_MESSAGE, MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
+};

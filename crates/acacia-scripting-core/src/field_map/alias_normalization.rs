@@ -229,18 +229,21 @@ mod tests {
 
     fn entry() -> FieldBlobEntry {
         crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            network_schema_id: 0,
             type_id: 1,
             layout_fingerprint: 0,
             type_aliases: vec![],
             blob_size: 8,
             blob_alignment: 4,
             fields: vec![FieldEntry {
+                replication: Default::default(),
                 type_tag: DYNAMIC_TAG_I32,
                 ecs_offset: 0,
                 name: "Stats.Count".into(),
                 aliases: vec!["Old.Count".into()],
             }],
             dynamic_fields: vec![DynamicFieldEntry {
+                replication: Default::default(),
                 kind: DynamicFieldKind::List,
                 element_tag: DYNAMIC_TAG_AGGREGATE,
                 key_tag: 0,
@@ -258,7 +261,7 @@ mod tests {
             default_blob: vec![0; 8],
             dynamic_defaults: Vec::<DynamicFieldDefault>::new(),
         })
-        .expect("seal canonical v7 field-map fixture")
+        .expect("seal canonical v8 field-map fixture")
     }
 
     #[test]
@@ -305,6 +308,7 @@ mod tests {
         entry.fields.clear();
         entry.dynamic_fields = vec![
             DynamicFieldEntry {
+                replication: Default::default(),
                 kind: DynamicFieldKind::Dictionary,
                 element_tag: 0,
                 key_tag: DYNAMIC_TAG_AGGREGATE,
@@ -316,6 +320,7 @@ mod tests {
                 value_layout: layout(),
             },
             DynamicFieldEntry {
+                replication: Default::default(),
                 kind: DynamicFieldKind::Set,
                 element_tag: DYNAMIC_TAG_AGGREGATE,
                 key_tag: 0,

@@ -37,7 +37,7 @@ pub(crate) use acacia_scripting_core::script_type_map::ScriptTypeMap;
 pub(crate) use acacia_scripting_core::{
     DynamicFieldValue, FfiEntity, FfiGCHandle, FfiScriptTypeId, ManagedScriptEntry,
     ManagedScriptStore, PendingScriptFields, ReferenceId, ReferencePayload, ScriptReferenceTable,
-    ScriptSlot, StatusCode,
+    ScriptFieldMutation, ScriptMutationBatch, ScriptMutationJournal, ScriptSlot, StatusCode,
 };
 
 pub(in crate::ffi::script::packet::tests) use crate::ffi::script::packet::install::live_handles;

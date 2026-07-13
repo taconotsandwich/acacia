@@ -8,6 +8,7 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     #[cfg(feature = "acacia-net")]
     if config.has_package("acacia-net") {
         app.add_plugin(acacia_net::NetPlugin::new());
+        app.add_plugin(acacia_net::EcsIrReplicationPlugin);
     }
     #[cfg(feature = "internal-server-http")]
     if config.has_package("acacia-http") {
@@ -49,7 +50,7 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
 
 #[cfg(all(test, feature = "acacia-net"))]
 mod tests {
-    use acacia_net::NetworkSession;
+    use acacia_net::{EcsIrReplicationStatus, NetworkSession};
 
     use super::*;
 
@@ -65,6 +66,7 @@ mod tests {
 
         let session = app.world.resource::<NetworkSession>();
         assert_eq!(session.status(), acacia_net::SessionStatus::default());
+        assert!(app.world.get_resource::<EcsIrReplicationStatus>().is_some());
         app.shutdown();
     }
 }

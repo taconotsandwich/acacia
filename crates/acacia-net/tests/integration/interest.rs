@@ -101,12 +101,6 @@ fn replication_plus_interest_gates_per_client() {
         tracker.track_entity(outside_entity, Vec3::new(1000.0, 0.0, 0.0));
     }
 
-    // Client pre-spawns matching entities.
-    let client_inside = client.world.spawn();
-    let client_outside = client.world.spawn();
-    assert_eq!(client_inside, inside_entity);
-    assert_eq!(client_outside, outside_entity);
-
     // We need to drive the InterestTracker manually because we did not add
     // the InterestPlugin (we wanted full control to assert the gating).
     // Run the three-phase update once before each tick.
@@ -133,9 +127,8 @@ fn replication_plus_interest_gates_per_client() {
         server.update();
         client.update();
         // Stop once the client sees the inside entity replicated.
-        let has_inside = client
-            .world
-            .get_component::<Health>(client_inside)
+        let has_inside = mapped_client_entity(&server, &client, inside_entity)
+            .and_then(|entity| client.world.get_component::<Health>(entity))
             .is_some();
         if has_inside {
             break;
@@ -146,6 +139,7 @@ fn replication_plus_interest_gates_per_client() {
         iters < 50,
         "client never received inside entity within 50 ticks"
     );
+    let client_inside = mapped_client_entity(&server, &client, inside_entity).unwrap();
 
     // Inside entity replicated, outside entity did NOT (relevancy gating).
     assert_eq!(
@@ -155,11 +149,17 @@ fn replication_plus_interest_gates_per_client() {
             max: 100.0
         })
     );
-    assert_eq!(
-        client.world.get_component::<Health>(client_outside),
-        None,
-        "outside entity should NOT have been replicated (interest gating)"
-    );
+    let outside_network_id = server
+        .world
+        .resource::<NetworkEntityRegistry>()
+        .id_for(outside_entity)
+        .unwrap();
+    let client_peer = client.world.resource::<Net>().connections()[0];
+    assert!(client
+        .world
+        .resource::<NetworkEntityMappings>()
+        .resolve(client_peer, outside_network_id)
+        .is_none());
 
     // Move the outside entity inside the radius. It should now replicate.
     {
@@ -171,9 +171,8 @@ fn replication_plus_interest_gates_per_client() {
         drive(&mut server);
         server.update();
         client.update();
-        if client
-            .world
-            .get_component::<Health>(client_outside)
+        if mapped_client_entity(&server, &client, outside_entity)
+            .and_then(|entity| client.world.get_component::<Health>(entity))
             .is_some()
         {
             break;
@@ -184,12 +183,60 @@ fn replication_plus_interest_gates_per_client() {
         moved_iters < 50,
         "outside entity never replicated after moving into radius"
     );
+    let client_outside = mapped_client_entity(&server, &client, outside_entity).unwrap();
     assert_eq!(
         client.world.get_component::<Health>(client_outside),
         Some(&Health {
             current: 50.0,
             max: 50.0
         })
+    );
+
+    let stable_inside_id = server
+        .world
+        .resource::<NetworkEntityRegistry>()
+        .id_for(inside_entity)
+        .unwrap();
+    server
+        .world
+        .resource_mut::<InterestTracker>()
+        .update_position(inside_entity, Vec3::new(1000.0, 0.0, 0.0));
+    let left = (0..50).any(|_| {
+        drive(&mut server);
+        server.update();
+        client.update();
+        client
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(client_peer, stable_inside_id)
+            .is_none()
+    });
+    assert!(left, "interest leave did not despawn the client entity");
+    assert!(!client.world.is_alive(client_inside));
+
+    server
+        .world
+        .resource_mut::<InterestTracker>()
+        .update_position(inside_entity, Vec3::new(5.0, 0.0, 0.0));
+    let reentered = (0..50).any(|_| {
+        drive(&mut server);
+        server.update();
+        client.update();
+        mapped_client_entity(&server, &client, inside_entity)
+            .and_then(|entity| client.world.get_component::<Health>(entity))
+            .is_some()
+    });
+    assert!(reentered, "interest re-entry did not rehydrate the entity");
+    assert_eq!(
+        server
+            .world
+            .resource::<NetworkEntityRegistry>()
+            .id_for(inside_entity),
+        Some(stable_inside_id)
+    );
+    assert_ne!(
+        mapped_client_entity(&server, &client, inside_entity).unwrap(),
+        client_inside
     );
 }
 
@@ -239,11 +286,6 @@ fn interest_reentry_refreshes_after_ack_advances_while_absent() {
         tracker.track_entity(entity_b, Vec3::new(10.0, 0.0, 0.0));
     }
 
-    let client_a = client.world.spawn();
-    let client_b = client.world.spawn();
-    assert_eq!(client_a, entity_a);
-    assert_eq!(client_b, entity_b);
-
     let drive_interest = |server: &mut App| {
         let plan = server.world.resource::<InterestTracker>().plan_update();
         let resolved = plan.resolve_custom(&server.world);
@@ -259,8 +301,12 @@ fn interest_reentry_refreshes_after_ack_advances_while_absent() {
         server.update();
         client.update();
 
-        let client_has_both = client.world.get_component::<Health>(client_a).is_some()
-            && client.world.get_component::<Health>(client_b).is_some();
+        let client_has_both = mapped_client_entity(&server, &client, entity_a)
+            .and_then(|entity| client.world.get_component::<Health>(entity))
+            .is_some()
+            && mapped_client_entity(&server, &client, entity_b)
+                .and_then(|entity| client.world.get_component::<Health>(entity))
+                .is_some();
         let server_has_both_baselines = server
             .world
             .resource::<ReplicationAcks>()
@@ -281,6 +327,8 @@ fn interest_reentry_refreshes_after_ack_advances_while_absent() {
         }
     }
     assert!(initial_state_acked, "initial state was not acknowledged");
+    let client_a = mapped_client_entity(&server, &client, entity_a).unwrap();
+    let client_b = mapped_client_entity(&server, &client, entity_b).unwrap();
 
     server
         .world
@@ -309,6 +357,8 @@ fn interest_reentry_refreshes_after_ack_advances_while_absent() {
             .any(|(entity, _component)| *entity == entity_a),
         "interest exit must discard pending snapshots"
     );
+    assert!(mapped_client_entity(&server, &client, entity_a).is_none());
+    assert!(!client.world.is_alive(client_a));
 
     server
         .world
@@ -361,9 +411,8 @@ fn interest_reentry_refreshes_after_ack_advances_while_absent() {
         drive_interest(&mut server);
         server.update();
         client.update();
-        if client
-            .world
-            .get_component::<Health>(client_a)
+        if mapped_client_entity(&server, &client, entity_a)
+            .and_then(|entity| client.world.get_component::<Health>(entity))
             .is_some_and(|health| health.current == 125.0)
         {
             refreshed = true;
@@ -373,6 +422,10 @@ fn interest_reentry_refreshes_after_ack_advances_while_absent() {
     assert!(
         refreshed,
         "entity must receive a full refresh after re-entering interest"
+    );
+    assert_ne!(
+        mapped_client_entity(&server, &client, entity_a).unwrap(),
+        client_a
     );
 }
 

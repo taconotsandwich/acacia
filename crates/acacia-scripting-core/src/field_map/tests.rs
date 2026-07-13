@@ -7,26 +7,165 @@ use super::{
     load_named_field_map, parse_field_map, parse_named_field_map, remap_dynamic_node_refs,
     toml_to_blob, try_apply_toml_to_blob, validate_dynamic_field_payload,
     validate_dynamic_role_payload, AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry,
-    DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry, FieldEntry, FieldMapResource,
-    ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
-    ReferenceImplementer, ReferenceTypeEntry, SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE,
-    DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32,
-    DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U64,
-    DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF,
-    FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID, VERSION,
+    DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry, FieldEntry, FieldMapMetadata,
+    FieldMapResource, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
+    ReferenceImplementer, ReferenceTypeEntry, ReplicationPolicy, SerializedTypeOwnerKind,
+    DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_I16,
+    DYNAMIC_TAG_I32, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
+    DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3,
+    DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID,
+    MAX_REFERENCE_RID, VERSION,
 };
 
 const MALFORMED_LAYOUT_FINGERPRINT: u64 = u64::MAX;
 
 #[test]
+fn network_schema_is_selected_shape_and_policy_only() {
+    let base = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: 0x4e37,
+        layout_fingerprint: 0,
+        type_aliases: Vec::new(),
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            replication: ReplicationPolicy::replicated(false),
+            type_tag: DYNAMIC_TAG_I32,
+            ecs_offset: 0,
+            name: "Health".into(),
+            aliases: Vec::new(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: vec![0; 4],
+        dynamic_defaults: Vec::new(),
+    })
+    .unwrap();
+    assert_ne!(base.network_schema_id, 0);
+
+    let mut predicted = base.clone();
+    predicted.fields[0].replication = ReplicationPolicy::replicated(true);
+    predicted.layout_fingerprint =
+        crate::field_map::canonical_script_layout_fingerprint(&predicted).unwrap();
+    predicted.network_schema_id =
+        crate::field_map::canonical_network_schema_id(&predicted).unwrap();
+    assert_eq!(predicted.layout_fingerprint, base.layout_fingerprint);
+    assert_ne!(predicted.network_schema_id, base.network_schema_id);
+
+    let mut changed_shape = base.clone();
+    changed_shape.fields[0].type_tag = DYNAMIC_TAG_U32;
+    changed_shape.layout_fingerprint =
+        crate::field_map::canonical_script_layout_fingerprint(&changed_shape).unwrap();
+    changed_shape.network_schema_id =
+        crate::field_map::canonical_network_schema_id(&changed_shape).unwrap();
+    assert_ne!(changed_shape.layout_fingerprint, base.layout_fingerprint);
+    assert_ne!(changed_shape.network_schema_id, base.network_schema_id);
+
+    let mut unrelated_shape = base.clone();
+    unrelated_shape.blob_size = 8;
+    unrelated_shape.fields.push(FieldEntry {
+        replication: ReplicationPolicy::NONE,
+        type_tag: DYNAMIC_TAG_I32,
+        ecs_offset: 4,
+        name: "LocalOnly".into(),
+        aliases: Vec::new(),
+    });
+    unrelated_shape.default_blob.resize(8, 0);
+    unrelated_shape.layout_fingerprint =
+        crate::field_map::canonical_script_layout_fingerprint(&unrelated_shape).unwrap();
+    unrelated_shape.network_schema_id =
+        crate::field_map::canonical_network_schema_id(&unrelated_shape).unwrap();
+    assert_ne!(unrelated_shape.layout_fingerprint, base.layout_fingerprint);
+    assert_eq!(unrelated_shape.network_schema_id, base.network_schema_id);
+}
+
+#[test]
+fn network_schema_matches_weaver_for_dynamic_aggregate_reference_contract() {
+    let owner_type_id = 0x4e37;
+    let mut entry = FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: owner_type_id,
+        layout_fingerprint: 0,
+        type_aliases: Vec::new(),
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![DynamicFieldEntry {
+            kind: DynamicFieldKind::Array,
+            replication: ReplicationPolicy::replicated(true),
+            element_tag: DYNAMIC_TAG_AGGREGATE,
+            key_tag: 0,
+            value_tag: 0,
+            name: "Values".into(),
+            aliases: Vec::new(),
+            element_layout: vec![
+                AggregateLeaf {
+                    path: "Nested.Count".into(),
+                    tag: DYNAMIC_TAG_I32,
+                    aliases: Vec::new(),
+                },
+                AggregateLeaf {
+                    path: "Nested.Payload".into(),
+                    tag: FIELD_TAG_REFERENCE_RID,
+                    aliases: Vec::new(),
+                },
+            ],
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
+        }],
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
+    };
+    let contracts = vec![ReferenceContract {
+        declared_type: "Contracts.IPayload".into(),
+        implementers: vec![ReferenceImplementer {
+            full_name: "Metadata.Payload".into(),
+            type_id: xxhash_rust::xxh64::xxh64(b"Metadata.Payload", 0),
+        }],
+    }];
+    let bindings = vec![ReferenceBinding {
+        owner_kind: SerializedTypeOwnerKind::Script,
+        owner_type_id,
+        field_name: "Values".into(),
+        role: ReferenceFieldRole::Dynamic {
+            role: DynamicReferenceRole::Element,
+            aggregate_path: Some("Nested.Payload".into()),
+        },
+        contract_id: ReferenceContractId(0),
+    }];
+
+    let network_schema_id =
+        super::canonical_network_schema_id_with_contracts(&entry, &contracts, &bindings).unwrap();
+    assert_eq!(network_schema_id, 0x9c5f_2deb_d10c_7ba7);
+    entry.layout_fingerprint = super::canonical_script_layout_fingerprint(&entry).unwrap();
+    entry.network_schema_id = network_schema_id;
+    let resource = FieldMapResource::from_metadata(FieldMapMetadata {
+        script_types: vec![entry.clone()],
+        reference_types: Vec::new(),
+        reference_contracts: contracts,
+        reference_bindings: bindings,
+    });
+    assert_eq!(resource.script_packet_metadata_build_count(), 1);
+    assert_eq!(
+        resource.script_packet_layout_id(owner_type_id).unwrap(),
+        entry.layout_fingerprint
+    );
+    assert_eq!(
+        resource.script_network_schema_id(owner_type_id).unwrap(),
+        network_schema_id
+    );
+}
+
+#[test]
 fn script_packet_layout_and_field_metadata_are_built_once_and_reused() {
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0x1234,
         layout_fingerprint: 0,
         type_aliases: vec![0x5678],
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
+            replication: Default::default(),
             type_tag: DYNAMIC_TAG_I32,
             ecs_offset: 0,
             name: "Value".to_owned(),
@@ -36,7 +175,7 @@ fn script_packet_layout_and_field_metadata_are_built_once_and_reused() {
         default_blob: vec![0; 4],
         dynamic_defaults: vec![],
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
     let resource = FieldMapResource::from_entries(vec![entry]);
     assert_eq!(resource.script_packet_metadata_build_count(), 1);
     let layout = resource.script_packet_layout_id(0x1234).unwrap();
@@ -63,6 +202,7 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
         data.extend_from_slice(&entry.type_id.to_le_bytes());
         assert_ne!(entry.layout_fingerprint, 0);
         data.extend_from_slice(&entry.layout_fingerprint.to_le_bytes());
+        data.extend_from_slice(&entry.network_schema_id.to_le_bytes());
         data.extend_from_slice(&(entry.type_aliases.len() as u16).to_le_bytes());
         for alias in &entry.type_aliases {
             data.extend_from_slice(&alias.to_le_bytes());
@@ -73,6 +213,7 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
 
         for field in &entry.fields {
             data.push(field.type_tag);
+            data.push(field.replication.wire_bits());
             data.extend_from_slice(&u16::MAX.to_le_bytes());
             data.extend_from_slice(&field.ecs_offset.to_le_bytes());
             let name_bytes = field.name.as_bytes();
@@ -87,6 +228,7 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             data.push(field.element_tag);
             data.push(field.key_tag);
             data.push(field.value_tag);
+            data.push(field.replication.wire_bits());
             data.extend_from_slice(&u16::MAX.to_le_bytes());
             let name_bytes = field.name.as_bytes();
             data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
@@ -150,7 +292,8 @@ fn build_single_dynamic_field_map(
     field: &DynamicFieldEntry,
     default: serde_json::Value,
 ) -> Vec<u8> {
-    let entry = FieldBlobEntry {
+    let mut entry = FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0xD1A6,
         layout_fingerprint: 0,
         type_aliases: Vec::new(),
@@ -163,6 +306,9 @@ fn build_single_dynamic_field_map(
     };
     let layout_fingerprint = crate::field_map::canonical_script_layout_fingerprint(&entry)
         .unwrap_or(MALFORMED_LAYOUT_FINGERPRINT);
+    entry.layout_fingerprint = layout_fingerprint;
+    let network_schema_id =
+        crate::field_map::canonical_network_schema_id(&entry).unwrap_or(u64::MAX - 1);
     let mut data = Vec::new();
     data.extend_from_slice(MAGIC);
     data.extend_from_slice(&VERSION.to_le_bytes());
@@ -170,6 +316,7 @@ fn build_single_dynamic_field_map(
     data.extend_from_slice(&1u16.to_le_bytes());
     data.extend_from_slice(&0xD1A6u64.to_le_bytes());
     data.extend_from_slice(&layout_fingerprint.to_le_bytes());
+    data.extend_from_slice(&network_schema_id.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u32.to_le_bytes());
     data.extend_from_slice(&1u32.to_le_bytes());
@@ -179,6 +326,7 @@ fn build_single_dynamic_field_map(
     data.push(field.element_tag);
     data.push(field.key_tag);
     data.push(field.value_tag);
+    data.push(field.replication.wire_bits());
     data.extend_from_slice(&u16::MAX.to_le_bytes());
     data.extend_from_slice(&(field.name.len() as u16).to_le_bytes());
     data.extend_from_slice(field.name.as_bytes());
@@ -224,12 +372,14 @@ fn build_reference_field_map_bin() -> Vec<u8> {
     let implementer_name = "Game.FireAbility";
     let implementer_id = xxhash_rust::xxh64::xxh64(implementer_name.as_bytes(), 0);
     let script_entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0x51,
         layout_fingerprint: 0,
         type_aliases: Vec::new(),
         blob_size: 8,
         blob_alignment: 8,
         fields: vec![FieldEntry {
+            replication: Default::default(),
             type_tag: FIELD_TAG_REFERENCE_RID,
             ecs_offset: 0,
             name: "Ability".into(),
@@ -237,6 +387,7 @@ fn build_reference_field_map_bin() -> Vec<u8> {
         }],
         dynamic_fields: vec![
             DynamicFieldEntry {
+                replication: Default::default(),
                 kind: DynamicFieldKind::List,
                 element_tag: FIELD_TAG_REFERENCE_RID,
                 key_tag: 0,
@@ -248,6 +399,7 @@ fn build_reference_field_map_bin() -> Vec<u8> {
                 value_layout: Vec::new(),
             },
             DynamicFieldEntry {
+                replication: Default::default(),
                 kind: DynamicFieldKind::Dictionary,
                 element_tag: 0,
                 key_tag: DYNAMIC_TAG_I32,
@@ -259,6 +411,7 @@ fn build_reference_field_map_bin() -> Vec<u8> {
                 value_layout: Vec::new(),
             },
             DynamicFieldEntry {
+                replication: Default::default(),
                 kind: DynamicFieldKind::List,
                 element_tag: DYNAMIC_TAG_AGGREGATE,
                 key_tag: 0,
@@ -282,12 +435,14 @@ fn build_reference_field_map_bin() -> Vec<u8> {
         full_name: implementer_name.into(),
         factory_eligible: true,
         field_blob: FieldBlobEntry {
+            network_schema_id: 0,
             type_id: implementer_id,
             layout_fingerprint: 0,
             type_aliases: vec![xxhash_rust::xxh64::xxh64(b"Game.LegacyFireAbility", 0)],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
+                replication: Default::default(),
                 type_tag: DYNAMIC_TAG_I32,
                 ecs_offset: 0,
                 name: "Power".into(),
@@ -366,11 +521,13 @@ fn build_reference_field_map_bin() -> Vec<u8> {
     data.extend_from_slice(&1u16.to_le_bytes());
     data.extend_from_slice(&0x51u64.to_le_bytes());
     data.extend_from_slice(&script_entry.layout_fingerprint.to_le_bytes());
+    data.extend_from_slice(&script_entry.network_schema_id.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&8u32.to_le_bytes());
     data.extend_from_slice(&8u32.to_le_bytes());
     data.extend_from_slice(&1u16.to_le_bytes());
     data.push(FIELD_TAG_REFERENCE_RID);
+    data.push(0);
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     write_test_string(&mut data, "Ability");
@@ -378,6 +535,7 @@ fn build_reference_field_map_bin() -> Vec<u8> {
 
     data.extend_from_slice(&3u16.to_le_bytes());
     data.extend_from_slice(&[DynamicFieldKind::List as u8, FIELD_TAG_REFERENCE_RID, 0, 0]);
+    data.push(0);
     data.extend_from_slice(&0u16.to_le_bytes());
     write_test_string(&mut data, "Abilities");
     data.extend_from_slice(&0u16.to_le_bytes());
@@ -391,6 +549,7 @@ fn build_reference_field_map_bin() -> Vec<u8> {
         DYNAMIC_TAG_I32,
         FIELD_TAG_REFERENCE_RID,
     ]);
+    data.push(0);
     data.extend_from_slice(&0u16.to_le_bytes());
     write_test_string(&mut data, "Lookup");
     data.extend_from_slice(&0u16.to_le_bytes());
@@ -399,6 +558,7 @@ fn build_reference_field_map_bin() -> Vec<u8> {
     data.extend_from_slice(&0u16.to_le_bytes());
 
     data.extend_from_slice(&[DynamicFieldKind::List as u8, DYNAMIC_TAG_AGGREGATE, 0, 0]);
+    data.push(0);
     data.extend_from_slice(&u16::MAX.to_le_bytes());
     write_test_string(&mut data, "Nested");
     data.extend_from_slice(&0u16.to_le_bytes());
@@ -419,12 +579,14 @@ fn build_reference_field_map_bin() -> Vec<u8> {
     data.push(1);
     data.extend_from_slice(&implementer_id.to_le_bytes());
     data.extend_from_slice(&reference_layout_id.get().to_le_bytes());
+    data.extend_from_slice(&0u64.to_le_bytes());
     data.extend_from_slice(&1u16.to_le_bytes());
     data.extend_from_slice(&xxhash_rust::xxh64::xxh64(b"Game.LegacyFireAbility", 0).to_le_bytes());
     data.extend_from_slice(&4u32.to_le_bytes());
     data.extend_from_slice(&4u32.to_le_bytes());
     data.extend_from_slice(&1u16.to_le_bytes());
     data.push(DYNAMIC_TAG_I32);
+    data.push(0);
     data.extend_from_slice(&u16::MAX.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     write_test_string(&mut data, "Power");
@@ -468,7 +630,7 @@ fn parse_empty_field_map() {
 }
 
 #[test]
-fn field_map_v7_parses_normalized_reference_contracts_types_and_role_bindings() {
+fn field_map_v8_parses_normalized_reference_contracts_types_and_role_bindings() {
     let metadata = parse_field_map(&build_reference_field_map_bin()).unwrap();
     assert_eq!(metadata.script_types.len(), 1);
     assert_eq!(metadata.reference_types.len(), 1);
@@ -537,6 +699,7 @@ fn field_map_v7_parses_normalized_reference_contracts_types_and_role_bindings() 
 fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
     assert_eq!(super::element_fixed_size(FIELD_TAG_REFERENCE_RID), Some(8));
     let field = FieldEntry {
+        replication: Default::default(),
         type_tag: FIELD_TAG_REFERENCE_RID,
         ecs_offset: 0,
         name: "Ability".into(),
@@ -555,6 +718,7 @@ fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
     );
 
     let dynamic = DynamicFieldEntry {
+        replication: Default::default(),
         kind: DynamicFieldKind::List,
         element_tag: FIELD_TAG_REFERENCE_RID,
         key_tag: 0,
@@ -599,6 +763,7 @@ fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
     .is_none());
 
     let set = DynamicFieldEntry {
+        replication: Default::default(),
         kind: DynamicFieldKind::Set,
         name: "UniqueAbilities".into(),
         ..dynamic.clone()
@@ -611,6 +776,7 @@ fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
     );
 
     let dictionary = DynamicFieldEntry {
+        replication: Default::default(),
         kind: DynamicFieldKind::Dictionary,
         element_tag: 0,
         key_tag: DYNAMIC_TAG_I32,
@@ -637,24 +803,26 @@ fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
 }
 
 #[test]
-fn field_map_v7_rejects_v6_without_a_compatibility_path() {
+fn field_map_v8_rejects_v7_without_a_compatibility_path() {
     let mut data = build_field_map_bin(&[]);
-    data[4..6].copy_from_slice(&6u16.to_le_bytes());
+    data[4..6].copy_from_slice(&7u16.to_le_bytes());
     assert!(parse_field_map(&data)
         .unwrap_err()
         .to_string()
-        .contains("unsupported field_map version: 6"));
+        .contains("unsupported field_map version: 7"));
 }
 
 #[test]
-fn field_map_v7_rejects_rid_roles_without_a_contract() {
+fn field_map_v8_rejects_rid_roles_without_a_contract() {
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0x20,
         layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 8,
         blob_alignment: 8,
         fields: vec![FieldEntry {
+            replication: Default::default(),
             type_tag: FIELD_TAG_REFERENCE_RID,
             ecs_offset: 0,
             name: "Ability".into(),
@@ -664,7 +832,7 @@ fn field_map_v7_rejects_rid_roles_without_a_contract() {
         default_blob: vec![0; 8],
         dynamic_defaults: vec![],
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
     assert!(parse_field_map(&build_field_map_bin(&[entry]))
         .unwrap_err()
         .to_string()
@@ -677,6 +845,7 @@ fn fixed_layout_entry(
     blob_alignment: u32,
 ) -> FieldBlobEntry {
     FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0xF1ED,
         layout_fingerprint: MALFORMED_LAYOUT_FINGERPRINT,
         type_aliases: vec![],
@@ -691,6 +860,7 @@ fn fixed_layout_entry(
 
 fn fixed_field(name: &str, type_tag: u8, ecs_offset: u16) -> FieldEntry {
     FieldEntry {
+        replication: Default::default(),
         type_tag,
         ecs_offset,
         name: name.into(),
@@ -699,7 +869,7 @@ fn fixed_field(name: &str, type_tag: u8, ecs_offset: u16) -> FieldEntry {
 }
 
 #[test]
-fn field_map_v7_rejects_invalid_fixed_layout_offsets_and_bounds() {
+fn field_map_v8_rejects_invalid_fixed_layout_offsets_and_bounds() {
     let non_monotonic = fixed_layout_entry(
         vec![
             fixed_field("Enabled", DYNAMIC_TAG_BOOL, 0),
@@ -749,7 +919,7 @@ fn field_map_v7_rejects_invalid_fixed_layout_offsets_and_bounds() {
 }
 
 #[test]
-fn field_map_v7_rejects_unsupported_fixed_tags_and_invalid_blob_geometry() {
+fn field_map_v8_rejects_unsupported_fixed_tags_and_invalid_blob_geometry() {
     let unsupported = fixed_layout_entry(vec![fixed_field("Text", DYNAMIC_TAG_STRING, 0)], 4, 1);
     assert!(parse_field_map(&build_field_map_bin(&[unsupported]))
         .unwrap_err()
@@ -776,7 +946,7 @@ fn field_map_v7_rejects_unsupported_fixed_tags_and_invalid_blob_geometry() {
 }
 
 #[test]
-fn field_map_v7_rejects_unsorted_and_unused_reference_contracts() {
+fn field_map_v8_rejects_unsorted_and_unused_reference_contracts() {
     let mut unsorted = Vec::new();
     unsorted.extend_from_slice(MAGIC);
     unsorted.extend_from_slice(&VERSION.to_le_bytes());
@@ -808,6 +978,7 @@ fn field_map_v7_rejects_unsorted_and_unused_reference_contracts() {
     unused.push(1);
     unused.extend_from_slice(&implementer_id.to_le_bytes());
     unused.extend_from_slice(&MALFORMED_LAYOUT_FINGERPRINT.to_le_bytes());
+    unused.extend_from_slice(&0u64.to_le_bytes());
     unused.extend_from_slice(&0u16.to_le_bytes());
     unused.extend_from_slice(&0u32.to_le_bytes());
     unused.extend_from_slice(&1u32.to_le_bytes());
@@ -824,18 +995,21 @@ fn field_map_v7_rejects_unsorted_and_unused_reference_contracts() {
 
 fn aliased_field_map_entry() -> FieldBlobEntry {
     crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 10,
         layout_fingerprint: 0,
         type_aliases: vec![2, 3],
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
+            replication: Default::default(),
             type_tag: DYNAMIC_TAG_I32,
             ecs_offset: 0,
             name: "Stats.Count".into(),
             aliases: vec!["Legacy.Count".into()],
         }],
         dynamic_fields: vec![DynamicFieldEntry {
+            replication: Default::default(),
             kind: DynamicFieldKind::List,
             element_tag: DYNAMIC_TAG_AGGREGATE,
             key_tag: 0,
@@ -856,11 +1030,11 @@ fn aliased_field_map_entry() -> FieldBlobEntry {
             bytes: 0i32.to_le_bytes().to_vec(),
         }],
     })
-    .expect("seal canonical v7 field-map fixture")
+    .expect("seal canonical v8 field-map fixture")
 }
 
 #[test]
-fn field_map_v7_round_trips_alias_metadata_and_resolves_type_aliases() {
+fn field_map_v8_round_trips_alias_metadata_and_resolves_type_aliases() {
     let entry = aliased_field_map_entry();
     let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
     assert_eq!(parsed.script_types, vec![entry]);
@@ -870,7 +1044,7 @@ fn field_map_v7_round_trips_alias_metadata_and_resolves_type_aliases() {
 }
 
 #[test]
-fn field_map_v7_rejects_v5_and_invalid_alias_contracts() {
+fn field_map_v8_rejects_v5_and_invalid_alias_contracts() {
     let mut v5 = build_field_map_bin(&[]);
     v5[4..6].copy_from_slice(&5u16.to_le_bytes());
     assert!(parse_field_map(&v5)
@@ -931,7 +1105,7 @@ fn field_map_v7_rejects_v5_and_invalid_alias_contracts() {
 }
 
 #[test]
-fn field_map_v7_defaults_accept_only_canonical_paths() {
+fn field_map_v8_defaults_accept_only_canonical_paths() {
     let data = replace_single_entry_defaults(
         build_field_map_bin(&[aliased_field_map_entry()]),
         r#"{"Legacy.Count":0,"Items":[]}"#,
@@ -959,6 +1133,7 @@ fn named_field_map_loader_requires_exact_manifest_entries_including_fieldless_be
     current.type_aliases.push(legacy_id);
     current.type_aliases.sort_unstable();
     let fieldless = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: fieldless_id,
         layout_fingerprint: 0,
         type_aliases: vec![],
@@ -969,7 +1144,7 @@ fn named_field_map_loader_requires_exact_manifest_entries_including_fieldless_be
         default_blob: vec![],
         dynamic_defaults: vec![],
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
     std::fs::write(
         dir.join("field_map.bin"),
         build_field_map_bin(&[current, fieldless]),
@@ -1098,6 +1273,7 @@ fn parse_single_entry() {
     default_blob.extend_from_slice(&12.5f32.to_le_bytes());
     default_blob.extend_from_slice(&42i32.to_le_bytes());
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0xDEADBEEF,
         layout_fingerprint: 0,
         type_aliases: vec![],
@@ -1105,12 +1281,14 @@ fn parse_single_entry() {
         blob_alignment: 4,
         fields: vec![
             FieldEntry {
+                replication: Default::default(),
                 type_tag: 0,
                 ecs_offset: 0,
                 name: "Speed".to_owned(),
                 aliases: vec![],
             },
             FieldEntry {
+                replication: ReplicationPolicy::replicated(true),
                 type_tag: 1,
                 ecs_offset: 4,
                 name: "Health".to_owned(),
@@ -1121,7 +1299,7 @@ fn parse_single_entry() {
         default_blob,
         dynamic_defaults: Vec::new(),
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
     let data = build_field_map_bin(std::slice::from_ref(&entry));
     let parsed = parse_field_map(&data).unwrap();
     assert_eq!(parsed.script_types.len(), 1);
@@ -1131,6 +1309,7 @@ fn parse_single_entry() {
 #[test]
 fn parse_dynamic_fields() {
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0xD1A,
         layout_fingerprint: 0,
         type_aliases: vec![],
@@ -1139,6 +1318,7 @@ fn parse_dynamic_fields() {
         fields: Vec::new(),
         dynamic_fields: vec![
             DynamicFieldEntry {
+                replication: ReplicationPolicy::replicated(false),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -1150,6 +1330,7 @@ fn parse_dynamic_fields() {
                 aliases: vec![],
             },
             DynamicFieldEntry {
+                replication: Default::default(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -1161,6 +1342,7 @@ fn parse_dynamic_fields() {
                 aliases: vec![],
             },
             DynamicFieldEntry {
+                replication: Default::default(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -1172,6 +1354,7 @@ fn parse_dynamic_fields() {
                 aliases: vec![],
             },
             DynamicFieldEntry {
+                replication: Default::default(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -1203,20 +1386,21 @@ fn parse_dynamic_fields() {
             },
         ],
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
     let data = build_field_map_bin(std::slice::from_ref(&entry));
     let parsed = parse_field_map(&data).unwrap();
     assert_eq!(parsed.script_types, vec![entry]);
 }
 
 #[test]
-fn field_map_v7_parses_math_collection_declaration_defaults() {
-    assert_eq!(VERSION, 7);
+fn field_map_v8_parses_math_collection_declaration_defaults() {
+    assert_eq!(VERSION, 8);
     let mut default = 1i32.to_le_bytes().to_vec();
     for component in [1.25f32, -2.5, 3.75] {
         default.extend_from_slice(&component.to_le_bytes());
     }
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0x0A7A,
         layout_fingerprint: 0,
         type_aliases: vec![],
@@ -1224,6 +1408,7 @@ fn field_map_v7_parses_math_collection_declaration_defaults() {
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![DynamicFieldEntry {
+            replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -1240,7 +1425,7 @@ fn field_map_v7_parses_math_collection_declaration_defaults() {
             bytes: default,
         }],
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
 
     let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
     assert_eq!(parsed.script_types, vec![entry]);
@@ -1249,6 +1434,7 @@ fn field_map_v7_parses_math_collection_declaration_defaults() {
 #[test]
 fn field_map_rejects_malformed_math_collection_declaration_defaults() {
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0x0A7B,
         layout_fingerprint: 0,
         type_aliases: vec![],
@@ -1256,6 +1442,7 @@ fn field_map_rejects_malformed_math_collection_declaration_defaults() {
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![DynamicFieldEntry {
+            replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -1272,7 +1459,7 @@ fn field_map_rejects_malformed_math_collection_declaration_defaults() {
             bytes: 0i32.to_le_bytes().to_vec(),
         }],
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
     let data = replace_single_entry_defaults(
         build_field_map_bin(&[entry]),
         r#"{"Positions":[[1.0,2.0]]}"#,
@@ -1290,6 +1477,7 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
     let cases = [
         (
             DynamicFieldEntry {
+                replication: Default::default(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -1305,6 +1493,7 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
         ),
         (
             DynamicFieldEntry {
+                replication: Default::default(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -1320,6 +1509,7 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
         ),
         (
             DynamicFieldEntry {
+                replication: Default::default(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -1335,6 +1525,7 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
         ),
         (
             DynamicFieldEntry {
+                replication: Default::default(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -1350,6 +1541,7 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
         ),
         (
             DynamicFieldEntry {
+                replication: Default::default(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -1365,6 +1557,7 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
         ),
         (
             DynamicFieldEntry {
+                replication: Default::default(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -1394,6 +1587,7 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
 fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
     let cases = [
         DynamicFieldEntry {
+            replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -1405,6 +1599,7 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
             aliases: vec![],
         },
         DynamicFieldEntry {
+            replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -1416,6 +1611,7 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
             aliases: vec![],
         },
         DynamicFieldEntry {
+            replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -1427,6 +1623,7 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
             aliases: vec![],
         },
         DynamicFieldEntry {
+            replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -1438,6 +1635,7 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
             aliases: vec![],
         },
         DynamicFieldEntry {
+            replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -1468,6 +1666,7 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
 fn field_map_rejects_reference_tags_as_dictionary_keys() {
     for key_tag in [FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF] {
         let field = DynamicFieldEntry {
+            replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -1488,6 +1687,7 @@ fn field_map_rejects_reference_tags_as_dictionary_keys() {
             .contains(&format!("unsupported dictionary key tag {key_tag}")));
     }
     let rid_key = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: vec![],
         key_layout: vec![],
         value_layout: vec![],
@@ -1510,6 +1710,7 @@ fn field_map_rejects_reference_tags_as_dictionary_keys() {
 #[test]
 fn parse_seeds_native_dictionary_defaults() {
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0xD1C7,
         layout_fingerprint: 0,
         type_aliases: vec![],
@@ -1517,6 +1718,7 @@ fn parse_seeds_native_dictionary_defaults() {
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![DynamicFieldEntry {
+            replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -1533,7 +1735,7 @@ fn parse_seeds_native_dictionary_defaults() {
             bytes: (-1i32).to_le_bytes().to_vec(),
         }],
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
 
     let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
     assert_eq!(parsed.script_types, vec![entry]);
@@ -1542,6 +1744,7 @@ fn parse_seeds_native_dictionary_defaults() {
 #[test]
 fn parse_accepts_ordered_pair_defaults_for_string_key_dictionaries() {
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0xD1C8,
         layout_fingerprint: 0,
         type_aliases: vec![],
@@ -1549,6 +1752,7 @@ fn parse_accepts_ordered_pair_defaults_for_string_key_dictionaries() {
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![DynamicFieldEntry {
+            replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -1565,7 +1769,7 @@ fn parse_accepts_ordered_pair_defaults_for_string_key_dictionaries() {
             bytes: (-1i32).to_le_bytes().to_vec(),
         }],
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
     let data = replace_single_entry_defaults(
         build_field_map_bin(&[entry]),
         r#"{"Lookup":[["beta",2],["alpha",1]]}"#,
@@ -1585,6 +1789,7 @@ fn parse_accepts_ordered_pair_defaults_for_string_key_dictionaries() {
 #[test]
 fn parse_rejects_json_object_dictionary_declaration_defaults() {
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0xD1C9,
         layout_fingerprint: 0,
         type_aliases: vec![],
@@ -1592,6 +1797,7 @@ fn parse_rejects_json_object_dictionary_declaration_defaults() {
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![DynamicFieldEntry {
+            replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -1608,7 +1814,7 @@ fn parse_rejects_json_object_dictionary_declaration_defaults() {
             bytes: (-1i32).to_le_bytes().to_vec(),
         }],
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
     let data = replace_single_entry_defaults(
         build_field_map_bin(&[entry]),
         r#"{"Lookup":{"beta":2,"alpha":1}}"#,
@@ -1621,11 +1827,12 @@ fn parse_rejects_json_object_dictionary_declaration_defaults() {
 }
 
 #[test]
-fn field_map_v7_parses_set_kind_and_declaration_default() {
-    assert_eq!(VERSION, 7);
+fn field_map_v8_parses_set_kind_and_declaration_default() {
+    assert_eq!(VERSION, 8);
     let mut default = 1i32.to_le_bytes().to_vec();
     default.extend_from_slice(&7i32.to_le_bytes());
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0x5E7,
         layout_fingerprint: 0,
         type_aliases: vec![],
@@ -1633,6 +1840,7 @@ fn field_map_v7_parses_set_kind_and_declaration_default() {
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![DynamicFieldEntry {
+            replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -1649,7 +1857,7 @@ fn field_map_v7_parses_set_kind_and_declaration_default() {
             bytes: default,
         }],
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
 
     let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
     assert_eq!(parsed.script_types, vec![entry]);
@@ -1658,6 +1866,7 @@ fn field_map_v7_parses_set_kind_and_declaration_default() {
 #[test]
 fn parse_does_not_seed_unwoven_dynamic_scalar_defaults() {
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0xD1C8,
         layout_fingerprint: 0,
         type_aliases: vec![],
@@ -1665,6 +1874,7 @@ fn parse_does_not_seed_unwoven_dynamic_scalar_defaults() {
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![DynamicFieldEntry {
+            replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -1678,7 +1888,7 @@ fn parse_does_not_seed_unwoven_dynamic_scalar_defaults() {
         default_blob: Vec::new(),
         dynamic_defaults: Vec::new(),
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
 
     let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
     assert_eq!(parsed.script_types, vec![entry]);
@@ -1687,12 +1897,14 @@ fn parse_does_not_seed_unwoven_dynamic_scalar_defaults() {
 #[test]
 fn parse_rejects_malformed_fixed_declaration_default() {
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0xBAD1,
         layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
+            replication: Default::default(),
             type_tag: 0,
             ecs_offset: 0,
             name: "Speed".to_owned(),
@@ -1702,7 +1914,7 @@ fn parse_rejects_malformed_fixed_declaration_default() {
         default_blob: vec![0; 4],
         dynamic_defaults: Vec::new(),
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
     let data =
         replace_single_entry_defaults(build_field_map_bin(&[entry]), r#"{"Speed":"not-a-number"}"#);
     let error = parse_field_map(&data).unwrap_err();
@@ -1712,6 +1924,7 @@ fn parse_rejects_malformed_fixed_declaration_default() {
 #[test]
 fn parse_accepts_csharp_round_trip_text_for_f32_max() {
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0xF32A,
         layout_fingerprint: 0,
         type_aliases: vec![],
@@ -1719,12 +1932,14 @@ fn parse_accepts_csharp_round_trip_text_for_f32_max() {
         blob_alignment: 4,
         fields: vec![
             FieldEntry {
+                replication: Default::default(),
                 type_tag: 0,
                 ecs_offset: 0,
                 name: "Scalar".to_owned(),
                 aliases: vec![],
             },
             FieldEntry {
+                replication: Default::default(),
                 type_tag: 8,
                 ecs_offset: 4,
                 name: "Vector".to_owned(),
@@ -1735,7 +1950,7 @@ fn parse_accepts_csharp_round_trip_text_for_f32_max() {
         default_blob: vec![0; 12],
         dynamic_defaults: Vec::new(),
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
     let data = replace_single_entry_defaults(
         build_field_map_bin(&[entry]),
         r#"{"Scalar":3.4028235e38,"Vector":[3.4028235e38,-3.4028235e38]}"#,
@@ -1753,6 +1968,7 @@ fn parse_accepts_csharp_round_trip_text_for_f32_max() {
 #[test]
 fn parse_accepts_csharp_round_trip_text_for_dynamic_f32_max() {
     let field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -1764,6 +1980,7 @@ fn parse_accepts_csharp_round_trip_text_for_dynamic_f32_max() {
         aliases: vec![],
     };
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0xF32B,
         layout_fingerprint: 0,
         type_aliases: vec![],
@@ -1777,7 +1994,7 @@ fn parse_accepts_csharp_round_trip_text_for_dynamic_f32_max() {
             bytes: 0i32.to_le_bytes().to_vec(),
         }],
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
     let data = replace_single_entry_defaults(
         build_field_map_bin(&[entry]),
         r#"{"Values":[3.4028235e38]}"#,
@@ -1794,6 +2011,7 @@ fn parse_accepts_csharp_round_trip_text_for_dynamic_f32_max() {
 #[test]
 fn parse_rejects_out_of_range_dynamic_float_default() {
     let field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -1807,6 +2025,7 @@ fn parse_rejects_out_of_range_dynamic_float_default() {
     let mut bytes = 1i32.to_le_bytes().to_vec();
     bytes.extend_from_slice(&1.0f32.to_le_bytes());
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0xBAD2,
         layout_fingerprint: 0,
         type_aliases: vec![],
@@ -1820,7 +2039,7 @@ fn parse_rejects_out_of_range_dynamic_float_default() {
             bytes,
         }],
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
     let data =
         replace_single_entry_defaults(build_field_map_bin(&[entry]), r#"{"Values":[1e300]}"#);
     assert!(parse_field_map(&data).is_err());
@@ -1829,6 +2048,7 @@ fn parse_rejects_out_of_range_dynamic_float_default() {
 #[test]
 fn parse_rejects_invalid_dynamic_reference_default() {
     let field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -1842,6 +2062,7 @@ fn parse_rejects_invalid_dynamic_reference_default() {
     let mut bytes = 1i32.to_le_bytes().to_vec();
     bytes.extend_from_slice(&[0; 16]);
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0xBAD3,
         layout_fingerprint: 0,
         type_aliases: vec![],
@@ -1855,7 +2076,7 @@ fn parse_rejects_invalid_dynamic_reference_default() {
             bytes,
         }],
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
     let data = replace_single_entry_defaults(
         build_field_map_bin(&[entry]),
         r#"{"Targets":["not-a-uuid"]}"#,
@@ -1867,12 +2088,14 @@ fn parse_rejects_invalid_dynamic_reference_default() {
 fn parse_multiple_entries() {
     let entries = vec![
         crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            network_schema_id: 0,
             type_id: 1,
             layout_fingerprint: 0,
             type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
+                replication: Default::default(),
                 type_tag: 0,
                 ecs_offset: 0,
                 name: "Value".to_owned(),
@@ -1882,14 +2105,16 @@ fn parse_multiple_entries() {
             default_blob: vec![0; 4],
             dynamic_defaults: Vec::new(),
         })
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v8 field-map fixture"),
         crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            network_schema_id: 0,
             type_id: 2,
             layout_fingerprint: 0,
             type_aliases: vec![],
             blob_size: 16,
             blob_alignment: 8,
             fields: vec![FieldEntry {
+                replication: Default::default(),
                 type_tag: 3,
                 ecs_offset: 0,
                 name: "Position".to_owned(),
@@ -1899,7 +2124,7 @@ fn parse_multiple_entries() {
             default_blob: vec![0; 16],
             dynamic_defaults: Vec::new(),
         })
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v8 field-map fixture"),
     ];
     let data = build_field_map_bin(&entries);
     let parsed = parse_field_map(&data).unwrap();
@@ -1928,8 +2153,9 @@ fn unsupported_version_returns_error() {
 }
 
 #[test]
-fn field_map_v7_rejects_truncated_layouts_and_trailing_bytes() {
+fn field_map_v8_rejects_truncated_layouts_and_trailing_bytes() {
     let field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -1979,12 +2205,14 @@ fn load_missing_file_returns_empty() {
 fn blob_to_toml_basic_types() {
     let fields = vec![
         FieldEntry {
+            replication: Default::default(),
             type_tag: 0,
             ecs_offset: 0,
             name: "Speed".to_owned(),
             aliases: vec![],
         },
         FieldEntry {
+            replication: Default::default(),
             type_tag: 1,
             ecs_offset: 4,
             name: "Health".to_owned(),
@@ -2003,6 +2231,7 @@ fn blob_to_toml_basic_types() {
 #[test]
 fn blob_to_toml_bool_field() {
     let fields = vec![FieldEntry {
+        replication: Default::default(),
         type_tag: 2,
         ecs_offset: 0,
         name: "Active".to_owned(),
@@ -2016,6 +2245,7 @@ fn blob_to_toml_bool_field() {
 #[test]
 fn blob_to_toml_vec3_field() {
     let fields = vec![FieldEntry {
+        replication: Default::default(),
         type_tag: 9,
         ecs_offset: 0,
         name: "Position".to_owned(),
@@ -2038,12 +2268,14 @@ fn blob_to_toml_vec3_field() {
 fn toml_to_blob_basic_types() {
     let fields = vec![
         FieldEntry {
+            replication: Default::default(),
             type_tag: 0,
             ecs_offset: 0,
             name: "Speed".to_owned(),
             aliases: vec![],
         },
         FieldEntry {
+            replication: Default::default(),
             type_tag: 1,
             ecs_offset: 4,
             name: "Health".to_owned(),
@@ -2065,12 +2297,14 @@ fn toml_to_blob_basic_types() {
 fn toml_to_blob_missing_key_stays_zero() {
     let fields = vec![
         FieldEntry {
+            replication: Default::default(),
             type_tag: 0,
             ecs_offset: 0,
             name: "Speed".to_owned(),
             aliases: vec![],
         },
         FieldEntry {
+            replication: Default::default(),
             type_tag: 1,
             ecs_offset: 4,
             name: "Health".to_owned(),
@@ -2090,6 +2324,7 @@ fn toml_to_blob_missing_key_stays_zero() {
 #[test]
 fn asset_ref_blob_toml_round_trip() {
     let fields = vec![FieldEntry {
+        replication: Default::default(),
         type_tag: FIELD_TAG_ASSET_REF,
         ecs_offset: 0,
         name: "Prefab".to_owned(),
@@ -2112,6 +2347,7 @@ fn asset_ref_blob_toml_round_trip() {
 #[test]
 fn empty_asset_ref_blob_serializes_as_empty_string() {
     let fields = vec![FieldEntry {
+        replication: Default::default(),
         type_tag: FIELD_TAG_ASSET_REF,
         ecs_offset: 0,
         name: "Prefab".to_owned(),
@@ -2128,6 +2364,7 @@ fn empty_asset_ref_blob_serializes_as_empty_string() {
 #[test]
 fn node_ref_blob_toml_round_trip() {
     let fields = vec![FieldEntry {
+        replication: Default::default(),
         type_tag: FIELD_TAG_NODE_REF,
         ecs_offset: 0,
         name: "TargetNode".to_owned(),
@@ -2150,6 +2387,7 @@ fn node_ref_blob_toml_round_trip() {
 #[test]
 fn empty_node_ref_blob_serializes_as_empty_string() {
     let fields = vec![FieldEntry {
+        replication: Default::default(),
         type_tag: FIELD_TAG_NODE_REF,
         ecs_offset: 0,
         name: "TargetNode".to_owned(),
@@ -2170,18 +2408,21 @@ fn empty_node_ref_blob_serializes_as_empty_string() {
 fn blob_toml_round_trip() {
     let fields = vec![
         FieldEntry {
+            replication: Default::default(),
             type_tag: 0,
             ecs_offset: 0,
             name: "Speed".to_owned(),
             aliases: vec![],
         },
         FieldEntry {
+            replication: Default::default(),
             type_tag: 1,
             ecs_offset: 4,
             name: "Health".to_owned(),
             aliases: vec![],
         },
         FieldEntry {
+            replication: Default::default(),
             type_tag: 2,
             ecs_offset: 8,
             name: "Active".to_owned(),
@@ -2203,18 +2444,21 @@ fn blob_toml_round_trip() {
 fn extended_fixed_integer_tags_round_trip_through_defaults_and_toml() {
     let fields = vec![
         FieldEntry {
+            replication: Default::default(),
             type_tag: DYNAMIC_TAG_I8,
             ecs_offset: 0,
             name: "Bias".to_owned(),
             aliases: vec![],
         },
         FieldEntry {
+            replication: Default::default(),
             type_tag: DYNAMIC_TAG_U16,
             ecs_offset: 2,
             name: "Capacity".to_owned(),
             aliases: vec![],
         },
         FieldEntry {
+            replication: Default::default(),
             type_tag: DYNAMIC_TAG_CHAR,
             ecs_offset: 4,
             name: "Marker".to_owned(),
@@ -2226,6 +2470,7 @@ fn extended_fixed_integer_tags_round_trip_through_defaults_and_toml() {
     default_blob[2..4].copy_from_slice(&65000u16.to_le_bytes());
     default_blob[4..6].copy_from_slice(&937u16.to_le_bytes());
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0xE17E,
         layout_fingerprint: 0,
         type_aliases: vec![],
@@ -2236,7 +2481,7 @@ fn extended_fixed_integer_tags_round_trip_through_defaults_and_toml() {
         default_blob,
         dynamic_defaults: Vec::new(),
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
 
     let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
     assert_eq!(parsed.script_types, vec![entry.clone()]);
@@ -2267,6 +2512,7 @@ fn extended_fixed_integer_tags_round_trip_through_defaults_and_toml() {
 #[test]
 fn u64_values_above_i64_max_round_trip_as_toml_strings() {
     let fields = vec![FieldEntry {
+        replication: Default::default(),
         type_tag: 7,
         ecs_offset: 0,
         name: "Mask".to_owned(),
@@ -2293,6 +2539,7 @@ fn u64_values_above_i64_max_round_trip_as_toml_strings() {
 #[test]
 fn dynamic_binary_toml_round_trip() {
     let field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2334,6 +2581,7 @@ fn dynamic_math_collections_round_trip_exact_nested_vectors() {
         (DYNAMIC_TAG_QUATERNION, vector(&[0.1, 0.2, 0.3, 0.9]), 16),
     ] {
         let field = DynamicFieldEntry {
+            replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -2354,6 +2602,7 @@ fn dynamic_math_collections_round_trip_exact_nested_vectors() {
 #[test]
 fn dynamic_math_values_require_exact_component_counts_and_payload_widths() {
     let field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2380,6 +2629,7 @@ fn vector_dictionary_and_set_normalization_match_managed_equality() {
     let vector =
         |x: f64, y: f64| toml::Value::Array(vec![toml::Value::Float(x), toml::Value::Float(y)]);
     let dictionary = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2408,6 +2658,7 @@ fn vector_dictionary_and_set_normalization_match_managed_equality() {
     );
 
     let set = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2439,6 +2690,7 @@ fn vector_dictionary_and_set_normalization_match_managed_equality() {
 #[test]
 fn dictionary_wire_uses_ordered_row_tables_for_every_key_type() {
     let string_field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2461,6 +2713,7 @@ fn dictionary_wire_uses_ordered_row_tables_for_every_key_type() {
     assert_eq!(dynamic_binary_to_toml(&bytes, &string_field), Some(rows));
 
     let integer_field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2497,6 +2750,7 @@ fn dictionary_wire_uses_ordered_row_tables_for_every_key_type() {
 #[test]
 fn string_dictionary_null_marker_key_round_trips_without_becoming_null() {
     let field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2533,6 +2787,7 @@ fn string_dictionary_null_marker_key_round_trips_without_becoming_null() {
 #[test]
 fn dictionary_duplicate_keys_keep_first_position_and_last_value() {
     let field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2568,6 +2823,7 @@ fn dictionary_duplicate_keys_keep_first_position_and_last_value() {
 #[test]
 fn hash_set_null_empty_values_strings_and_references_round_trip() {
     let integer_field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2590,6 +2846,7 @@ fn hash_set_null_empty_values_strings_and_references_round_trip() {
     ));
 
     let string_field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2609,6 +2866,7 @@ fn hash_set_null_empty_values_strings_and_references_round_trip() {
     assert_eq!(dynamic_binary_to_toml(&bytes, &string_field), Some(strings));
 
     let reference_field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2639,6 +2897,7 @@ fn hash_set_null_empty_values_strings_and_references_round_trip() {
 #[test]
 fn collection_toml_rejects_invalid_references_and_multichar_chars() {
     let reference_set = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2658,6 +2917,7 @@ fn collection_toml_rejects_invalid_references_and_multichar_chars() {
     );
 
     let reference_dictionary = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2678,6 +2938,7 @@ fn collection_toml_rejects_invalid_references_and_multichar_chars() {
     );
 
     let char_set = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2700,6 +2961,7 @@ fn collection_toml_rejects_invalid_references_and_multichar_chars() {
 #[test]
 fn hash_set_duplicate_float_values_normalize_with_managed_equality() {
     let field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2731,6 +2993,7 @@ fn hash_set_duplicate_float_values_normalize_with_managed_equality() {
 #[test]
 fn dictionary_and_set_decoders_reject_malformed_payloads() {
     let dictionary = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2742,6 +3005,7 @@ fn dictionary_and_set_decoders_reject_malformed_payloads() {
         aliases: vec![],
     };
     let set = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2773,6 +3037,7 @@ fn dictionary_and_set_decoders_reject_malformed_payloads() {
 #[test]
 fn dynamic_null_round_trip_uses_explicit_marker() {
     let field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2801,6 +3066,7 @@ fn dynamic_scalar_string_wire_format_is_length_prefixed_utf8() {
     // stamp but leaves this serialized format unchanged, so existing .node files
     // still load.
     let field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2846,6 +3112,7 @@ fn dynamic_int_array_wire_format_is_unchanged_and_additive() {
     // files — still serializes to the exact same `[i32 count][i32 elem]…` bytes.
     // This byte-pins that existing arrays load unchanged after the cutover.
     let field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2876,6 +3143,7 @@ fn dynamic_node_ref_array_round_trips_as_uuid_strings() {
     // this shape via FIELD_TAG_ASSET_REF.
     for element_tag in [FIELD_TAG_NODE_REF, FIELD_TAG_ASSET_REF] {
         let field = DynamicFieldEntry {
+            replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -2910,6 +3178,7 @@ fn dynamic_node_ref_array_round_trips_as_uuid_strings() {
 #[test]
 fn dynamic_u64_values_above_i64_max_round_trip_as_toml_strings() {
     let field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -2937,12 +3206,14 @@ fn round_trip_via_file() {
     let path = dir.join("field_map.bin");
 
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 42,
         layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
+            replication: Default::default(),
             type_tag: 1,
             ecs_offset: 0,
             name: "Score".to_owned(),
@@ -2952,7 +3223,7 @@ fn round_trip_via_file() {
         default_blob: vec![0; 4],
         dynamic_defaults: Vec::new(),
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v8 field-map fixture");
     let data = build_field_map_bin(std::slice::from_ref(&entry));
     std::fs::write(&path, &data).unwrap();
 
@@ -3018,9 +3289,10 @@ fn aggregate_value(number: i64, weight: f64, target: &str, label: &str) -> toml:
 }
 
 #[test]
-fn field_map_v7_round_trips_aggregate_role_layouts_and_defaults() {
+fn field_map_v8_round_trips_aggregate_role_layouts_and_defaults() {
     let target = "12345678-1234-5678-9abc-def012345678";
     let field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: vec![AggregateLeaf {
             path: "Code".to_owned(),
@@ -3078,7 +3350,7 @@ fn field_map_v7_round_trips_aggregate_role_layouts_and_defaults() {
 }
 
 #[test]
-fn field_map_v7_rejects_malformed_aggregate_layout_contracts() {
+fn field_map_v8_rejects_malformed_aggregate_layout_contracts() {
     let leaf = AggregateLeaf {
         path: "Value".to_owned(),
         tag: DYNAMIC_TAG_I32,
@@ -3138,6 +3410,7 @@ fn field_map_v7_rejects_malformed_aggregate_layout_contracts() {
 
     for (tag, value_layout, expected) in cases {
         let field = DynamicFieldEntry {
+            replication: Default::default(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout,
@@ -3163,6 +3436,7 @@ fn field_map_v7_rejects_malformed_aggregate_layout_contracts() {
 #[test]
 fn aggregate_toml_accepts_nested_tables_and_emits_canonical_dotted_tables() {
     let field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: aggregate_layout(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -3207,6 +3481,7 @@ fn aggregate_toml_accepts_nested_tables_and_emits_canonical_dotted_tables() {
 #[test]
 fn aggregate_hash_normalization_canonicalizes_float_zero_and_nan() {
     let field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: vec![AggregateLeaf {
             path: "Value".to_owned(),
             tag: DYNAMIC_TAG_F32,
@@ -3313,6 +3588,7 @@ fn aggregate_wire_validation_rejects_noncanonical_and_malformed_leaves() {
     ));
 
     let field = DynamicFieldEntry {
+        replication: Default::default(),
         kind: DynamicFieldKind::Array,
         element_tag: DYNAMIC_TAG_AGGREGATE,
         key_tag: 0,
@@ -3346,6 +3622,7 @@ fn aggregate_wire_validation_rejects_noncanonical_and_malformed_leaves() {
 #[test]
 fn fixed_aggregate_leaves_accept_authored_nested_tables() {
     let fields = vec![FieldEntry {
+        replication: Default::default(),
         type_tag: DYNAMIC_TAG_I32,
         ecs_offset: 0,
         name: "Stats.Nested.Count".to_owned(),
@@ -3376,6 +3653,7 @@ fn aggregate_node_refs_remap_in_dictionary_keys_and_values() {
         aliases: vec![],
     }];
     let field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: layout.clone(),
         value_layout: layout,
@@ -3424,6 +3702,7 @@ fn aggregate_node_refs_remap_in_dictionary_keys_and_values() {
     }
 
     let direct_field = DynamicFieldEntry {
+        replication: Default::default(),
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -3449,4 +3728,13 @@ fn aggregate_node_refs_remap_in_dictionary_keys_and_values() {
             .and_then(toml::Value::as_str),
         Some(new)
     );
+}
+
+#[test]
+fn field_map_instances_have_process_unique_identities() {
+    let first = FieldMapResource::new();
+    let second = FieldMapResource::new();
+
+    assert_ne!(first.instance_id(), 0);
+    assert_ne!(first.instance_id(), second.instance_id());
 }

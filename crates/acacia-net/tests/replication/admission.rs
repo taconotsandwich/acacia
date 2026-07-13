@@ -20,6 +20,8 @@ fn end_to_end_health_mirrors_within_one_tick_of_mutation() {
         "server never saw client connection"
     );
 
+    let client_decoy = client.world.spawn();
+
     // Server: spawn an entity, attach Health.
     let server_entity = {
         let e = server.world.spawn();
@@ -33,25 +35,15 @@ fn end_to_end_health_mirrors_within_one_tick_of_mutation() {
         e
     };
 
-    // Client: spawn an entity with the SAME bits so the wire entity id
-    // round-trips. In W4 the client must pre-spawn matching entities; we
-    // emulate this by spawning the first available slot and asserting it
-    // matches.
-    let client_entity = client.world.spawn();
-    assert_eq!(
-        client_entity, server_entity,
-        "client should have the same first-spawned Entity bits as server"
-    );
-
     // First sync: drive ticks until the client sees Health.current == 100.0
     // (initial full snapshot).
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |_s, c| {
-                c.world
-                    .get_component::<Health>(client_entity)
+            |s, c| {
+                mapped_client_entity(s, c, server_entity)
+                    .and_then(|entity| c.world.get_component::<Health>(entity))
                     .map(|h| (h.current - 100.0).abs() < 0.001 && (h.max - 100.0).abs() < 0.001)
                     .unwrap_or(false)
             },
@@ -59,6 +51,9 @@ fn end_to_end_health_mirrors_within_one_tick_of_mutation() {
         ),
         "client never observed initial Health"
     );
+    let client_entity = mapped_client_entity(&server, &client, server_entity).unwrap();
+    assert_ne!(client_entity, server_entity);
+    assert_ne!(client_entity, client_decoy);
 
     // Mutate Health.current on the server.
     {
@@ -120,9 +115,6 @@ fn unacked_health_update_survives_unrelated_archetype_move() {
             max: 100.0,
         },
     );
-    let client_entity = client.world.spawn();
-    assert_eq!(client_entity, server_entity);
-
     let health_type = ComponentTypeId::of::<Health>();
     assert!(
         pump_until(
@@ -138,7 +130,9 @@ fn unacked_health_update_survives_unrelated_archetype_move() {
                     .is_some_and(|state| {
                         state.baselines.contains_key(&(server_entity, health_type))
                     });
-                let client_has_health = c.world.get_component::<Health>(client_entity).is_some();
+                let client_has_health = mapped_client_entity(s, c, server_entity)
+                    .and_then(|entity| c.world.get_component::<Health>(entity))
+                    .is_some();
                 baseline_acked && client_has_health
             },
             30,
@@ -201,8 +195,6 @@ fn value_reverted_before_ack_is_resent_against_promoted_baseline() {
             max: 100.0,
         },
     );
-    let client_entity = client.world.spawn();
-    assert_eq!(client_entity, server_entity);
     let connection = server.world.resource::<Net>().connections()[0];
     let health_type = ComponentTypeId::of::<Health>();
 
@@ -210,9 +202,8 @@ fn value_reverted_before_ack_is_resent_against_promoted_baseline() {
         &mut server,
         &mut client,
         |server, client| {
-            client
-                .world
-                .get_component::<Health>(client_entity)
+            mapped_client_entity(server, client, server_entity)
+                .and_then(|entity| client.world.get_component::<Health>(entity))
                 .is_some()
                 && server
                     .world
@@ -225,6 +216,7 @@ fn value_reverted_before_ack_is_resent_against_promoted_baseline() {
         },
         30,
     ));
+    let client_entity = mapped_client_entity(&server, &client, server_entity).unwrap();
 
     server
         .world
@@ -292,8 +284,6 @@ fn pending_budget_defers_without_evicting_ack_history() {
             max: 100.0,
         },
     );
-    assert_eq!(client.world.spawn(), target);
-
     let mut flood = Vec::with_capacity(FLOOD_COUNT);
     for index in 0..FLOOD_COUNT {
         let entity = server.world.spawn();
@@ -304,7 +294,6 @@ fn pending_budget_defers_without_evicting_ack_history() {
                 max: FLOOD_COUNT as f32,
             },
         );
-        assert_eq!(client.world.spawn(), entity);
         flood.push(entity);
     }
 
@@ -321,10 +310,17 @@ fn pending_budget_defers_without_evicting_ack_history() {
                 .unwrap();
             state.baselines.len() == FLOOD_COUNT + 1
                 && state.pending_records().is_empty()
-                && client.world.get_component::<Health>(target).is_some()
+                && mapped_client_entity(server, client, target)
+                    .and_then(|entity| client.world.get_component::<Health>(entity))
+                    .is_some()
         },
         100,
     ));
+    let client_target = mapped_client_entity(&server, &client, target).unwrap();
+    let client_flood: Vec<_> = flood
+        .iter()
+        .map(|entity| mapped_client_entity(&server, &client, *entity).unwrap())
+        .collect();
 
     server
         .world
@@ -380,9 +376,9 @@ fn pending_budget_defers_without_evicting_ack_history() {
                 .unwrap();
             let target_reverted = client
                 .world
-                .get_component::<Health>(target)
+                .get_component::<Health>(client_target)
                 .is_some_and(|health| health.current == 100.0);
-            let flood_converged = flood.iter().enumerate().all(|(index, entity)| {
+            let flood_converged = client_flood.iter().enumerate().all(|(index, entity)| {
                 client
                     .world
                     .get_component::<Health>(*entity)

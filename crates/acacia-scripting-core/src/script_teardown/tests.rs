@@ -217,6 +217,30 @@ fn callback_free_teardown_dispatches_disable_before_release_destroy() {
 }
 
 #[test]
+fn single_script_teardown_targets_only_the_requested_type() {
+    let mut world = teardown_world();
+    let entity = world.spawn();
+    let first = ScriptTypeId(8);
+    let second = ScriptTypeId(9);
+    register_type(&mut world, first, "First", CallbackMask::NONE);
+    register_type(&mut world, second, "Second", CallbackMask::NONE);
+    insert_script(&mut world, entity, first, 88, CallbackMask::NONE);
+    insert_script(&mut world, entity, second, 99, CallbackMask::NONE);
+
+    fire_script_teardown(&mut world, entity, first.0);
+
+    LIFECYCLE.with(|capture| {
+        assert_eq!(
+            *capture.borrow(),
+            vec![
+                (ScriptDispatchControl::Disable, first.0, 88),
+                (ScriptDispatchControl::Destroy, first.0, 88),
+            ]
+        );
+    });
+}
+
+#[test]
 fn teardown_without_type_registry_does_not_require_a_stored_disable_mask() {
     let mut world = teardown_world();
     let entity = world.spawn();
@@ -259,4 +283,59 @@ fn teardown_does_not_disable_an_already_inactive_lifecycle() {
             vec![(ScriptDispatchControl::Destroy, type_id.0, 100)]
         );
     });
+}
+
+#[test]
+fn retirement_scopes_clear_after_panics() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    let script_type_id = ScriptTypeId(11);
+    let attachment_identity = 41;
+
+    let attachment_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        with_script_attachment_retiring(
+            &mut world,
+            entity,
+            script_type_id,
+            attachment_identity,
+            |world| {
+                assert!(is_script_attachment_retiring(
+                    world,
+                    entity,
+                    script_type_id,
+                    attachment_identity
+                ));
+                assert!(!is_script_entity_retiring(world, entity));
+                panic!("attachment retirement panic");
+            },
+        );
+    }));
+    assert!(attachment_result.is_err());
+    assert!(!is_script_attachment_retiring(
+        &world,
+        entity,
+        script_type_id,
+        attachment_identity
+    ));
+
+    let entity_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        with_script_entity_retiring(&mut world, entity, |world| {
+            assert!(is_script_entity_retiring(world, entity));
+            assert!(is_script_attachment_retiring(
+                world,
+                entity,
+                script_type_id,
+                attachment_identity
+            ));
+            panic!("entity retirement panic");
+        });
+    }));
+    assert!(entity_result.is_err());
+    assert!(!is_script_entity_retiring(&world, entity));
+    assert!(!is_script_attachment_retiring(
+        &world,
+        entity,
+        script_type_id,
+        attachment_identity
+    ));
 }

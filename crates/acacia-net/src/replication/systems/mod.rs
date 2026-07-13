@@ -1,7 +1,10 @@
 //! Server-side synchronization and client-side application systems.
 
 mod client;
+mod client_apply;
 mod server;
+mod server_identity;
+mod server_send;
 mod state;
 
 use acacia_ecs::{Phase, ResMut};
@@ -9,7 +12,9 @@ use acacia_ecs::{Phase, ResMut};
 use crate::core::net::Net;
 
 pub use client::net_recv_disconnect;
-pub(crate) use client::{net_apply_client, net_recv_acks, net_send_acks};
+pub(crate) use client::{
+    net_apply_client, net_recv_acks, net_recv_disconnect_client, net_send_acks,
+};
 pub(crate) use server::net_sync_server;
 pub(crate) use state::ReplicationRemovals;
 pub use state::{EncodeFullCache, ReplicationBudgets, ReplicationChangeReader, ReplicationState};

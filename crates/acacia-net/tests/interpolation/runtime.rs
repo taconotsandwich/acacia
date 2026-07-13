@@ -17,16 +17,11 @@ fn end_to_end_position_smoothes_over_3_ticks() {
         "server never observed client connection"
     );
 
-    // Pre-spawn matching entities. Replication relies on identical
-    // Entity bits between server and client (see the replication
-    // integration test).
     let server_entity = {
         let e = server.world.spawn();
         server.world.insert(e, Position::from_vec(Vec3::ZERO));
         e
     };
-    let client_entity = client.world.spawn();
-    assert_eq!(client_entity, server_entity, "Entity bits mismatch");
 
     // Drive at least one tick so the initial Position arrives on the
     // client and lands in the snapshot buffer.
@@ -34,15 +29,19 @@ fn end_to_end_position_smoothes_over_3_ticks() {
         pump_until(
             &mut server,
             &mut client,
-            |_s, c| c
-                .world
-                .resource::<SnapshotBuffer<Position>>()
-                .newest(client_entity)
-                .is_some(),
+            |s, c| {
+                mapped_client_entity(s, c, server_entity).is_some_and(|entity| {
+                    c.world
+                        .resource::<SnapshotBuffer<Position>>()
+                        .newest(entity)
+                        .is_some()
+                })
+            },
             50,
         ),
         "client never observed initial Position snapshot"
     );
+    let client_entity = mapped_client_entity(&server, &client, server_entity).unwrap();
 
     // Server moves the entity through three positions on consecutive
     // ticks. For each, drive both apps until the client's buffer
@@ -245,13 +244,11 @@ fn render_clock_advances_on_inbound_replication() {
         "server never observed client connection"
     );
 
-    let server_entity = {
+    let _server_entity = {
         let e = server.world.spawn();
         server.world.insert(e, Position::from_vec(Vec3::ZERO));
         e
     };
-    let client_entity = client.world.spawn();
-    assert_eq!(client_entity, server_entity);
 
     assert!(
         pump_until(
@@ -265,11 +262,11 @@ fn render_clock_advances_on_inbound_replication() {
 }
 
 // ---------------------------------------------------------------------------
-// 7. Disconnect resets RenderClock but keeps buffers.
+// 7. Disconnect resets RenderClock and clears peer-scoped buffers.
 // ---------------------------------------------------------------------------
 
 #[test]
-fn disconnect_resets_render_clock_but_keeps_buffers() {
+fn disconnect_resets_render_clock_and_clears_remote_buffers() {
     // We don't drive a live disconnect through QUIC here (the loopback
     // transport supports it but the test setup is much shorter to
     // drive the state machine directly): instead, fake a Disconnected
@@ -304,9 +301,6 @@ fn disconnect_resets_render_clock_but_keeps_buffers() {
         server.world.insert(e, Position::from_vec(Vec3::ZERO));
         e
     };
-    let client_entity = client.world.spawn();
-    assert_eq!(client_entity, server_entity);
-
     assert!(
         pump_until(
             &mut server,
@@ -316,6 +310,7 @@ fn disconnect_resets_render_clock_but_keeps_buffers() {
         ),
         "RenderClock never advanced"
     );
+    let client_entity = mapped_client_entity(&server, &client, server_entity).unwrap();
     assert!(
         client
             .world
@@ -342,15 +337,17 @@ fn disconnect_resets_render_clock_but_keeps_buffers() {
     let rc = client.world.resource::<RenderClock>();
     assert_eq!(rc.latest_server_tick, 0, "render clock should reset");
 
-    // Buffer should still hold the entity entry (we do not GC).
+    // The remote identity and its interpolation history are scoped to the
+    // connection.
     assert!(
         client
             .world
             .resource::<SnapshotBuffer<Position>>()
             .newest(client_entity)
-            .is_some(),
-        "buffer must retain entries across disconnect (manual cleanup contract)"
+            .is_none(),
+        "buffer must be cleared across disconnect"
     );
+    assert!(!client.world.is_alive(client_entity));
 }
 
 // ---------------------------------------------------------------------------

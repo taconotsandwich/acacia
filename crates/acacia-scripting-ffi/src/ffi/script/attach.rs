@@ -3,6 +3,7 @@ use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::managed_dispatch::ActiveManagedDispatchSerial;
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_slot::ScriptSlot;
+use acacia_scripting_core::script_teardown::is_script_entity_retiring;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{FfiEntity, FfiGCHandle, FfiScriptTypeId, StatusCode};
 use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore, ManagedScriptStoreError};
@@ -64,6 +65,10 @@ fn attach_script_storage(
     let e = acacia_core::Entity::from(entity);
     if !world.is_alive(e) {
         set_last_error("entity is not alive");
+        return Err(StatusCode::EntityDead);
+    }
+    if is_script_entity_retiring(world, e) {
+        set_last_error("entity is being destroyed");
         return Err(StatusCode::EntityDead);
     }
     if gc_handle.0 == 0 {

@@ -1341,6 +1341,41 @@ public sealed class NetworkingIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void ManagedWebSocketBackend_InboxSaturationIsContainedPerPeer()
+    {
+        using var backend = new ManagedWebSocketNetBackend();
+        const ulong typeId = 0xA11CEUL;
+        var saturated = new ClientId(7);
+        var healthy = new ClientId(8);
+        backend.RegisterRecv(typeId, ChannelKind.ReliableOrdered);
+
+        for (int i = 0;
+            i < ManagedWebSocketNetBackend.MaxInboxMessageCountPerPeer;
+            i++)
+        {
+            Assert.True(backend.TryEnqueueIncoming(
+                typeId,
+                saturated,
+                ChannelKind.ReliableOrdered,
+                new byte[] { 1 }));
+        }
+
+        Assert.False(backend.TryEnqueueIncoming(
+            typeId,
+            saturated,
+            ChannelKind.ReliableOrdered,
+            new byte[] { 2 }));
+        Assert.True(backend.TryEnqueueIncoming(
+            typeId,
+            healthy,
+            ChannelKind.ReliableOrdered,
+            new byte[] { 3 }));
+        Assert.Equal(
+            ManagedWebSocketNetBackend.MaxInboxMessageCountPerPeer + 1,
+            backend.PendingInboxMessageCount);
+    }
+
+    [Fact]
     public unsafe void ManagedWebSocketBackend_ErrorDetailIsUtf8Bounded()
     {
         using var backend = new ManagedWebSocketNetBackend();
@@ -1400,6 +1435,531 @@ public sealed class NetworkingIntegrationTests : IDisposable
         Assert.False(session.IsClient);
         Assert.False(session.IsHost);
         Assert.Empty(session.Connections);
+    }
+
+    [Fact]
+    public void EcsIrBridge_DefaultWorldSessionSynchronizesTransportLifecycleAndBatches()
+    {
+        var backend = new EcsIrFakeBackend();
+        var bridge = new FakeEcsIrBridge();
+        using var session = new NetSession(
+            backend,
+            allowsNativeQuic: true,
+            ecsIrBridge: bridge);
+
+        session.StartServer(WebSocketServer(7777));
+
+        (EcsIrBridgeRole role, ulong firstGeneration) = Assert.Single(bridge.Transitions);
+        Assert.Equal(EcsIrBridgeRole.Server, role);
+        Assert.NotEqual(0UL, firstGeneration);
+        Assert.Contains(
+            (bridge.MessageTypeId, ChannelKind.ReliableOrdered),
+            backend.RegisteredSendTypes);
+        Assert.Contains(
+            (bridge.MessageTypeId, ChannelKind.ReliableOrdered),
+            backend.RegisteredReceiveTypes);
+
+        backend.QueueConnected(7);
+        backend.QueueInbound(bridge.MessageTypeId, 7, [1, 2, 3]);
+        bridge.EnqueueOutbound(7, [4, 5, 6]);
+        session.Tick();
+
+        Assert.Equal([7UL], bridge.ConnectedPeers);
+        Assert.Collection(bridge.Inbound, inbound =>
+        {
+            Assert.Equal(7UL, inbound.Peer);
+            Assert.Equal([1, 2, 3], inbound.Payload);
+        });
+        Assert.Collection(backend.Sent, sent =>
+        {
+            Assert.Equal(7UL, sent.Peer);
+            Assert.Equal([4, 5, 6], sent.Payload);
+        });
+        Assert.Equal([(1UL, true)], bridge.Completions);
+
+        bridge.RequestDisconnect(7);
+        session.Tick();
+        Assert.Equal([7UL], backend.DisconnectCalls);
+        Assert.Equal([(1UL, true)], bridge.DisconnectCompletions);
+
+        backend.QueueDisconnected(7);
+        session.Tick();
+        Assert.Equal([7UL], bridge.DisconnectedPeers);
+
+        session.Stop();
+        Assert.Equal(2, bridge.Transitions.Count);
+        Assert.Equal(EcsIrBridgeRole.Offline, bridge.Transitions[1].Role);
+        Assert.True(bridge.Transitions[1].Generation > firstGeneration);
+
+        session.StartServer(WebSocketServer(7778));
+        Assert.Equal(EcsIrBridgeRole.Server, bridge.Transitions[^1].Role);
+        Assert.True(
+            bridge.Transitions[^1].Generation > bridge.Transitions[^2].Generation);
+    }
+
+    [Fact]
+    public void EcsIrBridge_BackpressureRetriesTheHeadBatchInOrder()
+    {
+        var backend = new EcsIrFakeBackend();
+        var bridge = new FakeEcsIrBridge();
+        using var session = new NetSession(
+            backend,
+            allowsNativeQuic: true,
+            ecsIrBridge: bridge);
+        session.StartServer(WebSocketServer(7777));
+        backend.QueueConnected(9);
+        session.Tick();
+
+        bridge.EnqueueOutbound(9, [1]);
+        bridge.EnqueueOutbound(9, [2]);
+        backend.FailNextSend = true;
+        session.Tick();
+
+        Assert.Collection(backend.Sent, sent =>
+        {
+            Assert.Equal(9UL, sent.Peer);
+            Assert.Equal([1], sent.Payload);
+        });
+        Assert.Equal([(1UL, false)], bridge.Completions);
+
+        session.Tick();
+
+        Assert.Equal(3, backend.Sent.Count);
+        Assert.All(backend.Sent, sent => Assert.Equal(9UL, sent.Peer));
+        Assert.Equal([1], backend.Sent[0].Payload);
+        Assert.Equal([1], backend.Sent[1].Payload);
+        Assert.Equal([2], backend.Sent[2].Payload);
+        Assert.Equal(
+            [
+                (1UL, false),
+                (2UL, true),
+                (3UL, true),
+            ],
+            bridge.Completions);
+    }
+
+    [Fact]
+    public void EcsIrBridge_DisconnectBackpressureRetainsTheRequest()
+    {
+        var backend = new EcsIrFakeBackend();
+        var bridge = new FakeEcsIrBridge();
+        using var session = new NetSession(
+            backend,
+            allowsNativeQuic: true,
+            ecsIrBridge: bridge);
+        session.StartServer(WebSocketServer(7777));
+        backend.QueueConnected(9);
+        session.Tick();
+
+        bridge.RequestDisconnect(9);
+        backend.FailNextDisconnect = true;
+        session.Tick();
+
+        Assert.Equal([9UL], backend.DisconnectCalls);
+        Assert.Equal([(1UL, false)], bridge.DisconnectCompletions);
+
+        session.Tick();
+
+        Assert.Equal([9UL, 9UL], backend.DisconnectCalls);
+        Assert.Equal([(1UL, false), (1UL, true)], bridge.DisconnectCompletions);
+    }
+
+    [Fact]
+    public void EcsIrBridge_InboundBackpressureRetainsCurrentAndLaterRecords()
+    {
+        var backend = new EcsIrFakeBackend();
+        var bridge = new FakeEcsIrBridge();
+        using var session = new NetSession(
+            backend,
+            allowsNativeQuic: true,
+            ecsIrBridge: bridge);
+        session.StartServer(WebSocketServer(7777));
+        backend.QueueConnected(9);
+        session.Tick();
+
+        bridge.QueueInboundStatus(NetError.Backpressure);
+        backend.QueueInbound(bridge.MessageTypeId, 9, [1]);
+        backend.QueueInbound(bridge.MessageTypeId, 9, [2]);
+        session.Tick();
+
+        Assert.Empty(bridge.Inbound);
+        Assert.Equal(1, backend.InboxLen(bridge.MessageTypeId));
+
+        session.Tick();
+
+        Assert.Collection(
+            bridge.Inbound,
+            inbound =>
+            {
+                Assert.Equal(9UL, inbound.Peer);
+                Assert.Equal([1], inbound.Payload);
+            },
+            inbound =>
+            {
+                Assert.Equal(9UL, inbound.Peer);
+                Assert.Equal([2], inbound.Payload);
+            });
+        Assert.Equal(0, backend.InboxLen(bridge.MessageTypeId));
+    }
+
+    [Fact]
+    public void EcsIrBridge_SaturatedInboundPeerDoesNotBlockHealthyPeer()
+    {
+        var backend = new EcsIrFakeBackend();
+        var bridge = new FakeEcsIrBridge();
+        using var session = new NetSession(
+            backend,
+            allowsNativeQuic: true,
+            ecsIrBridge: bridge);
+        session.StartServer(WebSocketServer(7777));
+        backend.QueueConnected(7);
+        backend.QueueConnected(8);
+        session.Tick();
+
+        bridge.SaturateInboundPeer(7);
+        backend.QueueInbound(bridge.MessageTypeId, 7, [1]);
+        backend.QueueInbound(bridge.MessageTypeId, 8, [2]);
+        session.Tick();
+
+        (ulong peer, byte[] payload) = Assert.Single(bridge.Inbound);
+        Assert.Equal(8UL, peer);
+        Assert.Equal([2], payload);
+        Assert.Equal([7UL], backend.DisconnectCalls);
+        Assert.Single(bridge.DisconnectCompletions);
+        Assert.True(bridge.DisconnectCompletions[0].Accepted);
+    }
+
+    [Fact]
+    public void EcsIrBridge_AutomaticClientStopDiscardsRetainedInboundRecord()
+    {
+        var backend = new EcsIrFakeBackend();
+        var bridge = new FakeEcsIrBridge();
+        using var session = new NetSession(
+            backend,
+            allowsNativeQuic: true,
+            ecsIrBridge: bridge);
+        NetworkClientOptions options = WebSocketClient(
+            NetworkEndpoint.WebSocket("127.0.0.1", 7777));
+
+        session.StartClient(options);
+        backend.QueueConnected(1);
+        session.Tick();
+
+        bridge.QueueInboundStatus(NetError.Backpressure);
+        backend.QueueInbound(bridge.MessageTypeId, 1, [1]);
+        session.Tick();
+        Assert.Empty(bridge.Inbound);
+
+        backend.QueueDisconnected(1);
+        session.Tick();
+        Assert.Equal(EcsIrBridgeRole.Offline, bridge.Transitions[^1].Role);
+
+        session.StartClient(options);
+        backend.QueueConnected(1);
+        backend.QueueInbound(bridge.MessageTypeId, 1, [2]);
+        session.Tick();
+
+        (ulong peer, byte[] payload) = Assert.Single(bridge.Inbound);
+        Assert.Equal(1UL, peer);
+        Assert.Equal([2], payload);
+    }
+
+    [Fact]
+    public void EcsIrBridge_DisposeRetriesDeactivationAfterDisconnectBackpressure()
+    {
+        var backend = new EcsIrFakeBackend();
+        var bridge = new FakeEcsIrBridge();
+        var session = new NetSession(
+            backend,
+            allowsNativeQuic: true,
+            ecsIrBridge: bridge);
+        session.StartServer(WebSocketServer(7777));
+        backend.QueueConnected(9);
+        session.Tick();
+
+        bridge.QueueInboundStatus(NetError.Backpressure);
+        backend.QueueInbound(bridge.MessageTypeId, 9, [1]);
+        session.Tick();
+        backend.FailNextDisconnect = true;
+
+        session.Dispose();
+
+        Assert.Equal([9UL], backend.DisconnectCalls);
+        Assert.Equal(EcsIrBridgeRole.Offline, bridge.Transitions[^1].Role);
+        Assert.False(session.IsEcsIrBridgeActive);
+    }
+
+    [Fact]
+    public void EcsIrBridge_DisposeAbandonsLocalRoleWhenWorldIsUnavailable()
+    {
+        var backend = new EcsIrFakeBackend();
+        var bridge = new FakeEcsIrBridge
+        {
+            OfflineTransitionStatus = (uint)NetError.WorldUnavailable,
+        };
+        var session = new NetSession(
+            backend,
+            allowsNativeQuic: true,
+            ecsIrBridge: bridge);
+        session.StartServer(WebSocketServer(7777));
+        backend.QueueConnected(9);
+        session.Tick();
+
+        bridge.QueueInboundStatus(NetError.Backpressure);
+        backend.QueueInbound(bridge.MessageTypeId, 9, [1]);
+        session.Tick();
+
+        session.Dispose();
+
+        Assert.Equal(2, bridge.OfflineTransitionAttempts);
+        Assert.False(session.IsEcsIrBridgeActive);
+        Assert.Equal(EcsIrBridgeRole.Server, bridge.Transitions[^1].Role);
+    }
+
+    [Fact]
+    public void EcsIrBridge_StopRetriesOnlyPendingWorldDeactivation()
+    {
+        var backend = new EcsIrFakeBackend();
+        var bridge = new FakeEcsIrBridge
+        {
+            OfflineTransitionStatus = (uint)NetError.WorldUnavailable,
+        };
+        using var session = new NetSession(
+            backend,
+            allowsNativeQuic: true,
+            ecsIrBridge: bridge);
+        session.StartServer(WebSocketServer(7777));
+
+        NetException failure = Assert.Throws<NetException>(() => session.Stop());
+
+        Assert.Equal(NetError.WorldUnavailable, failure.Error);
+        Assert.True(session.IsStopping);
+        Assert.Equal(1, backend.StopCalls);
+        Assert.Throws<InvalidOperationException>(() =>
+            session.StartServer(WebSocketServer(7778)));
+
+        bridge.OfflineTransitionStatus = (uint)NetError.None;
+        session.Stop();
+
+        Assert.False(session.IsStopping);
+        Assert.False(session.IsEcsIrBridgeActive);
+        Assert.Equal(1, backend.StopCalls);
+        Assert.Equal(EcsIrBridgeRole.Offline, bridge.Transitions[^1].Role);
+    }
+
+    [Fact]
+    public void EcsIrBridge_StopContinuesAfterPeerClosedBeforeBridgeNotification()
+    {
+        var backend = new EcsIrFakeBackend();
+        var bridge = new FakeEcsIrBridge
+        {
+            FailNextPeerDisconnected = true,
+        };
+        using var session = new NetSession(
+            backend,
+            allowsNativeQuic: true,
+            ecsIrBridge: bridge);
+        session.StartServer(WebSocketServer(7777));
+        backend.QueueConnected(9);
+        session.Tick();
+
+        NetException failure = Assert.Throws<NetException>(() => session.Stop());
+
+        Assert.Equal(NetError.WorldUnavailable, failure.Error);
+        Assert.True(session.IsStopping);
+        Assert.Equal([9UL], backend.DisconnectCalls);
+        Assert.Equal(0, backend.StopCalls);
+
+        session.Stop();
+
+        Assert.Equal([9UL, 9UL], backend.DisconnectCalls);
+        Assert.Equal(1, backend.StopCalls);
+        Assert.False(session.IsStopping);
+        Assert.False(session.IsEcsIrBridgeActive);
+    }
+
+    [Fact]
+    public void EcsIrBridge_StaleInboundPeerDoesNotDiscardFollowingRecord()
+    {
+        var backend = new EcsIrFakeBackend();
+        var bridge = new FakeEcsIrBridge();
+        using var session = new NetSession(
+            backend,
+            allowsNativeQuic: true,
+            ecsIrBridge: bridge);
+        session.StartServer(WebSocketServer(7777));
+        backend.QueueConnected(9);
+        session.Tick();
+
+        bridge.QueueInboundStatus(NetError.NotConnected);
+        backend.QueueInbound(bridge.MessageTypeId, 8, [1]);
+        backend.QueueInbound(bridge.MessageTypeId, 9, [2]);
+        session.Tick();
+
+        (ulong peer, byte[] payload) = Assert.Single(bridge.Inbound);
+        Assert.Equal(9UL, peer);
+        Assert.Equal([2], payload);
+        Assert.Equal(0, backend.InboxLen(bridge.MessageTypeId));
+    }
+
+    [Fact]
+    public void EcsIrBridge_ClientRoleTracksItsAuthenticatedUpstream()
+    {
+        var backend = new EcsIrFakeBackend();
+        var bridge = new FakeEcsIrBridge();
+        using var session = new NetSession(
+            backend,
+            allowsNativeQuic: true,
+            ecsIrBridge: bridge);
+
+        session.StartClient(WebSocketClient(
+            NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
+        Assert.Equal(EcsIrBridgeRole.Client, Assert.Single(bridge.Transitions).Role);
+
+        backend.QueueConnected(1);
+        session.Tick();
+        Assert.Equal([1UL], bridge.ConnectedPeers);
+
+        backend.QueueDisconnected(1);
+        session.Tick();
+        Assert.Equal(EcsIrBridgeRole.Offline, bridge.Transitions[^1].Role);
+    }
+
+    [Fact]
+    public void EcsIrBridge_HostNeverRoutesPeerZeroBackIntoItsOwnWorld()
+    {
+        var backend = new EcsIrFakeBackend();
+        var bridge = new FakeEcsIrBridge();
+        using var session = new NetSession(
+            backend,
+            allowsNativeQuic: true,
+            ecsIrBridge: bridge);
+        session.StartHost(WebSocketServer(7777));
+        bridge.EnqueueOutbound(0, [1, 2, 3]);
+
+        session.Tick();
+
+        Assert.Empty(backend.Sent);
+        Assert.Equal([(1UL, false)], bridge.Completions);
+    }
+
+    [Fact]
+    public void EcsIrBridge_IndependentSessionsDoNotDriveTheRuntimeWorldBridge()
+    {
+        var backend = new EcsIrFakeBackend();
+        var bridge = new FakeEcsIrBridge();
+        using var session = new NetSession(
+            backend,
+            allowsNativeQuic: false,
+            ecsIrBridge: bridge);
+
+        session.StartServer(WebSocketServer(7777));
+        session.Tick();
+        session.Stop();
+
+        Assert.Empty(bridge.Transitions);
+        Assert.Empty(backend.RegisteredSendTypes);
+        Assert.Empty(backend.RegisteredReceiveTypes);
+    }
+
+    [Fact]
+    public void EcsIrBridge_StandaloneSessionsDoNotOwnTheRuntimeWorldBridge()
+    {
+        Assert.True(NetSession.IsRuntimeWorldBridgeOwner(
+            allowsNativeQuic: true,
+            standaloneHandle: 0));
+        Assert.False(NetSession.IsRuntimeWorldBridgeOwner(
+            allowsNativeQuic: false,
+            standaloneHandle: 0));
+        Assert.False(NetSession.IsRuntimeWorldBridgeOwner(
+            allowsNativeQuic: true,
+            standaloneHandle: 1));
+    }
+
+    [Fact]
+    public void EcsIrBridge_LeaseAbiLayoutIsLocked()
+    {
+        Assert.Equal(24, Marshal.SizeOf<FfiReplicationBridgeLease>());
+        Assert.Equal(0, Marshal.OffsetOf<FfiReplicationBridgeLease>(
+            nameof(FfiReplicationBridgeLease.LeaseId)).ToInt32());
+        Assert.Equal(8, Marshal.OffsetOf<FfiReplicationBridgeLease>(
+            nameof(FfiReplicationBridgeLease.Peer)).ToInt32());
+        Assert.Equal(16, Marshal.OffsetOf<FfiReplicationBridgeLease>(
+            nameof(FfiReplicationBridgeLease.PayloadLen)).ToInt32());
+        Assert.Equal(20, Marshal.OffsetOf<FfiReplicationBridgeLease>(
+            nameof(FfiReplicationBridgeLease.Reserved)).ToInt32());
+
+        Assert.Equal(16, Marshal.SizeOf<FfiReplicationBridgeDisconnectLease>());
+        Assert.Equal(0, Marshal.OffsetOf<FfiReplicationBridgeDisconnectLease>(
+            nameof(FfiReplicationBridgeDisconnectLease.RequestId)).ToInt32());
+        Assert.Equal(8, Marshal.OffsetOf<FfiReplicationBridgeDisconnectLease>(
+            nameof(FfiReplicationBridgeDisconnectLease.Peer)).ToInt32());
+    }
+
+    [Fact]
+    public void EcsIrBridge_GenerationSurvivesDefaultSessionReplacement()
+    {
+        ulong previousGeneration;
+        var firstBridge = new FakeEcsIrBridge();
+        using (var first = new NetSession(
+            new EcsIrFakeBackend(),
+            allowsNativeQuic: true,
+            ecsIrBridge: firstBridge))
+        {
+            first.StartServer(WebSocketServer(7777));
+            first.Stop();
+            previousGeneration = firstBridge.Transitions[^1].Generation;
+        }
+
+        var replacementBridge = new FakeEcsIrBridge();
+        using var replacement = new NetSession(
+            new EcsIrFakeBackend(),
+            allowsNativeQuic: true,
+            ecsIrBridge: replacementBridge);
+        replacement.StartServer(WebSocketServer(7778));
+
+        Assert.True(
+            replacementBridge.Transitions[0].Generation > previousGeneration);
+    }
+
+    [Fact]
+    public void EcsIrBridge_DefersActivationUntilTheRuntimeWorldIsAvailable()
+    {
+        var backend = new EcsIrFakeBackend();
+        var bridge = new FakeEcsIrBridge { WorldAvailable = false };
+        using var session = new NetSession(
+            backend,
+            allowsNativeQuic: true,
+            ecsIrBridge: bridge);
+
+        session.StartServer(WebSocketServer(7777));
+        Assert.Empty(bridge.Transitions);
+        Assert.Contains(
+            (bridge.MessageTypeId, ChannelKind.ReliableOrdered),
+            backend.RegisteredSendTypes);
+        Assert.Contains(
+            (bridge.MessageTypeId, ChannelKind.ReliableOrdered),
+            backend.RegisteredReceiveTypes);
+
+        backend.QueueConnected(12);
+        backend.QueueInbound(bridge.MessageTypeId, 12, [1, 2, 3]);
+        session.Tick();
+        Assert.Empty(bridge.ConnectedPeers);
+        Assert.Empty(bridge.Inbound);
+
+        bridge.WorldAvailable = true;
+        session.Tick();
+
+        Assert.Equal(EcsIrBridgeRole.Server, Assert.Single(bridge.Transitions).Role);
+        Assert.Contains(
+            (bridge.MessageTypeId, ChannelKind.ReliableOrdered),
+            backend.RegisteredSendTypes);
+        Assert.Equal([12UL], bridge.ConnectedPeers);
+        Assert.Collection(bridge.Inbound, inbound =>
+        {
+            Assert.Equal(12UL, inbound.Peer);
+            Assert.Equal([1, 2, 3], inbound.Payload);
+        });
     }
 
     [Theory]
@@ -2354,6 +2914,382 @@ public sealed class NetworkingIntegrationTests : IDisposable
         {
             payloadUsed = 0;
             return 0;
+        }
+
+        public void Dispose() { }
+    }
+
+    private sealed class FakeEcsIrBridge : IEcsIrBridge
+    {
+        private readonly LinkedList<(ulong Peer, byte[] Payload)> _outbound = new();
+        private readonly LinkedList<(ulong RequestId, ulong Peer)> _disconnectRequests = new();
+        private readonly Queue<uint> _inboundStatuses = new();
+        private readonly HashSet<ulong> _saturatedInboundPeers = new();
+        private (ulong LeaseId, ulong Peer, byte[] Payload)? _activeLease;
+        private (ulong RequestId, ulong Peer)? _activeDisconnectLease;
+        private ulong _nextLeaseId = 1;
+        private ulong _nextDisconnectRequestId = 1;
+
+        public bool IsWorldAvailable => WorldAvailable;
+        public ulong MessageTypeId => 0xC0DEC0DEC0DEC0DE;
+        internal bool WorldAvailable { get; set; } = true;
+        internal uint OfflineTransitionStatus { get; set; }
+        internal bool FailNextPeerDisconnected { get; set; }
+        internal int OfflineTransitionAttempts { get; private set; }
+        internal List<(EcsIrBridgeRole Role, ulong Generation)> Transitions { get; } = new();
+        internal List<ulong> ConnectedPeers { get; } = new();
+        internal List<ulong> DisconnectedPeers { get; } = new();
+        internal List<(ulong Peer, byte[] Payload)> Inbound { get; } = new();
+        internal List<(ulong LeaseId, bool Accepted)> Completions { get; } = new();
+        internal List<(ulong RequestId, bool Accepted)> DisconnectCompletions { get; } = new();
+
+        internal void EnqueueOutbound(ulong peer, byte[] payload)
+        {
+            _outbound.AddLast((peer, payload));
+        }
+
+        internal void RequestDisconnect(ulong peer)
+        {
+            _disconnectRequests.AddLast((_nextDisconnectRequestId++, peer));
+        }
+
+        internal void QueueInboundStatus(NetError error)
+        {
+            _inboundStatuses.Enqueue((uint)error);
+        }
+
+        internal void SaturateInboundPeer(ulong peer)
+        {
+            _saturatedInboundPeers.Add(peer);
+        }
+
+        public uint SetSession(EcsIrBridgeRole role, ulong generation)
+        {
+            if (role == EcsIrBridgeRole.Offline)
+            {
+                OfflineTransitionAttempts++;
+                if (OfflineTransitionStatus != (uint)NetError.None)
+                    return OfflineTransitionStatus;
+            }
+            Transitions.Add((role, generation));
+            ConnectedPeers.Clear();
+            DisconnectedPeers.Clear();
+            Inbound.Clear();
+            _outbound.Clear();
+            _disconnectRequests.Clear();
+            _inboundStatuses.Clear();
+            _saturatedInboundPeers.Clear();
+            _activeLease = null;
+            _activeDisconnectLease = null;
+            return 0;
+        }
+
+        public uint PeerConnected(ulong peer)
+        {
+            ConnectedPeers.Add(peer);
+            return 0;
+        }
+
+        public uint PeerDisconnected(ulong peer)
+        {
+            if (FailNextPeerDisconnected)
+            {
+                FailNextPeerDisconnected = false;
+                return (uint)NetError.WorldUnavailable;
+            }
+            DisconnectedPeers.Add(peer);
+            return 0;
+        }
+
+        public uint LeaseDisconnect(out FfiReplicationBridgeDisconnectLease lease)
+        {
+            if (_activeDisconnectLease.HasValue)
+            {
+                lease = default;
+                return (uint)NetError.Backpressure;
+            }
+            LinkedListNode<(ulong RequestId, ulong Peer)>? node = _disconnectRequests.First;
+            if (node is null)
+            {
+                lease = default;
+                return 0;
+            }
+
+            _disconnectRequests.RemoveFirst();
+            _activeDisconnectLease = node.Value;
+            lease = new FfiReplicationBridgeDisconnectLease
+            {
+                RequestId = node.Value.RequestId,
+                Peer = node.Value.Peer,
+            };
+            return 0;
+        }
+
+        public uint CompleteDisconnect(ulong requestId, bool accepted)
+        {
+            if (!_activeDisconnectLease.HasValue
+                || _activeDisconnectLease.Value.RequestId != requestId)
+            {
+                return (uint)NetError.Conflict;
+            }
+            (ulong _, ulong peer) = _activeDisconnectLease.Value;
+            _activeDisconnectLease = null;
+            DisconnectCompletions.Add((requestId, accepted));
+            if (!accepted)
+                _disconnectRequests.AddFirst((requestId, peer));
+            return 0;
+        }
+
+        public uint PushInbound(ulong peer, ReadOnlySpan<byte> payload)
+        {
+            if (_saturatedInboundPeers.Remove(peer))
+            {
+                RequestDisconnect(peer);
+                return 0;
+            }
+            if (_inboundStatuses.TryDequeue(out uint status)
+                && status != (uint)NetError.None)
+            {
+                return status;
+            }
+            Inbound.Add((peer, payload.ToArray()));
+            return 0;
+        }
+
+        public uint OutboundNextLength(out int length)
+        {
+            if (_activeLease.HasValue)
+            {
+                length = -1;
+                return (uint)NetError.Backpressure;
+            }
+            length = _outbound.First?.Value.Payload.Length ?? -1;
+            return 0;
+        }
+
+        public uint LeaseOutbound(
+            byte[] payload,
+            int capacity,
+            out FfiReplicationBridgeLease lease)
+        {
+            if (_activeLease.HasValue)
+            {
+                lease = default;
+                return (uint)NetError.Backpressure;
+            }
+            LinkedListNode<(ulong Peer, byte[] Payload)>? node = _outbound.First;
+            if (node is null)
+            {
+                lease = default;
+                return 0;
+            }
+            if (capacity < node.Value.Payload.Length)
+            {
+                lease = default;
+                return (uint)NetError.Backpressure;
+            }
+
+            _outbound.RemoveFirst();
+            node.Value.Payload.CopyTo(payload, 0);
+            ulong leaseId = _nextLeaseId++;
+            _activeLease = (leaseId, node.Value.Peer, node.Value.Payload);
+            lease = new FfiReplicationBridgeLease
+            {
+                LeaseId = leaseId,
+                Peer = node.Value.Peer,
+                PayloadLen = node.Value.Payload.Length,
+            };
+            return 0;
+        }
+
+        public uint CompleteOutbound(ulong leaseId, bool accepted)
+        {
+            if (!_activeLease.HasValue || _activeLease.Value.LeaseId != leaseId)
+                return (uint)NetError.Conflict;
+            (ulong _, ulong peer, byte[] payload) = _activeLease.Value;
+            _activeLease = null;
+            Completions.Add((leaseId, accepted));
+            if (!accepted)
+                _outbound.AddFirst((peer, payload));
+            return 0;
+        }
+    }
+
+    private sealed class EcsIrFakeBackend : INetBackend
+    {
+        private readonly Queue<FfiNetEvent> _events = new();
+        private readonly Dictionary<ulong, Queue<(ulong Peer, byte[] Payload)>> _inboxes = new();
+        private readonly HashSet<ClientId> _connections = new();
+
+        internal List<(ulong TypeId, ChannelKind Channel)> RegisteredSendTypes { get; } = new();
+        internal List<(ulong TypeId, ChannelKind Channel)> RegisteredReceiveTypes { get; } = new();
+        internal List<(ulong Peer, byte[] Payload)> Sent { get; } = new();
+        internal List<ulong> DisconnectCalls { get; } = new();
+        internal bool FailNextSend { get; set; }
+        internal bool FailNextDisconnect { get; set; }
+        internal bool ReturnNotConnectedForUnknownPeer { get; set; } = true;
+        internal int StopCalls { get; private set; }
+
+        public NetworkTransportKind Kind => NetworkTransportKind.WebSocket;
+        public ClientId LocalClientId => new(99);
+        public ulong DroppedEventCount => 0;
+
+        internal void QueueConnected(ulong peer)
+        {
+            _connections.Add(new ClientId(peer));
+            _events.Enqueue(new FfiNetEvent
+            {
+                Kind = 0,
+                HasConn = 1,
+                Conn = peer,
+            });
+        }
+
+        internal void QueueDisconnected(ulong peer)
+        {
+            _connections.Remove(new ClientId(peer));
+            _events.Enqueue(new FfiNetEvent
+            {
+                Kind = 1,
+                HasConn = 1,
+                DisconnectReason = 1,
+                Conn = peer,
+            });
+        }
+
+        internal void QueueInbound(ulong typeId, ulong peer, byte[] payload)
+        {
+            if (!_inboxes.TryGetValue(typeId, out Queue<(ulong Peer, byte[] Payload)>? inbox))
+            {
+                inbox = new Queue<(ulong Peer, byte[] Payload)>();
+                _inboxes[typeId] = inbox;
+            }
+            inbox.Enqueue((peer, payload));
+        }
+
+        public void Tick() { }
+        public void Listen(NetworkServerOptions options) { }
+        public ClientId Connect(NetworkClientOptions options) => new(1);
+        public void Disconnect(ClientId conn)
+        {
+            DisconnectCalls.Add(conn.Raw);
+            if (FailNextDisconnect)
+            {
+                FailNextDisconnect = false;
+                throw new NetException("injected backpressure", NetError.Backpressure);
+            }
+            if (!_connections.Remove(conn) && ReturnNotConnectedForUnknownPeer)
+                throw new NetException("peer is already disconnected", NetError.NotConnected);
+        }
+        public IReadOnlyCollection<ClientId> ConnectionsSnapshot() => _connections.ToArray();
+        public void Stop()
+        {
+            StopCalls++;
+            _connections.Clear();
+            _events.Clear();
+            _inboxes.Clear();
+        }
+
+        public void RegisterSend(ulong typeId, ChannelKind channel)
+        {
+            if (!RegisteredSendTypes.Contains((typeId, channel)))
+                RegisteredSendTypes.Add((typeId, channel));
+        }
+
+        public void RegisterRecv(ulong typeId, ChannelKind channel)
+        {
+            if (!RegisteredReceiveTypes.Contains((typeId, channel)))
+                RegisteredReceiveTypes.Add((typeId, channel));
+            if (!_inboxes.ContainsKey(typeId))
+                _inboxes[typeId] = new Queue<(ulong Peer, byte[] Payload)>();
+        }
+
+        public void SendBytes(
+            ClientId target,
+            ulong typeId,
+            ChannelKind channel,
+            ReadOnlySpan<byte> payload)
+        {
+            Sent.Add((target.Raw, payload.ToArray()));
+            if (FailNextSend)
+            {
+                FailNextSend = false;
+                throw new NetException("injected backpressure", NetError.Backpressure);
+            }
+        }
+
+        public void BroadcastBytes(
+            ulong typeId,
+            ChannelKind channel,
+            ReadOnlySpan<byte> payload)
+        {
+        }
+
+        public uint RpcSend(
+            ulong typeId,
+            byte targetKind,
+            ulong targetConn,
+            ReadOnlySpan<byte> payload) => 0;
+
+        public int DrainEvents(Span<FfiNetEvent> destination)
+        {
+            int written = 0;
+            while (written < destination.Length && _events.Count != 0)
+            {
+                destination[written] = _events.Dequeue();
+                written++;
+            }
+            return written;
+        }
+
+        public int InboxLen(ulong typeId) =>
+            _inboxes.TryGetValue(typeId, out Queue<(ulong Peer, byte[] Payload)>? inbox)
+                ? inbox.Count
+                : 0;
+
+        public int InboxNextPayloadLen(ulong typeId) =>
+            _inboxes.TryGetValue(typeId, out Queue<(ulong Peer, byte[] Payload)>? inbox)
+                && inbox.TryPeek(out (ulong Peer, byte[] Payload) next)
+                    ? next.Payload.Length
+                    : 0;
+
+        public int DrainInbox(
+            ulong typeId,
+            FfiRawIncoming[] records,
+            int recordCapacity,
+            byte[] payloadBuffer,
+            int payloadCapacity,
+            out int payloadUsed)
+        {
+            payloadUsed = 0;
+            if (!_inboxes.TryGetValue(typeId, out Queue<(ulong Peer, byte[] Payload)>? inbox))
+                return 0;
+            int written = 0;
+            while (written < recordCapacity
+                && inbox.TryPeek(out (ulong Peer, byte[] Payload) next)
+                && next.Payload.Length <= payloadCapacity - payloadUsed)
+            {
+                inbox.Dequeue();
+                next.Payload.CopyTo(payloadBuffer, payloadUsed);
+                records[written] = new FfiRawIncoming
+                {
+                    From = next.Peer,
+                    Channel = (byte)ChannelKind.ReliableOrdered,
+                    PayloadOffset = (uint)payloadUsed,
+                    PayloadLen = (uint)next.Payload.Length,
+                };
+                payloadUsed += next.Payload.Length;
+                written++;
+            }
+            return written;
+        }
+
+        public bool TryGetAuthenticatedIdentity(
+            ClientId client,
+            out JoinTicketIdentity? identity)
+        {
+            identity = null;
+            return false;
         }
 
         public void Dispose() { }

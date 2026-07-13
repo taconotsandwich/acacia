@@ -6,7 +6,7 @@ namespace Acacia.Weaver;
 
 public static partial class ShippedMetadataCompiler
 {
-    public const ushort FieldMapVersion = 7;
+    public const ushort FieldMapVersion = 8;
 
     public static ShippedMetadataArtifacts Compile(IEnumerable<string> assemblyPaths)
     {
@@ -38,6 +38,13 @@ public static partial class ShippedMetadataCompiler
         ValidateMergedTypes(scriptTypes, referenceTypes);
         CanonicalReferenceContract[] contracts = MergeContracts(orderedAssemblies);
         ValidateReferenceUnion(referenceTypes, contracts);
+        IReadOnlyDictionary<string, CanonicalReferenceContract> contractsByDeclaredType =
+            contracts.ToDictionary(contract => contract.DeclaredType, StringComparer.Ordinal);
+        scriptTypes = scriptTypes
+            .Select(type => ShippedMetadataCanonicalizer.RecomputeNetworkSchemaId(
+                type,
+                contractsByDeclaredType))
+            .ToArray();
 
         byte[] fieldMap = WriteFieldMap(scriptTypes, referenceTypes, contracts);
         string scriptFields = WriteScriptFields(scriptTypes);
@@ -48,11 +55,13 @@ public static partial class ShippedMetadataCompiler
                 type.FullName,
                 type.TypeId,
                 type.LayoutFingerprint,
+                type.NetworkSchemaId,
                 false))
             .Concat(referenceTypes.Select(type => new ShippedMetadataTypeFingerprint(
                 type.FullName,
                 type.TypeId,
                 type.LayoutFingerprint,
+                type.NetworkSchemaId,
                 true)))
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
             .ToArray();
@@ -261,6 +270,7 @@ public static partial class ShippedMetadataCompiler
     {
         writer.Write(type.TypeId);
         writer.Write(type.LayoutFingerprint);
+        writer.Write(type.NetworkSchemaId);
         WriteCount(writer, type.TypeAliasIds.Count, $"{type.FullName} type aliases");
         foreach (ulong aliasId in type.TypeAliasIds)
             writer.Write(aliasId);
@@ -277,6 +287,7 @@ public static partial class ShippedMetadataCompiler
         {
             CanonicalFixedField field = layout.Field;
             writer.Write(field.TypeTag);
+            writer.Write(ReplicationPolicyByte(field.Replicated, field.Predict));
             WriteContractId(writer, field.ReferenceContract, contractIds);
             WriteOffset(writer, layout.Offset, $"{type.FullName}.{field.Name}");
             WriteString(writer, field.Name, $"{type.FullName} fixed field name");
@@ -293,6 +304,7 @@ public static partial class ShippedMetadataCompiler
             writer.Write(field.ElementTag);
             writer.Write(field.KeyTag);
             writer.Write(field.ValueTag);
+            writer.Write(ReplicationPolicyByte(field.Replicated, field.Predict));
             WriteContractId(writer, field.ReferenceContract, contractIds);
             WriteString(writer, field.Name, $"{type.FullName} dynamic field name");
             WriteAliases(writer, field.Aliases, $"{type.FullName}.{field.Name}");
@@ -305,6 +317,9 @@ public static partial class ShippedMetadataCompiler
         writer.Write(checked((uint)defaults.Length));
         writer.Write(defaults);
     }
+
+    private static byte ReplicationPolicyByte(bool replicated, bool predict) =>
+        checked((byte)((replicated ? 1 : 0) | (predict ? 2 : 0)));
 
     private static void WriteAggregateLayout(
         BinaryWriter writer,

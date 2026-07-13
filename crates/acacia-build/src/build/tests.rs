@@ -1110,6 +1110,7 @@ order = 0
     let type_id = 8616584889046387480u64;
     let layout_fingerprint = acacia_scripting_core::field_map::seal_script_layout_fingerprint(
         acacia_scripting_core::field_map::FieldBlobEntry {
+            network_schema_id: 0,
             type_id,
             layout_fingerprint: 0,
             type_aliases: Vec::new(),
@@ -1129,6 +1130,7 @@ order = 0
     field_map.extend_from_slice(&1u16.to_le_bytes());
     field_map.extend_from_slice(&type_id.to_le_bytes());
     field_map.extend_from_slice(&layout_fingerprint.to_le_bytes());
+    field_map.extend_from_slice(&0u64.to_le_bytes());
     field_map.extend_from_slice(&0u16.to_le_bytes());
     field_map.extend_from_slice(&0u32.to_le_bytes());
     field_map.extend_from_slice(&1u32.to_le_bytes());

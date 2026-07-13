@@ -167,7 +167,6 @@ pub(crate) fn flush_script_commands(world: &mut World) {
     script_commands::flush_world_commands(world);
 }
 
-#[cfg(any(feature = "internal-physics", test))]
 pub(crate) fn run_script_dispatch_scope(
     world: &mut World,
     callback: impl FnOnce(&mut World),
@@ -181,4 +180,11 @@ pub(crate) fn run_script_dispatch_scope(
     }
     flush_script_commands(world);
     true
+}
+
+pub(crate) fn run_script_dispatch_scope_dyn(
+    world: &mut World,
+    callback: &mut dyn FnMut(&mut World),
+) -> bool {
+    run_script_dispatch_scope(world, callback)
 }

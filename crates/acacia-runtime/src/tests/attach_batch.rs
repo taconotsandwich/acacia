@@ -228,12 +228,14 @@ fn write_test_dispatch_response(
 fn attach_batch_field_blob(type_id: u64) -> acacia_scripting_core::field_map::FieldBlobEntry {
     acacia_scripting_core::field_map::seal_script_layout_fingerprint(
         acacia_scripting_core::field_map::FieldBlobEntry {
+            network_schema_id: 0,
             type_id,
             layout_fingerprint: 0,
             type_aliases: Vec::new(),
             blob_size: 8,
             blob_alignment: 8,
             fields: vec![acacia_scripting_core::field_map::FieldEntry {
+                replication: Default::default(),
                 type_tag: acacia_scripting_core::field_map::FIELD_TAG_REFERENCE_RID,
                 ecs_offset: 0,
                 name: "Root".to_owned(),
@@ -244,7 +246,7 @@ fn attach_batch_field_blob(type_id: u64) -> acacia_scripting_core::field_map::Fi
             dynamic_defaults: Vec::new(),
         },
     )
-    .expect("seal canonical v7 field-map fixture")
+    .expect("seal canonical v8 field-map fixture")
 }
 
 fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Entity) {
@@ -297,7 +299,9 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
     world.insert_resource(script_types);
 
     let reference_blob = acacia_scripting_core::field_map::FieldBlobEntry {
+        network_schema_id: 0,
         fields: vec![acacia_scripting_core::field_map::FieldEntry {
+            replication: Default::default(),
             type_tag: acacia_scripting_core::field_map::FIELD_TAG_REFERENCE_RID,
             ecs_offset: 0,
             name: "Next".to_owned(),

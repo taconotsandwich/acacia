@@ -27,7 +27,6 @@ fn cold_start_crossing_pending_boundary_sends_each_entry_once() {
                 max: ENTITY_COUNT as f32,
             },
         );
-        assert_eq!(client.world.spawn(), entity);
         entities.push(entity);
     }
 
@@ -43,9 +42,8 @@ fn cold_start_crossing_pending_boundary_sends_each_entry_once() {
                 .unwrap();
             state.baselines.len() == ENTITY_COUNT
                 && state.pending_records().is_empty()
-                && client
-                    .world
-                    .get_component::<Health>(*entities.last().unwrap())
+                && mapped_client_entity(server, client, *entities.last().unwrap())
+                    .and_then(|entity| client.world.get_component::<Health>(entity))
                     .is_some()
         },
         20,
@@ -89,7 +87,6 @@ fn injected_frame_budget_splits_cold_start_without_duplicate_entries() {
                 max: ENTITY_COUNT as f32,
             },
         );
-        assert_eq!(client.world.spawn(), entity);
         entities.push(entity);
     }
     let connection = server.world.resource::<Net>().connections()[0];
@@ -105,9 +102,11 @@ fn injected_frame_budget_splits_cold_start_without_duplicate_entries() {
                 .unwrap();
             state.baselines.len() == ENTITY_COUNT
                 && state.pending_records().is_empty()
-                && entities
-                    .iter()
-                    .all(|entity| client.world.get_component::<Health>(*entity).is_some())
+                && entities.iter().all(|entity| {
+                    mapped_client_entity(server, client, *entity)
+                        .and_then(|entity| client.world.get_component::<Health>(entity))
+                        .is_some()
+                })
         },
         MAX_STEPS,
     ));
@@ -139,8 +138,6 @@ fn crossed_two_field_updates_converge_after_acknowledged_baseline() {
             max: 0.0,
         },
     );
-    assert_eq!(client.world.spawn(), entity);
-
     let connection = server.world.resource::<Net>().connections()[0];
     let health_type = ComponentTypeId::of::<Health>();
     assert!(pump_until(
@@ -154,13 +151,13 @@ fn crossed_two_field_updates_converge_after_acknowledged_baseline() {
                 .unwrap();
             state.baselines.contains_key(&(entity, health_type))
                 && state.pending_records().is_empty()
-                && client
-                    .world
-                    .get_component::<Health>(entity)
+                && mapped_client_entity(server, client, entity)
+                    .and_then(|entity| client.world.get_component::<Health>(entity))
                     .is_some_and(|health| health.current == 0.0 && health.max == 0.0)
         },
         30,
     ));
+    let client_entity = mapped_client_entity(&server, &client, entity).unwrap();
 
     {
         let health = server.world.get_component_mut::<Health>(entity).unwrap();
@@ -190,7 +187,7 @@ fn crossed_two_field_updates_converge_after_acknowledged_baseline() {
 
     client.update();
     assert_eq!(
-        client.world.get_component::<Health>(entity),
+        client.world.get_component::<Health>(client_entity),
         Some(&Health {
             current: 1.0,
             max: 0.0,
@@ -206,7 +203,7 @@ fn crossed_two_field_updates_converge_after_acknowledged_baseline() {
                 .resource::<ReplicationAcks>()
                 .get(connection)
                 .unwrap();
-            let converged = client.world.get_component::<Health>(entity)
+            let converged = client.world.get_component::<Health>(client_entity)
                 == Some(&Health {
                     current: 0.0,
                     max: 1.0,
@@ -225,7 +222,7 @@ fn crossed_two_field_updates_converge_after_acknowledged_baseline() {
         .pending_records()
         .is_empty());
     assert_eq!(
-        client.world.get_component::<Health>(entity),
+        client.world.get_component::<Health>(client_entity),
         Some(&Health {
             current: 0.0,
             max: 1.0,

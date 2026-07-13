@@ -16,7 +16,7 @@ crate-type = ["rlib", "cdylib"]
 [features]
 # Game-layer modules.
 default = ["replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic"]
-replication = []
+replication = ["dep:acacia-scripting-core"]
 prediction = []
 # Interpolation depends on the replication wire types (`ReplicationMessage`,
 # `ReplicatedTypeId`, the `Replicated` trait) so it implies `replication`.
@@ -41,7 +41,7 @@ compress = ["dep:lz4_flex"]
 # FFI. Off by default; C# host builds turn it on.
 # Pulls in the QUIC transport too: the authenticated FFI surface builds real
 # QuicTransport instances.
-ffi = ["dep:acacia-scripting-core", "quic"]
+ffi = ["replication", "quic"]
 
 # W7: workspace-wide `server` feature gate. See the design notes
 # Build and Deployment section. Server builds elide client-only paths

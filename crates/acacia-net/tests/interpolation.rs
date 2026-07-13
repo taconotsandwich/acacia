@@ -28,7 +28,7 @@ use acacia_ecs::Component;
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::interpolation::buffer::SamplingParams;
-use acacia_net::replication::ReplicationPlugin;
+use acacia_net::replication::{NetworkEntityMappings, NetworkEntityRegistry, ReplicationPlugin};
 use acacia_net::{
     ChannelKind, ConnectionId, Interpolated, InterpolationConfig, InterpolationPlugin, Net,
     NetPlugin, RenderClock, Replicated, SnapshotBuffer,
@@ -184,6 +184,23 @@ fn pump_until(
         }
     }
     false
+}
+
+fn mapped_client_entity(server: &App, client: &App, server_entity: Entity) -> Option<Entity> {
+    let network_id = server
+        .world
+        .resource::<NetworkEntityRegistry>()
+        .id_for(server_entity)?;
+    let peer = client
+        .world
+        .resource::<Net>()
+        .connections()
+        .into_iter()
+        .next()?;
+    client
+        .world
+        .resource::<NetworkEntityMappings>()
+        .resolve(peer, network_id)
 }
 
 #[path = "interpolation/buffer.rs"]

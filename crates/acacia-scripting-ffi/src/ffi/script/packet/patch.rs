@@ -225,6 +225,7 @@ fn patch_script(
     }
 
     let mut fixed_changed = false;
+    let mut changed_field_ids = Vec::new();
     let mut dynamic_changes = Vec::<(u32, String, Vec<u8>, bool)>::new();
     for patch in patches {
         let assignment = assignment(&field_ids, patch.wire.field_id)?;
@@ -267,6 +268,7 @@ fn patch_script(
                 if target != patch.value {
                     target.copy_from_slice(&patch.value);
                     fixed_changed = true;
+                    changed_field_ids.push(patch.wire.field_id);
                 }
             }
             FieldStorage::Dynamic => {
@@ -429,6 +431,13 @@ fn patch_script(
             .expect("dynamic storage was prevalidated")
             .replace_script_from(blob.type_id, staged);
     }
+    changed_field_ids.extend(
+        dynamic_changes
+            .iter()
+            .filter(|entry| entry.3)
+            .map(|entry| entry.0),
+    );
+    super::publish_field_mutations(world, request.owner, changed_field_ids);
     Ok(PatchOutcome {
         owner: request.owner,
         owner_revision: committed.owner_revision,
@@ -493,6 +502,7 @@ fn patch_reference(
     let mut dynamic = entry.dynamic().clone();
     let mut fixed_changed = false;
     let mut dynamic_changed = false;
+    let mut changed_field_ids = Vec::new();
     for patch in patches {
         let assignment = assignment(&field_ids, patch.wire.field_id)?;
         match assignment.storage {
@@ -534,6 +544,7 @@ fn patch_reference(
                 if target != patch.value {
                     target.copy_from_slice(&patch.value);
                     fixed_changed = true;
+                    changed_field_ids.push(patch.wire.field_id);
                 }
             }
             FieldStorage::Dynamic => {
@@ -555,6 +566,7 @@ fn patch_reference(
                 if current != &patch.value {
                     dynamic.insert(metadata.name.clone(), patch.value.clone());
                     dynamic_changed = true;
+                    changed_field_ids.push(patch.wire.field_id);
                 }
             }
         }
@@ -612,7 +624,7 @@ fn patch_reference(
             },
         });
     }
-    Ok(PatchOutcome {
+    let outcome = PatchOutcome {
         owner: request.owner,
         owner_revision: entry.owner_revision(),
         fixed_revision: entry.fixed_revision(),
@@ -622,7 +634,9 @@ fn patch_reference(
             graph_revision
         },
         results,
-    })
+    };
+    super::publish_field_mutations(world, request.owner, changed_field_ids);
+    Ok(outcome)
 }
 
 fn assignment(
@@ -740,18 +754,21 @@ mod tests {
         world.insert_resource(store);
         let blob =
             acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                network_schema_id: 0,
                 type_id: TYPE_ID,
                 layout_fingerprint: 0,
                 type_aliases: Vec::new(),
                 blob_size: 4,
                 blob_alignment: 4,
                 fields: vec![FieldEntry {
+                    replication: Default::default(),
                     type_tag: DYNAMIC_TAG_I32,
                     ecs_offset: 0,
                     name: "Value".to_owned(),
                     aliases: Vec::new(),
                 }],
                 dynamic_fields: vec![DynamicFieldEntry {
+                    replication: Default::default(),
                     kind: DynamicFieldKind::Scalar,
                     element_tag: 0,
                     key_tag: 0,
@@ -768,7 +785,7 @@ mod tests {
                     bytes: (-1i32).to_le_bytes().to_vec(),
                 }],
             })
-            .expect("seal canonical v7 field-map fixture");
+            .expect("seal canonical v8 field-map fixture");
         let fields = FieldMapResource::from_entries(vec![blob]);
         let layout_id = fields.script_packet_layout_id(TYPE_ID).unwrap();
         world.insert_resource(fields);

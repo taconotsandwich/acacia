@@ -48,6 +48,7 @@ pub(super) struct PreparedEntry {
     pub(super) predicted_fixed_revision: u64,
     pub(super) created_table: bool,
     pub(super) no_table: bool,
+    pub(super) mutation_field_ids: Vec<u32>,
     pub(super) staged_bytes: usize,
 }
 

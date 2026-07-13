@@ -7,6 +7,7 @@ public sealed record ShippedMetadataTypeFingerprint(
     string FullName,
     ulong TypeId,
     ulong LayoutFingerprint,
+    ulong NetworkSchemaId,
     bool IsReferenceType);
 
 public sealed class ShippedAssemblyMetadata
@@ -34,11 +35,13 @@ public sealed class ShippedAssemblyMetadata
                 type.FullName,
                 type.TypeId,
                 type.LayoutFingerprint,
+                type.NetworkSchemaId,
                 false))
             .Concat(canonical.ReferenceTypes.Select(type => new ShippedMetadataTypeFingerprint(
                 type.FullName,
                 type.TypeId,
                 type.LayoutFingerprint,
+                type.NetworkSchemaId,
                 true)))
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
             .ToArray();
@@ -76,6 +79,7 @@ internal sealed record CanonicalTypeMetadata(
     IReadOnlyList<CanonicalDynamicField> DynamicFields,
     CanonicalStructLayout Layout,
     ulong LayoutFingerprint,
+    ulong NetworkSchemaId,
     byte[] LayoutSignature,
     string WovenFieldTable,
     bool IsReferenceType);
@@ -86,6 +90,8 @@ internal sealed record CanonicalFixedField(
     int Size,
     int Align,
     byte TypeTag,
+    bool Replicated,
+    bool Predict,
     IReadOnlyList<string> Aliases,
     JsonElement DefaultValue,
     CanonicalReferenceContract? ReferenceContract);
@@ -96,6 +102,8 @@ internal sealed record CanonicalDynamicField(
     byte ElementTag,
     byte KeyTag,
     byte ValueTag,
+    bool Replicated,
+    bool Predict,
     IReadOnlyList<string> Aliases,
     JsonElement DefaultValue,
     CanonicalReferenceContract? ReferenceContract,
@@ -175,6 +183,14 @@ internal sealed class ManifestFixedField
     [JsonPropertyName("typeTag")]
     public int TypeTag { get; init; }
 
+    [JsonPropertyName("replicated")]
+    [JsonRequired]
+    public bool Replicated { get; init; }
+
+    [JsonPropertyName("predict")]
+    [JsonRequired]
+    public bool Predict { get; init; }
+
     [JsonPropertyName("hasInitializer")]
     public bool HasInitializer { get; init; }
 
@@ -207,6 +223,14 @@ internal sealed class ManifestDynamicField
 
     [JsonPropertyName("valueTag")]
     public int ValueTag { get; init; }
+
+    [JsonPropertyName("replicated")]
+    [JsonRequired]
+    public bool Replicated { get; init; }
+
+    [JsonPropertyName("predict")]
+    [JsonRequired]
+    public bool Predict { get; init; }
 
     [JsonPropertyName("hasInitializer")]
     public bool HasInitializer { get; init; }

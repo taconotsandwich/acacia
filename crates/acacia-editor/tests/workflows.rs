@@ -52,6 +52,7 @@ fn write_behavior_manifest(project_dir: &std::path::Path, full_name: &str, name:
     std::fs::create_dir_all(&manifest_dir).unwrap();
     let type_id = xxhash_rust::xxh64::xxh64(full_name.as_bytes(), 0);
     let field_map_entry = seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
         type_id,
         layout_fingerprint: 0,
         type_aliases: Vec::new(),
@@ -70,6 +71,7 @@ fn write_behavior_manifest(project_dir: &std::path::Path, full_name: &str, name:
     field_map.extend_from_slice(&1u16.to_le_bytes());
     field_map.extend_from_slice(&type_id.to_le_bytes());
     field_map.extend_from_slice(&field_map_entry.layout_fingerprint.to_le_bytes());
+    field_map.extend_from_slice(&field_map_entry.network_schema_id.to_le_bytes());
     field_map.extend_from_slice(&0u16.to_le_bytes());
     field_map.extend_from_slice(&0u32.to_le_bytes());
     field_map.extend_from_slice(&1u32.to_le_bytes());

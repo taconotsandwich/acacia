@@ -48,6 +48,7 @@ use acacia_net::prediction::{
     Predicted, PredictedState, PredictionPlugin, PredictionReplicationBridge,
 };
 use acacia_net::replication::{
+    InboundEntityDomain, NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry,
     ReplicationAcks, ReplicationApplied, ReplicationClock, ReplicationPlugin,
 };
 use acacia_net::{
@@ -80,6 +81,23 @@ fn pump_until(
         }
     }
     false
+}
+
+fn mapped_client_entity(server: &App, client: &App, server_entity: Entity) -> Option<Entity> {
+    let network_id = server
+        .world
+        .resource::<NetworkEntityRegistry>()
+        .id_for(server_entity)?;
+    let peer = client
+        .world
+        .resource::<Net>()
+        .connections()
+        .into_iter()
+        .next()?;
+    client
+        .world
+        .resource::<NetworkEntityMappings>()
+        .resolve(peer, network_id)
 }
 
 // Shared test components

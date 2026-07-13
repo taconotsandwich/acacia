@@ -493,6 +493,31 @@ impl ConnectionAckState {
             }
         }
     }
+
+    pub fn forget_entity(&mut self, entity: Entity) {
+        self.baselines
+            .retain(|(entry_entity, _), _| *entry_entity != entity);
+        self.pending
+            .retain(|(entry_entity, _), _| *entry_entity != entity);
+        self.recount_pending_snapshot_bytes();
+        self.hot_dirty
+            .retain(|(entry_entity, _)| *entry_entity != entity);
+        self.hot_order
+            .retain(|(entry_entity, _)| *entry_entity != entity);
+        self.cold_dirty
+            .retain(|(entry_entity, _)| *entry_entity != entity);
+        self.cold_order
+            .retain(|(entry_entity, _)| *entry_entity != entity);
+        self.dirty_during_flight
+            .retain(|(entry_entity, _)| *entry_entity != entity);
+        self.oversized
+            .retain(|(entry_entity, _)| *entry_entity != entity);
+        #[cfg(feature = "interest")]
+        if let Some(relevant_entities) = &mut self.relevant_entities {
+            relevant_entities.remove(&entity);
+        }
+        self.debug_assert_pending_accounting();
+    }
 }
 
 /// Per-connection ack state. Server-side resource.

@@ -233,7 +233,12 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
             .encode(&mut response)
             .expect("claimed storage epoch invalidated COMMIT response header");
     }
-    let PreparedEntry { source, .. } = entry;
+    let PreparedEntry {
+        owner: mutation_owner,
+        source,
+        mutation_field_ids,
+        ..
+    } = entry;
     if let PreparedSource::Script {
         identity,
         staged_dynamic,
@@ -270,6 +275,13 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
         }
         TableCommit::Created(table) => world.add_component(entity, table),
         TableCommit::None => {}
+    }
+    if changed {
+        if mutation_field_ids.is_empty() {
+            super::publish_owner_resync(world, mutation_owner);
+        } else {
+            super::publish_field_mutations(world, mutation_owner, mutation_field_ids);
+        }
     }
     Ok(response)
 }

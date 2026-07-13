@@ -15,3 +15,4 @@ mod registration;
 mod registration_sets;
 mod teardown;
 mod teardown_reentrant;
+mod teardown_retirement;

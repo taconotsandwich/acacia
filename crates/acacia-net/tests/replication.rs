@@ -21,8 +21,9 @@ use acacia_ecs::{Component, Phase, World};
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::replication::{
-    ConnectionAckState, Replicated as ReplicatedTrait, ReplicationAcks, ReplicationApplied,
-    ReplicationBudgets, ReplicationMessage, ReplicationPlugin, ReplicationTicks,
+    ConnectionAckState, NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry,
+    Replicated as ReplicatedTrait, ReplicationAcks, ReplicationApplied, ReplicationBudgets,
+    ReplicationMessage, ReplicationPlugin, ReplicationTicks,
 };
 use acacia_net::{ConnectionId, Net, NetPlugin, Replicated};
 use serde::{Deserialize, Serialize};
@@ -151,6 +152,27 @@ fn instrument_replication_traffic(client: &mut App) {
     client
         .schedule
         .configure_set_order(Phase::Update, "net_sync", "replication_traffic");
+}
+
+fn mapped_client_entity(
+    server: &App,
+    client: &App,
+    server_entity: acacia_core::Entity,
+) -> Option<acacia_core::Entity> {
+    let network_id = server
+        .world
+        .resource::<NetworkEntityRegistry>()
+        .id_for(server_entity)?;
+    let peer = client
+        .world
+        .resource::<Net>()
+        .connections()
+        .into_iter()
+        .next()?;
+    client
+        .world
+        .resource::<NetworkEntityMappings>()
+        .resolve(peer, network_id)
 }
 
 #[path = "replication/admission.rs"]

@@ -20,6 +20,7 @@ pub mod reference_table;
 pub mod script_commands;
 pub mod script_fatal;
 pub mod script_host;
+pub mod script_mutation;
 pub mod script_packet;
 pub mod script_slot;
 pub mod script_teardown;
@@ -28,7 +29,7 @@ pub mod status;
 pub mod time;
 pub mod types;
 
-pub use dispatch::ScriptDispatcher;
+pub use dispatch::{ScriptDispatchScope, ScriptDispatchScopeFn, ScriptDispatcher};
 pub use dynamic_script_fields::{DynamicFieldEncoding, DynamicFieldValue, DynamicScriptFields};
 pub use error_buffer::{acacia_clear_error, acacia_get_last_error};
 pub use field_map::{DictionaryUpsertOutcome, HashCollectionError};
@@ -49,10 +50,14 @@ pub use reference_table::{
     ReferenceMutationPatch, ReferenceMutationRollback, ReferenceMutationSource, ReferenceOwnerId,
     ReferenceOwnerRoleContract, ReferencePayload, ReferencePayloadFingerprint,
     ReferencePayloadRole, ReferenceRoleContract, ReferenceRoleReplacement, ReferenceRoot,
-    ReferenceSchema, ReferenceTableError, ReferenceTableTransaction, ScriptReferenceTable,
-    DETACHED_REFERENCE_EXTERNAL_FLAG, MAX_REFERENCE_ID,
+    ReferenceSchema, ReferenceSchemaDigest, ReferenceTableError, ReferenceTableTransaction,
+    ScriptReferenceTable, DETACHED_REFERENCE_EXTERNAL_FLAG, MAX_REFERENCE_ID,
 };
 pub use script_host::{CallbackMask, GCHandle, ScriptTypeId};
+pub use script_mutation::{
+    ScriptFieldMutation, ScriptMutationBatch, ScriptMutationJournal, ScriptMutationRecordOutcome,
+    DEFAULT_SCRIPT_MUTATION_CAPACITY,
+};
 pub use script_slot::ScriptSlot;
 pub use script_type_map::ScriptTypeMap;
 pub use status::StatusCode;

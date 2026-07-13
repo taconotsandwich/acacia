@@ -62,8 +62,6 @@ fn replication_plus_interpolation_coexist_via_fanout() {
     server
         .world
         .insert(server_entity, Position::from_vec(Vec3::ZERO));
-    let client_entity = client.world.spawn();
-    assert_eq!(server_entity, client_entity);
 
     // Drive ticks until the client *both* has Position written by the
     // replication apply path AND the snapshot buffer is non-empty
@@ -72,14 +70,16 @@ fn replication_plus_interpolation_coexist_via_fanout() {
     let observed = pump_until(
         &mut server,
         &mut client,
-        |_s, c| {
-            let has_component = c.world.get_component::<Position>(client_entity).is_some();
-            let buf_has = c
-                .world
-                .resource::<SnapshotBuffer<Position>>()
-                .newest(client_entity)
-                .is_some();
-            has_component && buf_has
+        |s, c| {
+            mapped_client_entity(s, c, server_entity).is_some_and(|entity| {
+                let has_component = c.world.get_component::<Position>(entity).is_some();
+                let buf_has = c
+                    .world
+                    .resource::<SnapshotBuffer<Position>>()
+                    .newest(entity)
+                    .is_some();
+                has_component && buf_has
+            })
         },
         50,
     );
@@ -87,6 +87,7 @@ fn replication_plus_interpolation_coexist_via_fanout() {
         observed,
         "both replication and interpolation should have observed the snapshot via the W6 fan-out"
     );
+    let client_entity = mapped_client_entity(&server, &client, server_entity).unwrap();
 
     // Verify the replication apply was the *canonical* drainer: even after
     // mutations on the server, the replication's apply pass continues to

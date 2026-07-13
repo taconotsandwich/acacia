@@ -1304,6 +1304,7 @@ dependencies = [
  "dashmap",
  "glam 0.30.10",
  "rayon",
+ "serde",
  "serde_json",
  "thiserror 2.0.18",
  "toml 0.8.23",

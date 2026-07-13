@@ -45,7 +45,7 @@ fn ack_progression_end_to_end() {
         "server never saw client connection"
     );
 
-    let server_entity = {
+    let _server_entity = {
         let e = server.world.spawn();
         server.world.insert(
             e,
@@ -56,8 +56,6 @@ fn ack_progression_end_to_end() {
         );
         e
     };
-    let client_entity = client.world.spawn();
-    assert_eq!(client_entity, server_entity);
 
     // Server's per-conn last_acked_tick is 0 before sync.
     let conn: ConnectionId = server.world.resource::<Net>().connections()[0];
@@ -91,8 +89,6 @@ fn ack_progression_end_to_end() {
             .get(conn)
             .map(|s| s.last_acked_tick)
     );
-
-    let _ = client_entity; // silence unused
 }
 
 // ---------------------------------------------------------------------------
@@ -119,7 +115,7 @@ fn encode_full_cache_invalidates_on_entity_despawn() {
         "server never observed client connection"
     );
 
-    // Spawn an entity on both sides with the replicated component.
+    // Spawn an entity on the server with the replicated component.
     let server_entity = server.world.spawn();
     server.world.insert(
         server_entity,
@@ -128,9 +124,6 @@ fn encode_full_cache_invalidates_on_entity_despawn() {
             max: 100.0,
         },
     );
-    let client_entity = client.world.spawn();
-    assert_eq!(client_entity, server_entity, "Entity bits mismatch");
-
     // Drive enough ticks for the server to encode and cache the
     // entity's full bytes.
     for _ in 0..20 {
@@ -207,19 +200,20 @@ fn removed_component_state_is_bounded_across_readd_churn() {
             max: 100.0,
         },
     );
-    let client_entity = client.world.spawn();
-    assert_eq!(client_entity, server_entity);
     let connection = server.world.resource::<Net>().connections()[0];
     let health_type = ComponentTypeId::of::<Health>();
 
     assert!(pump_until(
         &mut server,
         &mut client,
-        |s, _c| s
-            .world
-            .resource::<ReplicationAcks>()
-            .get(connection)
-            .is_some_and(|state| state.baselines.contains_key(&(server_entity, health_type))),
+        |s, c| {
+            let acknowledged = s
+                .world
+                .resource::<ReplicationAcks>()
+                .get(connection)
+                .is_some_and(|state| state.baselines.contains_key(&(server_entity, health_type)));
+            acknowledged && mapped_client_entity(s, c, server_entity).is_some()
+        },
         30,
     ));
 
@@ -262,9 +256,8 @@ fn removed_component_state_is_bounded_across_readd_churn() {
             &mut server,
             &mut client,
             |s, c| {
-                let client_current = c
-                    .world
-                    .get_component::<Health>(client_entity)
+                let client_current = mapped_client_entity(s, c, server_entity)
+                    .and_then(|entity| c.world.get_component::<Health>(entity))
                     .map(|health| health.current);
                 let state = s
                     .world

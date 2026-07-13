@@ -60,6 +60,7 @@ impl Fixture {
         world.insert_resource(ScriptStorageEpoch::default());
         world.insert_resource(ActiveManagedDispatchSerial::new(DISPATCH_SERIAL).unwrap());
         world.insert_resource(ManagedScriptStore::new());
+        world.insert_resource(ScriptMutationJournal::default());
 
         let entity = world.spawn();
         let entity_bits = FfiEntity::from(entity).0;
@@ -223,4 +224,8 @@ pub(crate) fn assert_retirement_epoch_advanced(fixture: &Fixture, before: u64) {
     let after = fixture.world.resource::<ScriptStorageEpoch>().get();
     assert!(after > before);
     RETIREMENT_DISPATCH_EPOCH.with(|epoch| assert_eq!(epoch.get(), after));
+}
+
+pub(crate) fn drain_mutations(world: &mut World) -> ScriptMutationBatch {
+    world.resource_mut::<ScriptMutationJournal>().drain()
 }

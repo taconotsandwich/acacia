@@ -120,24 +120,24 @@ fn fetch_script_and_reference_responses_have_exact_canonical_tails() {
     let too_small = exchange(fetch_packet(fixture.owner_a, 0, flags, &[], 499, 128));
     assert_eq!(too_small.header().status, PacketStatus::BufferTooSmall);
     assert_eq!(too_small.header().used_bytes, 64);
-    assert_eq!(too_small.header().required_bytes, 380);
+    assert_eq!(too_small.header().required_bytes, 412);
     let script = exchange(fetch_packet(fixture.owner_a, 0, flags, &[], 500, 1024));
     assert_eq!(script.header().status, PacketStatus::Ok);
-    assert_eq!(script.header().used_bytes, 380);
+    assert_eq!(script.header().used_bytes, 412);
     let snapshot = script
         .records::<OwnerSnapshot>(64, 1, "script owner snapshot")
         .unwrap()[0];
     assert_eq!(snapshot.dynamic_records_offset, 168);
-    assert_eq!(snapshot.dynamic_record_count, 2);
-    assert_eq!(snapshot.resolved_references_offset, 216);
+    assert_eq!(snapshot.dynamic_record_count, 3);
+    assert_eq!(snapshot.resolved_references_offset, 240);
     assert_eq!(snapshot.resolved_reference_count, 2);
-    assert_eq!((snapshot.fixed_offset, snapshot.fixed_length), (344, 8));
+    assert_eq!((snapshot.fixed_offset, snapshot.fixed_length), (368, 8));
     assert_eq!(
         (
             snapshot.canonical_name_offset,
             snapshot.canonical_name_length
         ),
-        (368, 12)
+        (400, 12)
     );
     let dynamic = script
         .records::<DynamicFieldRecord>(
@@ -148,10 +148,13 @@ fn fetch_script_and_reference_responses_have_exact_canonical_tails() {
         .unwrap();
     assert_eq!(dynamic[0].field_id, 2);
     assert_eq!(dynamic[0].flags, DYNAMIC_FIELD_FLAG_CONTAINS_REFERENCES);
-    assert_eq!((dynamic[0].data_offset, dynamic[0].data_length), (352, 8));
+    assert_eq!((dynamic[0].data_offset, dynamic[0].data_length), (376, 8));
     assert_eq!(dynamic[1].field_id, 3);
     assert_eq!(dynamic[1].flags, DYNAMIC_FIELD_FLAG_IS_NULL);
-    assert_eq!((dynamic[1].data_offset, dynamic[1].data_length), (360, 4));
+    assert_eq!((dynamic[1].data_offset, dynamic[1].data_length), (384, 4));
+    assert_eq!(dynamic[2].field_id, 4);
+    assert_eq!(dynamic[2].flags, 0);
+    assert_eq!((dynamic[2].data_offset, dynamic[2].data_length), (392, 4));
     let resolved = script
         .records::<ResolvedReferenceRecord>(
             snapshot.resolved_references_offset,
@@ -166,10 +169,11 @@ fn fetch_script_and_reference_responses_have_exact_canonical_tails() {
     assert!(resolved
         .iter()
         .all(|record| record.flags == RESOLVED_REFERENCE_FLAG_NULL));
-    assert_eq!(&script.bytes()[344..352], &[0; 8]);
-    assert_eq!(&script.bytes()[352..360], &[0; 8]);
-    assert_eq!(&script.bytes()[360..364], &(-1i32).to_le_bytes());
-    assert_eq!(&script.bytes()[368..380], b"Packet.TestA");
+    assert_eq!(&script.bytes()[368..376], &[0; 8]);
+    assert_eq!(&script.bytes()[376..384], &[0; 8]);
+    assert_eq!(&script.bytes()[384..388], &(-1i32).to_le_bytes());
+    assert_eq!(&script.bytes()[392..396], &0i32.to_le_bytes());
+    assert_eq!(&script.bytes()[400..412], b"Packet.TestA");
 
     let metadata = exchange(fetch_packet(
         fixture.owner_a,
@@ -179,7 +183,7 @@ fn fetch_script_and_reference_responses_have_exact_canonical_tails() {
         501,
         1024,
     ));
-    assert_eq!(metadata.header().used_bytes, 356);
+    assert_eq!(metadata.header().used_bytes, 380);
     let metadata_snapshot = metadata
         .records::<OwnerSnapshot>(64, 1, "metadata-only owner snapshot")
         .unwrap()[0];
@@ -200,7 +204,7 @@ fn fetch_script_and_reference_responses_have_exact_canonical_tails() {
     assert!(metadata_dynamic
         .iter()
         .all(|field| (field.data_offset, field.data_length) == (0, 0)));
-    assert_eq!(&metadata.bytes()[344..356], b"Packet.TestA");
+    assert_eq!(&metadata.bytes()[368..380], b"Packet.TestA");
 
     let unchanged = exchange(fetch_packet(
         fixture.owner_a,

@@ -159,7 +159,9 @@ pub use crate::interpolation::{
 // collision between replication's apply system and interpolation's ingest
 // system; see `replication/applied.rs`).
 #[cfg(feature = "replication")]
-pub use crate::replication::{AppliedMessage, ReplicationApplied};
+pub use crate::replication::{
+    AppliedMessage, EcsIrReplicationPlugin, EcsIrReplicationStatus, ReplicationApplied,
+};
 
 #[cfg(feature = "prediction")]
 pub use crate::prediction::{

@@ -495,7 +495,7 @@ fn validate_offset_pair(offset: u32, length_or_count: u32, field: &'static str) 
             length_or_count,
         });
     }
-    if offset != 0 && offset as usize % PACKET_ALIGNMENT != 0 {
+    if offset != 0 && !(offset as usize).is_multiple_of(PACKET_ALIGNMENT) {
         return Err(WireError::MisalignedOffset { field, offset });
     }
     Ok(())

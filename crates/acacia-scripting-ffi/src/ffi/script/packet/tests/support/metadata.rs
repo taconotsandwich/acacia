@@ -5,12 +5,14 @@ pub(crate) fn field_map_metadata(script_types: &[u64]) -> FieldMapMetadata {
         .iter()
         .map(|type_id| {
             acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                network_schema_id: 0,
                 type_id: *type_id,
                 layout_fingerprint: 0,
                 type_aliases: Vec::new(),
                 blob_size: 8,
                 blob_alignment: 8,
                 fields: vec![FieldEntry {
+                    replication: Default::default(),
                     type_tag: FIELD_TAG_REFERENCE_RID,
                     ecs_offset: 0,
                     name: "Target".to_owned(),
@@ -18,6 +20,7 @@ pub(crate) fn field_map_metadata(script_types: &[u64]) -> FieldMapMetadata {
                 }],
                 dynamic_fields: vec![
                     DynamicFieldEntry {
+                        replication: Default::default(),
                         kind: DynamicFieldKind::Scalar,
                         element_tag: 0,
                         key_tag: 0,
@@ -29,11 +32,24 @@ pub(crate) fn field_map_metadata(script_types: &[u64]) -> FieldMapMetadata {
                         value_layout: Vec::new(),
                     },
                     DynamicFieldEntry {
+                        replication: Default::default(),
                         kind: DynamicFieldKind::Scalar,
                         element_tag: 0,
                         key_tag: 0,
                         value_tag: DYNAMIC_TAG_STRING,
                         name: "Label".to_owned(),
+                        aliases: Vec::new(),
+                        element_layout: Vec::new(),
+                        key_layout: Vec::new(),
+                        value_layout: Vec::new(),
+                    },
+                    DynamicFieldEntry {
+                        replication: Default::default(),
+                        kind: DynamicFieldKind::List,
+                        element_tag: DYNAMIC_TAG_I32,
+                        key_tag: 0,
+                        value_tag: 0,
+                        name: "Values".to_owned(),
                         aliases: Vec::new(),
                         element_layout: Vec::new(),
                         key_layout: Vec::new(),
@@ -50,9 +66,13 @@ pub(crate) fn field_map_metadata(script_types: &[u64]) -> FieldMapMetadata {
                         name: "Label".to_owned(),
                         bytes: (-1i32).to_le_bytes().to_vec(),
                     },
+                    DynamicFieldDefault {
+                        name: "Values".to_owned(),
+                        bytes: 0i32.to_le_bytes().to_vec(),
+                    },
                 ],
             })
-            .expect("seal canonical v7 field-map fixture")
+            .expect("seal canonical v8 field-map fixture")
         })
         .collect::<Vec<_>>();
     let mut bindings = script_types
@@ -91,6 +111,7 @@ pub(crate) fn field_map_metadata(script_types: &[u64]) -> FieldMapMetadata {
                 full_name: "Packet.Reference".to_owned(),
                 factory_eligible: true,
                 field_blob: FieldBlobEntry {
+                    network_schema_id: 0,
                     type_id: REFERENCE_TYPE,
                     layout_fingerprint: 0,
                     type_aliases: Vec::new(),
@@ -98,12 +119,14 @@ pub(crate) fn field_map_metadata(script_types: &[u64]) -> FieldMapMetadata {
                     blob_alignment: 8,
                     fields: vec![
                         FieldEntry {
+                            replication: Default::default(),
                             type_tag: DYNAMIC_TAG_I32,
                             ecs_offset: 0,
                             name: "Value".to_owned(),
                             aliases: Vec::new(),
                         },
                         FieldEntry {
+                            replication: Default::default(),
                             type_tag: FIELD_TAG_REFERENCE_RID,
                             ecs_offset: 8,
                             name: "Child".to_owned(),

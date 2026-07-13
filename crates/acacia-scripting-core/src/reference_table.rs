@@ -1,10 +1,11 @@
 use std::cmp::Ordering as CmpOrdering;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::world::World;
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::field_map::{
@@ -18,6 +19,9 @@ use crate::field_map::{
     FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID,
 };
 use crate::script_host::GCHandle;
+
+mod network;
+pub use network::*;
 
 pub const MAX_REFERENCE_ID: u64 = i64::MAX as u64;
 pub const DETACHED_REFERENCE_EXTERNAL_FLAG: u64 = 1 << 63;
@@ -76,6 +80,20 @@ pub struct ReferenceLayoutId(u64);
 
 impl ReferenceLayoutId {
     pub const fn get(self) -> u64 {
+        self.0
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[repr(transparent)]
+pub struct ReferenceSchemaDigest(u128);
+
+impl ReferenceSchemaDigest {
+    pub const fn new(value: u128) -> Self {
+        Self(value)
+    }
+
+    pub const fn get(self) -> u128 {
         self.0
     }
 }
@@ -721,6 +739,7 @@ struct ReferenceBindingKey {
 struct ReferenceTypeLayout {
     canonical_type_id: u64,
     layout_id: ReferenceLayoutId,
+    canonical_signature: Vec<u8>,
     full_name: String,
     factory_eligible: bool,
     field_blob: FieldBlobEntry,
@@ -750,6 +769,12 @@ impl ReferenceSchema {
 
     pub(crate) fn from_field_map(resource: &FieldMapResource) -> Self {
         let mut schema = Self::empty();
+        if let Some(error) = resource.script_metadata_error() {
+            schema.build_error = Some(error.to_owned());
+        }
+        if let Some(error) = resource.reference_metadata_error() {
+            schema.build_error.get_or_insert_with(|| error.to_owned());
+        }
         let mut fingerprint_signatures = HashMap::<u64, Vec<u8>>::new();
 
         for entry in resource.script_types() {
@@ -767,7 +792,9 @@ impl ReferenceSchema {
         for entry in resource.reference_types() {
             let canonical_type_id = entry.field_blob.type_id;
             let shipped_layout_id = ReferenceLayoutId(entry.field_blob.layout_fingerprint);
-            let layout_id = match reference_layout_fingerprint(resource, entry) {
+            let (layout_id, canonical_signature) = match reference_layout_fingerprint(
+                resource, entry,
+            ) {
                 Ok((computed_layout_id, signature)) => {
                     if shipped_layout_id.get() == 0 {
                         schema.build_error.get_or_insert_with(|| {
@@ -776,7 +803,7 @@ impl ReferenceSchema {
                                 entry.full_name
                             )
                         });
-                        ReferenceLayoutId(0)
+                        (ReferenceLayoutId(0), Vec::new())
                     } else if computed_layout_id != shipped_layout_id {
                         schema.build_error.get_or_insert_with(|| {
                             format!(
@@ -786,27 +813,28 @@ impl ReferenceSchema {
                                 computed_layout_id.get()
                             )
                         });
-                        ReferenceLayoutId(0)
+                        (ReferenceLayoutId(0), Vec::new())
                     } else {
                         if let Err(error) = record_layout_signature(
                             &mut fingerprint_signatures,
                             shipped_layout_id,
-                            signature,
+                            signature.clone(),
                             &entry.full_name,
                         ) {
                             schema.build_error.get_or_insert(error);
                         }
-                        shipped_layout_id
+                        (shipped_layout_id, signature)
                     }
                 }
                 Err(error) => {
                     schema.build_error.get_or_insert(error);
-                    ReferenceLayoutId(0)
+                    (ReferenceLayoutId(0), Vec::new())
                 }
             };
             let layout = ReferenceTypeLayout {
                 canonical_type_id,
                 layout_id,
+                canonical_signature,
                 full_name: entry.full_name.clone(),
                 factory_eligible: entry.factory_eligible,
                 field_blob: entry.field_blob.clone(),
@@ -866,11 +894,72 @@ impl ReferenceSchema {
             );
         }
 
+        if let Err(error) = validate_reference_schema_graph(resource, &schema) {
+            schema.build_error.get_or_insert(error);
+        }
+
         schema
     }
 
     pub fn is_empty(&self) -> bool {
         self.reference_layouts.is_empty() && self.bindings.is_empty()
+    }
+
+    pub fn canonical_network_digest(&self) -> Result<ReferenceSchemaDigest, ReferenceTableError> {
+        self.ensure_valid()?;
+
+        let contract_signatures = self
+            .contracts
+            .iter()
+            .map(reference_contract_signature)
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut canonical_contracts = contract_signatures.iter().collect::<Vec<_>>();
+        canonical_contracts.sort_unstable();
+
+        let mut bytes = Vec::new();
+        push_network_string(&mut bytes, "acacia-reference-schema-v1")?;
+
+        push_network_len(&mut bytes, self.reference_layouts.len())?;
+        for layout in self.reference_layouts.values() {
+            bytes.extend_from_slice(&layout.canonical_type_id.to_le_bytes());
+            bytes.extend_from_slice(&layout.layout_id.get().to_le_bytes());
+            push_network_bytes(&mut bytes, &layout.canonical_signature)?;
+            push_network_string(&mut bytes, &layout.full_name)?;
+            bytes.push(u8::from(layout.factory_eligible));
+        }
+
+        let mut aliases = self.reference_aliases.iter().collect::<Vec<_>>();
+        aliases.sort_unstable_by_key(|(alias, canonical)| (**alias, **canonical));
+        push_network_len(&mut bytes, aliases.len())?;
+        for (alias, canonical) in aliases {
+            bytes.extend_from_slice(&alias.to_le_bytes());
+            bytes.extend_from_slice(&canonical.to_le_bytes());
+        }
+
+        push_network_len(&mut bytes, canonical_contracts.len())?;
+        for contract in canonical_contracts {
+            push_network_bytes(&mut bytes, contract)?;
+        }
+
+        let mut bindings = self.bindings.iter().collect::<Vec<_>>();
+        bindings.sort_unstable_by(|(left, _), (right, _)| {
+            reference_binding_sort_key(left).cmp(&reference_binding_sort_key(right))
+        });
+        push_network_len(&mut bytes, bindings.len())?;
+        for (key, contract_id) in bindings {
+            push_reference_binding_key(&mut bytes, key)?;
+            let contract = contract_signatures.get(*contract_id).ok_or_else(|| {
+                ReferenceTableError::InvalidSchema(format!(
+                    "reference binding for {:?} type {:#018x} field {:?} names absent contract {contract_id}",
+                    key.owner_kind, key.owner_type_id, key.field_name
+                ))
+            })?;
+            push_network_bytes(&mut bytes, contract)?;
+        }
+
+        let mut hasher = xxhash_rust::xxh3::Xxh3::new();
+        hasher.update(&bytes);
+        Ok(ReferenceSchemaDigest(hasher.digest128()))
     }
 
     pub fn reference_layout_id(&self, concrete_type_id: u64) -> Option<ReferenceLayoutId> {
@@ -1788,6 +1877,378 @@ impl ReferenceSchema {
     }
 }
 
+fn validate_reference_schema_graph(
+    resource: &FieldMapResource,
+    schema: &ReferenceSchema,
+) -> Result<(), String> {
+    let reference_types = resource
+        .reference_types()
+        .map(|entry| (entry.field_blob.type_id, entry))
+        .collect::<BTreeMap<_, _>>();
+    let canonical_ids = reference_types.keys().copied().collect::<BTreeSet<_>>();
+    let mut concrete_types = BTreeSet::new();
+    let mut full_names = BTreeSet::new();
+    let mut aliases = HashMap::new();
+    for (type_id, entry) in &reference_types {
+        if *type_id == 0 {
+            return Err("reference schema contains reserved concrete type ID zero".to_owned());
+        }
+        if entry.full_name.is_empty() || !full_names.insert(entry.full_name.as_str()) {
+            return Err(format!(
+                "reference schema repeats or omits the full name for concrete type {type_id:#018x}"
+            ));
+        }
+        let layout_id = schema
+            .reference_layout_id(*type_id)
+            .ok_or_else(|| format!("reference type {type_id:#018x} has no canonical layout"))?;
+        if layout_id.get() == 0 {
+            return Err(format!(
+                "reference type {type_id:#018x} has reserved layout ID zero"
+            ));
+        }
+        concrete_types.insert((entry.full_name.clone(), *type_id));
+        for alias in &entry.field_blob.type_aliases {
+            if *alias == 0 || canonical_ids.contains(alias) {
+                return Err(format!(
+                    "reference type {type_id:#018x} has invalid alias {alias:#018x}"
+                ));
+            }
+            if aliases.insert(*alias, *type_id).is_some() {
+                return Err(format!(
+                    "reference alias {alias:#018x} appears more than once"
+                ));
+            }
+        }
+    }
+
+    let contracts = resource.reference_contracts().collect::<Vec<_>>();
+    let mut contract_names = BTreeSet::new();
+    let mut implementer_union = BTreeSet::new();
+    for (contract_id, contract) in contracts.iter().enumerate() {
+        if contract.declared_type.is_empty()
+            || !contract_names.insert(contract.declared_type.as_str())
+        {
+            return Err(format!(
+                "reference contract {contract_id} repeats or omits its declared type"
+            ));
+        }
+        let mut contract_implementers = BTreeSet::new();
+        for implementer in &contract.implementers {
+            let entry = reference_types.get(&implementer.type_id).ok_or_else(|| {
+                format!(
+                    "reference contract {contract_id} names absent concrete type {:#018x}",
+                    implementer.type_id
+                )
+            })?;
+            if entry.full_name != implementer.full_name {
+                return Err(format!(
+                    "reference contract {contract_id} names concrete type {:#018x} as {:?}, expected {:?}",
+                    implementer.type_id, implementer.full_name, entry.full_name
+                ));
+            }
+            let identity = (implementer.full_name.clone(), implementer.type_id);
+            if !contract_implementers.insert(identity.clone()) {
+                return Err(format!(
+                    "reference contract {contract_id} repeats concrete type {:#018x}",
+                    implementer.type_id
+                ));
+            }
+            implementer_union.insert(identity);
+        }
+    }
+    if implementer_union != concrete_types {
+        return Err(
+            "reference types must exactly match the union of contract implementers".to_owned(),
+        );
+    }
+
+    let mut expected_binding_keys = HashSet::new();
+    for owner in resource.script_types() {
+        collect_expected_reference_bindings(
+            SerializedTypeOwnerKind::Script,
+            owner.type_id,
+            owner,
+            &mut expected_binding_keys,
+        )?;
+    }
+    for (owner_type_id, owner) in &reference_types {
+        collect_expected_reference_bindings(
+            SerializedTypeOwnerKind::Reference,
+            *owner_type_id,
+            &owner.field_blob,
+            &mut expected_binding_keys,
+        )?;
+    }
+
+    let mut used_contracts = BTreeSet::new();
+    let mut binding_keys = HashSet::new();
+    for binding in resource.reference_bindings() {
+        let contract_id = usize::from(binding.contract_id.0);
+        if contract_id >= contracts.len() {
+            return Err(format!(
+                "reference binding for field {:?} names absent contract {contract_id}",
+                binding.field_name
+            ));
+        }
+        used_contracts.insert(contract_id);
+        let key = ReferenceBindingKey {
+            owner_kind: binding.owner_kind,
+            owner_type_id: binding.owner_type_id,
+            field_name: binding.field_name.clone(),
+            role: binding.role.clone(),
+        };
+        if !binding_keys.insert(key.clone()) {
+            return Err(format!(
+                "reference schema repeats a binding for {:?} type {:#018x} field {:?}",
+                binding.owner_kind, binding.owner_type_id, binding.field_name
+            ));
+        }
+        let owner_is_canonical = match binding.owner_kind {
+            SerializedTypeOwnerKind::Script => resource
+                .script_types()
+                .any(|entry| entry.type_id == binding.owner_type_id),
+            SerializedTypeOwnerKind::Reference => canonical_ids.contains(&binding.owner_type_id),
+        };
+        let owner_layout = owner_is_canonical
+            .then(|| schema.owner_layout(binding.owner_kind, binding.owner_type_id))
+            .flatten()
+            .ok_or_else(|| {
+                format!(
+                    "reference binding names absent canonical {:?} owner {:#018x}",
+                    binding.owner_kind, binding.owner_type_id
+                )
+            })?;
+        if !reference_binding_matches_layout(owner_layout, &key) {
+            return Err(format!(
+                "reference binding for {:?} type {:#018x} field {:?} does not match a RID-bearing field role",
+                binding.owner_kind, binding.owner_type_id, binding.field_name
+            ));
+        }
+    }
+    if binding_keys != expected_binding_keys {
+        return Err(
+            "reference bindings must exactly match every RID-bearing field role".to_owned(),
+        );
+    }
+    if used_contracts.len() != contracts.len()
+        || (0..contracts.len()).any(|contract_id| !used_contracts.contains(&contract_id))
+    {
+        return Err("reference schema contains an unused contract".to_owned());
+    }
+    Ok(())
+}
+
+fn collect_expected_reference_bindings(
+    owner_kind: SerializedTypeOwnerKind,
+    owner_type_id: u64,
+    layout: &FieldBlobEntry,
+    bindings: &mut HashSet<ReferenceBindingKey>,
+) -> Result<(), String> {
+    for field in &layout.fields {
+        if field.type_tag == FIELD_TAG_REFERENCE_RID {
+            insert_expected_reference_binding(
+                bindings,
+                ReferenceBindingKey {
+                    owner_kind,
+                    owner_type_id,
+                    field_name: field.name.clone(),
+                    role: ReferenceFieldRole::Fixed,
+                },
+            )?;
+        }
+    }
+
+    for field in &layout.dynamic_fields {
+        if field.kind == DynamicFieldKind::Dictionary
+            && (field.key_tag == FIELD_TAG_REFERENCE_RID
+                || (field.key_tag == DYNAMIC_TAG_AGGREGATE
+                    && field
+                        .key_layout
+                        .iter()
+                        .any(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID)))
+        {
+            return Err(format!(
+                "{owner_kind:?} type {owner_type_id:#018x} field {:?} contains a RID dictionary key",
+                field.name
+            ));
+        }
+
+        let (role, tag, aggregate) = match field.kind {
+            DynamicFieldKind::Scalar | DynamicFieldKind::Dictionary => (
+                DynamicReferenceRole::Value,
+                field.value_tag,
+                field.value_layout.as_slice(),
+            ),
+            DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => (
+                DynamicReferenceRole::Element,
+                field.element_tag,
+                field.element_layout.as_slice(),
+            ),
+        };
+        if tag == FIELD_TAG_REFERENCE_RID {
+            insert_expected_reference_binding(
+                bindings,
+                ReferenceBindingKey {
+                    owner_kind,
+                    owner_type_id,
+                    field_name: field.name.clone(),
+                    role: ReferenceFieldRole::Dynamic {
+                        role,
+                        aggregate_path: None,
+                    },
+                },
+            )?;
+        } else if tag == DYNAMIC_TAG_AGGREGATE {
+            for leaf in aggregate
+                .iter()
+                .filter(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID)
+            {
+                insert_expected_reference_binding(
+                    bindings,
+                    ReferenceBindingKey {
+                        owner_kind,
+                        owner_type_id,
+                        field_name: field.name.clone(),
+                        role: ReferenceFieldRole::Dynamic {
+                            role,
+                            aggregate_path: Some(leaf.path.clone()),
+                        },
+                    },
+                )?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn insert_expected_reference_binding(
+    bindings: &mut HashSet<ReferenceBindingKey>,
+    key: ReferenceBindingKey,
+) -> Result<(), String> {
+    if bindings.insert(key.clone()) {
+        return Ok(());
+    }
+    Err(format!(
+        "reference schema repeats a RID-bearing role for {:?} type {:#018x} field {:?}",
+        key.owner_kind, key.owner_type_id, key.field_name
+    ))
+}
+
+fn reference_binding_matches_layout(layout: &FieldBlobEntry, key: &ReferenceBindingKey) -> bool {
+    match &key.role {
+        ReferenceFieldRole::Fixed => layout
+            .fields
+            .iter()
+            .any(|field| field.name == key.field_name && field.type_tag == FIELD_TAG_REFERENCE_RID),
+        ReferenceFieldRole::Dynamic {
+            role,
+            aggregate_path,
+        } => {
+            let Some(field) = layout
+                .dynamic_fields
+                .iter()
+                .find(|field| field.name == key.field_name)
+            else {
+                return false;
+            };
+            let (tag, aggregate) = match (field.kind, role) {
+                (
+                    DynamicFieldKind::Scalar | DynamicFieldKind::Dictionary,
+                    DynamicReferenceRole::Value,
+                ) => (field.value_tag, field.value_layout.as_slice()),
+                (
+                    DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set,
+                    DynamicReferenceRole::Element,
+                ) => (field.element_tag, field.element_layout.as_slice()),
+                _ => return false,
+            };
+            match aggregate_path {
+                None => tag == FIELD_TAG_REFERENCE_RID,
+                Some(path) => {
+                    tag == DYNAMIC_TAG_AGGREGATE
+                        && aggregate
+                            .iter()
+                            .any(|leaf| leaf.path == *path && leaf.tag == FIELD_TAG_REFERENCE_RID)
+                }
+            }
+        }
+    }
+}
+
+fn reference_contract_signature(
+    contract: &ReferenceRoleContract,
+) -> Result<Vec<u8>, ReferenceTableError> {
+    let mut bytes = Vec::new();
+    push_network_string(&mut bytes, &contract.declared_type)?;
+    push_network_len(&mut bytes, contract.implementations.len())?;
+    for implementation in contract.implementations.values() {
+        bytes.extend_from_slice(&implementation.concrete_type_id.to_le_bytes());
+        bytes.extend_from_slice(&implementation.layout_id.get().to_le_bytes());
+    }
+    Ok(bytes)
+}
+
+fn reference_binding_sort_key(key: &ReferenceBindingKey) -> (u8, u64, &str, u8, bool, &str) {
+    let owner_kind = match key.owner_kind {
+        SerializedTypeOwnerKind::Script => 0,
+        SerializedTypeOwnerKind::Reference => 1,
+    };
+    let (role, aggregate_path) = match &key.role {
+        ReferenceFieldRole::Fixed => (0, None),
+        ReferenceFieldRole::Dynamic {
+            role: DynamicReferenceRole::Element,
+            aggregate_path,
+        } => (1, aggregate_path.as_deref()),
+        ReferenceFieldRole::Dynamic {
+            role: DynamicReferenceRole::Value,
+            aggregate_path,
+        } => (2, aggregate_path.as_deref()),
+    };
+    (
+        owner_kind,
+        key.owner_type_id,
+        &key.field_name,
+        role,
+        aggregate_path.is_some(),
+        aggregate_path.unwrap_or(""),
+    )
+}
+
+fn push_reference_binding_key(
+    out: &mut Vec<u8>,
+    key: &ReferenceBindingKey,
+) -> Result<(), ReferenceTableError> {
+    let (owner_kind, owner_type_id, field_name, role, has_aggregate_path, aggregate_path) =
+        reference_binding_sort_key(key);
+    out.push(owner_kind);
+    out.extend_from_slice(&owner_type_id.to_le_bytes());
+    push_network_string(out, field_name)?;
+    out.push(role);
+    out.push(u8::from(has_aggregate_path));
+    if has_aggregate_path {
+        push_network_string(out, aggregate_path)?;
+    }
+    Ok(())
+}
+
+fn push_network_len(out: &mut Vec<u8>, len: usize) -> Result<(), ReferenceTableError> {
+    let len = u32::try_from(len).map_err(|_| {
+        ReferenceTableError::InvalidSchema("reference schema exceeds u32 length".to_owned())
+    })?;
+    out.extend_from_slice(&len.to_le_bytes());
+    Ok(())
+}
+
+fn push_network_bytes(out: &mut Vec<u8>, value: &[u8]) -> Result<(), ReferenceTableError> {
+    push_network_len(out, value.len())?;
+    out.extend_from_slice(value);
+    Ok(())
+}
+
+fn push_network_string(out: &mut Vec<u8>, value: &str) -> Result<(), ReferenceTableError> {
+    push_network_bytes(out, value.as_bytes())
+}
+
 fn record_layout_signature(
     signatures: &mut HashMap<u64, Vec<u8>>,
     layout_id: ReferenceLayoutId,
@@ -2453,12 +2914,15 @@ fn detached_dynamic_rid_offsets(
 ) -> Result<Vec<usize>, ReferenceTableError> {
     let mut cursor = ReferenceByteCursor::new(bytes);
     let mut offsets = Vec::new();
+    let context = DetachedDynamicFieldContext {
+        owner_kind,
+        owner_type_id,
+        field,
+    };
     match field.kind {
         DynamicFieldKind::Scalar => collect_detached_role_offsets(
             &mut cursor,
-            owner_kind,
-            owner_type_id,
-            field,
+            context,
             field.value_tag,
             &field.value_layout,
             true,
@@ -2469,9 +2933,7 @@ fn detached_dynamic_rid_offsets(
                 for _ in 0..count {
                     collect_detached_role_offsets(
                         &mut cursor,
-                        owner_kind,
-                        owner_type_id,
-                        field,
+                        context,
                         field.element_tag,
                         &field.element_layout,
                         true,
@@ -2485,9 +2947,7 @@ fn detached_dynamic_rid_offsets(
                 for _ in 0..count {
                     collect_detached_role_offsets(
                         &mut cursor,
-                        owner_kind,
-                        owner_type_id,
-                        field,
+                        context,
                         field.key_tag,
                         &field.key_layout,
                         false,
@@ -2495,9 +2955,7 @@ fn detached_dynamic_rid_offsets(
                     )?;
                     collect_detached_role_offsets(
                         &mut cursor,
-                        owner_kind,
-                        owner_type_id,
-                        field,
+                        context,
                         field.value_tag,
                         &field.value_layout,
                         true,
@@ -2514,11 +2972,16 @@ fn detached_dynamic_rid_offsets(
     }
 }
 
-fn collect_detached_role_offsets(
-    cursor: &mut ReferenceByteCursor<'_>,
+#[derive(Clone, Copy)]
+struct DetachedDynamicFieldContext<'a> {
     owner_kind: SerializedTypeOwnerKind,
     owner_type_id: u64,
-    field: &DynamicFieldEntry,
+    field: &'a DynamicFieldEntry,
+}
+
+fn collect_detached_role_offsets(
+    cursor: &mut ReferenceByteCursor<'_>,
+    context: DetachedDynamicFieldContext<'_>,
     tag: u8,
     layout: &[AggregateLeaf],
     allow_references: bool,
@@ -2527,9 +2990,9 @@ fn collect_detached_role_offsets(
     if tag != DYNAMIC_TAG_AGGREGATE {
         return collect_detached_scalar_offset(
             cursor,
-            owner_kind,
-            owner_type_id,
-            field,
+            context.owner_kind,
+            context.owner_type_id,
+            context.field,
             tag,
             allow_references,
             offsets,
@@ -2540,23 +3003,31 @@ fn collect_detached_role_offsets(
     let body_end = cursor
         .position()
         .checked_add(body_len)
-        .ok_or_else(|| invalid_dynamic(owner_kind, owner_type_id, field))?;
+        .ok_or_else(|| invalid_dynamic(context.owner_kind, context.owner_type_id, context.field))?;
     if body_end > cursor.len() {
-        return Err(invalid_dynamic(owner_kind, owner_type_id, field));
+        return Err(invalid_dynamic(
+            context.owner_kind,
+            context.owner_type_id,
+            context.field,
+        ));
     }
     for leaf in layout {
         collect_detached_scalar_offset(
             cursor,
-            owner_kind,
-            owner_type_id,
-            field,
+            context.owner_kind,
+            context.owner_type_id,
+            context.field,
             leaf.tag,
             allow_references,
             offsets,
         )?;
     }
     if cursor.position() != body_end {
-        return Err(invalid_dynamic(owner_kind, owner_type_id, field));
+        return Err(invalid_dynamic(
+            context.owner_kind,
+            context.owner_type_id,
+            context.field,
+        ));
     }
     Ok(())
 }
@@ -3267,7 +3738,7 @@ impl ScriptReferenceTable {
         Ok(taken)
     }
 
-    pub(crate) fn preflight_drain_gc_handles(&self) -> Result<usize, ReferenceTableError> {
+    pub fn preflight_drain_gc_handles(&self) -> Result<usize, ReferenceTableError> {
         let count = self
             .entries
             .values()
@@ -4263,6 +4734,7 @@ mod tests {
         dynamic_defaults: Vec<DynamicFieldDefault>,
     ) -> FieldBlobEntry {
         FieldBlobEntry {
+            network_schema_id: 0,
             type_id,
             layout_fingerprint: 0,
             type_aliases: Vec::new(),
@@ -4281,6 +4753,7 @@ mod tests {
             _ => (FIELD_TAG_REFERENCE_RID, 0),
         };
         DynamicFieldEntry {
+            replication: Default::default(),
             kind,
             element_tag,
             key_tag: 0,
@@ -4305,6 +4778,7 @@ mod tests {
             direct_dynamic("List", DynamicFieldKind::List),
             direct_dynamic("Set", DynamicFieldKind::Set),
             DynamicFieldEntry {
+                replication: Default::default(),
                 kind: DynamicFieldKind::Dictionary,
                 element_tag: 0,
                 key_tag: DYNAMIC_TAG_STRING,
@@ -4316,6 +4790,7 @@ mod tests {
                 value_layout: aggregate_layout.clone(),
             },
             DynamicFieldEntry {
+                replication: Default::default(),
                 kind: DynamicFieldKind::Array,
                 element_tag: DYNAMIC_TAG_AGGREGATE,
                 key_tag: 0,
@@ -4345,6 +4820,7 @@ mod tests {
                 TYPE_A,
                 8,
                 vec![FieldEntry {
+                    replication: Default::default(),
                     type_tag: FIELD_TAG_REFERENCE_RID,
                     ecs_offset: 0,
                     name: "Next".to_owned(),
@@ -4361,6 +4837,7 @@ mod tests {
                 TYPE_B,
                 4,
                 vec![FieldEntry {
+                    replication: Default::default(),
                     type_tag: DYNAMIC_TAG_I32,
                     ecs_offset: 0,
                     name: "Value".to_owned(),
@@ -4374,6 +4851,7 @@ mod tests {
             SCRIPT,
             8,
             vec![FieldEntry {
+                replication: Default::default(),
                 type_tag: FIELD_TAG_REFERENCE_RID,
                 ecs_offset: 0,
                 name: "Root".to_owned(),
@@ -5522,6 +6000,7 @@ mod tests {
         let (zero_hash, zero_signature) = script_packet_layout_signature(&zero).unwrap();
 
         let dynamic = DynamicFieldEntry {
+            replication: Default::default(),
             kind: DynamicFieldKind::Dictionary,
             element_tag: 0,
             key_tag: DYNAMIC_TAG_STRING,
@@ -5547,6 +6026,7 @@ mod tests {
             0x200,
             8,
             vec![FieldEntry {
+                replication: Default::default(),
                 type_tag: FIELD_TAG_REFERENCE_RID,
                 ecs_offset: 0,
                 name: "Root".to_owned(),
@@ -5675,6 +6155,175 @@ mod tests {
     }
 
     #[test]
+    fn canonical_network_digest_is_order_independent_and_covers_reference_factories() {
+        let original = fixture_metadata();
+        let original_digest = FieldMapResource::from_metadata(original.clone())
+            .reference_schema()
+            .canonical_network_digest()
+            .unwrap();
+
+        let mut reordered = original.clone();
+        reordered.script_types.reverse();
+        reordered.reference_types.reverse();
+        reordered.reference_bindings.reverse();
+        let last_contract = u16::try_from(reordered.reference_contracts.len() - 1).unwrap();
+        for binding in &mut reordered.reference_bindings {
+            binding.contract_id.0 = last_contract - binding.contract_id.0;
+        }
+        reordered.reference_contracts.reverse();
+        for contract in &mut reordered.reference_contracts {
+            contract.implementers.reverse();
+        }
+        assert_eq!(
+            FieldMapResource::from_metadata(reordered)
+                .reference_schema()
+                .canonical_network_digest()
+                .unwrap(),
+            original_digest
+        );
+
+        let mut membership_changed = original.clone();
+        membership_changed.reference_contracts[0].implementers.pop();
+        assert_ne!(
+            FieldMapResource::from_metadata(membership_changed)
+                .reference_schema()
+                .canonical_network_digest()
+                .unwrap(),
+            original_digest
+        );
+
+        let mut factory_changed = original.clone();
+        factory_changed.reference_types[1].factory_eligible = false;
+        assert_ne!(
+            FieldMapResource::from_metadata(factory_changed)
+                .reference_schema()
+                .canonical_network_digest()
+                .unwrap(),
+            original_digest
+        );
+
+        let mut layout_changed = original;
+        layout_changed.reference_types[1].field_blob.fields[0].name = "OtherValue".to_owned();
+        let layout_changed =
+            crate::field_map::seal_field_map_metadata_layout_fingerprints(layout_changed).unwrap();
+        assert_ne!(
+            FieldMapResource::from_metadata(layout_changed)
+                .reference_schema()
+                .canonical_network_digest()
+                .unwrap(),
+            original_digest
+        );
+    }
+
+    #[test]
+    fn invalid_reference_graphs_cannot_produce_a_network_digest() {
+        let mut absent_implementer = fixture_metadata();
+        absent_implementer
+            .reference_types
+            .retain(|entry| entry.field_blob.type_id != TYPE_B);
+        assert!(matches!(
+            FieldMapResource::from_metadata(absent_implementer)
+                .reference_schema()
+                .canonical_network_digest(),
+            Err(ReferenceTableError::InvalidSchema(message))
+                if message.contains("absent concrete type")
+        ));
+
+        let mut alias_collision = fixture_metadata();
+        alias_collision.reference_types[0]
+            .field_blob
+            .type_aliases
+            .push(0xdead);
+        alias_collision.reference_types[1]
+            .field_blob
+            .type_aliases
+            .push(0xdead);
+        assert!(matches!(
+            FieldMapResource::from_metadata(alias_collision)
+                .reference_schema()
+                .canonical_network_digest(),
+            Err(ReferenceTableError::InvalidSchema(message))
+                if message.contains("alias")
+        ));
+
+        let mut orphan_binding = fixture_metadata();
+        orphan_binding.reference_bindings[0].owner_type_id = 0xffff;
+        assert!(matches!(
+            FieldMapResource::from_metadata(orphan_binding)
+                .reference_schema()
+                .canonical_network_digest(),
+            Err(ReferenceTableError::InvalidSchema(message))
+                if message.contains("absent canonical")
+        ));
+
+        let mut duplicate_binding = fixture_metadata();
+        duplicate_binding
+            .reference_bindings
+            .push(duplicate_binding.reference_bindings[0].clone());
+        assert!(matches!(
+            FieldMapResource::from_metadata(duplicate_binding)
+                .reference_schema()
+                .canonical_network_digest(),
+            Err(ReferenceTableError::InvalidSchema(message))
+                if message.contains("repeats a binding")
+        ));
+
+        let mut missing_binding = fixture_metadata();
+        missing_binding.reference_bindings.retain(|binding| {
+            binding.owner_kind != SerializedTypeOwnerKind::Script
+                || binding.owner_type_id != SCRIPT
+                || binding.field_name != "Root"
+        });
+        assert!(matches!(
+            FieldMapResource::from_metadata(missing_binding)
+                .reference_schema()
+                .canonical_network_digest(),
+            Err(ReferenceTableError::InvalidSchema(message))
+                if message.contains("exactly match every RID-bearing field role")
+        ));
+
+        let mut duplicate_type = fixture_metadata();
+        duplicate_type
+            .reference_types
+            .push(duplicate_type.reference_types[0].clone());
+        assert!(matches!(
+            FieldMapResource::from_metadata(duplicate_type)
+                .reference_schema()
+                .canonical_network_digest(),
+            Err(ReferenceTableError::InvalidSchema(message))
+                if message.contains("repeats canonical type ID")
+        ));
+
+        let mut duplicate_script = fixture_metadata();
+        duplicate_script
+            .script_types
+            .push(duplicate_script.script_types[0].clone());
+        assert!(matches!(
+            FieldMapResource::from_metadata(duplicate_script)
+                .reference_schema()
+                .canonical_network_digest(),
+            Err(ReferenceTableError::InvalidSchema(message))
+                if message.contains("script metadata repeats canonical type ID")
+        ));
+
+        let mut script_alias_collision = fixture_metadata();
+        let mut second_script = script_alias_collision.script_types[0].clone();
+        second_script.type_id = SCRIPT + 1;
+        second_script.type_aliases.clear();
+        script_alias_collision.script_types[0]
+            .type_aliases
+            .push(second_script.type_id);
+        script_alias_collision.script_types.push(second_script);
+        assert!(matches!(
+            FieldMapResource::from_metadata(script_alias_collision)
+                .reference_schema()
+                .canonical_network_digest(),
+            Err(ReferenceTableError::InvalidSchema(message))
+                if message.contains("also registered as an alias")
+        ));
+    }
+
+    #[test]
     fn unknown_and_non_factory_concrete_types_are_rejected() {
         let mut metadata = fixture_metadata();
         metadata.reference_types[1].factory_eligible = false;
@@ -5714,6 +6363,7 @@ mod tests {
         metadata.script_types[0]
             .dynamic_fields
             .push(DynamicFieldEntry {
+                replication: Default::default(),
                 kind: DynamicFieldKind::Dictionary,
                 element_tag: 0,
                 key_tag: FIELD_TAG_REFERENCE_RID,

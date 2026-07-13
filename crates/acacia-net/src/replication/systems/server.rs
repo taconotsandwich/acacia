@@ -1,19 +1,28 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
 
-use crate::core::error::NetError;
 use crate::core::net::Net;
 use crate::core::sender::Sender;
-use crate::replication::acks::{ConnectionAckState, ReplicationAcks};
+use crate::replication::acks::ReplicationAcks;
+use crate::replication::entity::NetworkEntityId;
 use crate::replication::registry::ReplicationRegistry;
 use crate::replication::ticks::{ReplicationClock, ReplicationTicks};
-use crate::replication::wire::{DeltaEntry, ReplicationMessage};
+use crate::replication::wire::{
+    DeltaEntry, ReplicationMessage, MAX_REPLICATION_ENTRIES_PER_MESSAGE,
+    MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, NETWORK_ENTITY_ID_ENCODED_BYTES,
+};
 
+use super::server_identity;
+use super::server_send;
 use super::state::{
     CacheEntry, ReplicationBudgets, ReplicationChangeReader, ReplicationRemovals, ReplicationState,
 };
+
+#[cfg(test)]
+pub(super) use super::server_send::send_outbound_with;
 
 pub(super) struct PendingUpdate {
     pub(super) entity: Entity,
@@ -21,6 +30,14 @@ pub(super) struct PendingUpdate {
     pub(super) bytes: Arc<[u8]>,
     pub(super) replace_existing: bool,
     pub(super) schedule_heartbeat: bool,
+}
+
+struct OutboundBatch {
+    conn: crate::core::net::ConnectionId,
+    message: ReplicationMessage,
+    pending: Vec<PendingUpdate>,
+    entering: Vec<(NetworkEntityId, Entity)>,
+    leaving: Vec<(NetworkEntityId, Entity)>,
 }
 
 // ---------------------------------------------------------------------------
@@ -119,6 +136,10 @@ pub(crate) fn net_sync_server(world: &mut World) {
         .resource_mut::<ReplicationChangeReader>()
         .0
         .commit(change_read);
+
+    let Some(identity) = server_identity::prepare(world) else {
+        return;
+    };
 
     let connections = world.resource::<Net>().connections();
     if connections.is_empty() {
@@ -240,12 +261,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
             .collect()
     };
 
-    // For each connection, build the list of outgoing entries.
-    let mut outbound: Vec<(
-        crate::core::net::ConnectionId,
-        ReplicationMessage,
-        Vec<PendingUpdate>,
-    )> = Vec::new();
+    let mut outbound = Vec::<OutboundBatch>::new();
     let mut dirty_requeues = Vec::new();
 
     for (conn, pending_count, pending_snapshot_bytes, heartbeat_due, candidates) in &conn_states {
@@ -257,9 +273,30 @@ pub(crate) fn net_sync_server(world: &mut World) {
         #[cfg(feature = "interest")]
         let relevancy: Option<&std::collections::HashSet<Entity>> = relevancy_sets.get(conn);
 
+        #[cfg(feature = "interest")]
+        let desired_entities = identity.desired_entities(relevancy);
+        #[cfg(not(feature = "interest"))]
+        let desired_entities = identity.desired_entities(None);
+        let identity_plan = server_identity::plan_connection(
+            world,
+            *conn,
+            &identity,
+            &desired_entities,
+            max_message_frame_bytes,
+        );
+        let leaving = identity_plan.leaving;
+        let despawns: Vec<_> = leaving.iter().map(|(network_id, _)| *network_id).collect();
+
         let mut entries: Vec<DeltaEntry> = Vec::new();
-        let mut message_frame_bytes =
-            crate::core::codec::FRAME_HEADER_BYTES + ReplicationMessage::FIXED_ENCODED_BYTES;
+        let mut entering = Vec::new();
+        let mut entering_entities = HashSet::new();
+        let mut message_frame_bytes = crate::core::codec::FRAME_HEADER_BYTES
+            .saturating_add(ReplicationMessage::FIXED_ENCODED_BYTES)
+            .saturating_add(
+                despawns
+                    .len()
+                    .saturating_mul(NETWORK_ENTITY_ID_ENCODED_BYTES),
+            );
         let mut pending_updates: Vec<PendingUpdate> = Vec::new();
         let mut projected_pending_count = *pending_count;
         let mut projected_pending_bytes = *pending_snapshot_bytes;
@@ -278,7 +315,11 @@ pub(crate) fn net_sync_server(world: &mut World) {
             }
 
             let key = (*entity, *rust_tid);
-            if entries.len() >= budgets.max_entries_per_message {
+            if entries.len()
+                >= budgets
+                    .max_entries_per_message
+                    .min(MAX_REPLICATION_ENTRIES_PER_MESSAGE)
+            {
                 deferred_keys.push(key);
                 continue;
             }
@@ -290,6 +331,11 @@ pub(crate) fn net_sync_server(world: &mut World) {
             else {
                 continue;
             };
+            let Some(network_id) = identity.network_id(*entity) else {
+                deferred_keys.push(key);
+                continue;
+            };
+            let is_spawn = identity_plan.is_spawn(*entity, network_id);
 
             let (baseline, pending_bytes) = {
                 let state = world.resource::<ReplicationAcks>().get(*conn).unwrap();
@@ -303,25 +349,12 @@ pub(crate) fn net_sync_server(world: &mut World) {
             if baseline.is_some() && replace_existing {
                 continue;
             }
-            if baseline.is_none()
+            if !is_spawn
+                && baseline.is_none()
                 && pending_bytes
                     .as_ref()
                     .is_some_and(|pending| *pending == current_bytes)
             {
-                continue;
-            }
-            if baseline.is_none()
-                && ReplicationMessage::single_entry_frame_len(current_bytes.len())
-                    > crate::core::codec::MAX_FRAME_BYTES
-            {
-                world
-                    .resource_mut::<ReplicationAcks>()
-                    .ensure(*conn)
-                    .mark_oversized(key);
-                tracing::warn!(
-                    target: "acacia_net::replication",
-                    "quarantined oversized replication value for {key:?}"
-                );
                 continue;
             }
             let previous_bytes = pending_bytes.as_ref().map_or(0, |bytes| bytes.len());
@@ -336,7 +369,9 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 continue;
             }
 
-            let (full, payload) = if let Some(baseline_bytes) = baseline {
+            let (full, payload) = if is_spawn {
+                (true, current_bytes.to_vec())
+            } else if let Some(baseline_bytes) = baseline {
                 let encode_delta = world
                     .resource::<ReplicationRegistry>()
                     .by_rust(*rust_tid)
@@ -358,13 +393,16 @@ pub(crate) fn net_sync_server(world: &mut World) {
             };
 
             let entry = DeltaEntry {
-                entity: entity_bits(*entity),
+                entity: network_id,
                 type_id: wire_id.raw(),
                 full,
                 payload,
             };
+            let adds_spawn = is_spawn && !entering_entities.contains(entity);
+            let spawn_bytes = usize::from(adds_spawn) * NETWORK_ENTITY_ID_ENCODED_BYTES;
             let single_entry_frame_bytes =
-                ReplicationMessage::single_entry_frame_len(entry.payload.len());
+                ReplicationMessage::single_entry_frame_len(entry.payload.len())
+                    .saturating_add(spawn_bytes);
             if single_entry_frame_bytes > crate::core::codec::MAX_FRAME_BYTES {
                 world
                     .resource_mut::<ReplicationAcks>()
@@ -380,19 +418,25 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 deferred_keys.push(key);
                 continue;
             }
-            let candidate_frame_bytes = message_frame_bytes.saturating_add(entry.encoded_len());
+            let candidate_frame_bytes = message_frame_bytes
+                .saturating_add(spawn_bytes)
+                .saturating_add(entry.encoded_len());
             if candidate_frame_bytes > max_message_frame_bytes {
                 deferred_keys.push(key);
                 continue;
             }
             message_frame_bytes = candidate_frame_bytes;
             entries.push(entry);
+            if adds_spawn {
+                entering_entities.insert(*entity);
+                entering.push((network_id, *entity));
+            }
             pending_updates.push(PendingUpdate {
                 entity: *entity,
                 component: *rust_tid,
                 bytes: current_bytes,
                 replace_existing,
-                schedule_heartbeat: !has_acknowledged_baseline,
+                schedule_heartbeat: is_spawn || !has_acknowledged_baseline,
             });
             projected_pending_count = candidate_count;
             projected_pending_bytes = candidate_bytes;
@@ -402,8 +446,23 @@ pub(crate) fn net_sync_server(world: &mut World) {
             dirty_requeues.push((*conn, deferred_keys));
         }
 
-        if !entries.is_empty() || *heartbeat_due {
-            outbound.push((*conn, ReplicationMessage { tick, entries }, pending_updates));
+        let spawns: Vec<_> = entering.iter().map(|(network_id, _)| *network_id).collect();
+        debug_assert!(spawns.len() <= MAX_STRUCTURAL_ENTITIES_PER_MESSAGE);
+        if (!spawns.is_empty() || !despawns.is_empty() || !entries.is_empty() || *heartbeat_due)
+            && message_frame_bytes <= max_message_frame_bytes
+        {
+            outbound.push(OutboundBatch {
+                conn: *conn,
+                message: ReplicationMessage {
+                    tick,
+                    spawns,
+                    despawns,
+                    entries,
+                },
+                pending: pending_updates,
+                entering,
+                leaving,
+            });
         }
     }
 
@@ -416,98 +475,76 @@ pub(crate) fn net_sync_server(world: &mut World) {
             acks.ensure(conn).requeue_dirty(keys);
         }
     }
-    for (conn, msg, pending) in outbound {
-        let result = {
-            let state = world.resource_mut::<ReplicationAcks>().ensure(conn);
-            send_outbound_with(state, conn, msg, pending, |conn, msg| {
-                sender.send_ref(conn, msg)
-            })
+    for batch in outbound {
+        if let Err(error) = server_identity::check_capacity(
+            world,
+            batch.conn,
+            batch.entering.len(),
+            batch.leaving.len(),
+        ) {
+            world
+                .resource_mut::<ReplicationAcks>()
+                .ensure(batch.conn)
+                .requeue_dirty(
+                    batch
+                        .pending
+                        .iter()
+                        .map(|update| (update.entity, update.component)),
+                );
+            tracing::error!(
+                target: "acacia_net::replication",
+                "cannot extend network entity mappings for {:?}: {error}",
+                batch.conn
+            );
+            continue;
+        }
+
+        let sent = {
+            let state = world
+                .resource_mut::<ReplicationAcks>()
+                .ensure(batch.conn);
+            server_send::send_message_with(
+                state,
+                batch.conn,
+                batch.message,
+                batch.pending,
+                |conn, message| sender.send_ref(conn, message),
+            )
         };
-        if let Err(e) = result {
-            tracing::warn!(target: "acacia_net::replication", "net_sync send to {conn:?}: {e}");
-        }
-    }
-}
-
-pub(super) fn send_outbound_with(
-    state: &mut ConnectionAckState,
-    conn: crate::core::net::ConnectionId,
-    mut message: ReplicationMessage,
-    mut pending: Vec<PendingUpdate>,
-    mut send: impl FnMut(crate::core::net::ConnectionId, &ReplicationMessage) -> Result<(), NetError>,
-) -> Result<(), NetError> {
-    let tick = message.tick;
-    let mut deferred_tail = Vec::new();
-    debug_assert_eq!(message.entries.len(), pending.len());
-    debug_assert!(
-        pending
-            .iter()
-            .filter(|update| !update.replace_existing)
-            .count()
-            <= state.available_pending_slots()
-    );
-    loop {
-        match send(conn, &message) {
-            Ok(()) => break,
-            Err(NetError::FrameTooLarge(_)) if message.entries.len() > 1 => {
-                let retained = message.entries.len().div_ceil(2);
-                let _tail_entries = message.entries.split_off(retained);
-                let mut tail_pending = pending.split_off(retained);
-                tail_pending.append(&mut deferred_tail);
-                deferred_tail = tail_pending;
-            }
-            Err(NetError::FrameTooLarge(size)) => {
-                if let Some(update) = pending.first() {
-                    let key = (update.entity, update.component);
-                    state.mark_oversized(key);
-                    tracing::warn!(
-                        target: "acacia_net::replication",
-                        "quarantined replication value {key:?} after {size}-byte frame rejection"
-                    );
-                }
-                state.requeue_dirty(
-                    deferred_tail
-                        .iter()
-                        .map(|update| (update.entity, update.component)),
-                );
-                return Ok(());
-            }
+        let sent = match sent {
+            Ok(Some(sent)) => sent,
+            Ok(None) => continue,
             Err(error) => {
-                state.requeue_dirty(
-                    pending
-                        .iter()
-                        .chain(deferred_tail.iter())
-                        .map(|update| (update.entity, update.component)),
+                tracing::warn!(
+                    target: "acacia_net::replication",
+                    "net_sync send to {:?}: {error}",
+                    batch.conn
                 );
-                return Err(error);
+                continue;
+            }
+        };
+
+        server_identity::commit(
+            world,
+            identity.registry_instance,
+            batch.conn,
+            &sent.message,
+            &batch.entering,
+            &batch.leaving,
+        );
+        let state = world
+            .resource_mut::<ReplicationAcks>()
+            .ensure(batch.conn);
+        for (network_id, entity) in batch.leaving {
+            if sent.message.despawns.contains(&network_id) {
+                state.forget_entity(entity);
             }
         }
+        server_send::commit_pending_updates(state, sent.message.tick, sent.pending);
+        state.requeue_dirty(
+            sent.deferred
+                .iter()
+                .map(|update| (update.entity, update.component)),
+        );
     }
-    state.requeue_dirty(
-        deferred_tail
-            .iter()
-            .map(|update| (update.entity, update.component)),
-    );
-    let heartbeat_due_tick = pending
-        .iter()
-        .any(|update| update.schedule_heartbeat)
-        .then_some(tick);
-    state.record_sent_message(heartbeat_due_tick);
-    for update in pending {
-        if update.replace_existing {
-            let inserted =
-                state.replace_pending(update.entity, update.component, tick, update.bytes);
-            debug_assert!(inserted);
-        } else {
-            let inserted =
-                state.insert_pending(update.entity, update.component, tick, update.bytes);
-            debug_assert!(inserted);
-        }
-    }
-    Ok(())
-}
-
-/// Build the raw bit-encoding of an `Entity` for wire transport.
-pub(super) fn entity_bits(e: acacia_core::Entity) -> u64 {
-    ((e.generation() as u64) << 32) | (e.index() as u64)
 }
