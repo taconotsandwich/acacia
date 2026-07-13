@@ -13,7 +13,7 @@
 //! "what does this client think `Health` looks like right now".
 
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use acacia_core::{ComponentTypeId, Entity, Resource};
 
@@ -136,7 +136,10 @@ impl ConnectionAckState {
     /// Wraparound-safe: uses signed-delta comparison so a post-wrap ack of
     /// `1` against a `last_acked_tick` of `u32::MAX - 5` correctly advances.
     pub fn advance_ack(&mut self, ack_tick: u32) -> u32 {
-        if !matches!(cmp_tick(ack_tick, self.last_acked_tick), Ordering::Greater) {
+        if ack_tick == 0
+            || (self.last_acked_tick != 0
+                && !matches!(cmp_tick(ack_tick, self.last_acked_tick), Ordering::Greater))
+        {
             return self.last_acked_tick;
         }
         // Move all pending entries with tick <= ack (in wraparound-safe order)
@@ -159,6 +162,14 @@ impl ConnectionAckState {
         }
         self.last_acked_tick = ack_tick;
         self.last_acked_tick
+    }
+
+    fn retain_membership(&mut self, membership: &HashSet<(Entity, ComponentTypeId)>) {
+        self.baselines
+            .retain(|key, _bytes| membership.contains(key));
+        self.pending.retain(|(entity, component, _tick), _bytes| {
+            membership.contains(&(*entity, *component))
+        });
     }
 }
 
@@ -192,6 +203,12 @@ impl ReplicationAcks {
 
     pub fn iter(&self) -> impl Iterator<Item = (&ConnectionId, &ConnectionAckState)> {
         self.by_conn.iter()
+    }
+
+    pub(crate) fn retain_membership(&mut self, membership: &HashSet<(Entity, ComponentTypeId)>) {
+        for state in self.by_conn.values_mut() {
+            state.retain_membership(membership);
+        }
     }
 }
 
@@ -280,6 +297,44 @@ mod tests {
         // is before 1, so 1's bytes are the baseline.
         assert_eq!(state.baselines.get(&(e, cid)), Some(&vec![0xbb; 4]));
         assert!(state.pending.is_empty());
+    }
+
+    #[test]
+    fn first_nonzero_ack_near_max_is_accepted() {
+        let mut state = ConnectionAckState::new();
+        let entity = Entity::new(1, 1);
+        let component = ComponentTypeId(7);
+        state
+            .pending
+            .insert((entity, component, u32::MAX - 2), vec![0xaa]);
+
+        assert_eq!(state.advance_ack(u32::MAX - 1), u32::MAX - 1);
+        assert_eq!(state.baselines.get(&(entity, component)), Some(&vec![0xaa]));
+    }
+
+    #[test]
+    fn zero_ack_keeps_the_uninitialized_sentinel() {
+        let mut state = ConnectionAckState::new();
+        assert_eq!(state.advance_ack(0), 0);
+        assert_eq!(state.last_acked_tick, 0);
+    }
+
+    #[test]
+    fn membership_prunes_baselines_and_pending_together() {
+        let mut state = ConnectionAckState::new();
+        let retained = (Entity::new(1, 1), ComponentTypeId(7));
+        let removed = (Entity::new(2, 1), ComponentTypeId(7));
+        state.baselines.insert(retained, vec![1]);
+        state.baselines.insert(removed, vec![2]);
+        state.pending.insert((retained.0, retained.1, 3), vec![3]);
+        state.pending.insert((removed.0, removed.1, 4), vec![4]);
+
+        state.retain_membership(&HashSet::from([retained]));
+
+        assert_eq!(state.baselines.len(), 1);
+        assert!(state.baselines.contains_key(&retained));
+        assert_eq!(state.pending.len(), 1);
+        assert!(state.pending.contains_key(&(retained.0, retained.1, 3)));
     }
 
     // W9 S-H1: pending insertion respects the MAX_PENDING_PER_CONN cap

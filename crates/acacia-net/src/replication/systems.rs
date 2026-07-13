@@ -11,7 +11,7 @@ use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::{ComponentTypeId, Entity, Resource};
-use acacia_ecs::{ChangeReader, Phase, ResMut, World};
+use acacia_ecs::{ChangeCursor, ChangeReader, Phase, ResMut, World};
 
 use crate::core::net::Net;
 use crate::core::sender::Sender;
@@ -31,15 +31,14 @@ use crate::NetInbox;
 // (server tick 26.5ms median, 43ms p95 vs 33.3ms budget).
 //
 // Strategy: cache `encode_full(ptr)` keyed by `(Entity, ComponentTypeId)`.
-// Invalidate when the entity/component tick reports a newer tick than the
-// cache entry's tick. Reads only allocate when the cached bytes are
+// Validate entries with the ECS's nonwrapping change identity rather than the
+// wrapping replication clock. Reads only allocate when the cached bytes are
 // stale; warm path is one HashMap lookup + an immutable byte-vector
 // clone (Vec<u8> -> Vec<u8> is `memcpy` for typical replication sizes).
 // ---------------------------------------------------------------------------
 
 /// Cache of `encode_full` output keyed by `(Entity, ComponentTypeId)`.
-/// Re-used across ticks; invalidated when the entity/component tick
-/// reports a newer value than the cached entry's tick.
+/// Re-used across ticks and validated with a nonwrapping ECS change identity.
 #[derive(Default)]
 pub struct EncodeFullCache {
     by_key: HashMap<(Entity, ComponentTypeId), CacheEntry>,
@@ -51,9 +50,7 @@ pub struct EncodeFullCache {
 }
 
 struct CacheEntry {
-    /// `ReplicationTicks` value at the moment we last encoded.
-    tick: u32,
-    /// `encode_full(ptr)` output for that tick.
+    change_identity: ChangeCursor,
     bytes: Vec<u8>,
     /// Wire-id this entity's component encoded as. Cached so the delta
     /// build does not re-look-up the registry. Currently unused by the
@@ -73,11 +70,26 @@ impl EncodeFullCache {
         self.by_key.len()
     }
 
-    /// Drop the cache entry for `(entity, type)`. Called from the
-    /// disconnect handler when an entity is no longer reachable, and
-    /// from the entity-despawn signal.
+    /// Drop the cache entry for `(entity, type)`.
     pub fn invalidate(&mut self, key: (Entity, ComponentTypeId)) {
         self.by_key.remove(&key);
+    }
+
+    fn get_if_current(
+        &self,
+        key: (Entity, ComponentTypeId),
+        change_identity: ChangeCursor,
+    ) -> Option<Vec<u8>> {
+        self.by_key
+            .get(&key)
+            .filter(|entry| entry.change_identity == change_identity)
+            .map(|entry| entry.bytes.clone())
+    }
+
+    fn retain_membership(&mut self, membership: &HashSet<(Entity, ComponentTypeId)>) -> usize {
+        let before = self.by_key.len();
+        self.by_key.retain(|key, _entry| membership.contains(key));
+        before - self.by_key.len()
     }
 
     /// W10 #6: total number of cache misses observed by `net_sync_server`
@@ -125,57 +137,10 @@ pub(crate) fn net_sync_server(world: &mut World) {
     if world.get_resource::<Sender<ReplicationMessage>>().is_none() {
         return;
     }
-
-    // W9 S-H2: sweep the encode-full cache and drop entries whose entity
-    // is no longer alive. The cache otherwise grows unboundedly on
-    // long-running servers with spawn/despawn churn (procedurally
-    // generated worlds, projectile-heavy combat, NPC respawn). The
-    // sweep is O(cache_size) per tick; the cache is bounded by the
-    // working set of replicated entities so this is cheap in
-    // production. We sweep before advancing the clock so the dropped
-    // entries cannot influence replication tick state.
-    if world.get_resource::<EncodeFullCache>().is_some() {
-        let dead_keys: Vec<(Entity, ComponentTypeId)> = {
-            let cache = world.resource::<EncodeFullCache>();
-            cache
-                .by_key
-                .keys()
-                .copied()
-                .filter(|(entity, _)| !world.is_alive(*entity))
-                .collect()
-        };
-        if !dead_keys.is_empty() {
-            let evicted = dead_keys.len();
-            let cache = world.resource_mut::<EncodeFullCache>();
-            for key in dead_keys {
-                cache.invalidate(key);
-            }
-            tracing::debug!(
-                target: "acacia_net::replication",
-                "EncodeFullCache: evicted {evicted} entries for despawned entities"
-            );
-        }
+    if world.get_resource::<ReplicationTicks>().is_none() {
+        return;
     }
 
-    if world.get_resource::<ReplicationTicks>().is_some() {
-        let live_entities: HashSet<Entity> = world.all_entities().collect();
-        world
-            .resource_mut::<ReplicationTicks>()
-            .retain_live_entities(&live_entities);
-    }
-
-    // Advance clock first so all observed component writes share one tick.
-    let tick = {
-        let clock = match world.get_resource_mut::<ReplicationClock>() {
-            Some(c) => c,
-            None => return,
-        };
-        clock.advance()
-    };
-
-    // Step 1+2: discover changed components and advance their ticks. We work on a
-    // borrow-free snapshot of registered types (the registry is only
-    // mutated at plugin construction).
     let registered_types: Vec<(
         acacia_core::ComponentTypeId,
         crate::replication::registry::EncodeFullFn,
@@ -194,6 +159,41 @@ pub(crate) fn net_sync_server(world: &mut World) {
         })
         .collect();
 
+    let mut current_membership = HashSet::new();
+    for (rust_tid, _encode_full, _encode_delta, _wire_id) in &registered_types {
+        current_membership.extend(
+            world
+                .iter_component_by_id(*rust_tid)
+                .map(|(entity, _ptr)| (entity, *rust_tid)),
+        );
+    }
+
+    if world.get_resource::<EncodeFullCache>().is_some() {
+        let evicted = world
+            .resource_mut::<EncodeFullCache>()
+            .retain_membership(&current_membership);
+        if evicted != 0 {
+            tracing::debug!(
+                target: "acacia_net::replication",
+                "EncodeFullCache: evicted {evicted} stale membership entries"
+            );
+        }
+    }
+    world
+        .resource_mut::<ReplicationTicks>()
+        .retain_membership(&current_membership);
+    if let Some(acks) = world.get_resource_mut::<ReplicationAcks>() {
+        acks.retain_membership(&current_membership);
+    }
+
+    let tick = {
+        let clock = match world.get_resource_mut::<ReplicationClock>() {
+            Some(c) => c,
+            None => return,
+        };
+        clock.advance()
+    };
+
     let change_read = match world.get_resource::<ReplicationChangeReader>() {
         Some(reader) => world.change_read(&reader.0),
         None => return,
@@ -207,14 +207,14 @@ pub(crate) fn net_sync_server(world: &mut World) {
     > = HashMap::new();
 
     for (rust_tid, encode_full, _encode_delta, wire_id) in &registered_types {
-        let changed_entities: Vec<Entity> = world
+        let changed_keys: Vec<(Entity, ComponentTypeId)> = world
             .iter_component_changes_by_id(*rust_tid, change_read)
-            .map(|change| change.entity)
+            .map(|change| (change.entity, *rust_tid))
             .collect();
         {
             let ticks = world.resource_mut::<ReplicationTicks>();
-            for entity in changed_entities {
-                ticks.mark_changed(entity, *rust_tid, tick);
+            for (entity, component) in changed_keys {
+                ticks.mark_changed(entity, component, tick, change_read.through());
             }
         }
 
@@ -236,35 +236,28 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 .get_column(*rust_tid)
                 .expect("component column must exist; checked above");
 
-            // W8.5 fix A4: read the per-row slot ticks once, then only
-            // call `encode_full` for rows whose slot tick is newer than
-            // the cached tick. We borrow `EncodeFullCache` mutably for
-            // the inner loop; the slot_tick read borrows `ReplicationTicks`
-            // immutably first so the borrow scopes do not collide.
-            let slot_ticks: Vec<u32> = {
+            let component_states: Vec<(u32, ChangeCursor)> = {
                 let ticks = world.resource::<ReplicationTicks>();
                 (0..row_count)
-                    .map(|row| ticks.get(table.entity_at(row), *rust_tid))
+                    .map(|row| {
+                        let entity = table.entity_at(row);
+                        (
+                            ticks.get(entity, *rust_tid),
+                            ticks.change_identity(entity, *rust_tid),
+                        )
+                    })
                     .collect()
             };
 
-            // For each row decide: cache hit (slot_tick unchanged) or
-            // miss (encode + cache).
             let cache_present = world.get_resource::<EncodeFullCache>().is_some();
             for row in 0..row_count {
                 let entity = table.entity_at(row);
-                let slot_tick = slot_ticks[row];
+                let (slot_tick, change_identity) = component_states[row];
 
                 let bytes = if cache_present {
-                    let mut hit_bytes: Option<Vec<u8>> = None;
-                    {
-                        let cache = world.resource::<EncodeFullCache>();
-                        if let Some(entry) = cache.by_key.get(&(entity, *rust_tid)) {
-                            if entry.tick == slot_tick {
-                                hit_bytes = Some(entry.bytes.clone());
-                            }
-                        }
-                    }
+                    let hit_bytes = world
+                        .resource::<EncodeFullCache>()
+                        .get_if_current((entity, *rust_tid), change_identity);
                     if let Some(b) = hit_bytes {
                         b
                     } else {
@@ -276,7 +269,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
                         cache.by_key.insert(
                             (entity, *rust_tid),
                             CacheEntry {
-                                tick: slot_tick,
+                                change_identity,
                                 bytes: b.clone(),
                                 wire_id: *wire_id,
                             },
@@ -758,5 +751,56 @@ mod tests {
         }
 
         assert_eq!(newest, Some(1));
+    }
+
+    #[test]
+    fn nonwrapping_change_identity_prevents_cache_tick_aba() {
+        let mut world = World::new();
+        let entity = world.spawn();
+        world.insert(entity, acacia_ecs::component::Health { hp: 10 });
+        let first_identity = world.change_cursor();
+        world
+            .get_component_mut::<acacia_ecs::component::Health>(entity)
+            .unwrap()
+            .hp = 20;
+        let second_identity = world.change_cursor();
+
+        let component = ComponentTypeId(7);
+        let key = (entity, component);
+        let mut cache = EncodeFullCache::new();
+        cache.by_key.insert(
+            key,
+            CacheEntry {
+                change_identity: first_identity,
+                bytes: vec![0xaa],
+                wire_id: ReplicatedTypeId(9),
+            },
+        );
+
+        assert_eq!(cache.get_if_current(key, first_identity), Some(vec![0xaa]));
+        assert_eq!(cache.get_if_current(key, second_identity), None);
+    }
+
+    #[test]
+    fn cache_retains_only_current_component_membership() {
+        let retained = (Entity::new(1, 1), ComponentTypeId(7));
+        let removed = (Entity::new(2, 1), ComponentTypeId(7));
+        let mut cache = EncodeFullCache::new();
+        for key in [retained, removed] {
+            cache.by_key.insert(
+                key,
+                CacheEntry {
+                    change_identity: ChangeCursor::START,
+                    bytes: vec![0xaa],
+                    wire_id: ReplicatedTypeId(9),
+                },
+            );
+        }
+
+        let evicted = cache.retain_membership(&HashSet::from([retained]));
+
+        assert_eq!(evicted, 1);
+        assert!(cache.by_key.contains_key(&retained));
+        assert!(!cache.by_key.contains_key(&removed));
     }
 }
