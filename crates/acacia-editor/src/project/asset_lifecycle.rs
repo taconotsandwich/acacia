@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
@@ -228,6 +229,85 @@ pub fn project_importable_extensions(
     extensions.sort();
     extensions.dedup();
     Ok(extensions)
+}
+
+pub fn project_import_dependency_index(
+    project_dir: &Path,
+) -> Result<HashMap<String, Vec<String>>, EditorProjectError> {
+    let registry = importer_registry_for_project(project_dir, PlatformProfile::default())?;
+    import_dependency_index_for_registry(project_dir, &registry)
+}
+
+fn import_dependency_index_for_registry(
+    project_dir: &Path,
+    registry: &ImporterRegistry,
+) -> Result<HashMap<String, Vec<String>>, EditorProjectError> {
+    let assets_dir = project_dir.join("assets");
+    if !assets_dir.is_dir() {
+        return Ok(HashMap::new());
+    }
+
+    let mut sources = Vec::new();
+    collect_importable_files(&assets_dir, &mut sources)?;
+    sources.sort();
+
+    let mut owners_by_input = HashMap::<String, Vec<String>>::new();
+    for source in sources {
+        if !registry.has_importer_for_file(&source) {
+            continue;
+        }
+        let Some(source_path) = project_relative_import_path(project_dir, &source) else {
+            continue;
+        };
+        let importer = registry.get_for_file(&source);
+        for input in importer.input_files_for(&source, project_dir) {
+            let Some(input_path) = project_relative_import_path(project_dir, &input) else {
+                continue;
+            };
+            if input_path != source_path {
+                owners_by_input
+                    .entry(input_path)
+                    .or_default()
+                    .push(source_path.clone());
+            }
+        }
+    }
+
+    for owners in owners_by_input.values_mut() {
+        owners.sort();
+        owners.dedup();
+    }
+    Ok(owners_by_input)
+}
+
+fn collect_importable_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), EditorProjectError> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.starts_with('.'))
+        {
+            continue;
+        }
+        let file_type = entry.file_type()?;
+        if file_type.is_dir() {
+            collect_importable_files(&path, out)?;
+        } else if file_type.is_file() {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+fn project_relative_import_path(project_dir: &Path, path: &Path) -> Option<String> {
+    let relative = match path.strip_prefix(project_dir) {
+        Ok(relative) => relative,
+        Err(_) if path.is_relative() => path,
+        Err(_) => return None,
+    };
+    normalize_asset_path(&relative.to_string_lossy()).ok()
 }
 
 fn importer_registry_for_project(
@@ -467,4 +547,51 @@ pub(crate) fn read_import_manifest(
         }
     }
     Ok(ImportManifest::new())
+}
+
+#[cfg(test)]
+mod dependency_index_tests {
+    use super::*;
+    use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
+    use acacia_import::CopyImporter;
+
+    struct DependencyImporter;
+
+    impl Importer for DependencyImporter {
+        fn extensions(&self) -> &[&str] {
+            &["watchmodel"]
+        }
+
+        fn import(&self, _ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+            panic!("dependency index tests do not import assets")
+        }
+
+        fn input_files_for(&self, _source: &Path, asset_dir: &Path) -> Vec<PathBuf> {
+            vec![asset_dir.join("assets/shared.bin")]
+        }
+    }
+
+    #[test]
+    fn dependency_index_includes_missing_inputs_and_every_owner() {
+        let project_dir = tempfile::tempdir().expect("create project temp dir");
+        let assets_dir = project_dir.path().join("assets");
+        std::fs::create_dir_all(&assets_dir).expect("create assets dir");
+        std::fs::write(assets_dir.join("first.watchmodel"), "first").expect("write first source");
+        std::fs::write(assets_dir.join("second.watchmodel"), "second")
+            .expect("write second source");
+
+        let mut registry = ImporterRegistry::new(CopyImporter);
+        registry.register(DependencyImporter);
+
+        let index = import_dependency_index_for_registry(project_dir.path(), &registry)
+            .expect("build dependency index");
+
+        assert_eq!(
+            index.get("assets/shared.bin"),
+            Some(&vec![
+                "assets/first.watchmodel".to_string(),
+                "assets/second.watchmodel".to_string(),
+            ])
+        );
+    }
 }

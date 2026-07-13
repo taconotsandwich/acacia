@@ -19,15 +19,14 @@
 //!   file's registry read-modify-write, the same lock the UI-thread manual
 //!   imports take, so the two paths serialize (closing a latent last-writer-wins
 //!   race on `assets.registry`).
-//! - **Filtering.** Only files whose extension has a registered importer (queried
-//!   from the importer registry, not hardcoded) and model settings sidecars
-//!   (`.fbximport` / `.gltfimport` / `.objimport`, routed to their model source)
-//!   fire; hidden files, editor temp/atomic-rename scratch, the registry file,
-//!   and the `.acacia-cache` import cache are ignored. The cache lives at
+//! - **Filtering.** Registered source files, importer-declared external inputs,
+//!   and model settings sidecars route to the source assets that own them;
+//!   hidden files, editor temp/atomic-rename scratch, the registry file, and the
+//!   `.acacia-cache` import cache are ignored. The cache lives at
 //!   `<project>/.acacia-cache`, a sibling of `assets`, so it is outside the watch
 //!   root by construction.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -65,6 +64,8 @@ const MODEL_SIDECARS: &[(&str, &[&str])] = &[
     ("objimport", &["obj"]),
 ];
 
+type ImportDependencyIndex = HashMap<String, Vec<String>>;
+
 /// A terminal outcome of the background worker, sent back to the UI thread and
 /// drained by the viewport tick.
 pub(super) enum ImportWorkerMessage {
@@ -75,6 +76,10 @@ pub(super) enum ImportWorkerMessage {
         job_id: EditorJobId,
         outcomes: Vec<ProjectImportOutcome>,
         failures: Vec<ImportFailure>,
+        dependency_index: Result<ImportDependencyIndex, String>,
+    },
+    DependencyIndexRefreshed {
+        dependency_index: Result<ImportDependencyIndex, String>,
     },
     /// The worker itself failed catastrophically (e.g. it panicked). Distinct
     /// from a per-file failure, which travels in `Completed.failures`.
@@ -203,6 +208,12 @@ enum EventClass {
     Sidecar(Vec<String>),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EventState {
+    Present,
+    Removed,
+}
+
 /// Per-path debounce map. Keys are project-relative paths (`assets/hero.fbx`).
 struct ImportDebouncer {
     window: Duration,
@@ -249,6 +260,65 @@ impl ImportDebouncer {
         let batch = self.take_quiescent(now);
         (!batch.is_empty()).then_some(batch)
     }
+
+    fn has_pending(&self) -> bool {
+        !self.pending.is_empty()
+    }
+
+    fn pending_paths(&self) -> BTreeSet<String> {
+        self.pending.keys().cloned().collect()
+    }
+}
+
+#[derive(Default)]
+struct DeferredDependencyEvents {
+    handled_after_event: BTreeMap<String, BTreeSet<String>>,
+}
+
+impl DeferredDependencyEvents {
+    fn defer_paths(
+        &mut self,
+        paths: impl IntoIterator<Item = String>,
+        handled_after_event: &BTreeSet<String>,
+    ) {
+        for path in paths {
+            self.handled_after_event
+                .entry(path)
+                .or_default()
+                .extend(handled_after_event.iter().cloned());
+        }
+    }
+
+    fn note_later_targets(&mut self, targets: &BTreeSet<String>) {
+        for handled in self.handled_after_event.values_mut() {
+            handled.extend(targets.iter().cloned());
+        }
+    }
+
+    fn resolve_after_refresh(&mut self, index: &ImportDependencyIndex) -> Vec<String> {
+        let mut targets = BTreeSet::new();
+        for (path, handled) in std::mem::take(&mut self.handled_after_event) {
+            if let Some(owners) = index.get(&path) {
+                targets.extend(
+                    owners
+                        .iter()
+                        .filter(|owner| !handled.contains(*owner))
+                        .cloned(),
+                );
+            }
+        }
+        targets.into_iter().collect()
+    }
+}
+
+fn apply_dependency_index_refresh(
+    current: &mut ImportDependencyIndex,
+    deferred: &mut DeferredDependencyEvents,
+    refreshed: Result<ImportDependencyIndex, String>,
+) -> Result<Vec<String>, String> {
+    let refreshed = refreshed?;
+    *current = refreshed;
+    Ok(deferred.resolve_after_refresh(current))
 }
 
 /// The lowercased final extension of a path's file name, or `None` for a dotfile
@@ -307,6 +377,7 @@ fn classify_event(rel_path: &str, importable_exts: &HashSet<String>) -> EventCla
     if let Some((_, model_exts)) = MODEL_SIDECARS.iter().find(|(sidecar, _)| *sidecar == ext) {
         let candidates = model_exts
             .iter()
+            .filter(|model_ext| importable_exts.contains(**model_ext))
             .map(|model_ext| replace_extension(rel_path, model_ext))
             .collect();
         return EventClass::Sidecar(candidates);
@@ -315,6 +386,54 @@ fn classify_event(rel_path: &str, importable_exts: &HashSet<String>) -> EventCla
         return EventClass::Import(rel_path.to_string());
     }
     EventClass::Ignore
+}
+
+#[cfg(test)]
+fn event_import_targets(
+    rel_path: &str,
+    state: EventState,
+    importable_exts: &HashSet<String>,
+    dependency_index: &ImportDependencyIndex,
+    source_exists: impl FnMut(&str) -> bool,
+) -> Vec<String> {
+    if is_ignored_path(rel_path) {
+        return Vec::new();
+    }
+
+    let mut targets = direct_event_targets(rel_path, state, importable_exts, source_exists);
+    if let Some(owners) = dependency_index.get(rel_path) {
+        targets.extend(owners.iter().cloned());
+    }
+    targets.sort();
+    targets.dedup();
+    targets
+}
+
+fn direct_event_targets(
+    rel_path: &str,
+    state: EventState,
+    importable_exts: &HashSet<String>,
+    mut source_exists: impl FnMut(&str) -> bool,
+) -> Vec<String> {
+    let mut targets = Vec::new();
+    match classify_event(rel_path, importable_exts) {
+        EventClass::Ignore => {}
+        EventClass::Import(target) => {
+            if state == EventState::Present {
+                targets.push(target);
+            }
+        }
+        EventClass::Sidecar(candidates) => {
+            targets.extend(
+                candidates
+                    .into_iter()
+                    .filter(|candidate| source_exists(candidate)),
+            );
+        }
+    }
+    targets.sort();
+    targets.dedup();
+    targets
 }
 
 /// Console label for a queued auto-import job.
@@ -348,17 +467,21 @@ pub(super) struct ImportWatcher {
     /// The canonical `<project>/assets` directory, used to strip event prefixes.
     watch_root: PathBuf,
     importable_exts: HashSet<String>,
+    dependency_index: ImportDependencyIndex,
+    deferred_dependency_events: DeferredDependencyEvents,
     debouncer: ImportDebouncer,
     import_lock: Arc<Mutex<()>>,
     tx: std::sync::mpsc::Sender<ImportWorkerMessage>,
     rx: std::sync::mpsc::Receiver<ImportWorkerMessage>,
     in_flight: Option<EditorJobId>,
+    dependency_index_retry_in_flight: bool,
 }
 
 impl ImportWatcher {
     fn new(
         project_dir: PathBuf,
         importable_exts: Vec<String>,
+        dependency_index: ImportDependencyIndex,
         import_lock: Arc<Mutex<()>>,
     ) -> Result<Self, String> {
         let assets_dir = project_dir.join("assets");
@@ -372,11 +495,14 @@ impl ImportWatcher {
             project_dir,
             watch_root,
             importable_exts: importable_exts.into_iter().collect(),
+            dependency_index,
+            deferred_dependency_events: DeferredDependencyEvents::default(),
             debouncer: ImportDebouncer::new(DEBOUNCE_WINDOW),
             import_lock,
             tx,
             rx,
             in_flight: None,
+            dependency_index_retry_in_flight: false,
         })
     }
 
@@ -398,35 +524,62 @@ impl ImportWatcher {
         host: &Rc<RefCell<EditorHost>>,
     ) -> ImportedAssetChanges {
         let now = Instant::now();
+        let changes = self.drain_worker_messages(window, host, now);
         self.drain_fs_events(now);
-        let changes = self.drain_worker_messages(window, host);
-        if let Some(batch) = self.debouncer.next_batch(now, self.in_flight.is_some()) {
+        if let Some(batch) = self.debouncer.next_batch(
+            now,
+            self.in_flight.is_some() || self.dependency_index_retry_in_flight,
+        ) {
             self.spawn_batch(window, host, batch);
         }
         changes
     }
 
     fn drain_fs_events(&mut self, now: Instant) {
+        let mut observed_paths = BTreeSet::new();
+        let mut direct_targets = BTreeSet::new();
         for event in self.watcher.drain() {
-            // Only creations and modifications import. A removal cannot be
-            // reimported; registry cleanup on delete is out of scope here (the
-            // asset degrades to `SourceMissing` on the next reload).
-            let path = match event {
-                WatchEvent::Created(path) | WatchEvent::Modified(path) => path,
-                WatchEvent::Removed(_) => continue,
+            let (path, state) = match event {
+                WatchEvent::Created(path) | WatchEvent::Modified(path) => {
+                    (path, EventState::Present)
+                }
+                WatchEvent::Removed(path) => (path, EventState::Removed),
             };
             let Some(rel) = self.relative_asset_path(&path) else {
                 continue;
             };
-            match classify_event(&rel, &self.importable_exts) {
-                EventClass::Ignore => {}
-                EventClass::Import(target) => self.debouncer.note(target, now),
-                EventClass::Sidecar(candidates) => {
-                    for candidate in candidates {
-                        if self.project_dir.join(&candidate).is_file() {
-                            self.debouncer.note(candidate, now);
-                        }
-                    }
+            if is_ignored_path(&rel) {
+                continue;
+            }
+            observed_paths.insert(rel.clone());
+            direct_targets.extend(direct_event_targets(
+                &rel,
+                state,
+                &self.importable_exts,
+                |candidate| self.project_dir.join(candidate).is_file(),
+            ));
+        }
+
+        for target in direct_targets {
+            self.debouncer.note(target, now);
+        }
+        let pending_targets = self.debouncer.pending_paths();
+        self.deferred_dependency_events
+            .note_later_targets(&pending_targets);
+
+        if self.in_flight.is_some()
+            || self.dependency_index_retry_in_flight
+            || self.debouncer.has_pending()
+        {
+            self.deferred_dependency_events
+                .defer_paths(observed_paths, &pending_targets);
+            return;
+        }
+
+        for rel in observed_paths {
+            if let Some(owners) = self.dependency_index.get(&rel) {
+                for owner in owners {
+                    self.debouncer.note(owner.clone(), now);
                 }
             }
         }
@@ -458,6 +611,7 @@ impl ImportWatcher {
         &mut self,
         window: &MainWindow,
         host: &Rc<RefCell<EditorHost>>,
+        now: Instant,
     ) -> ImportedAssetChanges {
         let mut changes = ImportedAssetChanges::default();
         while let Ok(message) = self.rx.try_recv() {
@@ -481,8 +635,33 @@ impl ImportWatcher {
                     job_id,
                     outcomes,
                     failures,
+                    dependency_index,
                 } => {
                     self.in_flight = None;
+                    match apply_dependency_index_refresh(
+                        &mut self.dependency_index,
+                        &mut self.deferred_dependency_events,
+                        dependency_index,
+                    ) {
+                        Ok(targets) => {
+                            for target in targets {
+                                self.debouncer.note(target, now);
+                            }
+                        }
+                        Err(error) => {
+                            push_console_entry_synced(
+                                window,
+                                host,
+                                ConsoleEntry::warn(
+                                    format!(
+                                        "Auto-import dependency tracking refresh failed: {error}"
+                                    ),
+                                    "assets",
+                                ),
+                            );
+                            self.spawn_dependency_index_retry();
+                        }
+                    }
                     // Reload the registry the worker already wrote, preserving
                     // undo history, and log the per-asset / batch line.
                     let before = host.borrow().service().snapshot().assets;
@@ -554,9 +733,44 @@ impl ImportWatcher {
                     }
                     sync_hints(window, host, &[EditorRefreshHint::Jobs]);
                 }
+                ImportWorkerMessage::DependencyIndexRefreshed { dependency_index } => {
+                    self.dependency_index_retry_in_flight = false;
+                    match apply_dependency_index_refresh(
+                        &mut self.dependency_index,
+                        &mut self.deferred_dependency_events,
+                        dependency_index,
+                    ) {
+                        Ok(targets) => {
+                            for target in targets {
+                                self.debouncer.note(target, now);
+                            }
+                        }
+                        Err(error) => {
+                            push_console_entry_synced(
+                                window,
+                                host,
+                                ConsoleEntry::warn(
+                                    format!(
+                                        "Auto-import dependency tracking retry failed: {error}"
+                                    ),
+                                    "assets",
+                                ),
+                            );
+                            sync_hints(window, host, &[EditorRefreshHint::Console]);
+                        }
+                    }
+                }
             }
         }
         changes
+    }
+
+    fn spawn_dependency_index_retry(&mut self) {
+        if self.dependency_index_retry_in_flight {
+            return;
+        }
+        self.dependency_index_retry_in_flight = true;
+        spawn_dependency_index_refresh(self.tx.clone(), self.project_dir.clone());
     }
 }
 
@@ -613,13 +827,16 @@ fn spawn_import_worker(
                     }),
                 }
             }
-            (outcomes, failures)
+            let dependency_index = project::project_import_dependency_index(&project_dir)
+                .map_err(|error| error.to_string());
+            (outcomes, failures, dependency_index)
         }));
         let message = match result {
-            Ok((outcomes, failures)) => ImportWorkerMessage::Completed {
+            Ok((outcomes, failures, dependency_index)) => ImportWorkerMessage::Completed {
                 job_id,
                 outcomes,
                 failures,
+                dependency_index,
             },
             Err(_) => ImportWorkerMessage::Failed {
                 job_id,
@@ -627,6 +844,20 @@ fn spawn_import_worker(
             },
         };
         let _ = tx.send(message);
+    });
+}
+
+fn spawn_dependency_index_refresh(
+    tx: std::sync::mpsc::Sender<ImportWorkerMessage>,
+    project_dir: PathBuf,
+) {
+    std::thread::spawn(move || {
+        let dependency_index = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            project::project_import_dependency_index(&project_dir)
+                .map_err(|error| error.to_string())
+        }))
+        .unwrap_or_else(|_| Err("dependency tracking refresh panicked".to_string()));
+        let _ = tx.send(ImportWorkerMessage::DependencyIndexRefreshed { dependency_index });
     });
 }
 
@@ -645,7 +876,19 @@ pub(super) fn build_import_watcher(
         }
     };
     let import_lock = host.borrow().service().import_lock();
-    match ImportWatcher::new(project_dir.to_path_buf(), importable_exts, import_lock) {
+    let dependency_index = match project::project_import_dependency_index(project_dir) {
+        Ok(index) => index,
+        Err(error) => {
+            eprintln!("acacia-editor-shell: auto-import watcher disabled: {error}");
+            return None;
+        }
+    };
+    match ImportWatcher::new(
+        project_dir.to_path_buf(),
+        importable_exts,
+        dependency_index,
+        import_lock,
+    ) {
         Ok(watcher) => Some(watcher),
         Err(error) => {
             eprintln!("acacia-editor-shell: auto-import watcher disabled: {error}");
@@ -725,6 +968,62 @@ mod tests {
     }
 
     #[test]
+    fn deferred_dependency_events_replay_only_unhandled_owners() {
+        let path = "assets/models/shared.bin".to_string();
+        let mut deferred = DeferredDependencyEvents::default();
+        deferred.defer_paths(
+            [path.clone()],
+            &BTreeSet::from(["assets/a.gltf".to_string()]),
+        );
+        let refreshed = HashMap::from([(
+            path,
+            vec!["assets/a.gltf".to_string(), "assets/b.gltf".to_string()],
+        )]);
+
+        assert_eq!(
+            deferred.resolve_after_refresh(&refreshed),
+            vec!["assets/b.gltf".to_string()]
+        );
+        assert!(deferred.resolve_after_refresh(&refreshed).is_empty());
+    }
+
+    #[test]
+    fn later_direct_import_covers_an_earlier_deferred_event() {
+        let path = "assets/models/shared.bin".to_string();
+        let owner = "assets/model.gltf".to_string();
+        let mut deferred = DeferredDependencyEvents::default();
+        deferred.defer_paths([path.clone()], &BTreeSet::new());
+        deferred.note_later_targets(&BTreeSet::from([owner.clone()]));
+        let refreshed = HashMap::from([(path, vec![owner])]);
+
+        assert!(deferred.resolve_after_refresh(&refreshed).is_empty());
+    }
+
+    #[test]
+    fn deferred_dependency_events_remain_until_a_successful_refresh() {
+        let path = "assets/models/missing.bin".to_string();
+        let owner = "assets/model.gltf".to_string();
+        let mut deferred = DeferredDependencyEvents::default();
+        deferred.defer_paths([path.clone()], &BTreeSet::new());
+        let mut current = HashMap::new();
+
+        assert_eq!(
+            apply_dependency_index_refresh(
+                &mut current,
+                &mut deferred,
+                Err("temporary refresh failure".to_string()),
+            ),
+            Err("temporary refresh failure".to_string())
+        );
+
+        let refreshed = HashMap::from([(path, vec![owner.clone()])]);
+        assert_eq!(
+            apply_dependency_index_refresh(&mut current, &mut deferred, Ok(refreshed)),
+            Ok(vec![owner])
+        );
+    }
+
+    #[test]
     fn classify_fires_for_importable_extensions() {
         let importable = exts(&["fbx", "gltf", "glb", "obj", "png"]);
         assert_eq!(
@@ -760,6 +1059,96 @@ mod tests {
             classify_event("assets/prop.objimport", &importable),
             EventClass::Sidecar(vec!["assets/prop.obj".to_string()])
         );
+    }
+
+    #[test]
+    fn external_input_events_reimport_every_owner() {
+        let importable = exts(&["gltf", "obj"]);
+        let dependency_index = HashMap::from([(
+            "assets/models/shared.bin".to_string(),
+            vec![
+                "assets/models/hero.gltf".to_string(),
+                "assets/models/prop.obj".to_string(),
+            ],
+        )]);
+        let expected = vec![
+            "assets/models/hero.gltf".to_string(),
+            "assets/models/prop.obj".to_string(),
+        ];
+
+        assert_eq!(
+            event_import_targets(
+                "assets/models/shared.bin",
+                EventState::Present,
+                &importable,
+                &dependency_index,
+                |_| false,
+            ),
+            expected
+        );
+        assert_eq!(
+            event_import_targets(
+                "assets/models/shared.bin",
+                EventState::Removed,
+                &importable,
+                &dependency_index,
+                |_| false,
+            ),
+            expected
+        );
+    }
+
+    #[test]
+    fn importable_external_input_reimports_itself_and_owners() {
+        let importable = exts(&["gltf", "png"]);
+        let dependency_index = HashMap::from([(
+            "assets/textures/hero.png".to_string(),
+            vec!["assets/models/hero.gltf".to_string()],
+        )]);
+
+        assert_eq!(
+            event_import_targets(
+                "assets/textures/hero.png",
+                EventState::Present,
+                &importable,
+                &dependency_index,
+                |_| false,
+            ),
+            vec![
+                "assets/models/hero.gltf".to_string(),
+                "assets/textures/hero.png".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn removed_model_sidecar_reimports_existing_source() {
+        let importable = exts(&["gltf", "glb"]);
+
+        assert_eq!(
+            event_import_targets(
+                "assets/hero.gltfimport",
+                EventState::Removed,
+                &importable,
+                &HashMap::new(),
+                |candidate| candidate == "assets/hero.gltf",
+            ),
+            vec!["assets/hero.gltf".to_string()]
+        );
+    }
+
+    #[test]
+    fn removed_primary_source_is_not_queued_for_import() {
+        let importable = exts(&["gltf"]);
+
+        assert!(event_import_targets(
+            "assets/hero.gltf",
+            EventState::Removed,
+            &importable,
+            &HashMap::new(),
+            |_| false,
+        )
+        .is_empty());
     }
 
     #[test]

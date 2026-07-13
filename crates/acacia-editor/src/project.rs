@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 #[cfg(test)]
 use crate::data_fields::DataAssetManifest;
 #[cfg(test)]
-use crate::state::{AssetEntry, AssetLifecycleState, InspectorField};
+use crate::state::{AssetLifecycleState, InspectorField};
 #[cfg(test)]
 use crate::state::{NodeDimension, ScriptBehaviorEntry, ScriptDimension};
 #[cfg(all(test, feature = "editor-package-acacia-timeline"))]
@@ -96,13 +96,13 @@ pub use asset_import::{
     import_project_file_headless, reimport_project_asset, reimport_stale_project_assets,
     ProjectImportOptions, ProjectImportOutcome,
 };
-pub use asset_lifecycle::project_importable_extensions;
 pub(super) use asset_lifecycle::{
     asset_entries_from_registry, asset_entry_from_registry_entry, import_project_file,
     load_asset_registry, load_asset_registry_with_scan, load_data_asset_manifest,
     read_asset_registry, read_import_manifest, refresh_data_asset_type_names,
     stale_source_paths_from_assets, write_asset_registry, AssetLifecycleScan,
 };
+pub use asset_lifecycle::{project_import_dependency_index, project_importable_extensions};
 pub use build::{
     build_project_player, build_project_scripts, player_build_args, prepare_build_scripts_params,
     prepare_platform_build_params, run_build_scripts_blocking, run_platform_build_blocking,
