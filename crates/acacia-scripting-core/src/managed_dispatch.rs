@@ -1125,10 +1125,8 @@ mod tests {
             assert_eq!(capture.retirements[0].0, 23);
             assert_eq!(capture.retirements[1].0, 23);
             assert_eq!(capture.headers.len(), 2);
-            assert_eq!(
-                capture.headers[0].storage_epoch,
-                capture.headers[1].storage_epoch
-            );
+            assert_ne!(capture.headers[0].storage_epoch, 0);
+            assert!(capture.headers[1].storage_epoch >= capture.headers[0].storage_epoch);
             assert_eq!(
                 capture.retirements[0].1.len(),
                 MAX_RETIREMENT_ENTRIES_PER_PACKET

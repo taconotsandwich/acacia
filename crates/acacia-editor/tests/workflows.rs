@@ -10,6 +10,9 @@ use acacia_editor::{
     },
     state::AssetLifecycleState,
 };
+use acacia_scripting_core::field_map::{
+    seal_script_layout_fingerprint, FieldBlobEntry, VERSION as FIELD_MAP_VERSION,
+};
 use std::collections::BTreeMap;
 
 #[test]
@@ -48,12 +51,25 @@ fn write_behavior_manifest(project_dir: &std::path::Path, full_name: &str, name:
     let manifest_dir = project_dir.join("build/editor/debug/scripts-native");
     std::fs::create_dir_all(&manifest_dir).unwrap();
     let type_id = xxhash_rust::xxh64::xxh64(full_name.as_bytes(), 0);
+    let field_map_entry = seal_script_layout_fingerprint(FieldBlobEntry {
+        type_id,
+        layout_fingerprint: 0,
+        type_aliases: Vec::new(),
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: Vec::new(),
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
+    })
+    .unwrap();
     let mut field_map = Vec::new();
     field_map.extend_from_slice(b"ACSF");
-    field_map.extend_from_slice(&6u16.to_le_bytes());
+    field_map.extend_from_slice(&FIELD_MAP_VERSION.to_le_bytes());
     field_map.extend_from_slice(&0u16.to_le_bytes());
     field_map.extend_from_slice(&1u16.to_le_bytes());
     field_map.extend_from_slice(&type_id.to_le_bytes());
+    field_map.extend_from_slice(&field_map_entry.layout_fingerprint.to_le_bytes());
     field_map.extend_from_slice(&0u16.to_le_bytes());
     field_map.extend_from_slice(&0u32.to_le_bytes());
     field_map.extend_from_slice(&1u32.to_le_bytes());

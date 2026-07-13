@@ -67,7 +67,11 @@ fn engine_dll_path() -> std::path::PathBuf {
         .join("Acacia.Engine.dll")
 }
 
-fn emit_woven_metadata(assembly_dll: &Path, output_name: &str) -> std::path::PathBuf {
+fn emit_woven_metadata_for_assemblies(
+    assembly_dll: &Path,
+    output_name: &str,
+    include_package: bool,
+) -> std::path::PathBuf {
     let _guard = BUILD_LOCK
         .get_or_init(|| Mutex::new(()))
         .lock()
@@ -93,7 +97,7 @@ fn emit_woven_metadata(assembly_dll: &Path, output_name: &str) -> std::path::Pat
         .arg("--assembly")
         .arg(assembly_dll);
     let package_dll = assembly_dll.with_file_name("ScriptPackageAssembly.dll");
-    if package_dll.is_file() {
+    if include_package && package_dll.is_file() {
         command.arg("--assembly").arg(package_dll);
     }
     let status = command
@@ -113,6 +117,10 @@ fn emit_woven_metadata(assembly_dll: &Path, output_name: &str) -> std::path::Pat
     assert!(bin_output.join("data_manifest.json").is_file());
     assert!(bin_output.join("descriptor_manifest.json").is_file());
     bin_output
+}
+
+fn emit_woven_metadata(assembly_dll: &Path, output_name: &str) -> std::path::PathBuf {
+    emit_woven_metadata_for_assemblies(assembly_dll, output_name, true)
 }
 
 fn woven_metadata_dir(assembly_dll: &Path) -> std::path::PathBuf {
@@ -326,6 +334,7 @@ fn setup_world_with_fixture_dispatcher(assembly_dll: &Path) -> (MutexGuard<'stat
 fn retain_managed_pinvoke_exports() {
     type FfiEntity = acacia_scripting::types::FfiEntity;
     type FfiBool = acacia_scripting::types::FfiBool;
+    type FfiScriptTypeId = acacia_scripting::types::FfiScriptTypeId;
     type FfiTransform3D = acacia_scripting::types::FfiTransform3D;
     type FfiVec3 = acacia_scripting::types::FfiVec3;
     type StatusCode = acacia_scripting::StatusCode;
@@ -425,6 +434,34 @@ fn retain_managed_pinvoke_exports() {
     std::hint::black_box(
         acacia_scripting::ffi::script::acacia_script_exchange
             as unsafe extern "C" fn(*mut u8, u32) -> u32,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_registration_begin
+            as extern "C" fn() -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_register_type
+            as unsafe extern "C" fn(FfiScriptTypeId, u64, *const u8, i32, u8) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_set_execution_order
+            as extern "C" fn(FfiScriptTypeId, i32) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_set_required_components
+            as unsafe extern "C" fn(FfiScriptTypeId, *const u64, i32) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_set_disallow_multiple
+            as extern "C" fn(FfiScriptTypeId, u8) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_field_map_load
+            as unsafe extern "C" fn(*const u8, i32) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::data_asset::acacia_data_register_type
+            as unsafe extern "C" fn(u64, *const u8, i32) -> StatusCode,
     );
     // The managed batch loop brackets every Start/Update/FixedUpdate/LateUpdate
     // callback with a per-script command overlay via these exports.
@@ -2025,7 +2062,8 @@ fn nativeaot_parity_scenario() {
 
     retain_managed_pinvoke_exports();
     let _ = build_and_get_paths();
-    let field_map_dir = emit_woven_metadata(&engine_dll_path(), "nativeaot-parity-field-map");
+    let field_map_dir =
+        emit_woven_metadata_for_assemblies(&engine_dll_path(), "nativeaot-parity-field-map", false);
     let field_map_path = field_map_dir.join("field_map.bin");
     assert!(field_map_path.is_file(), "Weaver must emit field_map.bin");
     assert!(
@@ -2242,6 +2280,9 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     let mut world = World::new();
     insert_dispatcher(&mut world, dispatcher);
     world.insert_resource(ScriptTypeMap::new());
+    world.insert_resource(FieldMapResource::from_entries(woven_field_map_entries(
+        &assembly_dll,
+    )));
 
     let entity_mover = world.spawn();
     add_transform_3d(&mut world, entity_mover);
