@@ -138,7 +138,13 @@ pub struct ReplicationChangeReader(pub ChangeReader);
 
 impl Resource for ReplicationChangeReader {}
 
-type PendingUpdate = (Entity, ComponentTypeId, Vec<u8>, bool);
+struct PendingUpdate {
+    entity: Entity,
+    component: ComponentTypeId,
+    bytes: Vec<u8>,
+    full_resync: bool,
+    replace_existing: bool,
+}
 
 // ---------------------------------------------------------------------------
 // Server-side: NetSync
@@ -326,35 +332,35 @@ pub(crate) fn net_sync_server(world: &mut World) {
 
     let conn_states: Vec<(
         crate::core::net::ConnectionId,
-        Vec<((Entity, ComponentTypeId), Option<Vec<u8>>, bool, bool, bool)>,
+        usize,
+        Vec<(
+            (Entity, ComponentTypeId),
+            Option<Vec<u8>>,
+            Option<Vec<u8>>,
+            bool,
+            bool,
+        )>,
     )> = {
-        let acks = world.resource::<ReplicationAcks>();
+        let acks = world.resource_mut::<ReplicationAcks>();
         connections
             .iter()
             .map(|conn| {
-                let candidates = acks
-                    .get(*conn)
-                    .map(|state| {
-                        let pending_keys: HashSet<_> = state
-                            .pending
-                            .keys()
-                            .map(|(entity, component, _tick)| (*entity, *component))
-                            .collect();
-                        state
-                            .dirty_keys()
-                            .map(|key| {
-                                (
-                                    key,
-                                    state.baselines.get(&key).cloned(),
-                                    pending_keys.contains(&key),
-                                    state.needs_full_resync(key),
-                                    state.has_full_resync_pending(key),
-                                )
-                            })
-                            .collect()
+                let state = acks.ensure(*conn);
+                let available_pending_slots = state.available_pending_slots();
+                let dirty_keys = state.take_dirty_keys();
+                let candidates = dirty_keys
+                    .into_iter()
+                    .map(|key| {
+                        (
+                            key,
+                            state.baselines.get(&key).cloned(),
+                            state.latest_pending_bytes(key).cloned(),
+                            state.needs_full_resync(key),
+                            state.has_full_resync_pending(key),
+                        )
                     })
-                    .unwrap_or_default();
-                (*conn, candidates)
+                    .collect();
+                (*conn, available_pending_slots, candidates)
             })
             .collect()
     };
@@ -365,9 +371,9 @@ pub(crate) fn net_sync_server(world: &mut World) {
         ReplicationMessage,
         Vec<PendingUpdate>,
     )> = Vec::new();
-    let mut clean_keys = Vec::new();
+    let mut dirty_requeues = Vec::new();
 
-    for (conn, candidates) in &conn_states {
+    for (conn, available_pending_slots, candidates) in &conn_states {
         // Per-connection relevancy filter. None => no interest gating in
         // effect for this conn (either feature off, tracker missing, or
         // the conn has no registered relevancy set). Some(empty) means
@@ -378,15 +384,19 @@ pub(crate) fn net_sync_server(world: &mut World) {
 
         let mut entries: Vec<DeltaEntry> = Vec::new();
         let mut pending_updates: Vec<PendingUpdate> = Vec::new();
+        let mut new_pending_count = 0;
+        let mut deferred_keys = Vec::new();
+        let mut revisit_keys = Vec::new();
+        let mut send_heartbeat = false;
 
-        for (
-            (entity, rust_tid),
-            baseline,
-            has_pending,
-            needs_full_resync,
-            has_full_resync_pending,
-        ) in candidates
-        {
+        for candidate in candidates {
+            let (
+                (entity, rust_tid),
+                baseline,
+                pending_bytes,
+                needs_full_resync,
+                has_full_resync_pending,
+            ) = candidate;
             // Interest gating: when the tracker is present and the client
             // has a registered relevancy set, drop entities that are not
             // in the set. Clients with no registered set continue to
@@ -405,17 +415,24 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 .get(&key)
                 .map(|entry| (entry.wire_id, entry.bytes.clone()))
             else {
-                clean_keys.push((*conn, key));
                 continue;
             };
 
+            let replace_existing = pending_bytes.is_some();
+            if !replace_existing && new_pending_count >= *available_pending_slots {
+                deferred_keys.push(key);
+                continue;
+            }
+
             let (full, payload, full_resync) = if *needs_full_resync {
                 if *has_full_resync_pending {
+                    revisit_keys.push(key);
                     continue;
                 }
                 (true, current_bytes.clone(), true)
             } else if let Some(baseline_bytes) = baseline {
-                if *has_pending {
+                if pending_bytes.is_some() {
+                    revisit_keys.push(key);
                     continue;
                 }
                 let encode_delta = world
@@ -428,16 +445,19 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 ) {
                     match encode_delta(ptr, baseline_bytes) {
                         Some(delta) => (false, delta, false),
-                        None => {
-                            clean_keys.push((*conn, key));
-                            continue;
-                        }
+                        None => continue,
                     }
                 } else {
-                    clean_keys.push((*conn, key));
                     continue;
                 }
             } else {
+                if pending_bytes
+                    .as_ref()
+                    .is_some_and(|pending| *pending == current_bytes)
+                {
+                    send_heartbeat = true;
+                    continue;
+                }
                 (true, current_bytes.clone(), false)
             };
 
@@ -447,10 +467,25 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 full,
                 payload,
             });
-            pending_updates.push((*entity, *rust_tid, current_bytes, full_resync));
+            pending_updates.push(PendingUpdate {
+                entity: *entity,
+                component: *rust_tid,
+                bytes: current_bytes,
+                full_resync,
+                replace_existing,
+            });
+            if !replace_existing {
+                new_pending_count += 1;
+            }
+            revisit_keys.push(key);
         }
 
-        if !entries.is_empty() {
+        deferred_keys.extend(revisit_keys);
+        if !deferred_keys.is_empty() {
+            dirty_requeues.push((*conn, deferred_keys));
+        }
+
+        if !entries.is_empty() || send_heartbeat {
             outbound.push((*conn, ReplicationMessage { tick, entries }, pending_updates));
         }
     }
@@ -460,10 +495,8 @@ pub(crate) fn net_sync_server(world: &mut World) {
     let sender = world.resource::<Sender<ReplicationMessage>>().clone();
     {
         let acks = world.resource_mut::<ReplicationAcks>();
-        for (conn, key) in clean_keys {
-            if let Some(state) = acks.get_mut(conn) {
-                state.clear_dirty(key);
-            }
+        for (conn, keys) in dirty_requeues {
+            acks.ensure(conn).requeue_dirty(keys);
         }
     }
     for (conn, msg, pending) in outbound {
@@ -487,12 +520,35 @@ fn send_outbound_with<E>(
     send: impl FnOnce(crate::core::net::ConnectionId, ReplicationMessage) -> Result<(), E>,
 ) -> Result<(), E> {
     let tick = message.tick;
+    debug_assert!(
+        pending
+            .iter()
+            .filter(|update| !update.replace_existing)
+            .count()
+            <= state.available_pending_slots()
+    );
     send(conn, message)?;
-    for (entity, component, bytes, full_resync) in pending {
-        if full_resync {
-            state.insert_full_resync_pending(entity, component, tick, bytes);
+    for update in pending {
+        if update.replace_existing {
+            state.replace_pending(
+                update.entity,
+                update.component,
+                tick,
+                update.bytes,
+                update.full_resync,
+            );
+        } else if update.full_resync {
+            let inserted = state.insert_full_resync_pending(
+                update.entity,
+                update.component,
+                tick,
+                update.bytes,
+            );
+            debug_assert!(inserted);
         } else {
-            state.insert_pending(entity, component, tick, bytes);
+            let inserted =
+                state.insert_pending(update.entity, update.component, tick, update.bytes);
+            debug_assert!(inserted);
         }
     }
     Ok(())
@@ -844,7 +900,13 @@ mod tests {
             &mut state,
             conn,
             message.clone(),
-            vec![(entity, component, vec![2], false)],
+            vec![PendingUpdate {
+                entity,
+                component,
+                bytes: vec![2],
+                full_resync: false,
+                replace_existing: false,
+            }],
             |_conn, _message| Err(NetError::Backpressure),
         );
 
@@ -856,7 +918,13 @@ mod tests {
             &mut state,
             conn,
             message,
-            vec![(entity, component, vec![2], false)],
+            vec![PendingUpdate {
+                entity,
+                component,
+                bytes: vec![2],
+                full_resync: false,
+                replace_existing: false,
+            }],
             |sent_to, sent| {
                 assert_eq!(sent_to, conn);
                 assert_eq!(sent.tick, 11);

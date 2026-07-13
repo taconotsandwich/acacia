@@ -362,14 +362,15 @@ fn end_to_end_position_smoothes_over_3_ticks() {
                 .unwrap();
             *p = Position::from_vec(*target);
         }
-        // Pump until the client buffer's newest entry advances past
-        // the previously observed tick.
+        // Pump until the client buffer contains this waypoint. A tick-only
+        // check can observe a delayed snapshot from the preceding step.
         let observed = pump_until(
             &mut server,
             &mut client,
             |_s, c| {
                 let buf = c.world.resource::<SnapshotBuffer<Position>>();
-                buf.newest(client_entity).map(|n| n.tick).unwrap_or(0) > last_tick
+                buf.newest(client_entity)
+                    .is_some_and(|entry| entry.tick > last_tick && entry.value.vec() == *target)
             },
             50,
         );
@@ -437,7 +438,7 @@ fn end_to_end_position_smoothes_over_3_ticks() {
 }
 
 #[test]
-fn standalone_interpolation_continues_past_pending_cap_without_acks() {
+fn standalone_interpolation_replaces_unacknowledged_pending_history() {
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7310);
     let mut client = make_client(&fabric, 7311);
@@ -500,7 +501,7 @@ fn standalone_interpolation_continues_past_pending_cap_without_acks() {
         .get(connection)
         .unwrap();
     assert!(state.baselines.is_empty());
-    assert_eq!(state.pending.len(), 256);
+    assert_eq!(state.pending.len(), 1);
 }
 
 // ---------------------------------------------------------------------------

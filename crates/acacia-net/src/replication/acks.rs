@@ -14,7 +14,7 @@
 //! "what does this client think `Health` looks like right now".
 
 use std::cmp::Ordering;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use acacia_core::{ComponentTypeId, Entity, Resource};
 
@@ -50,7 +50,7 @@ pub(crate) fn cmp_tick(a: u32, b: u32) -> Ordering {
 /// dropped (entity, component). That's a graceful degradation: silent
 /// clients pay re-ship costs proportional to their misbehaviour
 /// without OOMing the server.
-const MAX_PENDING_PER_CONN: usize = 256;
+pub(crate) const MAX_PENDING_PER_CONN: usize = 256;
 
 /// State the server tracks per connected client.
 #[derive(Default)]
@@ -74,6 +74,7 @@ pub struct ConnectionAckState {
     /// [`Self::insert_pending`].
     pub pending: HashMap<(Entity, ComponentTypeId, u32), Vec<u8>>,
     dirty: HashSet<(Entity, ComponentTypeId)>,
+    dirty_order: VecDeque<(Entity, ComponentTypeId)>,
     /// Keys whose in-flight history is no longer completely represented by
     /// `pending`. Deltas are unsafe for these keys until a tracked full
     /// snapshot is acknowledged.
@@ -173,7 +174,7 @@ impl ConnectionAckState {
         if self.membership_initialized {
             return;
         }
-        self.dirty.extend(membership);
+        self.requeue_dirty(membership);
         self.membership_initialized = true;
     }
 
@@ -183,7 +184,7 @@ impl ConnectionAckState {
 
     pub(crate) fn mark_dirty(&mut self, key: (Entity, ComponentTypeId)) {
         if self.membership_initialized {
-            self.dirty.insert(key);
+            self.requeue_dirty([key]);
         }
     }
 
@@ -192,20 +193,82 @@ impl ConnectionAckState {
         &mut self,
         membership: impl IntoIterator<Item = (Entity, ComponentTypeId)>,
     ) {
-        self.dirty.extend(membership);
+        self.requeue_dirty(membership);
     }
 
+    #[cfg(test)]
     pub(crate) fn dirty_keys(&self) -> impl Iterator<Item = (Entity, ComponentTypeId)> + '_ {
-        self.dirty.iter().copied()
+        self.dirty_order
+            .iter()
+            .copied()
+            .filter(|key| self.dirty.contains(key))
     }
 
+    pub(crate) fn take_dirty_keys(&mut self) -> Vec<(Entity, ComponentTypeId)> {
+        let mut keys = Vec::with_capacity(self.dirty.len());
+        while let Some(key) = self.dirty_order.pop_front() {
+            if self.dirty.remove(&key) {
+                keys.push(key);
+            }
+        }
+        keys
+    }
+
+    pub(crate) fn requeue_dirty(
+        &mut self,
+        keys: impl IntoIterator<Item = (Entity, ComponentTypeId)>,
+    ) {
+        for key in keys {
+            if self.dirty.insert(key) {
+                self.dirty_order.push_back(key);
+            }
+        }
+    }
+
+    pub(crate) fn available_pending_slots(&self) -> usize {
+        MAX_PENDING_PER_CONN.saturating_sub(self.pending.len())
+    }
+
+    pub(crate) fn latest_pending_bytes(&self, key: (Entity, ComponentTypeId)) -> Option<&Vec<u8>> {
+        self.pending
+            .iter()
+            .filter(|((entity, component, _tick), _bytes)| (*entity, *component) == key)
+            .max_by(|((_, _, left_tick), _), ((_, _, right_tick), _)| {
+                cmp_tick(*left_tick, *right_tick)
+            })
+            .map(|(_key, bytes)| bytes)
+    }
+
+    pub(crate) fn replace_pending(
+        &mut self,
+        entity: Entity,
+        component: ComponentTypeId,
+        tick: u32,
+        bytes: Vec<u8>,
+        full_resync: bool,
+    ) {
+        let key = (entity, component);
+        self.pending
+            .retain(|(pending_entity, pending_component, _tick), _bytes| {
+                (*pending_entity, *pending_component) != key
+            });
+        self.full_resync_pending.remove(&key);
+        let inserted = if full_resync {
+            self.insert_full_resync_pending(entity, component, tick, bytes)
+        } else {
+            self.insert_pending(entity, component, tick, bytes)
+        };
+        debug_assert!(inserted);
+    }
+
+    #[cfg(test)]
     pub(crate) fn clear_dirty(&mut self, key: (Entity, ComponentTypeId)) {
         self.dirty.remove(&key);
     }
 
     fn require_full_resync(&mut self, key: (Entity, ComponentTypeId)) {
         self.force_full.insert(key);
-        self.dirty.insert(key);
+        self.requeue_dirty([key]);
     }
 
     pub(crate) fn needs_full_resync(&self, key: (Entity, ComponentTypeId)) -> bool {
@@ -221,6 +284,7 @@ impl ConnectionAckState {
         self.pending
             .retain(|(entity, component, _tick), _bytes| (*entity, *component) != key);
         self.dirty.remove(&key);
+        self.dirty_order.retain(|queued| *queued != key);
         self.force_full.remove(&key);
         self.full_resync_pending.remove(&key);
     }
@@ -281,6 +345,9 @@ impl ConnectionAckState {
             membership.contains(&(*entity, *component))
         });
         self.dirty.retain(|key| membership.contains(key));
+        let dirty = &self.dirty;
+        self.dirty_order
+            .retain(|key| membership.contains(key) && dirty.contains(key));
         self.force_full.retain(|key| membership.contains(key));
         self.full_resync_pending
             .retain(|key, _tick| membership.contains(key));
@@ -294,6 +361,10 @@ impl ConnectionAckState {
             .retain(|(entity, _component, _tick), _bytes| relevant_entities.contains(entity));
         self.dirty
             .retain(|(entity, _component)| relevant_entities.contains(entity));
+        let dirty = &self.dirty;
+        self.dirty_order.retain(|(entity, component)| {
+            relevant_entities.contains(entity) && dirty.contains(&(*entity, *component))
+        });
         self.force_full
             .retain(|(entity, _component)| relevant_entities.contains(entity));
         self.full_resync_pending
@@ -550,6 +621,75 @@ mod tests {
         assert_eq!(
             state.dirty_keys().collect::<HashSet<_>>(),
             HashSet::from([retained])
+        );
+    }
+
+    #[test]
+    fn dirty_admission_is_ordered_and_deduplicated() {
+        let component = ComponentTypeId(7);
+        let first = (Entity::new(1, 1), component);
+        let second = (Entity::new(2, 1), component);
+        let third = (Entity::new(3, 1), component);
+        let mut state = ConnectionAckState::new();
+
+        state.initialize_membership([first, second, first, third]);
+        assert_eq!(
+            state.dirty_keys().collect::<Vec<_>>(),
+            vec![first, second, third]
+        );
+
+        assert_eq!(state.take_dirty_keys(), vec![first, second, third]);
+        assert!(state.dirty_keys().next().is_none());
+
+        state.requeue_dirty([second, first, second, third]);
+        assert_eq!(
+            state.dirty_keys().collect::<Vec<_>>(),
+            vec![second, first, third]
+        );
+    }
+
+    #[test]
+    fn available_pending_slots_tracks_the_admission_boundary() {
+        let mut state = ConnectionAckState::new();
+        let component = ComponentTypeId(7);
+        assert_eq!(state.available_pending_slots(), MAX_PENDING_PER_CONN);
+
+        for index in 0..MAX_PENDING_PER_CONN - 1 {
+            state.pending.insert(
+                (Entity::new(index as u32, 1), component, 1),
+                vec![index as u8],
+            );
+        }
+        assert_eq!(state.available_pending_slots(), 1);
+
+        state.pending.insert(
+            (Entity::new(MAX_PENDING_PER_CONN as u32, 1), component, 1),
+            vec![0xff],
+        );
+        assert_eq!(state.available_pending_slots(), 0);
+    }
+
+    #[test]
+    fn replacing_pending_history_preserves_other_keys_and_capacity() {
+        let component = ComponentTypeId(7);
+        let replaced = Entity::new(1, 1);
+        let retained = Entity::new(2, 1);
+        let mut state = ConnectionAckState::new();
+        state.insert_pending(replaced, component, 1, vec![1]);
+        state.insert_pending(replaced, component, 2, vec![2]);
+        state.insert_pending(retained, component, 2, vec![20]);
+
+        state.replace_pending(replaced, component, 3, vec![3], false);
+
+        assert_eq!(state.pending.len(), 2);
+        assert_eq!(state.pending.get(&(replaced, component, 3)), Some(&vec![3]));
+        assert_eq!(
+            state.pending.get(&(retained, component, 2)),
+            Some(&vec![20])
+        );
+        assert_eq!(
+            state.latest_pending_bytes((replaced, component)),
+            Some(&vec![3])
         );
     }
 
