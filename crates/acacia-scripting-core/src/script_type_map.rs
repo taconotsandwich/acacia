@@ -1,8 +1,20 @@
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_core::ComponentTypeId;
 
 use crate::script_host::{CallbackMask, ScriptTypeId};
+
+static NEXT_DISPATCH_REVISION: AtomicU64 = AtomicU64::new(1);
+
+fn next_dispatch_revision() -> u64 {
+    loop {
+        let revision = NEXT_DISPATCH_REVISION.fetch_add(1, Ordering::Relaxed);
+        if revision != 0 {
+            return revision;
+        }
+    }
+}
 
 /// Metadata for a registered script type.
 #[derive(Clone, Debug, PartialEq)]
@@ -64,7 +76,7 @@ impl ScriptTypeMap {
             script_component_ids: Vec::new(),
             registration_indices: HashMap::new(),
             staged: None,
-            dispatch_revision: 1,
+            dispatch_revision: next_dispatch_revision(),
         }
     }
 
@@ -412,10 +424,7 @@ impl ScriptTypeMap {
     }
 
     fn bump_dispatch_revision(&mut self) {
-        self.dispatch_revision = self.dispatch_revision.wrapping_add(1);
-        if self.dispatch_revision == 0 {
-            self.dispatch_revision = 1;
-        }
+        self.dispatch_revision = next_dispatch_revision();
     }
 
     /// Return the number of registered script types.

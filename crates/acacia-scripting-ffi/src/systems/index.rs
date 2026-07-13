@@ -550,16 +550,24 @@ impl Resource for ScriptDispatchIndex {}
 struct ScriptDispatchHooks {
     activity_installed: bool,
     script_components: HashSet<ComponentTypeId>,
+    observed_type_revision: u64,
+    #[cfg(test)]
+    registration_scan_count: u64,
 }
 
 impl Resource for ScriptDispatchHooks {}
 
 fn install_dispatch_hooks(world: &mut World) {
-    let script_components = world
-        .resource::<ScriptTypeMap>()
-        .iter_script_components()
-        .map(|&(component_id, _)| component_id)
-        .collect::<Vec<_>>();
+    let type_revision = world.resource::<ScriptTypeMap>().dispatch_revision();
+    if world
+        .get_resource::<ScriptDispatchHooks>()
+        .is_some_and(|hooks| {
+            hooks.activity_installed && hooks.observed_type_revision == type_revision
+        })
+    {
+        return;
+    }
+
     let mut hooks = world
         .remove_resource::<ScriptDispatchHooks>()
         .unwrap_or_default();
@@ -595,10 +603,21 @@ fn install_dispatch_hooks(world: &mut World) {
         hooks.activity_installed = true;
     }
 
+    let script_components = world
+        .resource::<ScriptTypeMap>()
+        .iter_script_components()
+        .map(|&(component_id, _)| component_id)
+        .collect::<Vec<_>>();
+    #[cfg(test)]
+    {
+        hooks.registration_scan_count = hooks.registration_scan_count.wrapping_add(1);
+    }
+
     for component_id in script_components {
         install_script_component_hook(world, &mut hooks, component_id);
     }
 
+    hooks.observed_type_revision = type_revision;
     world.insert_resource(hooks);
 }
 
@@ -643,6 +662,9 @@ fn ensure_script_component_hook(world: &mut World, component_id: ComponentTypeId
 pub(crate) fn ensure_dispatch_index(world: &mut World) -> bool {
     if world.get_resource::<ScriptTypeMap>().is_none() {
         world.remove_resource::<ScriptDispatchIndex>();
+        if let Some(hooks) = world.get_resource_mut::<ScriptDispatchHooks>() {
+            hooks.observed_type_revision = 0;
+        }
         return false;
     }
     install_dispatch_hooks(world);
@@ -785,6 +807,124 @@ mod tests {
         let mut slot = ScriptSlot::new(GCHandle(gc_handle), entity_bits, mask);
         slot.started = 1;
         slot
+    }
+
+    fn register_slot_component(world: &mut World, name: &'static str) -> ComponentTypeId {
+        let component_id = ComponentTypeId::next_dynamic();
+        world.component_registry_mut().register_by_id(
+            component_id,
+            Layout::new::<ScriptSlot>(),
+            None,
+            None,
+            name,
+        );
+        component_id
+    }
+
+    #[test]
+    fn steady_dispatch_hook_installation_scans_once_per_registration_revision() {
+        let mut world = World::new();
+        world.register_component::<Disabled>("Disabled");
+        world.register_component::<DisabledByParent>("DisabledByParent");
+
+        let first_component = register_slot_component(&mut world, "FirstCachedScript");
+        let mut map = ScriptTypeMap::new();
+        register(
+            &mut map,
+            ScriptTypeId(1),
+            first_component,
+            CallbackMask(CallbackMask::CB_UPDATE),
+        );
+        world.insert_resource(map);
+
+        assert!(ensure_dispatch_index(&mut world));
+        assert_eq!(
+            world
+                .resource::<ScriptDispatchHooks>()
+                .registration_scan_count,
+            1
+        );
+
+        for _ in 0..4_096 {
+            assert!(ensure_dispatch_index(&mut world));
+        }
+        assert_eq!(
+            world
+                .resource::<ScriptDispatchHooks>()
+                .registration_scan_count,
+            1
+        );
+
+        let second_component = register_slot_component(&mut world, "SecondCachedScript");
+        register(
+            world.resource_mut::<ScriptTypeMap>(),
+            ScriptTypeId(2),
+            second_component,
+            CallbackMask(CallbackMask::CB_FIXED),
+        );
+        assert!(ensure_dispatch_index(&mut world));
+
+        let hooks = world.resource::<ScriptDispatchHooks>();
+        assert_eq!(hooks.registration_scan_count, 2);
+        assert!(hooks.script_components.contains(&first_component));
+        assert!(hooks.script_components.contains(&second_component));
+    }
+
+    #[test]
+    fn replacing_or_removing_type_map_invalidates_dispatch_hook_cache() {
+        let mut world = World::new();
+        world.register_component::<Disabled>("Disabled");
+        world.register_component::<DisabledByParent>("DisabledByParent");
+
+        let first_component = register_slot_component(&mut world, "OriginalMapScript");
+        let mut original_map = ScriptTypeMap::new();
+        register(
+            &mut original_map,
+            ScriptTypeId(10),
+            first_component,
+            CallbackMask::ALL,
+        );
+        world.insert_resource(original_map);
+        assert!(ensure_dispatch_index(&mut world));
+
+        let replacement_component = register_slot_component(&mut world, "ReplacementMapScript");
+        let mut replacement_map = ScriptTypeMap::new();
+        register(
+            &mut replacement_map,
+            ScriptTypeId(20),
+            replacement_component,
+            CallbackMask::ALL,
+        );
+        world.insert_resource(replacement_map);
+        assert!(ensure_dispatch_index(&mut world));
+
+        let hooks = world.resource::<ScriptDispatchHooks>();
+        assert_eq!(hooks.registration_scan_count, 2);
+        assert!(hooks.script_components.contains(&replacement_component));
+
+        world.remove_resource::<ScriptTypeMap>();
+        assert!(!ensure_dispatch_index(&mut world));
+        assert_eq!(
+            world
+                .resource::<ScriptDispatchHooks>()
+                .observed_type_revision,
+            0
+        );
+
+        let restored_component = register_slot_component(&mut world, "RestoredMapScript");
+        let mut restored_map = ScriptTypeMap::new();
+        register(
+            &mut restored_map,
+            ScriptTypeId(30),
+            restored_component,
+            CallbackMask::ALL,
+        );
+        world.insert_resource(restored_map);
+        assert!(ensure_dispatch_index(&mut world));
+
+        let hooks = world.resource::<ScriptDispatchHooks>();
+        assert_eq!(hooks.registration_scan_count, 3);
+        assert!(hooks.script_components.contains(&restored_component));
     }
 
     #[test]
