@@ -85,6 +85,7 @@ tracing = { workspace = true }
 xxhash-rust = { workspace = true }
 
 [dev-dependencies]
+criterion = { workspace = true }
 proptest = { workspace = true }
 serde = { workspace = true }
 tracing-subscriber = { workspace = true }
@@ -98,3 +99,8 @@ path = "examples/smoke.rs"
 # W9 S-C1: the smoke example uses a self-signed test cert; opt in to the
 # insecure verifier explicitly so production binaries never link it.
 required-features = ["insecure-skip-verify"]
+
+[[bench]]
+name = "replication_sparse"
+harness = false
+required-features = ["replication"]

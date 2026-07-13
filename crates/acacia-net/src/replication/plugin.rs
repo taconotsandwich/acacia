@@ -24,6 +24,7 @@ use std::sync::{Arc, Mutex};
 
 use acacia_app::{App, Plugin};
 use acacia_core::{ComponentTypeId, Entity};
+use acacia_ecs::world::ComponentHook;
 use acacia_ecs::{ChangeReader, Component, Phase};
 use serde::{de::DeserializeOwned, Serialize};
 
@@ -138,10 +139,9 @@ impl Plugin for ReplicationPlugin {
         app.add_resource(ReplicationTicks::new());
         app.add_resource(ReplicationAcks::new());
         app.add_resource(ClientAckCursor::new());
-        // W8.5 fix A4: cache encode_full output per (entity, component) so
-        // unchanged rows skip re-encoding each tick. See
-        // `replication/systems.rs::EncodeFullCache`.
+        // Persistent encoded membership lets unchanged rows skip re-encoding.
         app.add_resource(crate::replication::systems::EncodeFullCache::new());
+        app.add_resource(crate::replication::systems::ReplicationRemovals::default());
         app.add_resource(crate::replication::systems::ReplicationChangeReader(
             ChangeReader::from_start(),
         ));
@@ -155,6 +155,22 @@ impl Plugin for ReplicationPlugin {
             .drain(..)
             .collect();
         for rec in drained {
+            if self.role == ReplicationRole::Server {
+                let component = rec.rust_type_id;
+                app.world.on_remove(
+                    component,
+                    ComponentHook {
+                        label: "replication_membership_removed",
+                        callback: Arc::new(move |world, entity| {
+                            if let Some(removals) = world.get_resource_mut::<
+                                crate::replication::systems::ReplicationRemovals,
+                            >() {
+                                removals.record(entity, component);
+                            }
+                        }),
+                    },
+                );
+            }
             // Mirror wire->rust into the ticks resource for the client apply
             // path.
             {

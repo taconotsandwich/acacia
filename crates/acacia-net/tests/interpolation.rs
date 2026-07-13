@@ -436,6 +436,73 @@ fn end_to_end_position_smoothes_over_3_ticks() {
     );
 }
 
+#[test]
+fn standalone_interpolation_continues_past_pending_cap_without_acks() {
+    let fabric = LoopbackFabric::new();
+    let mut server = make_server(&fabric, 7310);
+    let mut client = make_client(&fabric, 7311);
+
+    client.world.resource::<Net>().connect(addr(7310)).unwrap();
+    assert!(pump_until(
+        &mut server,
+        &mut client,
+        |server, _client| !server.world.resource::<Net>().connections().is_empty(),
+        50,
+    ));
+
+    let entity = server.world.spawn();
+    server.world.insert(entity, Position::from_vec(Vec3::ZERO));
+    assert_eq!(client.world.spawn(), entity);
+    assert!(pump_until(
+        &mut server,
+        &mut client,
+        |_server, client| {
+            client
+                .world
+                .resource::<SnapshotBuffer<Position>>()
+                .newest(entity)
+                .is_some()
+        },
+        50,
+    ));
+
+    for step in 1..=270 {
+        *server.world.get_component_mut::<Position>(entity).unwrap() =
+            Position::from_vec(Vec3::new(step as f32, 0.0, 0.0));
+        server.update();
+        client.update();
+    }
+    let tick_after_cap = client
+        .world
+        .resource::<SnapshotBuffer<Position>>()
+        .newest(entity)
+        .unwrap()
+        .tick;
+
+    for step in 271..=320 {
+        *server.world.get_component_mut::<Position>(entity).unwrap() =
+            Position::from_vec(Vec3::new(step as f32, 0.0, 0.0));
+        server.update();
+        client.update();
+    }
+    let newest_tick = client
+        .world
+        .resource::<SnapshotBuffer<Position>>()
+        .newest(entity)
+        .unwrap()
+        .tick;
+
+    assert!(newest_tick > tick_after_cap);
+    let connection = server.world.resource::<Net>().connections()[0];
+    let state = server
+        .world
+        .resource::<acacia_net::replication::ReplicationAcks>()
+        .get(connection)
+        .unwrap();
+    assert!(state.baselines.is_empty());
+    assert_eq!(state.pending.len(), 256);
+}
+
 // ---------------------------------------------------------------------------
 // 6. RenderClock observes inbound tick.
 // ---------------------------------------------------------------------------

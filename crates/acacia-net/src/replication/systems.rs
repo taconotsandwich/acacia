@@ -11,56 +11,38 @@ use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::{ComponentTypeId, Entity, Resource};
-use acacia_ecs::{ChangeCursor, ChangeReader, Phase, ResMut, World};
+use acacia_ecs::{ChangeReader, Phase, ResMut, World};
 
 use crate::core::net::Net;
 use crate::core::sender::Sender;
-use crate::replication::acks::{cmp_tick, ReplicationAcks};
+use crate::replication::acks::{cmp_tick, ClientAckCursor, ConnectionAckState, ReplicationAcks};
 use crate::replication::registry::ReplicationRegistry;
 use crate::replication::ticks::{ReplicationClock, ReplicationTicks};
 use crate::replication::wire::{DeltaEntry, ReplicatedTypeId, ReplicationAck, ReplicationMessage};
 use crate::NetInbox;
 
 // ---------------------------------------------------------------------------
-// W8.5 fix A4: per-(entity, component) encode_full cache.
-//
-// Pre-W8.5, `net_sync_server` called `encode_full(world, entity)` for every
-// replicated row on every tick, even when the component tick had not
-// advanced (i.e. the row was unchanged since the last sync). The W8
-// stress harness measured this as the dominant cost at N=8 K=500
-// (server tick 26.5ms median, 43ms p95 vs 33.3ms budget).
-//
-// Strategy: cache `encode_full(ptr)` keyed by `(Entity, ComponentTypeId)`.
-// Validate entries with the ECS's nonwrapping change identity rather than the
-// wrapping replication clock. Reads only allocate when the cached bytes are
-// stale; warm path is one HashMap lookup + an immutable byte-vector
-// clone (Vec<u8> -> Vec<u8> is `memcpy` for typical replication sizes).
+// Persistent membership and full snapshots keyed by `(Entity, ComponentTypeId)`.
+// Changed rows replace their snapshot; unchanged rows require no encoding or
+// snapshot rebuild. Component removal hooks evict entries explicitly.
 // ---------------------------------------------------------------------------
 
-/// Cache of `encode_full` output keyed by `(Entity, ComponentTypeId)`.
-/// Re-used across ticks and validated with a nonwrapping ECS change identity.
 #[derive(Default)]
-pub struct EncodeFullCache {
+pub struct ReplicationState {
     by_key: HashMap<(Entity, ComponentTypeId), CacheEntry>,
-    /// W10 #6: count cache misses (i.e. invocations that had to call
-    /// `encode_full`). Used by the cache-hit behavior test to assert
-    /// that an unchanged entity is encoded exactly once across multiple
-    /// ticks. Incremented by `net_sync_server` on every miss path.
+    by_entity: HashMap<Entity, HashSet<ComponentTypeId>>,
+    /// Number of changed-row `encode_full` calls. Used by integration tests
+    /// to assert that unchanged membership is not rebuilt.
     miss_count: usize,
 }
 
 struct CacheEntry {
-    change_identity: ChangeCursor,
     bytes: Vec<u8>,
-    /// Wire-id this entity's component encoded as. Cached so the delta
-    /// build does not re-look-up the registry. Currently unused by the
-    /// delta build path but retained for the W9 follow-up where the
-    /// delta build switches to a per-entity tree keyed by wire id.
-    #[allow(dead_code)]
+    /// Wire-id this entity's component encoded as.
     wire_id: ReplicatedTypeId,
 }
 
-impl EncodeFullCache {
+impl ReplicationState {
     pub fn new() -> Self {
         Self::default()
     }
@@ -72,29 +54,57 @@ impl EncodeFullCache {
 
     /// Drop the cache entry for `(entity, type)`.
     pub fn invalidate(&mut self, key: (Entity, ComponentTypeId)) {
-        self.by_key.remove(&key);
+        if self.by_key.remove(&key).is_none() {
+            return;
+        }
+        if let Some(components) = self.by_entity.get_mut(&key.0) {
+            components.remove(&key.1);
+            if components.is_empty() {
+                self.by_entity.remove(&key.0);
+            }
+        }
     }
 
-    fn get_if_current(
+    fn insert(&mut self, key: (Entity, ComponentTypeId), entry: CacheEntry) {
+        self.by_key.insert(key, entry);
+        self.by_entity.entry(key.0).or_default().insert(key.1);
+        self.miss_count = self.miss_count.saturating_add(1);
+    }
+
+    fn keys(&self) -> impl Iterator<Item = (Entity, ComponentTypeId)> + '_ {
+        self.by_key.keys().copied()
+    }
+
+    #[cfg(feature = "interest")]
+    fn keys_for_entity(
         &self,
-        key: (Entity, ComponentTypeId),
-        change_identity: ChangeCursor,
-    ) -> Option<Vec<u8>> {
-        self.by_key
-            .get(&key)
-            .filter(|entry| entry.change_identity == change_identity)
-            .map(|entry| entry.bytes.clone())
+        entity: Entity,
+    ) -> impl Iterator<Item = (Entity, ComponentTypeId)> + '_ {
+        self.by_entity
+            .get(&entity)
+            .into_iter()
+            .flatten()
+            .copied()
+            .map(move |component| (entity, component))
     }
 
+    #[cfg(test)]
     fn retain_membership(&mut self, membership: &HashSet<(Entity, ComponentTypeId)>) -> usize {
-        let before = self.by_key.len();
-        self.by_key.retain(|key, _entry| membership.contains(key));
-        before - self.by_key.len()
+        let removed: Vec<_> = self
+            .by_key
+            .keys()
+            .filter(|key| !membership.contains(key))
+            .copied()
+            .collect();
+        let count = removed.len();
+        for key in removed {
+            self.invalidate(key);
+        }
+        count
     }
 
-    /// W10 #6: total number of cache misses observed by `net_sync_server`
-    /// since the cache was created. A miss is any code path that had to
-    /// call `encode_full` because the cached entry was absent or stale.
+    /// W10 #6: total number of `encode_full` calls observed by
+    /// `net_sync_server` since the state was created.
     /// Public for use by integration tests in `tests/replication.rs`;
     /// production code reads only [`Self::len`] / [`Self::invalidate`].
     pub fn miss_count(&self) -> usize {
@@ -102,12 +112,33 @@ impl EncodeFullCache {
     }
 }
 
-impl Resource for EncodeFullCache {}
+impl Resource for ReplicationState {}
+
+pub type EncodeFullCache = ReplicationState;
+
+#[derive(Default)]
+pub(crate) struct ReplicationRemovals {
+    keys: HashSet<(Entity, ComponentTypeId)>,
+}
+
+impl ReplicationRemovals {
+    pub(crate) fn record(&mut self, entity: Entity, component: ComponentTypeId) {
+        self.keys.insert((entity, component));
+    }
+
+    fn drain(&mut self) -> impl Iterator<Item = (Entity, ComponentTypeId)> + '_ {
+        self.keys.drain()
+    }
+}
+
+impl Resource for ReplicationRemovals {}
 
 /// Persistent reader for replication's independent view of ECS changes.
 pub struct ReplicationChangeReader(pub ChangeReader);
 
 impl Resource for ReplicationChangeReader {}
+
+type PendingUpdate = (Entity, ComponentTypeId, Vec<u8>, bool);
 
 // ---------------------------------------------------------------------------
 // Server-side: NetSync
@@ -118,19 +149,11 @@ impl Resource for ReplicationChangeReader {}
 ///
 /// Steps (mirrors spec lines 522-526):
 ///   1. Advance the replication clock.
-///   2. For each replicated component type, iterate matching archetypes:
-///      - Detect mutated slots via the ECS change journal.
-///      - Advance the entity/component tick to the current tick.
-///   3. For each connection, build a `ReplicationMessage` of deltas whose
-///      slot tick exceeds the connection's last-acked tick. Use the
-///      per-connection baseline bytes to produce the delta payload, or fall
-///      back to a full snapshot when no baseline exists.
+///   2. Consume added/changed rows and queued removals into persistent state.
+///   3. For each connection, build deltas only for its dirty membership keys.
 ///   4. Ship via the typed `Sender<ReplicationMessage>` stored as a resource
 ///      by the plugin builder.
 pub(crate) fn net_sync_server(world: &mut World) {
-    // Pull the registry / clock / acks. If any are missing, the plugin
-    // didn't register them; bail out silently to keep this safe in the
-    // client-only case.
     if world.get_resource::<ReplicationRegistry>().is_none() {
         return;
     }
@@ -140,23 +163,21 @@ pub(crate) fn net_sync_server(world: &mut World) {
     if world.get_resource::<ReplicationTicks>().is_none() {
         return;
     }
+    if world.get_resource::<ReplicationState>().is_none()
+        || world.get_resource::<ReplicationRemovals>().is_none()
+        || world.get_resource::<ReplicationAcks>().is_none()
+    {
+        return;
+    }
 
     let registered_types: Vec<(
         acacia_core::ComponentTypeId,
         crate::replication::registry::EncodeFullFn,
-        crate::replication::registry::EncodeDeltaFn,
         crate::replication::wire::ReplicatedTypeId,
     )> = world
         .resource::<ReplicationRegistry>()
         .iter()
-        .map(|r| {
-            (
-                r.rust_type_id,
-                r.encode_full.clone(),
-                r.encode_delta.clone(),
-                r.wire_id,
-            )
-        })
+        .map(|r| (r.rust_type_id, r.encode_full.clone(), r.wire_id))
         .collect();
 
     let tick = {
@@ -172,95 +193,42 @@ pub(crate) fn net_sync_server(world: &mut World) {
         None => return,
     };
 
-    // The snapshot and tick tables are keyed by Entity so an unacknowledged
-    // component update survives unrelated archetype moves and swap-removes.
-    let mut current_snapshots: HashMap<
-        (acacia_core::Entity, acacia_core::ComponentTypeId),
-        (Vec<u8>, u32, crate::replication::wire::ReplicatedTypeId),
-    > = HashMap::new();
-    let mut current_membership: HashSet<(Entity, ComponentTypeId)> = HashSet::new();
+    let removals: Vec<_> = world
+        .resource_mut::<ReplicationRemovals>()
+        .drain()
+        .collect();
+    for key in removals {
+        world.resource_mut::<ReplicationState>().invalidate(key);
+        world
+            .resource_mut::<ReplicationTicks>()
+            .remove(key.0, key.1);
+        world
+            .resource_mut::<ReplicationAcks>()
+            .remove_membership(key);
+    }
 
-    for (rust_tid, encode_full, _encode_delta, wire_id) in &registered_types {
-        let changed_keys: Vec<(Entity, ComponentTypeId)> = world
+    for (rust_tid, encode_full, wire_id) in &registered_types {
+        let changed_entities: Vec<Entity> = world
             .iter_component_changes_by_id(*rust_tid, change_read)
-            .map(|change| (change.entity, *rust_tid))
+            .map(|change| change.entity)
             .collect();
-        {
-            let ticks = world.resource_mut::<ReplicationTicks>();
-            for (entity, component) in changed_keys {
-                ticks.mark_changed(entity, component, tick, change_read.through());
-            }
-        }
-
-        let archetypes_ptr: *const acacia_ecs::Archetypes = world.archetypes();
-        // SAFETY: resource mutation below does not structurally mutate the
-        // world's archetype storage.
-        let archetypes: &acacia_ecs::Archetypes = unsafe { &*archetypes_ptr };
-
-        for table in archetypes.tables_iter() {
-            if !table.has_component(*rust_tid) {
+        for entity in changed_entities {
+            let Some(component) = world.get_component_ptr_by_id(entity, *rust_tid) else {
                 continue;
-            }
-            let row_count = table.len();
-            if row_count == 0 {
-                continue;
-            }
-
-            let col = table
-                .get_column(*rust_tid)
-                .expect("component column must exist; checked above");
-
-            let component_states: Vec<(u32, ChangeCursor)> = {
-                let ticks = world.resource::<ReplicationTicks>();
-                (0..row_count)
-                    .map(|row| {
-                        let entity = table.entity_at(row);
-                        (
-                            ticks.get(entity, *rust_tid),
-                            ticks.change_identity(entity, *rust_tid),
-                        )
-                    })
-                    .collect()
             };
-
-            let cache_present = world.get_resource::<EncodeFullCache>().is_some();
-            for row in 0..row_count {
-                let entity = table.entity_at(row);
-                current_membership.insert((entity, *rust_tid));
-                let (slot_tick, change_identity) = component_states[row];
-
-                let bytes = if cache_present {
-                    let hit_bytes = world
-                        .resource::<EncodeFullCache>()
-                        .get_if_current((entity, *rust_tid), change_identity);
-                    if let Some(b) = hit_bytes {
-                        b
-                    } else {
-                        let ptr = col.get(row);
-                        // SAFETY: ptr is valid for the column's layout;
-                        // encode_full expects a `*const T`.
-                        let b = encode_full(ptr);
-                        let cache = world.resource_mut::<EncodeFullCache>();
-                        cache.by_key.insert(
-                            (entity, *rust_tid),
-                            CacheEntry {
-                                change_identity,
-                                bytes: b.clone(),
-                                wire_id: *wire_id,
-                            },
-                        );
-                        // W10 #6: bump miss counter so the cache-hit
-                        // behavior test can observe how often we had to
-                        // call `encode_full` across ticks.
-                        cache.miss_count = cache.miss_count.saturating_add(1);
-                        b
-                    }
-                } else {
-                    let ptr = col.get(row);
-                    encode_full(ptr)
-                };
-                current_snapshots.insert((entity, *rust_tid), (bytes, slot_tick, *wire_id));
-            }
+            let key = (entity, *rust_tid);
+            let bytes = encode_full(component);
+            world.resource_mut::<ReplicationState>().insert(
+                key,
+                CacheEntry {
+                    bytes,
+                    wire_id: *wire_id,
+                },
+            );
+            world
+                .resource_mut::<ReplicationTicks>()
+                .mark_changed(entity, *rust_tid, tick);
+            world.resource_mut::<ReplicationAcks>().mark_dirty(key);
         }
     }
 
@@ -269,40 +237,32 @@ pub(crate) fn net_sync_server(world: &mut World) {
         .0
         .commit(change_read);
 
-    if world.get_resource::<EncodeFullCache>().is_some() {
-        let evicted = world
-            .resource_mut::<EncodeFullCache>()
-            .retain_membership(&current_membership);
-        if evicted != 0 {
-            tracing::debug!(
-                target: "acacia_net::replication",
-                "EncodeFullCache: evicted {evicted} stale membership entries"
-            );
-        }
-    }
-    world
-        .resource_mut::<ReplicationTicks>()
-        .retain_membership(&current_membership);
-    if let Some(acks) = world.get_resource_mut::<ReplicationAcks>() {
-        acks.retain_membership(&current_membership);
-    }
-
-    // Step 3: per connection, build deltas.
     let connections = world.resource::<Net>().connections();
     if connections.is_empty() {
         return;
     }
 
-    // Precompute per-(entity, rust_tid) delta-vs-baseline payloads outside
-    // any mutable borrow. We compute one delta per unique baseline byte
-    // sequence; since baselines are per-connection, this means we might
-    // recompute per connection, but in practice (a) baselines are usually
-    // shared until ack divergence and (b) the closure is cheap (a couple
-    // bincode field encodes).
-    //
-    // We snapshot per-connection ack state, then drop the borrow on `acks`,
-    // then mutate per connection.
-    //
+    let uninitialized_connections: Vec<_> = {
+        let acks = world.resource::<ReplicationAcks>();
+        connections
+            .iter()
+            .filter(|conn| {
+                !acks
+                    .get(**conn)
+                    .is_some_and(|state| state.membership_initialized())
+            })
+            .copied()
+            .collect()
+    };
+    if !uninitialized_connections.is_empty() {
+        let membership: Vec<_> = world.resource::<ReplicationState>().keys().collect();
+        let acks = world.resource_mut::<ReplicationAcks>();
+        for conn in uninitialized_connections {
+            acks.ensure(conn)
+                .initialize_membership(membership.iter().copied());
+        }
+    }
+
     // Interest gating: when `feature = "interest"` is on AND the
     // `InterestTracker` resource is installed, we additionally snapshot
     // each connection's current relevancy set. Entries whose entity is
@@ -333,33 +293,68 @@ pub(crate) fn net_sync_server(world: &mut World) {
     };
 
     #[cfg(feature = "interest")]
-    if !relevancy_sets.is_empty() {
-        let acks = world.resource_mut::<ReplicationAcks>();
-        for (conn, relevant_entities) in &relevancy_sets {
-            acks.retain_connection_relevancy(*conn, relevant_entities);
+    {
+        let relevancy_changes: Vec<_> = {
+            let acks = world.resource_mut::<ReplicationAcks>();
+            connections
+                .iter()
+                .map(|conn| {
+                    let (entered, became_unrestricted) =
+                        acks.replace_connection_relevancy(*conn, relevancy_sets.get(conn));
+                    (*conn, entered, became_unrestricted)
+                })
+                .collect()
+        };
+        for (conn, entered, became_unrestricted) in relevancy_changes {
+            let keys: Vec<_> = if became_unrestricted {
+                world.resource::<ReplicationState>().keys().collect()
+            } else {
+                let state = world.resource::<ReplicationState>();
+                entered
+                    .into_iter()
+                    .flat_map(|entity| state.keys_for_entity(entity))
+                    .collect()
+            };
+            if !keys.is_empty() {
+                world
+                    .resource_mut::<ReplicationAcks>()
+                    .ensure(conn)
+                    .mark_all_dirty(keys);
+            }
         }
     }
 
     let conn_states: Vec<(
         crate::core::net::ConnectionId,
-        u32,                                     // last_acked_tick
-        Vec<(Entity, ComponentTypeId, Vec<u8>)>, // (entity, type, baseline bytes)
+        Vec<((Entity, ComponentTypeId), Option<Vec<u8>>, bool, bool, bool)>,
     )> = {
         let acks = world.resource::<ReplicationAcks>();
         connections
             .iter()
             .map(|conn| {
-                let state = acks.get(*conn);
-                let last_acked_tick = state.map(|s| s.last_acked_tick).unwrap_or(0);
-                let baselines = state
-                    .map(|s| {
-                        s.baselines
-                            .iter()
-                            .map(|((e, t), b)| (*e, *t, b.clone()))
-                            .collect::<Vec<_>>()
+                let candidates = acks
+                    .get(*conn)
+                    .map(|state| {
+                        let pending_keys: HashSet<_> = state
+                            .pending
+                            .keys()
+                            .map(|(entity, component, _tick)| (*entity, *component))
+                            .collect();
+                        state
+                            .dirty_keys()
+                            .map(|key| {
+                                (
+                                    key,
+                                    state.baselines.get(&key).cloned(),
+                                    pending_keys.contains(&key),
+                                    state.needs_full_resync(key),
+                                    state.has_full_resync_pending(key),
+                                )
+                            })
+                            .collect()
                     })
                     .unwrap_or_default();
-                (*conn, last_acked_tick, baselines)
+                (*conn, candidates)
             })
             .collect()
     };
@@ -368,16 +363,11 @@ pub(crate) fn net_sync_server(world: &mut World) {
     let mut outbound: Vec<(
         crate::core::net::ConnectionId,
         ReplicationMessage,
-        Vec<(Entity, ComponentTypeId, Vec<u8>)>,
+        Vec<PendingUpdate>,
     )> = Vec::new();
+    let mut clean_keys = Vec::new();
 
-    for (conn, last_acked_tick, baselines) in &conn_states {
-        // Index baselines by key.
-        let baseline_map: HashMap<(Entity, ComponentTypeId), &[u8]> = baselines
-            .iter()
-            .map(|(e, t, b)| ((*e, *t), b.as_slice()))
-            .collect();
-
+    for (conn, candidates) in &conn_states {
         // Per-connection relevancy filter. None => no interest gating in
         // effect for this conn (either feature off, tracker missing, or
         // the conn has no registered relevancy set). Some(empty) means
@@ -387,9 +377,16 @@ pub(crate) fn net_sync_server(world: &mut World) {
         let relevancy: Option<&std::collections::HashSet<Entity>> = relevancy_sets.get(conn);
 
         let mut entries: Vec<DeltaEntry> = Vec::new();
-        let mut pending_updates: Vec<(Entity, ComponentTypeId, Vec<u8>)> = Vec::new();
+        let mut pending_updates: Vec<PendingUpdate> = Vec::new();
 
-        for ((entity, rust_tid), (bytes, slot_tick, wire_id)) in &current_snapshots {
+        for (
+            (entity, rust_tid),
+            baseline,
+            has_pending,
+            needs_full_resync,
+            has_full_resync_pending,
+        ) in candidates
+        {
             // Interest gating: when the tracker is present and the client
             // has a registered relevancy set, drop entities that are not
             // in the set. Clients with no registered set continue to
@@ -401,39 +398,47 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 }
             }
 
-            let has_baseline = baseline_map.contains_key(&(*entity, *rust_tid));
-
-            // Skip if slot tick is stale AND we already have a baseline (no
-            // change to ship). If no baseline yet, we must ship a full
-            // snapshot regardless of tick (first observation).
-            if has_baseline && !tick_is_newer(*slot_tick, *last_acked_tick) {
+            let key = (*entity, *rust_tid);
+            let Some((wire_id, current_bytes)) = world
+                .resource::<ReplicationState>()
+                .by_key
+                .get(&key)
+                .map(|entry| (entry.wire_id, entry.bytes.clone()))
+            else {
+                clean_keys.push((*conn, key));
                 continue;
-            }
+            };
 
-            // Pick the encoder for this type.
-            let encode_delta_fn = registered_types
-                .iter()
-                .find(|(tid, _, _, _)| tid == rust_tid)
-                .map(|(_, _, ed, _)| ed.clone());
-
-            let (full, payload) = if let (Some(baseline_bytes), Some(ed)) =
-                (baseline_map.get(&(*entity, *rust_tid)), encode_delta_fn)
-            {
-                // We have a baseline. Compute a delta via the registered
-                // closure, which needs a fresh `*const T` pointer. We
-                // resolved this with `iter_component_by_id` earlier; here
-                // we re-walk the component for the current pointer.
-                if let Some(ptr) = component_ptr_for(world, *entity, *rust_tid) {
-                    match ed(ptr, baseline_bytes) {
-                        Some(delta) => (false, delta),
-                        None => continue, // no diff vs baseline this tick
+            let (full, payload, full_resync) = if *needs_full_resync {
+                if *has_full_resync_pending {
+                    continue;
+                }
+                (true, current_bytes.clone(), true)
+            } else if let Some(baseline_bytes) = baseline {
+                if *has_pending {
+                    continue;
+                }
+                let encode_delta = world
+                    .resource::<ReplicationRegistry>()
+                    .by_rust(*rust_tid)
+                    .map(|record| record.encode_delta.clone());
+                if let (Some(ptr), Some(encode_delta)) = (
+                    world.get_component_ptr_by_id(*entity, *rust_tid),
+                    encode_delta,
+                ) {
+                    match encode_delta(ptr, baseline_bytes) {
+                        Some(delta) => (false, delta, false),
+                        None => {
+                            clean_keys.push((*conn, key));
+                            continue;
+                        }
                     }
                 } else {
+                    clean_keys.push((*conn, key));
                     continue;
                 }
             } else {
-                // No baseline -> ship a full snapshot.
-                (true, bytes.clone())
+                (true, current_bytes.clone(), false)
             };
 
             entries.push(DeltaEntry {
@@ -442,7 +447,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 full,
                 payload,
             });
-            pending_updates.push((*entity, *rust_tid, bytes.clone()));
+            pending_updates.push((*entity, *rust_tid, current_bytes, full_resync));
         }
 
         if !entries.is_empty() {
@@ -450,24 +455,47 @@ pub(crate) fn net_sync_server(world: &mut World) {
         }
     }
 
-    // Now commit pending bytes and ship messages.
+    // Ship messages first. Pending state represents only payloads accepted by
+    // the runtime queue; failed sends remain dirty and are retried next tick.
     let sender = world.resource::<Sender<ReplicationMessage>>().clone();
     {
         let acks = world.resource_mut::<ReplicationAcks>();
-        for (conn, _msg, pending) in &outbound {
-            let state = acks.ensure(*conn);
-            for (e, tid, bytes) in pending {
-                // W9 S-H1: use the bounded insert so silent clients
-                // cannot grow `state.pending` without limit.
-                state.insert_pending(*e, *tid, tick, bytes.clone());
+        for (conn, key) in clean_keys {
+            if let Some(state) = acks.get_mut(conn) {
+                state.clear_dirty(key);
             }
         }
     }
-    for (conn, msg, _) in outbound {
-        if let Err(e) = sender.send(conn, msg) {
+    for (conn, msg, pending) in outbound {
+        let result = {
+            let state = world.resource_mut::<ReplicationAcks>().ensure(conn);
+            send_outbound_with(state, conn, msg, pending, |conn, msg| {
+                sender.send(conn, msg)
+            })
+        };
+        if let Err(e) = result {
             tracing::warn!(target: "acacia_net::replication", "net_sync send to {conn:?}: {e}");
         }
     }
+}
+
+fn send_outbound_with<E>(
+    state: &mut ConnectionAckState,
+    conn: crate::core::net::ConnectionId,
+    message: ReplicationMessage,
+    pending: Vec<PendingUpdate>,
+    send: impl FnOnce(crate::core::net::ConnectionId, ReplicationMessage) -> Result<(), E>,
+) -> Result<(), E> {
+    let tick = message.tick;
+    send(conn, message)?;
+    for (entity, component, bytes, full_resync) in pending {
+        if full_resync {
+            state.insert_full_resync_pending(entity, component, tick, bytes);
+        } else {
+            state.insert_pending(entity, component, tick, bytes);
+        }
+    }
+    Ok(())
 }
 
 /// Build the raw bit-encoding of an `Entity` for wire transport.
@@ -480,24 +508,6 @@ fn entity_from_bits(raw: u64) -> acacia_core::Entity {
     let index = raw as u32;
     let generation = (raw >> 32) as u32;
     acacia_core::Entity::new(index, generation)
-}
-
-/// Resolve a raw pointer to a component on `entity` of dynamic type
-/// `rust_tid`. Returns `None` if the entity is dead or doesn't have the
-/// component.
-fn component_ptr_for(
-    world: &World,
-    entity: acacia_core::Entity,
-    rust_tid: acacia_core::ComponentTypeId,
-) -> Option<*const u8> {
-    // The world doesn't expose a `get_component_ptr_by_id` (only `_mut`),
-    // so we go through `iter_component_by_id` which is &self.
-    for (e, ptr) in world.iter_component_by_id(rust_tid) {
-        if e == entity {
-            return Some(ptr);
-        }
-    }
-    None
 }
 
 fn tick_is_newer(candidate: u32, current: u32) -> bool {
@@ -643,25 +653,32 @@ pub(crate) fn net_send_acks(world: &mut World) {
         Some(s) => s.clone(),
         None => return,
     };
-    let (tick, conn) = match world.get_resource_mut::<crate::replication::acks::ClientAckCursor>() {
-        Some(s) => {
-            if s.last_received_tick == s.last_acked_tick {
-                return;
-            }
-            let result = (s.last_received_tick, s.pending_ack_to);
-            s.last_acked_tick = s.last_received_tick;
-            result
-        }
+    let state = match world.get_resource_mut::<ClientAckCursor>() {
+        Some(state) => state,
         None => return,
     };
-    if let Some(conn) = conn {
-        if let Err(e) = sender.send(conn, ReplicationAck { tick }) {
-            tracing::warn!(
-                target: "acacia_net::replication",
-                "ack send to {conn:?}: {e}"
-            );
-        }
+    if let Err(e) = send_pending_ack_with(state, |conn, ack| sender.send(conn, ack)) {
+        tracing::warn!(
+            target: "acacia_net::replication",
+            "ack send failed: {e}"
+        );
     }
+}
+
+fn send_pending_ack_with<E>(
+    state: &mut ClientAckCursor,
+    send: impl FnOnce(crate::core::net::ConnectionId, ReplicationAck) -> Result<(), E>,
+) -> Result<bool, E> {
+    if state.last_received_tick == state.last_acked_tick {
+        return Ok(false);
+    }
+    let Some(conn) = state.pending_ack_to else {
+        return Ok(false);
+    };
+    let tick = state.last_received_tick;
+    send(conn, ReplicationAck { tick })?;
+    state.last_acked_tick = tick;
+    Ok(true)
 }
 
 /// Server-side: drain incoming acks, advance per-connection baseline.
@@ -755,31 +772,29 @@ mod tests {
     }
 
     #[test]
-    fn nonwrapping_change_identity_prevents_cache_tick_aba() {
-        let mut world = World::new();
-        let entity = world.spawn();
-        world.insert(entity, acacia_ecs::component::Health { hp: 10 });
-        let first_identity = world.change_cursor();
-        world
-            .get_component_mut::<acacia_ecs::component::Health>(entity)
-            .unwrap()
-            .hp = 20;
-        let second_identity = world.change_cursor();
-
+    fn persistent_snapshot_replaces_changed_value() {
+        let entity = Entity::new(1, 1);
         let component = ComponentTypeId(7);
         let key = (entity, component);
         let mut cache = EncodeFullCache::new();
-        cache.by_key.insert(
+        cache.insert(
             key,
             CacheEntry {
-                change_identity: first_identity,
                 bytes: vec![0xaa],
                 wire_id: ReplicatedTypeId(9),
             },
         );
+        cache.insert(
+            key,
+            CacheEntry {
+                bytes: vec![0xbb],
+                wire_id: ReplicatedTypeId(9),
+            },
+        );
 
-        assert_eq!(cache.get_if_current(key, first_identity), Some(vec![0xaa]));
-        assert_eq!(cache.get_if_current(key, second_identity), None);
+        assert_eq!(cache.len(), 1);
+        assert_eq!(cache.by_key.get(&key).unwrap().bytes, vec![0xbb]);
+        assert_eq!(cache.miss_count(), 2);
     }
 
     #[test]
@@ -788,10 +803,9 @@ mod tests {
         let removed = (Entity::new(2, 1), ComponentTypeId(7));
         let mut cache = EncodeFullCache::new();
         for key in [retained, removed] {
-            cache.by_key.insert(
+            cache.insert(
                 key,
                 CacheEntry {
-                    change_identity: ChangeCursor::START,
                     bytes: vec![0xaa],
                     wire_id: ReplicatedTypeId(9),
                 },
@@ -803,5 +817,81 @@ mod tests {
         assert_eq!(evicted, 1);
         assert!(cache.by_key.contains_key(&retained));
         assert!(!cache.by_key.contains_key(&removed));
+    }
+
+    #[test]
+    fn outbound_backpressure_does_not_create_pending_state() {
+        use crate::core::error::NetError;
+        use crate::core::net::ConnectionId;
+
+        let conn = ConnectionId(7);
+        let entity = Entity::new(1, 1);
+        let component = ComponentTypeId(9);
+        let key = (entity, component);
+        let mut state = ConnectionAckState::new();
+        state.initialize_membership([key]);
+        let message = ReplicationMessage {
+            tick: 11,
+            entries: vec![DeltaEntry {
+                entity: entity_bits(entity),
+                type_id: 3,
+                full: false,
+                payload: vec![1],
+            }],
+        };
+
+        let failed = send_outbound_with(
+            &mut state,
+            conn,
+            message.clone(),
+            vec![(entity, component, vec![2], false)],
+            |_conn, _message| Err(NetError::Backpressure),
+        );
+
+        assert!(matches!(failed, Err(NetError::Backpressure)));
+        assert!(state.pending.is_empty());
+        assert_eq!(state.dirty_keys().collect::<Vec<_>>(), vec![key]);
+
+        let retried = send_outbound_with(
+            &mut state,
+            conn,
+            message,
+            vec![(entity, component, vec![2], false)],
+            |sent_to, sent| {
+                assert_eq!(sent_to, conn);
+                assert_eq!(sent.tick, 11);
+                Ok::<(), NetError>(())
+            },
+        );
+
+        assert!(retried.is_ok());
+        assert_eq!(state.pending.get(&(entity, component, 11)), Some(&vec![2]));
+    }
+
+    #[test]
+    fn ack_backpressure_keeps_the_ack_retryable() {
+        use crate::core::error::NetError;
+        use crate::core::net::ConnectionId;
+
+        let conn = ConnectionId(9);
+        let mut state = ClientAckCursor {
+            last_received_tick: 17,
+            last_acked_tick: 12,
+            pending_ack_to: Some(conn),
+        };
+
+        let failed = send_pending_ack_with(&mut state, |_conn, _ack| Err(NetError::Backpressure));
+
+        assert!(matches!(failed, Err(NetError::Backpressure)));
+        assert_eq!(state.last_acked_tick, 12);
+
+        let retried = send_pending_ack_with(&mut state, |sent_to, ack| {
+            assert_eq!(sent_to, conn);
+            assert_eq!(ack.tick, 17);
+            Ok::<(), NetError>(())
+        });
+
+        assert!(matches!(retried, Ok(true)));
+        assert_eq!(state.last_acked_tick, 17);
     }
 }

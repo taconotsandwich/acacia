@@ -1,14 +1,14 @@
 //! Entity-stable replication ticks.
 //!
-//! Replication owns a wrapping network tick and nonwrapping ECS change identity
-//! per `(entity, replicated component type)`. Entity keys remain stable across
-//! archetype moves and swap-removes, preserving retransmission state until
-//! every connection acknowledges the update.
+//! Replication owns a wrapping network tick per `(entity, replicated component
+//! type)`. Entity keys remain stable across archetype moves and swap-removes.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+
+#[cfg(test)]
+use std::collections::HashSet;
 
 use acacia_core::{ComponentTypeId, Entity, Resource};
-use acacia_ecs::ChangeCursor;
 
 use crate::replication::wire::ReplicatedTypeId;
 
@@ -50,7 +50,6 @@ pub struct ReplicationTicks {
 #[derive(Clone, Copy)]
 struct ReplicationTickState {
     tick: u32,
-    change_identity: ChangeCursor,
 }
 
 impl ReplicationTicks {
@@ -69,20 +68,9 @@ impl ReplicationTicks {
         self.wire_to_rust.get(&wire).copied()
     }
 
-    pub(crate) fn mark_changed(
-        &mut self,
-        entity: Entity,
-        component: ComponentTypeId,
-        tick: u32,
-        change_identity: ChangeCursor,
-    ) {
-        self.by_entity.insert(
-            (entity, component),
-            ReplicationTickState {
-                tick,
-                change_identity,
-            },
-        );
+    pub(crate) fn mark_changed(&mut self, entity: Entity, component: ComponentTypeId, tick: u32) {
+        self.by_entity
+            .insert((entity, component), ReplicationTickState { tick });
     }
 
     pub fn get(&self, entity: Entity, component: ComponentTypeId) -> u32 {
@@ -92,17 +80,11 @@ impl ReplicationTicks {
             .unwrap_or(0)
     }
 
-    pub(crate) fn change_identity(
-        &self,
-        entity: Entity,
-        component: ComponentTypeId,
-    ) -> ChangeCursor {
-        self.by_entity
-            .get(&(entity, component))
-            .map(|state| state.change_identity)
-            .unwrap_or(ChangeCursor::START)
+    pub(crate) fn remove(&mut self, entity: Entity, component: ComponentTypeId) {
+        self.by_entity.remove(&(entity, component));
     }
 
+    #[cfg(test)]
     pub(crate) fn retain_membership(&mut self, membership: &HashSet<(Entity, ComponentTypeId)>) {
         self.by_entity.retain(|key, _tick| membership.contains(key));
     }
@@ -144,8 +126,8 @@ mod tests {
         let first = Entity::new(1, 1);
         let second = Entity::new(2, 1);
 
-        ticks.mark_changed(first, component, 10, ChangeCursor::START);
-        ticks.mark_changed(second, component, 20, ChangeCursor::START);
+        ticks.mark_changed(first, component, 10);
+        ticks.mark_changed(second, component, 20);
 
         assert_eq!(ticks.get(first, component), 10);
         assert_eq!(ticks.get(second, component), 20);
@@ -157,8 +139,8 @@ mod tests {
         let component = ComponentTypeId(7);
         let dead = Entity::new(1, 1);
         let live = Entity::new(2, 1);
-        ticks.mark_changed(dead, component, 10, ChangeCursor::START);
-        ticks.mark_changed(live, component, 20, ChangeCursor::START);
+        ticks.mark_changed(dead, component, 10);
+        ticks.mark_changed(live, component, 20);
 
         ticks.retain_membership(&HashSet::from([(live, component)]));
 
@@ -172,8 +154,8 @@ mod tests {
         let entity = Entity::new(1, 1);
         let retained = ComponentTypeId(7);
         let removed = ComponentTypeId(8);
-        ticks.mark_changed(entity, retained, 10, ChangeCursor::START);
-        ticks.mark_changed(entity, removed, 20, ChangeCursor::START);
+        ticks.mark_changed(entity, retained, 10);
+        ticks.mark_changed(entity, removed, 20);
 
         ticks.retain_membership(&HashSet::from([(entity, retained)]));
 

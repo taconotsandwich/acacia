@@ -6,6 +6,7 @@
 //!   the client is known to hold. Used to (a) compute deltas relative to the
 //!   client's current state and (b) regenerate a full snapshot on
 //!   reconnection / ack loss.
+//! - `dirty`: membership keys that still need comparison or acknowledgement.
 //!
 //! Baseline storage is per-connection because two clients may have acked
 //! different ticks; sending the same wire delta to both would corrupt the
@@ -65,13 +66,25 @@ pub struct ConnectionAckState {
     /// client has not yet acked. Once `last_acked_tick >= tick`, the entry
     /// is promoted into `baselines` (and any older entry replaced).
     ///
-    /// Storing the unacked bytes lets us avoid re-encoding on retransmit and
-    /// gives us a precise "what did we last send" for the next delta.
+    /// Storing the unacked bytes gives ack promotion the exact snapshot that
+    /// the client applied before the next delta is encoded.
     ///
     /// **W9 S-H1**: capped at [`MAX_PENDING_PER_CONN`] entries to bound
     /// memory growth against clients that never ack. See
     /// [`Self::insert_pending`].
     pub pending: HashMap<(Entity, ComponentTypeId, u32), Vec<u8>>,
+    dirty: HashSet<(Entity, ComponentTypeId)>,
+    /// Keys whose in-flight history is no longer completely represented by
+    /// `pending`. Deltas are unsafe for these keys until a tracked full
+    /// snapshot is acknowledged.
+    force_full: HashSet<(Entity, ComponentTypeId)>,
+    /// Full snapshots sent to satisfy `force_full`. At most one is queued per
+    /// key; retaining the tick lets ack promotion clear the obligation only
+    /// after the client has applied that full snapshot.
+    full_resync_pending: HashMap<(Entity, ComponentTypeId), u32>,
+    membership_initialized: bool,
+    #[cfg(feature = "interest")]
+    relevant_entities: Option<HashSet<Entity>>,
 }
 
 impl ConnectionAckState {
@@ -82,10 +95,8 @@ impl ConnectionAckState {
     /// W9 S-H1: insert into `pending` while enforcing the
     /// [`MAX_PENDING_PER_CONN`] cap. When full, drops the oldest entry
     /// (smallest tick wins per the wraparound comparator). Dropped
-    /// entries lose their unacked baseline; the next sync for the same
-    /// (entity, component) will re-encode against the *currently
-    /// promoted* baseline (or fall back to a full snapshot if no
-    /// promoted baseline exists).
+    /// entries backed by an acknowledged baseline force the affected key to
+    /// send full snapshots until one is tracked and acknowledged.
     ///
     /// Returns `true` when the new entry was inserted, `false` when it
     /// was dropped immediately (because the cap was already full of
@@ -109,6 +120,10 @@ impl ConnectionAckState {
                 // If the incoming entry is strictly older than the
                 // oldest, drop it instead.
                 if matches!(cmp_tick(tick, key.2), Ordering::Less) {
+                    let membership_key = (entity, component);
+                    if self.baselines.contains_key(&membership_key) {
+                        self.require_full_resync(membership_key);
+                    }
                     tracing::warn!(
                         target: "acacia_net::replication",
                         "W9 S-H1: incoming pending entry tick={tick} older than the oldest \
@@ -118,6 +133,13 @@ impl ConnectionAckState {
                     return false;
                 }
                 self.pending.remove(&key);
+                let membership_key = (key.0, key.1);
+                if self.full_resync_pending.get(&membership_key) == Some(&key.2) {
+                    self.full_resync_pending.remove(&membership_key);
+                }
+                if self.baselines.contains_key(&membership_key) {
+                    self.require_full_resync(membership_key);
+                }
                 tracing::warn!(
                     target: "acacia_net::replication",
                     "W9 S-H1: pending cap reached ({MAX_PENDING_PER_CONN}); dropped oldest \
@@ -128,6 +150,79 @@ impl ConnectionAckState {
         }
         self.pending.insert((entity, component, tick), bytes);
         true
+    }
+
+    pub(crate) fn insert_full_resync_pending(
+        &mut self,
+        entity: Entity,
+        component: ComponentTypeId,
+        tick: u32,
+        bytes: Vec<u8>,
+    ) -> bool {
+        if !self.insert_pending(entity, component, tick, bytes) {
+            return false;
+        }
+        self.full_resync_pending.insert((entity, component), tick);
+        true
+    }
+
+    pub(crate) fn initialize_membership(
+        &mut self,
+        membership: impl IntoIterator<Item = (Entity, ComponentTypeId)>,
+    ) {
+        if self.membership_initialized {
+            return;
+        }
+        self.dirty.extend(membership);
+        self.membership_initialized = true;
+    }
+
+    pub(crate) fn membership_initialized(&self) -> bool {
+        self.membership_initialized
+    }
+
+    pub(crate) fn mark_dirty(&mut self, key: (Entity, ComponentTypeId)) {
+        if self.membership_initialized {
+            self.dirty.insert(key);
+        }
+    }
+
+    #[cfg(feature = "interest")]
+    pub(crate) fn mark_all_dirty(
+        &mut self,
+        membership: impl IntoIterator<Item = (Entity, ComponentTypeId)>,
+    ) {
+        self.dirty.extend(membership);
+    }
+
+    pub(crate) fn dirty_keys(&self) -> impl Iterator<Item = (Entity, ComponentTypeId)> + '_ {
+        self.dirty.iter().copied()
+    }
+
+    pub(crate) fn clear_dirty(&mut self, key: (Entity, ComponentTypeId)) {
+        self.dirty.remove(&key);
+    }
+
+    fn require_full_resync(&mut self, key: (Entity, ComponentTypeId)) {
+        self.force_full.insert(key);
+        self.dirty.insert(key);
+    }
+
+    pub(crate) fn needs_full_resync(&self, key: (Entity, ComponentTypeId)) -> bool {
+        self.force_full.contains(&key)
+    }
+
+    pub(crate) fn has_full_resync_pending(&self, key: (Entity, ComponentTypeId)) -> bool {
+        self.full_resync_pending.contains_key(&key)
+    }
+
+    pub(crate) fn remove_membership(&mut self, key: (Entity, ComponentTypeId)) {
+        self.baselines.remove(&key);
+        self.pending
+            .retain(|(entity, component, _tick), _bytes| (*entity, *component) != key);
+        self.dirty.remove(&key);
+        self.force_full.remove(&key);
+        self.full_resync_pending.remove(&key);
     }
 
     /// Promote any pending entries whose tick is <= `ack_tick` into the
@@ -155,21 +250,40 @@ impl ConnectionAckState {
         // the wraparound-safe comparator so two ticks straddling the
         // `u32::MAX -> 0` boundary order correctly.
         to_promote.sort_by(|a, b| cmp_tick(a.2, b.2));
+        let mut completed_full_resyncs = HashSet::new();
         for key in to_promote {
+            let membership_key = (key.0, key.1);
+            let was_full_resync = self.full_resync_pending.get(&membership_key) == Some(&key.2);
+            if was_full_resync {
+                self.full_resync_pending.remove(&membership_key);
+            }
             if let Some(bytes) = self.pending.remove(&key) {
-                self.baselines.insert((key.0, key.1), bytes);
+                self.baselines.insert(membership_key, bytes);
+            }
+            if was_full_resync {
+                completed_full_resyncs.insert(membership_key);
+            }
+        }
+        for key in completed_full_resyncs {
+            if !self.has_full_resync_pending(key) {
+                self.force_full.remove(&key);
             }
         }
         self.last_acked_tick = ack_tick;
         self.last_acked_tick
     }
 
+    #[cfg(test)]
     fn retain_membership(&mut self, membership: &HashSet<(Entity, ComponentTypeId)>) {
         self.baselines
             .retain(|key, _bytes| membership.contains(key));
         self.pending.retain(|(entity, component, _tick), _bytes| {
             membership.contains(&(*entity, *component))
         });
+        self.dirty.retain(|key| membership.contains(key));
+        self.force_full.retain(|key| membership.contains(key));
+        self.full_resync_pending
+            .retain(|key, _tick| membership.contains(key));
     }
 
     #[cfg(feature = "interest")]
@@ -178,6 +292,34 @@ impl ConnectionAckState {
             .retain(|(entity, _component), _bytes| relevant_entities.contains(entity));
         self.pending
             .retain(|(entity, _component, _tick), _bytes| relevant_entities.contains(entity));
+        self.dirty
+            .retain(|(entity, _component)| relevant_entities.contains(entity));
+        self.force_full
+            .retain(|(entity, _component)| relevant_entities.contains(entity));
+        self.full_resync_pending
+            .retain(|(entity, _component), _tick| relevant_entities.contains(entity));
+    }
+
+    #[cfg(feature = "interest")]
+    fn replace_relevancy(
+        &mut self,
+        relevant_entities: Option<&HashSet<Entity>>,
+    ) -> (Vec<Entity>, bool) {
+        match relevant_entities {
+            Some(current) => {
+                let entered = match &self.relevant_entities {
+                    Some(previous) => current.difference(previous).copied().collect(),
+                    None => current.iter().copied().collect(),
+                };
+                self.relevant_entities = Some(current.clone());
+                self.retain_relevant_entities(current);
+                (entered, false)
+            }
+            None => {
+                let became_unrestricted = self.relevant_entities.take().is_some();
+                (Vec::new(), became_unrestricted)
+            }
+        }
     }
 }
 
@@ -213,20 +355,35 @@ impl ReplicationAcks {
         self.by_conn.iter()
     }
 
-    pub(crate) fn retain_membership(&mut self, membership: &HashSet<(Entity, ComponentTypeId)>) {
+    pub(crate) fn mark_dirty(&mut self, key: (Entity, ComponentTypeId)) {
         for state in self.by_conn.values_mut() {
-            state.retain_membership(membership);
+            state.mark_dirty(key);
+        }
+    }
+
+    pub(crate) fn remove_membership(&mut self, key: (Entity, ComponentTypeId)) {
+        for state in self.by_conn.values_mut() {
+            state.remove_membership(key);
         }
     }
 
     #[cfg(feature = "interest")]
+    pub(crate) fn replace_connection_relevancy(
+        &mut self,
+        conn: ConnectionId,
+        relevant_entities: Option<&HashSet<Entity>>,
+    ) -> (Vec<Entity>, bool) {
+        self.ensure(conn).replace_relevancy(relevant_entities)
+    }
+
+    #[cfg(all(test, feature = "interest"))]
     pub(crate) fn retain_connection_relevancy(
         &mut self,
         conn: ConnectionId,
         relevant_entities: &HashSet<Entity>,
     ) {
         if let Some(state) = self.by_conn.get_mut(&conn) {
-            state.retain_relevant_entities(relevant_entities);
+            state.replace_relevancy(Some(relevant_entities));
         }
     }
 }
@@ -378,6 +535,7 @@ mod tests {
         let mut state = ConnectionAckState::new();
         let retained = (Entity::new(1, 1), ComponentTypeId(7));
         let removed = (Entity::new(2, 1), ComponentTypeId(7));
+        state.initialize_membership([retained, removed]);
         state.baselines.insert(retained, vec![1]);
         state.baselines.insert(removed, vec![2]);
         state.pending.insert((retained.0, retained.1, 3), vec![3]);
@@ -389,6 +547,46 @@ mod tests {
         assert!(state.baselines.contains_key(&retained));
         assert_eq!(state.pending.len(), 1);
         assert!(state.pending.contains_key(&(retained.0, retained.1, 3)));
+        assert_eq!(
+            state.dirty_keys().collect::<HashSet<_>>(),
+            HashSet::from([retained])
+        );
+    }
+
+    #[test]
+    fn acknowledged_snapshot_stays_dirty_until_current_value_is_compared() {
+        let acknowledged = (Entity::new(1, 1), ComponentTypeId(7));
+        let unsent = (Entity::new(2, 1), ComponentTypeId(7));
+        let mut state = ConnectionAckState::new();
+        state.initialize_membership([acknowledged, unsent]);
+        state.insert_pending(acknowledged.0, acknowledged.1, 4, vec![4]);
+
+        state.advance_ack(4);
+
+        assert_eq!(state.baselines.get(&acknowledged), Some(&vec![4]));
+        assert_eq!(
+            state.dirty_keys().collect::<HashSet<_>>(),
+            HashSet::from([acknowledged, unsent])
+        );
+        state.clear_dirty(acknowledged);
+        assert_eq!(
+            state.dirty_keys().collect::<HashSet<_>>(),
+            HashSet::from([unsent])
+        );
+    }
+
+    #[test]
+    fn newer_pending_snapshot_keeps_key_dirty_after_older_ack() {
+        let key = (Entity::new(1, 1), ComponentTypeId(7));
+        let mut state = ConnectionAckState::new();
+        state.initialize_membership([key]);
+        state.insert_pending(key.0, key.1, 4, vec![4]);
+        state.insert_pending(key.0, key.1, 5, vec![5]);
+
+        state.advance_ack(4);
+
+        assert_eq!(state.baselines.get(&key), Some(&vec![4]));
+        assert_eq!(state.dirty_keys().collect::<Vec<_>>(), vec![key]);
     }
 
     // W9 S-H1: pending insertion respects the MAX_PENDING_PER_CONN cap
@@ -412,6 +610,61 @@ mod tests {
         assert!(state
             .pending
             .contains_key(&(e, cid, MAX_PENDING_PER_CONN as u32 + 1)));
+    }
+
+    #[test]
+    fn unacknowledged_full_history_stays_sendable_past_pending_cap() {
+        let mut state = ConnectionAckState::new();
+        let entity = Entity::new(0, 1);
+        let component = ComponentTypeId(42);
+        let key = (entity, component);
+        state.initialize_membership([key]);
+
+        for tick in 1..=(MAX_PENDING_PER_CONN as u32 + 64) {
+            assert!(state.insert_pending(entity, component, tick, vec![tick as u8]));
+        }
+
+        assert_eq!(state.pending.len(), MAX_PENDING_PER_CONN);
+        assert!(!state.needs_full_resync(key));
+        assert!(state.dirty.contains(&key));
+    }
+
+    #[test]
+    fn pending_eviction_requires_an_acknowledged_full_resync() {
+        let mut state = ConnectionAckState::new();
+        let component = ComponentTypeId(42);
+        let target = Entity::new(0, 1);
+        let target_key = (target, component);
+        state.initialize_membership([target_key]);
+        state.baselines.insert(target_key, vec![0]);
+        state.insert_pending(target, component, 1, vec![1]);
+
+        for tick in 2..=MAX_PENDING_PER_CONN as u32 {
+            state.insert_pending(Entity::new(tick, 1), component, tick, vec![tick as u8]);
+        }
+        state.insert_pending(
+            Entity::new(MAX_PENDING_PER_CONN as u32 + 1, 1),
+            component,
+            MAX_PENDING_PER_CONN as u32 + 1,
+            vec![0xff],
+        );
+
+        assert!(!state.pending.contains_key(&(target, component, 1)));
+        assert!(state.needs_full_resync(target_key));
+        assert!(state.dirty.contains(&target_key));
+
+        state.advance_ack(MAX_PENDING_PER_CONN as u32 + 1);
+        assert!(state.needs_full_resync(target_key));
+        assert_eq!(state.baselines.get(&target_key), Some(&vec![0]));
+
+        let resync_tick = MAX_PENDING_PER_CONN as u32 + 2;
+        assert!(state.insert_full_resync_pending(target, component, resync_tick, vec![2],));
+        assert!(state.has_full_resync_pending(target_key));
+
+        state.advance_ack(resync_tick);
+        assert!(!state.needs_full_resync(target_key));
+        assert!(!state.has_full_resync_pending(target_key));
+        assert_eq!(state.baselines.get(&target_key), Some(&vec![2]));
     }
 
     #[test]
