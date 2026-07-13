@@ -2,6 +2,7 @@ use std::alloc::Layout;
 use std::cell::{Cell, RefCell};
 
 use acacia_core::{ComponentTypeId, Entity};
+use acacia_ecs::change_detection::ChangeReader;
 use acacia_ecs::world::World;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_fatal;
@@ -677,27 +678,14 @@ fn active_transitions_steady_state_does_not_mark_script_slots_changed() {
     let tid = ScriptTypeId(42);
     let component = register_script_type(&mut world, tid, "ActiveUnchanged", CallbackMask::ALL);
     add_script(&mut world, entity, tid, 420, CallbackMask::ALL, true, true);
-    let consumer = world.register_consumer("script-active-unchanged-test");
 
     script_active_transitions(&mut world);
-    world.clear_change_bits_for_consumer(consumer);
+    let reader = ChangeReader::from_cursor(world.change_cursor());
     script_active_transitions(&mut world);
 
-    let (table, row) = world
-        .archetypes()
-        .tables_iter()
-        .find_map(|table| {
-            table
-                .entities()
-                .iter()
-                .position(|candidate| *candidate == entity)
-                .map(|row| (table, row))
-        })
-        .expect("script entity archetype");
-    assert!(!table
-        .dirty_bits(component, consumer)
-        .expect("script slot dirty bits")
-        .test(row));
+    assert!(world
+        .iter_component_changes_by_id(component, world.change_read(&reader))
+        .all(|change| change.entity != entity));
 }
 
 #[test]
