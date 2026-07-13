@@ -2021,6 +2021,170 @@ fn player_mover_60_frames() {
 }
 
 #[test]
+fn managed_product_scale_empty_and_field_transform_callbacks() {
+    const EMPTY_SCRIPT_COUNT: usize = 64;
+    const PLAYER_MOVER_COUNT: usize = 64;
+
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let runtime = shared_host().runtime();
+    let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+
+    let create_empty: extern "C" fn() -> u64 = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "CreateEmptyUpdateScript")
+                .expect("CreateEmptyUpdateScript must be resolvable"),
+        )
+    };
+    let reset_empty: extern "C" fn() = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "ResetEmptyUpdateCount")
+                .expect("ResetEmptyUpdateCount must be resolvable"),
+        )
+    };
+    let get_empty_count: extern "C" fn() -> i32 = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "GetEmptyUpdateCount")
+                .expect("GetEmptyUpdateCount must be resolvable"),
+        )
+    };
+    let create_mover: extern "C" fn() -> u64 = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "CreatePlayerMover")
+                .expect("CreatePlayerMover must be resolvable"),
+        )
+    };
+    let free: extern "C" fn(u64) = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "FreeTestHandle")
+                .expect("FreeTestHandle must be resolvable"),
+        )
+    };
+
+    struct ManagedHandles {
+        values: Vec<u64>,
+        free: extern "C" fn(u64),
+    }
+
+    impl Drop for ManagedHandles {
+        fn drop(&mut self) {
+            for handle in self.values.drain(..) {
+                (self.free)(handle);
+            }
+        }
+    }
+
+    reset_empty();
+    let mut handles = ManagedHandles {
+        values: Vec::with_capacity(EMPTY_SCRIPT_COUNT + PLAYER_MOVER_COUNT),
+        free,
+    };
+    let mut world = World::new();
+    insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
+    world.insert_resource(ScriptTypeMap::new());
+    world.insert_resource(FieldMapResource::from_entries(woven_field_map_entries(
+        &assembly_dll,
+    )));
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
+
+    let callback_mask = CallbackMask(CallbackMask::CB_UPDATE);
+    let empty_type_id = managed_script_type_id("ScriptTestAssembly.EmptyUpdateScript");
+    register_script_type(
+        &mut world,
+        empty_type_id,
+        "EmptyUpdateScript",
+        callback_mask,
+    );
+    for _ in 0..EMPTY_SCRIPT_COUNT {
+        let handle = create_empty();
+        assert_ne!(handle, 0);
+        handles.values.push(handle);
+        let entity = world.spawn();
+        add_script_slot(
+            &mut world,
+            entity,
+            empty_type_id,
+            handle,
+            callback_mask,
+            true,
+            true,
+        );
+    }
+
+    let mover_type_id = managed_script_type_id("ScriptTestAssembly.PlayerMover");
+    let mover_component =
+        register_script_type(&mut world, mover_type_id, "PlayerMover", callback_mask);
+    let field_component = ComponentTypeId::next_dynamic();
+    world.component_registry_mut().register_by_id(
+        field_component,
+        Layout::new::<f32>(),
+        None,
+        None,
+        "ScriptFieldBlob",
+    );
+    world.resource_mut::<ScriptTypeMap>().register_field_blob(
+        mover_type_id,
+        field_component,
+        std::mem::size_of::<f32>(),
+        std::mem::size_of::<f32>(),
+    );
+
+    let speed = 10.0f32;
+    let local = LocalTransform3D::identity();
+    let mut mover_entities = Vec::with_capacity(PLAYER_MOVER_COUNT);
+    for _ in 0..PLAYER_MOVER_COUNT {
+        let handle = create_mover();
+        assert_ne!(handle, 0);
+        handles.values.push(handle);
+        let entity = world.spawn();
+        let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
+        let mut slot = ScriptSlot::new(GCHandle(handle), entity_bits, callback_mask);
+        slot.started = 1;
+        let components = [
+            (
+                ComponentTypeId::of::<LocalTransform3D>(),
+                (&local as *const LocalTransform3D).cast::<u8>(),
+                std::mem::size_of::<LocalTransform3D>(),
+            ),
+            (
+                mover_component,
+                (&slot as *const ScriptSlot).cast::<u8>(),
+                std::mem::size_of::<ScriptSlot>(),
+            ),
+            (
+                field_component,
+                (&speed as *const f32).cast::<u8>(),
+                std::mem::size_of::<f32>(),
+            ),
+        ];
+        unsafe {
+            world
+                .add_components_by_id(entity, &components)
+                .expect("managed product-scale script storage");
+        }
+        mover_entities.push(entity);
+    }
+
+    script_update(&mut world, 1.0 / 60.0);
+
+    assert_eq!(
+        get_empty_count(),
+        i32::try_from(EMPTY_SCRIPT_COUNT).expect("empty callback count")
+    );
+    let expected_x = speed / 60.0;
+    assert!(mover_entities.iter().all(|entity| {
+        world
+            .get_component::<LocalTransform3D>(*entity)
+            .is_some_and(|transform| (transform.position.x - expected_x).abs() < 1e-5)
+    }));
+}
+
+#[test]
 #[ignore = "8,192-script native/CoreCLR field and transform stress test"]
 fn managed_player_mover_stress_crosses_native_field_and_transform_boundaries() {
     const SCRIPT_COUNT: usize = 8_192;

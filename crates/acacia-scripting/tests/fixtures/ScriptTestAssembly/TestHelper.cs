@@ -95,6 +95,25 @@ public static class TestHelper
         return MarshalHelper.Alloc(new PlayerMover());
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "create_empty_update_script")]
+    public static ulong CreateEmptyUpdateScript()
+    {
+        EnsureGeneratedRuntime();
+        return MarshalHelper.Alloc(new EmptyUpdateScript());
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "reset_empty_update_count")]
+    public static void ResetEmptyUpdateCount()
+    {
+        EmptyUpdateScript.Reset();
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "get_empty_update_count")]
+    public static int GetEmptyUpdateCount()
+    {
+        return EmptyUpdateScript.UpdateCount;
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "free_test_handle")]
     public static void FreeTestHandle(ulong handle)
     {
