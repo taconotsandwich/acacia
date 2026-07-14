@@ -74,6 +74,28 @@ pub(super) fn play_can_step_one_state(state: PlaySessionState) -> bool {
     state == PlaySessionState::Paused
 }
 
+pub(super) fn play_failure_state(backend_active: bool) -> PlaySessionState {
+    if backend_active {
+        PlaySessionState::Stopping
+    } else {
+        PlaySessionState::Failed
+    }
+}
+
+pub(super) fn play_cleanup_failure(
+    context: &str,
+    cleanup_error: Option<String>,
+    backend_active: bool,
+) -> Option<String> {
+    match cleanup_error {
+        Some(error) => Some(format!("{context} cleanup failed: {error}")),
+        None if backend_active => Some(format!(
+            "{context} cleanup did not release the runtime session"
+        )),
+        None => None,
+    }
+}
+
 pub(super) fn viewport_should_consume_play_snapshot(state: PlaySessionState) -> bool {
     state.is_active()
 }

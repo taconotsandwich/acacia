@@ -185,17 +185,20 @@ fn live_script_entry(type_id: ScriptTypeId) -> FieldBlobEntry {
     seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: type_id.0,
         layout_fingerprint: 0,
+        network_schema_id: 0,
         type_aliases: vec![],
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
             type_tag: 0,
+            replication: Default::default(),
             ecs_offset: 0,
             name: "Speed".to_string(),
             aliases: vec![],
         }],
         dynamic_fields: vec![DynamicFieldEntry {
             kind: DynamicFieldKind::Scalar,
+            replication: Default::default(),
             element_tag: 0,
             key_tag: 0,
             value_tag: DYNAMIC_TAG_STRING,
@@ -230,6 +233,10 @@ fn setup_live_script_world(attach: bool) -> (World, Entity, Uuid, ScriptTypeId, 
     );
     script_types.register_field_blob(type_id, 4, 4, 4);
     world.insert_resource(script_types);
+    let mut dispatcher = ScriptDispatcher::new();
+    dispatcher.dispatch_packet = Some(capture_live_apply_dispatch_epoch);
+    world.insert_resource(dispatcher);
+    world.insert_resource(ScriptStorageEpoch::default());
     let mut store = ManagedScriptStore::new();
     if attach {
         let slot = ScriptSlot::new(GCHandle(41), FfiEntity::from(entity).0, CallbackMask::NONE);

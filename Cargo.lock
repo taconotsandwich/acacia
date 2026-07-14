@@ -473,6 +473,7 @@ dependencies = [
  "image 0.25.10",
  "tempfile",
  "toml 0.8.23",
+ "tracing",
  "uuid",
 ]
 

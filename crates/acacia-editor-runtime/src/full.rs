@@ -55,7 +55,7 @@ mod viewport;
 mod world_node;
 
 pub use input::RuntimeInputDebugState;
-use session::{PlaySession, ScriptingState};
+use session::{CleanupPendingSession, OwnedApp, OwnedAppFinishError, PlaySession, ScriptingState};
 pub use ui_bridge::RuntimeUiCanvasSnapshot;
 
 /// Build output directory the editor's `BuildScripts` route writes to, relative
@@ -68,6 +68,7 @@ const DEFAULT_PLAY_VIEWPORT_HEIGHT: u32 = 720;
 pub struct RuntimePlayBackend {
     session: Option<PlaySession>,
     user_paths: Option<AcaciaPaths>,
+    cleanup_pending: Option<CleanupPendingSession>,
     viewport_width: u32,
     viewport_height: u32,
     viewport_resized_pending: bool,
@@ -76,7 +77,11 @@ pub struct RuntimePlayBackend {
 impl std::fmt::Debug for RuntimePlayBackend {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("RuntimePlayBackend")
-            .field("active", &self.session.is_some())
+            .field(
+                "active",
+                &(self.session.is_some() || self.cleanup_pending.is_some()),
+            )
+            .field("cleanup_pending", &self.cleanup_pending.is_some())
             .finish()
     }
 }
@@ -86,32 +91,10 @@ impl Default for RuntimePlayBackend {
         Self {
             session: None,
             user_paths: None,
+            cleanup_pending: None,
             viewport_width: DEFAULT_PLAY_VIEWPORT_WIDTH,
             viewport_height: DEFAULT_PLAY_VIEWPORT_HEIGHT,
             viewport_resized_pending: true,
-        }
-    }
-}
-
-impl Drop for RuntimePlayBackend {
-    fn drop(&mut self) {
-        let Some(session) = self.session.as_mut() else {
-            return;
-        };
-        if !acacia_runtime::managed_play_is_loaded(&session.app.world) {
-            return;
-        }
-        let cleanup = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            acacia_runtime::abort_managed_play(&mut session.app.world)
-        }));
-        match cleanup {
-            Ok(Ok(_)) => {}
-            Ok(Err(error)) => {
-                eprintln!("managed play cleanup failed while dropping the editor backend: {error}");
-            }
-            Err(_) => {
-                eprintln!("managed play cleanup panicked while dropping the editor backend");
-            }
         }
     }
 }
@@ -127,8 +110,90 @@ impl RuntimePlayBackend {
     }
 
     pub fn input_debug_state(&self) -> Result<RuntimeInputDebugState, PlayError> {
+        self.ensure_drivable()?;
         let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
         input::debug_state(session)
+    }
+
+    fn ensure_drivable(&self) -> Result<(), PlayError> {
+        if let Some(pending) = self.cleanup_pending.as_ref() {
+            return Err(PlayError::backend(format!(
+                "the previous play session is faulted and cleanup is pending: {}",
+                pending.error
+            )));
+        }
+        Ok(())
+    }
+
+    fn retain_cleanup_failure(
+        &mut self,
+        app: OwnedApp,
+        scripts_loaded: bool,
+        error: String,
+    ) -> PlayError {
+        self.cleanup_pending = Some(CleanupPendingSession {
+            app,
+            error: error.clone(),
+            scripts_loaded,
+        });
+        PlayError::backend(error)
+    }
+
+    fn handle_finish_failure(
+        &mut self,
+        app: OwnedApp,
+        scripts_loaded: bool,
+        context: String,
+        error: OwnedAppFinishError,
+    ) -> PlayError {
+        match error {
+            OwnedAppFinishError::ManagedCleanup(error) => self.retain_cleanup_failure(
+                app,
+                scripts_loaded,
+                format!("{context}; managed play cleanup failed: {error}"),
+            ),
+            OwnedAppFinishError::Shutdown(error) => {
+                PlayError::backend(format!("{context}; application shutdown failed: {error}"))
+            }
+        }
+    }
+
+    fn finish_failed_enter(
+        &mut self,
+        mut app: OwnedApp,
+        scripts_loaded: bool,
+        enter_error: PlayError,
+    ) -> PlayError {
+        match app.finish() {
+            Ok(()) => enter_error,
+            Err(finish_error) => self.handle_finish_failure(
+                app,
+                scripts_loaded,
+                enter_error.to_string(),
+                finish_error,
+            ),
+        }
+    }
+
+    fn retry_pending_cleanup(&mut self) -> Result<(), PlayError> {
+        let Some(mut pending) = self.cleanup_pending.take() else {
+            return Ok(());
+        };
+        match pending.app.finish() {
+            Ok(()) => Ok(()),
+            Err(OwnedAppFinishError::ManagedCleanup(error)) => {
+                let failure = PlayError::backend(format!(
+                    "{}; managed play cleanup is still pending: {error}",
+                    pending.error
+                ));
+                self.cleanup_pending = Some(pending);
+                Err(failure)
+            }
+            Err(OwnedAppFinishError::Shutdown(error)) => Err(PlayError::backend(format!(
+                "{}; managed play cleanup completed, but application shutdown failed: {error}",
+                pending.error
+            ))),
+        }
     }
 
     #[cfg(feature = "editor-package-acacia-render")]
@@ -184,6 +249,7 @@ impl RuntimePlayBackend {
     }
 
     pub fn ui_canvas_snapshots(&self) -> Result<Vec<RuntimeUiCanvasSnapshot>, PlayError> {
+        self.ensure_drivable()?;
         let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
         ui_bridge::canvas_snapshots(session)
     }

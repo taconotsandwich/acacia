@@ -14,7 +14,9 @@ use crate::{EditorBridge, MainWindow};
 use super::game_view::{
     game_view_render_metrics_with_fallback, RenderBufferMetrics, ViewportSurfaceMetrics,
 };
-use super::play_session::{set_play_session_state, PlaySessionState};
+use super::play_session::{
+    play_cleanup_failure, play_failure_state, set_play_session_state, PlaySessionState,
+};
 use super::viewport_surfaces::{game_view_size_from_surfaces, viewport_size_from_surfaces};
 use super::{
     request_viewport_frames, REFLECT, VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,
@@ -67,15 +69,17 @@ pub(super) fn step_play_world(
                 }
             }
         }
-        if !backend.is_active() {
-            drop(backend);
-            set_play_session_state(
-                window,
-                play_state,
-                playing,
-                paused,
-                PlaySessionState::Stopped,
-            );
+        let backend_active = backend.is_active();
+        let next_state = if !backend_active {
+            Some(PlaySessionState::Stopped)
+        } else if error.is_some() {
+            Some(PlaySessionState::Stopping)
+        } else {
+            None
+        };
+        drop(backend);
+        if let Some(next_state) = next_state {
+            set_play_session_state(window, play_state, playing, paused, next_state);
         }
     }
     (live_frame, error)
@@ -170,13 +174,24 @@ pub(super) fn enter_play(
             Ok(())
         }
         Err(err) => {
-            let _ = play_backend.borrow_mut().exit();
+            let (cleanup_error, backend_active) = {
+                let mut backend = play_backend.borrow_mut();
+                let cleanup_error = backend
+                    .exit()
+                    .err()
+                    .map(|cleanup_error| cleanup_error.to_string());
+                (cleanup_error, backend.is_active())
+            };
+            let err = match play_cleanup_failure("enter-play", cleanup_error, backend_active) {
+                Some(cleanup_failure) => format!("{err}; {cleanup_failure}"),
+                None => err,
+            };
             set_play_session_state(
                 window,
                 play_state,
                 playing,
                 paused,
-                PlaySessionState::Failed,
+                play_failure_state(backend_active),
             );
             Err(err)
         }
@@ -216,7 +231,18 @@ pub(super) fn exit_play(
         PlaySessionState::Stopping,
     );
     let result = (|| {
-        let _ = play_backend.borrow_mut().exit();
+        {
+            let mut backend = play_backend.borrow_mut();
+            let cleanup_error = backend
+                .exit()
+                .err()
+                .map(|cleanup_error| cleanup_error.to_string());
+            if let Some(cleanup_failure) =
+                play_cleanup_failure("exit-play", cleanup_error, backend.is_active())
+            {
+                return Err(cleanup_failure);
+            }
+        }
         // Drop any scrub latched before play started so the restore reflect below
         // and every later inspector-to-viewport reflect are not suppressed.
         clear_timeline_scrub_flag();
@@ -249,12 +275,13 @@ pub(super) fn exit_play(
             Ok(())
         }
         Err(err) => {
+            let backend_active = play_backend.borrow().is_active();
             set_play_session_state(
                 window,
                 play_state,
                 playing,
                 paused,
-                PlaySessionState::Failed,
+                play_failure_state(backend_active),
             );
             Err(err)
         }

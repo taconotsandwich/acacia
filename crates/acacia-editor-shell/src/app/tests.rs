@@ -2,7 +2,10 @@ use super::inspector_helpers::{
     array_path_from_field_key, component_array_op_from, inspector_row_stamp, layer_mask_bit_set,
     reparent_mark_status,
 };
-use super::play_session::{play_chrome_state, play_session_state_label, PlayChromeState};
+use super::play_session::{
+    play_chrome_state, play_cleanup_failure, play_failure_state, play_session_state_label,
+    PlayChromeState,
+};
 use super::selection_helpers::{
     active_after_selection, compute_selection, viewport_selection_toggle,
 };
@@ -1273,6 +1276,37 @@ fn play_step_gates_separate_running_from_paused() {
             "clock-step and manual-step must not both be live ({state:?})"
         );
     }
+}
+
+#[test]
+fn play_failures_remain_stoppable_while_backend_cleanup_is_pending() {
+    let cleanup_pending = play_failure_state(true);
+    assert_eq!(cleanup_pending, PlaySessionState::Stopping);
+    assert!(cleanup_pending.can_stop());
+    assert!(!cleanup_pending.can_enter());
+    assert!(!play_should_step_state(cleanup_pending));
+
+    let ownership_released = play_failure_state(false);
+    assert_eq!(ownership_released, PlaySessionState::Failed);
+    assert!(!ownership_released.can_stop());
+    assert!(ownership_released.can_enter());
+}
+
+#[test]
+fn play_cleanup_failures_preserve_backend_errors_and_ownership_mismatch() {
+    assert_eq!(
+        play_cleanup_failure(
+            "exit-play",
+            Some("managed drain timed out".to_string()),
+            true,
+        ),
+        Some("exit-play cleanup failed: managed drain timed out".to_string())
+    );
+    assert_eq!(
+        play_cleanup_failure("enter-play", None, true),
+        Some("enter-play cleanup did not release the runtime session".to_string())
+    );
+    assert_eq!(play_cleanup_failure("exit-play", None, false), None);
 }
 
 #[test]
