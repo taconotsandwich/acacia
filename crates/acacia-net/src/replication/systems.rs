@@ -9,6 +9,7 @@
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use acacia_core::{ComponentTypeId, Entity, Resource};
 use acacia_ecs::{ChangeReader, Phase, ResMut, World};
@@ -37,7 +38,7 @@ pub struct ReplicationState {
 }
 
 struct CacheEntry {
-    bytes: Vec<u8>,
+    bytes: Arc<[u8]>,
     /// Wire-id this entity's component encoded as.
     wire_id: ReplicatedTypeId,
 }
@@ -141,7 +142,7 @@ impl Resource for ReplicationChangeReader {}
 struct PendingUpdate {
     entity: Entity,
     component: ComponentTypeId,
-    bytes: Vec<u8>,
+    bytes: Arc<[u8]>,
     full_resync: bool,
     replace_existing: bool,
 }
@@ -223,7 +224,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 continue;
             };
             let key = (entity, *rust_tid);
-            let bytes = encode_full(component);
+            let bytes = Arc::from(encode_full(component));
             world.resource_mut::<ReplicationState>().insert(
                 key,
                 CacheEntry {
@@ -335,8 +336,8 @@ pub(crate) fn net_sync_server(world: &mut World) {
         usize,
         Vec<(
             (Entity, ComponentTypeId),
-            Option<Vec<u8>>,
-            Option<Vec<u8>>,
+            Option<Arc<[u8]>>,
+            Option<Arc<[u8]>>,
             bool,
             bool,
         )>,
@@ -429,7 +430,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
                     revisit_keys.push(key);
                     continue;
                 }
-                (true, current_bytes.clone(), true)
+                (true, current_bytes.to_vec(), true)
             } else if let Some(baseline_bytes) = baseline {
                 if pending_bytes.is_some() {
                     revisit_keys.push(key);
@@ -443,7 +444,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
                     world.get_component_ptr_by_id(*entity, *rust_tid),
                     encode_delta,
                 ) {
-                    match encode_delta(ptr, baseline_bytes) {
+                    match encode_delta(ptr, baseline_bytes.as_ref()) {
                         Some(delta) => (false, delta, false),
                         None => continue,
                     }
@@ -458,7 +459,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
                     send_heartbeat = true;
                     continue;
                 }
-                (true, current_bytes.clone(), false)
+                (true, current_bytes.to_vec(), false)
             };
 
             entries.push(DeltaEntry {
@@ -836,20 +837,20 @@ mod tests {
         cache.insert(
             key,
             CacheEntry {
-                bytes: vec![0xaa],
+                bytes: vec![0xaa].into(),
                 wire_id: ReplicatedTypeId(9),
             },
         );
         cache.insert(
             key,
             CacheEntry {
-                bytes: vec![0xbb],
+                bytes: vec![0xbb].into(),
                 wire_id: ReplicatedTypeId(9),
             },
         );
 
         assert_eq!(cache.len(), 1);
-        assert_eq!(cache.by_key.get(&key).unwrap().bytes, vec![0xbb]);
+        assert_eq!(cache.by_key.get(&key).unwrap().bytes.as_ref(), [0xbb]);
         assert_eq!(cache.miss_count(), 2);
     }
 
@@ -862,7 +863,7 @@ mod tests {
             cache.insert(
                 key,
                 CacheEntry {
-                    bytes: vec![0xaa],
+                    bytes: vec![0xaa].into(),
                     wire_id: ReplicatedTypeId(9),
                 },
             );
@@ -903,7 +904,7 @@ mod tests {
             vec![PendingUpdate {
                 entity,
                 component,
-                bytes: vec![2],
+                bytes: vec![2].into(),
                 full_resync: false,
                 replace_existing: false,
             }],
@@ -921,7 +922,7 @@ mod tests {
             vec![PendingUpdate {
                 entity,
                 component,
-                bytes: vec![2],
+                bytes: vec![2].into(),
                 full_resync: false,
                 replace_existing: false,
             }],
@@ -933,7 +934,9 @@ mod tests {
         );
 
         assert!(retried.is_ok());
-        assert_eq!(state.pending.get(&(entity, component, 11)), Some(&vec![2]));
+        let pending = &state.pending[&(entity, component)];
+        assert_eq!(pending.tick, 11);
+        assert_eq!(pending.snapshot.as_ref(), [2]);
     }
 
     #[test]

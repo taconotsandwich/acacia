@@ -15,6 +15,7 @@
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::Arc;
 
 use acacia_core::{ComponentTypeId, Entity, Resource};
 
@@ -52,6 +53,13 @@ pub(crate) fn cmp_tick(a: u32, b: u32) -> Ordering {
 /// without OOMing the server.
 pub(crate) const MAX_PENDING_PER_CONN: usize = 256;
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingRecord {
+    pub tick: u32,
+    pub snapshot: Arc<[u8]>,
+    full_resync: bool,
+}
+
 /// State the server tracks per connected client.
 #[derive(Default)]
 pub struct ConnectionAckState {
@@ -61,10 +69,9 @@ pub struct ConnectionAckState {
     /// Per-(entity, component) baseline bytes. Keyed by Rust
     /// `ComponentTypeId` so the server can resolve the encoder. Bytes are
     /// the full bincode-serialised form (output of `encode_full`).
-    pub baselines: HashMap<(Entity, ComponentTypeId), Vec<u8>>,
-    /// Per-(entity, component, tick) bytes that the server has sent but the
-    /// client has not yet acked. Once `last_acked_tick >= tick`, the entry
-    /// is promoted into `baselines` (and any older entry replaced).
+    pub baselines: HashMap<(Entity, ComponentTypeId), Arc<[u8]>>,
+    /// Latest per-(entity, component) snapshot sent but not yet acked. Once
+    /// `last_acked_tick >= record.tick`, it is promoted into `baselines`.
     ///
     /// Storing the unacked bytes gives ack promotion the exact snapshot that
     /// the client applied before the next delta is encoded.
@@ -72,17 +79,14 @@ pub struct ConnectionAckState {
     /// **W9 S-H1**: capped at [`MAX_PENDING_PER_CONN`] entries to bound
     /// memory growth against clients that never ack. See
     /// [`Self::insert_pending`].
-    pub pending: HashMap<(Entity, ComponentTypeId, u32), Vec<u8>>,
+    pub pending: HashMap<(Entity, ComponentTypeId), PendingRecord>,
+    pending_snapshot_bytes: usize,
     dirty: HashSet<(Entity, ComponentTypeId)>,
     dirty_order: VecDeque<(Entity, ComponentTypeId)>,
     /// Keys whose in-flight history is no longer completely represented by
     /// `pending`. Deltas are unsafe for these keys until a tracked full
     /// snapshot is acknowledged.
     force_full: HashSet<(Entity, ComponentTypeId)>,
-    /// Full snapshots sent to satisfy `force_full`. At most one is queued per
-    /// key; retaining the tick lets ack promotion clear the obligation only
-    /// after the client has applied that full snapshot.
-    full_resync_pending: HashMap<(Entity, ComponentTypeId), u32>,
     membership_initialized: bool,
     #[cfg(feature = "interest")]
     relevant_entities: Option<HashSet<Entity>>,
@@ -107,49 +111,71 @@ impl ConnectionAckState {
         entity: Entity,
         component: ComponentTypeId,
         tick: u32,
-        bytes: Vec<u8>,
+        bytes: impl Into<Arc<[u8]>>,
     ) -> bool {
+        self.insert_pending_record((entity, component), tick, bytes.into(), false)
+    }
+
+    fn insert_pending_record(
+        &mut self,
+        key: (Entity, ComponentTypeId),
+        tick: u32,
+        snapshot: Arc<[u8]>,
+        full_resync: bool,
+    ) -> bool {
+        if let Some(previous) = self.pending.remove(&key) {
+            self.pending_snapshot_bytes = self
+                .pending_snapshot_bytes
+                .saturating_sub(previous.snapshot.len());
+        }
         if self.pending.len() >= MAX_PENDING_PER_CONN {
             // Find the oldest entry (smallest tick under wraparound
             // semantics).
             let oldest = self
                 .pending
-                .keys()
-                .copied()
-                .min_by(|a, b| cmp_tick(a.2, b.2));
-            if let Some(key) = oldest {
+                .iter()
+                .min_by(|(_left_key, left), (_right_key, right)| cmp_tick(left.tick, right.tick))
+                .map(|(key, record)| (*key, record.tick));
+            if let Some((oldest_key, oldest_tick)) = oldest {
                 // If the incoming entry is strictly older than the
                 // oldest, drop it instead.
-                if matches!(cmp_tick(tick, key.2), Ordering::Less) {
-                    let membership_key = (entity, component);
-                    if self.baselines.contains_key(&membership_key) {
-                        self.require_full_resync(membership_key);
+                if matches!(cmp_tick(tick, oldest_tick), Ordering::Less) {
+                    if self.baselines.contains_key(&key) {
+                        self.require_full_resync(key);
                     }
                     tracing::warn!(
                         target: "acacia_net::replication",
                         "W9 S-H1: incoming pending entry tick={tick} older than the oldest \
                          retained ({}); dropping incoming",
-                        key.2
+                        oldest_tick
                     );
                     return false;
                 }
-                self.pending.remove(&key);
-                let membership_key = (key.0, key.1);
-                if self.full_resync_pending.get(&membership_key) == Some(&key.2) {
-                    self.full_resync_pending.remove(&membership_key);
+                if let Some(removed) = self.pending.remove(&oldest_key) {
+                    self.pending_snapshot_bytes = self
+                        .pending_snapshot_bytes
+                        .saturating_sub(removed.snapshot.len());
                 }
-                if self.baselines.contains_key(&membership_key) {
-                    self.require_full_resync(membership_key);
+                if self.baselines.contains_key(&oldest_key) {
+                    self.require_full_resync(oldest_key);
                 }
                 tracing::warn!(
                     target: "acacia_net::replication",
                     "W9 S-H1: pending cap reached ({MAX_PENDING_PER_CONN}); dropped oldest \
                      entry (tick={})",
-                    key.2
+                    oldest_tick
                 );
             }
         }
-        self.pending.insert((entity, component, tick), bytes);
+        self.pending_snapshot_bytes = self.pending_snapshot_bytes.saturating_add(snapshot.len());
+        self.pending.insert(
+            key,
+            PendingRecord {
+                tick,
+                snapshot,
+                full_resync,
+            },
+        );
         true
     }
 
@@ -158,13 +184,9 @@ impl ConnectionAckState {
         entity: Entity,
         component: ComponentTypeId,
         tick: u32,
-        bytes: Vec<u8>,
+        bytes: impl Into<Arc<[u8]>>,
     ) -> bool {
-        if !self.insert_pending(entity, component, tick, bytes) {
-            return false;
-        }
-        self.full_resync_pending.insert((entity, component), tick);
-        true
+        self.insert_pending_record((entity, component), tick, bytes.into(), true)
     }
 
     pub(crate) fn initialize_membership(
@@ -229,14 +251,15 @@ impl ConnectionAckState {
         MAX_PENDING_PER_CONN.saturating_sub(self.pending.len())
     }
 
-    pub(crate) fn latest_pending_bytes(&self, key: (Entity, ComponentTypeId)) -> Option<&Vec<u8>> {
-        self.pending
-            .iter()
-            .filter(|((entity, component, _tick), _bytes)| (*entity, *component) == key)
-            .max_by(|((_, _, left_tick), _), ((_, _, right_tick), _)| {
-                cmp_tick(*left_tick, *right_tick)
-            })
-            .map(|(_key, bytes)| bytes)
+    pub(crate) fn latest_pending_bytes(
+        &self,
+        key: (Entity, ComponentTypeId),
+    ) -> Option<&Arc<[u8]>> {
+        self.pending.get(&key).map(|record| &record.snapshot)
+    }
+
+    pub fn pending_snapshot_bytes(&self) -> usize {
+        self.pending_snapshot_bytes
     }
 
     pub(crate) fn replace_pending(
@@ -244,15 +267,9 @@ impl ConnectionAckState {
         entity: Entity,
         component: ComponentTypeId,
         tick: u32,
-        bytes: Vec<u8>,
+        bytes: impl Into<Arc<[u8]>>,
         full_resync: bool,
     ) {
-        let key = (entity, component);
-        self.pending
-            .retain(|(pending_entity, pending_component, _tick), _bytes| {
-                (*pending_entity, *pending_component) != key
-            });
-        self.full_resync_pending.remove(&key);
         let inserted = if full_resync {
             self.insert_full_resync_pending(entity, component, tick, bytes)
         } else {
@@ -276,17 +293,21 @@ impl ConnectionAckState {
     }
 
     pub(crate) fn has_full_resync_pending(&self, key: (Entity, ComponentTypeId)) -> bool {
-        self.full_resync_pending.contains_key(&key)
+        self.pending
+            .get(&key)
+            .is_some_and(|record| record.full_resync)
     }
 
     pub(crate) fn remove_membership(&mut self, key: (Entity, ComponentTypeId)) {
         self.baselines.remove(&key);
-        self.pending
-            .retain(|(entity, component, _tick), _bytes| (*entity, *component) != key);
+        if let Some(record) = self.pending.remove(&key) {
+            self.pending_snapshot_bytes = self
+                .pending_snapshot_bytes
+                .saturating_sub(record.snapshot.len());
+        }
         self.dirty.remove(&key);
         self.dirty_order.retain(|queued| *queued != key);
         self.force_full.remove(&key);
-        self.full_resync_pending.remove(&key);
     }
 
     /// Promote any pending entries whose tick is <= `ack_tick` into the
@@ -301,31 +322,27 @@ impl ConnectionAckState {
         {
             return self.last_acked_tick;
         }
-        // Move all pending entries with tick <= ack (in wraparound-safe order)
-        // into baselines, replacing any older baseline. Drop entries strictly
-        // older than ack (older pending entries are superseded).
-        let mut to_promote: Vec<(Entity, ComponentTypeId, u32)> = self
+        // Move all pending entries with tick <= ack into baselines.
+        let mut to_promote: Vec<((Entity, ComponentTypeId), u32)> = self
             .pending
-            .keys()
-            .filter(|(_, _, t)| !matches!(cmp_tick(*t, ack_tick), Ordering::Greater))
-            .copied()
+            .iter()
+            .filter(|(_key, record)| !matches!(cmp_tick(record.tick, ack_tick), Ordering::Greater))
+            .map(|(key, record)| (*key, record.tick))
             .collect();
         // Promote in ascending tick order so the latest wins. We sort using
         // the wraparound-safe comparator so two ticks straddling the
         // `u32::MAX -> 0` boundary order correctly.
-        to_promote.sort_by(|a, b| cmp_tick(a.2, b.2));
+        to_promote.sort_by(|a, b| cmp_tick(a.1, b.1));
         let mut completed_full_resyncs = HashSet::new();
-        for key in to_promote {
-            let membership_key = (key.0, key.1);
-            let was_full_resync = self.full_resync_pending.get(&membership_key) == Some(&key.2);
-            if was_full_resync {
-                self.full_resync_pending.remove(&membership_key);
-            }
-            if let Some(bytes) = self.pending.remove(&key) {
-                self.baselines.insert(membership_key, bytes);
-            }
-            if was_full_resync {
-                completed_full_resyncs.insert(membership_key);
+        for (key, _tick) in to_promote {
+            if let Some(record) = self.pending.remove(&key) {
+                self.pending_snapshot_bytes = self
+                    .pending_snapshot_bytes
+                    .saturating_sub(record.snapshot.len());
+                self.baselines.insert(key, record.snapshot);
+                if record.full_resync {
+                    completed_full_resyncs.insert(key);
+                }
             }
         }
         for key in completed_full_resyncs {
@@ -341,16 +358,13 @@ impl ConnectionAckState {
     fn retain_membership(&mut self, membership: &HashSet<(Entity, ComponentTypeId)>) {
         self.baselines
             .retain(|key, _bytes| membership.contains(key));
-        self.pending.retain(|(entity, component, _tick), _bytes| {
-            membership.contains(&(*entity, *component))
-        });
+        self.pending.retain(|key, _record| membership.contains(key));
+        self.recount_pending_snapshot_bytes();
         self.dirty.retain(|key| membership.contains(key));
         let dirty = &self.dirty;
         self.dirty_order
             .retain(|key| membership.contains(key) && dirty.contains(key));
         self.force_full.retain(|key| membership.contains(key));
-        self.full_resync_pending
-            .retain(|key, _tick| membership.contains(key));
     }
 
     #[cfg(feature = "interest")]
@@ -358,7 +372,8 @@ impl ConnectionAckState {
         self.baselines
             .retain(|(entity, _component), _bytes| relevant_entities.contains(entity));
         self.pending
-            .retain(|(entity, _component, _tick), _bytes| relevant_entities.contains(entity));
+            .retain(|(entity, _component), _record| relevant_entities.contains(entity));
+        self.recount_pending_snapshot_bytes();
         self.dirty
             .retain(|(entity, _component)| relevant_entities.contains(entity));
         let dirty = &self.dirty;
@@ -367,8 +382,14 @@ impl ConnectionAckState {
         });
         self.force_full
             .retain(|(entity, _component)| relevant_entities.contains(entity));
-        self.full_resync_pending
-            .retain(|(entity, _component), _tick| relevant_entities.contains(entity));
+    }
+
+    fn recount_pending_snapshot_bytes(&mut self) {
+        self.pending_snapshot_bytes = self
+            .pending
+            .values()
+            .map(|record| record.snapshot.len())
+            .sum();
     }
 
     #[cfg(feature = "interest")]
@@ -501,19 +522,17 @@ mod tests {
     fn advance_ack_promotes_pending_to_baselines() {
         let mut state = ConnectionAckState::new();
         let e = Entity::new(0, 1);
+        let later = Entity::new(1, 1);
         let cid = ComponentTypeId(42);
-        state.pending.insert((e, cid, 1), vec![1, 2, 3]);
-        state.pending.insert((e, cid, 2), vec![4, 5, 6]);
-        state.pending.insert((e, cid, 3), vec![7, 8, 9]);
+        state.insert_pending(e, cid, 2, vec![4, 5, 6]);
+        state.insert_pending(later, cid, 3, vec![7, 8, 9]);
 
         let result = state.advance_ack(2);
         assert_eq!(result, 2);
-        // Tick 1 and 2 promoted; the higher-tick (2) wins as the baseline.
-        assert_eq!(state.baselines.get(&(e, cid)), Some(&vec![4, 5, 6]));
+        assert_eq!(state.baselines[&(e, cid)].as_ref(), [4, 5, 6]);
         // Tick 3 still pending.
-        assert!(state.pending.contains_key(&(e, cid, 3)));
-        assert!(!state.pending.contains_key(&(e, cid, 1)));
-        assert!(!state.pending.contains_key(&(e, cid, 2)));
+        assert_eq!(state.pending[&(later, cid)].tick, 3);
+        assert!(!state.pending.contains_key(&(e, cid)));
     }
 
     #[cfg(feature = "interest")]
@@ -528,10 +547,12 @@ mod tests {
 
         for conn in [tracked, untracked] {
             let state = acks.ensure(conn);
-            state.baselines.insert((relevant, component), vec![1]);
-            state.baselines.insert((absent, component), vec![2]);
-            state.pending.insert((relevant, component, 3), vec![3]);
-            state.pending.insert((absent, component, 4), vec![4]);
+            state
+                .baselines
+                .insert((relevant, component), vec![1].into());
+            state.baselines.insert((absent, component), vec![2].into());
+            state.insert_pending(relevant, component, 3, vec![3]);
+            state.insert_pending(absent, component, 4, vec![4]);
         }
 
         acks.retain_connection_relevancy(tracked, &HashSet::from([relevant]));
@@ -539,16 +560,12 @@ mod tests {
         let tracked_state = acks.get(tracked).unwrap();
         assert!(tracked_state.baselines.contains_key(&(relevant, component)));
         assert!(!tracked_state.baselines.contains_key(&(absent, component)));
-        assert!(tracked_state
-            .pending
-            .contains_key(&(relevant, component, 3)));
-        assert!(!tracked_state.pending.contains_key(&(absent, component, 4)));
+        assert!(tracked_state.pending.contains_key(&(relevant, component)));
+        assert!(!tracked_state.pending.contains_key(&(absent, component)));
 
         let untracked_state = acks.get(untracked).unwrap();
         assert!(untracked_state.baselines.contains_key(&(absent, component)));
-        assert!(untracked_state
-            .pending
-            .contains_key(&(absent, component, 4)));
+        assert!(untracked_state.pending.contains_key(&(absent, component)));
     }
 
     #[test]
@@ -569,15 +586,15 @@ mod tests {
 
         let e = Entity::new(1, 1);
         let cid = ComponentTypeId(7);
-        state.pending.insert((e, cid, u32::MAX - 4), vec![0xaa; 4]);
-        state.pending.insert((e, cid, 1), vec![0xbb; 4]);
+        state.insert_pending(e, cid, u32::MAX - 4, vec![0xaa; 4]);
+        state.insert_pending(e, cid, 1, vec![0xbb; 4]);
 
         // Ack tick 1 is "after" u32::MAX - 5 under wraparound semantics.
         let new_tick = state.advance_ack(1);
         assert_eq!(new_tick, 1);
         // Latest wins as baseline. With wraparound-safe ordering, u32::MAX-4
         // is before 1, so 1's bytes are the baseline.
-        assert_eq!(state.baselines.get(&(e, cid)), Some(&vec![0xbb; 4]));
+        assert_eq!(state.baselines[&(e, cid)].as_ref(), [0xbb; 4]);
         assert!(state.pending.is_empty());
     }
 
@@ -586,12 +603,10 @@ mod tests {
         let mut state = ConnectionAckState::new();
         let entity = Entity::new(1, 1);
         let component = ComponentTypeId(7);
-        state
-            .pending
-            .insert((entity, component, u32::MAX - 2), vec![0xaa]);
+        state.insert_pending(entity, component, u32::MAX - 2, vec![0xaa]);
 
         assert_eq!(state.advance_ack(u32::MAX - 1), u32::MAX - 1);
-        assert_eq!(state.baselines.get(&(entity, component)), Some(&vec![0xaa]));
+        assert_eq!(state.baselines[&(entity, component)].as_ref(), [0xaa]);
     }
 
     #[test]
@@ -607,17 +622,18 @@ mod tests {
         let retained = (Entity::new(1, 1), ComponentTypeId(7));
         let removed = (Entity::new(2, 1), ComponentTypeId(7));
         state.initialize_membership([retained, removed]);
-        state.baselines.insert(retained, vec![1]);
-        state.baselines.insert(removed, vec![2]);
-        state.pending.insert((retained.0, retained.1, 3), vec![3]);
-        state.pending.insert((removed.0, removed.1, 4), vec![4]);
+        state.baselines.insert(retained, vec![1].into());
+        state.baselines.insert(removed, vec![2].into());
+        state.insert_pending(retained.0, retained.1, 3, vec![3]);
+        state.insert_pending(removed.0, removed.1, 4, vec![4]);
 
         state.retain_membership(&HashSet::from([retained]));
 
         assert_eq!(state.baselines.len(), 1);
         assert!(state.baselines.contains_key(&retained));
         assert_eq!(state.pending.len(), 1);
-        assert!(state.pending.contains_key(&(retained.0, retained.1, 3)));
+        assert!(state.pending.contains_key(&retained));
+        assert_eq!(state.pending_snapshot_bytes(), 1);
         assert_eq!(
             state.dirty_keys().collect::<HashSet<_>>(),
             HashSet::from([retained])
@@ -655,15 +671,19 @@ mod tests {
         assert_eq!(state.available_pending_slots(), MAX_PENDING_PER_CONN);
 
         for index in 0..MAX_PENDING_PER_CONN - 1 {
-            state.pending.insert(
-                (Entity::new(index as u32, 1), component, 1),
+            state.insert_pending(
+                Entity::new(index as u32, 1),
+                component,
+                1,
                 vec![index as u8],
             );
         }
         assert_eq!(state.available_pending_slots(), 1);
 
-        state.pending.insert(
-            (Entity::new(MAX_PENDING_PER_CONN as u32, 1), component, 1),
+        state.insert_pending(
+            Entity::new(MAX_PENDING_PER_CONN as u32, 1),
+            component,
+            1,
             vec![0xff],
         );
         assert_eq!(state.available_pending_slots(), 0);
@@ -682,15 +702,20 @@ mod tests {
         state.replace_pending(replaced, component, 3, vec![3], false);
 
         assert_eq!(state.pending.len(), 2);
-        assert_eq!(state.pending.get(&(replaced, component, 3)), Some(&vec![3]));
+        assert_eq!(state.pending[&(replaced, component)].tick, 3);
+        assert_eq!(state.pending[&(replaced, component)].snapshot.as_ref(), [3]);
         assert_eq!(
-            state.pending.get(&(retained, component, 2)),
-            Some(&vec![20])
+            state.pending[&(retained, component)].snapshot.as_ref(),
+            [20]
         );
         assert_eq!(
-            state.latest_pending_bytes((replaced, component)),
-            Some(&vec![3])
+            state
+                .latest_pending_bytes((replaced, component))
+                .unwrap()
+                .as_ref(),
+            [3]
         );
+        assert_eq!(state.pending_snapshot_bytes(), 2);
     }
 
     #[test]
@@ -703,7 +728,7 @@ mod tests {
 
         state.advance_ack(4);
 
-        assert_eq!(state.baselines.get(&acknowledged), Some(&vec![4]));
+        assert_eq!(state.baselines[&acknowledged].as_ref(), [4]);
         assert_eq!(
             state.dirty_keys().collect::<HashSet<_>>(),
             HashSet::from([acknowledged, unsent])
@@ -725,7 +750,8 @@ mod tests {
 
         state.advance_ack(4);
 
-        assert_eq!(state.baselines.get(&key), Some(&vec![4]));
+        assert!(!state.baselines.contains_key(&key));
+        assert_eq!(state.pending[&key].tick, 5);
         assert_eq!(state.dirty_keys().collect::<Vec<_>>(), vec![key]);
     }
 
@@ -734,22 +760,21 @@ mod tests {
     #[test]
     fn insert_pending_caps_at_max_per_conn() {
         let mut state = ConnectionAckState::new();
-        let e = Entity::new(0, 1);
         let cid = ComponentTypeId(42);
         // Fill the cap.
         for t in 1..=MAX_PENDING_PER_CONN as u32 {
-            let inserted = state.insert_pending(e, cid, t, vec![t as u8]);
+            let inserted = state.insert_pending(Entity::new(t, 1), cid, t, vec![t as u8]);
             assert!(inserted, "tick={t} should have been inserted");
         }
         assert_eq!(state.pending.len(), MAX_PENDING_PER_CONN);
         // One more push: oldest (tick=1) is evicted, new entry retained.
-        let inserted = state.insert_pending(e, cid, MAX_PENDING_PER_CONN as u32 + 1, vec![0xff]);
+        let newest = Entity::new(MAX_PENDING_PER_CONN as u32 + 1, 1);
+        let inserted =
+            state.insert_pending(newest, cid, MAX_PENDING_PER_CONN as u32 + 1, vec![0xff]);
         assert!(inserted);
         assert_eq!(state.pending.len(), MAX_PENDING_PER_CONN);
-        assert!(!state.pending.contains_key(&(e, cid, 1)));
-        assert!(state
-            .pending
-            .contains_key(&(e, cid, MAX_PENDING_PER_CONN as u32 + 1)));
+        assert!(!state.pending.contains_key(&(Entity::new(1, 1), cid)));
+        assert!(state.pending.contains_key(&(newest, cid)));
     }
 
     #[test]
@@ -764,7 +789,9 @@ mod tests {
             assert!(state.insert_pending(entity, component, tick, vec![tick as u8]));
         }
 
-        assert_eq!(state.pending.len(), MAX_PENDING_PER_CONN);
+        assert_eq!(state.pending.len(), 1);
+        assert_eq!(state.pending[&key].tick, MAX_PENDING_PER_CONN as u32 + 64);
+        assert_eq!(state.pending_snapshot_bytes(), 1);
         assert!(!state.needs_full_resync(key));
         assert!(state.dirty.contains(&key));
     }
@@ -776,7 +803,7 @@ mod tests {
         let target = Entity::new(0, 1);
         let target_key = (target, component);
         state.initialize_membership([target_key]);
-        state.baselines.insert(target_key, vec![0]);
+        state.baselines.insert(target_key, vec![0].into());
         state.insert_pending(target, component, 1, vec![1]);
 
         for tick in 2..=MAX_PENDING_PER_CONN as u32 {
@@ -789,13 +816,13 @@ mod tests {
             vec![0xff],
         );
 
-        assert!(!state.pending.contains_key(&(target, component, 1)));
+        assert!(!state.pending.contains_key(&target_key));
         assert!(state.needs_full_resync(target_key));
         assert!(state.dirty.contains(&target_key));
 
         state.advance_ack(MAX_PENDING_PER_CONN as u32 + 1);
         assert!(state.needs_full_resync(target_key));
-        assert_eq!(state.baselines.get(&target_key), Some(&vec![0]));
+        assert_eq!(state.baselines[&target_key].as_ref(), [0]);
 
         let resync_tick = MAX_PENDING_PER_CONN as u32 + 2;
         assert!(state.insert_full_resync_pending(target, component, resync_tick, vec![2],));
@@ -804,7 +831,7 @@ mod tests {
         state.advance_ack(resync_tick);
         assert!(!state.needs_full_resync(target_key));
         assert!(!state.has_full_resync_pending(target_key));
-        assert_eq!(state.baselines.get(&target_key), Some(&vec![2]));
+        assert_eq!(state.baselines[&target_key].as_ref(), [2]);
     }
 
     #[test]

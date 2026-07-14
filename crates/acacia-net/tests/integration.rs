@@ -466,7 +466,7 @@ fn interest_reentry_refreshes_after_ack_advances_while_absent() {
         !ack_state
             .pending
             .keys()
-            .any(|(entity, _component, _tick)| *entity == entity_a),
+            .any(|(entity, _component)| *entity == entity_a),
         "interest exit must discard pending snapshots"
     );
 
