@@ -22,6 +22,7 @@ public sealed class HttpFoundationTests
         using System.Net.Http;
         using System.Text;
         using System.Text.Json;
+        using System.Text.Json.Serialization;
         using System.Text.Json.Serialization.Metadata;
         using System.Threading;
         using System.Threading.Tasks;
@@ -45,8 +46,86 @@ public sealed class HttpFoundationTests
             }
         }
 
+        public sealed class CollectibleRequest
+        {
+            public CollectibleRequest(string value)
+            {
+                Value = value;
+            }
+
+            public string Value { get; }
+        }
+
+        public sealed class CollectibleRequestConverter : JsonConverter<CollectibleRequest>
+        {
+            public override CollectibleRequest Read(
+                ref Utf8JsonReader reader,
+                Type typeToConvert,
+                JsonSerializerOptions options)
+            {
+                _ = typeToConvert;
+                _ = options;
+                using JsonDocument document = JsonDocument.ParseValue(ref reader);
+                string value = document.RootElement.GetProperty("Value").GetString()
+                    ?? throw new JsonException("Collectible request value is missing.");
+                return new CollectibleRequest(value);
+            }
+
+            public override void Write(
+                Utf8JsonWriter writer,
+                CollectibleRequest value,
+                JsonSerializerOptions options)
+            {
+                _ = options;
+                writer.WriteStartObject();
+                writer.WriteString("Value", value.Value);
+                writer.WriteEndObject();
+            }
+        }
+
+        public sealed class CollectibleRequestResolver : IJsonTypeInfoResolver
+        {
+            private readonly CollectibleRequestConverter _converter = new();
+
+            public JsonTypeInfo? GetTypeInfo(Type type, JsonSerializerOptions options)
+            {
+                if (type != typeof(CollectibleRequest))
+                    return null;
+                JsonTypeInfo<CollectibleRequest> info =
+                    JsonMetadataServices.CreateValueInfo<CollectibleRequest>(options, _converter);
+                info.OriginatingResolver = this;
+                return info;
+            }
+        }
+
+        public sealed class CollectibleGatedHandler : HttpMessageHandler
+        {
+            private readonly TaskCompletionSource<bool> _entered = new(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            private readonly TaskCompletionSource<bool> _release = new(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+
+            public Task Entered => _entered.Task;
+
+            public void Release() => _release.TrySetResult(true);
+
+            protected override async Task<HttpResponseMessage> SendAsync(
+                HttpRequestMessage request,
+                CancellationToken cancellationToken)
+            {
+                _ = request;
+                _ = cancellationToken;
+                _entered.TrySetResult(true);
+                await _release.Task.ConfigureAwait(false);
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+        }
+
         public static class CollectibleHttpFixture
         {
+            private static CollectibleGatedHandler? s_gatedHandler;
+            private static CollectibleRequestResolver? s_requestResolver;
+
             public static void Register<T>(JsonTypeInfo<T> typeInfo) =>
                 HttpTypeRegistry.Register(typeInfo);
 
@@ -63,6 +142,35 @@ public sealed class HttpFoundationTests
                 AcaciaHttp.Configure(
                     new HttpClient(new CollectibleHandler()),
                     new AcaciaHttpOptions { MaxResponseBodyBytes = 2_222 });
+
+            public static void ConfigureDelayedTypedRequest()
+            {
+                s_requestResolver = new CollectibleRequestResolver();
+                var options = new JsonSerializerOptions { TypeInfoResolver = s_requestResolver };
+                HttpTypeRegistry.Register(
+                    (JsonTypeInfo<CollectibleRequest>)options.GetTypeInfo(typeof(CollectibleRequest)));
+                s_gatedHandler = new CollectibleGatedHandler();
+                AcaciaHttp.Configure(new HttpClient(s_gatedHandler));
+            }
+
+            public static Task<HttpResponseMessage> StartDelayedTypedRequest() =>
+                AcaciaHttp.PostAsync(
+                    new Uri("https://service.example/collectible"),
+                    new CollectibleRequest("gameplay"));
+
+            public static Task WaitForDelayedRequest() => s_gatedHandler!.Entered;
+
+            public static void ReleaseDelayedRequest() => s_gatedHandler?.Release();
+
+            public static WeakReference HandlerReference() => new(s_gatedHandler);
+
+            public static WeakReference ResolverReference() => new(s_requestResolver);
+
+            public static void DropDelayedReferences()
+            {
+                s_gatedHandler = null;
+                s_requestResolver = null;
+            }
         }
         """;
 
@@ -114,6 +222,21 @@ public sealed class HttpFoundationTests
         {
             AcaciaHttp.Configure(previousClient, previousOptions);
         }
+    }
+
+    [Fact]
+    public void GameplayTypedOutbound_DrainsBeforeCollectiblePipelineIsReleased()
+    {
+        (WeakReference context, WeakReference task, WeakReference handler, WeakReference resolver) =
+            RunCollectibleTypedOutboundGeneration();
+        Collect(task, handler, resolver, context);
+
+        Assert.False(task.IsAlive);
+        Assert.False(handler.IsAlive);
+        Assert.False(resolver.IsAlive);
+        Assert.False(context.IsAlive);
+        Assert.Equal(0, HttpTypeRegistry.ActiveGameplayRegistrationCount);
+        Assert.Equal(0, AcaciaHttp.ActiveOperationCountForTests);
     }
 
     [Fact]
@@ -447,6 +570,334 @@ public sealed class HttpFoundationTests
     }
 
     [Fact]
+    public async Task AcaciaHttp_PlayExitTimeoutRetainsRootUntilDelayedHandlerDrainsAndRetry()
+    {
+        PlayModeRuntime.ResetManagedPlayForTests();
+        AcaciaHttpOptions previousOptions = AcaciaHttp.DefaultOptions;
+        TimeSpan previousDrainTimeout = AcaciaHttp.PlayExitDrainTimeoutForTests;
+        var handler = new UncooperativeHttpHandler();
+        using var client = new HttpClient(handler);
+        HttpClient previousClient = AcaciaHttp.SwapClient(client);
+        Task<HttpResponseMessage>? pending = null;
+        try
+        {
+            AcaciaHttp.PlayExitDrainTimeoutForTests = TimeSpan.FromMilliseconds(50);
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginGeneration());
+            pending = AcaciaHttp.GetAsync(new Uri("https://service.example/delayed-exit"));
+            await handler.SendEntered.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(1, AcaciaHttp.ActiveOperationCountForTests);
+
+            Assert.Equal(
+                -1,
+                await Task.Run(PlayModeRuntime.InvokeBeginExit)
+                    .WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.True(ManagedServiceStartGate.IsBlockedForTests);
+            Assert.Equal(1, AcaciaHttp.ActiveOperationCountForTests);
+            Assert.False(pending.IsCompleted);
+            Assert.Throws<InvalidOperationException>(() =>
+            {
+                _ = AcaciaHttp.GetAsync(new Uri("https://service.example/rejected"));
+            });
+
+            handler.AllowSend();
+            OperationCanceledException cancellation =
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+            Assert.True(cancellation.CancellationToken.CanBeCanceled);
+            Assert.True(SpinWait.SpinUntil(
+                () => AcaciaHttp.ActiveOperationCountForTests == 0,
+                TimeSpan.FromSeconds(5)));
+
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginExit());
+            Assert.Equal(0, PlayModeRuntime.InvokeExit());
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginGeneration());
+            using HttpResponseMessage fresh = await AcaciaHttp.GetAsync(
+                new Uri("https://service.example/fresh-generation"));
+            Assert.Equal(HttpStatusCode.NoContent, fresh.StatusCode);
+        }
+        finally
+        {
+            handler.AllowSend();
+            if (pending is not null)
+            {
+                try
+                {
+                    using HttpResponseMessage response = await pending;
+                }
+                catch
+                {
+                }
+            }
+            AcaciaHttp.PlayExitDrainTimeoutForTests = previousDrainTimeout;
+            PlayModeRuntime.ResetManagedPlayForTests();
+            AcaciaHttp.Configure(previousClient, previousOptions);
+        }
+    }
+
+    [Fact]
+    public async Task AcaciaHttp_PlayExitWaitsForFinalPublicCompletionPublication()
+    {
+        PlayModeRuntime.ResetManagedPlayForTests();
+        AcaciaHttpOptions previousOptions = AcaciaHttp.DefaultOptions;
+        TimeSpan previousDrainTimeout = AcaciaHttp.PlayExitDrainTimeoutForTests;
+        using var client = new HttpClient(new TextHttpHandler("complete"));
+        HttpClient previousClient = AcaciaHttp.SwapClient(client);
+        var publicationEntered = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var releasePublication = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<HttpResponseMessage>? pending = null;
+        try
+        {
+            AcaciaHttp.PlayExitDrainTimeoutForTests = TimeSpan.FromMilliseconds(50);
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginGeneration());
+            AcaciaHttp.BeforeCompletionPublicationForTests = () =>
+            {
+                publicationEntered.TrySetResult(true);
+                releasePublication.Task.GetAwaiter().GetResult();
+            };
+            pending = Task.Run(() => AcaciaHttp.GetAsync(
+                new Uri("https://service.example/publication")));
+            await publicationEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal(1, AcaciaHttp.ActiveOperationCountForTests);
+            Assert.False(pending.IsCompleted);
+            Assert.Equal(
+                -1,
+                await Task.Run(PlayModeRuntime.InvokeBeginExit)
+                    .WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.Equal(1, AcaciaHttp.ActiveOperationCountForTests);
+
+            releasePublication.TrySetResult(true);
+            using HttpResponseMessage response = await pending.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal("complete", await response.Content.ReadAsStringAsync());
+            Assert.True(SpinWait.SpinUntil(
+                () => AcaciaHttp.ActiveOperationCountForTests == 0,
+                TimeSpan.FromSeconds(5)));
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginExit());
+            Assert.Equal(0, PlayModeRuntime.InvokeExit());
+        }
+        finally
+        {
+            releasePublication.TrySetResult(true);
+            AcaciaHttp.BeforeCompletionPublicationForTests = null;
+            if (pending is not null)
+            {
+                try
+                {
+                    using HttpResponseMessage response = await pending;
+                }
+                catch
+                {
+                }
+            }
+            AcaciaHttp.PlayExitDrainTimeoutForTests = previousDrainTimeout;
+            PlayModeRuntime.ResetManagedPlayForTests();
+            AcaciaHttp.Configure(previousClient, previousOptions);
+        }
+    }
+
+#if ACACIA_BROWSER
+    [Fact]
+    public async Task Browser_AcaciaHttpPlayExitAbandonsInFlightPublication()
+    {
+        PlayModeRuntime.ResetManagedPlayForTests();
+        AcaciaHttpOptions previousOptions = AcaciaHttp.DefaultOptions;
+        using var client = new HttpClient(new TextHttpHandler("stale"));
+        HttpClient previousClient = AcaciaHttp.SwapClient(client);
+        var publicationEntered = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var releasePublication = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<HttpResponseMessage>? abandoned = null;
+        try
+        {
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginGeneration());
+            AcaciaHttp.BeforeCompletionPublicationForTests = () =>
+            {
+                publicationEntered.TrySetResult(true);
+                releasePublication.Task.GetAwaiter().GetResult();
+            };
+            Task creation = Task.Run(() =>
+            {
+                abandoned = AcaciaHttp.GetAsync(
+                    new Uri("https://service.example/browser-publication"));
+            });
+            await publicationEntered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginExit());
+            Assert.Equal(0, PlayModeRuntime.InvokeExit());
+            releasePublication.TrySetResult(true);
+            await creation.WaitAsync(TimeSpan.FromSeconds(2));
+
+            Assert.NotNull(abandoned);
+            Assert.False(abandoned.IsCompleted);
+            Assert.Equal(0, AcaciaHttp.ActiveOperationCountForTests);
+        }
+        finally
+        {
+            releasePublication.TrySetResult(true);
+            AcaciaHttp.BeforeCompletionPublicationForTests = null;
+            PlayModeRuntime.ResetManagedPlayForTests();
+            AcaciaHttp.Configure(previousClient, previousOptions);
+        }
+    }
+
+    [Fact]
+    public async Task Browser_AcaciaHttpPlayExitAbandonsCanceledPublicCompletion()
+    {
+        PlayModeRuntime.ResetManagedPlayForTests();
+        AcaciaHttpOptions previousOptions = AcaciaHttp.DefaultOptions;
+        var handler = new CancellationObservingHttpHandler();
+        using var client = new HttpClient(handler);
+        HttpClient previousClient = AcaciaHttp.SwapClient(client);
+        try
+        {
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginGeneration());
+            Task<HttpResponseMessage> pending = AcaciaHttp.GetAsync(
+                new Uri("https://service.example/browser-cancel"));
+            await handler.SendEntered.WaitAsync(TimeSpan.FromSeconds(2));
+
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginExit());
+            Assert.Equal(0, PlayModeRuntime.InvokeExit());
+            await handler.CancellationObserved.WaitAsync(TimeSpan.FromSeconds(2));
+            await Task.Delay(50);
+
+            Assert.False(pending.IsCompleted);
+            Assert.Equal(0, AcaciaHttp.ActiveOperationCountForTests);
+        }
+        finally
+        {
+            PlayModeRuntime.ResetManagedPlayForTests();
+            AcaciaHttp.Configure(previousClient, previousOptions);
+        }
+    }
+
+    [Fact]
+    public async Task Browser_AcaciaHttpLateCompletionIsDisposedAndCannotReachNextGeneration()
+    {
+        PlayModeRuntime.ResetManagedPlayForTests();
+        AcaciaHttpOptions previousOptions = AcaciaHttp.DefaultOptions;
+        using var lateResponse = new TrackingHttpResponseMessage(HttpStatusCode.NoContent);
+        var lateHandler = new UncooperativeResponseHttpHandler(lateResponse);
+        using var lateClient = new HttpClient(lateHandler);
+        HttpClient previousClient = AcaciaHttp.SwapClient(lateClient);
+        using var freshResponse = new HttpResponseMessage(HttpStatusCode.NoContent);
+        var freshHandler = new GatedHttpHandler(freshResponse);
+        using var freshClient = new HttpClient(freshHandler);
+        try
+        {
+            Task<HttpResponseMessage> abandoned = AcaciaHttp.GetAsync(
+                new Uri("https://service.example/browser-late"));
+            await lateHandler.SendEntered.WaitAsync(TimeSpan.FromSeconds(2));
+
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginExit());
+            Assert.Equal(0, PlayModeRuntime.InvokeExit());
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginGeneration());
+            AcaciaHttp.Configure(freshClient, previousOptions);
+            Task<HttpResponseMessage> fresh = AcaciaHttp.GetAsync(
+                new Uri("https://service.example/browser-fresh"));
+            await freshHandler.SendEntered.WaitAsync(TimeSpan.FromSeconds(2));
+
+            lateHandler.AllowSend();
+            await lateResponse.Disposed.WaitAsync(TimeSpan.FromSeconds(2));
+            await Task.Delay(50);
+            Assert.False(abandoned.IsCompleted);
+            Assert.False(fresh.IsCompleted);
+            Assert.Equal(1, AcaciaHttp.ActiveOperationCountForTests);
+
+            freshHandler.AllowSend();
+            using HttpResponseMessage completedFresh = await fresh.WaitAsync(TimeSpan.FromSeconds(2));
+            Assert.Same(freshResponse, completedFresh);
+            Assert.True(SpinWait.SpinUntil(
+                () => AcaciaHttp.ActiveOperationCountForTests == 0,
+                TimeSpan.FromSeconds(2)));
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginExit());
+            Assert.Equal(0, PlayModeRuntime.InvokeExit());
+        }
+        finally
+        {
+            lateHandler.AllowSend();
+            freshHandler.AllowSend();
+            PlayModeRuntime.ResetManagedPlayForTests();
+            AcaciaHttp.Configure(previousClient, previousOptions);
+        }
+    }
+#endif
+
+    [Fact]
+    public async Task AcaciaHttp_UnrelatedCancellationIsNotMappedToTimeout()
+    {
+        PlayModeRuntime.ResetManagedPlayForTests();
+        AcaciaHttpOptions previousOptions = AcaciaHttp.DefaultOptions;
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        using var client = new HttpClient(new UnrelatedCancellationHttpHandler(cancellation.Token));
+        HttpClient previousClient = AcaciaHttp.SwapClient(client);
+        try
+        {
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginGeneration());
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => AcaciaHttp.GetAsync(new Uri("https://service.example/unrelated")));
+            Assert.True(SpinWait.SpinUntil(
+                () => AcaciaHttp.ActiveOperationCountForTests == 0,
+                TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            PlayModeRuntime.ResetManagedPlayForTests();
+            AcaciaHttp.Configure(previousClient, previousOptions);
+        }
+    }
+
+    [Fact]
+    public async Task AcaciaHttp_GenerationAndCallerCancellationKeepTheirClassification()
+    {
+        PlayModeRuntime.ResetManagedPlayForTests();
+        AcaciaHttpOptions previousOptions = AcaciaHttp.DefaultOptions;
+        var generationHandler = new GatedHttpHandler(
+            new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var generationClient = new HttpClient(generationHandler);
+        HttpClient previousClient = AcaciaHttp.SwapClient(generationClient);
+        var callerHandler = new GatedHttpHandler(
+            new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var callerClient = new HttpClient(callerHandler);
+        using var callerCancellation = new CancellationTokenSource();
+        try
+        {
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginGeneration());
+            Task<HttpResponseMessage> generationRequest = AcaciaHttp.GetAsync(
+                new Uri("https://service.example/generation-cancel"));
+            await generationHandler.SendEntered.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(0, await Task.Run(PlayModeRuntime.InvokeBeginExit));
+            OperationCanceledException generationFailure =
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => generationRequest);
+            Assert.True(generationFailure.CancellationToken.CanBeCanceled);
+            Assert.Equal(0, PlayModeRuntime.InvokeExit());
+
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginGeneration());
+            AcaciaHttp.Configure(callerClient, previousOptions);
+            Task<HttpResponseMessage> callerRequest = AcaciaHttp.GetAsync(
+                new Uri("https://service.example/caller-cancel"),
+                callerCancellation.Token);
+            await callerHandler.SendEntered.WaitAsync(TimeSpan.FromSeconds(5));
+            callerCancellation.Cancel();
+            OperationCanceledException callerFailure =
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => callerRequest);
+            Assert.Equal(callerCancellation.Token, callerFailure.CancellationToken);
+            Assert.True(SpinWait.SpinUntil(
+                () => AcaciaHttp.ActiveOperationCountForTests == 0,
+                TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            generationHandler.AllowSend();
+            callerHandler.AllowSend();
+            PlayModeRuntime.ResetManagedPlayForTests();
+            AcaciaHttp.Configure(previousClient, previousOptions);
+        }
+    }
+
+    [Fact]
     public async Task NativeRequestDeadline_CapsManagedDispatchWithoutRestartingTheClock()
     {
         var backends = new List<FakeHttpServerBackend>();
@@ -702,6 +1153,43 @@ public sealed class HttpFoundationTests
     }
 
     [Fact]
+    public async Task DisposeAsync_RetiresRoutesAndUnregistersTheServer()
+    {
+        var backend = new FakeHttpServerBackend(9203);
+        var server = new HttpServer(() => backend);
+        HttpRouteGroup retiredRoot = server.Routes;
+        HttpRoute retiredRoute = server.MapGet("/ready", _ => HttpResults.Ok());
+        Assert.True(HttpServer.IsTrackedForPlayExitForTests(server));
+        await server.StartAsync();
+
+        await server.DisposeAsync();
+
+        Assert.False(HttpServer.IsTrackedForPlayExitForTests(server));
+        Assert.NotSame(retiredRoot, server.Routes);
+        Assert.Throws<ObjectDisposedException>(
+            () => retiredRoute.Use((context, next) => next(context)));
+        Assert.Equal(1, backend.StopCalls);
+    }
+
+    [Fact]
+    public async Task AdministrativePlayExit_DoesNotWaitForAnActiveLifecycleOperation()
+    {
+        var backend = new BlockingStopHttpServerBackend();
+        await using var server = new HttpServer(() => backend);
+        server.MapGet("/ready", _ => HttpResults.Ok());
+        await server.StartAsync();
+
+        Task stop = server.StopAsync().AsTask();
+        await backend.StopEntered.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.False(server.ResetForPlayExit());
+        Assert.Equal(0, backend.AbandonCalls);
+
+        backend.AllowStop();
+        await stop;
+    }
+
+    [Fact]
     public async Task FailedDispose_CanBeRetriedWithoutReopeningTheServer()
     {
         var backend = new FakeHttpServerBackend(9202, stopFailures: 1);
@@ -711,11 +1199,13 @@ public sealed class HttpFoundationTests
 
         await Assert.ThrowsAsync<TimeoutException>(() => server.DisposeAsync().AsTask());
         Assert.Equal(HttpServerState.Stopping, server.State);
+        Assert.True(HttpServer.IsTrackedForPlayExitForTests(server));
         Assert.Throws<InvalidOperationException>(() => server.Start());
 
         await server.DisposeAsync();
 
         Assert.Equal(HttpServerState.Stopped, server.State);
+        Assert.False(HttpServer.IsTrackedForPlayExitForTests(server));
         Assert.Equal(2, backend.StopCalls);
         await Assert.ThrowsAsync<ObjectDisposedException>(() => server.StartAsync().AsTask());
     }
@@ -755,6 +1245,20 @@ public sealed class HttpFoundationTests
         Assert.False(backend.Stopped);
         await server.StopAsync();
         Assert.Equal(HttpServerState.Stopped, server.State);
+    }
+
+    [Fact]
+    public async Task FatalServiceDispatch_IsNotConvertedIntoAnHttpResponse()
+    {
+        var backends = new List<FakeHttpServerBackend>();
+        await using var server = CreateServer(backends);
+        server.MapGet("/fatal", _ => throw new ScriptDispatchFatalException("fatal dispatch"));
+
+        await server.StartAsync();
+
+        await Assert.ThrowsAsync<ScriptDispatchFatalException>(
+            () => backends[0].SendAsync("GET", "/fatal").AsTask());
+        await server.StopAsync();
     }
 
     [Fact]
@@ -820,6 +1324,270 @@ public sealed class HttpFoundationTests
         Assert.Equal(200, response.StatusCode);
         Assert.Equal("new", Encoding.UTF8.GetString(response.Body.Span));
         await server.StopAsync();
+    }
+
+    [Fact]
+    public async Task AdministrativePlayExit_AbandonsWithoutNormalStopAndRetiresRoutes()
+    {
+        var backends = new List<FakeHttpServerBackend>();
+        await using var server = CreateServer(backends);
+        HttpRoute retiredRoute = server.MapGet("/generation", _ => HttpResults.Text("old"));
+
+        await server.StartAsync();
+
+        Assert.True(server.ResetForPlayExit());
+        Assert.Equal(HttpServerState.Stopped, server.State);
+        Assert.Null(server.Status.Binding);
+        Assert.Equal(0, backends[0].StopCalls);
+        Assert.Equal(1, backends[0].AbandonCalls);
+        Assert.Throws<InvalidOperationException>(() => retiredRoute.Use((context, next) => next(context)));
+
+        server.MapGet("/generation", _ => HttpResults.Text("new"));
+        await server.StartAsync();
+        HttpBackendResponse response = await backends[1].SendAsync("GET", "/generation");
+
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal("new", Encoding.UTF8.GetString(response.Body.Span));
+        await server.StopAsync();
+    }
+
+    [Fact]
+    public async Task AdministrativePlayExit_ResetAllIncludesCustomServerInstances()
+    {
+        var backends = new List<FakeHttpServerBackend>();
+        await using var customServer = CreateServer(backends);
+        HttpRoute retiredRoute = customServer.MapGet("/custom", _ => HttpResults.Ok());
+        await customServer.StartAsync();
+
+        Assert.True(HttpServer.ResetAllForPlayExit());
+
+        Assert.Equal(HttpServerState.Stopped, customServer.State);
+        Assert.Equal(1, backends[0].AbandonCalls);
+        Assert.Equal(0, backends[0].StopCalls);
+        Assert.Throws<InvalidOperationException>(
+            () => retiredRoute.Use((context, next) => next(context)));
+    }
+
+    [Fact]
+    public async Task AdministrativePlayExit_RetainsRootsUntilServiceWorkerCompletes()
+    {
+        var backends = new List<FakeHttpServerBackend>();
+        await using var server = CreateServer(backends);
+        var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int cancellationCallbacks = 0;
+        server.MapGet("/hold", async (_, cancellationToken) =>
+        {
+            using CancellationTokenRegistration registration = cancellationToken.Register(
+                () => Interlocked.Increment(ref cancellationCallbacks));
+            entered.TrySetResult(true);
+            await release.Task.ConfigureAwait(false);
+            return HttpResults.Ok();
+        });
+
+        await server.StartAsync();
+        ValueTask<HttpBackendResponse> pending = backends[0].SendAsync("GET", "/hold");
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.False(server.ResetForPlayExit());
+        Assert.Equal(HttpServerState.Stopping, server.State);
+        Assert.Equal(0, Volatile.Read(ref cancellationCallbacks));
+
+        release.TrySetResult(true);
+        Assert.Equal(200, (await pending).StatusCode);
+
+        bool reset = false;
+        for (int attempt = 0; attempt < 20 && !reset; attempt++)
+        {
+            reset = server.ResetForPlayExit();
+            if (!reset)
+                await Task.Delay(10);
+        }
+
+        Assert.True(reset);
+        Assert.Equal(HttpServerState.Stopped, server.State);
+        Assert.Equal(0, Volatile.Read(ref cancellationCallbacks));
+    }
+
+    [Fact]
+    public async Task AdministrativePlayExit_CompletesQueuedWorldWorkWithoutRunningItsHandler()
+    {
+        var backends = new List<FakeHttpServerBackend>();
+        await using var server = CreateServer(backends);
+        var enqueued = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var continuationEntered = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseContinuation = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        int handlerCalls = 0;
+        HttpRoute route = server.MapWorldGet("/hold", _ =>
+        {
+            Interlocked.Increment(ref handlerCalls);
+            return HttpResults.Ok();
+        });
+        route.Use(async (context, next) =>
+        {
+            _ = context;
+            ValueTask<HttpResult> pending = next(context);
+            enqueued.TrySetResult(true);
+            HttpResult result = await pending;
+            continuationEntered.TrySetResult(true);
+            await releaseContinuation.Task.ConfigureAwait(false);
+            return result;
+        });
+
+        await server.StartAsync();
+        ValueTask<HttpBackendResponse> response = backends[0].SendAsync(
+            "GET",
+            "/hold",
+            execution: HttpBackendExecution.World);
+        await enqueued.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.False(server.ResetForPlayExit());
+        await continuationEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(0, Volatile.Read(ref handlerCalls));
+
+        releaseContinuation.TrySetResult(true);
+        Assert.Equal(503, (await response).StatusCode);
+
+        bool reset = false;
+        for (int attempt = 0; attempt < 20 && !reset; attempt++)
+        {
+            reset = server.ResetForPlayExit();
+            if (!reset)
+                await Task.Delay(10);
+        }
+
+        Assert.True(reset);
+        Assert.Equal(0, Volatile.Read(ref handlerCalls));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (
+        WeakReference Context,
+        WeakReference Task,
+        WeakReference Handler,
+        WeakReference Resolver)
+        RunCollectibleTypedOutboundGeneration()
+    {
+        PlayModeRuntime.ResetManagedPlayForTests();
+        TimeSpan previousDrainTimeout = AcaciaHttp.PlayExitDrainTimeoutForTests;
+        var context = new HttpFixtureLoadContext("HttpCollectibleOutboundGenerationTest");
+        Assembly fixture = LoadCollectibleFixture(context);
+        Type fixtureType = fixture.GetType("CollectibleHttpFixture", throwOnError: true)!;
+        MethodInfo configure = fixtureType.GetMethod(
+            "ConfigureDelayedTypedRequest",
+            BindingFlags.Public | BindingFlags.Static)!;
+        MethodInfo start = fixtureType.GetMethod(
+            "StartDelayedTypedRequest",
+            BindingFlags.Public | BindingFlags.Static)!;
+        MethodInfo wait = fixtureType.GetMethod(
+            "WaitForDelayedRequest",
+            BindingFlags.Public | BindingFlags.Static)!;
+        MethodInfo release = fixtureType.GetMethod(
+            "ReleaseDelayedRequest",
+            BindingFlags.Public | BindingFlags.Static)!;
+        MethodInfo handlerReference = fixtureType.GetMethod(
+            "HandlerReference",
+            BindingFlags.Public | BindingFlags.Static)!;
+        MethodInfo resolverReference = fixtureType.GetMethod(
+            "ResolverReference",
+            BindingFlags.Public | BindingFlags.Static)!;
+        MethodInfo dropReferences = fixtureType.GetMethod(
+            "DropDelayedReferences",
+            BindingFlags.Public | BindingFlags.Static)!;
+        var contextReference = new WeakReference(context);
+        WeakReference? handler = null;
+        WeakReference? resolver = null;
+        WeakReference? task = null;
+        Task<HttpResponseMessage>? pending = null;
+        bool scopeActive = false;
+        bool referencesDropped = false;
+        bool unloadRequested = false;
+        try
+        {
+            AcaciaHttp.PlayExitDrainTimeoutForTests = TimeSpan.FromMilliseconds(50);
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginGeneration());
+            HttpTypeRegistry.BeginGameplayScope(context);
+            scopeActive = true;
+            _ = configure.Invoke(null, null);
+            handler = (WeakReference)handlerReference.Invoke(null, null)!;
+            resolver = (WeakReference)resolverReference.Invoke(null, null)!;
+            pending = (Task<HttpResponseMessage>)start.Invoke(null, null)!;
+            ((Task)wait.Invoke(null, null)!).WaitAsync(TimeSpan.FromSeconds(5))
+                .GetAwaiter()
+                .GetResult();
+
+            Assert.Equal(1, AcaciaHttp.ActiveOperationCountForTests);
+            Assert.Equal(-1, PlayModeRuntime.InvokeBeginExit());
+            Assert.Equal(1, AcaciaHttp.ActiveOperationCountForTests);
+            Assert.True(contextReference.IsAlive);
+            Assert.True(handler.IsAlive);
+            Assert.True(resolver.IsAlive);
+
+            _ = release.Invoke(null, null);
+            task = AssertCanceledAndReleaseTaskReference(ref pending);
+            Assert.True(SpinWait.SpinUntil(
+                () => AcaciaHttp.ActiveOperationCountForTests == 0,
+                TimeSpan.FromSeconds(5)));
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginExit());
+
+            HttpTypeRegistry.EndGameplayScope(context);
+            scopeActive = false;
+            _ = dropReferences.Invoke(null, null);
+            referencesDropped = true;
+            Assert.Equal(0, PlayModeRuntime.InvokeExit());
+            context.Unload();
+            unloadRequested = true;
+        }
+        finally
+        {
+            _ = release.Invoke(null, null);
+            if (pending is not null)
+            {
+                try
+                {
+                    using HttpResponseMessage response = pending.WaitAsync(TimeSpan.FromSeconds(5))
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch
+                {
+                }
+            }
+            if (scopeActive)
+                HttpTypeRegistry.EndGameplayScope(context);
+            if (!referencesDropped)
+                _ = dropReferences.Invoke(null, null);
+            if (!unloadRequested)
+                context.Unload();
+            AcaciaHttp.PlayExitDrainTimeoutForTests = previousDrainTimeout;
+            PlayModeRuntime.ResetManagedPlayForTests();
+        }
+        return (contextReference, task!, handler!, resolver!);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference AssertCanceledAndReleaseTaskReference(
+        ref Task<HttpResponseMessage>? pending)
+    {
+        Task<HttpResponseMessage> task = pending
+            ?? throw new InvalidOperationException("The collectible HTTP request was not started.");
+        var reference = new WeakReference(task);
+        try
+        {
+            long deadline = Environment.TickCount64 + 5_000;
+            var spinner = new SpinWait();
+            while (!task.IsCompleted && Environment.TickCount64 < deadline)
+                spinner.SpinOnce();
+            Assert.True(task.IsCompleted);
+            Assert.True(task.IsCanceled);
+            return reference;
+        }
+        finally
+        {
+            pending = null;
+        }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -988,6 +1756,7 @@ public sealed class HttpFoundationTests
         internal bool Stopped { get; private set; }
         internal bool Ready { get; private set; }
         internal int StopCalls { get; private set; }
+        internal int AbandonCalls { get; private set; }
 
         public ValueTask<HttpBackendBinding> StartAsync(
             HttpServerOptions options,
@@ -1022,6 +1791,17 @@ public sealed class HttpFoundationTests
             Ready = false;
             return ValueTask.CompletedTask;
         }
+
+        public bool AbandonAfterNativeStop()
+        {
+            AbandonCalls++;
+            _dispatcher = null;
+            Stopped = true;
+            Ready = false;
+            return true;
+        }
+
+        public bool QuiesceForPlayExit() => true;
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
@@ -1075,6 +1855,7 @@ public sealed class HttpFoundationTests
         internal int StartCalls { get; private set; }
         internal int StopCalls { get; private set; }
         internal int DisposeCalls { get; private set; }
+        internal int AbandonCalls { get; private set; }
 
         public ValueTask<HttpBackendBinding> StartAsync(
             HttpServerOptions options,
@@ -1097,6 +1878,14 @@ public sealed class HttpFoundationTests
             _stopEntered.TrySetResult(null);
             await _allowStop.Task.WaitAsync(cancellationToken);
         }
+
+        public bool AbandonAfterNativeStop()
+        {
+            AbandonCalls++;
+            return true;
+        }
+
+        public bool QuiesceForPlayExit() => true;
 
         public ValueTask DisposeAsync()
         {
@@ -1178,6 +1967,129 @@ public sealed class HttpFoundationTests
             _ = request;
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             throw new InvalidOperationException("The cancellation delay unexpectedly completed.");
+        }
+    }
+
+#if ACACIA_BROWSER
+    private sealed class CancellationObservingHttpHandler : HttpMessageHandler
+    {
+        private readonly TaskCompletionSource<bool> _sendEntered = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<bool> _cancellationObserved = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal Task SendEntered => _sendEntered.Task;
+        internal Task CancellationObserved => _cancellationObserved.Task;
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            _ = request;
+            _sendEntered.TrySetResult(true);
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                throw new InvalidOperationException("The cancellation delay unexpectedly completed.");
+            }
+            finally
+            {
+                if (cancellationToken.IsCancellationRequested)
+                    _cancellationObserved.TrySetResult(true);
+            }
+        }
+    }
+
+    private sealed class UncooperativeResponseHttpHandler : HttpMessageHandler
+    {
+        private readonly HttpResponseMessage _response;
+        private readonly TaskCompletionSource<bool> _sendEntered = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<bool> _allowSend = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal UncooperativeResponseHttpHandler(HttpResponseMessage response)
+        {
+            _response = response;
+        }
+
+        internal Task SendEntered => _sendEntered.Task;
+
+        internal void AllowSend() => _allowSend.TrySetResult(true);
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            _ = request;
+            _ = cancellationToken;
+            _sendEntered.TrySetResult(true);
+            await _allowSend.Task.ConfigureAwait(false);
+            return _response;
+        }
+    }
+
+    private sealed class TrackingHttpResponseMessage : HttpResponseMessage
+    {
+        private readonly TaskCompletionSource<bool> _disposed = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal TrackingHttpResponseMessage(HttpStatusCode statusCode)
+            : base(statusCode)
+        {
+        }
+
+        internal Task Disposed => _disposed.Task;
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                _disposed.TrySetResult(true);
+            base.Dispose(disposing);
+        }
+    }
+#endif
+
+    private sealed class UncooperativeHttpHandler : HttpMessageHandler
+    {
+        private readonly TaskCompletionSource<bool> _sendEntered = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<bool> _allowSend = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal Task SendEntered => _sendEntered.Task;
+
+        internal void AllowSend() => _allowSend.TrySetResult(true);
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            _ = request;
+            _ = cancellationToken;
+            _sendEntered.TrySetResult(true);
+            await _allowSend.Task.ConfigureAwait(false);
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        }
+    }
+
+    private sealed class UnrelatedCancellationHttpHandler : HttpMessageHandler
+    {
+        private readonly CancellationToken _cancellationToken;
+
+        internal UnrelatedCancellationHttpHandler(CancellationToken cancellationToken)
+        {
+            _cancellationToken = cancellationToken;
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            _ = request;
+            _ = cancellationToken;
+            return Task.FromException<HttpResponseMessage>(
+                new OperationCanceledException(_cancellationToken));
         }
     }
 

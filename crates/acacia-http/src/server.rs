@@ -740,6 +740,10 @@ impl HttpServer {
 
     pub fn start(&self, config: HttpServerConfig) -> Result<HttpStartInfo, HttpError> {
         config.validate()?;
+        #[cfg(feature = "ffi")]
+        let _managed_play_admission =
+            acacia_scripting_core::dispatch::enter_managed_play_service_start()
+                .map_err(HttpError::Runtime)?;
         let _transition = lock(&self.inner.transition);
         let mut lifecycle = lock(&self.inner.lifecycle);
         if lifecycle.state != HttpServerState::Stopped {

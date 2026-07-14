@@ -112,6 +112,9 @@ public sealed record HttpServerOptions
 
 public sealed class HttpServer : IDisposable, IAsyncDisposable
 {
+    private static readonly object s_playExitSync = new();
+    private static readonly HashSet<HttpServer> s_playExitServers = new();
+
     private readonly object _sync = new();
     private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
     private readonly Func<IHttpServerBackend> _backendFactory;
@@ -129,6 +132,7 @@ public sealed class HttpServer : IDisposable, IAsyncDisposable
     private HttpServerLifetimeState _lifetimeState;
     private Task? _disposeTask;
     private int _routeEpoch;
+    private bool _managedPlayClosing;
 
     public HttpServer()
         : this(HttpBackendProvider.Create)
@@ -347,6 +351,7 @@ public sealed class HttpServer : IDisposable, IAsyncDisposable
         lock (_sync)
         {
             ThrowIfDisposalStarted();
+            ThrowIfManagedPlayClosing();
             if (_state != HttpServerState.Running || _backend is null)
                 throw new InvalidOperationException("HTTP server readiness can only change while running.");
             _backend.SetReady(ready);
@@ -358,6 +363,11 @@ public sealed class HttpServer : IDisposable, IAsyncDisposable
         HttpServerOptions? options = null,
         CancellationToken cancellationToken = default)
     {
+#if ACACIA_BROWSER
+        throw new PlatformNotSupportedException(
+            "Browser builds cannot start an HTTP server. Deploy an acacia build --server binary for server HTTP routes.");
+#else
+        using IDisposable admission = ManagedServiceStartGate.Enter();
         HttpHandlerExecutionScope.ThrowIfActive();
         options ??= new HttpServerOptions();
         options.Validate();
@@ -371,6 +381,7 @@ public sealed class HttpServer : IDisposable, IAsyncDisposable
             {
                 if (_state is not HttpServerState.Stopped and not HttpServerState.Faulted)
                     throw new InvalidOperationException($"HTTP server cannot start while {_state}.");
+                RegisterForPlayExit(this);
                 routes = new List<HttpRouteDefinition>(_routes);
                 _state = HttpServerState.Starting;
                 _binding = null;
@@ -444,14 +455,25 @@ public sealed class HttpServer : IDisposable, IAsyncDisposable
         {
             _lifecycleGate.Release();
         }
+#endif
     }
 
     public async ValueTask StopAsync(CancellationToken cancellationToken = default)
     {
         HttpHandlerExecutionScope.ThrowIfActive();
+        lock (_sync)
+        {
+            if (_managedPlayClosing)
+                return;
+        }
         await _lifecycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            lock (_sync)
+            {
+                if (_managedPlayClosing)
+                    return;
+            }
             ThrowIfDisposalStarted();
             await StopCoreAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -468,6 +490,8 @@ public sealed class HttpServer : IDisposable, IAsyncDisposable
         Task disposeTask;
         lock (_sync)
         {
+            if (_managedPlayClosing)
+                return ValueTask.CompletedTask;
             if (_disposeTask is not null)
                 return new ValueTask(_disposeTask);
             if (_lifetimeState == HttpServerLifetimeState.Disposed)
@@ -491,6 +515,7 @@ public sealed class HttpServer : IDisposable, IAsyncDisposable
 
     internal void MutateRoutes(int routeEpoch, Action mutation)
     {
+        using IDisposable admission = ManagedServiceStartGate.Enter();
         ArgumentNullException.ThrowIfNull(mutation);
         lock (_sync)
         {
@@ -499,6 +524,7 @@ public sealed class HttpServer : IDisposable, IAsyncDisposable
                 throw new InvalidOperationException("HTTP routes can only be changed while the server is stopped.");
             if (routeEpoch != _routeEpoch)
                 throw new InvalidOperationException("The HTTP route handle belongs to a retired gameplay scope.");
+            RegisterForPlayExit(this);
             mutation();
         }
     }
@@ -543,12 +569,125 @@ public sealed class HttpServer : IDisposable, IAsyncDisposable
                 _routes.Clear();
                 _rootDefinition = new HttpRouteGroupDefinition("", null, _routeEpoch);
                 Volatile.Write(ref _rootGroup, new HttpRouteGroup(this, _rootDefinition));
+                UnregisterForPlayExit(this);
             }
         }
         finally
         {
             _lifecycleGate.Release();
         }
+    }
+
+    internal bool ResetForPlayExit()
+    {
+        if (!_lifecycleGate.Wait(0))
+            return false;
+
+        try
+        {
+            IHttpServerBackend? backend;
+            HttpServerRun? run;
+            int nextRouteEpoch;
+            lock (_sync)
+            {
+                if (_lifetimeState == HttpServerLifetimeState.DisposeRequested)
+                    return false;
+                backend = _backend;
+                run = _run;
+                nextRouteEpoch = checked(_routeEpoch + 1);
+                _state = HttpServerState.Stopping;
+                _ready = false;
+            }
+
+            bool runAbandoned = run?.AbandonForPlayExit() ?? true;
+            bool backendAbandoned = backend?.AbandonAfterNativeStop() ?? true;
+            if (!runAbandoned || !backendAbandoned)
+                return false;
+
+            lock (_sync)
+            {
+                _backend = null;
+                _run = null;
+                _binding = null;
+                _stats = HttpServerStats.Empty;
+                _ready = false;
+                _generation = 0;
+                _error = null;
+                _state = HttpServerState.Stopped;
+                _managedPlayClosing = false;
+                _routeEpoch = nextRouteEpoch;
+                _routes.Clear();
+                _rootDefinition = new HttpRouteGroupDefinition("", null, _routeEpoch);
+                Volatile.Write(ref _rootGroup, new HttpRouteGroup(this, _rootDefinition));
+                UnregisterForPlayExit(this);
+            }
+            return true;
+        }
+        finally
+        {
+            _lifecycleGate.Release();
+        }
+    }
+
+    internal bool QuiesceForPlayExit()
+    {
+        if (!_lifecycleGate.Wait(0))
+            return false;
+        IHttpServerBackend? backend;
+        HttpServerRun? run;
+        try
+        {
+            lock (_sync)
+            {
+                if (_lifetimeState == HttpServerLifetimeState.DisposeRequested)
+                    return false;
+                backend = _backend;
+                run = _run;
+                _managedPlayClosing = true;
+                _ready = false;
+                if (_state != HttpServerState.Stopped)
+                    _state = HttpServerState.Stopping;
+            }
+        }
+        finally
+        {
+            _lifecycleGate.Release();
+        }
+
+        bool succeeded = true;
+        try
+        {
+            run?.Cancel();
+        }
+        catch
+        {
+            succeeded = false;
+        }
+        try
+        {
+#if ACACIA_BROWSER
+            succeeded &= run?.IsQuiesced ?? true;
+#else
+            run?.WaitForWorkersAsync(CancellationToken.None)
+                .AsTask()
+                .GetAwaiter()
+                .GetResult();
+#endif
+        }
+        catch
+        {
+            succeeded = false;
+        }
+        try
+        {
+            succeeded &= run?.IsQuiesced ?? true;
+            succeeded &= backend?.QuiesceForPlayExit() ?? true;
+        }
+        catch
+        {
+            succeeded = false;
+        }
+        return succeeded;
     }
 
     private async Task StopCoreAsync(CancellationToken cancellationToken)
@@ -661,7 +800,17 @@ public sealed class HttpServer : IDisposable, IAsyncDisposable
             {
                 await StopCoreAsync(CancellationToken.None).ConfigureAwait(false);
                 lock (_sync)
+                {
+                    int nextRouteEpoch = checked(_routeEpoch + 1);
+                    var rootDefinition = new HttpRouteGroupDefinition("", null, nextRouteEpoch);
+                    var rootGroup = new HttpRouteGroup(this, rootDefinition);
+                    _routeEpoch = nextRouteEpoch;
+                    _routes.Clear();
+                    _rootDefinition = rootDefinition;
+                    Volatile.Write(ref _rootGroup, rootGroup);
+                    UnregisterForPlayExit(this);
                     _lifetimeState = HttpServerLifetimeState.Disposed;
+                }
             }
             finally
             {
@@ -691,6 +840,93 @@ public sealed class HttpServer : IDisposable, IAsyncDisposable
                 _lifetimeState != HttpServerLifetimeState.Active,
                 this);
         }
+    }
+
+    private void ThrowIfManagedPlayClosing()
+    {
+        if (_managedPlayClosing)
+        {
+            throw new InvalidOperationException(
+                "HTTP server operations are unavailable during managed play shutdown.");
+        }
+    }
+
+    internal static bool ResetAllForPlayExit()
+    {
+        HttpServer[] servers;
+        lock (s_playExitSync)
+            servers = s_playExitServers.ToArray();
+
+        bool succeeded = true;
+        foreach (HttpServer server in servers)
+        {
+            try
+            {
+                succeeded &= server.ResetForPlayExit();
+            }
+            catch (Exception exception)
+            {
+                succeeded = false;
+                try
+                {
+                    Console.Error.WriteLine(
+                        $"[Acacia.Http] Administrative server reset failed: {exception}");
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        lock (s_playExitSync)
+            return succeeded && s_playExitServers.Count == 0;
+    }
+
+    internal static bool QuiesceAllForPlayExit()
+    {
+        HttpServer[] servers;
+        lock (s_playExitSync)
+            servers = s_playExitServers.ToArray();
+        bool succeeded = true;
+        foreach (HttpServer server in servers)
+        {
+            try
+            {
+                succeeded &= server.QuiesceForPlayExit();
+            }
+            catch
+            {
+                succeeded = false;
+            }
+        }
+        return succeeded;
+    }
+
+    internal static bool CanBeginPlayGeneration
+    {
+        get
+        {
+            lock (s_playExitSync)
+                return s_playExitServers.Count == 0;
+        }
+    }
+
+    internal static bool IsTrackedForPlayExitForTests(HttpServer server)
+    {
+        lock (s_playExitSync)
+            return s_playExitServers.Contains(server);
+    }
+
+    private static void RegisterForPlayExit(HttpServer server)
+    {
+        lock (s_playExitSync)
+            s_playExitServers.Add(server);
+    }
+
+    private static void UnregisterForPlayExit(HttpServer server)
+    {
+        lock (s_playExitSync)
+            s_playExitServers.Remove(server);
     }
 
     private static IReadOnlyList<HttpBackendRoute> CreateBackendRoutes(
@@ -728,6 +964,9 @@ internal sealed class HttpServerRun
     private readonly ConcurrentDictionary<long, Task> _workers = new();
     private long _nextWorkerId;
     private readonly IServiceProvider _services;
+    private int _acceptingDispatches = 1;
+    private int _activeDispatches;
+    private int _abandoned;
 
     internal HttpServerRun(IReadOnlyList<HttpRouteDefinition> routes, HttpServerOptions options)
     {
@@ -738,119 +977,158 @@ internal sealed class HttpServerRun
         _router = new HttpRouter(routes, EnqueueWorldAsync);
     }
 
-    internal async ValueTask<HttpBackendResponse> DispatchAsync(
+    internal ValueTask<HttpBackendResponse> DispatchAsync(
         HttpBackendRequest request,
         CancellationToken cancellationToken)
     {
-        if (_lifetime.IsCancellationRequested)
-            return HttpBackendResponse.FromResult(HttpResults.ServiceUnavailable());
-        TimeSpan requestTimeout = GetRequestTimeout(request.RemainingTimeoutMilliseconds);
-        if (requestTimeout == TimeSpan.Zero)
-            return HttpBackendResponse.FromResult(HttpResults.Status(504));
-        int? requestRejection = ValidateRequest(request);
-        if (requestRejection is not null)
-            return HttpBackendResponse.FromResult(HttpResults.Status(requestRejection.Value));
+        if (!TryEnterDispatch())
+        {
+            return ValueTask.FromResult(
+                HttpBackendResponse.FromResult(HttpResults.ServiceUnavailable()));
+        }
+        return DispatchCoreAsync(request, cancellationToken);
+    }
 
-        string method;
+    private async ValueTask<HttpBackendResponse> DispatchCoreAsync(
+        HttpBackendRequest request,
+        CancellationToken cancellationToken)
+    {
         try
         {
-            method = HttpRoutePattern.NormalizeMethod(request.Method);
-        }
-        catch (ArgumentException)
-        {
-            return HttpBackendResponse.FromResult(HttpResults.BadRequest());
-        }
+            if (_lifetime.IsCancellationRequested)
+                return HttpBackendResponse.FromResult(HttpResults.ServiceUnavailable());
+            TimeSpan requestTimeout = GetRequestTimeout(request.RemainingTimeoutMilliseconds);
+            if (requestTimeout == TimeSpan.Zero)
+                return HttpBackendResponse.FromResult(HttpResults.Status(504));
+            int? requestRejection = ValidateRequest(request);
+            if (requestRejection is not null)
+                return HttpBackendResponse.FromResult(HttpResults.Status(requestRejection.Value));
 
-        HttpRouteEndpoint? endpoint;
-        IReadOnlyDictionary<string, string> routeValues;
-        try
-        {
-            if (!_router.TryMatch(method, request.Path, out endpoint, out routeValues) || endpoint is null)
-            {
-                IReadOnlyList<string> allowed = _router.AllowedMethods(request.Path);
-                HttpResult missing = allowed.Count == 0
-                    ? HttpResults.NotFound()
-                    : HttpResults.Status(405).WithHeader("Allow", string.Join(", ", allowed));
-                return HttpBackendResponse.FromResult(missing);
-            }
-        }
-        catch (ArgumentException)
-        {
-            return HttpBackendResponse.FromResult(HttpResults.BadRequest());
-        }
-
-        bool usesWorld = endpoint.Definition.WorldHandler is not null;
-        if (usesWorld && request.Body.Length > _options.MaxWorldWorkBytesPerPump)
-            return HttpBackendResponse.FromResult(HttpResults.Status(413));
-
-        if (!_concurrency.Wait(0))
-            return HttpBackendResponse.FromResult(HttpResults.TooManyRequests());
-
-        using CancellationTokenSource requestLifetime = CancellationTokenSource.CreateLinkedTokenSource(
-            cancellationToken,
-            _lifetime.Token);
-        bool workerOwnsConcurrency = false;
-        try
-        {
-            requestLifetime.CancelAfter(requestTimeout);
-            HttpContext context;
+            string method;
             try
             {
-                context = new HttpContext(request, routeValues, _services, requestLifetime.Token);
-            }
-            catch (FormatException)
-            {
-                return HttpBackendResponse.FromResult(HttpResults.BadRequest());
+                method = HttpRoutePattern.NormalizeMethod(request.Method);
             }
             catch (ArgumentException)
             {
                 return HttpBackendResponse.FromResult(HttpResults.BadRequest());
             }
 
-            if ((request.Execution == HttpBackendExecution.World) != usesWorld)
-                return HttpBackendResponse.FromResult(HttpResults.InternalServerError());
-
-            Task<HttpResult> worker = usesWorld
-                ? InvokeEndpointAsync(endpoint, context, requestLifetime.Token).AsTask()
-                : Task.Run(
-                    async () => await InvokeEndpointAsync(endpoint, context, requestLifetime.Token).ConfigureAwait(false),
-                    CancellationToken.None);
-            Track(worker, releaseConcurrency: true);
-            workerOwnsConcurrency = true;
-            if (usesWorld && !context.WorldEnqueued && !worker.IsCompleted)
-            {
-                requestLifetime.Cancel();
-                return HttpBackendResponse.FromResult(HttpResults.InternalServerError());
-            }
-
-            HttpResult result;
+            HttpRouteEndpoint? endpoint;
+            IReadOnlyDictionary<string, string> routeValues;
             try
             {
-                result = await worker.WaitAsync(requestLifetime.Token).ConfigureAwait(false);
+                if (!_router.TryMatch(method, request.Path, out endpoint, out routeValues)
+                    || endpoint is null)
+                {
+                    IReadOnlyList<string> allowed = _router.AllowedMethods(request.Path);
+                    HttpResult missing = allowed.Count == 0
+                        ? HttpResults.NotFound()
+                        : HttpResults.Status(405).WithHeader("Allow", string.Join(", ", allowed));
+                    return HttpBackendResponse.FromResult(missing);
+                }
             }
-            catch (OperationCanceledException) when (requestLifetime.IsCancellationRequested)
+            catch (ArgumentException)
             {
-                return HttpBackendResponse.FromResult(
-                    _lifetime.IsCancellationRequested
-                        ? HttpResults.ServiceUnavailable()
-                        : HttpResults.Status(504));
+                return HttpBackendResponse.FromResult(HttpResults.BadRequest());
             }
-            if (!ResponseWithinLimits(result))
-                result = HttpResults.InternalServerError();
-            return HttpBackendResponse.FromResult(result);
+
+            bool usesWorld = endpoint.Definition.WorldHandler is not null;
+            if (usesWorld && request.Body.Length > _options.MaxWorldWorkBytesPerPump)
+                return HttpBackendResponse.FromResult(HttpResults.Status(413));
+
+            if (!_concurrency.Wait(0))
+                return HttpBackendResponse.FromResult(HttpResults.TooManyRequests());
+
+            using CancellationTokenSource requestLifetime = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                _lifetime.Token);
+            bool workerOwnsConcurrency = false;
+            try
+            {
+                requestLifetime.CancelAfter(requestTimeout);
+                HttpContext context;
+                try
+                {
+                    context = new HttpContext(request, routeValues, _services, requestLifetime.Token);
+                }
+                catch (FormatException)
+                {
+                    return HttpBackendResponse.FromResult(HttpResults.BadRequest());
+                }
+                catch (ArgumentException)
+                {
+                    return HttpBackendResponse.FromResult(HttpResults.BadRequest());
+                }
+
+                if ((request.Execution == HttpBackendExecution.World) != usesWorld)
+                    return HttpBackendResponse.FromResult(HttpResults.InternalServerError());
+
+                Task<HttpResult> worker = usesWorld
+                    ? InvokeEndpointAsync(endpoint, context, requestLifetime.Token).AsTask()
+                    : Task.Run(
+                        async () => await InvokeEndpointAsync(endpoint, context, requestLifetime.Token)
+                            .ConfigureAwait(false),
+                        CancellationToken.None);
+                Track(worker, releaseConcurrency: true);
+                workerOwnsConcurrency = true;
+                if (usesWorld && !context.WorldEnqueued && !worker.IsCompleted)
+                {
+                    requestLifetime.Cancel();
+                    return HttpBackendResponse.FromResult(HttpResults.InternalServerError());
+                }
+
+                HttpResult result;
+                try
+                {
+                    result = await worker.WaitAsync(requestLifetime.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (requestLifetime.IsCancellationRequested)
+                {
+                    return HttpBackendResponse.FromResult(
+                        _lifetime.IsCancellationRequested
+                            ? HttpResults.ServiceUnavailable()
+                            : HttpResults.Status(504));
+                }
+                if (!ResponseWithinLimits(result))
+                    result = HttpResults.InternalServerError();
+                return HttpBackendResponse.FromResult(result);
+            }
+            finally
+            {
+                if (!workerOwnsConcurrency)
+                    _concurrency.Release();
+            }
         }
         finally
         {
-            if (!workerOwnsConcurrency)
-                _concurrency.Release();
+            Interlocked.Decrement(ref _activeDispatches);
         }
     }
 
     internal void Cancel()
     {
+        Volatile.Write(ref _acceptingDispatches, 0);
         _worldRequests.CancelAll(HttpResults.ServiceUnavailable());
+        if (Volatile.Read(ref _abandoned) != 0)
+            return;
         if (!_lifetime.IsCancellationRequested)
             _lifetime.Cancel();
+    }
+
+    internal bool AbandonForPlayExit()
+    {
+        Volatile.Write(ref _acceptingDispatches, 0);
+        _worldRequests.CancelAll(HttpResults.ServiceUnavailable());
+        if (Volatile.Read(ref _activeDispatches) != 0 || HasWorkers)
+            return false;
+
+        if (Interlocked.Exchange(ref _abandoned, 1) == 0)
+        {
+            _concurrency.Dispose();
+            _lifetime.Dispose();
+        }
+        return true;
     }
 
     internal int PumpWorldRequests()
@@ -893,7 +1171,11 @@ internal sealed class HttpServerRun
         {
             return HttpResults.Status(504);
         }
-        catch
+        catch (Exception exception) when (ScriptBridge.IsDispatchFatal(exception))
+        {
+            throw;
+        }
+        catch (Exception exception) when (!ScriptBridge.IsDispatchFatal(exception))
         {
             return HttpResults.InternalServerError();
         }
@@ -907,6 +1189,21 @@ internal sealed class HttpServerRun
 
     internal bool HasWorkers => !_workers.IsEmpty;
 
+    internal bool IsQuiesced => Volatile.Read(ref _activeDispatches) == 0 && !HasWorkers;
+
+    private bool TryEnterDispatch()
+    {
+        if (Volatile.Read(ref _acceptingDispatches) == 0)
+            return false;
+
+        Interlocked.Increment(ref _activeDispatches);
+        if (Volatile.Read(ref _acceptingDispatches) != 0)
+            return true;
+
+        Interlocked.Decrement(ref _activeDispatches);
+        return false;
+    }
+
     private void Track(Task task, bool releaseConcurrency)
     {
         long workerId = Interlocked.Increment(ref _nextWorkerId);
@@ -919,9 +1216,9 @@ internal sealed class HttpServerRun
                     long WorkerId,
                     SemaphoreSlim Concurrency,
                     bool ReleaseConcurrency))state!;
-                entry.Workers.TryRemove(entry.WorkerId, out Task? _);
                 if (entry.ReleaseConcurrency)
                     entry.Concurrency.Release();
+                entry.Workers.TryRemove(entry.WorkerId, out Task? _);
             },
             (_workers, workerId, _concurrency, releaseConcurrency),
             CancellationToken.None,
@@ -1084,7 +1381,12 @@ internal sealed class HttpWorldRequestQueue
                     workBytes = checked(workBytes + result.Body.Length);
                     pending.Completion.TrySetResult(result);
                 }
-                catch
+                catch (Exception exception) when (ScriptBridge.IsDispatchFatal(exception))
+                {
+                    pending.Completion.TrySetResult(HttpResults.InternalServerError());
+                    throw;
+                }
+                catch (Exception exception) when (!ScriptBridge.IsDispatchFatal(exception))
                 {
                     pending.Completion.TrySetResult(HttpResults.InternalServerError());
                 }
@@ -1270,6 +1572,10 @@ internal interface IHttpServerBackend : IAsyncDisposable
 
     ValueTask StopAsync(CancellationToken cancellationToken);
 
+    bool QuiesceForPlayExit();
+
+    bool AbandonAfterNativeStop();
+
     void SetReady(bool ready);
 
     HttpServerStats GetStats();
@@ -1328,6 +1634,10 @@ internal sealed class MissingHttpServerBackend : IHttpServerBackend
         _ = cancellationToken;
         return ValueTask.CompletedTask;
     }
+
+    public bool AbandonAfterNativeStop() => true;
+
+    public bool QuiesceForPlayExit() => true;
 
     public void SetReady(bool ready)
     {

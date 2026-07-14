@@ -97,6 +97,20 @@ public sealed class HttpNativeWireTests
     }
 
     [Fact]
+    public async Task NativeBackend_AdministrativeAbandonDiscardsManagedCompletionsWithoutFfi()
+    {
+        NativeHttpCompletion error = NativeHttpCompletion.Error(1, 1, 503);
+        await using var backend = new NativeHttpServerBackend();
+        backend.ConfigureCompletionBudgetForTests(error.EstimatedBytes);
+        Assert.True(backend.QueueErrorCompletionForTests(1, 503));
+
+        Assert.True(backend.AbandonAfterNativeStop());
+
+        Assert.Equal(0, backend.CompletionCountForTests);
+        Assert.Equal(0, backend.CompletionBytesForTests);
+    }
+
+    [Fact]
     public void HttpNativeImportsAndCallback_ExplicitlyUseCdecl()
     {
         MethodInfo[] imports = typeof(HttpNativeMethods)
@@ -173,6 +187,26 @@ public sealed class HttpNativeWireTests
             releaseCallback.TrySetResult();
             await cancel.WaitAsync(TimeSpan.FromSeconds(2));
         }
+    }
+
+    [Fact]
+    public void NativeRequestCancellation_AdministrativeAbandonDoesNotCancelUserTokens()
+    {
+        var cancellations = new NativeHttpRequestCancellations();
+        using var lifetime = new CancellationTokenSource();
+        using NativeHttpRequestCancellations.Lease lease =
+            cancellations.Register(13, 21, lifetime.Token);
+        int callbackCount = 0;
+        using CancellationTokenRegistration callback = lease.Token.Register(
+            () => Interlocked.Increment(ref callbackCount));
+
+        Assert.True(cancellations.AbandonAll());
+
+        Assert.Equal(0, cancellations.Count);
+        Assert.Equal(0, Volatile.Read(ref callbackCount));
+        Assert.False(lease.TryBeginCompletion());
+        lifetime.Cancel();
+        Assert.Equal(0, Volatile.Read(ref callbackCount));
     }
 
     [Fact]

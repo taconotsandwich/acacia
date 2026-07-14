@@ -7,6 +7,7 @@ using System.ComponentModel;
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -60,6 +61,7 @@ internal sealed class NativeHttpServerBackend : IHttpServerBackend
     private int _inflightDispatches;
     private int _stopBegun;
     private long _completionBytes;
+    private ExceptionDispatchInfo? _dispatchFatal;
 
     public ValueTask<HttpBackendBinding> StartAsync(
         HttpServerOptions options,
@@ -156,6 +158,54 @@ internal sealed class NativeHttpServerBackend : IHttpServerBackend
             _pumpGate.Exit();
         }
         return ValueTask.CompletedTask;
+    }
+
+    public bool AbandonAfterNativeStop()
+    {
+        if (!_pumpGate.TryEnter())
+            return false;
+
+        try
+        {
+            if (HasInflightDispatches() || !_requestCancellations.AbandonAll())
+                return false;
+
+            DiscardCompletions();
+            ReleaseActiveBackend();
+            Volatile.Write(ref _stopBegun, 1);
+            Volatile.Write(ref _started, 0);
+            _dispatcher = null;
+            _worldPump = null;
+            _options = null;
+            _generation = 0;
+            Volatile.Write(ref _stats, HttpServerStats.Empty);
+            Interlocked.Exchange(ref _dispatchFatal, null);
+
+            if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            {
+                _dispatchesDrained.Dispose();
+                _lifetime.Dispose();
+            }
+            return true;
+        }
+        finally
+        {
+            _pumpGate.Exit();
+        }
+    }
+
+    public bool QuiesceForPlayExit()
+    {
+        if (!_pumpGate.TryEnter())
+            return false;
+        try
+        {
+            return !HasInflightDispatches();
+        }
+        finally
+        {
+            _pumpGate.Exit();
+        }
     }
 
     public void SetReady(bool ready)
@@ -260,6 +310,8 @@ internal sealed class NativeHttpServerBackend : IHttpServerBackend
             {
                 return;
             }
+
+            Interlocked.Exchange(ref _dispatchFatal, null)?.Throw();
 
             DrainAbortedRequests(MaxAbortedRequestsPerPump);
             DrainRequests(MaxRequestsPerPump, MaxBytesPerPump);
@@ -400,7 +452,14 @@ internal sealed class NativeHttpServerBackend : IHttpServerBackend
             if (cancellation.TryBeginCompletion())
                 QueueErrorCompletion(generation, requestId, 503);
         }
-        catch
+        catch (Exception exception) when (ScriptBridge.IsDispatchFatal(exception))
+        {
+            Interlocked.CompareExchange(
+                ref _dispatchFatal,
+                ExceptionDispatchInfo.Capture(exception),
+                null);
+        }
+        catch (Exception exception) when (!ScriptBridge.IsDispatchFatal(exception))
         {
             if (cancellation.TryBeginCompletion())
                 QueueErrorCompletion(generation, requestId, 500);
@@ -1243,6 +1302,8 @@ internal static partial class HttpNativeMethods
 internal sealed class NativeHttpRequestCancellations
 {
     private readonly ConcurrentDictionary<RequestKey, Entry> _entries = new();
+    private readonly object _sync = new();
+    private bool _abandoned;
 
     internal Lease Register(
         ulong generation,
@@ -1251,31 +1312,71 @@ internal sealed class NativeHttpRequestCancellations
     {
         var key = new RequestKey(generation, requestId);
         var entry = new Entry(lifetime);
-        if (!_entries.TryAdd(key, entry))
+        lock (_sync)
         {
-            entry.Dispose();
-            throw new InvalidOperationException("Native HTTP request cancellation key was reused.");
+            if (_abandoned)
+            {
+                entry.Dispose();
+                throw new ObjectDisposedException(nameof(NativeHttpRequestCancellations));
+            }
+            if (!_entries.TryAdd(key, entry))
+            {
+                entry.Dispose();
+                throw new InvalidOperationException("Native HTTP request cancellation key was reused.");
+            }
         }
         return new Lease(this, key, entry);
     }
 
     internal bool Cancel(ulong generation, ulong requestId)
     {
-        if (!_entries.TryGetValue(new RequestKey(generation, requestId), out Entry? entry))
-            return false;
-        entry.Abort();
-        return true;
+        lock (_sync)
+        {
+            if (!_entries.TryGetValue(new RequestKey(generation, requestId), out Entry? entry))
+                return false;
+            entry.Abort();
+            return true;
+        }
     }
 
-    internal int Count => _entries.Count;
+    internal bool AbandonAll()
+    {
+        lock (_sync)
+        {
+            Entry[] entries = _entries.Values.ToArray();
+            if (entries.Any(static entry => !entry.CanAbandon))
+                return false;
+
+            _abandoned = true;
+            _entries.Clear();
+            foreach (Entry entry in entries)
+                entry.Abandon();
+            return true;
+        }
+    }
+
+    internal int Count
+    {
+        get
+        {
+            lock (_sync)
+                return _entries.Count;
+        }
+    }
 
     private void Release(RequestKey key, Entry entry)
     {
-        if (_entries.TryRemove(key, out Entry? removed))
+        lock (_sync)
         {
-            if (!ReferenceEquals(removed, entry))
-                throw new InvalidOperationException("Native HTTP request cancellation lease changed ownership.");
-            entry.Dispose();
+            if (_entries.TryRemove(key, out Entry? removed))
+            {
+                if (!ReferenceEquals(removed, entry))
+                {
+                    throw new InvalidOperationException(
+                        "Native HTTP request cancellation lease changed ownership.");
+                }
+                entry.Dispose();
+            }
         }
     }
 
@@ -1345,6 +1446,28 @@ internal sealed class NativeHttpRequestCancellations
 
         internal bool TryBeginCompletion() =>
             Interlocked.CompareExchange(ref _outcome, Completing, Active) == Active;
+
+        internal bool CanAbandon
+        {
+            get
+            {
+                lock (_sync)
+                    return _cancellation is null || _cancellation.IsCompleted;
+            }
+        }
+
+        internal void Abandon()
+        {
+            CancellationTokenSource? source;
+            lock (_sync)
+            {
+                Interlocked.Exchange(ref _outcome, Aborted);
+                source = _source;
+                _source = null;
+                _cancellation = null;
+            }
+            source?.Dispose();
+        }
 
         internal void Abort()
         {

@@ -174,6 +174,8 @@ public static class ServerHttp
     internal static int PumpWorldRequests(int maxRequests) =>
         s_default.PumpWorldRequests(maxRequests);
 
+    internal static bool ResetForPlayExit() => HttpServer.ResetAllForPlayExit();
+
     internal static void ReleaseGameplayAssembly()
     {
         s_default.StopAndResetGameplayRoutesAsync().AsTask().GetAwaiter().GetResult();

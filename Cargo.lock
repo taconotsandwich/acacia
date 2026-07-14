@@ -616,7 +616,9 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-ecs",
+ "acacia-node",
  "acacia-scripting-core",
+ "acacia-scripting-ffi",
  "bytes",
  "http",
  "http-body-util",

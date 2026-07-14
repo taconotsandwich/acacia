@@ -59,10 +59,145 @@ public static class AcaciaHttp
         null);
     private static HttpClientState s_hostState = s_initialState;
     private static HttpClientState s_state = s_initialState;
+    private static readonly object s_playOperationGate = new();
+    private static CancellationTokenSource? s_playLifetime;
+    private static int s_activeOperations;
+    private static int s_activePublications;
+    private static long s_operationEpoch = 0;
+    private static bool s_playGenerationActive;
+    private static bool s_playClosing;
+    private static TimeSpan s_playExitDrainTimeout = TimeSpan.FromSeconds(5);
+    private static Action? s_beforeCompletionPublicationForTests;
+
+    internal static bool CanBeginPlayGeneration
+    {
+        get
+        {
+            lock (s_playOperationGate)
+                return !s_playGenerationActive
+                    && s_activeOperations == 0
+                    && s_activePublications == 0;
+        }
+    }
+
+    internal static void BeginPlayGeneration()
+    {
+        lock (s_playOperationGate)
+        {
+            if (s_playGenerationActive
+                || s_activeOperations != 0
+                || s_activePublications != 0)
+            {
+                throw new InvalidOperationException(
+                    "Outbound HTTP operations must be idle before managed play begins.");
+            }
+            s_playLifetime?.Dispose();
+            s_playLifetime = new CancellationTokenSource();
+            s_playGenerationActive = true;
+            s_playClosing = false;
+        }
+    }
+
+    internal static bool QuiesceForPlayExit()
+    {
+        CancellationTokenSource? lifetime;
+#if !ACACIA_BROWSER
+        TimeSpan drainTimeout;
+#endif
+        lock (s_playOperationGate)
+        {
+            s_playClosing = true;
+            lifetime = s_playLifetime;
+#if ACACIA_BROWSER
+            s_operationEpoch = unchecked(s_operationEpoch + 1);
+            s_activeOperations = 0;
+            s_activePublications = 0;
+            Monitor.PulseAll(s_playOperationGate);
+#else
+            drainTimeout = s_playExitDrainTimeout;
+#endif
+        }
+
+        bool succeeded = true;
+        try
+        {
+            lifetime?.Cancel();
+        }
+        catch
+        {
+            succeeded = false;
+        }
+
+#if !ACACIA_BROWSER
+        long deadline = Environment.TickCount64 + (long)drainTimeout.TotalMilliseconds;
+        lock (s_playOperationGate)
+        {
+            while (s_activeOperations != 0)
+            {
+                long remaining = deadline - Environment.TickCount64;
+                if (remaining <= 0)
+                    return false;
+                Monitor.Wait(s_playOperationGate, TimeSpan.FromMilliseconds(remaining));
+            }
+        }
+#endif
+        return succeeded;
+    }
+
+    internal static bool ResetForPlayExit()
+    {
+        CancellationTokenSource? lifetime;
+        lock (s_playOperationGate)
+        {
+            if (s_activeOperations != 0 || s_activePublications != 0)
+                return false;
+            lifetime = s_playLifetime;
+            s_playLifetime = null;
+            s_playGenerationActive = false;
+            s_playClosing = false;
+        }
+        lifetime?.Dispose();
+        return true;
+    }
+
+    internal static Action? BeforeCompletionPublicationForTests
+    {
+        get => Volatile.Read(ref s_beforeCompletionPublicationForTests);
+        set => Volatile.Write(ref s_beforeCompletionPublicationForTests, value);
+    }
+
+    internal static int ActiveOperationCountForTests
+    {
+        get
+        {
+            lock (s_playOperationGate)
+                return s_activeOperations;
+        }
+    }
+
+    internal static TimeSpan PlayExitDrainTimeoutForTests
+    {
+        get
+        {
+            lock (s_playOperationGate)
+                return s_playExitDrainTimeout;
+        }
+        set
+        {
+            if (value <= TimeSpan.Zero)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            lock (s_playOperationGate)
+                s_playExitDrainTimeout = value;
+        }
+    }
 
     public static AcaciaHttpOptions DefaultOptions
     {
-        get => Volatile.Read(ref s_state).Options;
+        get
+        {
+            using IDisposable admission = ManagedServiceStartGate.Enter();
+            return Volatile.Read(ref s_state).Options;
+        }
         set
         {
             ArgumentNullException.ThrowIfNull(value);
@@ -90,14 +225,18 @@ public static class AcaciaHttp
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return SendBoundedAsync(request, Volatile.Read(ref s_state), cancellationToken);
+        return TrackOutboundOperation(operation => SendBoundedWorkerAsync(
+            request,
+            Volatile.Read(ref s_state),
+            cancellationToken,
+            operation.GenerationToken));
     }
 
     public static ValueTask<T?> SendAsync<T>(
         HttpRequestMessage request,
         CancellationToken cancellationToken = default)
     {
-        return SendJsonAsync(request, HttpTypeRegistry.Get<T>(), cancellationToken);
+        return SendJsonAsync<T>(request, cancellationToken);
     }
 
     public static ValueTask<T?> SendAsync<T>(
@@ -126,14 +265,14 @@ public static class AcaciaHttp
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(requestUri);
-        return SendOwnedRequestAsync(new HttpRequestMessage(HttpMethod.Get, requestUri), cancellationToken);
+        return SendOwnedRequestAsync(HttpMethod.Get, requestUri, cancellationToken);
     }
 
     public static ValueTask<T?> GetAsync<T>(
         Uri requestUri,
         CancellationToken cancellationToken = default)
     {
-        return SendWithoutBodyAsync(HttpMethod.Get, requestUri, HttpTypeRegistry.Get<T>(), cancellationToken);
+        return SendWithoutBodyAsync<T>(HttpMethod.Get, requestUri, cancellationToken);
     }
 
     public static ValueTask<T?> GetAsync<T>(
@@ -170,14 +309,14 @@ public static class AcaciaHttp
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(requestUri);
-        return SendOwnedRequestAsync(new HttpRequestMessage(HttpMethod.Delete, requestUri), cancellationToken);
+        return SendOwnedRequestAsync(HttpMethod.Delete, requestUri, cancellationToken);
     }
 
     public static ValueTask<T?> DeleteAsync<T>(
         Uri requestUri,
         CancellationToken cancellationToken = default)
     {
-        return SendWithoutBodyAsync(HttpMethod.Delete, requestUri, HttpTypeRegistry.Get<T>(), cancellationToken);
+        return SendWithoutBodyAsync<T>(HttpMethod.Delete, requestUri, cancellationToken);
     }
 
     public static ValueTask<T?> DeleteAsync<T>(
@@ -210,7 +349,7 @@ public static class AcaciaHttp
         TRequest body,
         CancellationToken cancellationToken = default)
     {
-        return SendBodyAsync(HttpMethod.Post, requestUri, body, HttpTypeRegistry.Get<TRequest>(), cancellationToken);
+        return SendBodyAsync(HttpMethod.Post, requestUri, body, cancellationToken);
     }
 
     public static Task<HttpResponseMessage> PostAsync<TRequest>(
@@ -245,12 +384,10 @@ public static class AcaciaHttp
         TRequest body,
         CancellationToken cancellationToken = default)
     {
-        return SendBodyForJsonAsync(
+        return SendBodyForJsonAsync<TRequest, TResponse>(
             HttpMethod.Post,
             requestUri,
             body,
-            HttpTypeRegistry.Get<TRequest>(),
-            HttpTypeRegistry.Get<TResponse>(),
             cancellationToken);
     }
 
@@ -278,7 +415,7 @@ public static class AcaciaHttp
     {
         ArgumentNullException.ThrowIfNull(requestType);
         ArgumentNullException.ThrowIfNull(responseType);
-        return SendBodyForJsonAsync(
+        return SendBodyForJsonAsync<TRequest, TResponse>(
             HttpMethod.Post,
             requestUri,
             body,
@@ -300,7 +437,7 @@ public static class AcaciaHttp
         TRequest body,
         CancellationToken cancellationToken = default)
     {
-        return SendBodyAsync(HttpMethod.Put, requestUri, body, HttpTypeRegistry.Get<TRequest>(), cancellationToken);
+        return SendBodyAsync(HttpMethod.Put, requestUri, body, cancellationToken);
     }
 
     public static Task<HttpResponseMessage> PutAsync<TRequest>(
@@ -335,12 +472,10 @@ public static class AcaciaHttp
         TRequest body,
         CancellationToken cancellationToken = default)
     {
-        return SendBodyForJsonAsync(
+        return SendBodyForJsonAsync<TRequest, TResponse>(
             HttpMethod.Put,
             requestUri,
             body,
-            HttpTypeRegistry.Get<TRequest>(),
-            HttpTypeRegistry.Get<TResponse>(),
             cancellationToken);
     }
 
@@ -368,7 +503,7 @@ public static class AcaciaHttp
     {
         ArgumentNullException.ThrowIfNull(requestType);
         ArgumentNullException.ThrowIfNull(responseType);
-        return SendBodyForJsonAsync(
+        return SendBodyForJsonAsync<TRequest, TResponse>(
             HttpMethod.Put,
             requestUri,
             body,
@@ -390,7 +525,7 @@ public static class AcaciaHttp
         TRequest body,
         CancellationToken cancellationToken = default)
     {
-        return SendBodyAsync(HttpMethod.Patch, requestUri, body, HttpTypeRegistry.Get<TRequest>(), cancellationToken);
+        return SendBodyAsync(HttpMethod.Patch, requestUri, body, cancellationToken);
     }
 
     public static Task<HttpResponseMessage> PatchAsync<TRequest>(
@@ -425,12 +560,10 @@ public static class AcaciaHttp
         TRequest body,
         CancellationToken cancellationToken = default)
     {
-        return SendBodyForJsonAsync(
+        return SendBodyForJsonAsync<TRequest, TResponse>(
             HttpMethod.Patch,
             requestUri,
             body,
-            HttpTypeRegistry.Get<TRequest>(),
-            HttpTypeRegistry.Get<TResponse>(),
             cancellationToken);
     }
 
@@ -458,7 +591,7 @@ public static class AcaciaHttp
     {
         ArgumentNullException.ThrowIfNull(requestType);
         ArgumentNullException.ThrowIfNull(responseType);
-        return SendBodyForJsonAsync(
+        return SendBodyForJsonAsync<TRequest, TResponse>(
             HttpMethod.Patch,
             requestUri,
             body,
@@ -467,22 +600,51 @@ public static class AcaciaHttp
             cancellationToken);
     }
 
-    private static async Task<HttpResponseMessage> SendBodyAsync<TRequest>(
+    private static Task<HttpResponseMessage> SendBodyAsync<TRequest>(
+        HttpMethod method,
+        Uri requestUri,
+        TRequest body,
+        CancellationToken cancellationToken) =>
+        TrackOutboundOperation(operation => SendBodyWorkerAsync(
+            method,
+            requestUri,
+            body,
+            HttpTypeRegistry.Get<TRequest>(),
+            cancellationToken,
+            operation.GenerationToken));
+
+    private static Task<HttpResponseMessage> SendBodyAsync<TRequest>(
         HttpMethod method,
         Uri requestUri,
         TRequest body,
         JsonTypeInfo<TRequest> requestType,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        TrackOutboundOperation(operation => SendBodyWorkerAsync(
+            method,
+            requestUri,
+            body,
+            requestType,
+            cancellationToken,
+            operation.GenerationToken));
+
+    private static async Task<HttpResponseMessage> SendBodyWorkerAsync<TRequest>(
+        HttpMethod method,
+        Uri requestUri,
+        TRequest body,
+        JsonTypeInfo<TRequest> requestType,
+        CancellationToken cancellationToken,
+        CancellationToken generationToken)
     {
         ArgumentNullException.ThrowIfNull(requestUri);
         HttpClientState state = Volatile.Read(ref s_state);
         var request = CreateJsonRequest(method, requestUri, body, requestType, state.Options);
         try
         {
-            return await SendBoundedAsync(
+            return await SendBoundedWorkerAsync(
                 request,
                 state,
                 cancellationToken,
+                generationToken,
                 requestBodyIsValidated: true).ConfigureAwait(false);
         }
         finally
@@ -491,13 +653,44 @@ public static class AcaciaHttp
         }
     }
 
-    private static async ValueTask<TResponse?> SendBodyForJsonAsync<TRequest, TResponse>(
+    private static ValueTask<TResponse?> SendBodyForJsonAsync<TRequest, TResponse>(
+        HttpMethod method,
+        Uri requestUri,
+        TRequest body,
+        CancellationToken cancellationToken) =>
+        new(TrackOutboundOperation(operation => SendBodyForJsonWorkerAsync(
+            method,
+            requestUri,
+            body,
+            HttpTypeRegistry.Get<TRequest>(),
+            HttpTypeRegistry.Get<TResponse>(),
+            cancellationToken,
+            operation.GenerationToken)));
+
+    private static ValueTask<TResponse?> SendBodyForJsonAsync<TRequest, TResponse>(
         HttpMethod method,
         Uri requestUri,
         TRequest body,
         JsonTypeInfo<TRequest> requestType,
         JsonTypeInfo<TResponse> responseType,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        new(TrackOutboundOperation(operation => SendBodyForJsonWorkerAsync(
+            method,
+            requestUri,
+            body,
+            requestType,
+            responseType,
+            cancellationToken,
+            operation.GenerationToken)));
+
+    private static async Task<TResponse?> SendBodyForJsonWorkerAsync<TRequest, TResponse>(
+        HttpMethod method,
+        Uri requestUri,
+        TRequest body,
+        JsonTypeInfo<TRequest> requestType,
+        JsonTypeInfo<TResponse> responseType,
+        CancellationToken cancellationToken,
+        CancellationToken generationToken)
     {
         ArgumentNullException.ThrowIfNull(requestUri);
         HttpClientState state = Volatile.Read(ref s_state);
@@ -507,52 +700,96 @@ public static class AcaciaHttp
             body,
             requestType,
             state.Options);
-        return await SendJsonAsync(
+        return await SendJsonWorkerAsync(
             request,
             responseType,
             state,
             cancellationToken,
+            generationToken,
             requestBodyIsValidated: true).ConfigureAwait(false);
     }
 
-    private static async ValueTask<T?> SendWithoutBodyAsync<T>(
+    private static ValueTask<T?> SendWithoutBodyAsync<T>(
+        HttpMethod method,
+        Uri requestUri,
+        CancellationToken cancellationToken) =>
+        new(TrackOutboundOperation(operation => SendWithoutBodyWorkerAsync(
+            method,
+            requestUri,
+            HttpTypeRegistry.Get<T>(),
+            cancellationToken,
+            operation.GenerationToken)));
+
+    private static ValueTask<T?> SendWithoutBodyAsync<T>(
         HttpMethod method,
         Uri requestUri,
         JsonTypeInfo<T> responseType,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        new(TrackOutboundOperation(operation => SendWithoutBodyWorkerAsync(
+            method,
+            requestUri,
+            responseType,
+            cancellationToken,
+            operation.GenerationToken)));
+
+    private static async Task<T?> SendWithoutBodyWorkerAsync<T>(
+        HttpMethod method,
+        Uri requestUri,
+        JsonTypeInfo<T> responseType,
+        CancellationToken cancellationToken,
+        CancellationToken generationToken)
     {
         ArgumentNullException.ThrowIfNull(requestUri);
         HttpClientState state = Volatile.Read(ref s_state);
         using var request = new HttpRequestMessage(method, requestUri);
-        return await SendJsonAsync(request, responseType, state, cancellationToken).ConfigureAwait(false);
+        return await SendJsonWorkerAsync(
+            request,
+            responseType,
+            state,
+            cancellationToken,
+            generationToken,
+            requestBodyIsValidated: false).ConfigureAwait(false);
     }
 
-    private static async ValueTask<T?> SendJsonAsync<T>(
+    private static ValueTask<T?> SendJsonAsync<T>(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken) =>
+        new(TrackOutboundOperation(operation => SendJsonWorkerAsync(
+            request,
+            HttpTypeRegistry.Get<T>(),
+            Volatile.Read(ref s_state),
+            cancellationToken,
+            operation.GenerationToken,
+            requestBodyIsValidated: false)));
+
+    private static ValueTask<T?> SendJsonAsync<T>(
         HttpRequestMessage request,
         JsonTypeInfo<T> responseType,
-        CancellationToken cancellationToken)
-    {
-        return await SendJsonAsync(
+        CancellationToken cancellationToken) =>
+        new(TrackOutboundOperation(operation => SendJsonWorkerAsync(
             request,
             responseType,
             Volatile.Read(ref s_state),
             cancellationToken,
-            requestBodyIsValidated: false).ConfigureAwait(false);
-    }
+            operation.GenerationToken,
+            requestBodyIsValidated: false)));
 
-    private static async ValueTask<T?> SendJsonAsync<T>(
+    private static async Task<T?> SendJsonWorkerAsync<T>(
         HttpRequestMessage request,
         JsonTypeInfo<T> responseType,
         HttpClientState state,
         CancellationToken cancellationToken,
-        bool requestBodyIsValidated = false)
+        CancellationToken generationToken,
+        bool requestBodyIsValidated)
     {
         ArgumentNullException.ThrowIfNull(request);
-        using HttpResponseMessage response = await SendBoundedAsync(
+        using HttpResponseMessage response = await SendBoundedWorkerAsync(
             request,
             state,
             cancellationToken,
+            generationToken,
             requestBodyIsValidated).ConfigureAwait(false);
+        ThrowIfOperationCanceled(cancellationToken, generationToken);
         if (!response.IsSuccessStatusCode)
         {
             throw new AcaciaHttpException(
@@ -562,6 +799,7 @@ public static class AcaciaHttp
         }
 
         byte[] payload = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+        ThrowIfOperationCanceled(cancellationToken, generationToken);
         if (payload.Length == 0)
             return default;
         try
@@ -636,30 +874,43 @@ public static class AcaciaHttp
         }
     }
 
-    private static async Task<HttpResponseMessage> SendOwnedRequestAsync(
-        HttpRequestMessage request,
-        CancellationToken cancellationToken)
+    private static Task<HttpResponseMessage> SendOwnedRequestAsync(
+        HttpMethod method,
+        Uri requestUri,
+        CancellationToken cancellationToken) =>
+        TrackOutboundOperation(operation => SendOwnedRequestWorkerAsync(
+            method,
+            requestUri,
+            cancellationToken,
+            operation.GenerationToken));
+
+    private static async Task<HttpResponseMessage> SendOwnedRequestWorkerAsync(
+        HttpMethod method,
+        Uri requestUri,
+        CancellationToken cancellationToken,
+        CancellationToken generationToken)
     {
-        try
-        {
-            return await SendAsync(request, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            request.Dispose();
-        }
+        using var request = new HttpRequestMessage(method, requestUri);
+        return await SendBoundedWorkerAsync(
+            request,
+            Volatile.Read(ref s_state),
+            cancellationToken,
+            generationToken).ConfigureAwait(false);
     }
 
-    private static async Task<HttpResponseMessage> SendBoundedAsync(
+    private static async Task<HttpResponseMessage> SendBoundedWorkerAsync(
         HttpRequestMessage request,
         HttpClientState state,
         CancellationToken cancellationToken,
+        CancellationToken generationToken,
         bool requestBodyIsValidated = false)
     {
         HttpContent? originalRequestContent = request.Content;
         ByteArrayContent? bufferedRequestContent = null;
         HttpResponseMessage? response = null;
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            generationToken);
         timeout.CancelAfter(state.Options.RequestTimeout);
         try
         {
@@ -698,7 +949,24 @@ public static class AcaciaHttp
             response = null;
             return completed;
         }
-        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(
+                exception.Message,
+                exception,
+                cancellationToken);
+        }
+        catch (OperationCanceledException exception) when (generationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(
+                exception.Message,
+                exception,
+                generationToken);
+        }
+        catch (OperationCanceledException exception) when (
+            timeout.IsCancellationRequested
+            && !cancellationToken.IsCancellationRequested
+            && !generationToken.IsCancellationRequested)
         {
             throw new AcaciaHttpException(
                 AcaciaHttpError.Timeout,
@@ -714,6 +982,153 @@ public static class AcaciaHttp
                 bufferedRequestContent.Dispose();
             }
         }
+    }
+
+    private static void ThrowIfOperationCanceled(
+        CancellationToken cancellationToken,
+        CancellationToken generationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        generationToken.ThrowIfCancellationRequested();
+    }
+
+    private static Task<T> TrackOutboundOperation<T>(
+        Func<OutboundOperation, Task<T>> workerFactory)
+    {
+        ArgumentNullException.ThrowIfNull(workerFactory);
+        OutboundOperation operation = BeginOutboundOperation();
+        try
+        {
+            var completion = new TaskCompletionSource<T>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            Task<T> worker = workerFactory(operation)
+                ?? throw new InvalidOperationException("Outbound HTTP worker creation returned null.");
+            var publicationState = new OutboundPublication<T>(completion, operation);
+            Task publication = worker.ContinueWith(
+                static (completed, state) =>
+                {
+                    var publication = (OutboundPublication<T>)state!;
+                    using OutboundPublicationLease? lease =
+                        publication.Operation.TryBeginPublication();
+                    if (lease is null)
+                    {
+                        RetireStaleOutboundCompletion(completed);
+                        return;
+                    }
+                    PublishOutboundCompletion(completed, publication.Completion, lease);
+                },
+                publicationState,
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+            _ = publication.ContinueWith(
+                ReleaseTrackedOperation,
+                operation,
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+            return completion.Task;
+        }
+        catch
+        {
+            operation.Dispose();
+            throw;
+        }
+    }
+
+    private static void PublishOutboundCompletion<T>(
+        Task<T> completed,
+        TaskCompletionSource<T> publicCompletion,
+        OutboundPublicationLease lease)
+    {
+        Exception? publicationFailure = null;
+        try
+        {
+            Volatile.Read(ref s_beforeCompletionPublicationForTests)?.Invoke();
+        }
+        catch (Exception exception)
+        {
+            publicationFailure = exception;
+        }
+
+        bool published;
+        lock (s_playOperationGate)
+        {
+            if (!lease.IsCurrentEpoch)
+            {
+                published = false;
+            }
+            else
+            {
+                published = true;
+                try
+                {
+                    if (publicationFailure is not null)
+                    {
+                        publicCompletion.TrySetException(publicationFailure);
+                    }
+                    else if (completed.IsCanceled)
+                    {
+                        try
+                        {
+                            _ = completed.GetAwaiter().GetResult();
+                            throw new InvalidOperationException(
+                                "A canceled HTTP worker completed without cancellation.");
+                        }
+                        catch (OperationCanceledException exception)
+                        {
+                            publicCompletion.TrySetCanceled(exception.CancellationToken);
+                        }
+                    }
+                    else if (completed.IsFaulted)
+                    {
+                        publicCompletion.TrySetException(completed.Exception!.InnerExceptions);
+                    }
+                    else
+                    {
+                        publicCompletion.TrySetResult(completed.Result);
+                    }
+                }
+                catch (Exception exception)
+                {
+                    publicCompletion.TrySetException(exception);
+                }
+            }
+        }
+
+        if (!published)
+            RetireStaleOutboundCompletion(completed);
+    }
+
+    private static void RetireStaleOutboundCompletion<T>(Task<T> completed)
+    {
+        try
+        {
+            if (completed.IsFaulted)
+                _ = completed.Exception;
+            else if (completed.Status == TaskStatus.RanToCompletion
+                && completed.Result is IDisposable disposable)
+            {
+                disposable.Dispose();
+            }
+        }
+        catch (Exception exception)
+        {
+            try
+            {
+                Console.Error.WriteLine(
+                    $"[Acacia.Http] Failed to retire a stale outbound result: {exception}");
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    private static void ReleaseTrackedOperation(Task completed, object? state)
+    {
+        _ = completed;
+        ((OutboundOperation)state!).Dispose();
     }
 
     private static async ValueTask<byte[]> ReadBoundedAsync(
@@ -765,6 +1180,7 @@ public static class AcaciaHttp
         HttpClient? client,
         AcaciaHttpOptions? options)
     {
+        using IDisposable admission = ManagedServiceStartGate.Enter();
         HttpTypeRegistry.WithActiveGameplayOwner(gameplayOwner =>
         {
             lock (s_configurationGate)
@@ -783,6 +1199,104 @@ public static class AcaciaHttp
                 Volatile.Write(ref s_state, replacement);
             }
         });
+    }
+
+    private static OutboundOperation BeginOutboundOperation()
+    {
+        using IDisposable admission = ManagedServiceStartGate.Enter();
+        lock (s_playOperationGate)
+        {
+            if (s_playClosing)
+            {
+                throw new InvalidOperationException(
+                    "Outbound HTTP operations are unavailable during managed play shutdown.");
+            }
+            checked
+            {
+                s_activeOperations++;
+            }
+            CancellationToken generationToken = s_playGenerationActive
+                ? s_playLifetime?.Token ?? CancellationToken.None
+                : CancellationToken.None;
+            return new OutboundOperation(generationToken, s_operationEpoch);
+        }
+    }
+
+    private static void CompleteOutboundOperation(long operationEpoch)
+    {
+        lock (s_playOperationGate)
+        {
+            if (operationEpoch != s_operationEpoch)
+                return;
+            s_activeOperations--;
+            if (s_activeOperations == 0)
+                Monitor.PulseAll(s_playOperationGate);
+        }
+    }
+
+    private sealed class OutboundOperation : IDisposable
+    {
+        private readonly long _operationEpoch;
+        private int _completed;
+
+        internal OutboundOperation(CancellationToken generationToken, long operationEpoch)
+        {
+            GenerationToken = generationToken;
+            _operationEpoch = operationEpoch;
+        }
+
+        internal CancellationToken GenerationToken { get; }
+
+        internal OutboundPublicationLease? TryBeginPublication()
+        {
+            lock (s_playOperationGate)
+            {
+                if (_operationEpoch != s_operationEpoch)
+                    return null;
+                checked
+                {
+                    s_activePublications++;
+                }
+                return new OutboundPublicationLease(_operationEpoch);
+            }
+        }
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _completed, 1) == 0)
+                CompleteOutboundOperation(_operationEpoch);
+        }
+    }
+
+    private sealed record OutboundPublication<T>(
+        TaskCompletionSource<T> Completion,
+        OutboundOperation Operation);
+
+    private sealed class OutboundPublicationLease : IDisposable
+    {
+        private readonly long _operationEpoch;
+        private int _released;
+
+        internal OutboundPublicationLease(long operationEpoch)
+        {
+            _operationEpoch = operationEpoch;
+        }
+
+        internal bool IsCurrentEpoch => _operationEpoch == s_operationEpoch;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _released, 1) != 0)
+                return;
+            lock (s_playOperationGate)
+            {
+                if (_operationEpoch != s_operationEpoch)
+                    return;
+                s_activePublications--;
+                if (s_activePublications == 0)
+                    Monitor.PulseAll(s_playOperationGate);
+            }
+        }
     }
 
     private sealed class BoundedHttpBuffer : Stream
