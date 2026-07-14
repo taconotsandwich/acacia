@@ -1479,6 +1479,91 @@ public sealed class NetworkingIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void StateMachine_ClientIdentityPublishesWithConnectedEvent()
+    {
+        var backend = new EcsIrFakeBackend();
+        using var session = new NetSession(backend);
+
+        session.StartClient(WebSocketClient(
+            NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
+
+        Assert.Equal(ClientId.None, session.LocalClientId);
+        Assert.Empty(session.Connections);
+
+        backend.QueueConnected(1);
+        session.Tick();
+
+        Assert.Equal(new ClientId(99), session.LocalClientId);
+        Assert.Equal([new ClientId(1)], session.Connections);
+    }
+
+    [Fact]
+    public void StateMachine_IdentityLossBeforePumpRecoversTerminally()
+    {
+        var backend = new EcsIrFakeBackend
+        {
+            LocalIdentity = ClientId.None,
+        };
+        using var session = new NetSession(backend);
+
+        session.StartClient(WebSocketClient(
+            NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
+        backend.QueueConnected(1);
+        backend.QueueDisconnected(1);
+
+        session.Tick();
+
+        Assert.False(session.IsClient);
+        Assert.False(session.IsServer);
+        Assert.False(session.IsHost);
+        Assert.False(session.IsStopping);
+        Assert.Equal(ClientId.None, session.LocalClientId);
+        Assert.Empty(session.Connections);
+        Assert.Equal(1, backend.StopCalls);
+    }
+
+    [Fact]
+    public void StateMachine_DroppedConnectedEventReconcilesClientIdentity()
+    {
+        var backend = new EcsIrFakeBackend();
+        using var session = new NetSession(backend);
+
+        session.StartClient(WebSocketClient(
+            NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
+        backend.AddConnectionWithoutEvent(1);
+
+        session.Tick();
+
+        Assert.True(session.IsClient);
+        Assert.Equal(new ClientId(99), session.LocalClientId);
+        Assert.Equal([new ClientId(1)], session.Connections);
+        Assert.Equal(0, backend.StopCalls);
+    }
+
+    [Fact]
+    public void StateMachine_DroppedDisconnectEventClearsClientIdentity()
+    {
+        var backend = new EcsIrFakeBackend();
+        using var session = new NetSession(backend);
+
+        session.StartClient(WebSocketClient(
+            NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
+        backend.QueueConnected(1);
+        session.Tick();
+        backend.RemoveConnectionWithoutEvent(1);
+
+        session.Tick();
+
+        Assert.False(session.IsClient);
+        Assert.False(session.IsServer);
+        Assert.False(session.IsHost);
+        Assert.False(session.IsStopping);
+        Assert.Equal(ClientId.None, session.LocalClientId);
+        Assert.Empty(session.Connections);
+        Assert.Equal(1, backend.StopCalls);
+    }
+
+    [Fact]
     public void EcsIrBridge_DefaultWorldSessionSynchronizesTransportLifecycleAndBatches()
     {
         var backend = new EcsIrFakeBackend();
@@ -3172,10 +3257,11 @@ public sealed class NetworkingIntegrationTests : IDisposable
         internal bool FailNextDisconnect { get; set; }
         internal bool ReturnNotConnectedForUnknownPeer { get; set; } = true;
         internal int StopCalls { get; private set; }
+        internal ClientId LocalIdentity { get; set; } = new(99);
 
         public NetworkTransportKind Kind => NetworkTransportKind.WebSocket;
-        public ClientId LocalClientId => new(99);
-        public ulong DroppedEventCount => 0;
+        public ClientId LocalClientId => LocalIdentity;
+        public ulong DroppedEventCount { get; private set; }
 
         internal void QueueConnected(ulong peer)
         {
@@ -3198,6 +3284,18 @@ public sealed class NetworkingIntegrationTests : IDisposable
                 DisconnectReason = 1,
                 Conn = peer,
             });
+        }
+
+        internal void AddConnectionWithoutEvent(ulong peer)
+        {
+            _connections.Add(new ClientId(peer));
+            DroppedEventCount++;
+        }
+
+        internal void RemoveConnectionWithoutEvent(ulong peer)
+        {
+            _connections.Remove(new ClientId(peer));
+            DroppedEventCount++;
         }
 
         internal void QueueInbound(ulong typeId, ulong peer, byte[] payload)

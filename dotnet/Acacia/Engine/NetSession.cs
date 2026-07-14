@@ -182,13 +182,11 @@ public sealed class NetSession : IDisposable
     private readonly object _stateLock = new();
     private readonly object _eventLock = new();
 
-    // W10 fix #10: cache the FFI-sourced local client id. -1 means
-    // "unknown -- query the FFI on next read". We use a wider signed
-    // backing store than `ulong` so we can distinguish "no value cached"
-    // from the legitimate `ClientId.None == 0` cached on the server.
-    // Synchronized via `_localIdLock` (double-checked).
+    // W10 fix #10: cache the pump-published local client id. -1 means the
+    // authority handshake has not been published yet. We use a signed
+    // backing store so this remains distinct from
+    // `ClientId.None == 0` on servers and hosts.
     private long _cachedLocalClientId = -1;
-    private readonly object _localIdLock = new();
 
     // Typed-message dispatch table. The source generator emits per-type
     // entries via `OnMessage<T>` at startup; subscribers fire in registration
@@ -600,6 +598,7 @@ public sealed class NetSession : IDisposable
         _backend.Stop();
         lock (_stateLock)
         {
+            SetCachedLocalClientId(-1);
             _connections.Clear();
             _connectionsView = null;
             _serverConnection = ClientId.None;
@@ -612,7 +611,6 @@ public sealed class NetSession : IDisposable
         }
         DeactivateEcsIrBridge();
         ClearLocalDeliveries();
-        SetCachedLocalClientId(-1);
     }
 
     private void EnsureInactiveForStart()
@@ -644,6 +642,7 @@ public sealed class NetSession : IDisposable
         }
         lock (_stateLock)
         {
+            SetCachedLocalClientId(-1);
             _connections.Clear();
             _connectionsView = null;
             _serverConnection = ClientId.None;
@@ -656,7 +655,6 @@ public sealed class NetSession : IDisposable
         }
         ClearLocalDeliveries();
         ClearPendingEcsIrInbound();
-        SetCachedLocalClientId(-1);
     }
 
     // -----------------------------------------------------------------------
@@ -776,13 +774,13 @@ public sealed class NetSession : IDisposable
     // Pre-W10 every `Network.LocalClientId` read crossed the managed/native
     // boundary, and `NetworkIdentity.IsOwner` issued the read twice (once
     // for the IsValid guard, once for the comparison). On a hot replication
-    // tick the FFI cost dominated. The session now caches the value and
+    // tick the FFI cost dominated. The pump now publishes the value and
     // invalidates it from a small set of lifecycle hooks:
     //   * `StartServer` succeeds  -> set to ClientId.None (servers have no peer link to themselves)
-    //   * `StartClient` is called -> clear to "unknown"; the authority handshake will populate
-    //   * Connected event         -> keep unknown until the authority handshake arrives
-    //   * Disconnected event      -> clear to "unknown"
-    //   * Stop / Dispose          -> clear to "unknown"
+    //   * `StartClient` is called -> unpublish until the handshake completes
+    //   * Connected event         -> publish after the upstream link is visible
+    //   * Disconnected event      -> unpublish before removing the upstream link
+    //   * Stop / Dispose          -> unpublish before clearing connection state
     // -----------------------------------------------------------------------
 
     /// <summary>
@@ -797,32 +795,17 @@ public sealed class NetSession : IDisposable
                 return ClientId.None;
             using (admission)
             {
-            // Fast path: read the cached value without taking the lock.
-            long snapshot = Interlocked.Read(ref _cachedLocalClientId);
-            if (snapshot >= 0) return new ClientId((ulong)snapshot);
-
-            // Slow path: query the FFI under the lock, double-checked so
-            // a racing reader does not issue a duplicate FFI call.
-            lock (_localIdLock)
-            {
-                snapshot = Interlocked.Read(ref _cachedLocalClientId);
-                if (snapshot >= 0) return new ClientId((ulong)snapshot);
-
-                ClientId local = _backend.LocalClientId;
-                bool awaitingAuthority;
-                lock (_stateLock)
-                    awaitingAuthority = _backendActive && _isClient && !_isServer;
-                if (local.IsValid || !awaitingAuthority)
-                    Interlocked.Exchange(ref _cachedLocalClientId, (long)local.Raw);
-                return local;
-            }
+                long snapshot = Interlocked.Read(ref _cachedLocalClientId);
+                return snapshot >= 0
+                    ? new ClientId((ulong)snapshot)
+                    : ClientId.None;
             }
         }
     }
 
     /// <summary>
     /// Force the cached local client id to a specific value. Set to
-    /// <c>-1</c> to mark it unknown (the next read re-queries the FFI).
+    /// <c>-1</c> to mark it unpublished.
     /// </summary>
     private void SetCachedLocalClientId(long value)
     {
@@ -1052,15 +1035,10 @@ public sealed class NetSession : IDisposable
                                 _serverConnection = client;
                             }
                         }
-                        if (isClientRole)
+                        if (isClientRole && !TryPublishLocalClientId())
                         {
-                            ClientId local = _backend.LocalClientId;
-                            if (!local.IsValid)
-                            {
-                                throw new InvalidOperationException(
-                                    "Authenticated client connection became visible before its authoritative identity.");
-                            }
-                            SetCachedLocalClientId((long)local.Raw);
+                            FailClientIdentityPublication(client);
+                            return;
                         }
                         NotifyEcsIrPeerConnected(client);
                         RaiseClientConnected(client);
@@ -1073,8 +1051,6 @@ public sealed class NetSession : IDisposable
                         bool upstreamDisconnected;
                         lock (_stateLock)
                         {
-                            _connections.Remove(client);
-                            _connectionsView = null;
                             clearLocal = _isClient && !_isServer;
                             upstreamDisconnected = clearLocal && _serverConnection == client;
                             if (clearLocal && _pendingServerConnection == client)
@@ -1082,6 +1058,10 @@ public sealed class NetSession : IDisposable
                                 _pendingServerConnection = ClientId.None;
                                 upstreamDisconnected = true;
                             }
+                            if (upstreamDisconnected)
+                                SetCachedLocalClientId(-1);
+                            _connections.Remove(client);
+                            _connectionsView = null;
                             if (_serverConnection == client)
                                 _serverConnection = ClientId.None;
                             if (upstreamDisconnected)
@@ -1089,13 +1069,6 @@ public sealed class NetSession : IDisposable
                                 _isClient = false;
                                 _isHost = false;
                             }
-                        }
-                        // W10 fix #10: client-side disconnect means the
-                        // local-loopback link dropped; clear the cache
-                        // so the next read re-queries the FFI.
-                        if (clearLocal)
-                        {
-                            SetCachedLocalClientId(-1);
                         }
                         NotifyEcsIrPeerDisconnected(client);
                         if (upstreamDisconnected)
@@ -1151,6 +1124,7 @@ public sealed class NetSession : IDisposable
 
             if (stopped)
             {
+                SetCachedLocalClientId(-1);
                 _backendActive = false;
                 _isServer = false;
                 _isClient = false;
@@ -1198,20 +1172,88 @@ public sealed class NetSession : IDisposable
     {
         ClientId[] removed;
         ClientId[] added;
+        bool publishLocalClientId = false;
+        bool stopClientBackend = false;
+        ClientId publishedServerConnection = ClientId.None;
         lock (_stateLock)
         {
             var next = new HashSet<ClientId>(connections);
             removed = _connections.Where(connection => !next.Contains(connection)).ToArray();
             added = next.Where(connection => !_connections.Contains(connection)).ToArray();
+
+            if (_isClient && !_isServer)
+            {
+                ClientId upstream = _serverConnection.IsValid
+                    ? _serverConnection
+                    : _pendingServerConnection;
+                if (!upstream.IsValid)
+                {
+                    if (next.Count != 0)
+                    {
+                        throw new InvalidOperationException(
+                            "Authenticated server connection has no pending dial.");
+                    }
+                }
+                else if (next.Contains(upstream))
+                {
+                    if (!_serverConnection.IsValid)
+                    {
+                        _pendingServerConnection = ClientId.None;
+                        _serverConnection = upstream;
+                        publishLocalClientId = true;
+                        publishedServerConnection = upstream;
+                    }
+                }
+                else if (next.Count != 0)
+                {
+                    throw new InvalidOperationException(
+                        "Authenticated server connection did not match the pending dial.");
+                }
+                else
+                {
+                    SetCachedLocalClientId(-1);
+                    _serverConnection = ClientId.None;
+                    _pendingServerConnection = ClientId.None;
+                    _isClient = false;
+                    _isHost = false;
+                    stopClientBackend = true;
+                }
+            }
+
             _connections.Clear();
             foreach (ClientId connection in next)
                 _connections.Add(connection);
             _connectionsView = null;
         }
+        if (publishLocalClientId && !TryPublishLocalClientId())
+        {
+            FailClientIdentityPublication(publishedServerConnection);
+            return;
+        }
         foreach (ClientId connection in removed)
             NotifyEcsIrPeerDisconnected(connection);
         foreach (ClientId connection in added)
             NotifyEcsIrPeerConnected(connection);
+        if (stopClientBackend)
+            StopBackendAfterClientTerminalEvent();
+    }
+
+    private bool TryPublishLocalClientId()
+    {
+        ClientId local = _backend.LocalClientId;
+        if (!local.IsValid)
+            return false;
+        SetCachedLocalClientId((long)local.Raw);
+        return true;
+    }
+
+    private void FailClientIdentityPublication(ClientId client)
+    {
+        SetLastErrorDetail(
+            "Authenticated client connection lost its authoritative identity before publication.",
+            truncated: false);
+        ResetClientRoleAfterError(client);
+        RaiseConnectionError(client, NetError.Transport);
     }
 
     private void SetLastErrorDetail(string detail, bool truncated)
@@ -1240,18 +1282,19 @@ public sealed class NetSession : IDisposable
             if (!_isClient
                 || (_serverConnection != client && _pendingServerConnection != client))
                 return;
+            resetLocalId = !_isServer;
+            if (resetLocalId)
+                SetCachedLocalClientId(-1);
             _connections.Remove(client);
             _connectionsView = null;
             _serverConnection = ClientId.None;
             _pendingServerConnection = ClientId.None;
             _isClient = false;
             _isHost = false;
-            resetLocalId = !_isServer;
         }
         if (resetLocalId)
         {
             NotifyEcsIrPeerDisconnected(client);
-            SetCachedLocalClientId(-1);
             StopBackendAfterClientTerminalEvent();
         }
     }
@@ -1976,6 +2019,7 @@ public sealed class NetSession : IDisposable
                 standaloneNative.AbandonAfterNativeStop();
             lock (_stateLock)
             {
+                SetCachedLocalClientId(-1);
                 _connections.Clear();
                 _connectionsView = null;
                 _serverConnection = ClientId.None;
@@ -2090,6 +2134,7 @@ public sealed class NetSession : IDisposable
 
             lock (_stateLock)
             {
+                SetCachedLocalClientId(-1);
                 _connections.Clear();
                 _connectionsView = null;
                 _serverConnection = ClientId.None;
@@ -2100,7 +2145,6 @@ public sealed class NetSession : IDisposable
                 _isClient = false;
                 _isHost = false;
             }
-            SetCachedLocalClientId(-1);
         }
 
         if (_standaloneHandle != 0)
@@ -2141,6 +2185,7 @@ public sealed class NetSession : IDisposable
             nativeBackend = _backend is NativeNetBackend;
             if (nativeBackend)
             {
+                SetCachedLocalClientId(-1);
                 _connections.Clear();
                 _connectionsView = null;
                 _serverConnection = ClientId.None;
@@ -2155,7 +2200,6 @@ public sealed class NetSession : IDisposable
         if (nativeBackend)
         {
             ClearLocalDeliveries();
-            SetCachedLocalClientId(0);
             return true;
         }
         try
