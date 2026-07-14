@@ -40,10 +40,13 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
         enter: recording_enter,
-        exit: None,
+        begin_generation: noop_managed_play_transition,
+        begin_exit: noop_managed_play_transition,
+        exit: noop_managed_play_transition,
         free: noop_free,
         apply_project_renderer: None,
     });
+    install_test_script_dispatch_scope(&mut world);
 
     // Register WITH clone glue, then stage authored fields on the source.
     acacia_scripting_core::PendingScriptFields::register(&mut world);
@@ -130,11 +133,14 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
-        exit: None,
+        begin_generation: noop_managed_play_transition,
+        begin_exit: noop_managed_play_transition,
+        exit: noop_managed_play_transition,
         free: fake_free,
         apply_project_renderer: None,
     });
     world.insert_resource(acacia_scripting_core::ManagedScriptStore::new());
+    install_test_script_dispatch_scope(&mut world);
 
     let type_id = acacia_scripting_core::ScriptTypeId(script_type_id_from_name(SCRIPT_NAME));
     let mut script_types = acacia_scripting_core::ScriptTypeMap::new();
@@ -173,7 +179,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
     field_map.register_name(SCRIPT_NAME.to_string(), type_id.0);
     world.insert_resource(field_map);
 
-    world.insert_resource(acacia_scripting::dispatch::ScriptDispatcher::new());
+    install_test_managed_lifecycle_dispatcher(&mut world);
 
     let entity = world.spawn();
     world.register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
@@ -228,10 +234,13 @@ fn attach_pending_managed_scripts_reports_zero_created_as_failed() {
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
-        exit: None,
+        begin_generation: noop_managed_play_transition,
+        begin_exit: noop_managed_play_transition,
+        exit: noop_managed_play_transition,
         free: fake_free,
         apply_project_renderer: None,
     });
+    install_test_script_dispatch_scope(&mut world);
 
     let entity = world.spawn();
     let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
@@ -330,10 +339,13 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
-        exit: None,
+        begin_generation: noop_managed_play_transition,
+        begin_exit: noop_managed_play_transition,
+        exit: noop_managed_play_transition,
         free: fake_free,
         apply_project_renderer: None,
     });
+    install_test_script_dispatch_scope(&mut world);
     world.insert_resource(acacia_scripting::dispatch::ScriptDispatcher::new());
 
     let entity = world.spawn();

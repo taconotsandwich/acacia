@@ -190,6 +190,7 @@ internal static class ScriptReferenceTransaction
         owner.Validate();
         ArgumentNullException.ThrowIfNull(mutation);
         ValidateSource(owner, mutation);
+        ScriptOwnerCache.FlushImplicitWriteBatchBoundary();
         ScriptPacketTransport packetTransport = transport ?? ScriptPacketTransport.Shared;
         ScriptOwnerCache cache = ScriptOwnerCache.For(owner, packetTransport);
         List<ScriptFieldPatch> patches = BuildPatches(cache, mutation);
@@ -304,13 +305,28 @@ internal static class ScriptReferenceTransaction
             catch (Exception error)
             {
                 retainHandles = true;
+                var failures = new List<Exception> { error };
                 foreach (PendingHandle pending in pendingHandles)
+                {
                     pending.NativeOwns = true;
+                    try
+                    {
+                        ScriptReferenceHandleRegistry.QuarantineNativeOwned(
+                            AdoptedOwner(owner.EntityBits, pending.Identity),
+                            pending.Node.Reference,
+                            pending.Handle,
+                            pending.Value);
+                    }
+                    catch (Exception quarantineFailure)
+                    {
+                        failures.Add(quarantineFailure);
+                    }
+                }
                 ScriptOwnerCache.EvictAll();
                 throw FatalTransaction(
                     owner,
                     "Script reference COMMIT outcome is ambiguous; retained all proposed handles",
-                    [error]);
+                    failures);
             }
 
             using (commitResponse)
@@ -482,17 +498,11 @@ internal static class ScriptReferenceTransaction
         {
             try
             {
-                var adoptedOwner = new ScriptOwnerKey(
-                    ScriptOwnerKind.Reference,
-                    owner.EntityBits,
-                    pending.Identity.TypeId,
-                    pending.Identity.LayoutId,
-                    pending.Identity.TableOwnerId,
-                    pending.Identity.ReferenceId);
                 ScriptReferenceHandleRegistry.RegisterCommitted(
-                    adoptedOwner,
+                    AdoptedOwner(owner.EntityBits, pending.Identity),
                     pending.Node.Reference,
-                    pending.Handle);
+                    pending.Handle,
+                    pending.Value);
             }
             catch (Exception error)
             {
@@ -511,6 +521,17 @@ internal static class ScriptReferenceTransaction
             }
         }
     }
+
+    private static ScriptOwnerKey AdoptedOwner(
+        ulong entityBits,
+        ScriptAdoptionIdentityRecord identity)
+        => new(
+            ScriptOwnerKind.Reference,
+            entityBits,
+            identity.TypeId,
+            identity.LayoutId,
+            identity.TableOwnerId,
+            identity.ReferenceId);
 
     private static ScriptDispatchFatalException FatalTransaction(
         ScriptOwnerKey owner,

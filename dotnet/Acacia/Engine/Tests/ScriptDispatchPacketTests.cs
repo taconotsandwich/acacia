@@ -294,11 +294,11 @@ public sealed class ScriptDispatchPacketTests : IDisposable
     [Fact]
     public unsafe void ControlPacketAcceptsExactWholeNestedTail()
     {
-        RuntimeGCHandle handle = RuntimeGCHandle.Alloc(new DispatchPacketNoopAwakeScript());
+        ulong handle = MarshalHelper.Alloc(new DispatchPacketNoopAwakeScript());
         try
         {
             byte[] packet = BuildLifecycleControl(
-                HandleBits(handle),
+                handle,
                 CanonicalEntryOffset,
                 CanonicalEntryOffset + ScriptPacketWire.DispatchLifecycleEntrySize,
                 CanonicalEntryOffset,
@@ -316,7 +316,7 @@ public sealed class ScriptDispatchPacketTests : IDisposable
         }
         finally
         {
-            handle.Free();
+            MarshalHelper.Free(handle);
         }
     }
 
@@ -614,10 +614,10 @@ public sealed class ScriptDispatchPacketTests : IDisposable
     [Fact]
     public unsafe void PhysicsControlsAcceptCanonicalMultiEntryCollisionAndTriggerTails()
     {
-        RuntimeGCHandle handle = RuntimeGCHandle.Alloc(new DispatchPacketNoopAwakeScript());
+        ulong handle = MarshalHelper.Alloc(new DispatchPacketNoopAwakeScript());
         try
         {
-            byte[] packet = BuildPhysicsControls(HandleBits(handle));
+            byte[] packet = BuildPhysicsControls(handle);
 
             uint returned = Invoke(packet);
             ScriptPacketHeader response = ScriptPacketWire.ReadHeader(packet);
@@ -628,7 +628,7 @@ public sealed class ScriptDispatchPacketTests : IDisposable
         }
         finally
         {
-            handle.Free();
+            MarshalHelper.Free(handle);
         }
     }
 
@@ -636,10 +636,10 @@ public sealed class ScriptDispatchPacketTests : IDisposable
     public unsafe void PhysicsControlsObserveStorageEpochBeforeDispatchCompletes()
     {
         ScriptOwnerCache.EvictAll();
-        RuntimeGCHandle handle = RuntimeGCHandle.Alloc(new DispatchPacketNoopAwakeScript());
+        ulong handle = MarshalHelper.Alloc(new DispatchPacketNoopAwakeScript());
         try
         {
-            byte[] packet = BuildPhysicsControls(HandleBits(handle));
+            byte[] packet = BuildPhysicsControls(handle);
             BinaryPrimitives.WriteUInt64LittleEndian(packet.AsSpan(56), 17);
 
             Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
@@ -651,7 +651,7 @@ public sealed class ScriptDispatchPacketTests : IDisposable
         }
         finally
         {
-            handle.Free();
+            MarshalHelper.Free(handle);
             ScriptOwnerCache.EvictAll();
         }
     }
@@ -882,11 +882,11 @@ public sealed class ScriptDispatchPacketTests : IDisposable
     public unsafe void MalformedHigherEpochBodyDoesNotPoisonLaterValidDispatch()
     {
         ScriptOwnerCache.EvictAll();
-        RuntimeGCHandle handle = RuntimeGCHandle.Alloc(new DispatchPacketNoopAwakeScript());
+        ulong handle = MarshalHelper.Alloc(new DispatchPacketNoopAwakeScript());
         try
         {
             byte[] malformed = BuildLifecycleControl(
-                HandleBits(handle),
+                handle,
                 CanonicalEntryOffset,
                 CanonicalEntryOffset + ScriptPacketWire.DispatchLifecycleEntrySize,
                 CanonicalEntryOffset,
@@ -897,7 +897,7 @@ public sealed class ScriptDispatchPacketTests : IDisposable
             AssertInvalidPacket(malformed);
 
             byte[] valid = BuildLifecycleControl(
-                HandleBits(handle),
+                handle,
                 CanonicalEntryOffset,
                 CanonicalEntryOffset + ScriptPacketWire.DispatchLifecycleEntrySize,
                 CanonicalEntryOffset,
@@ -911,7 +911,7 @@ public sealed class ScriptDispatchPacketTests : IDisposable
         }
         finally
         {
-            handle.Free();
+            MarshalHelper.Free(handle);
             ScriptOwnerCache.EvictAll();
         }
     }

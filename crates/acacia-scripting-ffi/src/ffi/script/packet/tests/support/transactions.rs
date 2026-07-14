@@ -31,8 +31,39 @@ pub(crate) fn prepare_patch_packet(
     request_id: u64,
     capacity: usize,
 ) -> Vec<u8> {
-    let replacement_offset = 192usize;
-    let used = replacement_offset + replacement.len();
+    prepare_patches_packet(
+        owner,
+        expected_owner_revision,
+        expected_graph_revision,
+        external_table_owner_id,
+        &[(field_id, field_revision, replacement)],
+        request_id,
+        capacity,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn prepare_patches_packet(
+    owner: OwnerKey,
+    expected_owner_revision: u64,
+    expected_graph_revision: u64,
+    external_table_owner_id: u64,
+    patches: &[(u32, u64, Vec<u8>)],
+    request_id: u64,
+    capacity: usize,
+) -> Vec<u8> {
+    assert!(!patches.is_empty());
+    assert!(patches.windows(2).all(|pair| pair[0].0 < pair[1].0));
+    let replacements_offset = 160 + patches.len() * MutationPatch::SIZE;
+    let used = patches
+        .iter()
+        .try_fold(replacements_offset, |cursor, (_, _, replacement)| {
+            cursor
+                .checked_add(7)
+                .map(|cursor| cursor & !7)
+                .and_then(|cursor| cursor.checked_add(replacement.len()))
+        })
+        .unwrap();
     assert!(capacity >= used);
     let mut packet = vec![0; capacity];
     PrepareSourceRecord {
@@ -41,7 +72,7 @@ pub(crate) fn prepare_patch_packet(
         expected_graph_revision,
         external_table_owner_id,
         patches_offset: 160,
-        patch_count: 1,
+        patch_count: patches.len() as u32,
         nodes_offset: 0,
         node_count: 0,
         node_fields_offset: 0,
@@ -49,16 +80,24 @@ pub(crate) fn prepare_patch_packet(
     }
     .encode(&mut packet[64..160])
     .unwrap();
-    MutationPatch {
-        field_id,
-        flags: PATCH_FLAG_DETACHED_REFERENCE_IDS,
-        expected_field_revision: field_revision,
-        replacement_offset: replacement_offset as u32,
-        replacement_length: replacement.len() as u32,
+    let mut replacement_cursor = replacements_offset;
+    for (index, (field_id, field_revision, replacement)) in patches.iter().enumerate() {
+        replacement_cursor = replacement_cursor.checked_add(7).unwrap() & !7;
+        MutationPatch {
+            field_id: *field_id,
+            flags: PATCH_FLAG_DETACHED_REFERENCE_IDS,
+            expected_field_revision: *field_revision,
+            replacement_offset: replacement_cursor as u32,
+            replacement_length: replacement.len() as u32,
+        }
+        .encode(
+            &mut packet[160 + index * MutationPatch::SIZE..160 + (index + 1) * MutationPatch::SIZE],
+        )
+        .unwrap();
+        let replacement_end = replacement_cursor + replacement.len();
+        packet[replacement_cursor..replacement_end].copy_from_slice(replacement);
+        replacement_cursor = replacement_end;
     }
-    .encode(&mut packet[160..192])
-    .unwrap();
-    packet[replacement_offset..used].copy_from_slice(&replacement);
     let mut header = PacketHeader::request(Opcode::Prepare, request_id);
     header.used_bytes = used as u32;
     header.record_count = 1;

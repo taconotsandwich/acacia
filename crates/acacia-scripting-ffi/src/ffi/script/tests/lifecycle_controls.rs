@@ -282,7 +282,7 @@ fn detach_disabled_only_fires_on_destroy() {
 }
 
 #[test]
-fn callback_free_detach_synchronizes_disable_before_release_destroy() {
+fn detach_releases_managed_handle_without_on_destroy_callback() {
     reset_lifecycle_counts();
     let mut world = setup_world_with_lifecycle();
     set_world_ptr(&mut world as *mut World);

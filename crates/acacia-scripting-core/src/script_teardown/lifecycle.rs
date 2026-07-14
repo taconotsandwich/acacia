@@ -104,7 +104,9 @@ fn dispatch_entity_script_teardown(world: &mut World, teardown: EntityScriptTear
         control: ScriptDispatchControl::Destroy,
         entries: destroy,
     });
-    dispatch_controls(world, &controls);
+    if !dispatch_controls(world, &controls) {
+        panic!("managed script teardown dispatch was rejected");
+    }
 }
 
 pub fn collect_entity_script_teardown(world: &World, entity: Entity) -> EntityScriptTeardown {

@@ -29,7 +29,9 @@ fn runtime_2d_only_applies_camera2d_project_renderer_merge() {
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
-        exit: None,
+        begin_generation: noop_managed_play_transition,
+        begin_exit: noop_managed_play_transition,
+        exit: noop_managed_play_transition,
         free: fake_free,
         apply_project_renderer: Some(fake_apply),
     });
@@ -77,7 +79,9 @@ fn runtime_3d_applies_project_renderer_merge() {
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
-        exit: None,
+        begin_generation: noop_managed_play_transition,
+        begin_exit: noop_managed_play_transition,
+        exit: noop_managed_play_transition,
         free: fake_free,
         apply_project_renderer: Some(fake_apply),
     });

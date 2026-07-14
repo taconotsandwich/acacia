@@ -172,6 +172,9 @@ fn live_handles_rejects_duplicate_script_slot_handles() {
 #[test]
 fn attach_rejects_a_gc_handle_owned_by_another_script_atomically() {
     let mut fixture = Fixture::new(false);
+    fixture.world.insert_resource(ScriptDispatcher {
+        dispatch_packet: Some(capture_retirement_dispatch),
+    });
     fixture
         .world
         .remove_resource::<ActiveManagedDispatchSerial>();
@@ -228,6 +231,9 @@ fn attach_rejects_a_gc_handle_owned_by_another_script_atomically() {
 #[test]
 fn attach_rejects_a_gc_handle_owned_by_a_live_reference_atomically() {
     let mut fixture = Fixture::new(false);
+    fixture.world.insert_resource(ScriptDispatcher {
+        dispatch_packet: Some(capture_retirement_dispatch),
+    });
     fixture
         .world
         .remove_resource::<ActiveManagedDispatchSerial>();

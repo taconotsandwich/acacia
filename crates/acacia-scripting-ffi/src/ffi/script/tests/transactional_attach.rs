@@ -1,0 +1,115 @@
+use super::support::*;
+
+#[test]
+fn attach_with_lifecycle_callbacks_rejects_missing_managed_dispatcher() {
+    let mut world = World::new();
+    world.insert_resource(ScriptDispatcher::new());
+    world.insert_resource(ManagedScriptStore::new());
+    set_world_ptr(&mut world as *mut World);
+
+    let field_map_entry =
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            network_schema_id: 0,
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            type_aliases: Vec::new(),
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                replication: Default::default(),
+                type_tag: DYNAMIC_TAG_I32,
+                ecs_offset: 0,
+                name: "Count".to_owned(),
+                aliases: Vec::new(),
+            }],
+            dynamic_fields: vec![DynamicFieldEntry {
+                replication: Default::default(),
+                kind: DynamicFieldKind::Scalar,
+                element_tag: 0,
+                key_tag: 0,
+                value_tag: DYNAMIC_TAG_STRING,
+                name: "Label".to_owned(),
+                aliases: Vec::new(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            }],
+            default_blob: 11i32.to_le_bytes().to_vec(),
+            dynamic_defaults: Vec::new(),
+        })
+        .expect("seal missing-dispatch attach field map");
+    let layout_fingerprint = field_map_entry.layout_fingerprint;
+    world.insert_resource(FieldMapResource::from_entries(vec![field_map_entry]));
+    assert_eq!(
+        register_type_with_metadata(TYPE_ID, FIELD_MAP_SCRIPT_NAME, layout_fingerprint),
+        StatusCode::Ok
+    );
+    let entity = acacia_entity_create();
+    let native_entity = acacia_core::Entity::from(entity);
+    PendingScriptFields::register(&mut world);
+    let mut pending = PendingScriptFields::default();
+    pending.insert_authored(
+        FIELD_MAP_SCRIPT_NAME.to_owned(),
+        b"Count = 29\nLabel = \"must-not-materialize\"\n".to_vec(),
+    );
+    world.add_component(native_entity, pending);
+
+    let dispatch_revision = world.resource::<ScriptTypeMap>().dispatch_revision();
+    world.insert_resource(crate::systems::ScriptDispatchIndex::empty(
+        dispatch_revision,
+    ));
+
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::InternalError
+    );
+    assert!(!world
+        .resource::<ManagedScriptStore>()
+        .contains(native_entity, ScriptTypeId::from(TYPE_ID)));
+    assert!(world
+        .resource::<crate::systems::ScriptDispatchIndex>()
+        .is_empty());
+    assert_eq!(collect_handles(entity), (StatusCode::Ok, Vec::new()));
+    assert_eq!(
+        world
+            .get_component::<PendingScriptFields>(native_entity)
+            .and_then(|pending| pending.scripts.get(FIELD_MAP_SCRIPT_NAME))
+            .map(Vec::as_slice),
+        Some(&b"Count = 29\nLabel = \"must-not-materialize\"\n"[..])
+    );
+    clear_world_ptr();
+}
+
+#[test]
+fn managed_play_teardown_barrier_rejects_attach_without_partial_storage() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    let native_entity = acacia_core::Entity::from(entity);
+    let script_type_id = ScriptTypeId::from(TYPE_ID);
+    crate::systems::begin_managed_play_teardown(&mut world, &[(native_entity, script_type_id)])
+        .expect("begin managed play teardown barrier");
+
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::InternalError
+    );
+    assert!(world
+        .get_resource::<ManagedScriptStore>()
+        .is_none_or(|store| !store.contains(native_entity, script_type_id)));
+    assert_eq!(AWAKE_COUNT.with(Cell::get), 0);
+    assert_eq!(ENABLE_COUNT.with(Cell::get), 0);
+
+    crate::systems::end_managed_play_teardown(&mut world);
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    assert_eq!(AWAKE_COUNT.with(Cell::get), 1);
+    assert_eq!(ENABLE_COUNT.with(Cell::get), 1);
+
+    clear_world_ptr();
+}

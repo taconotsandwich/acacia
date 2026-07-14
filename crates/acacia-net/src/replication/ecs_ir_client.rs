@@ -410,6 +410,8 @@ pub enum EcsIrClientApplyError {
     DispatchScopeRejected,
     #[error("the installed script dispatch scope did not invoke the ECS IR operation")]
     DispatchScopeInvocation,
+    #[error("ECS IR client managed mutation requires ScriptDispatchScope")]
+    MissingDispatchScope,
     #[error("ECS IR client mutation cannot reenter active managed dispatch {serial}")]
     ManagedDispatchReentry { serial: u64 },
     #[error("ECS IR client requires NetworkEntityMappings")]
@@ -938,6 +940,7 @@ fn prepare_storage_publication<'a>(
         for entity_plan in plan.entities.iter().chain(
             plan.despawns
                 .iter()
+                .filter(|despawn| !despawn.physical_removed)
                 .filter_map(|despawn| despawn.cleanup.as_ref()),
         ) {
             changed |= entity_plan_mutates_script_storage(entity_plan);
@@ -2283,28 +2286,50 @@ fn run_once_in_dispatch_scope<T>(
     operation: impl FnOnce(&mut World) -> Result<T, EcsIrClientApplyError>,
 ) -> Result<T, EcsIrClientApplyError> {
     let Some(scope) = world.get_resource::<ScriptDispatchScope>().copied() else {
+        if has_managed_dispatch_callback(world) {
+            return Err(EcsIrClientApplyError::MissingDispatchScope);
+        }
         return operation(world);
     };
     let mut operation = Some(operation);
     let mut result = None;
+    let mut invocations = 0usize;
     let mut callback = |world: &mut World| {
+        invocations = invocations
+            .checked_add(1)
+            .expect("script dispatch scope invocation count overflow");
         let Some(operation) = operation.take() else {
             return;
         };
         result = Some(operation(world));
     };
     let accepted = scope.run(world, &mut callback);
-    if let Some(result) = result {
-        return result;
+    drop(callback);
+    if invocations != 1 {
+        if result.is_some() {
+            panic!(
+                "script dispatch scope violated ECS IR exact-once after applying the transaction"
+            );
+        }
+        if operation.is_none() {
+            panic!("script dispatch scope swallowed an ECS IR transaction panic");
+        }
+        return if accepted {
+            Err(EcsIrClientApplyError::DispatchScopeInvocation)
+        } else {
+            Err(EcsIrClientApplyError::DispatchScopeRejected)
+        };
     }
-    if operation.is_none() {
+    if result.is_none() && operation.is_none() {
         panic!("script dispatch scope swallowed an ECS IR transaction panic");
     }
-    if accepted {
-        Err(EcsIrClientApplyError::DispatchScopeInvocation)
-    } else {
-        Err(EcsIrClientApplyError::DispatchScopeRejected)
+    if !accepted {
+        if result.is_some() {
+            panic!("script dispatch scope rejected an applied ECS IR transaction");
+        }
+        return Err(EcsIrClientApplyError::DispatchScopeRejected);
     }
+    result.expect("exactly one ECS IR scope invocation must produce a result")
 }
 
 fn preflight_commit_batch(
@@ -2570,28 +2595,31 @@ fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPlan) {
     }
     let no_spawned_entities = BTreeMap::new();
     for mut despawn in despawns {
-        if let Some(cleanup) = despawn.cleanup.take() {
+        let observer_installed = world
+            .get_resource::<ScriptTeardownObserverInstalled>()
+            .is_some();
+        if despawn.physical_removed {
+            if !observer_installed {
+                with_script_entity_retiring(world, despawn.entity, |world| {
+                    fire_entity_script_teardown(world, despawn.entity);
+                    world
+                        .resource_mut::<ManagedScriptStore>()
+                        .remove_entity(despawn.entity);
+                    fire_entity_reference_teardown(world, despawn.entity)
+                        .expect("reference teardown failed after cleanup preflight");
+                    dispatch_controls(
+                        world,
+                        &[DispatchControlBatch::EntityDestroyed {
+                            entity_bits: entity_bits(despawn.entity),
+                        }],
+                    );
+                });
+            }
+            if !world.despawn(despawn.entity) {
+                panic!("despawn target died during teardown");
+            }
+        } else if let Some(cleanup) = despawn.cleanup.take() {
             commit_entity_plan(world, cleanup, &no_spawned_entities);
-        }
-        if despawn.physical_removed
-            && world
-                .get_resource::<ScriptTeardownObserverInstalled>()
-                .is_none()
-        {
-            with_script_entity_retiring(world, despawn.entity, |world| {
-                fire_entity_script_teardown(world, despawn.entity);
-                world
-                    .resource_mut::<ManagedScriptStore>()
-                    .remove_entity(despawn.entity);
-                fire_entity_reference_teardown(world, despawn.entity)
-                    .expect("reference teardown failed after cleanup preflight");
-                dispatch_controls(
-                    world,
-                    &[DispatchControlBatch::EntityDestroyed {
-                        entity_bits: entity_bits(despawn.entity),
-                    }],
-                );
-            });
         }
         let release = world
             .resource_mut::<NetworkEntityMappings>()
@@ -2600,9 +2628,6 @@ fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPlan) {
         if release.entity != despawn.entity || release.physical_removed != despawn.physical_removed
         {
             panic!("despawn mapping changed after commit preflight");
-        }
-        if release.physical_removed && !world.despawn(despawn.entity) {
-            panic!("despawn target died during teardown");
         }
     }
 
@@ -2884,6 +2909,11 @@ mod tests {
         .encode(packet)
         .unwrap();
         u32::from(PacketStatus::Ok)
+    }
+
+    fn exact_once_dispatch_scope(world: &mut World, callback: &mut dyn FnMut(&mut World)) -> bool {
+        callback(world);
+        true
     }
 
     struct Fixture {
@@ -3465,6 +3495,8 @@ mod tests {
                 dispatch_packet: Some(teardown_dispatch),
             });
             self.world.insert_resource(ScriptStorageEpoch::default());
+            self.world
+                .insert_resource(ScriptDispatchScope::new(exact_once_dispatch_scope));
             let entity = self
                 .world
                 .resource::<NetworkEntityMappings>()
@@ -4098,6 +4130,9 @@ mod tests {
         fixture.world.insert_resource(ScriptDispatcher {
             dispatch_packet: Some(teardown_dispatch),
         });
+        fixture
+            .world
+            .insert_resource(ScriptDispatchScope::new(exact_once_dispatch_scope));
         for (script_type_id, gc_handle) in [
             (REQUIRED_SCRIPT_TYPE_ID, 0xc001),
             (DEPENDENT_SCRIPT_TYPE_ID, 0xc002),
@@ -4388,6 +4423,9 @@ mod tests {
             dispatch_packet: Some(teardown_dispatch),
         });
         fixture.world.insert_resource(ScriptStorageEpoch::default());
+        fixture
+            .world
+            .insert_resource(ScriptDispatchScope::new(exact_once_dispatch_scope));
         let slot = ScriptSlot::new(
             GCHandle(0xabc1),
             super::entity_bits(entity),
@@ -4501,6 +4539,9 @@ mod tests {
         fixture.world.insert_resource(ScriptDispatcher {
             dispatch_packet: Some(teardown_dispatch),
         });
+        fixture
+            .world
+            .insert_resource(ScriptDispatchScope::new(exact_once_dispatch_scope));
 
         let update = EcsIrSnapshotBatch::new(
             NonZeroU64::new(2).unwrap(),
@@ -5239,33 +5280,6 @@ mod tests {
     }
 
     #[test]
-    fn dispatch_scope_false_after_commit_still_advances_client_state() {
-        fn false_after_commit(world: &mut World, callback: &mut dyn FnMut(&mut World)) -> bool {
-            callback(world);
-            false
-        }
-
-        let mut fixture = Fixture::new();
-        fixture
-            .world
-            .insert_resource(ScriptDispatchScope::new(false_after_commit));
-        let batch = fixture.snapshot_batch(1);
-        fixture
-            .client
-            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &batch)
-            .unwrap();
-        assert_eq!(
-            fixture.client.last_applied(fixture.peer),
-            Some(NonZeroU64::MIN)
-        );
-        assert!(fixture
-            .world
-            .resource::<NetworkEntityMappings>()
-            .resolve(fixture.peer, fixture.network_id)
-            .is_some());
-    }
-
-    #[test]
     fn client_state_is_published_before_dispatch_scope_flushes() {
         fn panic_after_commit(world: &mut World, callback: &mut dyn FnMut(&mut World)) -> bool {
             callback(world);
@@ -5406,7 +5420,7 @@ mod tests {
     }
 
     #[test]
-    fn dispatch_scope_double_invoke_commits_exactly_once() {
+    fn dispatch_scope_double_invoke_panics_after_one_commit() {
         fn double_invoke(world: &mut World, callback: &mut dyn FnMut(&mut World)) -> bool {
             callback(world);
             callback(world);
@@ -5418,10 +5432,15 @@ mod tests {
             .world
             .insert_resource(ScriptDispatchScope::new(double_invoke));
         let batch = fixture.snapshot_batch(1);
-        fixture
-            .client
-            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &batch)
-            .unwrap();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            fixture.client.apply_snapshot(
+                &mut fixture.world,
+                fixture.peer,
+                &fixture.catalog,
+                &batch,
+            )
+        }));
+        assert!(result.is_err());
         assert_eq!(
             fixture
                 .world
@@ -5433,6 +5452,95 @@ mod tests {
             fixture.client.last_applied(fixture.peer),
             Some(NonZeroU64::MIN)
         );
+    }
+
+    #[test]
+    fn dispatch_scope_invoke_then_reject_panics_after_one_commit() {
+        fn invoke_then_reject(world: &mut World, callback: &mut dyn FnMut(&mut World)) -> bool {
+            callback(world);
+            false
+        }
+
+        let mut fixture = Fixture::new();
+        fixture
+            .world
+            .insert_resource(ScriptDispatchScope::new(invoke_then_reject));
+        let batch = fixture.snapshot_batch(1);
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            fixture.client.apply_snapshot(
+                &mut fixture.world,
+                fixture.peer,
+                &fixture.catalog,
+                &batch,
+            )
+        }));
+
+        assert!(result.is_err());
+        assert_eq!(
+            fixture
+                .world
+                .resource::<NetworkEntityMappings>()
+                .peer_len(fixture.peer),
+            1
+        );
+        assert_eq!(
+            fixture.client.last_applied(fixture.peer),
+            Some(NonZeroU64::MIN)
+        );
+    }
+
+    #[test]
+    fn managed_dispatch_without_scope_rejects_before_state_changes() {
+        let mut fixture = Fixture::new();
+        fixture.world.insert_resource(ScriptDispatcher {
+            dispatch_packet: Some(teardown_dispatch),
+        });
+        let batch = fixture.snapshot_batch(1);
+
+        assert!(matches!(
+            fixture.client.apply_snapshot(
+                &mut fixture.world,
+                fixture.peer,
+                &fixture.catalog,
+                &batch,
+            ),
+            Err(EcsIrClientApplyError::MissingDispatchScope)
+        ));
+        assert!(fixture.client.schema.is_none());
+        assert!(fixture.client.last_applied.is_empty());
+        assert!(fixture.client.known_peers.is_empty());
+        assert_eq!(fixture.client.reference_mapping_count, 0);
+        assert!(fixture.client.reference_mappings.is_empty());
+        assert_eq!(fixture.client.owned_script_count, 0);
+        assert!(fixture.client.script_ownership.is_empty());
+        assert!(fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .is_none());
+    }
+
+    #[test]
+    fn callback_free_dispatcher_without_scope_keeps_headless_apply_enabled() {
+        let mut fixture = Fixture::new();
+        fixture.world.insert_resource(ScriptDispatcher::new());
+        let batch = fixture.snapshot_batch(1);
+
+        let ack = fixture
+            .client
+            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &batch)
+            .unwrap();
+
+        assert_eq!(ack.sequence(), NonZeroU64::MIN);
+        assert_eq!(
+            fixture.client.last_applied(fixture.peer),
+            Some(NonZeroU64::MIN)
+        );
+        assert!(fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .is_some());
     }
 
     #[test]

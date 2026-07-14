@@ -2,7 +2,7 @@ use acacia_ecs::world::World;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_dispatch::{
-    dispatch_controls, dispatch_phase, DispatchControlBatch,
+    bail_if_managed_dispatch_failed, dispatch_controls, dispatch_phase, DispatchControlBatch,
 };
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_host::CallbackMask;
@@ -10,7 +10,7 @@ use acacia_scripting_core::script_packet::{ScriptDispatchControl, ScriptDispatch
 
 use super::active::dispatch_active_transitions;
 use super::batch::{build_tick_batch, build_update_batch, mark_started};
-use super::guards::DeferredDispatchGuard;
+use super::guards::{DeferredDispatchGuard, ScriptCommandCommitGuard};
 use super::index::{ensure_dispatch_index, refresh_indexed_phase_activity, ScriptDispatchIndex};
 use super::slots::ScriptDispatchScratch;
 
@@ -40,19 +40,23 @@ pub fn script_update(world: &mut World, delta_time: f32) {
         &mut scratch.phase_entries,
         &mut scratch.started,
     );
+    let command_guard;
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
             scratch.phase_entries.clear();
             world.insert_resource(scratch);
             return;
         };
+        command_guard = ScriptCommandCommitGuard::enter();
         let _deferred_guard = DeferredDispatchGuard::enter();
+        bail_if_managed_dispatch_failed(world);
         dispatch_phase(
             world,
             ScriptDispatchPhase::Update,
             delta_time,
             &scratch.phase_entries,
         );
+        bail_if_managed_dispatch_failed(world);
     }
     // Mark scripts started only after the crossing survived the fatal check,
     // matching the per-script path: a fatal during the phase panics out before
@@ -62,17 +66,25 @@ pub fn script_update(world: &mut World, delta_time: f32) {
     scratch.started.clear();
     world.insert_resource(scratch);
     flush_script_commands(world);
+    bail_if_managed_dispatch_failed(world);
+    command_guard.commit();
 }
 
 pub fn script_active_transitions(world: &mut World) {
+    let command_guard;
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
             return;
         };
+        command_guard = ScriptCommandCommitGuard::enter();
         let _deferred_guard = DeferredDispatchGuard::enter();
+        bail_if_managed_dispatch_failed(world);
         dispatch_active_transitions(world);
+        bail_if_managed_dispatch_failed(world);
     }
     flush_script_commands(world);
+    bail_if_managed_dispatch_failed(world);
+    command_guard.commit();
 }
 
 /// Run the fixed-timestep script dispatch with exclusive World access as one
@@ -121,18 +133,24 @@ fn dispatch_tick_phase(
         &mut scratch.phase_entries,
         mask_bit,
     );
+    let command_guard;
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
             scratch.phase_entries.clear();
             world.insert_resource(scratch);
             return;
         };
+        command_guard = ScriptCommandCommitGuard::enter();
         let _deferred_guard = DeferredDispatchGuard::enter();
+        bail_if_managed_dispatch_failed(world);
         dispatch_phase(world, phase, delta_time, &scratch.phase_entries);
+        bail_if_managed_dispatch_failed(world);
     }
     scratch.phase_entries.clear();
     world.insert_resource(scratch);
     flush_script_commands(world);
+    bail_if_managed_dispatch_failed(world);
+    command_guard.commit();
 }
 
 /// Run the managed per-frame pump with exclusive World access. This is global
@@ -146,19 +164,25 @@ pub fn script_swap_events(world: &mut World) {
     {
         return;
     }
+    let command_guard;
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
             return;
         };
+        command_guard = ScriptCommandCommitGuard::enter();
         let _deferred_guard = DeferredDispatchGuard::enter();
+        bail_if_managed_dispatch_failed(world);
         dispatch_controls(
             world,
             &[DispatchControlBatch::Empty(
                 ScriptDispatchControl::PumpEvents,
             )],
         );
+        bail_if_managed_dispatch_failed(world);
     }
     flush_script_commands(world);
+    bail_if_managed_dispatch_failed(world);
+    command_guard.commit();
 }
 
 pub(crate) fn flush_script_commands(world: &mut World) {
@@ -167,22 +191,34 @@ pub(crate) fn flush_script_commands(world: &mut World) {
     script_commands::flush_world_commands(world);
 }
 
+pub fn discard_script_commands() {
+    script_commands::clear_commands();
+    crate::domain_commands::clear_domain_commands();
+    script_commands::clear_world_commands();
+}
+
 pub(crate) fn run_script_dispatch_scope(
     world: &mut World,
     callback: impl FnOnce(&mut World),
 ) -> bool {
+    let command_guard;
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
             return false;
         };
+        command_guard = ScriptCommandCommitGuard::enter();
         let _deferred_guard = DeferredDispatchGuard::enter();
+        bail_if_managed_dispatch_failed(world);
         callback(world);
+        bail_if_managed_dispatch_failed(world);
     }
     flush_script_commands(world);
+    bail_if_managed_dispatch_failed(world);
+    command_guard.commit();
     true
 }
 
-pub(crate) fn run_script_dispatch_scope_dyn(
+pub fn run_script_dispatch_scope_dyn(
     world: &mut World,
     callback: &mut dyn FnMut(&mut World),
 ) -> bool {

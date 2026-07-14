@@ -200,7 +200,8 @@ public abstract class AcaciaScript : Component
         where T : class
     {
         RequirePacketFieldThread();
-        ReadOnlySpan<byte> blob = OwnerCache.ReadFixedBytes(fieldId, offset, sizeof(ulong)).Span;
+        ScriptOwnerCache ownerCache = OwnerCache.PrepareReferenceOperationTarget();
+        ReadOnlySpan<byte> blob = ownerCache.ReadFixedBytes(fieldId, offset, sizeof(ulong)).Span;
         ulong referenceId = BinaryPrimitives.ReadUInt64LittleEndian(
             blob);
         if (referenceId > ReferenceAttachment.MaxReferenceId)
@@ -209,11 +210,12 @@ public abstract class AcaciaScript : Component
                 $"Serialized reference field '{storageName}' contains invalid RID {referenceId}.");
         }
 
-        if (!OwnerCache.TryGetResolvedReference(
+        if (!ownerCache.TryGetResolvedReference(
                 fieldId,
                 ScriptResolvedReferenceRole.Fixed,
                 checked((uint)offset),
-                out ScriptResolvedReferenceValue? resolvedValue))
+                out ScriptResolvedReferenceValue? resolvedValue,
+                out ScriptOwnerCache resolvedCache))
         {
             if (referenceId == 0)
                 return null;
@@ -221,7 +223,7 @@ public abstract class AcaciaScript : Component
                 $"FETCH omitted resolved-reference metadata for fixed field '{storageName}'.");
         }
         IAcaciaReferenceObject? resolved = ScriptReferenceHandleRegistry.Resolve(
-            OwnerCache,
+            resolvedCache,
             resolvedValue!,
             ScriptReferenceRuntime.Create);
         if (resolved is null)
@@ -240,7 +242,8 @@ public abstract class AcaciaScript : Component
         where T : class
     {
         RequirePacketFieldThread();
-        ReadOnlySpan<byte> blob = OwnerCache.ReadFixedBytes(fieldId, offset, sizeof(ulong)).Span;
+        ScriptOwnerCache ownerCache = OwnerCache.PrepareReferenceOperationTarget();
+        ReadOnlySpan<byte> blob = ownerCache.ReadFixedBytes(fieldId, offset, sizeof(ulong)).Span;
         ulong expectedPreviousReferenceId = BinaryPrimitives.ReadUInt64LittleEndian(
             blob);
         if (expectedPreviousReferenceId > ReferenceAttachment.MaxReferenceId)
@@ -1972,6 +1975,7 @@ public abstract class AcaciaScript : Component
 
         if (batch.RequiresReferenceMutation)
         {
+            _ = OwnerCache.PrepareReferenceOperationTarget();
             ScriptReferenceCapturedMutation mutation = batch.FinishReferenceMutation();
             _ = ScriptReferenceRuntime.SubmitCapturedMutation(this, mutation);
             return;

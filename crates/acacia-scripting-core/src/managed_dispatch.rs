@@ -8,6 +8,7 @@ mod tests;
 
 use acacia_ecs::{Resource, World};
 use std::cell::Cell;
+use std::collections::VecDeque;
 use std::sync::{Mutex, MutexGuard};
 
 use crate::dispatch::ScriptDispatcher;
@@ -21,7 +22,7 @@ use crate::script_packet::{
 
 pub use control::{
     abort_deferred_controls, dispatch_controls, dispatch_controls_unflushed,
-    dispatch_or_defer_controls, flush_deferred_controls,
+    dispatch_controls_then, dispatch_or_defer_controls, flush_deferred_controls,
 };
 pub use phase::{dispatch_phase, dispatch_phase_unflushed};
 
@@ -29,6 +30,7 @@ use response::{claim_storage_epoch, invoke};
 
 const MIN_REVERSE_CAPACITY: usize = PACKET_HEADER_BYTES + MAX_TEXT_BYTES;
 pub const MAX_RETIREMENT_ENTRIES_PER_PACKET: usize = MAX_PHASE_ENTRIES;
+const MAX_DEFERRED_CONTROL_CALLS: usize = 1_024;
 const _: () = assert!(
     PACKET_HEADER_BYTES
         + crate::script_packet::DispatchControlRecord::SIZE
@@ -65,7 +67,7 @@ impl Drop for ReverseDispatchGate {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum DispatchControlBatch {
     Empty(ScriptDispatchControl),
     EntityDestroyed {
@@ -98,12 +100,30 @@ pub enum DispatchControlBatch {
     },
 }
 
-#[derive(Default)]
-struct DeferredDispatchControls {
+type DeferredControlCompletion = Box<dyn FnOnce(&mut World) + Send + Sync>;
+
+struct DeferredManagedControlCall {
     controls: Vec<DispatchControlBatch>,
+    completion: Option<DeferredControlCompletion>,
 }
 
-impl Resource for DeferredDispatchControls {}
+#[derive(Default)]
+struct DeferredManagedControlCalls {
+    calls: VecDeque<DeferredManagedControlCall>,
+    draining: bool,
+    accepted_calls: usize,
+    accepted_work_items: usize,
+    failure: Option<String>,
+}
+
+impl Resource for DeferredManagedControlCalls {}
+
+#[derive(Debug)]
+struct ManagedDispatchPoison {
+    message: String,
+}
+
+impl Resource for ManagedDispatchPoison {}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DispatchCollisionBatchEntry {
@@ -167,6 +187,50 @@ pub fn has_managed_dispatch_callback(world: &World) -> bool {
         .get_resource::<ScriptDispatcher>()
         .and_then(|dispatcher| dispatcher.dispatch_packet)
         .is_some()
+}
+
+pub fn is_managed_dispatch_poisoned(world: &World) -> bool {
+    world.get_resource::<ManagedDispatchPoison>().is_some()
+}
+
+pub fn reset_managed_dispatch_after_play_exit(world: &mut World) {
+    assert!(
+        world
+            .get_resource::<ActiveManagedDispatchSerial>()
+            .is_none(),
+        "cannot reset managed dispatch during an active crossing"
+    );
+    control::clear_deferred_control_calls(world);
+    world.remove_resource::<ManagedDispatchPoison>();
+    crate::script_fatal::clear();
+}
+
+pub fn bail_if_managed_dispatch_failed(world: &mut World) {
+    if let Some(fatal) = crate::script_fatal::take() {
+        poison_managed_dispatch(
+            world,
+            format!(
+                "managed callback reported an engine-access fatal: {}",
+                fatal.message
+            ),
+        );
+        crate::script_fatal::report(fatal);
+    }
+    if let Some(poison) = world.get_resource::<ManagedDispatchPoison>() {
+        crate::script_fatal::report(crate::script_fatal::EngineAccessFatal {
+            violation: crate::script_fatal::EngineAccessViolation::Unknown,
+            entity_bits: 0,
+            script_type_id: 0,
+            message: poison.message.clone(),
+        });
+    }
+    crate::script_fatal::bail_if_fatal();
+}
+
+fn poison_managed_dispatch(world: &mut World, message: String) {
+    if world.get_resource::<ManagedDispatchPoison>().is_none() {
+        world.insert_resource(ManagedDispatchPoison { message });
+    }
 }
 
 pub fn advance_reference_retirement_epoch(world: &mut World) -> Result<u64, RevisionExhausted> {

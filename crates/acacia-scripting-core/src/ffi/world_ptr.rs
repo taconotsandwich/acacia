@@ -183,6 +183,17 @@ pub fn enter_world_ptr(world: *mut World) -> Option<ScriptWorldContextGuard> {
     })
 }
 
+pub fn is_active_world_ptr(world: *const World) -> bool {
+    if world.is_null() {
+        return false;
+    }
+    WORLD_CONTEXT.with(|context| std::ptr::eq(context.borrow().world, world.cast_mut()))
+}
+
+pub fn has_active_world_ptr() -> bool {
+    WORLD_CONTEXT.with(|context| !context.borrow().world.is_null())
+}
+
 fn world_borrows() -> MutexGuard<'static, HashMap<usize, BorrowState>> {
     WORLD_BORROWS
         .get_or_init(|| Mutex::new(HashMap::new()))

@@ -707,6 +707,9 @@ public static class ScriptReferenceRuntime
             throw new InvalidOperationException(
                 "A reference-object aggregate-root batch can only be committed by its owning object.");
         }
+        ReferenceAttachment attachment = RequireAttached(source);
+        _ = ScriptOwnerCache.For(ReferenceOwner(source, attachment))
+            .PrepareReferenceOperationTarget();
         ScriptReferenceCapturedMutation mutation = batch.FinishReferenceMutation();
         _ = SubmitCapturedMutation(source, mutation);
     }
@@ -848,7 +851,8 @@ public static class ScriptReferenceRuntime
             throw new ArgumentOutOfRangeException(nameof(fieldId));
         ArgumentException.ThrowIfNullOrWhiteSpace(storageName);
         ReferenceAttachment attachment = RequireAttached(source);
-        ScriptOwnerCache cache = ScriptOwnerCache.For(ReferenceOwner(source, attachment));
+        ScriptOwnerCache cache = ScriptOwnerCache.For(ReferenceOwner(source, attachment))
+            .PrepareReferenceOperationTarget();
         ulong referenceId = BinaryPrimitives.ReadUInt64LittleEndian(
             cache.ReadFixedBytes(fieldId, offset, sizeof(ulong)).Span);
         if (referenceId > ReferenceAttachment.MaxReferenceId)
@@ -857,7 +861,8 @@ public static class ScriptReferenceRuntime
                 fieldId,
                 ScriptResolvedReferenceRole.Fixed,
                 checked((uint)offset),
-                out ScriptResolvedReferenceValue? resolvedValue))
+                out ScriptResolvedReferenceValue? resolvedValue,
+                out ScriptOwnerCache resolvedCache))
         {
             if (referenceId == 0)
                 return null;
@@ -865,7 +870,7 @@ public static class ScriptReferenceRuntime
                 $"FETCH omitted resolved-reference metadata for fixed field '{storageName}'.");
         }
         IAcaciaReferenceObject? resolved = ScriptReferenceHandleRegistry.Resolve(
-            cache,
+            resolvedCache,
             resolvedValue!,
             Create);
         if (resolved is null)
@@ -889,7 +894,8 @@ public static class ScriptReferenceRuntime
             throw new ArgumentOutOfRangeException(nameof(fieldId));
         ArgumentException.ThrowIfNullOrWhiteSpace(storageName);
         ReferenceAttachment attachment = RequireAttached(source);
-        ScriptOwnerCache cache = ScriptOwnerCache.For(ReferenceOwner(source, attachment));
+        ScriptOwnerCache cache = ScriptOwnerCache.For(ReferenceOwner(source, attachment))
+            .PrepareReferenceOperationTarget();
         ulong expectedPreviousReferenceId = BinaryPrimitives.ReadUInt64LittleEndian(
             cache.ReadFixedBytes(fieldId, offset, sizeof(ulong)).Span);
         var writer = new ScriptReferenceMutationWriter(

@@ -45,6 +45,8 @@ internal static class ScriptReferenceHandleRegistry
 
         internal Entry? Entry { get; set; }
 
+        internal bool IsQuarantined { get; set; }
+
         internal ManagedGCHandle? UntrackedHandle { get; set; }
 
         internal IAcaciaReferenceObject? UntrackedReference { get; set; }
@@ -52,6 +54,7 @@ internal static class ScriptReferenceHandleRegistry
 
     private static readonly object Gate = new();
     private static readonly Dictionary<ScriptOwnerKey, Entry> Entries = new();
+    private static readonly Dictionary<ulong, Entry> Quarantined = new();
     [ThreadStatic]
     private static Action? s_registerFault;
     private static long s_requestId;
@@ -167,6 +170,7 @@ internal static class ScriptReferenceHandleRegistry
         }
 
         bool retained = false;
+        bool registered = false;
         try
         {
             var install = new ScriptInstallHandleRequestRecord(
@@ -284,6 +288,7 @@ internal static class ScriptReferenceHandleRegistry
                                 throw new InvalidOperationException(
                                     "Installed reference handle collided in the managed registry.");
                             }
+                            registered = true;
                         }
                         return candidate;
                     }
@@ -305,7 +310,11 @@ internal static class ScriptReferenceHandleRegistry
         }
         finally
         {
-            if (!retained)
+            if (retained && !registered)
+            {
+                Quarantine(owner, candidate, candidateHandle, candidateValue);
+            }
+            else if (!retained)
             {
                 try
                 {
@@ -324,19 +333,42 @@ internal static class ScriptReferenceHandleRegistry
         ScriptOwnerKey owner,
         IAcaciaReferenceObject reference,
         ManagedGCHandle handle)
+        => RegisterCommitted(owner, reference, handle, HandleValue(handle));
+
+    internal static void RegisterCommitted(
+        ScriptOwnerKey owner,
+        IAcaciaReferenceObject reference,
+        ManagedGCHandle handle,
+        ulong handleValue)
     {
+        ArgumentNullException.ThrowIfNull(reference);
+        Quarantine(owner, reference, handle, handleValue);
         owner.Validate();
         if (owner.Kind != ScriptOwnerKind.Reference)
             throw new ArgumentException("Only reference owners have managed reference handles.", nameof(owner));
-        ArgumentNullException.ThrowIfNull(reference);
         RequireExactReference(reference, owner);
-        ulong value = HandleValue(handle);
+        if (HandleValue(handle) != handleValue)
+            throw new InvalidOperationException("Committed reference handle value changed before registration.");
         s_registerFault?.Invoke();
         lock (Gate)
         {
-            if (!Entries.TryAdd(owner, new Entry(owner, reference, handle, value)))
+            if (Entries.ContainsKey(owner))
                 throw new InvalidOperationException("Committed reference handle is already registered.");
+            Entry quarantined = FindQuarantined(owner, reference, handleValue)
+                ?? throw new InvalidOperationException("Committed reference handle lost its quarantine.");
+            Entries.Add(owner, quarantined);
+            CommitQuarantineAdoption(owner, handleValue, quarantined);
         }
+    }
+
+    internal static void QuarantineNativeOwned(
+        ScriptOwnerKey owner,
+        IAcaciaReferenceObject reference,
+        ManagedGCHandle handle,
+        ulong handleValue)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        Quarantine(owner, reference, handle, handleValue);
     }
 
     internal static IDisposable PushRegisterFaultForTests(Action fault)
@@ -430,6 +462,12 @@ internal static class ScriptReferenceHandleRegistry
                         ValidateTrackedRetirement(item.Record, item.Owner, entry);
                         item.Entry = entry;
                     }
+                    else if (Quarantined.TryGetValue(item.Record.GcHandle, out Entry? quarantined))
+                    {
+                        ValidateTrackedRetirement(item.Record, item.Owner, quarantined);
+                        item.Entry = quarantined;
+                        item.IsQuarantined = true;
+                    }
                     else if (item.Record.GcHandle != 0)
                     {
                         ManagedGCHandle handle = ManagedGCHandle.FromIntPtr(
@@ -447,9 +485,22 @@ internal static class ScriptReferenceHandleRegistry
 
                 foreach (RetirementWork item in work)
                 {
-                    if (item.Entry is not null &&
-                        (!Entries.Remove(item.Owner, out Entry? removed) ||
-                         !ReferenceEquals(removed, item.Entry)))
+                    if (item.Entry is null)
+                        continue;
+                    bool removed;
+                    if (item.IsQuarantined)
+                    {
+                        removed = Quarantined.Remove(
+                            item.Record.GcHandle,
+                            out Entry? removedEntry) &&
+                            ReferenceEquals(removedEntry, item.Entry);
+                    }
+                    else
+                    {
+                        removed = Entries.Remove(item.Owner, out Entry? removedEntry) &&
+                            ReferenceEquals(removedEntry, item.Entry);
+                    }
+                    if (!removed)
                     {
                         throw new InvalidOperationException(
                             "Validated retirement registry state changed before removal.");
@@ -498,6 +549,136 @@ internal static class ScriptReferenceHandleRegistry
     internal static void Retire(ScriptRetirementIdentityRecord retired, ulong entityBits)
         => RetireBatch([retired], entityBits);
 
+    internal static void ReleaseAllForPlayExit()
+    {
+        Entry[] entries;
+        lock (Gate)
+        {
+            entries = Entries.Values
+                .Concat(Quarantined.Values)
+                .DistinctBy(static entry => entry.HandleValue)
+                .ToArray();
+            Entries.Clear();
+            Quarantined.Clear();
+        }
+
+        var failures = new List<Exception>();
+        var retained = new List<Entry>();
+        foreach (Entry entry in entries)
+        {
+            bool handleFreed = false;
+            try
+            {
+                InvalidateAndFree(
+                    entry.Reference,
+                    entry.Owner,
+                    entry.Handle,
+                    out handleFreed);
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+                if (!handleFreed)
+                    retained.Add(entry);
+            }
+        }
+        if (retained.Count != 0)
+        {
+            lock (Gate)
+            {
+                foreach (Entry entry in retained)
+                    Quarantined.TryAdd(entry.HandleValue, entry);
+            }
+        }
+        ScriptOwnerCache.EvictAll();
+        if (failures.Count != 0)
+            throw new AggregateException(failures);
+    }
+
+    internal static void ReleaseAllForAdministrativeExit()
+    {
+        Entry[] entries;
+        lock (Gate)
+        {
+            entries = Entries.Values
+                .Concat(Quarantined.Values)
+                .DistinctBy(static entry => entry.HandleValue)
+                .ToArray();
+            Entries.Clear();
+            Quarantined.Clear();
+        }
+
+        var failures = new List<Exception>();
+        var retained = new List<Entry>();
+        foreach (Entry entry in entries)
+        {
+            try
+            {
+                entry.Handle.Free();
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+                retained.Add(entry);
+            }
+        }
+        if (retained.Count != 0)
+        {
+            lock (Gate)
+            {
+                foreach (Entry entry in retained)
+                    Quarantined.TryAdd(entry.HandleValue, entry);
+            }
+        }
+        ScriptOwnerCache.EvictAll();
+        if (failures.Count != 0)
+            throw new AggregateException(failures);
+    }
+
+    internal static void ReleaseQuarantinedForTests(ulong handleValue)
+    {
+        Entry? entry;
+        lock (Gate)
+            Quarantined.Remove(handleValue, out entry);
+        if (entry is not null)
+            InvalidateAndFree(entry.Reference, entry.Owner, entry.Handle);
+    }
+
+    internal static int TrackedHandleCountForTests
+    {
+        get
+        {
+            lock (Gate)
+                return Entries.Values
+                    .Concat(Quarantined.Values)
+                    .DistinctBy(static entry => entry.HandleValue)
+                    .Count();
+        }
+    }
+
+    private static void Quarantine(
+        ScriptOwnerKey owner,
+        IAcaciaReferenceObject reference,
+        ManagedGCHandle handle,
+        ulong handleValue)
+    {
+        lock (Gate)
+        {
+            if (Quarantined.TryGetValue(handleValue, out Entry? existing))
+            {
+                if (existing.Owner != owner || !ReferenceEquals(existing.Reference, reference))
+                {
+                    throw new InvalidOperationException(
+                        "Quarantined reference handle collided with a different owner.");
+                }
+                return;
+            }
+            Quarantined.Add(
+                handleValue,
+                new Entry(owner, reference, handle, handleValue));
+        }
+    }
+
     private static void ValidateTrackedRetirement(
         ScriptRetirementIdentityRecord retired,
         ScriptOwnerKey owner,
@@ -534,9 +715,43 @@ internal static class ScriptReferenceHandleRegistry
                     throw new InvalidDataException("Resolved reference identity has a colliding managed handle.");
                 return existing.Reference;
             }
-            Entries.Add(owner, new Entry(owner, reference, handle, handleValue));
+            Entry? quarantined = FindQuarantined(owner, reference, handleValue);
+            Entry entry = quarantined ?? new Entry(owner, reference, handle, handleValue);
+            Entries.Add(owner, entry);
+            if (quarantined is not null)
+                CommitQuarantineAdoption(owner, handleValue, quarantined);
         }
         return reference;
+    }
+
+    private static Entry? FindQuarantined(
+        ScriptOwnerKey owner,
+        IAcaciaReferenceObject reference,
+        ulong handleValue)
+    {
+        if (!Quarantined.TryGetValue(handleValue, out Entry? quarantined))
+            return null;
+        if (quarantined.Owner != owner || !ReferenceEquals(quarantined.Reference, reference))
+        {
+            throw new InvalidDataException(
+                "Quarantined reference handle disagrees with its reconciled owner.");
+        }
+        return quarantined;
+    }
+
+    private static void CommitQuarantineAdoption(
+        ScriptOwnerKey owner,
+        ulong handleValue,
+        Entry expected)
+    {
+        if (Quarantined.Remove(handleValue, out Entry? removed) &&
+            ReferenceEquals(removed, expected))
+        {
+            return;
+        }
+        Entries.Remove(owner);
+        throw new InvalidOperationException(
+            "Quarantined reference handle changed during registry adoption.");
     }
 
     private static void InvalidateAndFree(
@@ -544,6 +759,16 @@ internal static class ScriptReferenceHandleRegistry
         ScriptOwnerKey owner,
         ManagedGCHandle handle)
     {
+        InvalidateAndFree(reference, owner, handle, out _);
+    }
+
+    private static void InvalidateAndFree(
+        IAcaciaReferenceObject reference,
+        ScriptOwnerKey owner,
+        ManagedGCHandle handle,
+        out bool handleFreed)
+    {
+        handleFreed = false;
         Exception? invalidationFailure = null;
         try
         {
@@ -561,6 +786,7 @@ internal static class ScriptReferenceHandleRegistry
         try
         {
             handle.Free();
+            handleFreed = true;
         }
         catch (Exception freeFailure)
         {

@@ -16,12 +16,15 @@ use super::handles::collect_live_gc_handles;
 
 mod batch;
 mod lifecycle;
+mod storage;
 
 pub use batch::acacia_script_attach_batch_to_world;
 pub use lifecycle::{
     acacia_script_detach, acacia_script_detach_for_reload_from_world,
-    acacia_script_remove_placeholder_from_world, acacia_script_set_enabled,
+    acacia_script_detach_from_world, acacia_script_remove_placeholder_from_world,
+    acacia_script_set_enabled,
 };
+pub use storage::discard_all_managed_script_storage;
 
 #[derive(Clone, Copy)]
 enum AttachedStorageKind {
@@ -71,6 +74,10 @@ fn attach_script_storage(
         set_last_error("entity is being destroyed");
         return Err(StatusCode::EntityDead);
     }
+    if crate::systems::is_managed_play_teardown_active(world) {
+        set_last_error("managed play teardown is active");
+        return Err(StatusCode::InternalError);
+    }
     if gc_handle.0 == 0 {
         set_last_error("script GC handle must be nonzero");
         return Err(StatusCode::InvalidArgument);
@@ -99,6 +106,17 @@ fn attach_script_storage(
             return Err(StatusCode::ScriptNotFound);
         }
     };
+
+    if crate::systems::is_script_retiring(world, e, tid) {
+        set_last_error("script is retiring");
+        return Err(StatusCode::AlreadyExists);
+    }
+    if !acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback(world)
+        || acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(world)
+    {
+        set_last_error("managed script lifecycle dispatcher is unavailable");
+        return Err(StatusCode::InternalError);
+    }
 
     let already_attached = world
         .get_resource::<ManagedScriptStore>()
@@ -308,10 +326,12 @@ pub extern "C" fn acacia_script_attach(
         }
     };
 
-    batch::finish_staged_attachments(
+    match batch::finish_staged_attachments(
         unsafe { &mut *world },
         vec![dispatch],
         batch::AttachPanicCleanup::ReleaseManaged,
-    );
-    StatusCode::Ok
+    ) {
+        Ok(()) => StatusCode::Ok,
+        Err(status) => status,
+    }
 }

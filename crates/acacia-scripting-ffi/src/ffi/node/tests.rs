@@ -3,6 +3,7 @@ use acacia_ecs::tags::{GameTag, Name};
 use acacia_ecs::World;
 use acacia_node::LoadedNodeOwner;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 
 fn setup_node_world() -> World {
@@ -128,6 +129,29 @@ fn node_destroy_recursive_destroys_children() {
 }
 
 #[test]
+fn node_destroy_defers_recursive_despawn_during_script_dispatch() {
+    let mut world = setup_node_world();
+    let root = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    let child = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    world.set_parent(child, root);
+    assert!(set_world_ptr(&mut world as *mut World));
+
+    script_commands::enter_deferred();
+    let status = acacia_node_destroy(FfiEntity::from(root));
+
+    assert_eq!(status, StatusCode::Ok);
+    assert!(world.is_alive(root));
+    assert!(world.is_alive(child));
+
+    script_commands::exit_deferred();
+    clear_world_ptr();
+    script_commands::flush_core_commands(&mut world);
+
+    assert!(!world.is_alive(root));
+    assert!(!world.is_alive(child));
+}
+
+#[test]
 fn node_destroy_rejects_raw_entity() {
     let mut world = setup_node_world();
     let raw = world.spawn();
@@ -172,6 +196,41 @@ fn node_destroy_batch_recursively_destroys_nodes() {
     assert!(!world.is_alive(first));
     assert!(!world.is_alive(first_child));
     assert!(!world.is_alive(second));
+}
+
+#[test]
+fn node_destroy_batch_defers_recursive_despawns_during_script_dispatch() {
+    let mut world = setup_node_world();
+    let first = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    let first_child = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    let second = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    let second_child = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    world.set_parent(first_child, first);
+    world.set_parent(second_child, second);
+    assert!(set_world_ptr(&mut world as *mut World));
+
+    let entities = [FfiEntity::from(first), FfiEntity::from(second)];
+    let mut statuses = [StatusCode::InternalError; 2];
+    script_commands::enter_deferred();
+    let status = unsafe {
+        acacia_node_destroy_batch(entities.as_ptr(), statuses.as_mut_ptr(), entities.len())
+    };
+
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(statuses, [StatusCode::Ok, StatusCode::Ok]);
+    assert!(world.is_alive(first));
+    assert!(world.is_alive(first_child));
+    assert!(world.is_alive(second));
+    assert!(world.is_alive(second_child));
+
+    script_commands::exit_deferred();
+    clear_world_ptr();
+    script_commands::flush_core_commands(&mut world);
+
+    assert!(!world.is_alive(first));
+    assert!(!world.is_alive(first_child));
+    assert!(!world.is_alive(second));
+    assert!(!world.is_alive(second_child));
 }
 
 #[test]
@@ -246,6 +305,29 @@ fn node_destroy_deferred_schedules_current_subtree() {
 
     world.tick_delayed_destroys(0.25);
     clear_world_ptr();
+
+    assert!(!world.is_alive(root));
+    assert!(!world.is_alive(child));
+}
+
+#[test]
+fn zero_delay_node_destroy_defers_subtree_during_script_dispatch() {
+    let mut world = setup_node_world();
+    let root = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    let child = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    world.set_parent(child, root);
+    assert!(set_world_ptr(&mut world as *mut World));
+
+    script_commands::enter_deferred();
+    let status = acacia_node_destroy_deferred(FfiEntity::from(root), 0.0);
+
+    assert_eq!(status, StatusCode::Ok);
+    assert!(world.is_alive(root));
+    assert!(world.is_alive(child));
+
+    script_commands::exit_deferred();
+    clear_world_ptr();
+    script_commands::flush_core_commands(&mut world);
 
     assert!(!world.is_alive(root));
     assert!(!world.is_alive(child));

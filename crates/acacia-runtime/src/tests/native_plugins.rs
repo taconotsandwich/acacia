@@ -11,6 +11,7 @@ fn build_fixture() -> std::path::PathBuf {
     let output = std::process::Command::new(cargo)
         .arg("build")
         .current_dir(&fixture_dir)
+        .env_remove("CARGO_TARGET_DIR")
         .output()
         .expect("failed to run cargo build");
 

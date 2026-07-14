@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_ecs::World;
 use acacia_scripting_core::field_map::{
-    element_fixed_size, FieldBlobEntry, FieldMapResource, FIELD_TAG_REFERENCE_RID,
+    element_fixed_size, validate_dynamic_field_payload, FieldBlobEntry, FieldMapResource,
 };
 use acacia_scripting_core::reference_table::{
     DetachedReferenceNode, ReferenceId, ReferenceMutationPatch, ReferenceMutationSource,
@@ -731,27 +731,27 @@ fn build_mutation_patches(
                                 "PREPARE fixed field metadata is absent",
                             )
                         })?;
-                    if metadata.type_tag != FIELD_TAG_REFERENCE_RID {
-                        return Err(PacketFailure::new(
-                            PacketStatus::InvalidPacket,
-                            "PREPARE fixed patch does not target a RID field",
-                        ));
-                    }
                     let width = element_fixed_size(metadata.type_tag).ok_or_else(|| {
                         PacketFailure::new(
                             PacketStatus::Internal,
-                            "PREPARE fixed RID field has no wire width",
+                            "PREPARE fixed field has no wire width",
                         )
                     })?;
+                    if patch.replacement.len() != width {
+                        return Err(PacketFailure::new(
+                            PacketStatus::InvalidPacket,
+                            "PREPARE fixed patch byte length does not match its field width",
+                        ));
+                    }
                     let start = usize::from(metadata.ecs_offset);
                     let end = start.checked_add(width).ok_or_else(|| {
-                        PacketFailure::new(PacketStatus::Internal, "fixed RID range overflow")
+                        PacketFailure::new(PacketStatus::Internal, "fixed field range overflow")
                     })?;
                     (
                         payload.fixed().get(start..end).ok_or_else(|| {
                             PacketFailure::new(
                                 PacketStatus::Internal,
-                                "fixed RID lies outside its owner payload",
+                                "fixed field lies outside its owner payload",
                             )
                         })?,
                         fixed_revision,
@@ -768,10 +768,12 @@ fn build_mutation_patches(
                                 "PREPARE dynamic field metadata is absent",
                             )
                         })?;
-                    if !metadata.contains_reference_rid() {
+                    if !metadata.contains_reference_rid()
+                        && !validate_dynamic_field_payload(&patch.replacement, metadata)
+                    {
                         return Err(PacketFailure::new(
                             PacketStatus::InvalidPacket,
-                            "PREPARE dynamic patch does not target a RID-bearing field",
+                            format!("PREPARE dynamic patch {:?} is not canonical", metadata.name),
                         ));
                     }
                     let revision = match owner_kind {
@@ -803,9 +805,7 @@ fn build_mutation_patches(
                 }
             };
             if patch.wire.expected_field_revision != revision {
-                return Err(revision_conflict(
-                    "reference-bearing field changed before PREPARE",
-                ));
+                return Err(revision_conflict("mutation field changed before PREPARE"));
             }
             Ok(ReferenceMutationPatch::new(
                 assignment.canonical_name.clone(),

@@ -61,6 +61,10 @@ pub fn take_domain_commands() -> Vec<DomainCommand> {
     })
 }
 
+pub fn clear_domain_commands() {
+    COMMANDS.with(|commands| commands.borrow_mut().clear());
+}
+
 /// Apply domain commands to the world.
 pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<DomainCommand>) {
     for cmd in commands {

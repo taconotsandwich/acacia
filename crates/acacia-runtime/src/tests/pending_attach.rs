@@ -1,5 +1,7 @@
 use super::*;
 
+mod lifecycle;
+
 #[test]
 fn attach_pending_managed_scripts_retains_failed_pending_fields_for_retry() {
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -20,10 +22,13 @@ fn attach_pending_managed_scripts_retains_failed_pending_fields_for_retry() {
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
-        exit: None,
+        begin_generation: noop_managed_play_transition,
+        begin_exit: noop_managed_play_transition,
+        exit: noop_managed_play_transition,
         free: fake_free,
         apply_project_renderer: None,
     });
+    install_test_script_dispatch_scope(&mut world);
 
     let entity = world.spawn();
     world.register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
@@ -68,10 +73,13 @@ fn pending_managed_script_attach_pass_installs_once_and_recurs() {
     app.world
         .insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
             enter: fake_enter,
-            exit: None,
+            begin_generation: noop_managed_play_transition,
+            begin_exit: noop_managed_play_transition,
+            exit: noop_managed_play_transition,
             free: fake_free,
             apply_project_renderer: None,
         });
+    install_test_script_dispatch_scope(&mut app.world);
 
     let entity = app.world.spawn();
     app.world
@@ -139,11 +147,14 @@ fn attach_pending_managed_scripts_uses_canonical_name_for_historical_type() {
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
-        exit: None,
+        begin_generation: noop_managed_play_transition,
+        begin_exit: noop_managed_play_transition,
+        exit: noop_managed_play_transition,
         free: fake_free,
         apply_project_renderer: None,
     });
-    world.insert_resource(acacia_scripting::dispatch::ScriptDispatcher::new());
+    install_test_script_dispatch_scope(&mut world);
+    install_test_managed_lifecycle_dispatcher(&mut world);
     world.insert_resource(acacia_scripting_core::ManagedScriptStore::new());
 
     let type_id = acacia_scripting_core::ScriptTypeId(script_type_id_from_name(CURRENT_NAME));
@@ -219,10 +230,13 @@ fn attach_pending_managed_scripts_rejects_historical_name_collision() {
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
-        exit: None,
+        begin_generation: noop_managed_play_transition,
+        begin_exit: noop_managed_play_transition,
+        exit: noop_managed_play_transition,
         free: fake_free,
         apply_project_renderer: None,
     });
+    install_test_script_dispatch_scope(&mut world);
     let current_id = script_type_id_from_name(CURRENT_NAME);
     let mut field_map = acacia_scripting::field_map::FieldMapResource::from_entries(vec![
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(

@@ -8,8 +8,10 @@ use crate::script_packet::{
 };
 
 use super::{
-    align8, claim_storage_epoch, control::flush_deferred_dispatch_controls, invoke,
-    ActiveDispatchScope, DeferredDispatchControls, ManagedDispatchState, ReverseDispatchGate,
+    align8, claim_storage_epoch,
+    control::{clear_deferred_control_calls, drain_deferred_control_calls},
+    invoke, poison_managed_dispatch, ActiveDispatchScope, ManagedDispatchPoison,
+    ManagedDispatchState, ReverseDispatchGate,
 };
 
 pub fn dispatch_phase(
@@ -19,10 +21,7 @@ pub fn dispatch_phase(
     entries: &[DispatchPhaseEntry],
 ) -> bool {
     let dispatched = dispatch_phase_unflushed(world, phase, delta_seconds, entries);
-    if dispatched {
-        flush_deferred_dispatch_controls(world);
-    }
-    dispatched
+    dispatched && drain_deferred_control_calls(world)
 }
 
 pub fn dispatch_phase_unflushed(
@@ -32,6 +31,9 @@ pub fn dispatch_phase_unflushed(
     entries: &[DispatchPhaseEntry],
 ) -> bool {
     assert!(entries.len() <= MAX_PHASE_ENTRIES);
+    if world.get_resource::<ManagedDispatchPoison>().is_some() {
+        return false;
+    }
     let Some(callback) = world
         .get_resource::<ScriptDispatcher>()
         .and_then(|dispatcher| dispatcher.dispatch_packet)
@@ -115,7 +117,11 @@ pub fn dispatch_phase_unflushed(
     world.insert_resource(state);
     drop(dispatch_gate);
     if let Err(payload) = result {
-        world.remove_resource::<DeferredDispatchControls>();
+        clear_deferred_control_calls(world);
+        poison_managed_dispatch(
+            world,
+            "managed phase dispatch panicked; the script session is poisoned".to_string(),
+        );
         resume_unwind(payload);
     }
     true

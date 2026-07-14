@@ -1066,20 +1066,48 @@ fn pump_managed_http(world: &mut World) {
     let Some(callback) = callback else {
         return;
     };
-    let Some(_world_guard) =
-        acacia_scripting_core::ffi::world_ptr::enter_world_ptr(world as *mut World)
+    let Some(scope) = world
+        .get_resource::<acacia_scripting_core::ScriptDispatchScope>()
+        .copied()
     else {
-        tracing::error!("HTTP managed pump could not enter the World FFI context");
+        tracing::error!("HTTP managed pump requires ScriptDispatchScope");
         return;
     };
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe { callback() })) {
-        Ok(0) => {}
-        Ok(status) => {
-            tracing::error!(status, "HTTP managed pump returned an error");
+    let mut callback_status = None;
+    let mut pump = |_world: &mut World| {
+        let status = unsafe { callback() };
+        callback_status = Some(status);
+        if status != 0 {
+            acacia_scripting_core::script_fatal::report(
+                acacia_scripting_core::script_fatal::EngineAccessFatal {
+                    violation: acacia_scripting_core::script_fatal::EngineAccessViolation::Unknown,
+                    entity_bits: 0,
+                    script_type_id: 0,
+                    message: format!("HTTP managed pump returned fatal status {status}"),
+                },
+            );
         }
+    };
+    let scope_result =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| scope.run(world, &mut pump)));
+    drop(pump);
+    let accepted = match scope_result {
+        Ok(accepted) => accepted,
         Err(_) => {
+            if acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(world) {
+                acacia_scripting_core::managed_dispatch::bail_if_managed_dispatch_failed(world);
+            }
             tracing::error!("HTTP managed pump panicked");
+            return;
         }
+    };
+    match callback_status {
+        Some(0) => {}
+        Some(status) => tracing::error!(status, "HTTP managed pump returned an error"),
+        None if accepted => {
+            tracing::error!("HTTP managed pump ScriptDispatchScope omitted the callback");
+        }
+        None => tracing::error!("HTTP managed pump ScriptDispatchScope rejected the callback"),
     }
 }
 

@@ -15,7 +15,14 @@ impl Fixture {
         } else {
             vec![TYPE_A]
         };
-        let metadata = field_map_metadata(&type_ids);
+        Self::from_metadata(two_scripts, field_map_metadata(&type_ids, false))
+    }
+
+    pub(crate) fn new_with_dynamic_rid_list() -> Self {
+        Self::from_metadata(false, field_map_metadata(&[TYPE_A], true))
+    }
+
+    fn from_metadata(two_scripts: bool, metadata: FieldMapMetadata) -> Self {
         let layout_fingerprint = |type_id| {
             metadata
                 .script_types
@@ -152,11 +159,37 @@ impl Fixture {
             .to_vec()
     }
 
+    pub(crate) fn set_fixed_a(&mut self, bytes: &[u8]) {
+        assert_eq!(bytes.len(), 8);
+        self.world
+            .resource_mut::<ManagedScriptStore>()
+            .get_mut(self.entity, ScriptTypeId(TYPE_A))
+            .unwrap()
+            .fixed_fields_mut()
+            .copy_from_slice(bytes);
+    }
+
     pub(crate) fn dynamic_a(&self) -> Option<Vec<u8>> {
         self.world
             .resource::<ManagedScriptStore>()
             .dynamic_fields(self.entity)
             .and_then(|fields| fields.get(TYPE_A, "DynamicTarget"))
+            .map(|value| value.bytes.clone())
+    }
+
+    pub(crate) fn label_a(&self) -> Option<Vec<u8>> {
+        self.dynamic_field_a("Label")
+    }
+
+    pub(crate) fn dynamic_targets_a(&self) -> Option<Vec<u8>> {
+        self.dynamic_field_a("DynamicTargets")
+    }
+
+    fn dynamic_field_a(&self, name: &str) -> Option<Vec<u8>> {
+        self.world
+            .resource::<ManagedScriptStore>()
+            .dynamic_fields(self.entity)
+            .and_then(|fields| fields.get(TYPE_A, name))
             .map(|value| value.bytes.clone())
     }
 

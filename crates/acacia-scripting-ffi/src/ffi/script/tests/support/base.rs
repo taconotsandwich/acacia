@@ -46,8 +46,16 @@ pub(crate) fn field_map_script_type_id() -> FfiScriptTypeId {
 
 pub(crate) fn setup_world() -> World {
     let mut world = World::new();
-    world.insert_resource(ScriptDispatcher::new());
+    let mut dispatcher = ScriptDispatcher::new();
+    dispatcher.dispatch_packet = Some(super::lifecycle::mock_lifecycle_dispatch_packet);
+    world.insert_resource(dispatcher);
     world.insert_resource(ManagedScriptStore::new());
+    world.insert_resource(ScriptStorageEpoch::default());
+    world.insert_resource(acacia_scripting_core::managed_dispatch::ManagedDispatchState::default());
+    super::lifecycle::AWAKE_HOOK.with(|hook| hook.set(None));
+    super::lifecycle::ENABLE_HOOK.with(|hook| hook.set(None));
+    super::lifecycle::DISABLE_HOOK.with(|hook| hook.set(None));
+    super::lifecycle::DESTROY_HOOK.with(|hook| hook.set(None));
     world
 }
 

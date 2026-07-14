@@ -1,3 +1,4 @@
+mod attach;
 mod entries;
 mod ordering;
 mod response;
@@ -5,19 +6,14 @@ mod response;
 #[cfg(test)]
 mod tests;
 
+use attach::attach_pending_managed_scripts_in_scope;
 #[cfg(test)]
 use entries::canonicalize_pending_script_component;
 use entries::{
-    canonicalize_pending_script_names, collect_finalized_script_references,
-    collect_pending_managed_script_entries, consume_pending_script_records,
+    canonicalize_pending_script_names, collect_pending_managed_script_entries,
     encode_pending_managed_script_entries,
 };
-use response::{
-    acacia_last_error_detail, pending_script_attach_keys, record_pending_script_attach_failures,
-    take_pending_script_key, validate_managed_play_response_records,
-    validate_managed_play_response_shape, ManagedPlayResponseGuard, PendingScriptAttachKey,
-    MANAGED_PLAY_RESPONSE_RECORD_SIZE,
-};
+use response::record_pending_script_attach_failures;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct ManagedScriptAttachReport {
@@ -142,183 +138,41 @@ pub(crate) fn attach_pending_managed_scripts_report(
         return report;
     }
 
-    let mut out_ptr: *mut u8 = std::ptr::null_mut();
-    let mut out_len = 0i32;
-    let mut attached = 0usize;
-    let mut failed = 0usize;
-    {
-        let Some(_world_guard) =
-            acacia_scripting::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
-        else {
-            tracing::error!("failed to enter world pointer while attaching managed scripts");
-            report.failed += entries.len().max(usize::from(entries.is_empty()));
-            if entries.is_empty() {
-                report.failed_details.push(
-                    "failed to enter world pointer while finalizing pending scripts".to_owned(),
-                );
-            } else {
-                record_pending_script_attach_failures(
-                    &mut report,
-                    &entries,
-                    "failed to enter world pointer",
-                );
-            }
-            return report;
-        };
-
-        let finalized = consume_pending_script_records(world, &skipped);
-        collect_finalized_script_references(world, finalized, &mut report);
-        if entries.is_empty() {
-            return report;
-        }
-
-        let created = unsafe {
-            (play.enter)(
-                buffer.as_ptr(),
-                buffer.len() as i32,
-                &mut out_ptr,
-                &mut out_len,
-            )
-        };
-        let _response_guard = ManagedPlayResponseGuard::new(out_ptr, play.free);
-        if created < 0 {
-            tracing::error!("managed play enter failed while attaching node scripts");
-            report.failed += entries.len();
-            record_pending_script_attach_failures(
-                &mut report,
+    let mut scope_result = None;
+    let scope_status =
+        crate::managed_scripts::run_registered_script_dispatch_scope(world, |world| {
+            scope_result = Some(attach_pending_managed_scripts_in_scope(
+                world,
+                play,
+                &buffer,
                 &entries,
-                "managed play enter failed",
-            );
-            return report;
-        }
-        if let Err(error) = validate_managed_play_response_shape(created, out_len, entries.len()) {
-            tracing::error!(%error, "managed play enter returned an invalid response");
-            report.failed += entries.len();
-            record_pending_script_attach_failures(&mut report, &entries, &error);
-            return report;
-        }
-        if out_ptr.is_null() {
-            let error = "managed play enter returned a null response pointer";
-            tracing::error!(error, "managed play enter returned an invalid response");
-            report.failed += entries.len();
-            record_pending_script_attach_failures(&mut report, &entries, error);
-            return report;
-        }
-
-        let response =
-            unsafe { std::slice::from_raw_parts_mut(out_ptr.cast::<u8>(), out_len as usize) };
-        let mut pending = pending_script_attach_keys(&entries);
-        let response_validation = world
-            .get_resource::<acacia_scripting_core::ScriptTypeMap>()
-            .ok_or_else(|| "no managed script type registry is loaded".to_string())
-            .and_then(|script_types| {
-                validate_managed_play_response_records(response, &pending, script_types)
-            });
-        if let Err(error) = response_validation {
-            tracing::error!(%error, "managed play enter returned an invalid response");
-            report.failed += entries.len();
-            record_pending_script_attach_failures(&mut report, &entries, &error);
-            return report;
-        }
-
-        let mut returned = Vec::new();
-        for (record_index, chunk) in response
-            .chunks_exact(MANAGED_PLAY_RESPONSE_RECORD_SIZE)
-            .enumerate()
-        {
-            let entity_bits = u64::from_le_bytes(chunk[0..8].try_into().unwrap());
-            let type_id = u64::from_le_bytes(chunk[8..16].try_into().unwrap());
-            let gc_handle = u64::from_le_bytes(chunk[16..24].try_into().unwrap());
-            let pending_key = take_pending_script_key(&mut pending, entity_bits, type_id);
-            let script_name = pending_key
-                .as_ref()
-                .map(|key| key.script_name.clone())
-                .unwrap_or_else(|| format!("script type {type_id:#x} on entity {entity_bits:#x}"));
-            let Some(pending_key) = pending_key else {
-                failed += 1;
-                report.failed_details.push(format!(
-                    "{script_name}: managed play enter returned an unrequested instance"
-                ));
-                continue;
-            };
-            returned.push((
-                record_index,
-                pending_key,
-                acacia_scripting::types::FfiEntity(entity_bits),
-                acacia_scripting::types::FfiScriptTypeId(type_id),
-                acacia_scripting::types::FfiGCHandle(gc_handle),
+                &skipped,
+                &mut report,
             ));
+        });
+    if let Err(reason) = scope_status {
+        tracing::error!(reason, "failed to scope managed script attachment");
+        if entries.is_empty() {
+            report.failed_details.push(reason.to_owned());
+        } else {
+            report.failed += entries.len();
+            record_pending_script_attach_failures(&mut report, &entries, reason);
         }
-        for PendingScriptAttachKey {
-            entity_bits,
-            script_name,
-            ..
-        } in pending
-        {
-            failed += 1;
-            report.failed_details.push(format!(
-                "{script_name} on entity {entity_bits:#x}: managed play enter did not return an instance"
-            ));
-        }
-        let requests = returned
-            .iter()
-            .map(|(_, _, entity, type_id, gc_handle)| (*entity, *type_id, *gc_handle))
-            .collect::<Vec<_>>();
-        match unsafe {
-            acacia_scripting::ffi::script::acacia_script_attach_batch_to_world(
-                world as *mut acacia_ecs::World,
-                &requests,
-            )
-        } {
-            Ok(()) => {
-                let successful = returned
-                    .iter()
-                    .map(|(_, key, _, _, _)| key.record_key())
-                    .collect::<Vec<_>>();
-                for (record_index, _, _, _, _) in &returned {
-                    let handle_offset = record_index * MANAGED_PLAY_RESPONSE_RECORD_SIZE + 16;
-                    response[handle_offset..handle_offset + 8].fill(0);
-                }
-                attached += returned.len();
-                let finalized = consume_pending_script_records(world, &successful);
-                collect_finalized_script_references(world, finalized, &mut report);
-            }
-            Err((failed_index, status)) => {
-                let detail = acacia_last_error_detail();
-                failed += returned.len();
-                for (index, (_, key, _, _, _)) in returned.iter().enumerate() {
-                    let reason = if index == failed_index {
-                        if detail.is_empty() {
-                            format!("{status:?}")
-                        } else {
-                            format!("{status:?}: {detail}")
-                        }
-                    } else {
-                        format!("batch rolled back after {status:?} at response {failed_index}")
-                    };
-                    report.failed_details.push(format!(
-                        "{} on entity {:#x}: {reason}",
-                        key.script_name, key.entity_bits
-                    ));
-                }
-                tracing::warn!(
-                    "failed to attach managed script batch at response {failed_index}: \
-                     {status:?}: {detail}"
-                );
-            }
-        }
+        return report;
     }
-
-    report.attached = attached;
-    report.failed += failed;
+    let scope_result = scope_result.expect("script dispatch scope omitted attachment operation");
+    report.attached = scope_result.attached;
+    report.failed += scope_result.failed;
     if report.failed == 0 {
         tracing::info!(
-            "attached {attached}/{} managed scripts from node data",
+            "attached {}/{} managed scripts from node data",
+            report.attached,
             report.attempted
         );
     } else {
         tracing::warn!(
-            "attached {attached}/{} managed scripts from node data ({} failed)",
+            "attached {}/{} managed scripts from node data ({} failed)",
+            report.attached,
             report.attempted,
             report.failed
         );

@@ -16,12 +16,18 @@ pub(crate) use index::{
 };
 #[cfg(any(feature = "internal-physics", test))]
 pub(crate) use sequential::run_script_dispatch_scope;
-pub(crate) use sequential::run_script_dispatch_scope_dyn;
+pub use sequential::run_script_dispatch_scope_dyn;
 pub use sequential::{
-    script_active_transitions, script_fixed_update, script_late_update, script_swap_events,
-    script_update,
+    discard_script_commands, script_active_transitions, script_fixed_update, script_late_update,
+    script_swap_events, script_update,
 };
-pub use teardown::install_script_teardown_observer;
+pub use teardown::{
+    begin_managed_play_teardown, end_managed_play_teardown, install_script_teardown_observer,
+};
+pub(crate) use teardown::{
+    begin_script_retirement, clear_script_teardown_state, finish_script_retirement,
+    is_entity_retiring, is_managed_play_teardown_active, is_script_retiring,
+};
 
 #[cfg(test)]
 #[path = "systems/tests.rs"]

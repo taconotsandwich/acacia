@@ -148,7 +148,11 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
         ParsedSequence current = ParseSequence(fieldId, fieldName, codec);
         if (values is null)
         {
-            ReplaceWithNull(fieldId, fieldName, current.Payload);
+            ReplaceWithNull(
+                fieldId,
+                fieldName,
+                current.Payload,
+                codec.RequiresReferenceContext);
             return;
         }
         ReplaceSequence(fieldId, fieldName, current.Payload, values, codec);
@@ -176,7 +180,10 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
         string fieldName,
         ScriptCollectionCodec<T> codec)
     {
-        byte[] payload = ReadPayload(fieldId, fieldName);
+        byte[] payload = ReadPayload(
+            fieldId,
+            fieldName,
+            codec.RequiresReferenceContext);
         int length;
         try
         {
@@ -212,11 +219,15 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
         T value,
         ScriptCollectionCodec<T> codec)
     {
-        byte[] current = ReadPayload(fieldId, fieldName);
+        byte[] current = ReadPayload(
+            fieldId,
+            fieldName,
+            codec.RequiresReferenceContext);
         ApplyMutation(
             fieldId,
             fieldName,
             current,
+            codec.RequiresReferenceContext,
             writer => codec.WriteDetachedValue(writer, value));
     }
 
@@ -430,7 +441,11 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
         ParsedSequence current = ParseSequence(fieldId, fieldName, codec);
         if (values is null)
         {
-            ReplaceWithNull(fieldId, fieldName, current.Payload);
+            ReplaceWithNull(
+                fieldId,
+                fieldName,
+                current.Payload,
+                codec.RequiresReferenceContext);
             return;
         }
         ReplaceSequence(fieldId, fieldName, current.Payload, values, codec);
@@ -485,7 +500,11 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
         ParsedDictionary current = ParseDictionary(fieldId, fieldName, keyCodec, valueCodec);
         if (values is null)
         {
-            ReplaceWithNull(fieldId, fieldName, current.Payload);
+            ReplaceWithNull(
+                fieldId,
+                fieldName,
+                current.Payload,
+                keyCodec.RequiresReferenceContext || valueCodec.RequiresReferenceContext);
             return;
         }
         ScriptCollectionComparer.RequireSupported(values.Comparer, nameof(values));
@@ -537,7 +556,11 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
         ParsedSequence current = ParseSet(fieldId, fieldName, codec);
         if (values is null)
         {
-            ReplaceWithNull(fieldId, fieldName, current.Payload);
+            ReplaceWithNull(
+                fieldId,
+                fieldName,
+                current.Payload,
+                codec.RequiresReferenceContext);
             return;
         }
         ScriptCollectionComparer.RequireSupported(values.Comparer, nameof(values));
@@ -890,7 +913,10 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<T> codec)
-        => ParseSequencePayload(ReadPayload(fieldId, fieldName), fieldName, codec);
+        => ParseSequencePayload(
+            ReadPayload(fieldId, fieldName, codec.RequiresReferenceContext),
+            fieldName,
+            codec);
 
     private ParsedSequence ParseSet<T>(string fieldName, ScriptCollectionCodec<T> codec)
     {
@@ -905,7 +931,10 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
         string fieldName,
         ScriptCollectionCodec<T> codec)
     {
-        ParsedSequence set = ParseSequencePayload(ReadPayload(fieldId, fieldName), fieldName, codec);
+        ParsedSequence set = ParseSequencePayload(
+            ReadPayload(fieldId, fieldName, codec.RequiresReferenceContext),
+            fieldName,
+            codec);
         if (!set.IsNull)
             RejectDuplicateElements(set.Elements, codec, fieldName, "set elements");
         return set;
@@ -1026,7 +1055,14 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec)
         where TKey : notnull
-        => ParseDictionary(fieldName, keyCodec, valueCodec, ReadPayload(fieldId, fieldName));
+        => ParseDictionary(
+            fieldName,
+            keyCodec,
+            valueCodec,
+            ReadPayload(
+                fieldId,
+                fieldName,
+                keyCodec.RequiresReferenceContext || valueCodec.RequiresReferenceContext));
 
     private static byte[] ReadElement<T>(
         byte[] payload,
@@ -1129,14 +1165,15 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
         ScriptResolvedReferenceRole resolvedRole = ToResolvedRole(role);
         for (int offset = startWireOffset; offset < endWireOffset; offset++)
         {
-            if (!cache.TryGetResolvedReference(
+            bool found = cache.TryGetResolvedReference(
                     fieldId,
                     resolvedRole,
                     checked((uint)offset),
-                    out ScriptResolvedReferenceValue? resolvedValue))
-            {
+                    out ScriptResolvedReferenceValue? resolvedValue,
+                    out ScriptOwnerCache resolvedCache);
+            cache = resolvedCache;
+            if (!found)
                 continue;
-            }
             if (resolvedValue!.Record.ReferenceId != referenceId)
                 continue;
             resolvedOffset = offset;
@@ -1165,13 +1202,14 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
                 fieldId,
                 ToResolvedRole(role),
                 wireOffset,
-                out ScriptResolvedReferenceValue? resolvedValue))
+                out ScriptResolvedReferenceValue? resolvedValue,
+                out ScriptOwnerCache resolvedCache))
         {
             throw new InvalidDataException(
                 $"FETCH omitted resolved-reference metadata at byte {wireOffset} for field '{fieldName}'.");
         }
         return ResolveValue(
-            cache,
+            resolvedCache,
             fieldName,
             role,
             aggregatePath,
@@ -1385,6 +1423,7 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
             fieldId,
             fieldName,
             expected,
+            codec.RequiresReferenceContext,
             writer => WriteSequence(writer, values, codec));
 
     private void ReplaceSet<T>(
@@ -1435,14 +1474,17 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
                 fieldId,
                 fieldName,
                 expected,
-                writer => WriteSequence(writer, sorted, codec));
+                requiresReferenceContext: false,
+                writeReplacement: writer => WriteSequence(writer, sorted, codec));
             return;
         }
         ApplyMutation(
             fieldId,
             fieldName,
             expected,
-            writer => WriteCanonicalReferenceSet(writer, values, codec, fieldName));
+            requiresReferenceContext: true,
+            writeReplacement: writer =>
+                WriteCanonicalReferenceSet(writer, values, codec, fieldName));
     }
 
     private void ReplaceDictionary<TKey, TValue>(
@@ -1477,6 +1519,7 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
             fieldId,
             fieldName,
             expected,
+            keyCodec.RequiresReferenceContext || valueCodec.RequiresReferenceContext,
             writer =>
             {
                 WriteCount(writer, values.Count);
@@ -1524,8 +1567,17 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
     private void ReplaceWithNull(string fieldName, byte[] expected)
         => ApplyMutation(fieldName, expected, writer => WriteCount(writer, -1));
 
-    private void ReplaceWithNull(uint fieldId, string fieldName, byte[] expected)
-        => ApplyMutation(fieldId, fieldName, expected, writer => WriteCount(writer, -1));
+    private void ReplaceWithNull(
+        uint fieldId,
+        string fieldName,
+        byte[] expected,
+        bool requiresReferenceContext)
+        => ApplyMutation(
+            fieldId,
+            fieldName,
+            expected,
+            requiresReferenceContext,
+            writer => WriteCount(writer, -1));
 
     private void ApplyMutation(
         string fieldName,
@@ -1540,11 +1592,40 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
         uint fieldId,
         string fieldName,
         byte[] expected,
+        bool requiresReferenceContext,
         Action<AcaciaReferenceValueWriter> writeReplacement)
     {
         if (fieldId == 0)
             throw new ArgumentOutOfRangeException(nameof(fieldId));
         RequireThread();
+
+        if (!requiresReferenceContext)
+        {
+            AcaciaReferenceValueWriter valueWriter =
+                AcaciaReferenceValueWriter.CreateNonReference();
+            writeReplacement(valueWriter);
+            byte[] replacement = valueWriter.Finish();
+            byte[] current = ReadPayload(
+                fieldId,
+                fieldName,
+                resolveReferences: false);
+            if (!current.AsSpan().SequenceEqual(expected))
+            {
+                throw new InvalidOperationException(
+                    $"Serialized field '{fieldName}' changed before its non-reference patch.");
+            }
+
+            if (_scriptOwner is not null)
+                _scriptOwner.OwnerCache.WriteDynamic(fieldId, replacement);
+            else
+                ScriptReferenceRuntime.WriteDynamicFieldBytes(
+                    _referenceOwner!,
+                    fieldId,
+                    fieldName,
+                    replacement);
+            return;
+        }
+
         (ulong entityBits, ulong requiredTableOwnerId) = GetGraphIdentity();
         var writer = new ScriptReferenceMutationWriter(entityBits, requiredTableOwnerId);
         writer.AddPatch(fieldId, fieldName, expected, writeReplacement);
@@ -1574,19 +1655,24 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
             $"Collection field '{fieldName}' is missing its deterministic field ID.");
     }
 
-    private byte[] ReadPayload(uint fieldId, string fieldName)
+    private byte[] ReadPayload(
+        uint fieldId,
+        string fieldName,
+        bool resolveReferences)
     {
         if (fieldId == 0)
             throw new ArgumentOutOfRangeException(nameof(fieldId));
         ArgumentException.ThrowIfNullOrWhiteSpace(fieldName);
         RequireThread();
         return _scriptOwner is not null
-            ? _scriptOwner.ReadReferenceCollectionPayload(fieldId, fieldName)
+            ? (resolveReferences
+                ? _scriptOwner.OwnerCache.DynamicReferenceField(fieldId)
+                : _scriptOwner.OwnerCache.DynamicField(fieldId)).Bytes.ToArray()
             : ScriptReferenceRuntime.ReadDynamicFieldBytes(
                 _referenceOwner!,
                 fieldId,
                 fieldName,
-                resolveReferences: true);
+                resolveReferences);
     }
 
     private ulong GetVersion(string fieldName)
@@ -1604,7 +1690,7 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
         ArgumentException.ThrowIfNullOrWhiteSpace(fieldName);
         RequireThread();
         if (_scriptOwner is not null)
-            return _scriptOwner.ReferenceCollectionVersion(fieldId, fieldName);
+            return _scriptOwner.OwnerCache.DynamicField(fieldId).ManagedVersion;
 
         ReferenceAttachment attachment = _referenceOwner!.AcaciaReferenceAttachment;
         if (!attachment.IsAttached)
@@ -1620,7 +1706,7 @@ internal sealed class ScriptReferenceCollectionStorageBackend : IScriptCollectio
                 attachment.LayoutId,
                 attachment.TableOwnerId,
                 attachment.ReferenceId));
-        ulong revision = cache.DynamicReferenceField(fieldId).Revision;
+        ulong revision = cache.DynamicField(fieldId).ManagedVersion;
         if (_referenceOwner.AcaciaReferenceAttachment != attachment)
         {
             throw new InvalidOperationException(

@@ -81,8 +81,14 @@ fn destroy_callback_cannot_mutate_or_detach_retiring_attachment() {
         StatusCode::Ok
     );
 
-    assert_eq!(RETIRING_ENABLE_STATUS.with(Cell::get), Some(StatusCode::Ok));
-    assert_eq!(RETIRING_DETACH_STATUS.with(Cell::get), Some(StatusCode::Ok));
+    assert_eq!(
+        RETIRING_ENABLE_STATUS.with(Cell::get),
+        Some(StatusCode::ScriptNotFound)
+    );
+    assert_eq!(
+        RETIRING_DETACH_STATUS.with(Cell::get),
+        Some(StatusCode::ScriptNotFound)
+    );
     assert_eq!(RETIRING_LOOKUP_STATUS.with(Cell::get), Some(StatusCode::Ok));
     assert_eq!(
         RETIRING_LOOKUP_HANDLES.with(|handles| handles.borrow().clone()),

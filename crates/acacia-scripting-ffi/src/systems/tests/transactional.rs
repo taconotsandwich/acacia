@@ -1,0 +1,228 @@
+use super::fixtures::{add_script, register_script_type, setup_world_with_dispatcher};
+use super::*;
+
+thread_local! {
+    static UPDATE_DESTROY_TARGET: Cell<Option<FfiEntity>> = const { Cell::new(None) };
+    static UPDATE_DESTROY_STATUS: Cell<Option<StatusCode>> = const { Cell::new(None) };
+    static UPDATE_DESTROY_TARGET_ALIVE: Cell<bool> = const { Cell::new(false) };
+    static UPDATE_TOGGLE_TARGET: Cell<Option<(FfiEntity, FfiScriptTypeId)>> = const { Cell::new(None) };
+    static UPDATE_TOGGLE_STATUSES: RefCell<Vec<StatusCode>> = const { RefCell::new(Vec::new()) };
+}
+
+fn hook_update_destroys_node(_gc: u64, _entity: u64, _dt: f32) {
+    let Some(target) = UPDATE_DESTROY_TARGET.with(Cell::take) else {
+        return;
+    };
+    let status = crate::ffi::node::acacia_node_destroy(target);
+    let target = Entity::from(target);
+    let alive = world_ptr::with_world(|world| world.is_alive(target)).unwrap_or(false);
+    UPDATE_DESTROY_STATUS.with(|value| value.set(Some(status)));
+    UPDATE_DESTROY_TARGET_ALIVE.with(|value| value.set(alive));
+}
+
+fn hook_update_toggles_script(_gc: u64, _entity: u64, _dt: f32) {
+    let Some((target, script_type)) = UPDATE_TOGGLE_TARGET.with(Cell::take) else {
+        return;
+    };
+    let attachment_identity = world_ptr::with_world(|world| {
+        world
+            .resource::<ManagedScriptStore>()
+            .get(Entity::from(target), ScriptTypeId::from(script_type))
+            .map(ManagedScriptEntry::attachment_identity)
+    })
+    .flatten()
+    .expect("toggle target attachment identity");
+    let disabled = crate::ffi::script::acacia_script_set_enabled(
+        target,
+        script_type,
+        attachment_identity,
+        FfiBool::FALSE,
+    );
+    let enabled = crate::ffi::script::acacia_script_set_enabled(
+        target,
+        script_type,
+        attachment_identity,
+        FfiBool::TRUE,
+    );
+    UPDATE_TOGGLE_STATUSES.with(|statuses| {
+        statuses.borrow_mut().extend([disabled, enabled]);
+    });
+}
+
+#[test]
+fn update_node_destroy_flushes_after_reverse_dispatch_and_then_fires_teardown() {
+    clear_world_ptr();
+    reset_counts();
+    UPDATE_DESTROY_TARGET.with(|value| value.set(None));
+    UPDATE_DESTROY_STATUS.with(|value| value.set(None));
+    UPDATE_DESTROY_TARGET_ALIVE.with(|value| value.set(false));
+
+    let mut world = setup_world_with_dispatcher();
+    acacia_node::register_node_runtime_components(&mut world);
+    install_script_teardown_observer(&mut world);
+    let script_type = ScriptTypeId(581);
+    register_script_type(
+        &mut world,
+        script_type,
+        "DestroyingNode",
+        CallbackMask(CallbackMask::CB_UPDATE),
+    );
+    let root = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    let child = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    world.set_parent(child, root);
+    add_script(
+        &mut world,
+        root,
+        script_type,
+        5810,
+        CallbackMask(CallbackMask::CB_UPDATE),
+        true,
+        true,
+    );
+    UPDATE_DESTROY_TARGET.with(|value| value.set(Some(FfiEntity::from(root))));
+    HOOK_UPDATE.with(|hook| hook.set(Some(hook_update_destroys_node)));
+
+    script_update(&mut world, 0.016);
+
+    assert_eq!(UPDATE_DESTROY_STATUS.with(Cell::get), Some(StatusCode::Ok));
+    assert!(UPDATE_DESTROY_TARGET_ALIVE.with(Cell::get));
+    assert!(!world.is_alive(root));
+    assert!(!world.is_alive(child));
+    assert_eq!(destroy_count(), 1);
+    assert_eq!(batch_calls(), vec![(PHASE_UPDATE, 1)]);
+}
+
+#[test]
+fn update_enabled_transitions_queue_fifo_without_nested_reverse_dispatch() {
+    clear_world_ptr();
+    reset_counts();
+    UPDATE_TOGGLE_TARGET.with(|value| value.set(None));
+    UPDATE_TOGGLE_STATUSES.with(|statuses| statuses.borrow_mut().clear());
+
+    let mut world = setup_world_with_dispatcher();
+    let controller_type = ScriptTypeId(582);
+    let target_type = ScriptTypeId(583);
+    register_script_type(
+        &mut world,
+        controller_type,
+        "ToggleController",
+        CallbackMask(CallbackMask::CB_UPDATE),
+    );
+    register_script_type(
+        &mut world,
+        target_type,
+        "ToggleTarget",
+        CallbackMask(CallbackMask::CB_ON_ENABLE | CallbackMask::CB_ON_DISABLE),
+    );
+    let controller = world.spawn();
+    let target = world.spawn();
+    add_script(
+        &mut world,
+        controller,
+        controller_type,
+        5820,
+        CallbackMask(CallbackMask::CB_UPDATE),
+        true,
+        true,
+    );
+    add_script(
+        &mut world,
+        target,
+        target_type,
+        5830,
+        CallbackMask(CallbackMask::CB_ON_ENABLE | CallbackMask::CB_ON_DISABLE),
+        true,
+        true,
+    );
+    UPDATE_TOGGLE_TARGET.with(|value| {
+        value.set(Some((
+            FfiEntity::from(target),
+            FfiScriptTypeId(target_type.0),
+        )));
+    });
+    HOOK_UPDATE.with(|hook| hook.set(Some(hook_update_toggles_script)));
+
+    script_update(&mut world, 0.016);
+
+    assert_eq!(
+        UPDATE_TOGGLE_STATUSES.with(|statuses| statuses.borrow().clone()),
+        vec![StatusCode::Ok, StatusCode::Ok]
+    );
+    assert_eq!(
+        CONTROL_ORDER.with(|order| order.borrow().clone()),
+        vec![
+            ScriptDispatchControl::Disable,
+            ScriptDispatchControl::Enable
+        ]
+    );
+    assert_eq!(disable_count(), 1);
+    assert_eq!(enable_count(), 1);
+    assert!(world
+        .resource::<ManagedScriptStore>()
+        .get(target, target_type)
+        .expect("target script slot")
+        .slot()
+        .is_enabled());
+}
+
+#[test]
+fn rejected_nested_world_scope_preserves_outer_commands() {
+    #[derive(Default)]
+    struct WorldCommandCount(u32);
+    impl acacia_ecs::Resource for WorldCommandCount {}
+
+    clear_world_ptr();
+    discard_script_commands();
+    let mut outer_world = World::new();
+    let target = outer_world.spawn();
+    outer_world.insert_resource(WorldCommandCount::default());
+    #[cfg(feature = "acacia-render3d")]
+    let base_camera = outer_world.spawn();
+    #[cfg(feature = "acacia-render3d")]
+    let overlay_camera = outer_world.spawn();
+    let mut nested_world = World::new();
+    let nested_callback_ran = Cell::new(false);
+
+    let outer_ran = run_script_dispatch_scope(&mut outer_world, |_world| {
+        script_commands::push_command(script_commands::CoreCommand::Despawn(target));
+        script_commands::push_world_command(|world| {
+            world.resource_mut::<WorldCommandCount>().0 += 1;
+        });
+        #[cfg(feature = "acacia-render3d")]
+        crate::domain_commands::push_domain_command(
+            crate::domain_commands::Render3dCommand::AddCameraOverlay {
+                entity: base_camera,
+                overlay: overlay_camera,
+            },
+        );
+        let nested_ran = run_script_dispatch_scope(&mut nested_world, |_world| {
+            nested_callback_ran.set(true);
+        });
+        assert!(!nested_ran);
+        #[cfg(feature = "acacia-render3d")]
+        {
+            let queued = crate::domain_commands::take_domain_commands();
+            assert_eq!(queued.len(), 1);
+            for command in queued {
+                crate::domain_commands::push_domain_command(command);
+            }
+        }
+    });
+
+    assert!(outer_ran);
+    assert!(!nested_callback_ran.get());
+    assert!(!outer_world.is_alive(target));
+    assert_eq!(outer_world.resource::<WorldCommandCount>().0, 1);
+    #[cfg(feature = "acacia-render3d")]
+    {
+        assert_eq!(
+            outer_world
+                .resource::<acacia_render::CameraOverlayStack>()
+                .overlays(base_camera),
+            [overlay_camera]
+        );
+        assert!(crate::domain_commands::take_domain_commands().is_empty());
+    }
+    discard_script_commands();
+    clear_world_ptr();
+}

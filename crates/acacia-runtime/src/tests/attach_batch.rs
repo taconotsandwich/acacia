@@ -269,10 +269,13 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_scripting_core::dispatch::ManagedPlayDispatcher {
         enter: attach_batch_enter,
-        exit: None,
+        begin_generation: noop_managed_play_transition,
+        begin_exit: noop_managed_play_transition,
+        exit: noop_managed_play_transition,
         free: attach_batch_free,
         apply_project_renderer: None,
     });
+    install_test_script_dispatch_scope(&mut world);
     let mut dispatcher = acacia_scripting_core::dispatch::ScriptDispatcher::new();
     dispatcher.dispatch_packet = Some(attach_batch_dispatch_packet);
     world.insert_resource(dispatcher);

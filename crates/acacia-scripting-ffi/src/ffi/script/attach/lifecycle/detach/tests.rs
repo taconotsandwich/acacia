@@ -251,7 +251,7 @@ fn reload_detach_preserves_neutralized_native_fields() {
 }
 
 #[test]
-fn active_dispatch_rejects_detach_before_storage_mutation() {
+fn active_dispatch_defers_detach_until_reverse_dispatch_completes() {
     let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_callback(false);
     let (mut world, entity) = test_world();
@@ -266,14 +266,14 @@ fn active_dispatch_rejects_detach_before_storage_mutation() {
             FfiScriptTypeId(TYPE_ID.0),
             true,
         ),
-        StatusCode::InternalError
+        StatusCode::Ok
     );
     assert_eq!(world.resource::<ActiveManagedDispatchSerial>().get(), 7);
     assert_eq!(
         world
             .resource::<ManagedScriptStore>()
             .get(entity, TYPE_ID)
-            .expect("rejected detach keeps script")
+            .expect("deferred detach keeps script until the active callback completes")
             .slot()
             .gc_handle,
         GC_HANDLE
@@ -283,4 +283,12 @@ fn active_dispatch_rejects_detach_before_storage_mutation() {
         Some(vec![GC_HANDLE])
     );
     assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 0);
+
+    world.remove_resource::<ActiveManagedDispatchSerial>();
+    acacia_scripting_core::managed_dispatch::flush_deferred_controls(&mut world);
+
+    assert!(!world
+        .resource::<ManagedScriptStore>()
+        .contains(entity, TYPE_ID));
+    assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 1);
 }

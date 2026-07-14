@@ -145,6 +145,9 @@ pub extern "C" fn acacia_entity_destroy_deferred(
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
+            if crate::systems::is_entity_retiring(world, e) {
+                return StatusCode::Ok;
+            }
             world.push_delayed_destroy(e, delay_seconds);
             StatusCode::Ok
         }) {
@@ -160,6 +163,9 @@ pub extern "C" fn acacia_entity_destroy_deferred(
             if !world.is_alive(e) {
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
+            }
+            if crate::systems::is_entity_retiring(world, e) {
+                return StatusCode::Ok;
             }
             acacia_scripting_core::script_commands::push_command(
                 acacia_scripting_core::script_commands::CoreCommand::Despawn(e),

@@ -32,6 +32,36 @@ pub fn is_script_entity_retiring(world: &World, entity: Entity) -> bool {
         .is_some_and(|state| state.entities.contains_key(&entity))
 }
 
+pub fn is_entity_retiring(world: &World, entity: Entity) -> bool {
+    is_script_entity_retiring(world, entity)
+}
+
+pub fn mark_entity_retiring(world: &mut World, entity: Entity) {
+    ensure_retirement_state(world);
+    *world
+        .resource_mut::<ScriptRetirementState>()
+        .entities
+        .entry(entity)
+        .or_insert(0) += 1;
+}
+
+pub fn unmark_entity_retiring(world: &mut World, entity: Entity) {
+    finish_entity_retirement(world, entity);
+}
+
+pub fn clear_retiring_entities(world: &mut World) {
+    let remove_state = {
+        let Some(state) = world.get_resource_mut::<ScriptRetirementState>() else {
+            return;
+        };
+        state.entities.clear();
+        state.attachments.is_empty()
+    };
+    if remove_state {
+        world.remove_resource::<ScriptRetirementState>();
+    }
+}
+
 pub fn is_script_attachment_retiring(
     world: &World,
     entity: Entity,
