@@ -539,7 +539,7 @@ fn forget_interpolated_component(world: &mut World, entity: Entity, wire_id: Rep
     let forget = world
         .get_resource::<crate::interpolation::registry::InterpolationRegistry>()
         .and_then(|registry| registry.by_wire(wire_id))
-        .map(|record| record.forget_entity.clone());
+        .map(|record| record.forget_snapshot.clone());
     if let Some(forget) = forget {
         forget(world, entity);
     }

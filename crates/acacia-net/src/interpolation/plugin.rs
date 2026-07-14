@@ -254,8 +254,13 @@ where
         },
     );
 
-    // forget_entity: drop the per-entity slot in the buffer. Used by
-    // explicit cleanup paths.
+    let forget_snapshot: ForgetEntityFn =
+        std::sync::Arc::new(|world: &mut acacia_ecs::World, entity| {
+            if let Some(buf) = world.get_resource_mut::<SnapshotBuffer<T>>() {
+                buf.remove(entity);
+            }
+        });
+
     let forget_entity: ForgetEntityFn =
         std::sync::Arc::new(|world: &mut acacia_ecs::World, entity| {
             if let Some(buf) = world.get_resource_mut::<SnapshotBuffer<T>>() {
@@ -271,6 +276,7 @@ where
         ingest_full,
         ingest_current,
         apply_sample,
+        forget_snapshot,
         forget_entity,
     }
 }

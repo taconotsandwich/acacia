@@ -70,6 +70,7 @@ pub fn net_interp_ingest(world: &mut World) {
         (
             crate::interpolation::registry::IngestFullFn,
             crate::interpolation::registry::IngestCurrentFn,
+            crate::interpolation::registry::ForgetEntityFn,
         ),
     > = {
         let reg = world.resource::<InterpolationRegistry>();
@@ -77,7 +78,11 @@ pub fn net_interp_ingest(world: &mut World) {
             .map(|rec| {
                 (
                     rec.wire_id,
-                    (rec.ingest_full.clone(), rec.ingest_current.clone()),
+                    (
+                        rec.ingest_full.clone(),
+                        rec.ingest_current.clone(),
+                        rec.forget_snapshot.clone(),
+                    ),
                 )
             })
             .collect()
@@ -90,7 +95,7 @@ pub fn net_interp_ingest(world: &mut World) {
                       entries: &[crate::replication::wire::DeltaEntry]| {
         for entry in entries {
             let wire_id = ReplicatedTypeId(entry.type_id);
-            let Some((ingest_full, ingest_current)) = ingest_table.get(&wire_id) else {
+            let Some((ingest_full, ingest_current, _)) = ingest_table.get(&wire_id) else {
                 continue;
             };
             let Some(entity) = world
@@ -123,6 +128,24 @@ pub fn net_interp_ingest(world: &mut World) {
         Source::FanOut(msgs) => {
             for m in msgs {
                 world.resource_mut::<RenderClock>().observe(m.message.tick);
+                for removal in &m.message.removals {
+                    let wire_id = ReplicatedTypeId(removal.type_id);
+                    let Some((_, _, forget_snapshot)) = ingest_table.get(&wire_id) else {
+                        continue;
+                    };
+                    let Some(entity) = world
+                        .resource::<crate::replication::entity::NetworkEntityMappings>()
+                        .resolve(m.from, removal.entity)
+                    else {
+                        tracing::warn!(
+                            target: "acacia_net::interpolation",
+                            "dropping interpolation removal for unmapped network entity {:?}",
+                            removal.entity
+                        );
+                        continue;
+                    };
+                    forget_snapshot(world, entity);
+                }
                 ingest_one(world, m.from, m.message.tick, &m.message.entries);
             }
         }

@@ -57,10 +57,6 @@ pub const NET_INTERP_SET: &str = "net_interp";
 
 pub use pipeline::{net_interp_apply, net_interp_handle_disconnect, net_interp_ingest};
 
-// ---------------------------------------------------------------------------
-// Marker-set registration helper.
-// ---------------------------------------------------------------------------
-
 /// Marker system for the `net_interp` named set inside `Update`.
 fn net_interp_marker(_: ResMut<RenderClock>) {}
 

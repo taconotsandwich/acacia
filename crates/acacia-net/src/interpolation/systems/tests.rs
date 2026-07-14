@@ -4,13 +4,23 @@ use std::sync::Arc;
 use acacia_ecs::World;
 
 use super::standalone::apply_standalone_structures;
+use super::net_interp_ingest;
+use crate::core::channel::ChannelKind;
 use crate::core::net::ConnectionId;
+use crate::interpolation::buffer::SnapshotBuffer;
+use crate::interpolation::config::RenderClock;
 use crate::interpolation::registry::{InterpolatedTypeRecord, InterpolationRegistry};
+use crate::replication::applied::{AppliedMessage, ReplicationApplied};
 use crate::replication::entity::{NetworkEntityId, NetworkEntityMappings};
 use crate::replication::wire::{
     ComponentRemoval, DeltaEntry, ReplicatedTypeId, ReplicationMessage,
 };
 use crate::replication::{InboundEntityDomain, InboundEntityLeaseState};
+
+#[derive(Clone, Copy, Debug, PartialEq, acacia_ecs::Component)]
+struct FanOutValue(u8);
+
+const FAN_OUT_WIRE_ID: ReplicatedTypeId = ReplicatedTypeId(73);
 
 fn world_with_mappings() -> World {
     let mut world = World::new();
@@ -28,9 +38,88 @@ fn counter_record(
         ingest_full: Arc::new(|_, _, _, _| Ok(())),
         ingest_current: Arc::new(|_, _, _| Ok(())),
         apply_sample: Arc::new(|_, _, _| 0),
+        forget_snapshot: Arc::new(|_, _| {}),
         forget_entity: Arc::new(move |_, _| {
             forgotten.fetch_add(1, AtomicOrdering::Relaxed);
         }),
+    }
+}
+
+fn fan_out_record() -> InterpolatedTypeRecord {
+    InterpolatedTypeRecord {
+        wire_id: FAN_OUT_WIRE_ID,
+        type_name: "FanOutValue",
+        ingest_full: Arc::new(|world, entity, tick, payload| {
+            let [value] = payload else {
+                return Err("FanOutValue requires one payload byte".to_owned());
+            };
+            world.resource_mut::<SnapshotBuffer<FanOutValue>>().push(
+                entity,
+                tick,
+                FanOutValue(*value),
+            );
+            Ok(())
+        }),
+        ingest_current: Arc::new(|world, entity, tick| {
+            let value = world
+                .get_component::<FanOutValue>(entity)
+                .copied()
+                .ok_or_else(|| "FanOutValue component is missing".to_owned())?;
+            world
+                .resource_mut::<SnapshotBuffer<FanOutValue>>()
+                .push(entity, tick, value);
+            Ok(())
+        }),
+        apply_sample: Arc::new(|_, _, _| 0),
+        forget_snapshot: Arc::new(|world, entity| {
+            world
+                .resource_mut::<SnapshotBuffer<FanOutValue>>()
+                .remove(entity);
+        }),
+        forget_entity: Arc::new(|world, entity| {
+            world
+                .resource_mut::<SnapshotBuffer<FanOutValue>>()
+                .remove(entity);
+            world.remove_component::<FanOutValue>(entity);
+        }),
+    }
+}
+
+fn fan_out_world() -> (World, ConnectionId, NetworkEntityId, acacia_core::Entity) {
+    let mut world = world_with_mappings();
+    world.insert_resource(RenderClock::new());
+    world.insert_resource(SnapshotBuffer::<FanOutValue>::new());
+    world.insert_resource(ReplicationApplied::new());
+    let mut registry = InterpolationRegistry::new();
+    registry.insert(fan_out_record());
+    world.insert_resource(registry);
+
+    let peer = ConnectionId(4);
+    let id = NetworkEntityId::new(1).unwrap();
+    let entity = world.spawn();
+    world
+        .resource_mut::<NetworkEntityMappings>()
+        .insert(peer, id, entity, InboundEntityDomain::Components)
+        .unwrap();
+    (world, peer, id, entity)
+}
+
+fn fan_out_message(
+    peer: ConnectionId,
+    tick: u32,
+    removals: Vec<ComponentRemoval>,
+    entries: Vec<DeltaEntry>,
+) -> AppliedMessage {
+    AppliedMessage {
+        from: peer,
+        channel: ChannelKind::ReliableOrdered,
+        message: ReplicationMessage {
+            tick,
+            spawns: Vec::new(),
+            despawns: Vec::new(),
+            removals,
+            entries,
+        },
     }
 }
 
@@ -136,5 +225,92 @@ fn standalone_component_removal_forgets_only_the_target_type() {
     assert_eq!(
         world.resource::<NetworkEntityMappings>().resolve(peer, id),
         Some(entity)
+    );
+}
+
+#[test]
+fn fan_out_update_then_removal_leaves_no_snapshot() {
+    let (mut world, peer, id, entity) = fan_out_world();
+    world.insert(entity, FanOutValue(5));
+    world
+        .resource_mut::<SnapshotBuffer<FanOutValue>>()
+        .push(entity, 5, FanOutValue(5));
+    world.remove_component::<FanOutValue>(entity);
+    world.resource_mut::<ReplicationApplied>().messages.extend([
+        fan_out_message(
+            peer,
+            10,
+            Vec::new(),
+            vec![DeltaEntry {
+                entity: id,
+                type_id: FAN_OUT_WIRE_ID.raw(),
+                full: true,
+                payload: vec![10],
+            }],
+        ),
+        fan_out_message(
+            peer,
+            11,
+            vec![ComponentRemoval {
+                entity: id,
+                type_id: FAN_OUT_WIRE_ID.raw(),
+            }],
+            Vec::new(),
+        ),
+    ]);
+
+    net_interp_ingest(&mut world);
+
+    assert!(world
+        .resource::<SnapshotBuffer<FanOutValue>>()
+        .newest(entity)
+        .is_none());
+    assert!(world.get_component::<FanOutValue>(entity).is_none());
+}
+
+#[test]
+fn fan_out_removal_then_readd_starts_a_fresh_snapshot_lifetime() {
+    let (mut world, peer, id, entity) = fan_out_world();
+    world
+        .resource_mut::<SnapshotBuffer<FanOutValue>>()
+        .push(entity, 5, FanOutValue(5));
+    world.insert(entity, FanOutValue(11));
+    world.resource_mut::<ReplicationApplied>().messages.extend([
+        fan_out_message(
+            peer,
+            10,
+            vec![ComponentRemoval {
+                entity: id,
+                type_id: FAN_OUT_WIRE_ID.raw(),
+            }],
+            Vec::new(),
+        ),
+        fan_out_message(
+            peer,
+            11,
+            Vec::new(),
+            vec![DeltaEntry {
+                entity: id,
+                type_id: FAN_OUT_WIRE_ID.raw(),
+                full: true,
+                payload: vec![11],
+            }],
+        ),
+    ]);
+
+    net_interp_ingest(&mut world);
+
+    let buffer = world.resource::<SnapshotBuffer<FanOutValue>>();
+    assert_eq!(
+        buffer.newest(entity),
+        Some(&crate::interpolation::buffer::SnapshotEntry {
+            tick: 11,
+            value: FanOutValue(11),
+        })
+    );
+    assert!(buffer.oldest(entity).is_none());
+    assert_eq!(
+        world.get_component::<FanOutValue>(entity),
+        Some(&FanOutValue(11))
     );
 }

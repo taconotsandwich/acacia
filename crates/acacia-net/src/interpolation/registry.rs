@@ -64,6 +64,7 @@ pub struct InterpolatedTypeRecord {
     pub ingest_full: IngestFullFn,
     pub ingest_current: IngestCurrentFn,
     pub apply_sample: ApplySampleFn,
+    pub forget_snapshot: ForgetEntityFn,
     pub forget_entity: ForgetEntityFn,
 }
 
