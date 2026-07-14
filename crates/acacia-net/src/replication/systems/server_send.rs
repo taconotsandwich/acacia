@@ -13,6 +13,7 @@ pub(super) struct SentBatch {
     pub(super) deferred: Vec<PendingUpdate>,
 }
 
+#[cfg(test)]
 pub(super) fn send_outbound_with(
     state: &mut ConnectionAckState,
     conn: ConnectionId,

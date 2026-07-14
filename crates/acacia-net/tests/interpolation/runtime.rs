@@ -150,45 +150,53 @@ fn standalone_interpolation_replaces_unacknowledged_pending_history() {
         50,
     ));
 
-    let entity = server.world.spawn();
-    server.world.insert(entity, Position::from_vec(Vec3::ZERO));
-    assert_eq!(client.world.spawn(), entity);
+    let server_entity = server.world.spawn();
+    server
+        .world
+        .insert(server_entity, Position::from_vec(Vec3::ZERO));
     assert!(pump_until(
         &mut server,
         &mut client,
-        |_server, client| {
-            client
-                .world
-                .resource::<SnapshotBuffer<Position>>()
-                .newest(entity)
-                .is_some()
+        |server, client| {
+            mapped_client_entity(server, client, server_entity).is_some_and(|entity| {
+                client
+                    .world
+                    .resource::<SnapshotBuffer<Position>>()
+                    .newest(entity)
+                    .is_some()
+            })
         },
         50,
     ));
+    let client_entity = mapped_client_entity(&server, &client, server_entity).unwrap();
 
     for step in 1..=270 {
-        *server.world.get_component_mut::<Position>(entity).unwrap() =
-            Position::from_vec(Vec3::new(step as f32, 0.0, 0.0));
+        *server
+            .world
+            .get_component_mut::<Position>(server_entity)
+            .unwrap() = Position::from_vec(Vec3::new(step as f32, 0.0, 0.0));
         server.update();
         client.update();
     }
     let tick_after_cap = client
         .world
         .resource::<SnapshotBuffer<Position>>()
-        .newest(entity)
+        .newest(client_entity)
         .unwrap()
         .tick;
 
     for step in 271..=320 {
-        *server.world.get_component_mut::<Position>(entity).unwrap() =
-            Position::from_vec(Vec3::new(step as f32, 0.0, 0.0));
+        *server
+            .world
+            .get_component_mut::<Position>(server_entity)
+            .unwrap() = Position::from_vec(Vec3::new(step as f32, 0.0, 0.0));
         server.update();
         client.update();
     }
     let newest_tick = client
         .world
         .resource::<SnapshotBuffer<Position>>()
-        .newest(entity)
+        .newest(client_entity)
         .unwrap()
         .tick;
 
