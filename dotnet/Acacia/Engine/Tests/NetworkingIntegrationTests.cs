@@ -1042,6 +1042,47 @@ public sealed class NetworkingIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void ManagedWebSocketBackend_PlayExitRetiresCompletedBackgroundTaskEntries()
+    {
+        using var backend = new ManagedWebSocketNetBackend();
+        backend.RetainCompletedBackgroundTaskForTesting(Task.CompletedTask);
+
+        Assert.True(backend.WaitForPlayExitQuiescence());
+        Assert.True(backend.IsQuiescedForPlayExit);
+    }
+
+#if ACACIA_BROWSER
+    [Fact]
+    public async Task Browser_ManagedWebSocketStopAbandonsHangingCloseWithoutWaiting()
+    {
+        using var backend = new ManagedWebSocketNetBackend();
+        using var socket = new HangingCloseWebSocket();
+        var peer = new ClientId(59);
+        backend.AttachPeerForTesting(peer, socket);
+        backend.Disconnect(peer);
+        await socket.CloseEntered.WaitAsync(TimeSpan.FromSeconds(2));
+
+        var elapsed = Stopwatch.StartNew();
+        backend.Stop();
+        elapsed.Stop();
+
+        Assert.InRange(elapsed.ElapsedMilliseconds, 0, 200);
+        Assert.True(socket.AbortCalled);
+        Assert.True(backend.IsQuiescedForPlayExit);
+        Assert.True(backend.WaitForPlayExitQuiescence());
+        Assert.Empty(backend.ConnectionsSnapshot());
+        Assert.Equal(0, backend.PendingOutboundSendCount);
+        Assert.Equal(0, backend.PendingOutboundFrameBytes);
+
+        Assert.True(SpinWait.SpinUntil(
+            () => socket.CloseCancellationObserved,
+            TimeSpan.FromSeconds(2)));
+        var events = new FfiNetEvent[4];
+        Assert.Equal(0, backend.DrainEvents(events));
+    }
+#endif
+
+    [Fact]
     public async Task ManagedWebSocketBackend_GlobalByteBudgetAppliesAcrossPeers()
     {
         using var backend = new ManagedWebSocketNetBackend();
@@ -1684,7 +1725,8 @@ public sealed class NetworkingIntegrationTests : IDisposable
 
         session.Dispose();
 
-        Assert.Equal([9UL], backend.DisconnectCalls);
+        Assert.Equal([9UL, 9UL], backend.DisconnectCalls);
+        Assert.Equal(1, backend.StopCalls);
         Assert.Equal(EcsIrBridgeRole.Offline, bridge.Transitions[^1].Role);
         Assert.False(session.IsEcsIrBridgeActive);
     }
@@ -2540,17 +2582,15 @@ public sealed class NetworkingIntegrationTests : IDisposable
     [Fact]
     public void W85_A8_NetworkIdentity_IsOwner_UsesLocalClientId()
     {
-        // No session active -> LocalClientId is unavailable, not a hidden
-        // ClientId.None fallback.
-        Assert.ThrowsAny<Exception>(() => Network.LocalClientId);
+        SessionManager.ResetDefault(null);
+        Assert.Equal(ClientId.None, Network.LocalClientId);
 
-        // Empty Owner + missing runtime: IsOwner must not hide the missing
-        // local-client-id read as a false ownership result.
         var nid = new NetworkIdentity { Owner = ClientId.None, NetworkId = 0 };
-        Assert.ThrowsAny<Exception>(() => nid.IsOwner);
+        Assert.False(nid.IsOwner);
 
         var nid2 = new NetworkIdentity { Owner = new ClientId(99), NetworkId = 1 };
-        Assert.ThrowsAny<Exception>(() => nid2.IsOwner);
+        Assert.False(nid2.IsOwner);
+        Assert.False(SessionManager.TryGetExistingDefault(out _));
     }
 
     // -----------------------------------------------------------------------
@@ -2571,13 +2611,12 @@ public sealed class NetworkingIntegrationTests : IDisposable
     /// the looser invariant and document the limitation here.</para>
     /// </summary>
     [Fact]
-    public void LocalClientId_NoRuntime_ThrowsInsteadOfFallback()
+    public void LocalClientId_NoRuntime_ReturnsNoneWithoutCreatingSession()
     {
-        // Fresh default session: no active server/client and no network world
-        // must fail fast instead of fabricating ClientId.None.
         SessionManager.ResetDefault(null);
 
-        Assert.ThrowsAny<Exception>(() => Network.LocalClientId);
+        Assert.Equal(ClientId.None, Network.LocalClientId);
+        Assert.False(SessionManager.TryGetExistingDefault(out _));
     }
 
     /// <summary>
@@ -2782,6 +2821,8 @@ public sealed class NetworkingIntegrationTests : IDisposable
     private sealed class HangingCloseWebSocket : WebSocket
     {
         private WebSocketState _state = WebSocketState.Open;
+        private readonly TaskCompletionSource<bool> _closeEntered = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
 
         public override WebSocketCloseStatus? CloseStatus => null;
         public override string? CloseStatusDescription => null;
@@ -2789,6 +2830,7 @@ public sealed class NetworkingIntegrationTests : IDisposable
         public override string? SubProtocol => null;
         internal bool AbortCalled { get; private set; }
         internal bool CloseCancellationObserved { get; private set; }
+        internal Task CloseEntered => _closeEntered.Task;
 
         public override void Abort()
         {
@@ -2807,6 +2849,7 @@ public sealed class NetworkingIntegrationTests : IDisposable
             string? statusDescription,
             CancellationToken cancellationToken)
         {
+            _closeEntered.TrySetResult(true);
             try
             {
                 await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);

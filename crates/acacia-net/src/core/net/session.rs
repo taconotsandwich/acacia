@@ -6,12 +6,14 @@ use crate::core::error::NetError;
 use crate::core::transport::TransportConfig;
 
 use super::{
-    ConnectionId, NetworkSession, SessionRole, SessionState, SessionStatus,
+    managed_play_start_admission, ConnectionId, NetworkSession, SessionRole, SessionState,
+    SessionStatus,
 };
 
 impl NetworkSession {
     /// Start a client endpoint and begin connecting to `addr`.
     pub fn start_client(&self, addr: SocketAddr) -> Result<ConnectionId, NetError> {
+        let _admission = managed_play_start_admission()?;
         self.start_client_inner(addr, None)
     }
 
@@ -23,6 +25,7 @@ impl NetworkSession {
         addr: SocketAddr,
         transport: TransportConfig,
     ) -> Result<ConnectionId, NetError> {
+        let _admission = managed_play_start_admission()?;
         self.start_client_inner(addr, Some(transport))
     }
 
@@ -46,6 +49,7 @@ impl NetworkSession {
 
     /// Start an authoritative dedicated-server endpoint bound to `addr`.
     pub fn start_server(&self, addr: SocketAddr) -> Result<(), NetError> {
+        let _admission = managed_play_start_admission()?;
         self.start_server_inner(addr, None)
     }
 
@@ -57,6 +61,7 @@ impl NetworkSession {
         addr: SocketAddr,
         transport: TransportConfig,
     ) -> Result<(), NetError> {
+        let _admission = managed_play_start_admission()?;
         self.start_server_inner(addr, Some(transport))
     }
 
@@ -100,6 +105,7 @@ impl NetworkSession {
     /// The local participant is represented by the gameplay layer rather
     /// than a self-connection through the transport.
     pub fn start_host(&self, addr: SocketAddr) -> Result<(), NetError> {
+        let _admission = managed_play_start_admission()?;
         self.start_host_inner(addr, None)
     }
 
@@ -110,6 +116,7 @@ impl NetworkSession {
         addr: SocketAddr,
         transport: TransportConfig,
     ) -> Result<(), NetError> {
+        let _admission = managed_play_start_admission()?;
         self.start_host_inner(addr, Some(transport))
     }
 
@@ -144,6 +151,7 @@ impl NetworkSession {
         transport: Option<TransportConfig>,
         timeout: Duration,
     ) -> Result<(), NetError> {
+        let _admission = managed_play_start_admission()?;
         debug_assert!(matches!(role, SessionRole::Server | SessionRole::Host));
         let receipt =
             self.runtime
@@ -262,6 +270,7 @@ impl NetworkSession {
     /// returns the previously-issued `ConnectionId`. This prevents
     /// reconnect loops from accumulating parallel dials.
     pub fn connect(&self, addr: SocketAddr) -> Result<ConnectionId, NetError> {
+        let _admission = managed_play_start_admission()?;
         let status = self.status();
         if status.state == SessionState::Stopping {
             return Err(NetError::Transport(
@@ -276,7 +285,7 @@ impl NetworkSession {
             }
         }
         let conn = if status.state == SessionState::Stopped {
-            self.start_client(addr)?
+            self.start_client_inner(addr, None)?
         } else {
             self.runtime.connect(addr)?
         };
@@ -294,12 +303,13 @@ impl NetworkSession {
         addr: SocketAddr,
         transport: TransportConfig,
     ) -> Result<ConnectionId, NetError> {
+        let _admission = managed_play_start_admission()?;
         if self.status().state != SessionState::Stopped {
             return Err(NetError::Transport(
                 "cannot change transport configuration while a network session is active".into(),
             ));
         }
-        self.start_client_with(addr, transport)
+        self.start_client_inner(addr, Some(transport))
     }
 }
 

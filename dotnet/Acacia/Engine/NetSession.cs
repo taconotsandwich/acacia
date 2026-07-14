@@ -160,6 +160,8 @@ public sealed class NetSession : IDisposable
     private INetBackend _backend;
     private bool _backendActive;
     private bool _stopping;
+    private bool _managedPlayClosing;
+    private int _activeNetworkOperations;
     private ClientId _serverConnection = ClientId.None;
     private ClientId _pendingServerConnection = ClientId.None;
     private string _lastErrorDetail = "";
@@ -178,6 +180,7 @@ public sealed class NetSession : IDisposable
     private IReadOnlyCollection<ClientId>? _connectionsView;
 
     private readonly object _stateLock = new();
+    private readonly object _eventLock = new();
 
     // W10 fix #10: cache the FFI-sourced local client id. -1 means
     // "unknown -- query the FFI on next read". We use a wider signed
@@ -208,13 +211,89 @@ public sealed class NetSession : IDisposable
     private int _localDeliveryBytes;
 
     /// <summary>Raised once per accepted remote peer.</summary>
-    public event Action<ClientId>? ClientConnected;
+    private Action<ClientId>? _clientConnected;
+    public event Action<ClientId> ClientConnected
+    {
+        add
+        {
+            using IDisposable admission = ManagedServiceStartGate.Enter();
+            lock (_eventLock)
+                _clientConnected += value;
+        }
+        remove
+        {
+            lock (_eventLock)
+                _clientConnected -= value;
+        }
+    }
 
     /// <summary>Raised once per peer-loss (graceful or otherwise).</summary>
-    public event Action<ClientId, DisconnectReason>? ClientDisconnected;
+    private Action<ClientId, DisconnectReason>? _clientDisconnected;
+    public event Action<ClientId, DisconnectReason> ClientDisconnected
+    {
+        add
+        {
+            using IDisposable admission = ManagedServiceStartGate.Enter();
+            lock (_eventLock)
+                _clientDisconnected += value;
+        }
+        remove
+        {
+            lock (_eventLock)
+                _clientDisconnected -= value;
+        }
+    }
 
     /// <summary>Raised whenever the transport surface reports an error.</summary>
-    public event Action<ClientId, NetError>? ConnectionError;
+    private Action<ClientId, NetError>? _connectionError;
+    public event Action<ClientId, NetError> ConnectionError
+    {
+        add
+        {
+            using IDisposable admission = ManagedServiceStartGate.Enter();
+            lock (_eventLock)
+                _connectionError += value;
+        }
+        remove
+        {
+            lock (_eventLock)
+                _connectionError -= value;
+        }
+    }
+
+    private void RaiseClientConnected(ClientId client)
+    {
+        Action<ClientId>? callback;
+        lock (_eventLock)
+            callback = _clientConnected;
+        callback?.Invoke(client);
+    }
+
+    private void RaiseClientDisconnected(ClientId client, DisconnectReason reason)
+    {
+        Action<ClientId, DisconnectReason>? callback;
+        lock (_eventLock)
+            callback = _clientDisconnected;
+        callback?.Invoke(client, reason);
+    }
+
+    private void RaiseConnectionError(ClientId client, NetError error)
+    {
+        Action<ClientId, NetError>? callback;
+        lock (_eventLock)
+            callback = _connectionError;
+        callback?.Invoke(client, error);
+    }
+
+    private void ClearEventHandlers()
+    {
+        lock (_eventLock)
+        {
+            _clientConnected = null;
+            _clientDisconnected = null;
+            _connectionError = null;
+        }
+    }
 
     private NetSession(bool allowsNativeQuic)
         : this(
@@ -246,6 +325,7 @@ public sealed class NetSession : IDisposable
     /// </remarks>
     public static NetSession Create()
     {
+        using IDisposable admission = ManagedServiceStartGate.Enter();
         var session = new NetSession(allowsNativeQuic: false);
         NetPump.Register(session);
         return session;
@@ -254,6 +334,7 @@ public sealed class NetSession : IDisposable
     /// <summary>Constructs the implicit "default" session used by <see cref="Network"/>.</summary>
     internal static NetSession CreateDefault()
     {
+        using IDisposable admission = ManagedServiceStartGate.Enter();
         var session = new NetSession(allowsNativeQuic: true);
         NetPump.Register(session);
         return session;
@@ -280,6 +361,7 @@ public sealed class NetSession : IDisposable
     /// </remarks>
     public static NetSession CreateStandalone()
     {
+        using IDisposable admission = ManagedServiceStartGate.Enter();
         var session = new NetSession(allowsNativeQuic: true);
         ulong handle = 0;
         unsafe
@@ -319,6 +401,10 @@ public sealed class NetSession : IDisposable
     public void Tick()
     {
         ThrowIfDisposed();
+        if (!TryEnterNetworkOperation(out NetworkOperationAdmission admission))
+            return;
+        using (admission)
+        {
         if (_standaloneHandle != 0)
         {
             uint status = NativeMethods.acacia_net_standalone_tick(_standaloneHandle);
@@ -328,6 +414,7 @@ public sealed class NetSession : IDisposable
         // After the App update, drain the C# managed pumps (events + inboxes).
         DrainEvents();
         DrainInboxes();
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -337,11 +424,12 @@ public sealed class NetSession : IDisposable
     /// <summary>Start a listening server using an explicit transport.</summary>
     public void StartServer(NetworkServerOptions options)
     {
+        using IDisposable admission = ManagedServiceStartGate.Enter();
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(options);
 #if ACACIA_BROWSER
         throw new PlatformNotSupportedException("Browser builds cannot start a network server.");
-#endif
+#else
         EnsureInactiveForStart();
         try
         {
@@ -362,11 +450,13 @@ public sealed class NetSession : IDisposable
             ResetAfterStartFailure();
             throw;
         }
+#endif
     }
 
     /// <summary>Connect to a server using an explicit transport endpoint.</summary>
     public void StartClient(NetworkClientOptions options)
     {
+        using IDisposable admission = ManagedServiceStartGate.Enter();
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(options);
         EnsureInactiveForStart();
@@ -396,11 +486,12 @@ public sealed class NetSession : IDisposable
     /// <summary>Start as host using an explicit server transport.</summary>
     public void StartHost(NetworkServerOptions options)
     {
+        using IDisposable admission = ManagedServiceStartGate.Enter();
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(options);
 #if ACACIA_BROWSER
         throw new PlatformNotSupportedException("Browser builds cannot start a network host.");
-#endif
+#else
         EnsureInactiveForStart();
         try
         {
@@ -441,10 +532,19 @@ public sealed class NetSession : IDisposable
             ResetAfterStartFailure();
             throw;
         }
+#endif
     }
 
     /// <summary>Stop the session, dropping every connection.</summary>
     public void Stop()
+    {
+        if (!TryEnterNetworkOperation(out NetworkOperationAdmission admission))
+            return;
+        using (admission)
+            StopCore();
+    }
+
+    private void StopCore()
     {
         ThrowIfDisposed();
         ClientId[] toClose;
@@ -654,12 +754,20 @@ public sealed class NetSession : IDisposable
         out JoinTicketIdentity? identity)
     {
         ThrowIfDisposed();
-        if (!client.IsValid)
+        if (!TryEnterNetworkOperation(out NetworkOperationAdmission admission))
         {
             identity = null;
             return false;
         }
-        return _backend.TryGetAuthenticatedIdentity(client, out identity);
+        using (admission)
+        {
+            if (!client.IsValid)
+            {
+                identity = null;
+                return false;
+            }
+            return _backend.TryGetAuthenticatedIdentity(client, out identity);
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -685,6 +793,10 @@ public sealed class NetSession : IDisposable
     {
         get
         {
+            if (!TryEnterNetworkOperation(out NetworkOperationAdmission admission))
+                return ClientId.None;
+            using (admission)
+            {
             // Fast path: read the cached value without taking the lock.
             long snapshot = Interlocked.Read(ref _cachedLocalClientId);
             if (snapshot >= 0) return new ClientId((ulong)snapshot);
@@ -703,6 +815,7 @@ public sealed class NetSession : IDisposable
                 if (local.IsValid || !awaitingAuthority)
                     Interlocked.Exchange(ref _cachedLocalClientId, (long)local.Raw);
                 return local;
+            }
             }
         }
     }
@@ -730,6 +843,7 @@ public sealed class NetSession : IDisposable
         where T : struct, INetMessage
     {
         ThrowIfDisposed();
+        using NetworkOperationAdmission admission = EnterNetworkOperation();
         ulong typeId = NetTypeRegistry.GetTypeId<T>();
         byte[] buffer = ArrayPool<byte>.Shared.Rent(NetTypeRegistry.EncodeBufferHint<T>());
         try
@@ -772,6 +886,7 @@ public sealed class NetSession : IDisposable
         where T : struct, INetMessage
     {
         ThrowIfDisposed();
+        using NetworkOperationAdmission admission = EnterNetworkOperation();
         ulong typeId = NetTypeRegistry.GetTypeId<T>();
         EnsureSendRegistered(typeId, channel);
         byte[] buffer = ArrayPool<byte>.Shared.Rent(NetTypeRegistry.EncodeBufferHint<T>());
@@ -796,6 +911,7 @@ public sealed class NetSession : IDisposable
         where T : struct, INetMessage
     {
         ThrowIfDisposed();
+        using NetworkOperationAdmission admission = EnterNetworkOperation();
         ulong typeId = NetTypeRegistry.GetTypeId<T>();
         EnsureSendRegistered(typeId, channel);
         byte[] buffer = ArrayPool<byte>.Shared.Rent(NetTypeRegistry.EncodeBufferHint<T>());
@@ -826,6 +942,7 @@ public sealed class NetSession : IDisposable
     public IDisposable OnMessage<T>(Action<ClientId, T> handler)
         where T : struct, INetMessage
     {
+        using IDisposable admission = ManagedServiceStartGate.Enter();
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(handler);
 
@@ -946,7 +1063,7 @@ public sealed class NetSession : IDisposable
                             SetCachedLocalClientId((long)local.Raw);
                         }
                         NotifyEcsIrPeerConnected(client);
-                        ClientConnected?.Invoke(client);
+                        RaiseClientConnected(client);
                         break;
                     }
                 case 1: // Disconnected
@@ -983,7 +1100,7 @@ public sealed class NetSession : IDisposable
                         NotifyEcsIrPeerDisconnected(client);
                         if (upstreamDisconnected)
                             StopBackendAfterClientTerminalEvent();
-                        ClientDisconnected?.Invoke(client, DecodeDisconnect(ev.DisconnectReason));
+                        RaiseClientDisconnected(client, DecodeDisconnect(ev.DisconnectReason));
                         break;
                     }
                 case 2: // Error
@@ -991,7 +1108,7 @@ public sealed class NetSession : IDisposable
                         var client = ev.HasConn != 0 ? new ClientId(ev.Conn) : ClientId.None;
                         SetLastErrorDetail(DecodeEventDetail(ev), ev.DetailTruncated != 0);
                         ResetClientRoleAfterError(client);
-                        ConnectionError?.Invoke(client, NetError.Transport);
+                        RaiseConnectionError(client, NetError.Transport);
                         break;
                     }
             }
@@ -1053,7 +1170,7 @@ public sealed class NetSession : IDisposable
 
         string detail = $"Managed network event polling dropped {newlyDropped} oldest lifecycle event(s).";
         SetLastErrorDetail(detail, truncated: false);
-        ConnectionError?.Invoke(ClientId.None, NetError.Backpressure);
+        RaiseConnectionError(ClientId.None, NetError.Backpressure);
     }
 
     private void ObserveManagedBackendStatus()
@@ -1074,7 +1191,7 @@ public sealed class NetSession : IDisposable
         ReconcileConnections(_backend.ConnectionsSnapshot());
         string detail = $"Managed WebSocket event queue dropped {newlyDropped} newest lifecycle event(s); connection state was reconciled.";
         SetLastErrorDetail(detail, truncated: false);
-        ConnectionError?.Invoke(ClientId.None, NetError.Backpressure);
+        RaiseConnectionError(ClientId.None, NetError.Backpressure);
     }
 
     private void ReconcileConnections(IReadOnlyCollection<ClientId> connections)
@@ -1673,6 +1790,10 @@ public sealed class NetSession : IDisposable
     public uint SendRaw(ClientId targetClient, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)
     {
         ThrowIfDisposed();
+        if (!TryEnterNetworkOperation(out NetworkOperationAdmission admission))
+            return (uint)NetError.NotConnected;
+        using (admission)
+        {
         try
         {
             EnsureSendRegistered(typeId, channel);
@@ -1686,11 +1807,16 @@ public sealed class NetSession : IDisposable
         {
             return (uint)ex.Error;
         }
+        }
     }
 
     public uint BroadcastRaw(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)
     {
         ThrowIfDisposed();
+        if (!TryEnterNetworkOperation(out NetworkOperationAdmission admission))
+            return (uint)NetError.NotConnected;
+        using (admission)
+        {
         try
         {
             EnsureSendRegistered(typeId, channel);
@@ -1703,11 +1829,16 @@ public sealed class NetSession : IDisposable
         {
             return (uint)ex.Error;
         }
+        }
     }
 
     public uint SendRpcRaw(ulong typeId, byte targetKind, ulong targetConn, ReadOnlySpan<byte> payload)
     {
         ThrowIfDisposed();
+        if (!TryEnterNetworkOperation(out NetworkOperationAdmission admission))
+            return (uint)NetError.NotConnected;
+        using (admission)
+        {
         try
         {
             bool isHost;
@@ -1747,12 +1878,73 @@ public sealed class NetSession : IDisposable
         {
             return (uint)ex.Error;
         }
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void ThrowIfDisposed()
     {
         if (_disposed) throw new ObjectDisposedException(nameof(NetSession));
+    }
+
+    private NetworkOperationAdmission EnterNetworkOperation()
+    {
+        lock (_stateLock)
+        {
+            if (_managedPlayClosing)
+            {
+                throw new InvalidOperationException(
+                    "Network session operations are unavailable during managed play shutdown.");
+            }
+            checked
+            {
+                _activeNetworkOperations++;
+            }
+            return new NetworkOperationAdmission(this);
+        }
+    }
+
+    private bool TryEnterNetworkOperation(out NetworkOperationAdmission admission)
+    {
+        lock (_stateLock)
+        {
+            if (_managedPlayClosing)
+            {
+                admission = default;
+                return false;
+            }
+            checked
+            {
+                _activeNetworkOperations++;
+            }
+            admission = new NetworkOperationAdmission(this);
+            return true;
+        }
+    }
+
+    private void ExitNetworkOperation()
+    {
+        lock (_stateLock)
+        {
+            _activeNetworkOperations--;
+            if (_activeNetworkOperations == 0)
+                Monitor.PulseAll(_stateLock);
+        }
+    }
+
+    private readonly struct NetworkOperationAdmission : IDisposable
+    {
+        private readonly NetSession? _owner;
+
+        internal NetworkOperationAdmission(NetSession owner)
+        {
+            _owner = owner;
+        }
+
+        public void Dispose()
+        {
+            _owner?.ExitNetworkOperation();
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -1762,62 +1954,220 @@ public sealed class NetSession : IDisposable
     public void Dispose()
     {
         if (_disposed) return;
+        if (!TryEnterNetworkOperation(out NetworkOperationAdmission admission))
+            return;
+        uint standaloneDestroyStatus = 0;
+        using (admission)
+        {
         if (_standaloneHandle != 0
             && Environment.CurrentManagedThreadId != _standaloneOwnerThreadId)
         {
             throw new InvalidOperationException(
                 "Standalone network sessions must be disposed on the thread that created them.");
         }
-        try
-        {
-            // W8.5 fix A10: drive a graceful close on every known connection
-            // before tearing down. `Stop` walks `_connections` and issues
-            // `acacia_net_disconnect`, which routes through QUIC's
-            // `connection.close(...)` so the peer observes `RemoteClose`
-            // rather than `Lost("timed out")`.
-            Stop();
-        }
-        catch
-        {
-            // Best-effort.
-        }
-        try
-        {
-            DeactivateEcsIrBridge(abandonIfWorldUnavailable: true);
-        }
-        catch
-        {
-            // Best-effort. Stop already owns any actionable cleanup failure.
-        }
-        ClearLocalDeliveries();
-        // W8.5 fix A2: tear down the standalone runtime if we installed one.
         if (_standaloneHandle != 0)
         {
-            // W10 fix #13: `Stop` above only iterates `_connections` (the
-            // managed-side mirror). A standalone session whose handshake
-            // never landed a Connected event into the managed mirror can
-            // still have live peers on the native side -- those would be
-            // hard-dropped by `acacia_net_standalone_destroy` and the
-            // remote observes `Lost("timed out")` instead of `RemoteClose`.
-            // Pump the event buffer one more time so any pending Connected
-            // events promote into `_connections`, then enumerate whatever
-            // the FFI currently knows about and issue a graceful disconnect
-            // on each.
+            DeactivateEcsIrBridge(abandonIfWorldUnavailable: true);
             try { DrainPendingForDispose(); } catch { /* best-effort */ }
-            uint status = NativeMethods.acacia_net_standalone_destroy(_standaloneHandle);
-            NetStatus.ThrowIfError(status, "acacia_net_standalone_destroy");
+            standaloneDestroyStatus = NativeMethods.acacia_net_standalone_destroy(_standaloneHandle);
             _standaloneHandle = 0;
             _standaloneOwnerThreadId = 0;
+            if (_backend is NativeNetBackend standaloneNative)
+                standaloneNative.AbandonAfterNativeStop();
+            lock (_stateLock)
+            {
+                _connections.Clear();
+                _connectionsView = null;
+                _serverConnection = ClientId.None;
+                _pendingServerConnection = ClientId.None;
+                _backendActive = false;
+                _stopping = false;
+                _isServer = false;
+                _isClient = false;
+                _isHost = false;
+            }
         }
+        else
+        {
+            if (!TryStopForDispose())
+                return;
+            if (_backend is NativeNetBackend native)
+                native.AbandonAfterNativeStop();
+            else
+            {
+                try
+                {
+                    _backend.Dispose();
+                }
+                catch
+                {
+                    return;
+                }
+                if (_backend is ManagedWebSocketNetBackend managed
+                    && !managed.WaitForPlayExitQuiescence())
+                {
+                    return;
+                }
+            }
+        }
+        ClearLocalDeliveries();
         _disposed = true;
-        _backend.Dispose();
         NetPump.Unregister(this);
-        ClientConnected = null;
-        ClientDisconnected = null;
-        ConnectionError = null;
+        ClearEventHandlers();
         lock (_inboxes) _inboxes.Clear();
         // W10 fix #10: drop the cached local id on dispose.
         SetCachedLocalClientId(-1);
+        }
+        NetStatus.ThrowIfError(standaloneDestroyStatus, "acacia_net_standalone_destroy");
+    }
+
+    private bool TryStopForDispose()
+    {
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            try
+            {
+                StopCore();
+                return true;
+            }
+            catch
+            {
+                bool transportCleanupPending;
+                lock (_stateLock)
+                {
+                    transportCleanupPending = _backendActive
+                        || _stopping
+                        || _isServer
+                        || _isClient
+                        || _connections.Count != 0;
+                }
+                if (attempt == 0 && transportCleanupPending)
+                    continue;
+            }
+
+            try
+            {
+                DeactivateEcsIrBridge(abandonIfWorldUnavailable: true);
+            }
+            catch
+            {
+                return false;
+            }
+
+            lock (_stateLock)
+            {
+                return !_backendActive
+                    && !_stopping
+                    && !_isServer
+                    && !_isClient
+                    && _connections.Count == 0
+                    && !_ecsIrDeactivationPending
+                    && _ecsIrRole == EcsIrBridgeRole.Offline;
+            }
+        }
+        return false;
+    }
+
+    internal bool AbandonForPlayExit()
+    {
+        if (!_disposed)
+        {
+            _disposed = true;
+            NetPump.Unregister(this);
+
+            ClearEventHandlers();
+            lock (_inboxes)
+                _inboxes.Clear();
+            lock (_registeredSendTypes)
+                _registeredSendTypes.Clear();
+            ClearLocalDeliveries();
+            ClearPendingEcsIrInbound();
+            _ecsIrInbox = null;
+            _ecsIrMessageTypeId = 0;
+            _ecsIrRole = EcsIrBridgeRole.Offline;
+            _pendingEcsIrRole = null;
+            _ecsIrDeactivationPending = false;
+
+            lock (_stateLock)
+            {
+                _connections.Clear();
+                _connectionsView = null;
+                _serverConnection = ClientId.None;
+                _pendingServerConnection = ClientId.None;
+                _backendActive = false;
+                _stopping = false;
+                _isServer = false;
+                _isClient = false;
+                _isHost = false;
+            }
+            SetCachedLocalClientId(-1);
+        }
+
+        if (_standaloneHandle != 0)
+        {
+            _standaloneHandle = 0;
+            _standaloneOwnerThreadId = 0;
+        }
+
+        try
+        {
+            if (_backend is NativeNetBackend native)
+                native.AbandonAfterNativeStop();
+            else
+                _backend.Dispose();
+        }
+        catch
+        {
+            return false;
+        }
+        return true;
+    }
+
+    internal bool QuiesceManagedBackendForPlayExit()
+    {
+        if (_disposed)
+            return true;
+        bool nativeBackend;
+        lock (_stateLock)
+        {
+            _managedPlayClosing = true;
+#if ACACIA_BROWSER
+            if (_activeNetworkOperations != 0)
+                return false;
+#else
+            while (_activeNetworkOperations != 0)
+                Monitor.Wait(_stateLock);
+#endif
+            nativeBackend = _backend is NativeNetBackend;
+            if (nativeBackend)
+            {
+                _connections.Clear();
+                _connectionsView = null;
+                _serverConnection = ClientId.None;
+                _pendingServerConnection = ClientId.None;
+                _backendActive = false;
+                _stopping = false;
+                _isServer = false;
+                _isClient = false;
+                _isHost = false;
+            }
+        }
+        if (nativeBackend)
+        {
+            ClearLocalDeliveries();
+            SetCachedLocalClientId(0);
+            return true;
+        }
+        try
+        {
+            StopCore();
+        }
+        catch
+        {
+            return false;
+        }
+        return _backend is not ManagedWebSocketNetBackend managed
+            || managed.WaitForPlayExitQuiescence();
     }
 
     /// <summary>
@@ -2143,7 +2493,7 @@ public sealed class NetSession : IDisposable
             {
                 _handler(from, value);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!ScriptBridge.IsDispatchFatal(ex))
             {
                 Console.Error.WriteLine($"[Acacia.Net] Handler for {typeof(T).Name} threw: {ex}");
             }
@@ -2180,35 +2530,19 @@ public sealed class NetSession : IDisposable
 
 internal static class NetPump
 {
-    private static readonly List<WeakReference<NetSession>> _sessions = new();
+    private static readonly HashSet<NetSession> _sessions = new();
     private static readonly object _lock = new();
 
     public static void Register(NetSession session)
     {
         lock (_lock)
-        {
-            // Compact dead entries opportunistically.
-            for (int i = _sessions.Count - 1; i >= 0; i--)
-            {
-                if (!_sessions[i].TryGetTarget(out _)) _sessions.RemoveAt(i);
-            }
-            _sessions.Add(new WeakReference<NetSession>(session));
-        }
+            _sessions.Add(session);
     }
 
     public static void Unregister(NetSession session)
     {
         lock (_lock)
-        {
-            for (int i = _sessions.Count - 1; i >= 0; i--)
-            {
-                if (_sessions[i].TryGetTarget(out var s) && ReferenceEquals(s, session))
-                {
-                    _sessions.RemoveAt(i);
-                    return;
-                }
-            }
-        }
+            _sessions.Remove(session);
     }
 
     /// <summary>
@@ -2222,13 +2556,7 @@ internal static class NetPump
         lock (_lock)
         {
             if (_sessions.Count == 0) return;
-            var live = new List<NetSession>(_sessions.Count);
-            for (int i = _sessions.Count - 1; i >= 0; i--)
-            {
-                if (_sessions[i].TryGetTarget(out var s)) live.Add(s);
-                else _sessions.RemoveAt(i);
-            }
-            snapshot = live.ToArray();
+            snapshot = _sessions.ToArray();
         }
 
         foreach (var session in snapshot)
@@ -2238,10 +2566,35 @@ internal static class NetPump
                 session.DrainEvents();
                 session.DrainInboxes();
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!ScriptBridge.IsDispatchFatal(ex))
             {
                 Console.Error.WriteLine($"[Acacia.Net] Pump tick failed: {ex}");
             }
+        }
+    }
+
+    internal static NetSession[] TakeAllForPlayExit()
+    {
+        lock (_lock)
+        {
+            NetSession[] live = _sessions.ToArray();
+            _sessions.Clear();
+            return live;
+        }
+    }
+
+    internal static NetSession[] SnapshotForPlayExit()
+    {
+        lock (_lock)
+            return _sessions.ToArray();
+    }
+
+    internal static bool IsEmpty
+    {
+        get
+        {
+            lock (_lock)
+                return _sessions.Count == 0;
         }
     }
 }

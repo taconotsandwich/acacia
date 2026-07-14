@@ -177,8 +177,8 @@ fn app_shutdown_joins_background_network_driver() {
         .start_server(addr(6300))
         .unwrap();
 
-    app.shutdown();
-    app.shutdown();
+    app.shutdown().expect("network app shutdown");
+    app.shutdown().expect("repeated network app shutdown");
 
     let status = app.world.resource::<Net>().status();
     assert_eq!(status.role, SessionRole::Offline);

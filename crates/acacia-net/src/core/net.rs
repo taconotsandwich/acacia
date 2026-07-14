@@ -28,6 +28,20 @@ use crate::core::sender::Sender;
 
 mod session;
 
+#[cfg(feature = "replication")]
+fn managed_play_start_admission(
+) -> Result<acacia_scripting_core::dispatch::ManagedPlayServiceStartAdmission, NetError> {
+    acacia_scripting_core::dispatch::enter_managed_play_service_start().map_err(NetError::Transport)
+}
+
+#[cfg(not(feature = "replication"))]
+struct UnmanagedPlayStartAdmission;
+
+#[cfg(not(feature = "replication"))]
+fn managed_play_start_admission() -> Result<UnmanagedPlayStartAdmission, NetError> {
+    Ok(UnmanagedPlayStartAdmission)
+}
+
 /// Maximum lifecycle events retained for ECS dispatch between engine drains.
 /// This queue is intentionally larger than the command queue so one full
 /// command burst cannot make internal connection bookkeeping miss an event.
