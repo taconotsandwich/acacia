@@ -139,6 +139,7 @@ impl Plugin for ReplicationPlugin {
         app.add_resource(ReplicationTicks::new());
         app.add_resource(ReplicationAcks::new());
         app.add_resource(ClientAckCursor::new());
+        app.add_resource(crate::replication::systems::ReplicationBudgets::default());
         // Persistent encoded membership lets unchanged rows skip re-encoding.
         app.add_resource(crate::replication::systems::EncodeFullCache::new());
         app.add_resource(crate::replication::systems::ReplicationRemovals::default());

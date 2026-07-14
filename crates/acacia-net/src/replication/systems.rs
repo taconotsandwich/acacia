@@ -117,6 +117,28 @@ impl Resource for ReplicationState {}
 
 pub type EncodeFullCache = ReplicationState;
 
+#[derive(Debug, Clone, Copy)]
+pub struct ReplicationBudgets {
+    pub max_pending_entries_per_connection: usize,
+    pub max_pending_snapshot_bytes_per_connection: usize,
+    pub max_candidates_per_connection_per_tick: usize,
+    pub max_entries_per_message: usize,
+}
+
+impl Default for ReplicationBudgets {
+    fn default() -> Self {
+        Self {
+            max_pending_entries_per_connection: crate::replication::acks::MAX_PENDING_PER_CONN,
+            max_pending_snapshot_bytes_per_connection:
+                crate::replication::acks::MAX_PENDING_BYTES_PER_CONN,
+            max_candidates_per_connection_per_tick: crate::replication::acks::MAX_PENDING_PER_CONN,
+            max_entries_per_message: crate::replication::acks::MAX_PENDING_PER_CONN,
+        }
+    }
+}
+
+impl Resource for ReplicationBudgets {}
+
 #[derive(Default)]
 pub(crate) struct ReplicationRemovals {
     keys: HashSet<(Entity, ComponentTypeId)>,
@@ -143,7 +165,6 @@ struct PendingUpdate {
     entity: Entity,
     component: ComponentTypeId,
     bytes: Arc<[u8]>,
-    full_resync: bool,
     replace_existing: bool,
 }
 
@@ -331,37 +352,25 @@ pub(crate) fn net_sync_server(world: &mut World) {
         }
     }
 
-    let conn_states: Vec<(
-        crate::core::net::ConnectionId,
-        usize,
-        Vec<(
-            (Entity, ComponentTypeId),
-            Option<Arc<[u8]>>,
-            Option<Arc<[u8]>>,
-            bool,
-            bool,
-        )>,
-    )> = {
+    let budgets = world
+        .get_resource::<ReplicationBudgets>()
+        .copied()
+        .unwrap_or_default();
+    let conn_states: Vec<(crate::core::net::ConnectionId, usize, usize, Vec<_>)> = {
         let acks = world.resource_mut::<ReplicationAcks>();
         connections
             .iter()
             .map(|conn| {
                 let state = acks.ensure(*conn);
-                let available_pending_slots = state.available_pending_slots();
-                let dirty_keys = state.take_dirty_keys();
-                let candidates = dirty_keys
-                    .into_iter()
-                    .map(|key| {
-                        (
-                            key,
-                            state.baselines.get(&key).cloned(),
-                            state.latest_pending_bytes(key).cloned(),
-                            state.needs_full_resync(key),
-                            state.has_full_resync_pending(key),
-                        )
-                    })
-                    .collect();
-                (*conn, available_pending_slots, candidates)
+                state.configure_pending_limits(
+                    budgets.max_pending_entries_per_connection,
+                    budgets.max_pending_snapshot_bytes_per_connection,
+                );
+                let pending_count = state.pending.len();
+                let pending_bytes = state.pending_snapshot_bytes();
+                let candidates =
+                    state.take_dirty_keys(budgets.max_candidates_per_connection_per_tick);
+                (*conn, pending_count, pending_bytes, candidates)
             })
             .collect()
     };
@@ -374,7 +383,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
     )> = Vec::new();
     let mut dirty_requeues = Vec::new();
 
-    for (conn, available_pending_slots, candidates) in &conn_states {
+    for (conn, pending_count, pending_snapshot_bytes, candidates) in &conn_states {
         // Per-connection relevancy filter. None => no interest gating in
         // effect for this conn (either feature off, tracker missing, or
         // the conn has no registered relevancy set). Some(empty) means
@@ -385,19 +394,11 @@ pub(crate) fn net_sync_server(world: &mut World) {
 
         let mut entries: Vec<DeltaEntry> = Vec::new();
         let mut pending_updates: Vec<PendingUpdate> = Vec::new();
-        let mut new_pending_count = 0;
+        let mut projected_pending_count = *pending_count;
+        let mut projected_pending_bytes = *pending_snapshot_bytes;
         let mut deferred_keys = Vec::new();
-        let mut revisit_keys = Vec::new();
-        let mut send_heartbeat = false;
 
-        for candidate in candidates {
-            let (
-                (entity, rust_tid),
-                baseline,
-                pending_bytes,
-                needs_full_resync,
-                has_full_resync_pending,
-            ) = candidate;
+        for (entity, rust_tid) in candidates {
             // Interest gating: when the tracker is present and the client
             // has a registered relevancy set, drop entities that are not
             // in the set. Clients with no registered set continue to
@@ -410,6 +411,10 @@ pub(crate) fn net_sync_server(world: &mut World) {
             }
 
             let key = (*entity, *rust_tid);
+            if entries.len() >= budgets.max_entries_per_message {
+                deferred_keys.push(key);
+                continue;
+            }
             let Some((wire_id, current_bytes)) = world
                 .resource::<ReplicationState>()
                 .by_key
@@ -419,23 +424,38 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 continue;
             };
 
+            let (baseline, pending_bytes) = {
+                let state = world.resource::<ReplicationAcks>().get(*conn).unwrap();
+                (
+                    state.baselines.get(&key).cloned(),
+                    state.latest_pending_bytes(key).cloned(),
+                )
+            };
             let replace_existing = pending_bytes.is_some();
-            if !replace_existing && new_pending_count >= *available_pending_slots {
+            if baseline.is_some() && replace_existing {
+                continue;
+            }
+            if baseline.is_none()
+                && pending_bytes
+                    .as_ref()
+                    .is_some_and(|pending| *pending == current_bytes)
+            {
+                continue;
+            }
+
+            let previous_bytes = pending_bytes.as_ref().map_or(0, |bytes| bytes.len());
+            let candidate_count = projected_pending_count + usize::from(!replace_existing);
+            let candidate_bytes = projected_pending_bytes
+                .saturating_sub(previous_bytes)
+                .saturating_add(current_bytes.len());
+            if candidate_count > budgets.max_pending_entries_per_connection
+                || candidate_bytes > budgets.max_pending_snapshot_bytes_per_connection
+            {
                 deferred_keys.push(key);
                 continue;
             }
 
-            let (full, payload, full_resync) = if *needs_full_resync {
-                if *has_full_resync_pending {
-                    revisit_keys.push(key);
-                    continue;
-                }
-                (true, current_bytes.to_vec(), true)
-            } else if let Some(baseline_bytes) = baseline {
-                if pending_bytes.is_some() {
-                    revisit_keys.push(key);
-                    continue;
-                }
+            let (full, payload) = if let Some(baseline_bytes) = baseline {
                 let encode_delta = world
                     .resource::<ReplicationRegistry>()
                     .by_rust(*rust_tid)
@@ -445,21 +465,15 @@ pub(crate) fn net_sync_server(world: &mut World) {
                     encode_delta,
                 ) {
                     match encode_delta(ptr, baseline_bytes.as_ref()) {
-                        Some(delta) => (false, delta, false),
+                        Some(delta) if delta.len() < current_bytes.len() => (false, delta),
+                        Some(_) => (true, current_bytes.to_vec()),
                         None => continue,
                     }
                 } else {
                     continue;
                 }
             } else {
-                if pending_bytes
-                    .as_ref()
-                    .is_some_and(|pending| *pending == current_bytes)
-                {
-                    send_heartbeat = true;
-                    continue;
-                }
-                (true, current_bytes.to_vec(), false)
+                (true, current_bytes.to_vec())
             };
 
             entries.push(DeltaEntry {
@@ -472,21 +486,17 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 entity: *entity,
                 component: *rust_tid,
                 bytes: current_bytes,
-                full_resync,
                 replace_existing,
             });
-            if !replace_existing {
-                new_pending_count += 1;
-            }
-            revisit_keys.push(key);
+            projected_pending_count = candidate_count;
+            projected_pending_bytes = candidate_bytes;
         }
 
-        deferred_keys.extend(revisit_keys);
         if !deferred_keys.is_empty() {
             dirty_requeues.push((*conn, deferred_keys));
         }
 
-        if !entries.is_empty() || send_heartbeat {
+        if !entries.is_empty() {
             outbound.push((*conn, ReplicationMessage { tick, entries }, pending_updates));
         }
     }
@@ -528,23 +538,18 @@ fn send_outbound_with<E>(
             .count()
             <= state.available_pending_slots()
     );
-    send(conn, message)?;
+    if let Err(error) = send(conn, message) {
+        state.requeue_dirty(
+            pending
+                .iter()
+                .map(|update| (update.entity, update.component)),
+        );
+        return Err(error);
+    }
     for update in pending {
         if update.replace_existing {
-            state.replace_pending(
-                update.entity,
-                update.component,
-                tick,
-                update.bytes,
-                update.full_resync,
-            );
-        } else if update.full_resync {
-            let inserted = state.insert_full_resync_pending(
-                update.entity,
-                update.component,
-                tick,
-                update.bytes,
-            );
+            let inserted =
+                state.replace_pending(update.entity, update.component, tick, update.bytes);
             debug_assert!(inserted);
         } else {
             let inserted =
@@ -905,7 +910,6 @@ mod tests {
                 entity,
                 component,
                 bytes: vec![2].into(),
-                full_resync: false,
                 replace_existing: false,
             }],
             |_conn, _message| Err(NetError::Backpressure),
@@ -923,7 +927,6 @@ mod tests {
                 entity,
                 component,
                 bytes: vec![2].into(),
-                full_resync: false,
                 replace_existing: false,
             }],
             |sent_to, sent| {

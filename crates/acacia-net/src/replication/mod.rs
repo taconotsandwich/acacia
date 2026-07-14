@@ -35,5 +35,6 @@ pub use acks::{ClientAckCursor, ConnectionAckState, ReplicationAcks};
 pub use applied::{clear_replication_applied, AppliedMessage, ReplicationApplied};
 pub use plugin::{Replicated, ReplicationPlugin, ReplicationRole};
 pub use registry::{ReplicatedTypeRecord, ReplicationRegistry};
+pub use systems::ReplicationBudgets;
 pub use ticks::{ReplicationClock, ReplicationTicks};
 pub use wire::{DeltaEntry, ReplicatedTypeId, ReplicationAck, ReplicationMessage};
