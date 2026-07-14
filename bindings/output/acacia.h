@@ -464,6 +464,32 @@ typedef struct acacia_nav_mesh_stats_ffi {
     acacia_vec3 bounds_max;
 } acacia_nav_mesh_stats_ffi;
 
+typedef struct acacia_ffi_session_status {
+    uint8_t role;
+    uint8_t state;
+    uint8_t _pad0_0;
+    uint8_t _pad0_1;
+    uint8_t _pad0_2;
+    uint8_t _pad0_3;
+    uint8_t _pad0_4;
+    uint8_t _pad0_5;
+    uint64_t generation;
+    uint64_t engine_events_dropped;
+    uint64_t ffi_events_dropped;
+} acacia_ffi_session_status;
+
+typedef struct acacia_ffi_replication_bridge_lease {
+    uint64_t lease_id;
+    uint64_t peer;
+    int32_t payload_len;
+    uint32_t _reserved;
+} acacia_ffi_replication_bridge_lease;
+
+typedef struct acacia_ffi_replication_bridge_disconnect_lease {
+    uint64_t request_id;
+    uint64_t peer;
+} acacia_ffi_replication_bridge_disconnect_lease;
+
 typedef struct acacia_particle_emitter {
     acacia_asset_ref_t effect;
     uint64_t seed;
@@ -1294,6 +1320,17 @@ acacia_status_code acacia_nav_debug_set_overlay_alpha(float alpha);
 acacia_status_code acacia_nav_debug_get_overlay_alpha(float* out_alpha);
 int32_t acacia_nav_debug_loaded_agent_types(uint32_t* out_ids, uint32_t out_capacity);
 uint8_t acacia_nav_debug_get_stats(uint32_t agent_type_id, acacia_nav_mesh_stats_ffi* out_stats);
+uint32_t acacia_net_session_status(acacia_ffi_session_status* out_status);
+uint64_t acacia_net_ecs_ir_message_type_id(void);
+uint32_t acacia_net_ecs_ir_set_session(uint8_t role, uint64_t generation);
+uint32_t acacia_net_ecs_ir_peer_connected(uint64_t peer);
+uint32_t acacia_net_ecs_ir_peer_disconnected(uint64_t peer);
+uint32_t acacia_net_ecs_ir_disconnect_lease(acacia_ffi_replication_bridge_disconnect_lease* out_lease);
+uint32_t acacia_net_ecs_ir_disconnect_complete(uint64_t request_id, uint8_t accepted);
+uint32_t acacia_net_ecs_ir_push_inbound(uint64_t peer, const uint8_t* payload_ptr, int32_t payload_len);
+uint32_t acacia_net_ecs_ir_outbound_next_len(int32_t* out_len);
+uint32_t acacia_net_ecs_ir_outbound_lease(acacia_ffi_replication_bridge_lease* out_lease, uint8_t* payload_ptr, int32_t payload_capacity);
+uint32_t acacia_net_ecs_ir_outbound_complete(uint64_t lease_id, uint8_t accepted);
 acacia_entity acacia_node_create_with_dimension(uint8_t dimension);
 acacia_status_code acacia_node_get_dimension(acacia_entity entity, uint8_t* out_dimension);
 uint8_t acacia_node_is_node(acacia_entity entity);

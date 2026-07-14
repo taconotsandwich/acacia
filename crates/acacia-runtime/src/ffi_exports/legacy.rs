@@ -83,12 +83,12 @@ fn retain_render2d_exports() {
 
 #[cfg(feature = "acacia-physics2d")]
 fn retain_physics2d_exports() {
-    retain!(acacia_scripting::ffi::physics2d::acacia_entity_get_layers_2d);
-    retain!(acacia_scripting::ffi::physics2d::acacia_entity_set_layers_2d);
-    retain!(acacia_scripting::ffi::physics2d::acacia_collision_matrix_2d_get);
-    retain!(acacia_scripting::ffi::physics2d::acacia_collision_matrix_2d_set);
-    retain!(acacia_scripting::ffi::physics2d::acacia_collision_matrix_2d_enable);
-    retain!(acacia_scripting::ffi::physics2d::acacia_collision_matrix_2d_disable);
+    retain!(acacia_physics2d::ffi::acacia_entity_get_layers_2d);
+    retain!(acacia_physics2d::ffi::acacia_entity_set_layers_2d);
+    retain!(acacia_physics2d::ffi::acacia_collision_matrix_2d_get);
+    retain!(acacia_physics2d::ffi::acacia_collision_matrix_2d_set);
+    retain!(acacia_physics2d::ffi::acacia_collision_matrix_2d_enable);
+    retain!(acacia_physics2d::ffi::acacia_collision_matrix_2d_disable);
 }
 
 #[cfg(feature = "internal-particles")]
@@ -116,15 +116,6 @@ fn retain_net_exports() {
     retain!(acacia_net::ffi::acacia_net_message_type_id_from_path);
     retain!(acacia_net::ffi::acacia_net_listen);
     retain!(acacia_net::ffi::acacia_net_connect);
-    retain!(acacia_net::ffi::acacia_net_stop);
-    retain!(acacia_net::ffi::acacia_net_session_status);
-    retain!(acacia_net::ffi::acacia_net_quic_listen_with_identity);
-    retain!(acacia_net::ffi::acacia_net_quic_host_with_identity);
-    retain!(acacia_net::ffi::acacia_net_quic_connect_webpki);
-    retain!(acacia_net::ffi::acacia_net_quic_connect_custom_roots);
-    retain!(acacia_net::ffi::acacia_net_quic_connect_pinned_certificate);
-    retain!(acacia_net::ffi::acacia_net_quic_generate_local_development_identity);
-    retain!(acacia_net::ffi::acacia_net_standalone_create_quic_server);
     retain!(acacia_net::ffi::acacia_net_disconnect);
     retain!(acacia_net::ffi::acacia_net_connections);
     retain!(acacia_net::ffi::acacia_net_register_send);
@@ -133,11 +124,6 @@ fn retain_net_exports() {
     retain!(acacia_net::ffi::acacia_net_broadcast_bytes);
     retain!(acacia_net::ffi::acacia_net_inbox_drain);
     retain!(acacia_net::ffi::acacia_net_inbox_len);
-    retain!(acacia_net::ffi::acacia_net_inbox_next_payload_len);
     retain!(acacia_net::ffi::acacia_net_drain_events);
     retain!(acacia_net::ffi::acacia_net_rpc_send);
-    retain!(acacia_net::ffi::acacia_net_standalone_create);
-    retain!(acacia_net::ffi::acacia_net_standalone_tick);
-    retain!(acacia_net::ffi::acacia_net_standalone_destroy);
-    retain!(acacia_net::ffi::acacia_net_local_client_id);
 }

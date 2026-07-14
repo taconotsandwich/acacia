@@ -173,9 +173,20 @@ internal sealed class QuicServerCredentialSnapshot : IDisposable
             && CryptographicOperations.FixedTimeEquals(expected, _privateKeyDer);
     }
 
-    internal unsafe uint StartAuthority(ReadOnlySpan<byte> address, bool hostMode)
+    internal unsafe uint StartAuthority(
+        ReadOnlySpan<byte> address,
+        bool hostMode,
+        IntPtr validator,
+        IntPtr validatorContext,
+        ulong* outValidatorLease)
     {
         ThrowIfDisposed();
+        if (validator == IntPtr.Zero)
+            throw new ArgumentException("Join-ticket validator must not be null.", nameof(validator));
+        if (validatorContext == IntPtr.Zero)
+            throw new ArgumentException("Join-ticket validator context must not be null.", nameof(validatorContext));
+        if (outValidatorLease == null)
+            throw new ArgumentNullException(nameof(outValidatorLease));
         var handles = new RuntimeGCHandle[_certificateChainDer.Length + 1];
         var slices = new FfiByteSlice[_certificateChainDer.Length];
         try
@@ -194,20 +205,26 @@ internal sealed class QuicServerCredentialSnapshot : IDisposable
             fixed (FfiByteSlice* certificatesPtr = slices)
             {
                 return hostMode
-                    ? NativeMethods.acacia_net_quic_host_with_identity(
+                    ? NativeMethods.acacia_net_quic_host_authenticated_v1(
                         (IntPtr)addressPtr,
                         address.Length,
                         (IntPtr)certificatesPtr,
                         slices.Length,
                         handles[^1].AddrOfPinnedObject(),
-                        _privateKeyDer.Length)
-                    : NativeMethods.acacia_net_quic_listen_with_identity(
+                        _privateKeyDer.Length,
+                        validator,
+                        validatorContext,
+                        (IntPtr)outValidatorLease)
+                    : NativeMethods.acacia_net_quic_listen_authenticated_v1(
                         (IntPtr)addressPtr,
                         address.Length,
                         (IntPtr)certificatesPtr,
                         slices.Length,
                         handles[^1].AddrOfPinnedObject(),
-                        _privateKeyDer.Length);
+                        _privateKeyDer.Length,
+                        validator,
+                        validatorContext,
+                        (IntPtr)outValidatorLease);
             }
         }
         finally
@@ -349,6 +366,10 @@ public sealed class QuicLocalDevelopmentIdentity : IDisposable
 
     public static QuicLocalDevelopmentIdentity Generate(string serverName = "localhost")
     {
+#if ACACIA_BROWSER
+        throw new PlatformNotSupportedException(
+            "Browser builds do not support QUIC identities.");
+#else
         byte[] name = Encoding.UTF8.GetBytes(serverName);
         if (name.Length is < 1 or > QuicClientTrust.MaxServerNameBytes)
             throw new ArgumentOutOfRangeException(nameof(serverName));
@@ -421,6 +442,7 @@ public sealed class QuicLocalDevelopmentIdentity : IDisposable
         {
             CryptographicOperations.ZeroMemory(privateKey);
         }
+#endif
     }
 
     public void Dispose()

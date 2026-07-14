@@ -295,10 +295,19 @@ public sealed class NetSession : IDisposable
 
     private NetSession(bool allowsNativeQuic)
         : this(
-            allowsNativeQuic ? new NativeNetBackend() : new ManagedWebSocketNetBackend(),
+            CreateInitialBackend(allowsNativeQuic),
             allowsNativeQuic,
             allowsNativeQuic ? NativeEcsIrBridge.Instance : null)
     {
+    }
+
+    private static INetBackend CreateInitialBackend(bool allowsNativeQuic)
+    {
+#if ACACIA_BROWSER
+        return new ManagedWebSocketNetBackend();
+#else
+        return allowsNativeQuic ? new NativeNetBackend() : new ManagedWebSocketNetBackend();
+#endif
     }
 
     internal NetSession(
@@ -359,6 +368,10 @@ public sealed class NetSession : IDisposable
     /// </remarks>
     public static NetSession CreateStandalone()
     {
+#if ACACIA_BROWSER
+        throw new PlatformNotSupportedException(
+            "Browser builds do not support standalone native network sessions.");
+#else
         using IDisposable admission = ManagedServiceStartGate.Enter();
         var session = new NetSession(allowsNativeQuic: true);
         ulong handle = 0;
@@ -372,10 +385,15 @@ public sealed class NetSession : IDisposable
         session._standaloneOwnerThreadId = Environment.CurrentManagedThreadId;
         NetPump.Register(session);
         return session;
+#endif
     }
 
     public static NetSession CreateStandalone(NetworkServerOptions options)
     {
+#if ACACIA_BROWSER
+        throw new PlatformNotSupportedException(
+            "Browser builds do not support standalone native network sessions.");
+#else
         ArgumentNullException.ThrowIfNull(options);
         NetSession session = CreateStandalone();
         try
@@ -388,6 +406,7 @@ public sealed class NetSession : IDisposable
             session.Dispose();
             throw;
         }
+#endif
     }
 
     /// <summary>
