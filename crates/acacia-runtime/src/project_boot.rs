@@ -4,7 +4,6 @@ use acacia_app::App;
 use crate::persistence::configure_persistence;
 #[cfg(feature = "acacia-render")]
 use crate::world_boot::apply_project_renderer_merge;
-#[cfg(feature = "server")]
 use crate::StartupFailure;
 use crate::{
     asset_data::{discover_data_dir, mount_asset_data},
@@ -104,9 +103,8 @@ fn boot_project_from_data_dir(app: &mut App, data_dir: &std::path::Path) {
         acacia_audio::refresh_audio_mixer_state(&mut app.world);
     }
     if let Err(err) = load_managed_scripts(app, data_dir) {
-        if handle_startup_error(app, format!("failed to load managed scripts: {err}")) {
-            return;
-        }
+        StartupFailure::record(app, format!("failed to load managed scripts: {err}"));
+        return;
     }
     // Load native C-ABI plugin dylibs after the scripting host wired the
     // `PluginLibraryNotifier`, so each load notifies the C# DllImport resolver.

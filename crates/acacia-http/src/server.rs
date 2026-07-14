@@ -1049,10 +1049,11 @@ impl Plugin for HttpPlugin {
         #[cfg(feature = "ffi")]
         app.add_exclusive_system_to_set(Phase::EarlyUpdate, "http_managed_pump", pump_managed_http);
         let server = self.server.clone();
-        app.add_shutdown_hook(move |_world| {
+        app.add_shutdown_hook("http-server", move |_world| {
             if server.status().state != HttpServerState::Stopped {
-                let _ = server.stop();
+                server.stop().map_err(|error| error.to_string())?;
             }
+            Ok(())
         });
     }
 }

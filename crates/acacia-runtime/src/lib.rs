@@ -12,7 +12,10 @@ use acacia_app::DefaultPlugins;
 use acacia_app::MinimalPlugins;
 #[cfg(feature = "server")]
 use acacia_app::ServerPlugins;
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_app::{AppExit, ShutdownFailure};
 use acacia_ecs::Resource;
+use std::fmt;
 
 // Generated FFI-export retention: defines `retain_generated_ffi_exports()`,
 // which references every API-described `#[no_mangle]` export so the linker
@@ -103,7 +106,94 @@ impl StartupFailure {
     }
 }
 
+impl fmt::Display for StartupFailure {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.summary())
+    }
+}
+
+impl std::error::Error for StartupFailure {}
+
 impl Resource for StartupFailure {}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug)]
+enum AppPreparationError {
+    Startup(StartupFailure),
+    StartupAndShutdown {
+        startup: StartupFailure,
+        shutdown: ShutdownFailure,
+    },
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl fmt::Display for AppPreparationError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Startup(error) => write!(formatter, "startup failed: {error}"),
+            Self::StartupAndShutdown { startup, shutdown } => write!(
+                formatter,
+                "startup failed: {startup}; shutdown also failed: {shutdown}"
+            ),
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl std::error::Error for AppPreparationError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Startup(error) | Self::StartupAndShutdown { startup: error, .. } => Some(error),
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug)]
+pub enum HeadlessRunError {
+    Startup(StartupFailure),
+    Shutdown(ShutdownFailure),
+    StartupAndShutdown {
+        startup: StartupFailure,
+        shutdown: ShutdownFailure,
+    },
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl From<AppPreparationError> for HeadlessRunError {
+    fn from(error: AppPreparationError) -> Self {
+        match error {
+            AppPreparationError::Startup(startup) => Self::Startup(startup),
+            AppPreparationError::StartupAndShutdown { startup, shutdown } => {
+                Self::StartupAndShutdown { startup, shutdown }
+            }
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl fmt::Display for HeadlessRunError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Startup(error) => write!(formatter, "startup failed: {error}"),
+            Self::Shutdown(error) => write!(formatter, "shutdown failed: {error}"),
+            Self::StartupAndShutdown { startup, shutdown } => write!(
+                formatter,
+                "startup failed: {startup}; shutdown also failed: {shutdown}"
+            ),
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl std::error::Error for HeadlessRunError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Startup(error) | Self::StartupAndShutdown { startup: error, .. } => Some(error),
+            Self::Shutdown(error) => Some(error),
+        }
+    }
+}
 #[cfg(not(target_arch = "wasm32"))]
 pub use managed_scripts::{
     abort_managed_play, managed_play_is_loaded, reload_managed_play, setup_managed_play,
@@ -159,6 +249,79 @@ pub fn build_app() -> App {
     app
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+fn prepare_app_for_execution(mut app: App) -> Result<App, AppPreparationError> {
+    let failure = app.world.get_resource::<StartupFailure>().cloned();
+    if let Some(failure) = failure {
+        return match app.shutdown() {
+            Ok(()) => Err(AppPreparationError::Startup(failure)),
+            Err(shutdown) => Err(AppPreparationError::StartupAndShutdown {
+                startup: failure,
+                shutdown,
+            }),
+        };
+    }
+    Ok(app)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+struct HeadlessAppOwner(Option<App>);
+
+#[cfg(not(target_arch = "wasm32"))]
+impl HeadlessAppOwner {
+    fn new(app: App) -> Self {
+        Self(Some(app))
+    }
+
+    fn app_mut(&mut self) -> &mut App {
+        self.0
+            .as_mut()
+            .expect("headless app ownership was consumed")
+    }
+
+    fn shutdown(mut self) -> Result<(), ShutdownFailure> {
+        let Some(mut app) = self.0.take() else {
+            return Ok(());
+        };
+        app.shutdown()
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Drop for HeadlessAppOwner {
+    fn drop(&mut self) {
+        if let Some(mut app) = self.0.take() {
+            if let Err(error) = app.shutdown() {
+                tracing::error!("headless app shutdown failed during drop: {error}");
+            }
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn with_headless_shutdown<R>(
+    app: App,
+    operation: impl FnOnce(&mut App) -> R,
+) -> Result<R, ShutdownFailure> {
+    let mut owner = HeadlessAppOwner::new(app);
+    let result = operation(owner.app_mut());
+    owner.shutdown()?;
+    Ok(result)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn run_headless_app_once(app: App) -> Result<i32, ShutdownFailure> {
+    let exit = app.world.resource::<AppExit>().clone();
+    with_headless_shutdown(app, App::run_once)?;
+    Ok(exit.exit_code().unwrap_or(0))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn run_headless_once() -> Result<i32, HeadlessRunError> {
+    let app = prepare_app_for_execution(build_app()).map_err(HeadlessRunError::from)?;
+    run_headless_app_once(app).map_err(HeadlessRunError::Shutdown)
+}
+
 #[cfg(target_arch = "wasm32")]
 fn add_platform_plugins(app: &mut App) {
     let config = RuntimeConfig::default_3d();
@@ -166,17 +329,72 @@ fn add_platform_plugins(app: &mut App) {
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "internal-window"))]
-pub fn run_native() -> Result<(), acacia_winit::WinitError> {
+#[derive(Debug)]
+pub enum NativeRunError {
+    Startup(StartupFailure),
+    StartupAndShutdown {
+        startup: StartupFailure,
+        shutdown: ShutdownFailure,
+    },
+    Winit(acacia_winit::WinitError),
+}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "internal-window"))]
+impl From<AppPreparationError> for NativeRunError {
+    fn from(error: AppPreparationError) -> Self {
+        match error {
+            AppPreparationError::Startup(startup) => Self::Startup(startup),
+            AppPreparationError::StartupAndShutdown { startup, shutdown } => {
+                Self::StartupAndShutdown { startup, shutdown }
+            }
+        }
+    }
+}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "internal-window"))]
+impl fmt::Display for NativeRunError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Startup(error) => write!(formatter, "startup failed: {error}"),
+            Self::StartupAndShutdown { startup, shutdown } => write!(
+                formatter,
+                "startup failed: {startup}; shutdown also failed: {shutdown}"
+            ),
+            Self::Winit(error) => write!(formatter, "window runtime failed: {error}"),
+        }
+    }
+}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "internal-window"))]
+impl std::error::Error for NativeRunError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Startup(error) | Self::StartupAndShutdown { startup: error, .. } => Some(error),
+            Self::Winit(error) => Some(error),
+        }
+    }
+}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "internal-window"))]
+pub fn run_native() -> Result<i32, NativeRunError> {
     init_logging();
-    acacia_winit::run_winit(build_app())
+    let app = prepare_app_for_execution(build_app()).map_err(NativeRunError::from)?;
+    let exit = app.world.resource::<AppExit>().clone();
+    acacia_winit::run_winit(app).map_err(NativeRunError::Winit)?;
+    Ok(exit.exit_code().unwrap_or(0))
 }
 
 #[no_mangle]
 #[cfg(not(target_arch = "wasm32"))]
-pub extern "C" fn acacia_runtime_entry() {
+pub extern "C" fn acacia_runtime_entry() -> i32 {
     init_logging();
-    let mut app = build_app();
-    app.run_once();
+    match run_headless_once() {
+        Ok(exit_code) => exit_code,
+        Err(error) => {
+            tracing::error!("acacia runtime failed: {error}");
+            -1
+        }
+    }
 }
 
 #[cfg(all(
@@ -185,10 +403,13 @@ pub extern "C" fn acacia_runtime_entry() {
     feature = "internal-window"
 ))]
 #[no_mangle]
-pub extern "C" fn acacia_runtime_run_native() {
-    init_logging();
-    if let Err(err) = acacia_winit::run_winit(build_app()) {
-        tracing::error!("acacia runtime failed: {err}");
+pub extern "C" fn acacia_runtime_run_native() -> i32 {
+    match run_native() {
+        Ok(exit_code) => exit_code,
+        Err(error) => {
+            tracing::error!("acacia runtime failed: {error}");
+            -1
+        }
     }
 }
 
@@ -200,7 +421,14 @@ fn android_main(android_app: acacia_winit::AndroidApp) {
     // `ACACIA_DATA_DIR` at them before `build_app()` boots the project, since
     // boot reads asset data and managed scripts from that directory.
     acacia_winit::prepare_android_assets(&android_app);
-    if let Err(err) = acacia_winit::run_android(build_app(), android_app) {
+    let app = match prepare_app_for_execution(build_app()) {
+        Ok(app) => app,
+        Err(error) => {
+            tracing::error!("acacia runtime failed: {error}");
+            return;
+        }
+    };
+    if let Err(err) = acacia_winit::run_android(app, android_app) {
         tracing::error!("acacia runtime failed: {err}");
     }
 }

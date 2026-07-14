@@ -8,11 +8,19 @@ pub(crate) enum RuntimeError {
     Asset(#[from] acacia_loader::AssetError),
     #[error("{0}")]
     Node(#[from] acacia_node::NodeError),
+    #[cfg(not(target_arch = "wasm32"))]
     #[error("{0}")]
     Startup(String),
     #[cfg(target_arch = "wasm32")]
     #[error("{0}")]
     Web(String),
+    #[cfg(target_arch = "wasm32")]
+    #[error("web application boot failed: {boot}; application shutdown also failed: {shutdown}")]
+    WebBootAndShutdown {
+        #[source]
+        boot: Box<RuntimeError>,
+        shutdown: acacia_app::ShutdownFailure,
+    },
     #[cfg(target_arch = "wasm32")]
     #[error("{0}")]
     Utf8(#[from] std::string::FromUtf8Error),

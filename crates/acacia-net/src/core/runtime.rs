@@ -15,7 +15,7 @@ use std::collections::HashSet;
 use std::collections::{HashMap, VecDeque};
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -51,7 +51,6 @@ pub(crate) enum NetCommand {
         acknowledgement: Option<FlumeSender<Result<(), String>>>,
     },
     Stop(SessionGeneration),
-    Shutdown,
     /// Connect to `addr`. The engine pre-allocated `eng_id`; the driver
     /// maps it to the transport-side connection id when the underlying
     /// `Transport::connect` completes.
@@ -81,7 +80,6 @@ impl NetCommand {
             Self::Send { bytes, .. } | Self::Broadcast { bytes, .. } => bytes.len(),
             Self::Start { .. }
             | Self::Stop(_)
-            | Self::Shutdown
             | Self::Connect { .. }
             | Self::CancelConnect(_)
             | Self::Disconnect(_) => 0,
@@ -441,6 +439,7 @@ pub(crate) struct NetRuntimeHandle {
 
 pub(crate) struct RuntimeShared {
     cmd_tx: FlumeSender<NetCommand>,
+    shutdown_requested: AtomicBool,
     pub(crate) decoders: Mutex<HashMap<MessageTypeId, DecoderFn>>,
     inboxes: Mutex<HashMap<MessageTypeId, ErasedInboxHandle>>,
     /// Parallel per-`MessageTypeId` raw-bytes inboxes. Populated by the C
@@ -492,6 +491,10 @@ struct ErasedInboxHandle {
 
 impl NetRuntimeHandle {
     pub(crate) fn send(&self, cmd: NetCommand) -> Result<(), NetError> {
+        if self.inner.shutdown_requested.load(Ordering::Acquire) {
+            self.record_stats(|stats| stats.command_disconnected += 1);
+            return Err(NetError::Transport("network thread is gone".into()));
+        }
         let queued_bytes = cmd.queued_bytes();
         if !try_reserve_bytes(
             &self.inner.command_bytes,
@@ -504,8 +507,20 @@ impl NetRuntimeHandle {
             });
             return Err(NetError::Backpressure);
         }
+        if self.inner.shutdown_requested.load(Ordering::Acquire) {
+            release_bytes(&self.inner.command_bytes, queued_bytes);
+            self.record_stats(|stats| stats.command_disconnected += 1);
+            return Err(NetError::Transport("network thread is gone".into()));
+        }
         match self.inner.cmd_tx.try_send(cmd) {
-            Ok(()) => Ok(()),
+            Ok(()) => {
+                if self.inner.shutdown_requested.load(Ordering::Acquire) {
+                    self.record_stats(|stats| stats.command_disconnected += 1);
+                    Err(NetError::Transport("network thread is gone".into()))
+                } else {
+                    Ok(())
+                }
+            }
             Err(flume::TrySendError::Full(_)) => {
                 release_bytes(&self.inner.command_bytes, queued_bytes);
                 self.record_stats(|stats| stats.command_backpressure += 1);
@@ -970,6 +985,18 @@ impl NetDriver {
 
     /// One pump tick. Returns `false` when the driver should exit.
     pub(crate) fn pump(&mut self) -> bool {
+        if self.shared.shutdown_requested.load(Ordering::Acquire) {
+            while let Ok(command) = self.cmd_rx.try_recv() {
+                release_bytes(&self.shared.command_bytes, command.queued_bytes());
+            }
+            if let Some(generation) = self.active_generation {
+                self.stop_session(generation);
+            } else {
+                self.set_session_stopped();
+            }
+            return false;
+        }
+
         // W9 S-H4: TTL-evict stale cancellation markers so a buggy
         // caller looping `cancel_connect(random_id)` cannot grow the
         // set without bound.
@@ -1073,14 +1100,6 @@ impl NetDriver {
                 }
                 NetCommand::Stop(generation) => {
                     self.stop_session(generation);
-                }
-                NetCommand::Shutdown => {
-                    if let Some(generation) = self.active_generation {
-                        self.stop_session(generation);
-                    } else {
-                        self.set_session_stopped();
-                    }
-                    return false;
                 }
                 NetCommand::Connect { eng_id, addr } => {
                     self.record_stats(|stats| stats.connect_commands += 1);
@@ -1935,9 +1954,10 @@ enum RuntimeExecution {
 
 /// Owns the driver execution context and guarantees an idempotent shutdown.
 pub(crate) struct RuntimeOwner {
-    cmd_tx: FlumeSender<NetCommand>,
+    shared: Arc<RuntimeShared>,
     execution: RuntimeExecution,
-    shutdown: AtomicBool,
+    shutdown_result: OnceLock<Result<(), String>>,
+    shutdown_failure_observed: AtomicBool,
 }
 
 impl RuntimeOwner {
@@ -1951,54 +1971,94 @@ impl RuntimeOwner {
         }
     }
 
-    pub(crate) fn shutdown(&self) {
-        if self.shutdown.swap(true, Ordering::AcqRel) {
-            return;
-        }
+    pub(crate) fn shutdown(&self) -> Result<(), String> {
+        let result = self.shutdown_unobserved();
+        self.shutdown_failure_observed
+            .store(true, Ordering::Release);
+        result
+    }
+
+    pub(crate) fn shutdown_unobserved(&self) -> Result<(), String> {
+        self.shutdown_result
+            .get_or_init(|| self.perform_shutdown())
+            .clone()
+    }
+
+    fn perform_shutdown(&self) -> Result<(), String> {
+        let mut failures = Vec::new();
+        self.shared
+            .shutdown_requested
+            .store(true, Ordering::Release);
 
         match &self.execution {
             RuntimeExecution::Local(_) => {
-                if matches!(
-                    self.cmd_tx.try_send(NetCommand::Shutdown),
-                    Err(flume::TrySendError::Full(_))
-                ) {
-                    self.pump();
-                    let _ = self
-                        .cmd_tx
-                        .send_timeout(NetCommand::Shutdown, Duration::from_secs(1));
+                if let Err(error) = self.pump_for_shutdown() {
+                    failures.push(error);
                 }
-                self.pump();
             }
             RuntimeExecution::Background(join) => {
-                let _ = self
-                    .cmd_tx
-                    .send_timeout(NetCommand::Shutdown, Duration::from_secs(1));
                 if let Some(join) = join.lock().unwrap_or_else(|e| e.into_inner()).take() {
-                    if join.join().is_err() {
-                        tracing::error!(target: "acacia_net", "network driver thread panicked");
+                    if let Err(payload) = join.join() {
+                        failures.push(format!(
+                            "network driver thread panicked: {}",
+                            runtime_panic_message(payload)
+                        ));
                     }
                 }
             }
         }
+        if failures.is_empty() {
+            Ok(())
+        } else {
+            Err(failures.join("; "))
+        }
+    }
+
+    fn pump_for_shutdown(&self) -> Result<(), String> {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.pump())).map_err(|payload| {
+            if let RuntimeExecution::Local(pumper) = &self.execution {
+                *pumper.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            }
+            format!(
+                "network driver shutdown pump panicked: {}",
+                runtime_panic_message(payload)
+            )
+        })
     }
 }
 
 impl Drop for RuntimeOwner {
     fn drop(&mut self) {
-        self.shutdown();
+        if let Err(error) = self.shutdown_unobserved() {
+            if !self.shutdown_failure_observed.load(Ordering::Acquire) {
+                tracing::error!(
+                    target: "acacia_net",
+                    error = %error,
+                    "unobserved network runtime shutdown failure"
+                );
+            }
+        }
+    }
+}
+
+fn runtime_panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
+    if let Some(message) = payload.downcast_ref::<&'static str>() {
+        (*message).to_string()
+    } else if let Some(message) = payload.downcast_ref::<String>() {
+        message.clone()
+    } else {
+        "panic with non-string payload".to_string()
     }
 }
 
 /// Build an inert runtime. The driver exists immediately so message
 /// registration has a stable handle, but no transport endpoint is opened
 /// until a `Start` command is pumped.
-pub(crate) fn create(
-    factory: EndpointFactory,
-    same_thread: bool,
-) -> (NetRuntimeHandle, Arc<RuntimeOwner>) {
+fn create_shared() -> (Arc<RuntimeShared>, Receiver<NetCommand>) {
     let (cmd_tx, cmd_rx) = flume::bounded::<NetCommand>(4096);
     let shared = Arc::new(RuntimeShared {
-        cmd_tx: cmd_tx.clone(),
+        cmd_tx,
+        shutdown_requested: AtomicBool::new(false),
         decoders: Mutex::new(HashMap::new()),
         inboxes: Mutex::new(HashMap::new()),
         #[cfg(feature = "ffi")]
@@ -2023,19 +2083,28 @@ pub(crate) fn create(
         #[cfg(feature = "tap")]
         tap_budget: Mutex::new(TypedWireBudget::default()),
     });
+    (shared, cmd_rx)
+}
+
+pub(crate) fn create(
+    factory: EndpointFactory,
+    same_thread: bool,
+) -> (NetRuntimeHandle, Arc<RuntimeOwner>) {
+    let (shared, cmd_rx) = create_shared();
     let handle = NetRuntimeHandle {
         inner: shared.clone(),
     };
 
+    let driver_shared = shared.clone();
     let execution = if same_thread {
-        let mut driver = NetDriver::new(factory, cmd_rx, shared);
+        let mut driver = NetDriver::new(factory, cmd_rx, driver_shared);
         let pumper: Box<dyn FnMut() -> bool + Send> = Box::new(move || driver.pump());
         RuntimeExecution::Local(Mutex::new(Some(pumper)))
     } else {
         let join = std::thread::Builder::new()
             .name("acacia-net".into())
             .spawn(move || {
-                let mut driver = NetDriver::new(factory, cmd_rx, shared);
+                let mut driver = NetDriver::new(factory, cmd_rx, driver_shared);
                 while driver.pump() {
                     std::thread::sleep(Duration::from_millis(1));
                 }
@@ -2044,9 +2113,10 @@ pub(crate) fn create(
         RuntimeExecution::Background(Mutex::new(Some(join)))
     };
     let owner = Arc::new(RuntimeOwner {
-        cmd_tx,
+        shared,
         execution,
-        shutdown: AtomicBool::new(false),
+        shutdown_result: OnceLock::new(),
+        shutdown_failure_observed: AtomicBool::new(false),
     });
     (handle, owner)
 }
@@ -2065,7 +2135,6 @@ impl std::fmt::Debug for NetCommand {
                 ..
             } => write!(f, "Start({generation:?}, {role:?}, {addr})"),
             NetCommand::Stop(generation) => write!(f, "Stop({generation:?})"),
-            NetCommand::Shutdown => write!(f, "Shutdown"),
             NetCommand::Connect { addr, .. } => write!(f, "Connect({addr})"),
             NetCommand::CancelConnect(c) => write!(f, "CancelConnect({c:?})"),
             NetCommand::Disconnect(c) => write!(f, "Disconnect({c:?})"),
@@ -2155,6 +2224,95 @@ mod tests {
         assert_eq!(counter.load(Ordering::Relaxed), 48);
         release_bytes(&counter, 48);
         assert_eq!(counter.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn runtime_shutdown_reports_join_failure_and_caches_result() {
+        let (shared, _cmd_rx) = create_shared();
+        let join = std::thread::spawn(|| panic!("driver exploded"));
+        let owner = RuntimeOwner {
+            shared,
+            execution: RuntimeExecution::Background(Mutex::new(Some(join))),
+            shutdown_result: OnceLock::new(),
+            shutdown_failure_observed: AtomicBool::new(false),
+        };
+
+        let failure = owner
+            .shutdown()
+            .expect_err("shutdown must aggregate failures");
+
+        assert!(
+            failure.contains("network driver thread panicked: driver exploded"),
+            "{failure}"
+        );
+        assert_eq!(owner.shutdown(), Err(failure));
+    }
+
+    #[test]
+    fn shutdown_preserves_in_flight_command_byte_reservation_until_sender_releases_it() {
+        let (shared, _cmd_rx) = create_shared();
+        assert!(try_reserve_bytes(
+            &shared.command_bytes,
+            4096,
+            COMMAND_QUEUE_BYTE_CAPACITY,
+        ));
+        let owner = RuntimeOwner {
+            shared: shared.clone(),
+            execution: RuntimeExecution::Local(Mutex::new(Some(Box::new(|| false)))),
+            shutdown_result: OnceLock::new(),
+            shutdown_failure_observed: AtomicBool::new(false),
+        };
+
+        owner.shutdown().expect("inert runtime shutdown");
+
+        assert_eq!(shared.command_bytes.load(Ordering::Acquire), 4096);
+        release_bytes(&shared.command_bytes, 4096);
+        assert_eq!(shared.command_bytes.load(Ordering::Acquire), 0);
+    }
+
+    #[test]
+    fn saturated_background_queue_is_discarded_before_driver_join() {
+        let (shared, cmd_rx) = create_shared();
+        let handle = NetRuntimeHandle {
+            inner: shared.clone(),
+        };
+        for index in 0..4096 {
+            handle
+                .send(NetCommand::Broadcast {
+                    channel: ChannelKind::ReliableOrdered,
+                    bytes: Bytes::from(vec![index as u8]),
+                })
+                .expect("command queue must accept its full bounded capacity");
+        }
+        assert_eq!(shared.command_bytes.load(Ordering::Acquire), 4096);
+
+        let driver_shared = shared.clone();
+        let exited = Arc::new(AtomicBool::new(false));
+        let exited_from_driver = exited.clone();
+        let join = std::thread::spawn(move || {
+            while !driver_shared.shutdown_requested.load(Ordering::Acquire) {
+                std::thread::yield_now();
+            }
+            let mut driver =
+                NetDriver::new(EndpointFactory::new(None, None), cmd_rx, driver_shared);
+            while driver.pump() {}
+            exited_from_driver.store(true, Ordering::Release);
+        });
+        let owner = RuntimeOwner {
+            shared: shared.clone(),
+            execution: RuntimeExecution::Background(Mutex::new(Some(join))),
+            shutdown_result: OnceLock::new(),
+            shutdown_failure_observed: AtomicBool::new(false),
+        };
+
+        owner.shutdown().expect("terminal driver join must succeed");
+
+        assert!(exited.load(Ordering::Acquire));
+        assert_eq!(shared.command_bytes.load(Ordering::Acquire), 0);
+        assert!(matches!(
+            handle.send(NetCommand::Disconnect(ConnectionId(1))),
+            Err(NetError::Transport(message)) if message == "network thread is gone"
+        ));
     }
 
     #[test]

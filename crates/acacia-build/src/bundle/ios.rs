@@ -78,12 +78,11 @@ pub fn bundle_ios(
         sources_dir.join("main.m"),
         r#"#import <UIKit/UIKit.h>
 
-extern void acacia_runtime_run_native(void);
+extern int acacia_runtime_run_native(void);
 
 int main(int argc, char * argv[]) {
     @autoreleasepool {
-        acacia_runtime_run_native();
-        return 0;
+        return acacia_runtime_run_native();
     }
 }
 "#,

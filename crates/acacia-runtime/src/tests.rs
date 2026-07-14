@@ -49,6 +49,7 @@ fn runtime_3d_config() -> RuntimeConfig {
 }
 
 mod attach_batch;
+mod execution_lifecycle;
 mod managed_reference;
 mod native_plugins;
 mod pending_attach;

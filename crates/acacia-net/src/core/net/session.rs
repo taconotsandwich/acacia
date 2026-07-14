@@ -301,11 +301,10 @@ impl NetworkSession {
         }
         self.start_client_with(addr, transport)
     }
-
 }
 
 impl Drop for NetworkSession {
     fn drop(&mut self) {
-        self.owner.shutdown();
+        let _ = self.owner.shutdown_unobserved();
     }
 }

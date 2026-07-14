@@ -19,8 +19,6 @@ acacia-render = { path = "../acacia-render" }
 winit = { workspace = true, features = ["android-native-activity"] }
 wgpu.workspace = true
 thiserror.workspace = true
-
-[target.'cfg(target_os = "android")'.dependencies]
 tracing.workspace = true
 
 # Headless frame capture (env-gated ACACIA_CAPTURE_*) encodes the CPU readback

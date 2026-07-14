@@ -11,7 +11,9 @@ pub mod time;
 
 use acacia_ecs::{FixedTimestep, Phase, Res, ResMut, Resource};
 
-pub use app::{App, AppExit, TickPanic};
+pub use app::{
+    App, AppExit, ShutdownFailure, ShutdownHookFailure, ShutdownHookFailureKind, TickPanic,
+};
 #[cfg(feature = "console")]
 pub use console_plugin::ConsolePlugin;
 pub use layer_settings::LayerSettings;
@@ -67,6 +69,9 @@ pub struct MinimalPlugins;
 
 impl PluginGroup for MinimalPlugins {
     fn build(self, app: &mut App) {
+        if app.world.get_resource::<AppExit>().is_none() {
+            app.add_resource(AppExit::default());
+        }
         if app.world.get_resource::<Time>().is_none() {
             app.add_resource(Time::default());
         }
@@ -121,6 +126,7 @@ mod plugin_group_tests {
     fn minimal_plugins_insert_variable_time_and_descriptor_registry() {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
+        assert!(app.world.get_resource::<AppExit>().is_some());
         assert!(app.world.get_resource::<Time>().is_some());
         assert!(app.world.get_resource::<FixedTimestep>().is_none());
         assert!(app

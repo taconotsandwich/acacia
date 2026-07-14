@@ -1,7 +1,7 @@
 use std::fmt;
 use std::time::{Duration, Instant};
 
-use acacia_app::{App, AppExit, TickPanic, Time};
+use acacia_app::{App, AppExit, ShutdownFailure, TickPanic, Time};
 use acacia_ecs::FixedTimestep;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -15,15 +15,23 @@ struct ServerLoopTiming {
 pub(crate) struct ServerLoopReport {
     pub(crate) ticks: u64,
     pub(crate) dropped_ticks: u64,
+    pub(crate) exit_code: i32,
 }
 
 #[derive(Debug)]
 pub(crate) enum ServerLoopError {
     Startup(String),
-    InvalidFixedTimestep { fixed_delta_secs: f32 },
+    InvalidFixedTimestep {
+        fixed_delta_secs: f32,
+    },
     FixedUpdateDisabled,
     SignalHandler(ctrlc::Error),
     Tick(TickPanic),
+    Shutdown(ShutdownFailure),
+    RunAndShutdown {
+        run: Box<ServerLoopError>,
+        shutdown: ShutdownFailure,
+    },
 }
 
 impl fmt::Display for ServerLoopError {
@@ -39,6 +47,11 @@ impl fmt::Display for ServerLoopError {
             }
             Self::SignalHandler(err) => write!(f, "failed to install signal handler: {err}"),
             Self::Tick(err) => err.fmt(f),
+            Self::Shutdown(err) => write!(f, "dedicated-server shutdown failed: {err}"),
+            Self::RunAndShutdown { run, shutdown } => write!(
+                f,
+                "dedicated-server run failed: {run}; shutdown also failed: {shutdown}"
+            ),
         }
     }
 }
@@ -48,6 +61,8 @@ impl std::error::Error for ServerLoopError {
         match self {
             Self::SignalHandler(err) => Some(err),
             Self::Tick(err) => Some(err),
+            Self::Shutdown(err) => Some(err),
+            Self::RunAndShutdown { run, .. } => Some(run.as_ref()),
             _ => None,
         }
     }
@@ -89,10 +104,51 @@ pub(crate) fn run(app: App) -> Result<ServerLoopReport, ServerLoopError> {
     })
 }
 
-fn with_shutdown<R>(mut app: App, operation: impl FnOnce(&mut App) -> R) -> R {
-    let result = operation(&mut app);
-    app.shutdown();
-    result
+struct ServerAppOwner(Option<App>);
+
+impl ServerAppOwner {
+    fn new(app: App) -> Self {
+        Self(Some(app))
+    }
+
+    fn app_mut(&mut self) -> &mut App {
+        self.0.as_mut().expect("server app ownership was consumed")
+    }
+
+    fn shutdown(mut self) -> Result<(), ShutdownFailure> {
+        let Some(mut app) = self.0.take() else {
+            return Ok(());
+        };
+        app.shutdown()
+    }
+}
+
+impl Drop for ServerAppOwner {
+    fn drop(&mut self) {
+        if let Some(mut app) = self.0.take() {
+            if let Err(error) = app.shutdown() {
+                tracing::error!("dedicated-server shutdown failed during drop: {error}");
+            }
+        }
+    }
+}
+
+fn with_shutdown<R>(
+    app: App,
+    operation: impl FnOnce(&mut App) -> Result<R, ServerLoopError>,
+) -> Result<R, ServerLoopError> {
+    let mut owner = ServerAppOwner::new(app);
+    let run = operation(owner.app_mut());
+    let shutdown = owner.shutdown();
+    match (run, shutdown) {
+        (Ok(value), Ok(())) => Ok(value),
+        (Ok(_), Err(shutdown)) => Err(ServerLoopError::Shutdown(shutdown)),
+        (Err(run), Ok(())) => Err(run),
+        (Err(run), Err(shutdown)) => Err(ServerLoopError::RunAndShutdown {
+            run: Box::new(run),
+            shutdown,
+        }),
+    }
 }
 
 fn drive<C>(app: &mut App, clock: &mut C) -> Result<ServerLoopReport, ServerLoopError>
@@ -136,6 +192,7 @@ where
         }
     }
 
+    report.exit_code = exit.exit_code().unwrap_or(0);
     Ok(report)
 }
 
@@ -422,7 +479,10 @@ mod tests {
         let hook_calls = Arc::clone(&shutdown_calls);
         let mut app = App::new();
         app.add_system(Phase::Update, panic_on_tick);
-        app.add_shutdown_hook(move |_| *hook_calls.lock().unwrap() += 1);
+        app.add_shutdown_hook("test-count", move |_| {
+            *hook_calls.lock().unwrap() += 1;
+            Ok(())
+        });
         let mut clock = FakeClock::exact();
 
         let result = with_shutdown(app, |app| drive(app, &mut clock));
@@ -432,22 +492,73 @@ mod tests {
     }
 
     #[test]
+    fn process_runner_runs_shutdown_hooks_during_unwind() {
+        let shutdown_calls = Arc::new(Mutex::new(0));
+        let hook_calls = Arc::clone(&shutdown_calls);
+        let mut app = App::new();
+        app.add_shutdown_hook("test-count", move |_| {
+            *hook_calls.lock().unwrap() += 1;
+            Ok(())
+        });
+
+        let unwind = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _ = with_shutdown::<()>(app, |_| panic!("server operation failed"));
+        }));
+
+        assert!(unwind.is_err());
+        assert_eq!(*shutdown_calls.lock().unwrap(), 1);
+    }
+
+    #[test]
     fn process_runner_runs_shutdown_hooks_after_requested_stop() {
         fn stop(exit: Res<AppExit>) {
-            exit.request();
+            exit.request_with_code(23);
         }
 
         let shutdown_calls = Arc::new(Mutex::new(0));
         let hook_calls = Arc::clone(&shutdown_calls);
         let mut app = App::new();
         app.add_system(Phase::Update, stop);
-        app.add_shutdown_hook(move |_| *hook_calls.lock().unwrap() += 1);
+        app.add_shutdown_hook("test-count", move |_| {
+            *hook_calls.lock().unwrap() += 1;
+            Ok(())
+        });
         let mut clock = FakeClock::exact();
 
         let result = with_shutdown(app, |app| drive(app, &mut clock));
 
-        assert_eq!(result.unwrap().ticks, 1);
+        let report = result.unwrap();
+        assert_eq!(report.ticks, 1);
+        assert_eq!(report.exit_code, 23);
         assert_eq!(*shutdown_calls.lock().unwrap(), 1);
+    }
+
+    #[test]
+    fn process_runner_reports_shutdown_failure_after_successful_run() {
+        let mut app = App::new();
+        app.add_shutdown_hook("test-failure", |_| Err("shutdown rejected".to_string()));
+
+        let error = with_shutdown(app, |_| Ok(())).unwrap_err();
+
+        assert!(matches!(&error, ServerLoopError::Shutdown(_)));
+        assert!(error.to_string().contains("shutdown rejected"));
+    }
+
+    #[test]
+    fn process_runner_combines_run_and_shutdown_failures() {
+        let mut app = App::new();
+        app.add_shutdown_hook("test-failure", |_| Err("shutdown rejected".to_string()));
+
+        let error =
+            with_shutdown::<()>(app, |_| Err(ServerLoopError::FixedUpdateDisabled)).unwrap_err();
+
+        match error {
+            ServerLoopError::RunAndShutdown { run, shutdown } => {
+                assert!(matches!(*run, ServerLoopError::FixedUpdateDisabled));
+                assert!(shutdown.to_string().contains("shutdown rejected"));
+            }
+            other => panic!("expected combined run/shutdown failure, got {other}"),
+        }
     }
 
     #[test]

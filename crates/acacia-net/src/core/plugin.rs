@@ -270,7 +270,7 @@ fn do_build(app: &mut App, state: PluginState) {
 
     app.add_resource(net);
     let shutdown_owner = owner.clone();
-    app.add_shutdown_hook(move |_world| shutdown_owner.shutdown());
+    app.add_shutdown_hook("network-runtime", move |_world| shutdown_owner.shutdown());
 
     install_drain(app, handle.clone(), owner.clone());
     install_flush(app, handle, owner);

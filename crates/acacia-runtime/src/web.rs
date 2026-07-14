@@ -67,6 +67,22 @@ fn apply_project_name(app: &mut App, config: &RuntimeConfig) {
     }
 }
 
+fn run_owned_web_boot<T>(
+    mut app: App,
+    boot: impl FnOnce(&mut App) -> Result<T, RuntimeError>,
+) -> Result<(App, T), RuntimeError> {
+    match boot(&mut app) {
+        Ok(value) => Ok((app, value)),
+        Err(boot) => match app.shutdown() {
+            Ok(()) => Err(boot),
+            Err(shutdown) => Err(RuntimeError::WebBootAndShutdown {
+                boot: Box::new(boot),
+                shutdown,
+            }),
+        },
+    }
+}
+
 async fn build_web_app(
     config: RuntimeConfig,
     catalog: acacia_loader::BinaryCatalog,
@@ -83,70 +99,72 @@ async fn build_web_app(
         canvas.height().max(1),
     )
     .await?;
-    let mut app = App::new();
-    app.add_plugins(DefaultPlugins);
-    // `add_2d_render_pipeline` / `add_2d_tail_plugins` (and the `RenderCorePlugin`
-    // setup that pairs with them) only exist under `acacia-render2d`; folding the
-    // feature check into the flag itself keeps a render2d-off web build (e.g. the
-    // stock render3d scaffold) statically on the standard path below regardless
-    // of what `is_2d_only()` reports, mirroring the native gate in
-    // `plugins::pipeline::add_platform_plugins_for_config`.
-    let web_2d_only = cfg!(feature = "acacia-render2d") && config.is_2d_only();
-    if web_2d_only {
-        plugins::base::add_platform_plugins_before_render_core(&mut app, &config);
-        #[cfg(feature = "acacia-render2d")]
-        app.add_plugin(acacia_render::RenderCorePlugin);
-    } else {
-        plugins::base::add_platform_plugins_before_gpu(&mut app, &config);
-    }
-    acacia_gpu::GpuPlugin::insert_device(&mut app, gpu);
-    if web_2d_only {
-        #[cfg(feature = "acacia-render2d")]
-        plugins::render::add_2d_render_pipeline(&mut app);
-    } else {
-        plugins::render::add_platform_plugins_after_gpu(&mut app, &config);
-    }
-    plugins::packages::apply_runtime_config(&mut app, &config);
-    if web_2d_only {
-        #[cfg(feature = "acacia-render2d")]
-        plugins::tail::add_2d_tail_plugins(&mut app, &config);
-    }
-    apply_project_name(&mut app, &config);
-    #[cfg(feature = "acacia-storage")]
-    if let Err(err) = configure_persistence(&mut app, &config) {
-        tracing::warn!("{err}");
-    }
-    mount_asset_data_web(&mut app, catalog, provider);
-    acacia_app::settings::load_scoped_settings_tables(&mut app.world, settings);
-    if let Err(err) = configure_fixed_timestep(&mut app, &config) {
-        tracing::warn!("{err}");
-    }
+    let (app, ()) = run_owned_web_boot(App::new(), |app| {
+        app.add_plugins(DefaultPlugins);
+        // `add_2d_render_pipeline` / `add_2d_tail_plugins` (and the `RenderCorePlugin`
+        // setup that pairs with them) only exist under `acacia-render2d`; folding the
+        // feature check into the flag itself keeps a render2d-off web build (e.g. the
+        // stock render3d scaffold) statically on the standard path below regardless
+        // of what `is_2d_only()` reports, mirroring the native gate in
+        // `plugins::pipeline::add_platform_plugins_for_config`.
+        let web_2d_only = cfg!(feature = "acacia-render2d") && config.is_2d_only();
+        if web_2d_only {
+            plugins::base::add_platform_plugins_before_render_core(app, &config);
+            #[cfg(feature = "acacia-render2d")]
+            app.add_plugin(acacia_render::RenderCorePlugin);
+        } else {
+            plugins::base::add_platform_plugins_before_gpu(app, &config);
+        }
+        acacia_gpu::GpuPlugin::insert_device(app, gpu);
+        if web_2d_only {
+            #[cfg(feature = "acacia-render2d")]
+            plugins::render::add_2d_render_pipeline(app);
+        } else {
+            plugins::render::add_platform_plugins_after_gpu(app, &config);
+        }
+        plugins::packages::apply_runtime_config(app, &config);
+        if web_2d_only {
+            #[cfg(feature = "acacia-render2d")]
+            plugins::tail::add_2d_tail_plugins(app, &config);
+        }
+        apply_project_name(app, &config);
+        #[cfg(feature = "acacia-storage")]
+        if let Err(err) = configure_persistence(app, &config) {
+            tracing::warn!("{err}");
+        }
+        mount_asset_data_web(app, catalog, provider);
+        acacia_app::settings::load_scoped_settings_tables(&mut app.world, settings);
+        if let Err(err) = configure_fixed_timestep(app, &config) {
+            tracing::warn!("{err}");
+        }
 
-    if let Some((field_map, behavior_manifest)) = script_metadata {
-        install_web_script_metadata(&mut app, &field_map, &behavior_manifest)?;
-    }
-    let managed_scripts = init_web_managed_scripts(&mut app)?;
-    validate_web_script_registrations(&app)?;
-    if managed_scripts {
-        acacia_scripting::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
-    }
+        if let Some((field_map, behavior_manifest)) = script_metadata {
+            install_web_script_metadata(app, &field_map, &behavior_manifest)?;
+        }
+        let managed_scripts = init_web_managed_scripts(app)?;
+        validate_web_script_registrations(app)?;
+        if managed_scripts {
+            acacia_scripting::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
+        }
 
-    if let Some((path, bytes)) = startup_node {
-        load_startup_node_bytes(&mut app, &path, &bytes)?;
-        tracing::info!("loaded startup node {path}");
-    } else {
-        tracing::info!("no startup node configured; starting default world");
-    }
+        if let Some((path, bytes)) = startup_node {
+            load_startup_node_bytes(app, &path, &bytes)?;
+            tracing::info!("loaded startup node {path}");
+        } else {
+            tracing::info!("no startup node configured; starting default world");
+        }
 
-    attach_pending_managed_scripts(&mut app.world);
-    // Node assets spawned at runtime (`World.Spawn` from a script) carry the
-    // same `PendingScriptFields` the boot pass above drains; drain again at end
-    // of frame via `PostRender` so their authored scripts attach too.
-    app.add_exclusive_system(
-        acacia_ecs::Phase::PostRender,
-        attach_pending_managed_scripts,
-    );
-    ensure_visible_world(&mut app);
+        attach_pending_managed_scripts(&mut app.world);
+        // Node assets spawned at runtime (`World.Spawn` from a script) carry the
+        // same `PendingScriptFields` the boot pass above drains; drain again at end
+        // of frame via `PostRender` so their authored scripts attach too.
+        app.add_exclusive_system(
+            acacia_ecs::Phase::PostRender,
+            attach_pending_managed_scripts,
+        );
+        ensure_visible_world(app);
+        Ok(())
+    })?;
     Ok((app, primary_surface))
 }
 
@@ -199,4 +217,111 @@ pub async fn acacia_runtime_run_web(
     }
     .await;
     result.map_err(runtime_error_to_js)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    };
+
+    use acacia_ecs::Resource;
+
+    use super::*;
+
+    struct DropProbe(Arc<AtomicUsize>);
+
+    impl Resource for DropProbe {}
+
+    impl Drop for DropProbe {
+        fn drop(&mut self) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    fn app_with_shutdown_probe(
+        shutdowns: Arc<AtomicUsize>,
+        drops: Arc<AtomicUsize>,
+        failure: Option<&'static str>,
+    ) -> App {
+        let mut app = App::new();
+        app.add_resource(DropProbe(drops));
+        app.add_shutdown_hook("web-boot-test", move |_| {
+            shutdowns.fetch_add(1, Ordering::SeqCst);
+            match failure {
+                Some(error) => Err(error.to_string()),
+                None => Ok(()),
+            }
+        });
+        app
+    }
+
+    #[test]
+    fn successful_web_boot_transfers_app_ownership_without_shutdown() {
+        let shutdowns = Arc::new(AtomicUsize::new(0));
+        let drops = Arc::new(AtomicUsize::new(0));
+        let app = app_with_shutdown_probe(shutdowns.clone(), drops.clone(), None);
+
+        let (mut app, value) = run_owned_web_boot(app, |_| Ok(42_u32)).unwrap();
+
+        assert_eq!(value, 42);
+        assert_eq!(shutdowns.load(Ordering::SeqCst), 0);
+        assert_eq!(drops.load(Ordering::SeqCst), 0);
+        app.shutdown().expect("transferred App shutdown");
+        drop(app);
+        assert_eq!(shutdowns.load(Ordering::SeqCst), 1);
+        assert_eq!(drops.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn failed_web_boot_shuts_down_and_drops_the_app() {
+        let shutdowns = Arc::new(AtomicUsize::new(0));
+        let drops = Arc::new(AtomicUsize::new(0));
+        let app = app_with_shutdown_probe(shutdowns.clone(), drops.clone(), None);
+
+        let error = match run_owned_web_boot::<()>(app, |_| {
+            Err(RuntimeError::Web("injected web boot failure".to_string()))
+        }) {
+            Ok(_) => panic!("web boot unexpectedly succeeded"),
+            Err(error) => error,
+        };
+
+        assert!(matches!(
+            error,
+            RuntimeError::Web(message) if message == "injected web boot failure"
+        ));
+        assert_eq!(shutdowns.load(Ordering::SeqCst), 1);
+        assert_eq!(drops.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn failed_web_boot_combines_boot_and_shutdown_failures() {
+        let shutdowns = Arc::new(AtomicUsize::new(0));
+        let drops = Arc::new(AtomicUsize::new(0));
+        let app = app_with_shutdown_probe(
+            shutdowns.clone(),
+            drops.clone(),
+            Some("injected web shutdown failure"),
+        );
+
+        let error = match run_owned_web_boot::<()>(app, |_| {
+            Err(RuntimeError::Web("injected web boot failure".to_string()))
+        }) {
+            Ok(_) => panic!("web boot unexpectedly succeeded"),
+            Err(error) => error,
+        };
+
+        match error {
+            RuntimeError::WebBootAndShutdown { boot, shutdown } => {
+                assert_eq!(boot.to_string(), "injected web boot failure");
+                assert!(shutdown
+                    .to_string()
+                    .contains("injected web shutdown failure"));
+            }
+            other => panic!("expected combined web boot/shutdown failure, got {other}"),
+        }
+        assert_eq!(shutdowns.load(Ordering::SeqCst), 1);
+        assert_eq!(drops.load(Ordering::SeqCst), 1);
+    }
 }

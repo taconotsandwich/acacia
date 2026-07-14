@@ -67,6 +67,6 @@ mod tests {
         let session = app.world.resource::<NetworkSession>();
         assert_eq!(session.status(), acacia_net::SessionStatus::default());
         assert!(app.world.get_resource::<EcsIrReplicationStatus>().is_some());
-        app.shutdown();
+        app.shutdown().expect("network package shutdown");
     }
 }

@@ -14,7 +14,15 @@ public static class Application
     public static bool IsPlaying => Time.TimeScale > 0f;
 
     /// <summary>Request the application to quit.</summary>
-    public static void Quit(int exitCode = 0) => Environment.Exit(exitCode);
+    public static void Quit(int exitCode = 0)
+    {
+        StatusCode status = NativeMethods.acacia_application_quit(exitCode);
+        if (status != StatusCode.Ok)
+        {
+            throw new InvalidOperationException(
+                NativeErrors.Describe("Failed to request application quit", status));
+        }
+    }
 
     /// <summary>Open an external URL using the platform shell.</summary>
     public static void OpenUrl(string url)
