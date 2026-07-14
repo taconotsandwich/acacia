@@ -23,6 +23,7 @@ use flume::{Receiver, Sender as FlumeSender};
 
 use crate::core::auth::ClientData;
 use crate::core::channel::ChannelKind;
+use crate::core::clock::Instant;
 use crate::core::codec::{self, FrameHeader};
 use crate::core::error::{DisconnectReason, NetError};
 use crate::core::message::{MessageTypeId, NetIncoming, NetMessage};
@@ -561,6 +562,7 @@ impl NetRuntimeHandle {
     /// Schedule a start and return a one-shot receipt used by authority FFI
     /// calls to confirm the local endpoint bind. The receipt is deliberately
     /// unavailable to client dialing, whose handshake remains asynchronous.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn start_with_transport_ack(
         &self,
         role: SessionRole,
@@ -953,14 +955,14 @@ pub(crate) struct NetDriver {
     /// driver never observed (a buggy or hostile caller looping the FFI
     /// can otherwise grow this set without limit). Each entry carries
     /// its insertion `Instant`; the next `pump` drops expired entries.
-    cancelled_connects: HashMap<ConnectionId, std::time::Instant>,
+    cancelled_connects: HashMap<ConnectionId, Instant>,
 }
 
 /// W9 S-H4: TTL for `cancelled_connects` entries. 60 seconds is long
 /// enough that a slow QUIC handshake (the legitimate use-case) will
 /// complete and prune the entry naturally; spurious cancels do not
 /// accumulate.
-const CANCELLED_CONNECT_TTL: std::time::Duration = std::time::Duration::from_secs(60);
+const CANCELLED_CONNECT_TTL: Duration = Duration::from_secs(60);
 
 impl NetDriver {
     pub(crate) fn new(
@@ -1000,7 +1002,7 @@ impl NetDriver {
         // W9 S-H4: TTL-evict stale cancellation markers so a buggy
         // caller looping `cancel_connect(random_id)` cannot grow the
         // set without bound.
-        let now = std::time::Instant::now();
+        let now = Instant::now();
         self.cancelled_connects
             .retain(|_, inserted_at| now.duration_since(*inserted_at) < CANCELLED_CONNECT_TTL);
 
@@ -1155,14 +1157,12 @@ impl NetDriver {
                     } else if was_pending {
                         // Connect issued but no transport mapping yet:
                         // mark cancellation so the Connected event drops it.
-                        self.cancelled_connects
-                            .insert(eng_id, std::time::Instant::now());
+                        self.cancelled_connects.insert(eng_id, Instant::now());
                     } else {
                         // Connect command might still be sitting in the
                         // queue behind us; mark cancellation so we drop
                         // it when it pops.
-                        self.cancelled_connects
-                            .insert(eng_id, std::time::Instant::now());
+                        self.cancelled_connects.insert(eng_id, Instant::now());
                     }
                 }
                 NetCommand::Disconnect(conn) => {

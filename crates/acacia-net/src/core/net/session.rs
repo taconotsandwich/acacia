@@ -1,7 +1,9 @@
 use std::net::SocketAddr;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::core::auth::ClientData;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::core::clock::Instant;
 use crate::core::error::NetError;
 use crate::core::transport::TransportConfig;
 
@@ -151,39 +153,50 @@ impl NetworkSession {
         transport: Option<TransportConfig>,
         timeout: Duration,
     ) -> Result<(), NetError> {
-        let _admission = managed_play_start_admission()?;
-        debug_assert!(matches!(role, SessionRole::Server | SessionRole::Host));
-        let receipt =
-            self.runtime
-                .start_with_transport_ack(role, addr, transport.map(Into::into))?;
+        #[cfg(target_arch = "wasm32")]
         {
-            let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-            state.connections.clear();
-            state.pending_dials.clear();
+            let _ = (role, addr, transport, timeout);
+            Err(NetError::Transport(
+                "authority start-and-wait is unsupported on wasm".into(),
+            ))
         }
 
-        let deadline = Instant::now() + timeout;
-        loop {
-            self.owner.pump();
-            match receipt.try_recv() {
-                Ok(Ok(())) => return Ok(()),
-                Ok(Err(error)) => return Err(NetError::Transport(error)),
-                Err(flume::TryRecvError::Disconnected) => {
-                    return Err(NetError::Transport(
-                        "network authority start receipt disconnected".into(),
-                    ));
-                }
-                Err(flume::TryRecvError::Empty) => {}
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let _admission = managed_play_start_admission()?;
+            debug_assert!(matches!(role, SessionRole::Server | SessionRole::Host));
+            let receipt =
+                self.runtime
+                    .start_with_transport_ack(role, addr, transport.map(Into::into))?;
+            {
+                let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+                state.connections.clear();
+                state.pending_dials.clear();
             }
-            if Instant::now() >= deadline {
-                let _ = self.stop();
+
+            let deadline = Instant::now() + timeout;
+            loop {
                 self.owner.pump();
-                return Err(NetError::Transport(format!(
-                    "network authority endpoint did not bind within {} ms",
-                    timeout.as_millis()
-                )));
+                match receipt.try_recv() {
+                    Ok(Ok(())) => return Ok(()),
+                    Ok(Err(error)) => return Err(NetError::Transport(error)),
+                    Err(flume::TryRecvError::Disconnected) => {
+                        return Err(NetError::Transport(
+                            "network authority start receipt disconnected".into(),
+                        ));
+                    }
+                    Err(flume::TryRecvError::Empty) => {}
+                }
+                if Instant::now() >= deadline {
+                    let _ = self.stop();
+                    self.owner.pump();
+                    return Err(NetError::Transport(format!(
+                        "network authority endpoint did not bind within {} ms",
+                        timeout.as_millis()
+                    )));
+                }
+                std::thread::sleep(Duration::from_millis(1));
             }
-            std::thread::sleep(Duration::from_millis(1));
         }
     }
 
@@ -200,19 +213,38 @@ impl NetworkSession {
     /// method returns without racing the `Stopping` state.
     pub fn stop_and_wait(&self, timeout: Duration) -> Result<(), NetError> {
         self.stop()?;
-        let deadline = Instant::now() + timeout;
-        loop {
+        if self.status().state == SessionState::Stopped {
+            return Ok(());
+        }
+
+        #[cfg(target_arch = "wasm32")]
+        {
             self.owner.pump();
             if self.status().state == SessionState::Stopped {
                 return Ok(());
             }
-            if Instant::now() >= deadline {
-                return Err(NetError::Transport(format!(
-                    "network session did not stop within {} ms",
-                    timeout.as_millis()
-                )));
+            Err(NetError::Transport(format!(
+                "network session did not stop during one wasm pump; blocking for {} ms is unsupported",
+                timeout.as_millis()
+            )))
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let deadline = Instant::now() + timeout;
+            loop {
+                self.owner.pump();
+                if self.status().state == SessionState::Stopped {
+                    return Ok(());
+                }
+                if Instant::now() >= deadline {
+                    return Err(NetError::Transport(format!(
+                        "network session did not stop within {} ms",
+                        timeout.as_millis()
+                    )));
+                }
+                std::thread::sleep(Duration::from_millis(1));
             }
-            std::thread::sleep(Duration::from_millis(1));
         }
     }
 

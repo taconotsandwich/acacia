@@ -63,6 +63,71 @@ fn session_is_inert_and_restart_increments_generation() {
     assert_eq!(second.generation.0, 2);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn same_thread_stop_and_wait_accepts_an_already_stopped_session() {
+    let fabric = LoopbackFabric::new();
+    let mut app = App::new();
+    app.add_plugin(
+        NetPlugin::new()
+            .transport(TransportConfig::Loopback {
+                fabric,
+                local: addr(6103),
+            })
+            .same_thread(),
+    );
+
+    let net = app.world.resource::<Net>();
+    assert_eq!(net.status().state, SessionState::Stopped);
+    net.stop_and_wait(Duration::ZERO)
+        .expect("an already-stopped session is complete");
+    assert_eq!(net.status().state, SessionState::Stopped);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn same_thread_stop_and_wait_allows_immediate_loopback_restart() {
+    let fabric = LoopbackFabric::new();
+    let mut app = App::new();
+    app.add_plugin(
+        NetPlugin::new()
+            .transport(TransportConfig::Loopback {
+                fabric,
+                local: addr(6105),
+            })
+            .same_thread(),
+    );
+
+    app.world
+        .resource::<Net>()
+        .start_server(addr(6104))
+        .expect("schedule server start");
+    app.update();
+    assert_eq!(
+        app.world.resource::<Net>().status().state,
+        SessionState::Listening
+    );
+
+    app.world
+        .resource::<Net>()
+        .stop_and_wait(Duration::ZERO)
+        .expect("same-thread stop completes in one pump");
+    assert_eq!(
+        app.world.resource::<Net>().status().state,
+        SessionState::Stopped
+    );
+
+    app.world
+        .resource::<Net>()
+        .start_host(addr(6104))
+        .expect("immediate host restart");
+    app.update();
+    let restarted = app.world.resource::<Net>().status();
+    assert_eq!(restarted.role, SessionRole::Host);
+    assert_eq!(restarted.state, SessionState::Listening);
+    assert_eq!(restarted.generation.0, 2);
+}
+
 #[test]
 fn blocking_stop_allows_immediate_background_driver_restart() {
     let fabric = LoopbackFabric::new();
