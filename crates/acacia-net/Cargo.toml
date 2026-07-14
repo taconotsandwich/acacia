@@ -35,13 +35,11 @@ quic = ["dep:quinn", "dep:rustls", "dep:rcgen", "dep:webpki-roots", "dep:tokio"]
 tap = []
 compress = ["dep:lz4_flex"]
 
-# C ABI for the C# bridge (W4b). Pulls in `acacia-scripting-core` for the
-# shared `StatusCode` + thread-local error buffer + world-pointer
-# discipline so the network FFI plays the same way as every other engine
-# FFI. Off by default; C# host builds turn it on.
-# Pulls in the QUIC transport too: the authenticated FFI surface builds real
-# QuicTransport instances.
-ffi = ["replication", "quic"]
+# C ABI for the C# bridge (W4b). The browser uses this core surface for its
+# ECS-IR bridge while its wire transport remains managed WebSocket.
+ffi = ["replication"]
+# Native managed hosts additionally expose the authenticated QUIC entrypoints.
+ffi-quic = ["ffi", "quic"]
 
 # W7: workspace-wide `server` feature gate. See the design notes
 # Build and Deployment section. Server builds elide client-only paths

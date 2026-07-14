@@ -7,7 +7,10 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
 
     #[cfg(feature = "acacia-net")]
     if config.has_package("acacia-net") {
-        app.add_plugin(acacia_net::NetPlugin::new());
+        let plugin = acacia_net::NetPlugin::new();
+        #[cfg(target_arch = "wasm32")]
+        let plugin = plugin.same_thread();
+        app.add_plugin(plugin);
         app.add_plugin(acacia_net::EcsIrReplicationPlugin);
     }
     #[cfg(feature = "internal-server-http")]

@@ -68,6 +68,7 @@ struct ServerMembershipCache {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum InterestSourceRevision {
     AllEntities,
+    #[cfg(feature = "interest")]
     Tracked {
         tracker_instance: u64,
         client_revision: u64,
@@ -76,16 +77,14 @@ enum InterestSourceRevision {
 
 impl InterestSourceRevision {
     const fn is_stable(self) -> bool {
-        !matches!(
-            self,
+        match self {
+            Self::AllEntities => true,
+            #[cfg(feature = "interest")]
             Self::Tracked {
-                tracker_instance: 0,
-                ..
-            } | Self::Tracked {
-                client_revision: 0,
-                ..
-            }
-        )
+                tracker_instance,
+                client_revision,
+            } => tracker_instance != 0 && client_revision != 0,
+        }
     }
 }
 
@@ -974,6 +973,7 @@ struct CurrentScripts {
     dependencies: BTreeMap<u64, Vec<u64>>,
     local_keys: HashMap<(Entity, u64), EcsIrScriptKey>,
     entity_scripts: HashMap<Entity, Vec<EcsIrScriptKey>>,
+    #[cfg(feature = "interest")]
     network_entities: HashMap<Entity, NetworkEntityId>,
     local_entities: BTreeMap<NetworkEntityId, Entity>,
     entities: BTreeSet<NetworkEntityId>,
@@ -1013,33 +1013,33 @@ fn desired_peer_membership(
     current: &CurrentScripts,
     interest: InterestSourceRevision,
 ) -> DesiredPeerMembership {
-    if matches!(interest, InterestSourceRevision::AllEntities) {
-        return DesiredPeerMembership {
-            entities: current.entities.clone(),
-            scripts: current.scripts.keys().copied().collect(),
-        };
-    }
-
-    let mut entities = BTreeSet::new();
-    let mut scripts = BTreeSet::new();
-    #[cfg(feature = "interest")]
-    {
-        let tracker = world
-            .get_resource::<InterestTracker>()
-            .expect("tracked interest source requires an interest tracker");
-        for local_entity in tracker.client_set(peer) {
-            let Some(network_entity) = current.network_entities.get(&local_entity).copied() else {
-                continue;
-            };
-            entities.insert(network_entity);
-            if let Some(keys) = current.entity_scripts.get(&local_entity) {
-                scripts.extend(keys.iter().copied());
-            }
-        }
-    }
     #[cfg(not(feature = "interest"))]
     let _ = (world, peer);
-    DesiredPeerMembership { entities, scripts }
+    match interest {
+        InterestSourceRevision::AllEntities => DesiredPeerMembership {
+            entities: current.entities.clone(),
+            scripts: current.scripts.keys().copied().collect(),
+        },
+        #[cfg(feature = "interest")]
+        InterestSourceRevision::Tracked { .. } => {
+            let tracker = world
+                .get_resource::<InterestTracker>()
+                .expect("tracked interest source requires an interest tracker");
+            let mut entities = BTreeSet::new();
+            let mut scripts = BTreeSet::new();
+            for local_entity in tracker.client_set(peer) {
+                let Some(network_entity) = current.network_entities.get(&local_entity).copied()
+                else {
+                    continue;
+                };
+                entities.insert(network_entity);
+                if let Some(keys) = current.entity_scripts.get(&local_entity) {
+                    scripts.extend(keys.iter().copied());
+                }
+            }
+            DesiredPeerMembership { entities, scripts }
+        }
+    }
 }
 
 impl ServerMembershipCache {
@@ -1348,6 +1348,7 @@ fn collect_current_scripts(
     let mut scripts = BTreeMap::new();
     let mut local_keys = HashMap::new();
     let mut entity_scripts = HashMap::<Entity, Vec<EcsIrScriptKey>>::new();
+    #[cfg(feature = "interest")]
     let mut network_entities = HashMap::new();
     let mut local_entities = BTreeMap::new();
     let mut entities = BTreeSet::new();
@@ -1373,6 +1374,7 @@ fn collect_current_scripts(
         }
         local_keys.insert((entity, script_type_id), key);
         entity_scripts.entry(entity).or_default().push(key);
+        #[cfg(feature = "interest")]
         network_entities.insert(entity, network_entity);
         local_entities.insert(network_entity, entity);
         entities.insert(network_entity);
@@ -1385,6 +1387,7 @@ fn collect_current_scripts(
         dependencies,
         local_keys,
         entity_scripts,
+        #[cfg(feature = "interest")]
         network_entities,
         local_entities,
         entities,
@@ -3472,6 +3475,7 @@ mod tests {
             dependencies: BTreeMap::new(),
             local_keys: HashMap::new(),
             entity_scripts: HashMap::new(),
+            #[cfg(feature = "interest")]
             network_entities: HashMap::new(),
             local_entities: BTreeMap::new(),
             entities: BTreeSet::new(),
