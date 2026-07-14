@@ -20,6 +20,7 @@ use acacia_net::{
     Net, NetError, NetInbox, NetMessage, NetPlugin, Sender, SessionRole, SessionState,
     TransportConfig,
 };
+#[cfg(not(target_arch = "wasm32"))]
 use proptest::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -32,6 +33,7 @@ struct SnapMsg {
     value: u32,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(NetMessage, Serialize, Deserialize, Debug, PartialEq, Eq, Clone)]
 struct PropMsg {
     seq: u32,

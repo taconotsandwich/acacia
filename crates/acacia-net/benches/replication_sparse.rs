@@ -1,25 +1,40 @@
+#[cfg(not(target_arch = "wasm32"))]
 use std::hint::black_box;
+#[cfg(not(target_arch = "wasm32"))]
 use std::net::SocketAddr;
 
+#[cfg(not(target_arch = "wasm32"))]
 use acacia_app::App;
+#[cfg(not(target_arch = "wasm32"))]
 use acacia_ecs::Component;
+#[cfg(not(target_arch = "wasm32"))]
 use acacia_net::core::plugin::TransportChoice;
+#[cfg(not(target_arch = "wasm32"))]
 use acacia_net::core::transport::loopback::LoopbackFabric;
-use acacia_net::replication::{ReplicationAcks, ReplicationPlugin};
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_net::replication::{
+    NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationPlugin,
+};
+#[cfg(not(target_arch = "wasm32"))]
 use acacia_net::{Net, NetPlugin, Replicated};
+#[cfg(not(target_arch = "wasm32"))]
 use criterion::{criterion_group, criterion_main, Criterion};
+#[cfg(not(target_arch = "wasm32"))]
 use serde::{Deserialize, Serialize};
 
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug, Clone, PartialEq, Component, Replicated, Serialize, Deserialize)]
 struct StressState {
     value: u64,
     generation: u64,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn addr(port: u16) -> SocketAddr {
     format!("127.0.0.1:{port}").parse().unwrap()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn server(fabric: &LoopbackFabric) -> App {
     let mut app = App::new();
     let net = NetPlugin::new()
@@ -36,6 +51,7 @@ fn server(fabric: &LoopbackFabric) -> App {
     app
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn client(fabric: &LoopbackFabric) -> App {
     let mut app = App::new();
     let net = NetPlugin::new()
@@ -52,6 +68,7 @@ fn client(fabric: &LoopbackFabric) -> App {
     app
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn pump_until(
     server: &mut App,
     client: &mut App,
@@ -68,6 +85,7 @@ fn pump_until(
     false
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn bench_large_sparse_replication(c: &mut Criterion) {
     const ENTITY_COUNT: usize = 16_384;
     const CHANGED_PER_TICK: usize = 32;
@@ -93,7 +111,6 @@ fn bench_large_sparse_replication(c: &mut Criterion) {
                 generation: 0,
             },
         );
-        assert_eq!(client.world.spawn(), entity);
         entities.push(entity);
     }
 
@@ -112,6 +129,22 @@ fn bench_large_sparse_replication(c: &mut Criterion) {
                 })
         }
     ));
+    let client_peer = client.world.resource::<Net>().connections()[0];
+    let client_entities = entities
+        .iter()
+        .map(|entity| {
+            let network_id = server
+                .world
+                .resource::<NetworkEntityRegistry>()
+                .id_for(*entity)
+                .expect("replicated server entity must have a network identity");
+            client
+                .world
+                .resource::<NetworkEntityMappings>()
+                .resolve(client_peer, network_id)
+                .expect("acknowledged entity must have a client mapping")
+        })
+        .collect::<Vec<_>>();
 
     let mut first = 0usize;
     c.bench_function("replication_sparse_16k_entities_32_changed", |b| {
@@ -130,12 +163,17 @@ fn bench_large_sparse_replication(c: &mut Criterion) {
             black_box(
                 client
                     .world
-                    .get_component::<StressState>(entities[first])
+                    .get_component::<StressState>(client_entities[first])
                     .map(|state| state.generation),
             );
         });
     });
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 criterion_group!(benches, bench_large_sparse_replication);
+#[cfg(not(target_arch = "wasm32"))]
 criterion_main!(benches);
+
+#[cfg(target_arch = "wasm32")]
+fn main() {}
