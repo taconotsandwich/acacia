@@ -1081,7 +1081,14 @@ mod tests {
             .unwrap()
             .profile
             .packages;
-        packages.push(acacia_engine_packages::host_platform_package_id().to_string());
+        packages.retain(|package| {
+            package != "*"
+                && acacia_engine_packages::package_spec(package)
+                    .map_or(true, |spec| spec.domain != EnginePackageDomain::Editor)
+        });
+        if !packages.is_empty() {
+            packages.push(acacia_engine_packages::host_platform_package_id().to_string());
+        }
         packages
     }
 
@@ -1199,7 +1206,7 @@ mod tests {
     }
 
     #[test]
-    fn template_presets_ids_resolve_to_the_same_packages_as_the_cli_templates() {
+    fn template_presets_resolve_to_project_package_sets() {
         for (id, _name) in template_presets().unwrap() {
             let packages = packages_for_template(&id).unwrap();
             assert_eq!(&packages, &profile_packages(&id));

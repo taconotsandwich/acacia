@@ -1312,15 +1312,15 @@ mod tests {
     }
 
     #[test]
-    fn template_core_writes_bare_project_without_optional_assets() {
+    fn package_driven_empty_scaffold_writes_bare_project_without_optional_assets() {
         let dir = tempfile::tempdir().unwrap();
-        let project_path = dir.path().join("template-core");
+        let project_path = dir.path().join("package-driven-core");
 
-        create_project(
+        create_project_with_packages(
             &project_path,
-            "template-core",
-            ScaffoldOptions {
-                template_id: Some("core".to_string()),
+            "package-driven-core",
+            PackageScaffoldOptions {
+                engine_packages: Vec::new(),
                 skip_git_init: true,
                 ..Default::default()
             },
