@@ -21,9 +21,7 @@ use crate::{
 };
 
 use boot_data::load_web_boot_data;
-use managed::{
-    init_web_managed_scripts, install_web_script_metadata, validate_web_script_registrations,
-};
+use managed::{init_web_managed_scripts, install_web_script_metadata};
 
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn acacia_web_bridge_alloc(size: u32, align: u32) -> u32 {
@@ -142,7 +140,6 @@ async fn build_web_app(
             install_web_script_metadata(app, &field_map, &behavior_manifest)?;
         }
         let managed_scripts = init_web_managed_scripts(app)?;
-        validate_web_script_registrations(app)?;
         if managed_scripts {
             acacia_scripting::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
         }

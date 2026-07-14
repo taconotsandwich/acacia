@@ -2,6 +2,7 @@ use std::collections::HashSet;
 
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::field_map::FieldMapResource;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{
     ManagedLifecycleRegistry, ManagedScriptStore, PendingScriptFields, StatusCode,
@@ -33,6 +34,88 @@ fn abort_registration_set_in_world(world: &mut acacia_ecs::World) {
 fn registration_error(message: impl Into<String>) -> StatusCode {
     set_last_error(&message.into());
     StatusCode::InvalidArgument
+}
+
+fn validate_and_commit_registration_set(
+    world: &mut acacia_ecs::World,
+    field_map: &FieldMapResource,
+) -> StatusCode {
+    let registrations = world
+        .get_resource::<ScriptTypeMap>()
+        .map(ScriptTypeMap::registration_snapshot)
+        .unwrap_or_default();
+
+    if let Err(error) = field_map.validate_runtime_registrations(
+        registrations
+            .iter()
+            .map(|(type_id, name, fingerprint)| (name.as_str(), type_id.0, *fingerprint)),
+    ) {
+        abort_registration_set_in_world(world);
+        set_last_error(&format!(
+            "registered scripts do not match paired script metadata: {error}"
+        ));
+        return StatusCode::InternalError;
+    }
+
+    let removed_neutralized = match preflight_removed_script_storage(world, &registrations) {
+        Ok(entries) => entries,
+        Err(status) => {
+            abort_registration_set_in_world(world);
+            return status;
+        }
+    };
+
+    let storage_layouts = match prepare_registration_storage(world, &registrations, field_map) {
+        Ok(layouts) => layouts,
+        Err(status) => {
+            abort_registration_set_in_world(world);
+            return status;
+        }
+    };
+
+    apply_registration_storage(world, storage_layouts);
+    if let Some(script_types) = world.get_resource_mut::<ScriptTypeMap>() {
+        script_types.commit_registration_set();
+    }
+    if let Some(lifecycle) = world.get_resource_mut::<ManagedLifecycleRegistry>() {
+        lifecycle.commit_registration_set();
+    }
+    if let Some(store) = world.get_resource_mut::<ManagedScriptStore>() {
+        for removed in &removed_neutralized {
+            store.remove(removed.entity, removed.type_id);
+        }
+    }
+    let mut touched_pending_entities = HashSet::new();
+    for removed in removed_neutralized {
+        if let Some(pending) = world.get_component_mut::<PendingScriptFields>(removed.entity) {
+            pending.remove(&removed.type_name);
+            touched_pending_entities.insert(removed.entity);
+        }
+    }
+    for entity in touched_pending_entities {
+        let remove_component = world
+            .get_component::<PendingScriptFields>(entity)
+            .is_some_and(PendingScriptFields::is_empty);
+        if remove_component {
+            world.remove_component::<PendingScriptFields>(entity);
+        }
+    }
+
+    StatusCode::Ok
+}
+
+pub(in crate::ffi::script) fn commit_registration_with_installed_field_map(
+    world: &mut acacia_ecs::World,
+) -> StatusCode {
+    let Some(field_map) = world.remove_resource::<FieldMapResource>() else {
+        abort_registration_set_in_world(world);
+        set_last_error("no field map resource installed");
+        return StatusCode::InternalError;
+    };
+
+    let status = validate_and_commit_registration_set(world, &field_map);
+    world.insert_resource(field_map);
+    status
 }
 
 /// Load the strict `field_map.bin` + `behavior_manifest.json` pair and store it
@@ -103,9 +186,7 @@ pub unsafe extern "C" fn acacia_field_map_load(path_ptr: *const u8, path_len: i3
     };
 
     match with_world_mut(|world| {
-        if let Some(active_field_map) =
-            world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
-        {
+        if let Some(active_field_map) = world.get_resource::<FieldMapResource>() {
             if let Err(error) = active_field_map.validate_reference_reload_compatibility(&fmr) {
                 abort_registration_set_in_world(world);
                 return registration_error(format!(
@@ -114,65 +195,9 @@ pub unsafe extern "C" fn acacia_field_map_load(path_ptr: *const u8, path_len: i3
             }
         }
 
-        let registrations = world
-            .get_resource::<ScriptTypeMap>()
-            .map(ScriptTypeMap::registration_snapshot)
-            .unwrap_or_default();
-
-        if let Err(error) = fmr.validate_runtime_registrations(
-            registrations
-                .iter()
-                .map(|(type_id, name, fingerprint)| (name.as_str(), type_id.0, *fingerprint)),
-        ) {
-            abort_registration_set_in_world(world);
-            set_last_error(&format!(
-                "registered scripts do not match paired script metadata: {error}"
-            ));
-            return StatusCode::InternalError;
-        }
-
-        let removed_neutralized = match preflight_removed_script_storage(world, &registrations) {
-            Ok(entries) => entries,
-            Err(status) => {
-                abort_registration_set_in_world(world);
-                return status;
-            }
-        };
-
-        let storage_layouts = match prepare_registration_storage(world, &registrations, &fmr) {
-            Ok(layouts) => layouts,
-            Err(status) => {
-                abort_registration_set_in_world(world);
-                return status;
-            }
-        };
-
-        apply_registration_storage(world, storage_layouts);
-        if let Some(script_types) = world.get_resource_mut::<ScriptTypeMap>() {
-            script_types.commit_registration_set();
-        }
-        if let Some(lifecycle) = world.get_resource_mut::<ManagedLifecycleRegistry>() {
-            lifecycle.commit_registration_set();
-        }
-        if let Some(store) = world.get_resource_mut::<ManagedScriptStore>() {
-            for removed in &removed_neutralized {
-                store.remove(removed.entity, removed.type_id);
-            }
-        }
-        let mut touched_pending_entities = HashSet::new();
-        for removed in removed_neutralized {
-            if let Some(pending) = world.get_component_mut::<PendingScriptFields>(removed.entity) {
-                pending.remove(&removed.type_name);
-                touched_pending_entities.insert(removed.entity);
-            }
-        }
-        for entity in touched_pending_entities {
-            let remove_component = world
-                .get_component::<PendingScriptFields>(entity)
-                .is_some_and(PendingScriptFields::is_empty);
-            if remove_component {
-                world.remove_component::<PendingScriptFields>(entity);
-            }
+        let status = validate_and_commit_registration_set(world, &fmr);
+        if status != StatusCode::Ok {
+            return status;
         }
         world.insert_resource(fmr);
 

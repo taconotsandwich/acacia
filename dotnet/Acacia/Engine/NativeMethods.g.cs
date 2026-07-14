@@ -15752,6 +15752,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Validate and commit the active registration set against script metadata installed in the world.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_registration_commit")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_registration_commit_native();
+
+    internal static StatusCode acacia_script_registration_commit()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_registration_commit_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_registration_commit_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_registration_commit", __ffiStart);
+        }
+    }
+
     /// <summary>Register a script type with the engine.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -1275,6 +1275,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_script_overlay_end();
         fn acacia_script_register_type();
         fn acacia_script_registration_begin();
+        fn acacia_script_registration_commit();
         fn acacia_script_report_engine_access_fatal();
         fn acacia_script_set_enabled();
         fn acacia_script_set_execution_order();
@@ -2861,6 +2862,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_script_overlay_end as *const () as usize);
     black_box(acacia_script_register_type as *const () as usize);
     black_box(acacia_script_registration_begin as *const () as usize);
+    black_box(acacia_script_registration_commit as *const () as usize);
     black_box(acacia_script_report_engine_access_fatal as *const () as usize);
     black_box(acacia_script_set_enabled as *const () as usize);
     black_box(acacia_script_set_execution_order as *const () as usize);

@@ -10,7 +10,6 @@ fn web_managed_dispatch_is_split_from_web_boot() {
     for token in [
         "init_web_managed_scripts",
         "install_web_script_metadata",
-        "validate_web_script_registrations",
         "web_managed_dispatch_packet",
         "__acaciaManagedDispatchPacket",
         "__acaciaManagedInit",
@@ -20,6 +19,16 @@ fn web_managed_dispatch_is_split_from_web_boot() {
             "web managed module must own `{token}`"
         );
     }
+    let metadata_install = web_src
+        .rfind("install_web_script_metadata(app")
+        .expect("web boot must install fetched script metadata");
+    let managed_init = web_src
+        .rfind("init_web_managed_scripts(app")
+        .expect("web boot must initialize managed scripts");
+    assert!(
+        metadata_install < managed_init,
+        "web boot must install script metadata before managed registration commits"
+    );
     assert!(
         !web_src.contains("fn web_managed_dispatch_packet"),
         "web boot module must not own browser managed callback adapters"

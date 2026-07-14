@@ -8,7 +8,7 @@ use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{FfiScriptTypeId, StatusCode};
 
-use super::fields::register_field_blob_layout;
+use super::fields::{commit_registration_with_installed_field_map, register_field_blob_layout};
 
 /// Begin one fresh transactional managed script registration set.
 #[no_mangle]
@@ -27,6 +27,33 @@ pub extern "C" fn acacia_script_registration_begin() -> StatusCode {
             .resource_mut::<ManagedLifecycleRegistry>()
             .begin_registration_set();
         StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_script_registration_commit() -> StatusCode {
+    match with_world_mut(|world| {
+        let registration_set_active = world
+            .get_resource::<ScriptTypeMap>()
+            .is_some_and(ScriptTypeMap::registration_set_active);
+        if !registration_set_active {
+            if let Some(script_types) = world.get_resource_mut::<ScriptTypeMap>() {
+                script_types.abort_registration_set();
+            }
+            if let Some(lifecycle) = world.get_resource_mut::<ManagedLifecycleRegistry>() {
+                lifecycle.abort_registration_set();
+            }
+            set_last_error("no staged script registration set to commit");
+            return StatusCode::InvalidArgument;
+        }
+
+        commit_registration_with_installed_field_map(world)
     }) {
         Some(status) => status,
         None => {

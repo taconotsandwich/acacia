@@ -53,6 +53,12 @@ params = []
 doc = "Begin a fresh transactional managed script registration set."
 
 [[functions]]
+name = "acacia_script_registration_commit"
+returns = "StatusCode"
+params = []
+doc = "Validate and commit the active registration set against script metadata installed in the world."
+
+[[functions]]
 name = "acacia_script_register_type"
 returns = "StatusCode"
 params = [

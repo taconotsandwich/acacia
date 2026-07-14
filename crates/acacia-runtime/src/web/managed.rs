@@ -63,63 +63,6 @@ pub(super) fn install_web_script_metadata(
     Ok(())
 }
 
-pub(super) fn validate_web_script_registrations(app: &App) -> Result<(), RuntimeError> {
-    let registrations = app
-        .world
-        .get_resource::<acacia_scripting_core::script_type_map::ScriptTypeMap>()
-        .map(|script_types| {
-            script_types
-                .iter_script_types()
-                .map(|type_id| {
-                    let name = script_types
-                        .type_name(*type_id)
-                        .map(str::to_owned)
-                        .ok_or_else(|| {
-                            RuntimeError::Web(
-                                "registered browser script type has no canonical name".to_string(),
-                            )
-                        })?;
-                    let layout_fingerprint = script_types
-                        .layout_fingerprint(*type_id)
-                        .ok_or_else(|| {
-                            RuntimeError::Web(format!(
-                                "registered browser script type {:#018x} has no woven layout fingerprint",
-                                type_id.0
-                            ))
-                        })?;
-                    Ok::<_, RuntimeError>((name, type_id.0, layout_fingerprint))
-                })
-                .collect::<Result<Vec<_>, _>>()
-        })
-        .transpose()?
-        .unwrap_or_default();
-
-    let Some(field_map) = app
-        .world
-        .get_resource::<acacia_scripting::field_map::FieldMapResource>()
-    else {
-        if registrations.is_empty() {
-            return Ok(());
-        }
-        return Err(RuntimeError::Web(
-            "browser scripts registered without paired field_map.bin and behavior_manifest.json"
-                .to_string(),
-        ));
-    };
-
-    field_map
-        .validate_runtime_registrations(
-            registrations
-                .iter()
-                .map(|(name, type_id, fingerprint)| (name.as_str(), *type_id, *fingerprint)),
-        )
-        .map_err(|error| {
-            RuntimeError::Web(format!(
-                "browser script registrations do not match paired metadata: {error}"
-            ))
-        })
-}
-
 pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeError> {
     if !js_managed_has_scripts() {
         return Ok(false);

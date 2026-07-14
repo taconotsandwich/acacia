@@ -139,6 +139,30 @@ pub(crate) fn call_field_map_load(path: &PathBuf) -> StatusCode {
     unsafe { acacia_field_map_load(bytes.as_ptr(), bytes.len() as i32) }
 }
 
+pub(crate) fn preloaded_named_field_map(
+    entries: &[FieldBlobEntry],
+    names: &[&str],
+) -> FieldMapResource {
+    assert_eq!(entries.len(), names.len());
+    let behaviors = entries
+        .iter()
+        .zip(names)
+        .map(|(entry, name)| (*name, entry.type_id))
+        .collect::<Vec<_>>();
+    let path = write_field_map(entries, &behaviors);
+    let field_map_bytes = std::fs::read(&path).expect("read field-map fixture");
+    let behavior_manifest_bytes =
+        std::fs::read(path.parent().unwrap().join("behavior_manifest.json"))
+            .expect("read behavior-manifest fixture");
+    let resource = acacia_scripting_core::field_map::parse_named_field_map(
+        &field_map_bytes,
+        &behavior_manifest_bytes,
+    )
+    .expect("parse paired script metadata fixture");
+    remove_field_map_pair(&path);
+    resource
+}
+
 pub(crate) fn field_map_layout(
     user_field_size: usize,
     requested_alignment: usize,
