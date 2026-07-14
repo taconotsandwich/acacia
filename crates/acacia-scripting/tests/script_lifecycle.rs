@@ -1585,7 +1585,11 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
 
     let type_name = "ScriptTestAssembly.AggregateLifecycleScript";
     let type_id = managed_script_type_id(type_name);
-    let entries = woven_field_map_entries(&assembly_dll);
+    let metadata = acacia_scripting_core::field_map::load_field_map(
+        &woven_metadata_dir(&assembly_dll).join("field_map.bin"),
+    )
+    .expect("field_map.bin emitted for the woven fixture must load");
+    let entries = metadata.script_types.clone();
     let field_entry = entries
         .iter()
         .find(|entry| entry.type_id == type_id.0)
@@ -1634,7 +1638,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     let mut world = World::new();
     insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
     world.insert_resource(ScriptTypeMap::new());
-    world.insert_resource(FieldMapResource::from_entries(entries.clone()));
+    world.insert_resource(FieldMapResource::from_metadata(metadata.clone()));
     acacia_scripting::systems::install_script_clone_observer(&mut world);
 
     let entity = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
@@ -1799,7 +1803,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     let mut loaded_world = World::new();
     insert_dispatcher(&mut loaded_world, proxy_dispatcher(runtime, &assembly_dll));
     loaded_world.insert_resource(ScriptTypeMap::new());
-    loaded_world.insert_resource(FieldMapResource::from_entries(entries));
+    loaded_world.insert_resource(FieldMapResource::from_metadata(metadata));
     acacia_node::register_node_runtime_components(&mut loaded_world);
     {
         let _world_scope =
