@@ -2633,9 +2633,9 @@ internal static class NetStatus
             int len;
             fixed (byte* ptr = buffer)
             {
-                len = NativeMethods.acacia_get_last_error((IntPtr)ptr, buffer.Length);
+                len = NativeMethods.acacia_net_get_last_error((IntPtr)ptr, buffer.Length);
             }
-            NativeMethods.acacia_clear_error();
+            NativeMethods.acacia_net_clear_error();
             if (len <= 0) return null;
             return RuntimeReferenceGuards.GetUtf8String(buffer[..Math.Min(len, buffer.Length)]);
         }

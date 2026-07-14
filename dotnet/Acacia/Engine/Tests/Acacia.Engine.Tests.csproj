@@ -101,6 +101,26 @@
           SkipUnchangedFiles="true"
           Condition="'@(_AcaciaHttpCdylibFiles)' != ''" />
   </Target>
+  <Target Name="StageAcaciaRuntimeCdylib" AfterTargets="CopyFilesToOutputDirectory">
+    <ItemGroup>
+      <_AcaciaRuntimeCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/libacacia_runtime.so')"
+                                Include="$(AcaciaWorkspaceTargetDir)/libacacia_runtime.so" />
+      <_AcaciaRuntimeCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/libacacia_runtime.so')"
+                                Include="$(AcaciaWorkspaceTargetDir)/deps/libacacia_runtime.so" />
+      <_AcaciaRuntimeCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/libacacia_runtime.dylib')"
+                                Include="$(AcaciaWorkspaceTargetDir)/libacacia_runtime.dylib" />
+      <_AcaciaRuntimeCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/libacacia_runtime.dylib')"
+                                Include="$(AcaciaWorkspaceTargetDir)/deps/libacacia_runtime.dylib" />
+      <_AcaciaRuntimeCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/acacia_runtime.dll')"
+                                Include="$(AcaciaWorkspaceTargetDir)/acacia_runtime.dll" />
+      <_AcaciaRuntimeCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/acacia_runtime.dll')"
+                                Include="$(AcaciaWorkspaceTargetDir)/deps/acacia_runtime.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_AcaciaRuntimeCdylibFiles)"
+          DestinationFolder="$(OutputPath)"
+          SkipUnchangedFiles="true"
+          Condition="'@(_AcaciaRuntimeCdylibFiles)' != ''" />
+  </Target>
 
   <!--
     Build the acacia-runtime cdylib before the test assembly so the FFI test host can find

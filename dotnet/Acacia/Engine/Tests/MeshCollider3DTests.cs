@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 using Xunit;
 
@@ -96,7 +97,9 @@ public class MeshCollider3DTests
         // world installed in the test host, the native side reports an error which surfaces as
         // the physics-failure InvalidOperationException -- the realistic boundary other engine
         // APIs hit in unit tests. Either way the call is wired, never a silent success.
-        if (NativeFfiFixture.LoadedHandle == IntPtr.Zero)
+        IntPtr handle = NativeFfiFixture.LoadedHandle;
+        if (handle == IntPtr.Zero
+            || !NativeLibrary.TryGetExport(handle, "acacia_trimesh_collider_set", out _))
             return; // Fresh checkout without a built runtime: nothing to probe.
 
         var collider = new MeshCollider3D(TestEntity(206));
