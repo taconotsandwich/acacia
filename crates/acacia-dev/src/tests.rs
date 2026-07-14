@@ -262,6 +262,15 @@ fn fast_tier_is_a_baseline_repository_gate() {
         .iter()
         .any(|step| step.name == "editor shell unit tests"));
     assert!(steps.iter().any(|step| step.name == "C# Engine tests"));
+    let browser_network = steps
+        .iter()
+        .find(|step| step.name == "C# Engine browser network contract tests")
+        .expect("fast verification must exercise browser network contracts");
+    assert_eq!(browser_network.program, "dotnet");
+    assert!(browser_network.args.contains(&"-p:AcaciaBrowser=true"));
+    assert!(browser_network
+        .args
+        .contains(&"FullyQualifiedName~ManagedNetworkImports_KeepWorldAndNativeLibrariesSeparated|FullyQualifiedName~Browser_"));
     assert!(steps
         .iter()
         .any(|step| step.name == "C# Engine package surface verification"));

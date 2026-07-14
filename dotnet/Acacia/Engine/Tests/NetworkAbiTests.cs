@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.InteropServices;
 using Xunit;
 
@@ -5,6 +6,23 @@ namespace Acacia.Engine.Tests;
 
 public sealed class NetworkAbiTests
 {
+    private static readonly string[] WorldBackedImports =
+    [
+        "acacia_net_session_status",
+        "acacia_net_ecs_ir_message_type_id",
+        "acacia_net_ecs_ir_set_session",
+        "acacia_net_ecs_ir_peer_connected",
+        "acacia_net_ecs_ir_peer_disconnected",
+        "acacia_net_ecs_ir_disconnect_lease",
+        "acacia_net_ecs_ir_disconnect_complete",
+        "acacia_net_ecs_ir_push_inbound",
+        "acacia_net_ecs_ir_outbound_next_len",
+        "acacia_net_ecs_ir_outbound_lease",
+        "acacia_net_ecs_ir_outbound_complete",
+        "acacia_net_get_last_error",
+        "acacia_net_clear_error",
+    ];
+
     private static readonly string[] RemovedLegacyExports =
     [
         "acacia_net_listen",
@@ -82,6 +100,40 @@ public sealed class NetworkAbiTests
         {
             NativeLibrary.Free(handle);
         }
+    }
+
+    [Fact]
+    public void ManagedNetworkImports_KeepWorldAndNativeLibrariesSeparated()
+    {
+        Dictionary<string, LibraryImportAttribute> imports = typeof(NativeMethods)
+            .GetMethods(BindingFlags.NonPublic | BindingFlags.Static)
+            .Where(method => method.Name.StartsWith("acacia_net_", StringComparison.Ordinal))
+            .Select(method => (Method: method, Import: method.GetCustomAttribute<LibraryImportAttribute>()))
+            .Where(entry => entry.Import is not null)
+            .ToDictionary(
+                entry => entry.Method.Name,
+                entry => entry.Import!,
+                StringComparer.Ordinal);
+
+#if ACACIA_BROWSER
+        const string expectedWorldLibrary = "acacia_web_bridge";
+#else
+        const string expectedWorldLibrary = "acacia_net";
+#endif
+        foreach (string method in WorldBackedImports)
+        {
+            Assert.True(
+                imports.Remove(method, out LibraryImportAttribute? import),
+                $"Missing network import {method}.");
+            Assert.Equal(expectedWorldLibrary, import.LibraryName);
+            if (method == "acacia_net_get_last_error")
+                Assert.Equal("acacia_get_last_error", import.EntryPoint);
+            if (method == "acacia_net_clear_error")
+                Assert.Equal("acacia_clear_error", import.EntryPoint);
+        }
+
+        Assert.NotEmpty(imports);
+        Assert.All(imports, entry => Assert.Equal("acacia_net", entry.Value.LibraryName));
     }
 
     private static string NetworkLibraryFileName()

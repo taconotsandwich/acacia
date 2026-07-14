@@ -1285,6 +1285,159 @@ mod tests {
     }
 
     #[test]
+    fn full_api_bridge_exports_browser_ecs_ir_network_entry_points() {
+        let api_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("api");
+        let model = ApiModel::load_dir(&api_dir).unwrap();
+        let c = emit_web_bridge_c(&model);
+        let js = emit_web_bridge_js(&model);
+
+        for symbol in [
+            "acacia_net_session_status",
+            "acacia_net_ecs_ir_message_type_id",
+            "acacia_net_ecs_ir_set_session",
+            "acacia_net_ecs_ir_peer_connected",
+            "acacia_net_ecs_ir_peer_disconnected",
+            "acacia_net_ecs_ir_disconnect_lease",
+            "acacia_net_ecs_ir_disconnect_complete",
+            "acacia_net_ecs_ir_push_inbound",
+            "acacia_net_ecs_ir_outbound_next_len",
+            "acacia_net_ecs_ir_outbound_lease",
+            "acacia_net_ecs_ir_outbound_complete",
+        ] {
+            assert!(
+                c.contains(&format!(" {symbol}(")),
+                "browser C bridge is missing {symbol}"
+            );
+            assert!(
+                js.contains(&format!("\"{symbol}\"")),
+                "browser JS bridge is missing {symbol}"
+            );
+        }
+
+        for (symbol, pointer_spec) in [
+            (
+                "acacia_net_session_status",
+                "{ kind: \"ptr\", inner: \"FfiSessionStatus\", size: 32, align: 8, mutable: true, pointerDepth: 1, lengthParam: null },",
+            ),
+            (
+                "acacia_net_ecs_ir_disconnect_lease",
+                "{ kind: \"ptr\", inner: \"FfiReplicationBridgeDisconnectLease\", size: 16, align: 8, mutable: true, pointerDepth: 1, lengthParam: null },",
+            ),
+            (
+                "acacia_net_ecs_ir_outbound_lease",
+                "{ kind: \"ptr\", inner: \"FfiReplicationBridgeLease\", size: 24, align: 8, mutable: true, pointerDepth: 1, lengthParam: null },",
+            ),
+            (
+                "acacia_net_ecs_ir_push_inbound",
+                "{ kind: \"ptr\", inner: \"u8\", size: 1, align: 1, mutable: false, pointerDepth: 1, lengthParam: 2 },",
+            ),
+            (
+                "acacia_net_ecs_ir_outbound_lease",
+                "{ kind: \"ptr\", inner: \"u8\", size: 1, align: 1, mutable: true, pointerDepth: 1, lengthParam: 2 },",
+            ),
+        ] {
+            let spec = js_function_spec(&js, symbol);
+            assert!(
+                spec.contains(pointer_spec),
+                "browser JS bridge descriptor for {symbol} is missing pointer spec {pointer_spec}"
+            );
+        }
+    }
+
+    #[test]
+    fn js_bridge_executes_browser_ecs_ir_payload_contract() {
+        let api_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("api");
+        let model = ApiModel::load_dir(&api_dir).unwrap();
+        let mut script = emit_web_bridge_js(&model);
+        script.push_str(
+            r#"
+
+const assert = (condition, message) => { if (!condition) throw new Error(message); };
+const dotBuffer = new ArrayBuffer(4096);
+const dotHeap = new Uint8Array(dotBuffer);
+const dotView = new DataView(dotBuffer);
+let dotNext = 1024;
+function dotMalloc(size) {
+  const ptr = dotNext;
+  dotNext += Math.max(1, Number(size)) + 8;
+  return ptr;
+}
+function dotFree(_ptr) {}
+
+const rustMemory = new WebAssembly.Memory({ initial: 1 });
+const rustHeap = new Uint8Array(rustMemory.buffer);
+const rustView = new DataView(rustMemory.buffer);
+let rustNext = 2048;
+function rustAlloc(size, align) {
+  const alignment = Number(align);
+  rustNext = Math.ceil(rustNext / alignment) * alignment;
+  const ptr = rustNext;
+  rustNext += Math.max(1, Number(size)) + alignment;
+  rustHeap.fill(0xcc, ptr, ptr + Number(size));
+  return ptr;
+}
+
+const rust = {
+  memory: rustMemory,
+  acacia_web_bridge_alloc(size, align) {
+    return rustAlloc(size, align);
+  },
+  acacia_web_bridge_free(_ptr, _size, _align) {},
+  acacia_net_ecs_ir_push_inbound(peer, payloadPtr, payloadLen) {
+    assert(peer === 42n, `inbound peer ${peer}`);
+    assert(payloadLen === 5, `inbound length ${payloadLen}`);
+    const bytes = Array.from(rustHeap.subarray(Number(payloadPtr), Number(payloadPtr) + payloadLen));
+    assert(bytes.join(",") === "3,1,4,1,5", `inbound bytes ${bytes}`);
+    return 19;
+  },
+  acacia_net_ecs_ir_outbound_lease(outLease, payloadPtr, payloadCapacity) {
+    assert(payloadCapacity === 8, `outbound capacity ${payloadCapacity}`);
+    rustView.setBigUint64(Number(outLease), 0x1020304050607080n, true);
+    rustView.setBigUint64(Number(outLease) + 8, 77n, true);
+    rustView.setInt32(Number(outLease) + 16, 5, true);
+    rustView.setUint32(Number(outLease) + 20, 0, true);
+    rustHeap.set([9, 2, 6, 5, 3], Number(payloadPtr));
+    return 0;
+  },
+};
+
+const bridge = installAcaciaWebBridge(rust);
+const inboundPtr = 128;
+dotHeap.set([3, 1, 4, 1, 5], inboundPtr);
+let status = bridge.invoke(
+  "acacia_net_ecs_ir_push_inbound",
+  dotHeap,
+  dotMalloc,
+  dotFree,
+  [42n, inboundPtr, 5],
+);
+assert(status === 19, `inbound status ${status}`);
+
+const leasePtr = 256;
+const payloadPtr = 320;
+dotHeap.fill(0xaa, leasePtr, leasePtr + 24);
+dotHeap.fill(0xbb, payloadPtr, payloadPtr + 8);
+status = bridge.invoke(
+  "acacia_net_ecs_ir_outbound_lease",
+  dotHeap,
+  dotMalloc,
+  dotFree,
+  [leasePtr, payloadPtr, 8],
+);
+assert(status === 0, `outbound status ${status}`);
+assert(dotView.getBigUint64(leasePtr, true) === 0x1020304050607080n, "outbound lease id");
+assert(dotView.getBigUint64(leasePtr + 8, true) === 77n, "outbound peer");
+assert(dotView.getInt32(leasePtr + 16, true) === 5, "outbound payload length");
+assert(dotView.getUint32(leasePtr + 20, true) === 0, "outbound reserved field");
+const outbound = Array.from(dotHeap.subarray(payloadPtr, payloadPtr + 5));
+assert(outbound.join(",") === "9,2,6,5,3", `outbound bytes ${outbound}`);
+"#,
+        );
+
+        run_js_module(&script);
+    }
+
+    #[test]
     fn js_bridge_keeps_explicit_single_value_outputs_when_buffer_length_is_zero() {
         let model = ApiModel::load_str(
             r#"
@@ -1746,6 +1899,17 @@ assert(rustHeap[packetPtr + 159] === 0x5a, "response tail was not copied back");
                 "managed ABI v5 must not contain direct reverse-dispatch symbol {removed}"
             );
         }
+    }
+
+    fn js_function_spec<'a>(js: &'a str, symbol: &str) -> &'a str {
+        let start = js
+            .find(&format!("\"{symbol}\""))
+            .unwrap_or_else(|| panic!("browser JS bridge is missing {symbol}"));
+        let spec = &js[start..];
+        let end = spec
+            .find("\n  },")
+            .unwrap_or_else(|| panic!("browser JS bridge descriptor for {symbol} is incomplete"));
+        &spec[..end]
     }
 
     fn run_js_module(script: &str) {

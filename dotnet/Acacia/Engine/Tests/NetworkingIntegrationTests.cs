@@ -2543,6 +2543,31 @@ public sealed class NetworkingIntegrationTests : IDisposable
         Assert.Equal(pose.Tint, back.Tint);
     }
 
+#if ACACIA_BROWSER
+    [Fact]
+    public void Browser_DefaultSessionUsesManagedTransportBeforeConnect()
+    {
+        using NetSession session = NetSession.CreateDefault();
+        var client = new ClientId(1);
+
+        Assert.Equal(
+            (uint)NetError.NotConnected,
+            session.SendRaw(client, 1, ChannelKind.ReliableOrdered, [3, 1, 4]));
+        Assert.False(session.TryGetAuthenticatedIdentity(client, out JoinTicketIdentity? identity));
+        Assert.Null(identity);
+    }
+
+    [Fact]
+    public void Browser_NativeOnlyNetworkFactoriesRejectBeforeNativeFfi()
+    {
+        NetworkServerOptions options = WebSocketServer(43123);
+
+        Assert.Throws<PlatformNotSupportedException>(() => NetSession.CreateStandalone());
+        Assert.Throws<PlatformNotSupportedException>(() => NetSession.CreateStandalone(options));
+        Assert.Throws<PlatformNotSupportedException>(() => QuicLocalDevelopmentIdentity.Generate());
+    }
+#endif
+
     /// <summary>
     /// W8.5 fix A2: <see cref="NetSession.CreateStandalone"/> bootstraps a
     /// self-contained App + World + NetPlugin in-process without needing

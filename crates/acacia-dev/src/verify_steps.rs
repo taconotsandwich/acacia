@@ -125,6 +125,23 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "C# Engine browser network contract tests",
+            "dotnet",
+            vec![
+                "test",
+                "dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj",
+                "--nologo",
+                "--artifacts-path",
+                "target/acacia-dev/managed-browser-network-contract",
+                "--filter",
+                "FullyQualifiedName~ManagedNetworkImports_KeepWorldAndNativeLibrariesSeparated|FullyQualifiedName~Browser_",
+                "-p:AcaciaBrowser=true",
+                "-p:AcaciaSkipNativeBuild=true",
+                "-p:SkipCargoBuildForTests=true",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
             "C# Engine input-only package build",
             "dotnet",
             vec![
