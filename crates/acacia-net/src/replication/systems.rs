@@ -14,6 +14,7 @@ use std::sync::Arc;
 use acacia_core::{ComponentTypeId, Entity, Resource};
 use acacia_ecs::{ChangeReader, Phase, ResMut, World};
 
+use crate::core::error::NetError;
 use crate::core::net::Net;
 use crate::core::sender::Sender;
 use crate::replication::acks::{cmp_tick, ClientAckCursor, ConnectionAckState, ReplicationAcks};
@@ -123,6 +124,7 @@ pub struct ReplicationBudgets {
     pub max_pending_snapshot_bytes_per_connection: usize,
     pub max_candidates_per_connection_per_tick: usize,
     pub max_entries_per_message: usize,
+    pub max_frame_bytes_per_message: usize,
 }
 
 impl Default for ReplicationBudgets {
@@ -133,6 +135,7 @@ impl Default for ReplicationBudgets {
                 crate::replication::acks::MAX_PENDING_BYTES_PER_CONN,
             max_candidates_per_connection_per_tick: crate::replication::acks::MAX_PENDING_PER_CONN,
             max_entries_per_message: crate::replication::acks::MAX_PENDING_PER_CONN,
+            max_frame_bytes_per_message: crate::core::codec::MAX_FRAME_BYTES,
         }
     }
 }
@@ -356,6 +359,9 @@ pub(crate) fn net_sync_server(world: &mut World) {
         .get_resource::<ReplicationBudgets>()
         .copied()
         .unwrap_or_default();
+    let max_message_frame_bytes = budgets
+        .max_frame_bytes_per_message
+        .min(crate::core::codec::MAX_FRAME_BYTES);
     let conn_states: Vec<(crate::core::net::ConnectionId, usize, usize, Vec<_>)> = {
         let acks = world.resource_mut::<ReplicationAcks>();
         connections
@@ -393,6 +399,8 @@ pub(crate) fn net_sync_server(world: &mut World) {
         let relevancy: Option<&std::collections::HashSet<Entity>> = relevancy_sets.get(conn);
 
         let mut entries: Vec<DeltaEntry> = Vec::new();
+        let mut message_frame_bytes =
+            crate::core::codec::FRAME_HEADER_BYTES + ReplicationMessage::FIXED_ENCODED_BYTES;
         let mut pending_updates: Vec<PendingUpdate> = Vec::new();
         let mut projected_pending_count = *pending_count;
         let mut projected_pending_bytes = *pending_snapshot_bytes;
@@ -442,6 +450,20 @@ pub(crate) fn net_sync_server(world: &mut World) {
             {
                 continue;
             }
+            if baseline.is_none()
+                && ReplicationMessage::single_entry_frame_len(current_bytes.len())
+                    > max_message_frame_bytes
+            {
+                world
+                    .resource_mut::<ReplicationAcks>()
+                    .ensure(*conn)
+                    .mark_oversized(key);
+                tracing::warn!(
+                    target: "acacia_net::replication",
+                    "quarantined oversized replication value for {key:?}"
+                );
+                continue;
+            }
 
             let previous_bytes = pending_bytes.as_ref().map_or(0, |bytes| bytes.len());
             let candidate_count = projected_pending_count + usize::from(!replace_existing);
@@ -476,12 +498,32 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 (true, current_bytes.to_vec())
             };
 
-            entries.push(DeltaEntry {
+            let entry = DeltaEntry {
                 entity: entity_bits(*entity),
                 type_id: wire_id.raw(),
                 full,
                 payload,
-            });
+            };
+            if ReplicationMessage::single_entry_frame_len(entry.payload.len())
+                > max_message_frame_bytes
+            {
+                world
+                    .resource_mut::<ReplicationAcks>()
+                    .ensure(*conn)
+                    .mark_oversized(key);
+                tracing::warn!(
+                    target: "acacia_net::replication",
+                    "quarantined oversized replication value for {key:?}"
+                );
+                continue;
+            }
+            let candidate_frame_bytes = message_frame_bytes.saturating_add(entry.encoded_len());
+            if candidate_frame_bytes > max_message_frame_bytes {
+                deferred_keys.push(key);
+                continue;
+            }
+            message_frame_bytes = candidate_frame_bytes;
+            entries.push(entry);
             pending_updates.push(PendingUpdate {
                 entity: *entity,
                 component: *rust_tid,
@@ -514,7 +556,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
         let result = {
             let state = world.resource_mut::<ReplicationAcks>().ensure(conn);
             send_outbound_with(state, conn, msg, pending, |conn, msg| {
-                sender.send(conn, msg)
+                sender.send_ref(conn, msg)
             })
         };
         if let Err(e) = result {
@@ -523,14 +565,16 @@ pub(crate) fn net_sync_server(world: &mut World) {
     }
 }
 
-fn send_outbound_with<E>(
+fn send_outbound_with(
     state: &mut ConnectionAckState,
     conn: crate::core::net::ConnectionId,
-    message: ReplicationMessage,
-    pending: Vec<PendingUpdate>,
-    send: impl FnOnce(crate::core::net::ConnectionId, ReplicationMessage) -> Result<(), E>,
-) -> Result<(), E> {
+    mut message: ReplicationMessage,
+    mut pending: Vec<PendingUpdate>,
+    mut send: impl FnMut(crate::core::net::ConnectionId, &ReplicationMessage) -> Result<(), NetError>,
+) -> Result<(), NetError> {
     let tick = message.tick;
+    let mut deferred_tail = Vec::new();
+    debug_assert_eq!(message.entries.len(), pending.len());
     debug_assert!(
         pending
             .iter()
@@ -538,14 +582,48 @@ fn send_outbound_with<E>(
             .count()
             <= state.available_pending_slots()
     );
-    if let Err(error) = send(conn, message) {
-        state.requeue_dirty(
-            pending
-                .iter()
-                .map(|update| (update.entity, update.component)),
-        );
-        return Err(error);
+    loop {
+        match send(conn, &message) {
+            Ok(()) => break,
+            Err(NetError::FrameTooLarge(_)) if message.entries.len() > 1 => {
+                let retained = message.entries.len().div_ceil(2);
+                let _tail_entries = message.entries.split_off(retained);
+                let mut tail_pending = pending.split_off(retained);
+                tail_pending.append(&mut deferred_tail);
+                deferred_tail = tail_pending;
+            }
+            Err(NetError::FrameTooLarge(size)) => {
+                if let Some(update) = pending.first() {
+                    let key = (update.entity, update.component);
+                    state.mark_oversized(key);
+                    tracing::warn!(
+                        target: "acacia_net::replication",
+                        "quarantined replication value {key:?} after {size}-byte frame rejection"
+                    );
+                }
+                state.requeue_dirty(
+                    deferred_tail
+                        .iter()
+                        .map(|update| (update.entity, update.component)),
+                );
+                return Ok(());
+            }
+            Err(error) => {
+                state.requeue_dirty(
+                    pending
+                        .iter()
+                        .chain(deferred_tail.iter())
+                        .map(|update| (update.entity, update.component)),
+                );
+                return Err(error);
+            }
+        }
     }
+    state.requeue_dirty(
+        deferred_tail
+            .iter()
+            .map(|update| (update.entity, update.component)),
+    );
     for update in pending {
         if update.replace_existing {
             let inserted =
@@ -940,6 +1018,150 @@ mod tests {
         let pending = &state.pending[&(entity, component)];
         assert_eq!(pending.tick, 11);
         assert_eq!(pending.snapshot.as_ref(), [2]);
+    }
+
+    #[test]
+    fn oversized_batch_splits_once_and_requeues_the_tail() {
+        use crate::core::net::ConnectionId;
+
+        let conn = ConnectionId(7);
+        let component = ComponentTypeId(9);
+        let keys: Vec<_> = (0..4)
+            .map(|index| (Entity::new(index, 1), component))
+            .collect();
+        let mut state = ConnectionAckState::new();
+        state.initialize_membership(keys.iter().copied());
+        assert_eq!(state.take_dirty_keys(4), keys);
+        let message = ReplicationMessage {
+            tick: 11,
+            entries: keys
+                .iter()
+                .map(|(entity, _component)| DeltaEntry {
+                    entity: entity_bits(*entity),
+                    type_id: 3,
+                    full: true,
+                    payload: vec![1],
+                })
+                .collect(),
+        };
+        let pending = keys
+            .iter()
+            .map(|(entity, component)| PendingUpdate {
+                entity: *entity,
+                component: *component,
+                bytes: vec![2].into(),
+                replace_existing: false,
+            })
+            .collect();
+        let mut attempts = Vec::new();
+
+        send_outbound_with(&mut state, conn, message, pending, |_conn, message| {
+            attempts.push(message.entries.len());
+            if message.entries.len() > 2 {
+                Err(NetError::FrameTooLarge(message.encoded_frame_len()))
+            } else {
+                Ok(())
+            }
+        })
+        .unwrap();
+
+        assert_eq!(attempts, vec![4, 2]);
+        assert_eq!(state.pending.len(), 2);
+        assert!(state.pending.contains_key(&keys[0]));
+        assert!(state.pending.contains_key(&keys[1]));
+        assert_eq!(state.take_dirty_keys(4), keys[2..]);
+        state.advance_ack(11);
+        assert_eq!(state.baselines.len(), 2);
+        assert!(!state.baselines.contains_key(&keys[2]));
+    }
+
+    #[test]
+    fn backpressure_after_split_requeues_the_whole_batch_in_order() {
+        use crate::core::net::ConnectionId;
+
+        let conn = ConnectionId(7);
+        let component = ComponentTypeId(9);
+        let keys: Vec<_> = (0..4)
+            .map(|index| (Entity::new(index, 1), component))
+            .collect();
+        let mut state = ConnectionAckState::new();
+        state.initialize_membership(keys.iter().copied());
+        state.take_dirty_keys(4);
+        let message = ReplicationMessage {
+            tick: 11,
+            entries: keys
+                .iter()
+                .map(|(entity, _component)| DeltaEntry {
+                    entity: entity_bits(*entity),
+                    type_id: 3,
+                    full: true,
+                    payload: vec![1],
+                })
+                .collect(),
+        };
+        let pending = keys
+            .iter()
+            .map(|(entity, component)| PendingUpdate {
+                entity: *entity,
+                component: *component,
+                bytes: vec![2].into(),
+                replace_existing: false,
+            })
+            .collect();
+
+        let result = send_outbound_with(&mut state, conn, message, pending, |_conn, message| {
+            if message.entries.len() > 2 {
+                Err(NetError::FrameTooLarge(message.encoded_frame_len()))
+            } else {
+                Err(NetError::Backpressure)
+            }
+        });
+
+        assert!(matches!(result, Err(NetError::Backpressure)));
+        assert!(state.pending.is_empty());
+        assert_eq!(state.take_dirty_keys(4), keys);
+    }
+
+    #[test]
+    fn singleton_oversize_is_quarantined_until_the_value_changes() {
+        use crate::core::net::ConnectionId;
+
+        let conn = ConnectionId(7);
+        let key = (Entity::new(1, 1), ComponentTypeId(9));
+        let mut state = ConnectionAckState::new();
+        state.initialize_membership([key]);
+        state.take_dirty_keys(1);
+        let message = ReplicationMessage {
+            tick: 11,
+            entries: vec![DeltaEntry {
+                entity: entity_bits(key.0),
+                type_id: 3,
+                full: true,
+                payload: vec![1],
+            }],
+        };
+        let pending = vec![PendingUpdate {
+            entity: key.0,
+            component: key.1,
+            bytes: vec![2].into(),
+            replace_existing: false,
+        }];
+
+        send_outbound_with(&mut state, conn, message, pending, |_conn, message| {
+            Err(NetError::FrameTooLarge(message.encoded_frame_len()))
+        })
+        .unwrap();
+
+        assert!(state.is_oversized(key));
+        assert!(state.pending.is_empty());
+        assert!(state.take_dirty_keys(1).is_empty());
+
+        state.mark_dirty(key);
+        assert!(!state.is_oversized(key));
+        assert_eq!(state.take_dirty_keys(1), vec![key]);
+        state.mark_oversized(key);
+        state.remove_membership(key);
+        assert_eq!(state.oversized_len(), 0);
     }
 
     #[test]

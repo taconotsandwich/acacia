@@ -29,7 +29,7 @@ use crate::core::message::{MessageTypeId, NetMessage};
 
 const FLAG_COMPRESSED: u8 = 0b0000_0001;
 
-const FRAME_HEADER_LEN: usize = 1 + 1 + 8 + 4;
+pub const FRAME_HEADER_BYTES: usize = 1 + 1 + 8 + 4;
 
 /// Symmetric encoder-side cap mirroring the receiver's `MAX_FRAME_BYTES`
 /// (see `core/transport/quic.rs`). Bincode-serialised payloads exceeding the
@@ -37,6 +37,7 @@ const FRAME_HEADER_LEN: usize = 1 + 1 + 8 + 4;
 /// (and dropped at the peer's reader). 16 MiB matches the common QUIC
 /// stream-message ceiling.
 pub const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
+pub const MAX_FRAME_PAYLOAD_BYTES: usize = MAX_FRAME_BYTES - FRAME_HEADER_BYTES;
 
 /// Bincode 1.x options used for **all decode paths** in the wire protocol.
 ///
@@ -70,7 +71,7 @@ pub fn bounded_bincode_options() -> impl bincode::Options + Copy {
     bincode::DefaultOptions::new()
         .with_fixint_encoding()
         .allow_trailing_bytes()
-        .with_limit(MAX_FRAME_BYTES as u64)
+        .with_limit(MAX_FRAME_PAYLOAD_BYTES as u64)
 }
 
 /// Deserialize `T` from `bytes` using the bounded options. Surfaces bincode
@@ -119,11 +120,12 @@ pub fn encode<T: NetMessage>(channel: ChannelKind, msg: &T) -> Result<Bytes, Net
 
     let (payload_bytes, flags) = compress_if_enabled::<T>(&payload);
 
-    if payload_bytes.len() > MAX_FRAME_BYTES {
-        return Err(NetError::FrameTooLarge(payload_bytes.len()));
+    let frame_bytes = FRAME_HEADER_BYTES.saturating_add(payload_bytes.len());
+    if frame_bytes > MAX_FRAME_BYTES {
+        return Err(NetError::FrameTooLarge(frame_bytes));
     }
 
-    let mut frame = BytesMut::with_capacity(FRAME_HEADER_LEN + payload_bytes.len());
+    let mut frame = BytesMut::with_capacity(frame_bytes);
     frame.put_u8(flags);
     frame.put_u8(channel.as_u8());
     frame.put_u64(T::type_id().0);
@@ -166,7 +168,7 @@ pub struct FrameHeader {
 /// `Ok(None)` if the buffer is too short for a complete frame (more bytes
 /// expected). Returns `Err` if the bytes are malformed.
 pub fn try_decode_frame(buf: &mut Bytes) -> Result<Option<DecodedFrame>, NetError> {
-    if buf.len() < FRAME_HEADER_LEN {
+    if buf.len() < FRAME_HEADER_BYTES {
         return Ok(None);
     }
     // Peek header without consuming.
@@ -180,8 +182,9 @@ pub fn try_decode_frame(buf: &mut Bytes) -> Result<Option<DecodedFrame>, NetErro
     // encoder already refuses to emit oversize frames, but a hostile peer
     // on a custom transport could ship a header claiming any length up to
     // `u32::MAX`. Reject before we allocate or split bytes.
-    if payload_len > MAX_FRAME_BYTES {
-        return Err(NetError::FrameTooLarge(payload_len));
+    let frame_bytes = FRAME_HEADER_BYTES.saturating_add(payload_len);
+    if frame_bytes > MAX_FRAME_BYTES {
+        return Err(NetError::FrameTooLarge(frame_bytes));
     }
 
     if peek.len() < payload_len {
@@ -192,7 +195,7 @@ pub fn try_decode_frame(buf: &mut Bytes) -> Result<Option<DecodedFrame>, NetErro
         .ok_or_else(|| NetError::Codec(format!("invalid channel discriminant {channel_u8}")))?;
 
     // Consume the header from the real buf now that we know we'll commit.
-    buf.advance(FRAME_HEADER_LEN);
+    buf.advance(FRAME_HEADER_BYTES);
     let payload = buf.split_to(payload_len);
 
     Ok(Some(DecodedFrame {
@@ -279,10 +282,10 @@ mod tests {
         };
         let bytes = encode(ChannelKind::ReliableOrdered, &msg).unwrap();
         // Truncate before the header is complete.
-        let mut partial: Bytes = bytes.slice(..FRAME_HEADER_LEN - 2);
+        let mut partial: Bytes = bytes.slice(..FRAME_HEADER_BYTES - 2);
         assert!(try_decode_frame(&mut partial).unwrap().is_none());
         // Truncate mid-payload.
-        let mut partial2: Bytes = bytes.slice(..FRAME_HEADER_LEN + 2);
+        let mut partial2: Bytes = bytes.slice(..FRAME_HEADER_BYTES + 2);
         assert!(try_decode_frame(&mut partial2).unwrap().is_none());
     }
 
@@ -316,5 +319,24 @@ mod tests {
             }
             other => panic!("expected FrameTooLarge, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn frame_limit_includes_the_codec_header() {
+        let vector_prefix_bytes = std::mem::size_of::<u64>();
+        let exact = Bulk {
+            bytes: vec![0u8; MAX_FRAME_PAYLOAD_BYTES - vector_prefix_bytes],
+        };
+        let frame = encode(ChannelKind::ReliableOrdered, &exact).expect("exact frame limit");
+        assert_eq!(frame.len(), MAX_FRAME_BYTES);
+        drop(frame);
+
+        let over = Bulk {
+            bytes: vec![0u8; MAX_FRAME_PAYLOAD_BYTES - vector_prefix_bytes + 1],
+        };
+        assert!(matches!(
+            encode(ChannelKind::ReliableOrdered, &over),
+            Err(NetError::FrameTooLarge(size)) if size == MAX_FRAME_BYTES + 1
+        ));
     }
 }

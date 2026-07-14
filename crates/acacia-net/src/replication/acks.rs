@@ -80,6 +80,7 @@ pub struct ConnectionAckState {
     cold_dirty: HashSet<(Entity, ComponentTypeId)>,
     cold_order: VecDeque<(Entity, ComponentTypeId)>,
     dirty_during_flight: HashSet<(Entity, ComponentTypeId)>,
+    oversized: HashSet<(Entity, ComponentTypeId)>,
     prefer_hot: bool,
     membership_initialized: bool,
     #[cfg(feature = "interest")]
@@ -100,6 +101,7 @@ impl Default for ConnectionAckState {
             cold_dirty: HashSet::new(),
             cold_order: VecDeque::new(),
             dirty_during_flight: HashSet::new(),
+            oversized: HashSet::new(),
             prefer_hot: true,
             membership_initialized: false,
             #[cfg(feature = "interest")]
@@ -185,6 +187,7 @@ impl ConnectionAckState {
 
     pub(crate) fn mark_dirty(&mut self, key: (Entity, ComponentTypeId)) {
         if self.membership_initialized {
+            self.oversized.remove(&key);
             if self.pending.contains_key(&key) {
                 self.dirty_during_flight.insert(key);
                 return;
@@ -268,11 +271,29 @@ impl ConnectionAckState {
         keys: impl IntoIterator<Item = (Entity, ComponentTypeId)>,
     ) {
         for key in keys {
+            if self.oversized.contains(&key) {
+                continue;
+            }
             self.cold_dirty.remove(&key);
             if self.hot_dirty.insert(key) {
                 self.hot_order.push_back(key);
             }
         }
+    }
+
+    pub(crate) fn mark_oversized(&mut self, key: (Entity, ComponentTypeId)) {
+        self.hot_dirty.remove(&key);
+        self.cold_dirty.remove(&key);
+        self.dirty_during_flight.remove(&key);
+        self.oversized.insert(key);
+    }
+
+    pub fn oversized_len(&self) -> usize {
+        self.oversized.len()
+    }
+
+    pub fn is_oversized(&self, key: (Entity, ComponentTypeId)) -> bool {
+        self.oversized.contains(&key)
     }
 
     pub(crate) fn available_pending_slots(&self) -> usize {
@@ -305,6 +326,7 @@ impl ConnectionAckState {
         self.hot_dirty.remove(&key);
         self.cold_dirty.remove(&key);
         self.dirty_during_flight.remove(&key);
+        self.oversized.remove(&key);
     }
 
     pub(crate) fn remove_membership(&mut self, key: (Entity, ComponentTypeId)) {
@@ -319,6 +341,7 @@ impl ConnectionAckState {
         self.cold_dirty.remove(&key);
         self.cold_order.retain(|queued| *queued != key);
         self.dirty_during_flight.remove(&key);
+        self.oversized.remove(&key);
     }
 
     /// Promote any pending entries whose tick is <= `ack_tick` into the
@@ -377,6 +400,7 @@ impl ConnectionAckState {
             .retain(|key| membership.contains(key) && cold_dirty.contains(key));
         self.dirty_during_flight
             .retain(|key| membership.contains(key));
+        self.oversized.retain(|key| membership.contains(key));
     }
 
     #[cfg(feature = "interest")]
@@ -399,6 +423,8 @@ impl ConnectionAckState {
             relevant_entities.contains(entity) && cold_dirty.contains(&(*entity, *component))
         });
         self.dirty_during_flight
+            .retain(|(entity, _component)| relevant_entities.contains(entity));
+        self.oversized
             .retain(|(entity, _component)| relevant_entities.contains(entity));
     }
 
@@ -571,6 +597,7 @@ mod tests {
             state.baselines.insert((absent, component), vec![2].into());
             state.insert_pending(relevant, component, 3, vec![3]);
             state.insert_pending(absent, component, 4, vec![4]);
+            state.mark_oversized((absent, component));
         }
 
         acks.retain_connection_relevancy(tracked, &HashSet::from([relevant]));
@@ -580,10 +607,12 @@ mod tests {
         assert!(!tracked_state.baselines.contains_key(&(absent, component)));
         assert!(tracked_state.pending.contains_key(&(relevant, component)));
         assert!(!tracked_state.pending.contains_key(&(absent, component)));
+        assert!(!tracked_state.is_oversized((absent, component)));
 
         let untracked_state = acks.get(untracked).unwrap();
         assert!(untracked_state.baselines.contains_key(&(absent, component)));
         assert!(untracked_state.pending.contains_key(&(absent, component)));
+        assert!(untracked_state.is_oversized((absent, component)));
     }
 
     #[test]

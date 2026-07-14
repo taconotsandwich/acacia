@@ -16,7 +16,7 @@ use acacia_ecs::event::Event;
 use bytes::{BufMut, Bytes, BytesMut};
 
 use crate::core::channel::ChannelKind;
-use crate::core::codec::MAX_FRAME_BYTES;
+use crate::core::codec::{FRAME_HEADER_BYTES, MAX_FRAME_BYTES};
 use crate::core::error::{DisconnectReason, NetError};
 use crate::core::message::{MessageTypeId, NetMessage};
 use crate::core::runtime::{NetCommand, NetRuntimeHandle, RawInboxQueue};
@@ -432,11 +432,12 @@ fn encode_raw_frame(
     channel: ChannelKind,
     payload: &[u8],
 ) -> Result<Bytes, NetError> {
-    if payload.len() > MAX_FRAME_BYTES {
-        return Err(NetError::FrameTooLarge(payload.len()));
+    let frame_bytes = FRAME_HEADER_BYTES.saturating_add(payload.len());
+    if frame_bytes > MAX_FRAME_BYTES {
+        return Err(NetError::FrameTooLarge(frame_bytes));
     }
     // Layout: flags(1) | chan(1) | type_id(8) | payload_len(4) | payload
-    let mut frame = BytesMut::with_capacity(14 + payload.len());
+    let mut frame = BytesMut::with_capacity(frame_bytes);
     frame.put_u8(0); // flags: raw bytes are never compressed in this path
     frame.put_u8(channel.as_u8());
     frame.put_u64(type_id.raw());

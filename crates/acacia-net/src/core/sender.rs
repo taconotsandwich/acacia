@@ -65,7 +65,11 @@ impl<T: NetMessage> Sender<T> {
     /// outbound queue is full; the caller decides drop / retry / escalate.
     /// Never blocks.
     pub fn send(&self, conn: ConnectionId, msg: T) -> Result<(), NetError> {
-        let bytes = codec::encode::<T>(self.kind, &msg)?;
+        self.send_ref(conn, &msg)
+    }
+
+    pub(crate) fn send_ref(&self, conn: ConnectionId, msg: &T) -> Result<(), NetError> {
+        let bytes = codec::encode::<T>(self.kind, msg)?;
         self.runtime.send(NetCommand::Send {
             conn,
             channel: self.kind,
