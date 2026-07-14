@@ -11,6 +11,8 @@ internal static class SchemeChangedDispatcher
 
     internal static void Unregister(Action<ControlSchemeChanged> callback) => _callbacks.Remove(callback);
 
+    internal static void ResetForPlayExit() => _callbacks.Clear();
+
     internal static unsafe void DrainAndDispatch()
     {
         if (_callbacks.Count == 0) return;

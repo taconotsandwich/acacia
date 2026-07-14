@@ -272,7 +272,7 @@ public static partial class ScriptBridge
         public void Invoke() => _body(_state);
     }
 
-    private static bool IsDispatchFatal(Exception error) =>
+    internal static bool IsDispatchFatal(Exception error) =>
         error is EngineAccessException or IScriptDispatchFatal ||
         error is ScriptPacketException { Fatal: true };
 

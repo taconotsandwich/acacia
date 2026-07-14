@@ -313,16 +313,68 @@ mod tests {
             }
         }
 
+        unsafe extern "C" fn fake_transition() -> i32 {
+            0
+        }
+
+        fn dispatch_scope(
+            world: &mut acacia_ecs::World,
+            callback: &mut dyn FnMut(&mut acacia_ecs::World),
+        ) -> bool {
+            callback(world);
+            true
+        }
+
+        unsafe extern "C" fn accept_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+            use acacia_scripting_core::script_packet::{
+                PacketHeader, PacketStatus, PacketView, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+            };
+
+            let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
+            let request = PacketView::decode_request(packet)
+                .expect("valid retry dispatch request")
+                .header();
+            packet.fill(0);
+            PacketHeader {
+                opcode: request.opcode,
+                flags: PACKET_FLAG_RESPONSE,
+                status: PacketStatus::Ok,
+                used_bytes: PACKET_HEADER_BYTES as u32,
+                required_bytes: PACKET_HEADER_BYTES as u32,
+                record_count: 0,
+                records_offset: 0,
+                payload_offset: 0,
+                payload_length: 0,
+                request_id: request.request_id,
+                transaction_id: 0,
+                storage_epoch: request.storage_epoch,
+            }
+            .encode(packet)
+            .expect("encode retry dispatch response");
+            u32::from(PacketStatus::Ok)
+        }
+
         SUCCEED.store(false, Ordering::SeqCst);
         REQUEST_NAMES.lock().unwrap().clear();
         let mut world = acacia_ecs::World::new();
         world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
             enter: fake_enter,
-            exit: None,
+            begin_generation: fake_transition,
+            begin_exit: fake_transition,
+            exit: fake_transition,
             free: fake_free,
             apply_project_renderer: None,
         });
-        world.insert_resource(acacia_scripting::dispatch::ScriptDispatcher::new());
+        world.insert_resource(acacia_scripting::dispatch::ScriptDispatchScope::new(
+            dispatch_scope,
+        ));
+        let mut dispatcher = acacia_scripting::dispatch::ScriptDispatcher::new();
+        dispatcher.dispatch_packet = Some(accept_dispatch);
+        world.insert_resource(dispatcher);
+        world.insert_resource(acacia_scripting_core::script_packet::ScriptStorageEpoch::default());
+        world.insert_resource(
+            acacia_scripting_core::managed_dispatch::ManagedDispatchState::default(),
+        );
         world.insert_resource(ManagedScriptStore::new());
 
         let script_type = ScriptTypeId(crate::pending_scripts::script_type_id_from_name(
@@ -342,6 +394,7 @@ mod tests {
                 acacia_scripting_core::field_map::FieldBlobEntry {
                     type_id: script_type.0,
                     layout_fingerprint: 0,
+                    network_schema_id: 0,
                     type_aliases: vec![crate::pending_scripts::script_type_id_from_name(
                         LEGACY_NAME,
                     )],

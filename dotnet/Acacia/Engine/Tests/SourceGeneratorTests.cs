@@ -1311,7 +1311,7 @@ value = "HandJoint"
             "public static uint NativeDispatchPacket(nint packetPtr, uint packetLen) =>",
             source);
         Assert.Contains("ScriptBridge.InvokeDispatchPacket(packetPtr, packetLen);", source);
-        Assert.Contains("return 4;", source);
+        Assert.Contains("return 5;", source);
         foreach (string removed in new[]
         {
             "NativeOnReferencesCollected",

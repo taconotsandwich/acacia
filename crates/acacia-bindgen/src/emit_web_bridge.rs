@@ -697,7 +697,7 @@ fn js_string(value: &str) -> String {
     out
 }
 
-const WEB_BRIDGE_JS_RUNTIME: &str = r#"const ACACIA_MANAGED_ABI_VERSION = 4;
+const WEB_BRIDGE_JS_RUNTIME: &str = r#"const ACACIA_MANAGED_ABI_VERSION = 5;
 
 export function installAcaciaWebBridge(rust) {
   const bridge = new AcaciaWebBridge(rust);
@@ -934,7 +934,9 @@ class AcaciaManagedBridge {
       this.dataReload(assetPtr, assetLen, tomlPtr, tomlLen);
     globalThis.__acaciaManagedPlayEnter = (bufPtr, bufLen, outPtrPtr, outLenPtr) =>
       this.playEnter(bufPtr, bufLen, outPtrPtr, outLenPtr);
-    globalThis.__acaciaManagedPlayExit = () => this.exports.BrowserPlayExit();
+    globalThis.__acaciaManagedPlayBeginGeneration = () => Number(this.exports.BrowserPlayBeginGeneration());
+    globalThis.__acaciaManagedPlayBeginExit = () => Number(this.exports.BrowserPlayBeginExit());
+    globalThis.__acaciaManagedPlayExit = () => Number(this.exports.BrowserPlayExit());
     globalThis.__acaciaManagedPlayFree = ptr => this.playFree(ptr);
   }
 
@@ -1196,6 +1198,8 @@ function resolveManagedExports(exportsRoot) {
     "BrowserInitializeForAcaciaHost",
     "BrowserDispatchPacket",
     "BrowserPlayEnter",
+    "BrowserPlayBeginGeneration",
+    "BrowserPlayBeginExit",
     "BrowserPlayExit",
     "BrowserPlayFree",
     "BrowserDataLoad",
@@ -1574,7 +1578,7 @@ const module = {
   _free(_ptr) {},
 };
 const managed = {
-  BrowserManagedVersion() { return 4; },
+  BrowserManagedVersion() { return 5; },
   BrowserInitializeForAcaciaHost() { return 0; },
   BrowserDispatchPacket(ptr, len) {
     calls++;
@@ -1586,7 +1590,9 @@ const managed = {
     return 0;
   },
   BrowserPlayEnter() { return 0; },
-  BrowserPlayExit() {},
+  BrowserPlayBeginGeneration() { return 0; },
+  BrowserPlayBeginExit() { return 0; },
+  BrowserPlayExit() { return 0; },
   BrowserPlayFree() {},
   BrowserDataLoad() { return 0; },
   BrowserDataEvict() { return 0; },
@@ -1615,7 +1621,7 @@ assert(rustHeap[packetPtr + 159] === 0x5a, "response tail was not copied back");
     }
 
     #[test]
-    fn js_managed_contract_is_v4_without_direct_reverse_exports() {
+    fn js_managed_contract_is_v5_without_direct_reverse_exports() {
         let model = ApiModel::load_str(
             r#"
             [[types]]
@@ -1626,7 +1632,7 @@ assert(rustHeap[packetPtr + 159] === 0x5a, "response tail was not copied back");
         .unwrap();
 
         let content = emit_web_bridge_js(&model);
-        assert!(content.contains("const ACACIA_MANAGED_ABI_VERSION = 4;"));
+        assert!(content.contains("const ACACIA_MANAGED_ABI_VERSION = 5;"));
         assert!(content.contains("this.exports.BrowserManagedVersion()"));
         assert!(content.contains("\"BrowserManagedVersion\""));
         assert!(content.contains("globalThis.__acaciaManagedDispatchPacket"));
@@ -1666,7 +1672,7 @@ assert(rustHeap[packetPtr + 159] === 0x5a, "response tail was not copied back");
         ] {
             assert!(
                 !content.contains(removed),
-                "managed ABI v4 must not contain direct reverse-dispatch symbol {removed}"
+                "managed ABI v5 must not contain direct reverse-dispatch symbol {removed}"
             );
         }
     }

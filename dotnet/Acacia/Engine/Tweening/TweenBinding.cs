@@ -114,6 +114,8 @@ internal static class TweenBindingCache
     internal static TweenBinding GetOrAdd(Type owner, FieldInfo field)
         => Cache.GetOrAdd((owner, field.Name), static key => Build(key.Owner, key.Field));
 
+    internal static void ResetForPlayExit() => Cache.Clear();
+
     private static TweenBinding Build(Type owner, string fieldName)
     {
         uint componentType = Ecs.GetComponentTypeIdRaw(owner);

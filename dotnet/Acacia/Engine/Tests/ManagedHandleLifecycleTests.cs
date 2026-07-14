@@ -126,7 +126,7 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
     }
 
     [Fact]
-    public void ExitContinuesAfterOneOwnedHandleReleaseFails()
+    public void ExitFallsBackToAdministrativeDrainAfterOwnedHandleReleaseFails()
     {
         var failingScript = new ManagedHandleCallbackFreeScript();
         var liveScript = new ManagedHandleCallbackFreeScript();
@@ -146,7 +146,7 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
             PlayModeRuntime.InvokeExit();
 
             Assert.Equal(0, PlayModeRuntime.ActiveGCHandleCount);
-            Assert.NotNull(MarshalHelper.GetBehaviour(failingHandle));
+            Assert.Null(MarshalHelper.GetBehaviour(failingHandle));
             Assert.Null(MarshalHelper.GetBehaviour(liveHandle));
             Assert.True(failingScript.Destroyed.IsCancellationRequested);
             Assert.True(failingScript.Disabled.IsCancellationRequested);

@@ -64,6 +64,7 @@ internal static class ContinuationScheduler
     {
         Pending.Clear();
         ToAdd.Clear();
+        _ticking = false;
     }
 
     private sealed class ContinuationSet

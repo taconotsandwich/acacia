@@ -38,7 +38,7 @@ namespace Acacia.Engine
     public static partial class BrowserManagedExports
     {
         [JSExport]
-        public static int BrowserManagedVersion() => 4;
+        public static int BrowserManagedVersion() => 5;
 
         [JSExport]
         public static int BrowserInitializeForAcaciaHost() => GeneratedRuntimeBootstrap.InitializeForAcaciaBrowserHostManaged();
@@ -52,7 +52,13 @@ namespace Acacia.Engine
             PlayModeRuntime.InvokeEnter((nint)bufPtr, bufLen, (nint)outBufPtrPtr, (nint)outBufLenPtr);
 
         [JSExport]
-        public static void BrowserPlayExit() => PlayModeRuntime.InvokeExit();
+        public static int BrowserPlayBeginGeneration() => PlayModeRuntime.InvokeBeginGeneration();
+
+        [JSExport]
+        public static int BrowserPlayBeginExit() => PlayModeRuntime.InvokeBeginExit();
+
+        [JSExport]
+        public static int BrowserPlayExit() => PlayModeRuntime.InvokeExit();
 
         [JSExport]
         public static void BrowserPlayFree(int ptr) => PlayModeRuntime.InvokeFree((nint)ptr);

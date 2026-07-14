@@ -29,8 +29,25 @@ mod coreclr_host;
 mod error;
 mod ffi_exports;
 mod logging;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(
+    not(target_arch = "wasm32"),
+    all(
+        target_arch = "wasm32",
+        feature = "acacia-render",
+        feature = "internal-window",
+        not(feature = "server")
+    )
+))]
 mod managed_scripts;
+#[cfg(any(
+    not(target_arch = "wasm32"),
+    all(
+        target_arch = "wasm32",
+        feature = "acacia-render",
+        feature = "internal-window",
+        not(feature = "server")
+    )
+))]
 mod pending_scripts;
 #[cfg(feature = "acacia-storage")]
 mod persistence;
@@ -433,5 +450,5 @@ fn android_main(android_app: acacia_winit::AndroidApp) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;

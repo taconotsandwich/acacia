@@ -16,8 +16,13 @@ internal sealed partial class AsyncDestroySchedulingScript : AcaciaScript, IOnDe
 }
 
 [Collection("ContinuationScheduler")]
-public class AsyncTests
+public class AsyncTests : IDisposable
 {
+    public void Dispose()
+    {
+        PlayModeRuntime.ResetManagedPlayForTests();
+    }
+
     public AsyncTests()
     {
         ContinuationScheduler.Clear();
@@ -273,6 +278,126 @@ public class AsyncTests
         Assert.False(AsyncDestroySchedulingScript.ContinuationRan);
         Assert.Null(MarshalHelper.GetBehaviour(handle));
         Assert.Null(AcaciaScript.Current);
+    }
+
+    [Fact]
+    public void PlayExitClearsPendingContinuationsWithoutInvokingThem()
+    {
+        bool invoked = false;
+        var pending = new PendingContinuation(() => true);
+        pending.Register(() => invoked = true);
+        ContinuationScheduler.Add(pending);
+
+        PlayModeRuntime.InvokeExit();
+        ContinuationScheduler.Tick();
+        PlayModeRuntime.InvokeExit();
+
+        Assert.False(invoked);
+    }
+
+    [Fact]
+    public void NormalDestroyDeregistersOwnedHandleBeforeIdempotentPlayExit()
+    {
+        ulong handle = MarshalHelper.Alloc(new AsyncDestroySchedulingScript());
+        PlayModeRuntime.TrackGCHandle(handle);
+
+        ScriptBridge.InvokeDestroy(handle, 0xd02);
+
+        Assert.Equal(0, PlayModeRuntime.ActiveGCHandleCount);
+        PlayModeRuntime.InvokeExit();
+        PlayModeRuntime.InvokeExit();
+        Assert.Null(MarshalHelper.GetBehaviour(handle));
+    }
+
+    [Fact]
+    public void RepeatedOwnedHandleReleaseDoesNotDoubleFree()
+    {
+        PlayModeRuntime.InvokeExit();
+        ulong handle = MarshalHelper.Alloc(new AsyncDestroySchedulingScript());
+        PlayModeRuntime.TrackGCHandle(handle);
+
+        PlayModeRuntime.ReleaseOwnedGCHandle(handle);
+        PlayModeRuntime.ReleaseOwnedGCHandle(handle);
+
+        Assert.Equal(0, PlayModeRuntime.ActiveGCHandleCount);
+        Assert.Null(MarshalHelper.GetBehaviour(handle));
+        PlayModeRuntime.InvokeExit();
+    }
+
+    [Fact]
+    public void PlayExitFreesRemainingHandleWhenAnotherWasAlreadyReleased()
+    {
+        PlayModeRuntime.InvokeExit();
+        ulong stale = MarshalHelper.Alloc(new AsyncDestroySchedulingScript());
+        ulong remaining = MarshalHelper.Alloc(new AsyncDestroySchedulingScript());
+        PlayModeRuntime.TrackGCHandle(stale);
+        PlayModeRuntime.TrackGCHandle(remaining);
+        PlayModeRuntime.ReleaseOwnedGCHandle(stale);
+
+        PlayModeRuntime.InvokeExit();
+
+        Assert.Equal(0, PlayModeRuntime.ActiveGCHandleCount);
+        Assert.Null(MarshalHelper.GetBehaviour(remaining));
+        PlayModeRuntime.InvokeExit();
+    }
+
+    [Fact]
+    public unsafe void PlayEnterRollsBackHandlesWhenLaterInputParsingFails()
+    {
+        const string scriptName = "Acacia.Engine.Tests.PlayEnterRollback";
+        ScriptRuntime.ClearManagedScriptFactories();
+        ScriptRuntime.RegisterManagedScriptFactory(
+            0xACAC1A01UL,
+            0xACAC1A02UL,
+            scriptName,
+            0,
+            static () => new AsyncDestroySchedulingScript());
+        typeof(ScriptRuntime)
+            .GetField("_fieldMapLoaded", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!
+            .SetValue(null, true);
+
+        byte[] name = System.Text.Encoding.UTF8.GetBytes(scriptName);
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write(1UL);
+            writer.Write(checked((ushort)name.Length));
+            writer.Write(name);
+            writer.Write(0U);
+            writer.Write(2UL);
+            writer.Write(checked((ushort)name.Length));
+            writer.Write(name);
+            writer.Write(uint.MaxValue);
+        }
+
+        byte[] request = stream.ToArray();
+        nint response = 1;
+        int responseLength = 1;
+        int activeBefore = PlayModeRuntime.ActiveGCHandleCount;
+        int allocatedBefore = MarshalHelper.AllocatedCount;
+        try
+        {
+            fixed (byte* requestPtr = request)
+            {
+                int result = PlayModeRuntime.InvokeEnter(
+                    (nint)requestPtr,
+                    request.Length,
+                    (nint)(&response),
+                    (nint)(&responseLength));
+                Assert.Equal(-1, result);
+            }
+
+            Assert.Equal((nint)0, response);
+            Assert.Equal(0, responseLength);
+            Assert.Equal(activeBefore, PlayModeRuntime.ActiveGCHandleCount);
+            Assert.Equal(allocatedBefore, MarshalHelper.AllocatedCount);
+        }
+        finally
+        {
+            ScriptRuntime.ClearManagedScriptFactories();
+            ScriptRuntime.ResetFieldMapLoadState();
+            PlayModeRuntime.InvokeExit();
+        }
     }
 
     private static void RunAsync(Action asyncAction)

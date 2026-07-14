@@ -1,7 +1,7 @@
 use super::{ManagedInitFn, ManagedVersionFn, NativeAotRuntime};
 use crate::data_dispatch::{DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    ManagedApplyProjectRendererFn, ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn,
+    ManagedApplyProjectRendererFn, ManagedPlayEnterFn, ManagedPlayFreeFn,
     ManagedScriptDispatchPacketFn,
 };
 use crate::hosting::runtime::ScriptingError;
@@ -34,7 +34,9 @@ impl NativeAotRuntime {
             fn managed_data_evict();
             fn managed_data_reload();
             fn managed_play_enter();
-            fn managed_play_exit();
+            fn managed_play_begin_generation() -> i32;
+            fn managed_play_begin_exit() -> i32;
+            fn managed_play_exit() -> i32;
             fn managed_play_free();
             fn managed_apply_project_renderer();
         }
@@ -64,7 +66,9 @@ impl NativeAotRuntime {
                 data_evict: bind!(managed_data_evict as DataEvictFn),
                 data_reload: bind!(managed_data_reload as DataReloadFn),
                 play_enter: bind!(managed_play_enter as ManagedPlayEnterFn),
-                play_exit: bind!(managed_play_exit as ManagedPlayExitFn),
+                play_begin_generation: managed_play_begin_generation,
+                play_begin_exit: managed_play_begin_exit,
+                play_exit: managed_play_exit,
                 play_free: bind!(managed_play_free as ManagedPlayFreeFn),
                 // The startup project-renderer merge is a `[UnmanagedCallersOnly]`
                 // export in the same managed class as the play-lifecycle hooks

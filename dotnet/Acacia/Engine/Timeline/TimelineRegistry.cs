@@ -166,11 +166,23 @@ public static class TimelineRegistry
     /// </summary>
     internal static void Reset()
     {
+        ClearRegistrations();
+        TimelineClipBuilderRegistry.ResetForTests();
+    }
+
+    internal static void ResetForPlayExit()
+    {
+        ClearRegistrations();
+        TimelineClipBuilderRegistry.ResetForPlayExit();
+        GeneratedTrackBinders.Register();
+    }
+
+    private static void ClearRegistrations()
+    {
         _factories.Clear();
         _typeNames.Clear();
         _markerFactories.Clear();
         _markerTypeNames.Clear();
-        TimelineClipBuilderRegistry.ResetForTests();
     }
 
     private static bool IsBuiltInTrackTypeName(string typeName) =>

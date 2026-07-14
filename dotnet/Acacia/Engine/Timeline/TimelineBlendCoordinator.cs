@@ -176,8 +176,10 @@ public static class TimelineBlendCoordinator
         Pending.Clear();
     }
 
+    internal static void ResetForPlayExit() => Pending.Clear();
+
     /// <summary>Test helper: drop any pending posts without applying them.</summary>
-    internal static void ResetForTests() => Pending.Clear();
+    internal static void ResetForTests() => ResetForPlayExit();
 
     /// <summary>Test helper: how many distinct blend pools are currently pending.</summary>
     internal static int PendingPoolCount => Pending.Count;

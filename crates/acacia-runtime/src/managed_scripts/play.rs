@@ -1,27 +1,41 @@
-use acacia_app::App;
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+#[cfg(not(target_arch = "wasm32"))]
+use std::panic::{catch_unwind, AssertUnwindSafe};
 
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_app::App;
+
+#[cfg(not(target_arch = "wasm32"))]
 mod cleanup;
 mod detach;
+#[cfg(not(target_arch = "wasm32"))]
 mod reload;
+mod session;
+mod shutdown;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub use reload::{reload_managed_play, ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport};
+pub use shutdown::teardown_managed_play;
 
-use cleanup::{
-    cleanup_failed_managed_play, cleanup_failed_managed_play_preserving_retry,
-    drain_managed_reference_handles, finish_initialized_managed_setup,
-    remove_managed_play_resources,
+pub(crate) use session::{
+    activate_managed_play_generation, begin_managed_play_session,
+    cancel_managed_play_session_start, register_packaged_managed_play_shutdown,
+    ManagedPlaySessionOwner, ManagedWebRuntimeResource,
 };
-use detach::detach_all_managed_scripts;
 
+#[cfg(not(target_arch = "wasm32"))]
+use cleanup::finish_initialized_managed_setup;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::coreclr_host::{
     claim_coreclr_play_session, shared_coreclr_engine_bridge_dll, shared_coreclr_host,
 };
+#[cfg(not(target_arch = "wasm32"))]
 use crate::pending_scripts::attach_pending_managed_scripts_report;
 
+#[cfg(not(target_arch = "wasm32"))]
 use super::coreclr::{
     coreclr_runtime_config_stem, first_coreclr_runtime_config, ManagedCoreClrRuntimeResource,
 };
+#[cfg(not(target_arch = "wasm32"))]
 use super::retry::ManagedScriptRetrySnapshot;
 
 /// Load CoreCLR managed scripts from a built `scripts_dir` into `app` and attach
@@ -36,6 +50,7 @@ use super::retry::ManagedScriptRetrySnapshot;
 ///
 /// The CoreCLR runtime is process-global: only one managed play session can be
 /// initialized per process, and all calls must occur on the same thread.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn setup_managed_play(
     app: &mut App,
     scripts_dir: &std::path::Path,
@@ -52,9 +67,6 @@ pub fn setup_managed_play(
     };
     let assembly = scripts_dir.join(format!("{assembly_stem}.dll"));
     let engine_dll = scripts_dir.join("Acacia.Engine.dll");
-    // Verify the managed assembly exists before initializing or reusing CoreCLR.
-    // Returning `Ok(false)` keeps a missing/cleaned build retryable after the
-    // caller runs Build Scripts.
     if !assembly.is_file() {
         return Ok(false);
     }
@@ -65,9 +77,6 @@ pub fn setup_managed_play(
             ),
         );
     }
-
-    let play_lease = claim_coreclr_play_session()
-        .map_err(acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed)?;
     if app
         .world
         .get_resource::<ManagedCoreClrRuntimeResource>()
@@ -80,51 +89,43 @@ pub fn setup_managed_play(
         );
     }
 
-    let host = shared_coreclr_host(&runtime_config)?;
-    let engine_bridge_dll = shared_coreclr_engine_bridge_dll(&engine_dll)?;
+    let play_lease = claim_coreclr_play_session()
+        .map_err(acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed)?;
+    let owner = begin_managed_play_session()
+        .map_err(acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed)?;
+    app.world.insert_resource(ManagedPlaySessionOwner(owner));
+    let host = shared_coreclr_host(&runtime_config)
+        .map_err(|error| abort_managed_play_session(&mut app.world, owner, error))?;
+    let engine_bridge_dll = shared_coreclr_engine_bridge_dll(&engine_dll)
+        .map_err(|error| abort_managed_play_session(&mut app.world, owner, error))?;
+    let play_dispatcher = host
+        .resolve_play_dispatcher(&engine_bridge_dll)
+        .map_err(|error| abort_managed_play_session(&mut app.world, owner, error))?;
+    let setup_lease = play_lease.clone();
+    app.world.insert_resource(play_dispatcher);
+    app.world.insert_resource(ManagedCoreClrRuntimeResource {
+        host,
+        engine_dll: engine_bridge_dll.clone(),
+        play_lease: Some(play_lease),
+        unload_gameplay_assembly: true,
+    });
+
     let retry_snapshot = ManagedScriptRetrySnapshot::capture(&app.world);
-    let initialize_result = {
-        let Some(_world_guard) = acacia_scripting::ffi::world_ptr::enter_world_ptr(
+    let setup_result = catch_unwind(AssertUnwindSafe(|| {
+        let Some(world_guard) = acacia_scripting::ffi::world_ptr::enter_world_ptr(
             &mut app.world as *mut acacia_ecs::World,
         ) else {
             return Err(acacia_scripting::hosting::runtime::ScriptingError::LoadFailed(-1));
         };
-        host.initialize_gameplay_assembly(&engine_bridge_dll, &assembly)
-    };
-    if let Err(error) = initialize_result {
-        let error = std::env::var("ACACIA_MANAGED_PLAY_LOAD_ERROR")
-            .ok()
-            .map(|detail| detail.trim().to_owned())
-            .filter(|detail| !detail.is_empty())
-            .map_or(error, |detail| {
-                acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed(detail)
-            });
-        return match cleanup_failed_managed_play_preserving_retry(
-            &mut app.world,
-            host,
-            &engine_bridge_dll,
-            &retry_snapshot,
-        ) {
-            Ok(()) => Err(error),
-            Err(cleanup_error) => Err(
-                acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed(format!(
-                    "{error}; managed play cleanup also failed: {cleanup_error}"
-                )),
-            ),
-        };
-    }
-    let setup_lease = play_lease.clone();
-    let setup_result = catch_unwind(AssertUnwindSafe(|| {
+        activate_managed_play_generation(&app.world)
+            .map_err(acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed)?;
+        if let Err(error) = host.initialize_gameplay_assembly(&engine_bridge_dll, &assembly) {
+            return Err(managed_load_error(error));
+        }
         let (dispatcher, data_dispatcher) = host.resolve_dispatchers(&engine_bridge_dll)?;
-        let play_dispatcher = host.resolve_play_dispatcher(&engine_bridge_dll)?;
+        drop(world_guard);
         app.world.insert_resource(dispatcher);
         app.world.insert_resource(data_dispatcher);
-        app.world.insert_resource(play_dispatcher);
-        app.world.insert_resource(ManagedCoreClrRuntimeResource {
-            host,
-            engine_dll: engine_bridge_dll.clone(),
-            play_lease: Some(play_lease),
-        });
 
         let attach = attach_pending_managed_scripts_report(&mut app.world);
         if attach.failed > 0 {
@@ -143,93 +144,62 @@ pub fn setup_managed_play(
         acacia_scripting::reconcile_managed_lifecycle_graph(app);
         Ok(())
     }));
-    finish_initialized_managed_setup(setup_result, || {
-        cleanup_failed_managed_play_preserving_retry(
-            &mut app.world,
-            host,
-            &engine_bridge_dll,
-            &retry_snapshot,
-        )
-    })?;
+    let result = finish_initialized_managed_setup(setup_result, || {
+        cleanup_loaded_managed_play_setup(&mut app.world, &retry_snapshot)
+    });
     drop(setup_lease);
+    result?;
     Ok(true)
 }
 
-pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, String> {
-    let (host, engine_dll) = {
-        let runtime = world
-            .get_resource::<ManagedCoreClrRuntimeResource>()
-            .ok_or_else(|| "no CoreCLR managed play runtime is loaded".to_string())?;
-        runtime.validate_play_owner("tear down managed play")?;
-        (runtime.host, runtime.engine_dll.clone())
-    };
-    let teardown = catch_unwind(AssertUnwindSafe(|| -> Result<usize, String> {
-        drain_managed_reference_handles(world)?;
-        detach_all_managed_scripts(world)
-    }));
-    match teardown {
-        Ok(Ok(detached)) => {
-            let shutdown = catch_unwind(AssertUnwindSafe(|| {
-                host.shutdown_gameplay_assembly(&engine_dll)
-            }));
-            match shutdown {
-                Ok(Ok(())) => {
-                    remove_managed_play_resources(world);
-                    Ok(detached)
-                }
-                Ok(Err(error)) => {
-                    let error = format!("managed gameplay assembly shutdown failed: {error}");
-                    match cleanup_failed_managed_play(world, host, &engine_dll) {
-                        Ok(()) => Err(error),
-                        Err(cleanup_error) => Err(format!(
-                            "{error}; managed play cleanup also failed: {cleanup_error}"
-                        )),
-                    }
-                }
-                Err(payload) => {
-                    if let Err(error) = cleanup_failed_managed_play(world, host, &engine_dll) {
-                        tracing::error!(%error, "managed play cleanup failed after shutdown panic");
-                    }
-                    resume_unwind(payload)
-                }
-            }
-        }
-        Ok(Err(error)) => match cleanup_failed_managed_play(world, host, &engine_dll) {
-            Ok(()) => Err(error),
-            Err(cleanup_error) => Err(format!(
-                "{error}; managed play cleanup also failed: {cleanup_error}"
-            )),
-        },
-        Err(payload) => {
-            if let Err(error) = cleanup_failed_managed_play(world, host, &engine_dll) {
-                tracing::error!(%error, "managed play cleanup failed after teardown panic");
-            }
-            resume_unwind(payload)
-        }
-    }
+#[cfg(not(target_arch = "wasm32"))]
+fn managed_load_error(
+    fallback: acacia_scripting::hosting::runtime::ScriptingError,
+) -> acacia_scripting::hosting::runtime::ScriptingError {
+    std::env::var("ACACIA_MANAGED_PLAY_LOAD_ERROR")
+        .ok()
+        .map(|detail| detail.trim().to_owned())
+        .filter(|detail| !detail.is_empty())
+        .map_or(fallback, acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+fn abort_managed_play_session(
+    world: &mut acacia_ecs::World,
+    owner: u64,
+    error: acacia_scripting::hosting::runtime::ScriptingError,
+) -> acacia_scripting::hosting::runtime::ScriptingError {
+    cancel_managed_play_session_start(world, owner);
+    error
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn cleanup_loaded_managed_play_setup(
+    world: &mut acacia_ecs::World,
+    retry_snapshot: &ManagedScriptRetrySnapshot,
+) -> Result<(), String> {
+    acacia_scripting_core::dispatch::block_managed_play_service_starts();
+    let cleanup = teardown_managed_play(world).map(|_| ());
+    retry_snapshot.restore(world);
+    cleanup
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 pub fn managed_play_is_loaded(world: &acacia_ecs::World) -> bool {
     world
         .get_resource::<ManagedCoreClrRuntimeResource>()
         .is_some()
+        && session::validate_managed_play_owner(world, "inspect managed play state").is_ok()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn abort_managed_play(world: &mut acacia_ecs::World) -> Result<bool, String> {
-    let Some((host, engine_dll)) = world
-        .get_resource::<ManagedCoreClrRuntimeResource>()
-        .map(|runtime| {
-            runtime
-                .validate_play_owner("abort managed play")
-                .map(|()| (runtime.host, runtime.engine_dll.clone()))
-        })
-        .transpose()?
-    else {
+    if world.get_resource::<ManagedPlaySessionOwner>().is_none() {
         return Ok(false);
-    };
-    cleanup_failed_managed_play(world, host, &engine_dll)?;
+    }
+    teardown_managed_play(world)?;
     Ok(true)
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;

@@ -254,12 +254,38 @@ public class TweenSequenceTests : IDisposable
 
         cts.Cancel();
 
-        // The cancellation callback kills outstanding handles synchronously.
-        Assert.Contains(a, _probe.KilledHandles);
-        Assert.Contains(b, _probe.KilledHandles);
+        Assert.Empty(_probe.KilledHandles);
 
         Tick(Dt);
+
+        Assert.Contains(a, _probe.KilledHandles);
+        Assert.Contains(b, _probe.KilledHandles);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+    }
+
+    [Fact]
+    public void PlayExitResetAbandonsWithoutCompletingAwaiterOrRunningCancellation()
+    {
+        var handle = MakeHandle(1);
+        _probe.Configure(handle, 10);
+
+        using var cts = new CancellationTokenSource();
+        TweenSequence sequence = TweenSequence.Create().Append(handle);
+        Task task = sequence.PlayAsync(cts.Token).AsTask();
+
+        TweenSequenceRunner.ResetForPlayExit();
+
+        Assert.Equal(0, TweenSequenceRunner.ActiveCount);
+        Assert.False(task.IsCompleted);
+        Assert.Empty(_probe.KilledHandles);
+
+        cts.Cancel();
+
+        Assert.False(task.IsCompleted);
+        Assert.Empty(_probe.KilledHandles);
+
+        sequence.Play();
+        Assert.Equal(1, TweenSequenceRunner.ActiveCount);
     }
 
     [Fact]

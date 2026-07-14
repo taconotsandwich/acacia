@@ -151,6 +151,20 @@ public static class Input
         return id;
     }
 
+    internal static void ResetForPlayExit() => _actionCache.Clear();
+
+    internal static void CacheActionForTests(
+        string path,
+        ulong id,
+        InputValueKind valueKind,
+        ulong typeId,
+        ulong schemaHash)
+    {
+        _actionCache[path] = new ActionCacheEntry(id, valueKind, typeId, schemaHash);
+    }
+
+    internal static int CachedActionCountForTests => _actionCache.Count;
+
     private static unsafe ulong FindAction(string path)
     {
         InputGuards.RequireActionPath(path, nameof(path));

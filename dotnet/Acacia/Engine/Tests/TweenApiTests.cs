@@ -180,6 +180,20 @@ public class TweenApiTests : IDisposable
     }
 
     [Fact]
+    public void TweenCallbackRegistry_PlayExitResetDropsCallbacksWithoutReusingIds()
+    {
+        ulong abandonedId = TweenCallbackRegistry.Register(() => { });
+
+        TweenCallbackRegistry.ResetForPlayExit();
+
+        Assert.Equal(0, TweenCallbackRegistry.LiveCount);
+        Assert.Null(TweenCallbackRegistry.Take(abandonedId));
+
+        ulong nextId = TweenCallbackRegistry.Register(() => { });
+        Assert.True(nextId > abandonedId);
+    }
+
+    [Fact]
     public void TweenCreation_RejectsInvalidInputsBeforeFfi()
     {
         Assert.Throws<ArgumentOutOfRangeException>(

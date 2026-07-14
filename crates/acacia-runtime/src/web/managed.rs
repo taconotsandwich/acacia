@@ -17,8 +17,14 @@ extern "C" {
     fn js_managed_play_enter(buf_ptr: u32, buf_len: i32, out_buf_ptr: u32, out_buf_len: u32)
         -> i32;
 
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedPlayBeginGeneration)]
+    fn js_managed_play_begin_generation() -> i32;
+
     #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedPlayExit)]
-    fn js_managed_play_exit();
+    fn js_managed_play_exit() -> i32;
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedPlayBeginExit)]
+    fn js_managed_play_begin_exit() -> i32;
 
     #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedPlayFree)]
     fn js_managed_play_free(ptr: u32);
@@ -119,18 +125,70 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
         return Ok(false);
     }
 
+    let owner = crate::managed_scripts::begin_managed_play_session().map_err(RuntimeError::Web)?;
+    app.world
+        .insert_resource(crate::managed_scripts::ManagedPlaySessionOwner(owner));
+    crate::managed_scripts::register_packaged_managed_play_shutdown(app);
+
+    app.world
+        .insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+            enter: web_managed_play_enter,
+            begin_generation: web_managed_play_begin_generation,
+            begin_exit: web_managed_play_begin_exit,
+            exit: web_managed_play_exit,
+            free: web_managed_play_free,
+            apply_project_renderer: None,
+        });
+    app.world
+        .insert_resource(crate::managed_scripts::ManagedWebRuntimeResource);
+
     let Some(_world_guard) =
         acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut app.world as *mut acacia_ecs::World)
     else {
+        app.world
+            .remove_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>();
+        app.world
+            .remove_resource::<crate::managed_scripts::ManagedWebRuntimeResource>();
+        crate::managed_scripts::cancel_managed_play_session_start(&mut app.world, owner);
         return Err(RuntimeError::Web(
             "failed to enter world pointer while initializing browser managed scripts".to_string(),
         ));
     };
 
+    if let Err(error) = crate::managed_scripts::activate_managed_play_generation(&app.world) {
+        drop(_world_guard);
+        let cleanup = crate::managed_scripts::teardown_managed_play(&mut app.world);
+        if cleanup.is_ok() {
+            app.world
+                .remove_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>();
+            app.world
+                .remove_resource::<crate::managed_scripts::ManagedWebRuntimeResource>();
+        }
+        return Err(RuntimeError::Web(format!(
+            "failed to activate browser managed play generation: {error}{}",
+            cleanup
+                .err()
+                .map(|cleanup_error| format!("; cleanup failed: {cleanup_error}"))
+                .unwrap_or_default()
+        )));
+    }
+
     let status = js_managed_init();
     if status != 0 {
+        drop(_world_guard);
+        let cleanup = crate::managed_scripts::teardown_managed_play(&mut app.world);
+        if cleanup.is_ok() {
+            app.world
+                .remove_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>();
+            app.world
+                .remove_resource::<crate::managed_scripts::ManagedWebRuntimeResource>();
+        }
         return Err(RuntimeError::Web(format!(
-            "browser managed script bootstrap failed with status {status}"
+            "browser managed script bootstrap failed with status {status}{}",
+            cleanup
+                .err()
+                .map(|error| format!("; cleanup failed: {error}"))
+                .unwrap_or_default()
         )));
     }
 
@@ -144,15 +202,7 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
             evict: Some(web_managed_data_evict),
             reload: Some(web_managed_data_reload),
         });
-    app.world
-        .insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
-            enter: web_managed_play_enter,
-            exit: Some(web_managed_play_exit),
-            free: web_managed_play_free,
-            // The browser managed host has no additive renderer-merge entry; the
-            // authored renderer asset is applied only on the native boot path.
-            apply_project_renderer: None,
-        });
+    drop(_world_guard);
     Ok(true)
 }
 
@@ -174,8 +224,16 @@ unsafe extern "C" fn web_managed_play_enter(
     )
 }
 
-unsafe extern "C" fn web_managed_play_exit() {
-    js_managed_play_exit();
+unsafe extern "C" fn web_managed_play_exit() -> i32 {
+    js_managed_play_exit()
+}
+
+unsafe extern "C" fn web_managed_play_begin_generation() -> i32 {
+    js_managed_play_begin_generation()
+}
+
+unsafe extern "C" fn web_managed_play_begin_exit() -> i32 {
+    js_managed_play_begin_exit()
 }
 
 unsafe extern "C" fn web_managed_play_free(ptr: *mut u8) {

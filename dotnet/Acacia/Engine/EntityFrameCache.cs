@@ -33,6 +33,8 @@ internal static class EntityFrameCache
         t_state = null;
     }
 
+    internal static void ResetForPlayExit() => t_state = null;
+
     internal static bool TryReadAlive(Entity entity, out bool alive)
     {
         var state = t_state;

@@ -345,8 +345,7 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
         free: fake_free,
         apply_project_renderer: None,
     });
-    install_test_script_dispatch_scope(&mut world);
-    world.insert_resource(acacia_scripting::dispatch::ScriptDispatcher::new());
+    install_test_managed_lifecycle_dispatcher(&mut world);
 
     let entity = world.spawn();
     let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;

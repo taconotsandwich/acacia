@@ -54,8 +54,14 @@ public sealed class ReferenceEventHandler : AcaciaScript, IHandle<ReferenceEvent
     }
 }
 
-public class EventTests
+[Collection("ContinuationScheduler")]
+public class EventTests : IDisposable
 {
+    public void Dispose()
+    {
+        PlayModeRuntime.ResetManagedPlayForTests();
+    }
+
     public EventTests()
     {
         // Clear state between tests
@@ -103,6 +109,32 @@ public class EventTests
         Swap();
         var events = Read<TestEvent>();
         Assert.Equal(3, events.Count);
+    }
+
+    [Fact]
+    public void PlayExitClearsEventPayloadsWithoutDispatchingUserHandlers()
+    {
+        Send(new OtherEvent { Name = "readable-before-exit" });
+        Swap();
+
+        var preExitHandler = new TestEventHandler();
+        Send(new TestEvent { Value = 41 });
+
+        PlayModeRuntime.InvokeExit();
+
+        Assert.Equal(0, preExitHandler.Count);
+        Assert.Equal(0, Read<OtherEvent>().Count);
+        Assert.Equal(0, Read<TestEvent>().Count);
+
+        var postExitHandler = new TestEventHandler();
+        Send(new TestEvent { Value = 42 });
+        Swap();
+
+        Assert.Equal(0, preExitHandler.Count);
+        Assert.Equal(1, postExitHandler.Count);
+        Assert.Equal(42, postExitHandler.LastValue);
+        Assert.Equal(1, Read<TestEvent>().Count);
+        Assert.Equal(42, Read<TestEvent>()[0].Value);
     }
 
     [Fact]

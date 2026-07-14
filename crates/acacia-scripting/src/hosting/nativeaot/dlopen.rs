@@ -8,8 +8,8 @@ use super::{
 };
 use crate::data_dispatch::{DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    ManagedApplyProjectRendererFn, ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn,
-    ManagedScriptDispatchPacketFn,
+    ManagedApplyProjectRendererFn, ManagedPlayBeginExitFn, ManagedPlayBeginGenerationFn,
+    ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn, ManagedScriptDispatchPacketFn,
 };
 use crate::hosting::runtime::ScriptingError;
 
@@ -95,6 +95,18 @@ impl NativeAotRuntime {
             "PlayModeRuntime",
             "managed_play_enter",
         )?;
+        let play_begin_generation = load_symbol::<ManagedPlayBeginGenerationFn>(
+            &library,
+            b"managed_play_begin_generation\0",
+            "PlayModeRuntime",
+            "managed_play_begin_generation",
+        )?;
+        let play_begin_exit = load_symbol::<ManagedPlayBeginExitFn>(
+            &library,
+            b"managed_play_begin_exit\0",
+            "PlayModeRuntime",
+            "managed_play_begin_exit",
+        )?;
         let play_exit = load_symbol::<ManagedPlayExitFn>(
             &library,
             b"managed_play_exit\0",
@@ -141,6 +153,8 @@ impl NativeAotRuntime {
             data_evict,
             data_reload,
             play_enter,
+            play_begin_generation,
+            play_begin_exit,
             play_exit,
             play_free,
             apply_project_renderer: Some(apply_project_renderer),

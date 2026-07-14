@@ -73,11 +73,13 @@ internal static class NativeComponentCache
         }
     }
 
-    internal static void ClearForTests()
+    internal static void ResetForPlayExit()
     {
         lock (Gate)
         {
             ComponentsByEntity.Clear();
         }
     }
+
+    internal static void ClearForTests() => ResetForPlayExit();
 }

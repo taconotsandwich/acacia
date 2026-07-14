@@ -1,11 +1,14 @@
 use acacia_app::App;
 
-use crate::coreclr_host::{shared_coreclr_host, CoreClrPlayLease};
+use crate::coreclr_host::{
+    claim_coreclr_play_session, shared_coreclr_host, CoreClrPlayLease,
+};
 
 pub(super) struct ManagedCoreClrRuntimeResource {
     pub(super) host: &'static acacia_scripting::hosting::bridge::CoreClrHost,
     pub(super) engine_dll: std::path::PathBuf,
     pub(super) play_lease: Option<CoreClrPlayLease>,
+    pub(super) unload_gameplay_assembly: bool,
 }
 
 impl ManagedCoreClrRuntimeResource {
@@ -35,33 +38,91 @@ pub(super) fn load_coreclr_scripts(
     let assembly = scripts_dir.join(format!("{assembly_stem}.dll"));
     let engine_dll = scripts_dir.join("Acacia.Engine.dll");
 
-    let result = (|| -> Result<(), acacia_scripting::hosting::runtime::ScriptingError> {
-        let host = shared_coreclr_host(&runtime_config)?;
-        {
-            let Some(_world_guard) = acacia_scripting::ffi::world_ptr::enter_world_ptr(
-                &mut app.world as *mut acacia_ecs::World,
-            ) else {
-                return Err(acacia_scripting::hosting::runtime::ScriptingError::LoadFailed(-1));
-            };
-            host.initialize_project_assembly(&assembly)?;
+    let play_lease = claim_coreclr_play_session()
+        .map_err(|error| format!("failed to claim CoreCLR managed play ownership: {error}"))?;
+    let owner = super::play::begin_managed_play_session()?;
+    app.world
+        .insert_resource(super::play::ManagedPlaySessionOwner(owner));
+    super::play::register_packaged_managed_play_shutdown(app);
+    let host = match shared_coreclr_host(&runtime_config) {
+        Ok(host) => host,
+        Err(error) => {
+            super::play::cancel_managed_play_session_start(&mut app.world, owner);
+            return Err(format!("failed to load CoreCLR scripts: {error}"));
         }
-        let (dispatcher, data_dispatcher, play_dispatcher) =
-            host.resolve_project_dispatchers(&assembly, &assembly_stem)?;
-        app.world.insert_resource(dispatcher);
-        app.world.insert_resource(data_dispatcher);
-        app.world.insert_resource(play_dispatcher);
-        app.world.insert_resource(ManagedCoreClrRuntimeResource {
-            host,
-            engine_dll,
-            play_lease: None,
-        });
-        acacia_scripting::reconcile_managed_lifecycle_graph(app);
-        Ok(())
-    })();
+    };
+    let play_dispatcher = match host.resolve_play_dispatcher(&engine_dll) {
+        Ok(dispatcher) => dispatcher,
+        Err(error) => {
+            super::play::cancel_managed_play_session_start(&mut app.world, owner);
+            return Err(format!(
+                "failed to resolve CoreCLR play administration: {error}"
+            ));
+        }
+    };
+    app.world.insert_resource(play_dispatcher);
+    app.world.insert_resource(ManagedCoreClrRuntimeResource {
+        host,
+        engine_dll,
+        play_lease: Some(play_lease),
+        unload_gameplay_assembly: false,
+    });
 
-    result.map_err(|err| format!("failed to load CoreCLR scripts: {err}"))?;
+    let Some(_world_guard) =
+        acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut app.world as *mut acacia_ecs::World)
+    else {
+        app.world
+            .remove_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>();
+        app.world.remove_resource::<ManagedCoreClrRuntimeResource>();
+        super::play::cancel_managed_play_session_start(&mut app.world, owner);
+        return Err("failed to load CoreCLR scripts: world pointer is unavailable".to_string());
+    };
+    if let Err(error) = super::play::activate_managed_play_generation(&app.world) {
+        drop(_world_guard);
+        return Err(rollback_coreclr_load(
+            &mut app.world,
+            format!("failed to activate CoreCLR managed play generation: {error}"),
+        ));
+    }
+
+    let initialization = host.initialize_project_assembly(&assembly);
+    if let Err(error) = initialization {
+        drop(_world_guard);
+        return Err(rollback_coreclr_load(
+            &mut app.world,
+            format!("failed to initialize CoreCLR scripts: {error}"),
+        ));
+    }
+    let dispatchers = host.resolve_project_dispatchers(&assembly, &assembly_stem);
+    drop(_world_guard);
+    let (dispatcher, data_dispatcher, play_dispatcher) = match dispatchers {
+        Ok(dispatchers) => dispatchers,
+        Err(error) => {
+            return Err(rollback_coreclr_load(
+                &mut app.world,
+                format!("failed to resolve CoreCLR script dispatchers: {error}"),
+            ));
+        }
+    };
+    app.world.insert_resource(dispatcher);
+    app.world.insert_resource(data_dispatcher);
+    app.world.insert_resource(play_dispatcher);
+    acacia_scripting::reconcile_managed_lifecycle_graph(app);
     tracing::info!("loaded CoreCLR scripts from {}", assembly.display());
     Ok(())
+}
+
+fn rollback_coreclr_load(world: &mut acacia_ecs::World, error: String) -> String {
+    match super::play::teardown_managed_play(world) {
+        Ok(_) => {
+            world.remove_resource::<acacia_scripting::dispatch::ScriptDispatcher>();
+            world.remove_resource::<acacia_scripting::data_dispatch::DataDispatcher>();
+            world.remove_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>();
+            world.remove_resource::<ManagedCoreClrRuntimeResource>();
+            error
+        }
+        Err(cleanup_error) => format!("{error}; cleanup failed: {cleanup_error}"),
+    }
 }
 
 pub(super) fn first_coreclr_runtime_config(

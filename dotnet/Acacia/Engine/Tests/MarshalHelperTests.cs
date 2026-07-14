@@ -59,6 +59,6 @@ public class MarshalHelperTests : IDisposable
 
         Assert.Null(MarshalHelper.GetBehaviour(handle));
         Assert.Equal(0, MarshalHelper.AllocatedCount);
-        Assert.Equal(0, PlayModeRuntime.ActiveHandleCount);
+        Assert.Equal(0, PlayModeRuntime.ActiveGCHandleCount);
     }
 }
