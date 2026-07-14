@@ -13,7 +13,7 @@ public sealed class BackendConformanceBehaviour : AcaciaScript, IStart, IUpdate,
                 ConformanceServerRole.Start();
                 break;
             case "client":
-                ConformanceClientRole.RunOnOwningWorker();
+                ConformanceClientRole.Start();
                 break;
             case "runtime-client":
                 ConformanceRuntimeClientRole.Start();
@@ -27,12 +27,14 @@ public sealed class BackendConformanceBehaviour : AcaciaScript, IStart, IUpdate,
     public void Update()
     {
         ConformanceServerRole.Update();
+        ConformanceClientRole.Update();
         ConformanceRuntimeClientRole.Update();
     }
 
     public void OnDestroy()
     {
         ConformanceServerRole.Stop();
+        ConformanceClientRole.Stop();
         ConformanceRuntimeClientRole.Stop();
     }
 }
