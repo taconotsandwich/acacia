@@ -44,8 +44,8 @@ namespace Acacia.Engine
         public static int BrowserInitializeForAcaciaHost() => GeneratedRuntimeBootstrap.InitializeForAcaciaBrowserHostManaged();
 
         [JSExport]
-        public static uint BrowserDispatchPacket(int packetPtr, int packetLen) =>
-            ScriptBridge.InvokeDispatchPacket((nint)packetPtr, checked((uint)packetLen));
+        public static int BrowserDispatchPacket(int packetPtr, int packetLen) =>
+            checked((int)ScriptBridge.InvokeDispatchPacket((nint)packetPtr, checked((uint)packetLen)));
 
         [JSExport]
         public static int BrowserPlayEnter(int bufPtr, int bufLen, int outBufPtrPtr, int outBufLenPtr) =>

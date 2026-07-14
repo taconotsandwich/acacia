@@ -1268,10 +1268,14 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-storage")]
         fn acacia_save_write_async();
         fn acacia_script_attach();
+        fn acacia_script_collect_handles();
         fn acacia_script_detach();
         fn acacia_script_exchange();
+        fn acacia_script_overlay_begin();
+        fn acacia_script_overlay_end();
         fn acacia_script_register_type();
         fn acacia_script_registration_begin();
+        fn acacia_script_report_engine_access_fatal();
         fn acacia_script_set_enabled();
         fn acacia_script_set_execution_order();
         fn acacia_script_set_lifecycle_descriptor();
@@ -2850,10 +2854,14 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-storage")]
     black_box(acacia_save_write_async as *const () as usize);
     black_box(acacia_script_attach as *const () as usize);
+    black_box(acacia_script_collect_handles as *const () as usize);
     black_box(acacia_script_detach as *const () as usize);
     black_box(acacia_script_exchange as *const () as usize);
+    black_box(acacia_script_overlay_begin as *const () as usize);
+    black_box(acacia_script_overlay_end as *const () as usize);
     black_box(acacia_script_register_type as *const () as usize);
     black_box(acacia_script_registration_begin as *const () as usize);
+    black_box(acacia_script_report_engine_access_fatal as *const () as usize);
     black_box(acacia_script_set_enabled as *const () as usize);
     black_box(acacia_script_set_execution_order as *const () as usize);
     black_box(acacia_script_set_lifecycle_descriptor as *const () as usize);

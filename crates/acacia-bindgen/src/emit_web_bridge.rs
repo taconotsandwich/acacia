@@ -373,7 +373,6 @@ fn pointer_spec(
     let base = base_type(inner);
     let element_size = fixed_type_size(model, base).unwrap_or(4);
     let align = fixed_type_align(model, base);
-    let fixed_bytes = fixed_bytes_for_pointer(param, base);
     let c_string_array = param.ty.starts_with("*const *const u8");
     let string_out = param.ty == "*mut *const u8"
         && matches!(
@@ -382,11 +381,17 @@ fn pointer_spec(
                 | "acacia_ui_element_get_attribute"
                 | "acacia_ui_element_get_style"
         );
-    let length_param = if string_out {
+    let length_param = if param.web_single_value {
+        None
+    } else if string_out {
         string_output_length_param_index(func, index)
     } else {
         length_param_index(func, index, base)
     };
+    let fixed_bytes = length_param
+        .is_none()
+        .then(|| fixed_bytes_for_pointer(param, base))
+        .flatten();
     let unsupported = pointer_depth > 1 && !c_string_array && !string_out;
     Some(PointerSpec {
         inner: base.to_string(),
@@ -1247,6 +1252,72 @@ function findExports(root, name) {
 mod tests {
     use super::*;
     use crate::loader::ApiModel;
+
+    #[test]
+    fn full_api_c_bridge_exports_script_control_entry_points() {
+        let api_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("api");
+        let model = ApiModel::load_dir(&api_dir).unwrap();
+        let content = emit_web_bridge_c(&model);
+
+        for symbol in [
+            "acacia_script_report_engine_access_fatal",
+            "acacia_script_overlay_begin",
+            "acacia_script_overlay_end",
+            "acacia_script_collect_handles",
+        ] {
+            assert!(
+                content.contains(&format!(" {symbol}(")),
+                "browser C bridge is missing {symbol}"
+            );
+        }
+
+        let js = emit_web_bridge_js(&model);
+        let start = js.find("\"acacia_script_collect_handles\"").unwrap();
+        let spec = &js[start..];
+        let end = spec.find("\n  },").unwrap();
+        let spec = &spec[..end];
+        assert!(spec.contains(
+            "{ kind: \"ptr\", inner: \"u64\", size: 8, align: 8, mutable: true, pointerDepth: 1, lengthParam: 2 },"
+        ));
+        assert!(spec.contains(
+            "{ kind: \"ptr\", inner: \"i32\", size: 4, align: 4, mutable: true, pointerDepth: 1, lengthParam: null },"
+        ));
+    }
+
+    #[test]
+    fn js_bridge_keeps_explicit_single_value_outputs_when_buffer_length_is_zero() {
+        let model = ApiModel::load_str(
+            r#"
+            [[types]]
+            name = "StatusCode"
+            kind = "enum"
+            variants = ["Ok", "InvalidArgument"]
+
+            [[types]]
+            name = "u8"
+            kind = "primitive"
+
+            [[types]]
+            name = "u32"
+            kind = "primitive"
+
+            [[functions]]
+            name = "acacia_save_list_slots"
+            returns = "StatusCode"
+            params = [
+                { name = "out_buf", type = "*mut u8" },
+                { name = "buf_len", type = "u32" },
+                { name = "out_written", type = "*mut u32", web_single_value = true },
+            ]
+        "#,
+        )
+        .unwrap();
+
+        let content = emit_web_bridge_js(&model);
+        assert!(content.contains(
+            "{ kind: \"ptr\", inner: \"u32\", size: 4, align: 4, mutable: true, pointerDepth: 1, lengthParam: null },"
+        ));
+    }
 
     #[test]
     fn c_bridge_maps_i64_to_stdint_type() {

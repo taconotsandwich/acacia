@@ -111,6 +111,8 @@ pub struct ParamDesc {
     pub name: String,
     #[serde(rename = "type")]
     pub ty: String,
+    #[serde(default)]
+    pub web_single_value: bool,
 }
 
 /// A native engine component exposed to C# as a managed wrapper.

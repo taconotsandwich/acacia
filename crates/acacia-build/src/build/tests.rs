@@ -448,10 +448,11 @@ fn web_bridge_and_boot_config_are_split_from_web_managed_orchestrator() {
 fn web_browser_exports_use_uniform_reverse_dispatch() {
     let generated = emit_web_browser_exports_cs();
     assert!(generated.contains("public static int BrowserManagedVersion() => 5;"));
+    assert!(
+        generated.contains("public static int BrowserDispatchPacket(int packetPtr, int packetLen)")
+    );
     assert!(generated
-        .contains("public static uint BrowserDispatchPacket(int packetPtr, int packetLen)"));
-    assert!(generated
-        .contains("ScriptBridge.InvokeDispatchPacket((nint)packetPtr, checked((uint)packetLen));"));
+        .contains("checked((int)ScriptBridge.InvokeDispatchPacket((nint)packetPtr, checked((uint)packetLen)));"));
     for removed in [
         "BrowserOnAwake",
         "BrowserOnEnable",

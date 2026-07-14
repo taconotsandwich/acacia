@@ -20,20 +20,5 @@ pub fn retain_managed_pinvoke_exports() {
     // from the engine's Rust module tree the way this hand-list used to.
     super::retain_generated_ffi_exports();
 
-    retain_script_control_exports();
-
     legacy::retain_legacy_ffi_exports();
-}
-
-fn retain_script_control_exports() {
-    extern "C" {
-        fn acacia_script_report_engine_access_fatal();
-        fn acacia_script_overlay_begin();
-        fn acacia_script_overlay_end();
-        fn acacia_script_collect_handles();
-    }
-    retain_ffi_symbol(acacia_script_report_engine_access_fatal as *const () as usize);
-    retain_ffi_symbol(acacia_script_overlay_begin as *const () as usize);
-    retain_ffi_symbol(acacia_script_overlay_end as *const () as usize);
-    retain_ffi_symbol(acacia_script_collect_handles as *const () as usize);
 }
