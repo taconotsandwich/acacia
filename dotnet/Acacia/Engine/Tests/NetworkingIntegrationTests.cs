@@ -1134,8 +1134,123 @@ public sealed class NetworkingIntegrationTests : IDisposable
         Assert.True(socket.AbortCalled);
         Assert.InRange(
             elapsed.ElapsedMilliseconds,
-            ManagedWebSocketNetBackend.RejectionCloseTimeoutMilliseconds / 2,
+            ManagedWebSocketNetBackend.CloseHandshakeTimeoutMilliseconds / 2,
             1500);
+    }
+
+    [Fact]
+    public async Task ManagedWebSocketBackend_DisconnectOfHangingPeerIsBoundedAndIdempotent()
+    {
+        using var backend = new ManagedWebSocketNetBackend();
+        using var socket = new HangingCloseWebSocket();
+        var peer = new ClientId(71);
+        backend.AttachPeerForTesting(peer, socket);
+        var elapsed = Stopwatch.StartNew();
+
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => backend.Disconnect(peer))));
+        await socket.CloseEntered.WaitAsync(TimeSpan.FromSeconds(2));
+        await WaitForAsync(() => backend.ConnectionsSnapshot().Count == 0);
+
+        elapsed.Stop();
+        Assert.Equal(1, socket.CloseOutputCallCount);
+        Assert.True(socket.CloseCancellationObserved);
+        Assert.True(socket.AbortCalled);
+        Assert.InRange(
+            elapsed.ElapsedMilliseconds,
+            ManagedWebSocketNetBackend.CloseHandshakeTimeoutMilliseconds / 2,
+            1500);
+        var events = new FfiNetEvent[4];
+        Assert.Equal(1, backend.DrainEvents(events));
+        Assert.Equal((byte)1, events[0].Kind);
+        Assert.Equal((byte)0, events[0].DisconnectReason);
+        Assert.Equal(0, backend.DrainEvents(events));
+    }
+
+    [Fact]
+    public async Task ManagedWebSocketBackend_DisconnectCancelsSendsWithoutErrorEvent()
+    {
+        using var backend = new ManagedWebSocketNetBackend();
+        using var socket = new ControlledSendWebSocket();
+        var peer = new ClientId(72);
+        backend.AttachPeerForTesting(peer, socket);
+        backend.SendBytes(peer, 37, ChannelKind.ReliableOrdered, new byte[] { 1 });
+        _ = await socket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+
+        backend.Disconnect(peer);
+        await WaitForAsync(() => backend.ConnectionsSnapshot().Count == 0);
+        await WaitForAsync(() => backend.PendingOutboundSendCount == 0);
+
+        Assert.Equal(0, backend.PendingOutboundFrameBytes);
+        Assert.Equal(WebSocketState.Aborted, socket.State);
+        var events = new FfiNetEvent[4];
+        Assert.Equal(1, backend.DrainEvents(events));
+        Assert.Equal((byte)1, events[0].Kind);
+        Assert.Equal((byte)0, events[0].DisconnectReason);
+    }
+
+    [Fact]
+    public async Task ManagedWebSocketBackend_SendFailureAbortsSocketAndOrdersTerminalEvents()
+    {
+        using var backend = new ManagedWebSocketNetBackend();
+        using var socket = new FailingSendWebSocket();
+        var peer = new ClientId(75);
+        backend.AttachPeerForTesting(peer, socket);
+        Task<WebSocketReceiveResult> receive = socket.ReceiveAsync(
+            new ArraySegment<byte>(new byte[1]),
+            CancellationToken.None);
+
+        backend.SendBytes(peer, 43, ChannelKind.ReliableOrdered, new byte[] { 1 });
+
+        await socket.Aborted.WaitAsync(TimeSpan.FromSeconds(2));
+        await Assert.ThrowsAsync<WebSocketException>(async () =>
+        {
+            _ = await receive.WaitAsync(TimeSpan.FromSeconds(2));
+        });
+        await WaitForAsync(() => backend.ConnectionsSnapshot().Count == 0);
+        await WaitForAsync(() => backend.PendingOutboundSendCount == 0);
+
+        Assert.Equal(WebSocketState.Aborted, socket.State);
+        Assert.Equal(0, backend.PendingOutboundFrameBytes);
+        var events = new FfiNetEvent[4];
+        Assert.Equal(2, backend.DrainEvents(events));
+        Assert.Equal((byte)2, events[0].Kind);
+        Assert.Equal((byte)1, events[1].Kind);
+        Assert.Equal((byte)2, events[1].DisconnectReason);
+        Assert.Equal(0, backend.DrainEvents(events));
+    }
+
+    [Fact]
+    public async Task ManagedWebSocketBackend_DisconnectingPeerDoesNotBlockBroadcast()
+    {
+        using var backend = new ManagedWebSocketNetBackend();
+        using var closingSocket = new HangingCloseWebSocket();
+        using var healthySocket = new ControlledSendWebSocket();
+        var closingPeer = new ClientId(73);
+        var healthyPeer = new ClientId(74);
+        backend.AttachPeerForTesting(closingPeer, closingSocket);
+        backend.AttachPeerForTesting(healthyPeer, healthySocket);
+
+        backend.Disconnect(closingPeer);
+        await closingSocket.CloseEntered.WaitAsync(TimeSpan.FromSeconds(2));
+        NetException disconnected = Assert.Throws<NetException>(() =>
+            backend.SendBytes(
+                closingPeer,
+                41,
+                ChannelKind.ReliableOrdered,
+                new byte[] { 1 }));
+        Assert.Equal(NetError.NotConnected, disconnected.Error);
+
+        backend.BroadcastBytes(41, ChannelKind.ReliableOrdered, new byte[] { 9 });
+        ControlledSend healthy = await healthySocket.NextSendAsync()
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(2));
+        healthy.Complete();
+        await WaitForAsync(() => backend.PendingOutboundSendCount == 0);
+
+        Assert.Equal(new byte[] { 9 }, DecodeManagedPayload(healthy));
+        Assert.Equal(0, closingSocket.SendCallCount);
+        await WaitForAsync(() => backend.ConnectionsSnapshot().Count == 1);
+        Assert.Contains(healthyPeer, backend.ConnectionsSnapshot());
     }
 
     [Fact]
@@ -2928,11 +3043,79 @@ public sealed class NetworkingIntegrationTests : IDisposable
         }
     }
 
+    private sealed class FailingSendWebSocket : WebSocket
+    {
+        private readonly TaskCompletionSource<bool> _aborted = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<WebSocketReceiveResult> _receive = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        private WebSocketState _state = WebSocketState.Open;
+
+        public override WebSocketCloseStatus? CloseStatus => null;
+        public override string? CloseStatusDescription => null;
+        public override WebSocketState State => _state;
+        public override string? SubProtocol => null;
+
+        internal Task Aborted => _aborted.Task;
+
+        public override void Abort()
+        {
+            _state = WebSocketState.Aborted;
+            _aborted.TrySetResult(true);
+            _receive.TrySetException(new WebSocketException("controlled receive abort"));
+        }
+
+        public override Task CloseAsync(
+            WebSocketCloseStatus closeStatus,
+            string? statusDescription,
+            CancellationToken cancellationToken)
+        {
+            _state = WebSocketState.Closed;
+            return Task.CompletedTask;
+        }
+
+        public override Task CloseOutputAsync(
+            WebSocketCloseStatus closeStatus,
+            string? statusDescription,
+            CancellationToken cancellationToken)
+        {
+            _state = WebSocketState.CloseSent;
+            return Task.CompletedTask;
+        }
+
+        public override void Dispose()
+        {
+            _state = WebSocketState.Closed;
+            _aborted.TrySetResult(true);
+            _receive.TrySetException(new ObjectDisposedException(nameof(FailingSendWebSocket)));
+        }
+
+        public override Task<WebSocketReceiveResult> ReceiveAsync(
+            ArraySegment<byte> buffer,
+            CancellationToken cancellationToken) => _receive.Task.WaitAsync(cancellationToken);
+
+        public override Task SendAsync(
+            ArraySegment<byte> buffer,
+            WebSocketMessageType messageType,
+            bool endOfMessage,
+            CancellationToken cancellationToken) =>
+            Task.FromException(new WebSocketException("controlled send failure"));
+
+        public override ValueTask SendAsync(
+            ReadOnlyMemory<byte> buffer,
+            WebSocketMessageType messageType,
+            bool endOfMessage,
+            CancellationToken cancellationToken) =>
+            ValueTask.FromException(new WebSocketException("controlled send failure"));
+    }
+
     private sealed class HangingCloseWebSocket : WebSocket
     {
         private WebSocketState _state = WebSocketState.Open;
         private readonly TaskCompletionSource<bool> _closeEntered = new(
             TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _closeOutputCallCount;
+        private int _sendCallCount;
 
         public override WebSocketCloseStatus? CloseStatus => null;
         public override string? CloseStatusDescription => null;
@@ -2940,6 +3123,8 @@ public sealed class NetworkingIntegrationTests : IDisposable
         public override string? SubProtocol => null;
         internal bool AbortCalled { get; private set; }
         internal bool CloseCancellationObserved { get; private set; }
+        internal int CloseOutputCallCount => Volatile.Read(ref _closeOutputCallCount);
+        internal int SendCallCount => Volatile.Read(ref _sendCallCount);
         internal Task CloseEntered => _closeEntered.Task;
 
         public override void Abort()
@@ -2959,6 +3144,7 @@ public sealed class NetworkingIntegrationTests : IDisposable
             string? statusDescription,
             CancellationToken cancellationToken)
         {
+            Interlocked.Increment(ref _closeOutputCallCount);
             _closeEntered.TrySetResult(true);
             try
             {
@@ -2981,8 +3167,11 @@ public sealed class NetworkingIntegrationTests : IDisposable
             ArraySegment<byte> buffer,
             WebSocketMessageType messageType,
             bool endOfMessage,
-            CancellationToken cancellationToken) =>
-            Task.FromException(new NotSupportedException());
+            CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _sendCallCount);
+            return Task.FromException(new NotSupportedException());
+        }
     }
 
     private sealed class StopFailsOnceBackend : INetBackend
