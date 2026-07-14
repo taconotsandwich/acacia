@@ -109,6 +109,7 @@ pub(super) fn commit_pending_updates(
         .then_some(tick);
     state.record_sent_message(heartbeat_due_tick);
     for update in pending {
+        state.mark_sent((update.entity, update.component));
         let inserted = if update.replace_existing {
             state.replace_pending(update.entity, update.component, tick, update.bytes)
         } else {

@@ -131,6 +131,7 @@ mod tests {
                 tick: 1,
                 spawns: Vec::new(),
                 despawns: Vec::new(),
+                removals: Vec::new(),
                 entries: Vec::new(),
             },
         });

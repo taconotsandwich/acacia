@@ -4,6 +4,7 @@ mod client;
 mod client_apply;
 mod server;
 mod server_identity;
+mod server_removal;
 mod server_send;
 mod state;
 

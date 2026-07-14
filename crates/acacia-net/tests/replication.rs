@@ -65,6 +65,7 @@ fn make_server(fabric: &LoopbackFabric, port: u16) -> App {
         .same_thread();
     let rep = ReplicationPlugin::server(&plugin);
     rep.replicate::<Health>();
+    rep.replicate::<VersionedReplicated>();
     app.add_plugin(plugin);
     app.add_plugin(rep);
     app.world
@@ -85,6 +86,7 @@ fn make_client(fabric: &LoopbackFabric, port: u16) -> App {
         .same_thread();
     let rep = ReplicationPlugin::client(&plugin);
     rep.replicate::<Health>();
+    rep.replicate::<VersionedReplicated>();
     app.add_plugin(plugin);
     app.add_plugin(rep);
     app.run_once();

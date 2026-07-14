@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use acacia_core::{ComponentTypeId, Entity};
@@ -16,6 +16,7 @@ use crate::replication::wire::{
 };
 
 use super::server_identity;
+use super::server_removal;
 use super::server_send;
 use super::state::{
     CacheEntry, ReplicationBudgets, ReplicationChangeReader, ReplicationRemovals, ReplicationState,
@@ -36,6 +37,7 @@ struct OutboundBatch {
     conn: crate::core::net::ConnectionId,
     message: ReplicationMessage,
     pending: Vec<PendingUpdate>,
+    removed_components: Vec<(Entity, ComponentTypeId)>,
     entering: Vec<(NetworkEntityId, Entity)>,
     leaving: Vec<(NetworkEntityId, Entity)>,
 }
@@ -79,6 +81,10 @@ pub(crate) fn net_sync_server(world: &mut World) {
         .iter()
         .map(|r| (r.rust_type_id, r.encode_full.clone(), r.wire_id))
         .collect();
+    let wire_ids_by_rust: HashMap<ComponentTypeId, _> = registered_types
+        .iter()
+        .map(|(rust_type_id, _, wire_id)| (*rust_type_id, *wire_id))
+        .collect();
 
     let tick = {
         let clock = match world.get_resource_mut::<ReplicationClock>() {
@@ -104,7 +110,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
             .remove(key.0, key.1);
         world
             .resource_mut::<ReplicationAcks>()
-            .remove_membership(key);
+            .queue_component_removal(key);
     }
 
     for (rust_tid, encode_full, wire_id) in &registered_types {
@@ -128,7 +134,9 @@ pub(crate) fn net_sync_server(world: &mut World) {
             world
                 .resource_mut::<ReplicationTicks>()
                 .mark_changed(entity, *rust_tid, tick);
-            world.resource_mut::<ReplicationAcks>().mark_dirty(key);
+            let acks = world.resource_mut::<ReplicationAcks>();
+            acks.cancel_component_removal(key);
+            acks.mark_dirty(key);
         }
     }
 
@@ -235,7 +243,14 @@ pub(crate) fn net_sync_server(world: &mut World) {
     let max_message_frame_bytes = budgets
         .max_frame_bytes_per_message
         .min(crate::core::codec::MAX_FRAME_BYTES);
-    let conn_states: Vec<(crate::core::net::ConnectionId, usize, usize, bool, Vec<_>)> = {
+    let conn_states: Vec<(
+        crate::core::net::ConnectionId,
+        usize,
+        usize,
+        bool,
+        Vec<_>,
+        Vec<_>,
+    )> = {
         let acks = world.resource_mut::<ReplicationAcks>();
         connections
             .iter()
@@ -250,12 +265,14 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 let heartbeat_due = state.heartbeat_due();
                 let candidates =
                     state.take_dirty_keys(budgets.max_candidates_per_connection_per_tick);
+                let removal_candidates = state.component_removal_keys().collect();
                 (
                     *conn,
                     pending_count,
                     pending_bytes,
                     heartbeat_due,
                     candidates,
+                    removal_candidates,
                 )
             })
             .collect()
@@ -264,7 +281,15 @@ pub(crate) fn net_sync_server(world: &mut World) {
     let mut outbound = Vec::<OutboundBatch>::new();
     let mut dirty_requeues = Vec::new();
 
-    for (conn, pending_count, pending_snapshot_bytes, heartbeat_due, candidates) in &conn_states {
+    for (
+        conn,
+        pending_count,
+        pending_snapshot_bytes,
+        heartbeat_due,
+        candidates,
+        removal_candidates,
+    ) in &conn_states
+    {
         // Per-connection relevancy filter. None => no interest gating in
         // effect for this conn (either feature off, tracker missing, or
         // the conn has no registered relevancy set). Some(empty) means
@@ -284,7 +309,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
             &desired_entities,
             max_message_frame_bytes,
         );
-        let leaving = identity_plan.leaving;
+        let leaving = identity_plan.leaving.clone();
         let despawns: Vec<_> = leaving.iter().map(|(network_id, _)| *network_id).collect();
 
         let mut entries: Vec<DeltaEntry> = Vec::new();
@@ -297,6 +322,15 @@ pub(crate) fn net_sync_server(world: &mut World) {
                     .len()
                     .saturating_mul(NETWORK_ENTITY_ID_ENCODED_BYTES),
             );
+        let removal_plan = server_removal::plan(
+            &identity,
+            &identity_plan,
+            &desired_entities,
+            removal_candidates,
+            &wire_ids_by_rust,
+            max_message_frame_bytes.saturating_sub(message_frame_bytes),
+        );
+        message_frame_bytes = message_frame_bytes.saturating_add(removal_plan.encoded_bytes);
         let mut pending_updates: Vec<PendingUpdate> = Vec::new();
         let mut projected_pending_count = *pending_count;
         let mut projected_pending_bytes = *pending_snapshot_bytes;
@@ -448,7 +482,13 @@ pub(crate) fn net_sync_server(world: &mut World) {
 
         let spawns: Vec<_> = entering.iter().map(|(network_id, _)| *network_id).collect();
         debug_assert!(spawns.len() <= MAX_STRUCTURAL_ENTITIES_PER_MESSAGE);
-        if (!spawns.is_empty() || !despawns.is_empty() || !entries.is_empty() || *heartbeat_due)
+        let removed_components = removal_plan.keys;
+        let removals = removal_plan.wire;
+        if (!spawns.is_empty()
+            || !despawns.is_empty()
+            || !removals.is_empty()
+            || !entries.is_empty()
+            || *heartbeat_due)
             && message_frame_bytes <= max_message_frame_bytes
         {
             outbound.push(OutboundBatch {
@@ -457,9 +497,11 @@ pub(crate) fn net_sync_server(world: &mut World) {
                     tick,
                     spawns,
                     despawns,
+                    removals,
                     entries,
                 },
                 pending: pending_updates,
+                removed_components,
                 entering,
                 leaving,
             });
@@ -535,6 +577,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
         let state = world
             .resource_mut::<ReplicationAcks>()
             .ensure(batch.conn);
+        state.commit_component_removals(batch.removed_components);
         for (network_id, entity) in batch.leaving {
             if sent.message.despawns.contains(&network_id) {
                 state.forget_entity(entity);

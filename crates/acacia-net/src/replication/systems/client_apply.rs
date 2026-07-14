@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use acacia_core::Entity;
+use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
 
 use crate::core::net::ConnectionId;
@@ -9,12 +9,13 @@ use crate::replication::entity::{
 };
 use crate::replication::registry::ReplicationRegistry;
 use crate::replication::wire::{
-    ReplicatedTypeId, ReplicationMessage, MAX_REPLICATION_ENTRIES_PER_MESSAGE,
-    MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
+    ReplicatedTypeId, ReplicationMessage, MAX_COMPONENT_REMOVALS_PER_MESSAGE,
+    MAX_REPLICATION_ENTRIES_PER_MESSAGE, MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
 };
 
 #[derive(Clone)]
 struct ApplyRecord {
+    rust_type_id: ComponentTypeId,
     prepare_full: crate::replication::registry::PrepareFullFn,
     prepare_delta: crate::replication::registry::PrepareDeltaFn,
 }
@@ -24,7 +25,16 @@ struct PreparedComponent {
     apply: crate::replication::registry::PreparedComponentApply,
 }
 
-pub(super) struct PreparedMessage(Vec<PreparedComponent>);
+struct PreparedRemoval {
+    entity: Entity,
+    rust_type_id: ComponentTypeId,
+    wire_id: ReplicatedTypeId,
+}
+
+pub(super) struct PreparedMessage {
+    removals: Vec<PreparedRemoval>,
+    components: Vec<PreparedComponent>,
+}
 
 pub(super) fn prepare_message(
     world: &World,
@@ -38,14 +48,57 @@ pub(super) fn prepare_message(
         .ok_or_else(|| "NetworkEntityMappings is missing".to_owned())?;
     let spawn_ids: HashSet<_> = message.spawns.iter().copied().collect();
     let despawn_ids: HashSet<_> = message.despawns.iter().copied().collect();
-    let mut component_keys = HashSet::with_capacity(message.entries.len());
+    let mut component_keys = HashSet::with_capacity(message.entries.len() + message.removals.len());
+    let mut removals = Vec::with_capacity(message.removals.len());
+    for removal in &message.removals {
+        if !component_keys.insert((removal.entity, removal.type_id)) {
+            return Err(format!(
+                "duplicate component removal ({:?}, 0x{:016x})",
+                removal.entity, removal.type_id
+            ));
+        }
+        if spawn_ids.contains(&removal.entity) || despawn_ids.contains(&removal.entity) {
+            return Err(format!(
+                "component removal for {:?} conflicts with an entity structural change",
+                removal.entity
+            ));
+        }
+        let wire_id = ReplicatedTypeId(removal.type_id);
+        let record = apply_table.get(&wire_id).ok_or_else(|| {
+            format!(
+                "component removal wire id 0x{:016x} is not registered",
+                removal.type_id
+            )
+        })?;
+        require_active_removal_mapping(world, mappings, peer, removal.entity)?;
+        let entity = mappings
+            .resolve_inbound(peer, removal.entity)
+            .map_err(|error| error.to_string())?
+            .ok_or_else(|| {
+                format!(
+                    "component removal identity {:?} is not mapped",
+                    removal.entity
+                )
+            })?;
+        if !world.has_component_by_id(entity, record.rust_type_id) {
+            return Err(format!(
+                "component removal identity {:?} does not hold type 0x{:016x}",
+                removal.entity, removal.type_id
+            ));
+        }
+        removals.push(PreparedRemoval {
+            entity,
+            rust_type_id: record.rust_type_id,
+            wire_id,
+        });
+    }
     let mut hydrated = HashSet::with_capacity(message.spawns.len());
-    let mut prepared = Vec::with_capacity(message.entries.len());
+    let mut components = Vec::with_capacity(message.entries.len());
 
     for entry in &message.entries {
         if !component_keys.insert((entry.entity, entry.type_id)) {
             return Err(format!(
-                "duplicate component identity ({:?}, 0x{:016x})",
+                "duplicate or conflicting component identity ({:?}, 0x{:016x})",
                 entry.entity, entry.type_id
             ));
         }
@@ -69,7 +122,7 @@ pub(super) fn prepare_message(
                     entry.entity
                 ));
             }
-            prepared.push(PreparedComponent {
+            components.push(PreparedComponent {
                 network_id: entry.entity,
                 apply: (record.prepare_full)(&entry.payload)?,
             });
@@ -87,7 +140,7 @@ pub(super) fn prepare_message(
         } else {
             (record.prepare_delta)(world, entity, &entry.payload)?
         };
-        prepared.push(PreparedComponent {
+        components.push(PreparedComponent {
             network_id: entry.entity,
             apply,
         });
@@ -97,7 +150,10 @@ pub(super) fn prepare_message(
             "spawn identity {unhydrated:?} has no full component hydration"
         ));
     }
-    Ok(PreparedMessage(prepared))
+    Ok(PreparedMessage {
+        removals,
+        components,
+    })
 }
 
 fn build_apply_table(world: &World) -> HashMap<ReplicatedTypeId, ApplyRecord> {
@@ -108,6 +164,7 @@ fn build_apply_table(world: &World) -> HashMap<ReplicatedTypeId, ApplyRecord> {
             (
                 record.wire_id,
                 ApplyRecord {
+                    rust_type_id: record.rust_type_id,
                     prepare_full: record.prepare_full.clone(),
                     prepare_delta: record.prepare_delta.clone(),
                 },
@@ -132,6 +189,13 @@ fn validate_structure(
         || message.despawns.len() > MAX_STRUCTURAL_ENTITIES_PER_MESSAGE
     {
         return Err("structural entry count exceeds the bounded limit".to_owned());
+    }
+    if message.removals.len() > MAX_COMPONENT_REMOVALS_PER_MESSAGE {
+        return Err(format!(
+            "component removal count {} exceeds {}",
+            message.removals.len(),
+            MAX_COMPONENT_REMOVALS_PER_MESSAGE
+        ));
     }
     let mappings = world
         .get_resource::<NetworkEntityMappings>()
@@ -260,6 +324,40 @@ fn require_active_mapping(
     Ok(())
 }
 
+fn require_active_removal_mapping(
+    world: &World,
+    mappings: &NetworkEntityMappings,
+    peer: ConnectionId,
+    network_id: NetworkEntityId,
+) -> Result<(), String> {
+    match mappings
+        .inbound_state(peer, network_id, InboundEntityDomain::Components)
+        .map_err(|error| error.to_string())?
+    {
+        Some(InboundEntityLeaseState::Active) => {}
+        Some(InboundEntityLeaseState::Reserved) => {
+            return Err(format!(
+                "reserved identity {network_id:?} carries a component removal"
+            ));
+        }
+        None => {
+            return Err(format!(
+                "component removal identity {network_id:?} has no component-domain lease"
+            ));
+        }
+    }
+    let entity = mappings
+        .resolve_inbound(peer, network_id)
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| format!("component removal identity {network_id:?} is not mapped"))?;
+    if !world.is_alive(entity) {
+        return Err(format!(
+            "component removal identity {network_id:?} resolves to dead local entity {entity:?}"
+        ));
+    }
+    Ok(())
+}
+
 pub(super) fn apply_message(
     world: &mut World,
     peer: ConnectionId,
@@ -284,6 +382,15 @@ pub(super) fn apply_message(
         }
     }
 
+    let PreparedMessage {
+        removals,
+        components,
+    } = prepared;
+    for removal in removals {
+        world.remove_component_by_id(removal.entity, removal.rust_type_id)?;
+        forget_interpolated_component(world, removal.entity, removal.wire_id);
+    }
+
     let mut spawned = Vec::with_capacity(message.spawns.len());
     for network_id in &message.spawns {
         let acquisition = acquire_spawn(world, peer, *network_id);
@@ -301,7 +408,7 @@ pub(super) fn apply_message(
         });
     }
 
-    for component in prepared.0 {
+    for component in components {
         let entity = world
             .resource::<NetworkEntityMappings>()
             .resolve_inbound(peer, component.network_id)
@@ -427,5 +534,19 @@ fn forget_interpolated_entity(world: &mut World, entity: Entity) {
     }
 }
 
+#[cfg(feature = "interpolation")]
+fn forget_interpolated_component(world: &mut World, entity: Entity, wire_id: ReplicatedTypeId) {
+    let forget = world
+        .get_resource::<crate::interpolation::registry::InterpolationRegistry>()
+        .and_then(|registry| registry.by_wire(wire_id))
+        .map(|record| record.forget_entity.clone());
+    if let Some(forget) = forget {
+        forget(world, entity);
+    }
+}
+
 #[cfg(not(feature = "interpolation"))]
 fn forget_interpolated_entity(_world: &mut World, _entity: Entity) {}
+
+#[cfg(not(feature = "interpolation"))]
+fn forget_interpolated_component(_world: &mut World, _entity: Entity, _wire_id: ReplicatedTypeId) {}

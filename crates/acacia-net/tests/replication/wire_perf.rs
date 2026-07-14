@@ -12,6 +12,7 @@ fn replication_wire_rejects_oversize_vec_header() {
         tick: 42,
         spawns: vec![NetworkEntityId::new(1).unwrap()],
         despawns: Vec::new(),
+        removals: Vec::new(),
         entries: vec![DeltaEntry {
             entity: NetworkEntityId::new(1).unwrap(),
             type_id: 0,
@@ -26,11 +27,12 @@ fn replication_wire_rejects_oversize_vec_header() {
     //   bytes[4..12]  = spawns.len() (u64)
     //   bytes[12..20] = spawns[0]
     //   bytes[20..28] = despawns.len() (u64)
-    //   bytes[28..36] = entries.len() (u64)
-    //   bytes[36..]   = entries
+    //   bytes[28..36] = removals.len() (u64)
+    //   bytes[36..44] = entries.len() (u64)
+    //   bytes[44..]   = entries
     //
     // Sanity-check the original length header before tampering.
-    let orig_len = u64::from_le_bytes(bytes[28..36].try_into().unwrap());
+    let orig_len = u64::from_le_bytes(bytes[36..44].try_into().unwrap());
     assert_eq!(orig_len, 1, "wire format moved; update this test");
 
     // Overwrite the length header with a wildly oversized value. 1e6 entries
@@ -38,7 +40,7 @@ fn replication_wire_rejects_oversize_vec_header() {
     // MAX_APPLICATION_PAYLOAD_BYTES. bincode's `with_limit` should bail before
     // the Vec ever grows.
     let crafted_len: u64 = 1_000_000;
-    bytes[28..36].copy_from_slice(&crafted_len.to_le_bytes());
+    bytes[36..44].copy_from_slice(&crafted_len.to_le_bytes());
 
     // Sanity: the entire tampered buffer is still tiny (the real payload
     // didn't grow). This is exactly the asymmetry the DoS exploits.

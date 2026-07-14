@@ -5,7 +5,9 @@ use acacia_core::{ComponentTypeId, Entity};
 use crate::core::error::NetError;
 use crate::replication::acks::{ClientAckCursor, ConnectionAckState};
 use crate::replication::entity::NetworkEntityId;
-use crate::replication::wire::{DeltaEntry, ReplicatedTypeId, ReplicationMessage};
+use crate::replication::wire::{
+    ComponentRemoval, DeltaEntry, ReplicatedTypeId, ReplicationMessage,
+};
 
 use super::client::{send_pending_ack_with, tick_is_newer, tick_is_newest};
 use super::server::{send_outbound_with, PendingUpdate};
@@ -102,6 +104,7 @@ fn outbound_backpressure_does_not_create_pending_state() {
         tick: 11,
         spawns: Vec::new(),
         despawns: Vec::new(),
+        removals: Vec::new(),
         entries: vec![DeltaEntry {
             entity: network_id(1),
             type_id: 3,
@@ -169,6 +172,7 @@ fn oversized_batch_splits_once_and_requeues_the_tail() {
         tick: 11,
         spawns: Vec::new(),
         despawns: Vec::new(),
+        removals: Vec::new(),
         entries: keys
             .iter()
             .enumerate()
@@ -228,6 +232,7 @@ fn backpressure_after_split_requeues_the_whole_batch_in_order() {
         tick: 11,
         spawns: Vec::new(),
         despawns: Vec::new(),
+        removals: Vec::new(),
         entries: keys
             .iter()
             .enumerate()
@@ -276,6 +281,7 @@ fn singleton_oversize_is_quarantined_until_the_value_changes() {
         tick: 11,
         spawns: Vec::new(),
         despawns: Vec::new(),
+        removals: Vec::new(),
         entries: vec![DeltaEntry {
             entity: network_id(1),
             type_id: 3,
@@ -306,6 +312,53 @@ fn singleton_oversize_is_quarantined_until_the_value_changes() {
     state.mark_oversized(key);
     state.remove_membership(key);
     assert_eq!(state.oversized_len(), 0);
+}
+
+#[test]
+fn removal_backpressure_and_readd_keep_state_transactional() {
+    use crate::core::net::ConnectionId;
+
+    let conn = ConnectionId(8);
+    let key = (Entity::new(1, 1), ComponentTypeId(9));
+    let mut state = ConnectionAckState::new();
+    state.mark_sent(key);
+    state.queue_component_removal(key);
+    let message = ReplicationMessage {
+        tick: 12,
+        spawns: Vec::new(),
+        despawns: Vec::new(),
+        removals: vec![ComponentRemoval {
+            entity: network_id(1),
+            type_id: 3,
+        }],
+        entries: Vec::new(),
+    };
+
+    let failed = send_outbound_with(
+        &mut state,
+        conn,
+        message.clone(),
+        Vec::new(),
+        |_conn, _message| Err(NetError::Backpressure),
+    );
+    assert!(matches!(failed, Err(NetError::Backpressure)));
+    assert_eq!(state.component_removal_keys().collect::<Vec<_>>(), vec![key]);
+
+    state.cancel_component_removal(key);
+    assert!(state.component_removal_keys().next().is_none());
+    state.queue_component_removal(key);
+    assert_eq!(state.component_removal_keys().collect::<Vec<_>>(), vec![key]);
+
+    send_outbound_with(
+        &mut state,
+        conn,
+        message,
+        Vec::new(),
+        |_conn, _message| Ok::<(), NetError>(()),
+    )
+    .unwrap();
+    state.commit_component_removals([key]);
+    assert!(state.component_removal_keys().next().is_none());
 }
 
 #[test]
@@ -346,6 +399,7 @@ fn heartbeat_backpressure_keeps_the_heartbeat_retryable() {
         tick: 18,
         spawns: Vec::new(),
         despawns: Vec::new(),
+        removals: Vec::new(),
         entries: Vec::new(),
     };
 

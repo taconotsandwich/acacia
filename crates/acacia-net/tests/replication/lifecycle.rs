@@ -275,14 +275,101 @@ fn removed_component_state_is_bounded_across_readd_churn() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// bincode wire-format size cap on Vec<_> length headers.
-//
-// bincode 1.x's default `deserialize` has no upper bound on declared
-// sequence lengths. A hostile peer can ship a frame whose internal
-// `entries: Vec<DeltaEntry>` length-prefix claims, say, 1e6 -- bincode
-// pre-allocates `Vec::with_capacity(1e6)` before validating that the
-// remaining bytes can actually fill it, which is a cheap DoS amplification
-// vector. Our shared `bounded_bincode_options()` caps total decoded bytes
-// at MAX_FRAME_BYTES so the worst case is O(MAX_FRAME_BYTES) per frame.
-// ---------------------------------------------------------------------------
+#[test]
+fn removing_one_component_preserves_the_mapped_entity_and_other_state() {
+    let fabric = LoopbackFabric::new();
+    let mut server = make_server(&fabric, 7180);
+    let mut client = make_client(&fabric, 7181);
+    client.world.resource::<Net>().connect(addr(7180)).unwrap();
+    assert!(pump_until(
+        &mut server,
+        &mut client,
+        |server, _client| !server.world.resource::<Net>().connections().is_empty(),
+        50,
+    ));
+
+    let server_entity = server.world.spawn();
+    server.world.insert(
+        server_entity,
+        Health {
+            current: 100.0,
+            max: 100.0,
+        },
+    );
+    server
+        .world
+        .insert(server_entity, VersionedReplicated { value: 7 });
+    let connection = server.world.resource::<Net>().connections()[0];
+    let health_type = ComponentTypeId::of::<Health>();
+    let versioned_type = ComponentTypeId::of::<VersionedReplicated>();
+
+    assert!(pump_until(
+        &mut server,
+        &mut client,
+        |server, client| {
+            let acknowledged = server
+                .world
+                .resource::<ReplicationAcks>()
+                .get(connection)
+                .is_some_and(|state| {
+                    state.baselines.contains_key(&(server_entity, health_type))
+                        && state
+                            .baselines
+                            .contains_key(&(server_entity, versioned_type))
+                });
+            acknowledged
+                && mapped_client_entity(server, client, server_entity).is_some_and(|entity| {
+                    client.world.get_component::<Health>(entity).is_some()
+                        && client
+                            .world
+                            .get_component::<VersionedReplicated>(entity)
+                            == Some(&VersionedReplicated { value: 7 })
+                })
+        },
+        50,
+    ));
+    let client_entity = mapped_client_entity(&server, &client, server_entity).unwrap();
+
+    assert!(server.world.remove::<Health>(server_entity));
+    assert!(pump_until(
+        &mut server,
+        &mut client,
+        |server, client| {
+            mapped_client_entity(server, client, server_entity) == Some(client_entity)
+                && client
+                    .world
+                    .get_component::<Health>(client_entity)
+                    .is_none()
+                && client
+                    .world
+                    .get_component::<VersionedReplicated>(client_entity)
+                    == Some(&VersionedReplicated { value: 7 })
+        },
+        50,
+    ));
+    assert!(client.world.is_alive(client_entity));
+
+    server.world.insert(
+        server_entity,
+        Health {
+            current: 25.0,
+            max: 100.0,
+        },
+    );
+    assert!(pump_until(
+        &mut server,
+        &mut client,
+        |server, client| {
+            mapped_client_entity(server, client, server_entity) == Some(client_entity)
+                && client
+                    .world
+                    .get_component::<Health>(client_entity)
+                    .is_some_and(|health| health.current == 25.0)
+                && client
+                    .world
+                    .get_component::<VersionedReplicated>(client_entity)
+                    == Some(&VersionedReplicated { value: 7 })
+        },
+        50,
+    ));
+}

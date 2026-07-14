@@ -47,6 +47,28 @@ impl ConnectionIdentityPlan {
     }
 }
 
+#[cfg(test)]
+pub(super) fn identity_for_test(
+    network_ids: impl IntoIterator<Item = (Entity, NetworkEntityId)>,
+) -> IdentitySnapshot {
+    let network_ids: HashMap<_, _> = network_ids.into_iter().collect();
+    IdentitySnapshot {
+        registry_instance: 1,
+        replicated_entities: network_ids.keys().copied().collect(),
+        network_ids,
+    }
+}
+
+#[cfg(test)]
+pub(super) fn connection_plan_for_test(
+    previous: impl IntoIterator<Item = (Entity, NetworkEntityId)>,
+) -> ConnectionIdentityPlan {
+    ConnectionIdentityPlan {
+        previous_by_local: previous.into_iter().collect(),
+        leaving: Vec::new(),
+    }
+}
+
 pub(super) fn prepare(world: &mut World) -> Option<IdentitySnapshot> {
     let registry_instance = world.get_resource::<NetworkEntityRegistry>()?.instance();
     let binding = world

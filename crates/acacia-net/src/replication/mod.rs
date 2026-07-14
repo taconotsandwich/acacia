@@ -96,6 +96,7 @@ pub use script_reference::{
 };
 pub use ticks::{ReplicationClock, ReplicationTicks};
 pub use wire::{
-    DeltaEntry, ReplicatedTypeId, ReplicationAck, ReplicationMessage,
-    MAX_REPLICATION_ENTRIES_PER_MESSAGE, MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
+    ComponentRemoval, DeltaEntry, ReplicatedTypeId, ReplicationAck, ReplicationMessage,
+    MAX_COMPONENT_REMOVALS_PER_MESSAGE, MAX_REPLICATION_ENTRIES_PER_MESSAGE,
+    MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
 };

@@ -87,6 +87,7 @@ fn validation_rejects_duplicate_spawn_identity() {
         tick: 1,
         spawns: vec![id, id],
         despawns: Vec::new(),
+        removals: Vec::new(),
         entries: Vec::new(),
     };
 
@@ -119,6 +120,7 @@ fn validation_rejects_unknown_network_and_component_identities() {
         tick: 1,
         spawns: Vec::new(),
         despawns: Vec::new(),
+        removals: Vec::new(),
         entries: vec![DeltaEntry {
             entity: unknown_id,
             type_id: known_type.raw(),
@@ -137,6 +139,7 @@ fn validation_rejects_unknown_network_and_component_identities() {
         tick: 1,
         spawns: Vec::new(),
         despawns: Vec::new(),
+        removals: Vec::new(),
         entries: vec![DeltaEntry {
             entity: mapped_id,
             type_id: 11,
@@ -166,6 +169,7 @@ fn validation_rejects_unknown_network_and_component_identities() {
         tick: 1,
         spawns: Vec::new(),
         despawns: Vec::new(),
+        removals: Vec::new(),
         entries: vec![DeltaEntry {
             entity: reserved_id,
             type_id: known_type.raw(),
@@ -203,6 +207,7 @@ fn validation_dry_runs_every_payload_before_structural_apply() {
         tick: 1,
         spawns: vec![id],
         despawns: Vec::new(),
+        removals: Vec::new(),
         entries: vec![
             DeltaEntry {
                 entity: id,
@@ -225,6 +230,44 @@ fn validation_dry_runs_every_payload_before_structural_apply() {
         .resolve(peer, id)
         .is_none());
     assert_eq!(world.resource::<NetworkEntityMappings>().len(), 0);
+}
+
+#[test]
+fn validation_rejects_component_removal_conflicts() {
+    let mut world = empty_world(component_replication_registry());
+    world.register_clonable_component::<ComponentReplica>("ComponentReplica");
+    let peer = ConnectionId(4);
+    let id = network_id(1);
+    let entity = world.spawn();
+    world.add_component(entity, ComponentReplica(5));
+    world
+        .resource_mut::<NetworkEntityMappings>()
+        .insert(peer, id, entity, InboundEntityDomain::Components)
+        .unwrap();
+    let message = ReplicationMessage {
+        tick: 1,
+        spawns: Vec::new(),
+        despawns: Vec::new(),
+        removals: vec![ComponentRemoval {
+            entity: id,
+            type_id: 91,
+        }],
+        entries: vec![DeltaEntry {
+            entity: id,
+            type_id: 91,
+            full: true,
+            payload: Vec::new(),
+        }],
+    };
+
+    let error = prepare_message(&world, peer, &message)
+        .err()
+        .expect("removal and update for one component must conflict");
+    assert!(error.contains("duplicate or conflicting component identity"));
+    assert_eq!(
+        world.get_component::<ComponentReplica>(entity),
+        Some(&ComponentReplica(5))
+    );
 }
 
 #[test]
@@ -266,6 +309,7 @@ fn component_domain_release_preserves_ecs_ir_state_until_final_lease() {
         tick: 1,
         spawns: vec![network_id],
         despawns: Vec::new(),
+        removals: Vec::new(),
         entries: vec![DeltaEntry {
             entity: network_id,
             type_id: 91,
@@ -286,10 +330,38 @@ fn component_domain_release_preserves_ecs_ir_state_until_final_lease() {
         Some(&ComponentReplica(77))
     );
 
-    let despawn = ReplicationMessage {
+    let removal = ReplicationMessage {
         tick: 2,
         spawns: Vec::new(),
+        despawns: Vec::new(),
+        removals: vec![ComponentRemoval {
+            entity: network_id,
+            type_id: 91,
+        }],
+        entries: Vec::new(),
+    };
+    let prepared = prepare_message(&world, peer, &removal).unwrap();
+    apply_message(&mut world, peer, &removal, prepared).unwrap();
+    assert!(world.is_alive(entity));
+    assert!(world.get_component::<ComponentReplica>(entity).is_none());
+    assert!(world
+        .resource::<ManagedScriptStore>()
+        .contains(entity, script_type_id));
+    assert!(world
+        .get_component::<ScriptReferenceTable>(entity)
+        .is_some());
+    assert_eq!(
+        world
+            .resource::<NetworkEntityMappings>()
+            .inbound_state(peer, network_id, InboundEntityDomain::Components),
+        Ok(Some(InboundEntityLeaseState::Active))
+    );
+
+    let despawn = ReplicationMessage {
+        tick: 3,
+        spawns: Vec::new(),
         despawns: vec![network_id],
+        removals: Vec::new(),
         entries: Vec::new(),
     };
     let prepared = prepare_message(&world, peer, &despawn).unwrap();
