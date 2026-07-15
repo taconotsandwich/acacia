@@ -9,24 +9,10 @@
 //! - `NetError::Backpressure` returned on bounded queue full.
 //! - Unknown `MessageTypeId` is logged + dropped, not fatal.
 
-use std::net::SocketAddr;
-use std::time::Duration;
-
-use acacia_app::App;
-use acacia_net::core::plugin::TransportChoice;
-use acacia_net::{
-    core::channel::ChannelKind,
-    core::transport::loopback::{LoopbackFabric, LoopbackFaults},
-    Net, NetError, NetInbox, NetMessage, NetPlugin, Sender, SessionRole, SessionState,
-    TransportConfig,
-};
-#[cfg(not(target_arch = "wasm32"))]
-use proptest::prelude::*;
+use acacia_net::NetMessage;
 use serde::{Deserialize, Serialize};
 
-// ---------------------------------------------------------------------------
-// Snapshot: MessageTypeId for a fixed type is stable across builds.
-// ---------------------------------------------------------------------------
+mod support;
 
 #[derive(NetMessage, Serialize, Deserialize, Debug, PartialEq, Eq, Clone)]
 struct SnapMsg {
@@ -62,15 +48,6 @@ struct ConflictMsg {
     x: u8,
 }
 
-fn addr(port: u16) -> SocketAddr {
-    format!("127.0.0.1:{port}").parse().unwrap()
-}
-
-#[path = "core/hardening.rs"]
-mod hardening;
-#[path = "core/identity.rs"]
-mod identity;
-#[path = "core/session.rs"]
-mod session;
-#[path = "core/transport.rs"]
-mod transport;
+mod codec;
+mod lifecycle;
+mod loopback;

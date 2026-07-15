@@ -1,4 +1,9 @@
-use super::*;
+use super::support::*;
+use super::{ConflictMsg, Numbered, SnapMsg, UnknownMsg};
+
+// ---------------------------------------------------------------------------
+// Loopback ReliableOrdered: 1000 messages, asserted in-order.
+// ---------------------------------------------------------------------------
 
 #[test]
 fn loopback_reliable_ordered_in_order_1000() {
@@ -431,12 +436,3 @@ fn cancel_connect_supersedes_pending_dials() {
         "server should see at most 1 live connection after cancelled reconnect storm; saw {live}"
     );
 }
-
-// ---------------------------------------------------------------------------
-// W8.5 fix A4: `EncodeFullCache` skips `encode_full` for unchanged rows.
-//
-// We assert the resource exists after `ReplicationPlugin::server` builds
-// the App. The actual perf improvement is measured by the stress
-// harness; the unit invariant is "the cache is wired and the second
-// sync tick does not re-encode an unchanged component".
-// ---------------------------------------------------------------------------

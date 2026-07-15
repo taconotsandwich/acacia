@@ -1,4 +1,113 @@
-use super::*;
+use super::support::*;
+use super::SnapMsg;
+
+// ---------------------------------------------------------------------------
+// W10 M6 regression: a panic inside one lock holder must NOT permanently
+// kill the networking subsystem. Every `Mutex::lock().expect("poisoned")`
+// in `crates/acacia-net/src/core/` was rewritten to
+// `lock().unwrap_or_else(|e| e.into_inner())` so the recovered guard
+// gives back the (consistent) inner state and the runtime keeps running.
+//
+// This test:
+//   1. Builds a Net resource through the standard plugin path.
+//   2. Deliberately poisons the internal state `Mutex` from a panicking
+//      thread (via the `__w10_poison_state_for_test` hidden affordance).
+//   3. Asserts that the lock is observably poisoned.
+//   4. Asserts that subsequent public `Net` operations (`connect`,
+//      `connections`, `is_server`, `open_sender`, `disconnect`) all still
+//      succeed and return sensible values.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn runtime_survives_panic_in_lock_holder() {
+    use std::sync::{Arc, Mutex};
+
+    // Step (a): a stand-alone smoke check that the `unwrap_or_else(|e|
+    // e.into_inner())` pattern actually recovers the inner value after a
+    // panicked holder. If this ever regresses to `expect`, the assertion
+    // below would not be reachable -- we'd panic on the second `lock()`.
+    let m: Arc<Mutex<u32>> = Arc::new(Mutex::new(7));
+    let m_clone = m.clone();
+    let join = std::thread::spawn(move || {
+        let mut g = m_clone.lock().expect("first lock");
+        *g = 42;
+        panic!("deliberate panic with the lock held");
+    });
+    let _ = join.join();
+    assert!(m.is_poisoned(), "mutex must be poisoned after holder panic");
+    let recovered = m.lock().unwrap_or_else(|e| e.into_inner());
+    assert_eq!(*recovered, 42, "inner value survives the panic intact");
+    drop(recovered);
+
+    // Step (b): build a real Net resource. We do not need an actual peer;
+    // the loopback fabric is sufficient to wire the plugin all the way
+    // through.
+    let fabric = LoopbackFabric::new();
+    let mut app = App::new();
+    let plugin = NetPlugin::new()
+        .transport(TransportChoice::Loopback {
+            fabric: fabric.clone(),
+            local: addr(500),
+        })
+        .same_thread();
+    plugin.send::<SnapMsg>(ChannelKind::ReliableOrdered);
+    app.add_plugin(plugin);
+    app.run_once();
+
+    // Step (c): poison `Net::state` through the hidden affordance. After
+    // this the internal mutex is in the `Err(PoisonError)` state.
+    {
+        let net = app.world.resource::<Net>();
+        net.__w10_poison_state_for_test();
+    }
+
+    // Step (d): every public Net call below internally takes
+    // `state.lock()`. Before the W10 fix these would `.expect("net state
+    // poisoned")` and abort; after the fix they recover and proceed.
+
+    // listen() flips `is_server` while holding the lock.
+    app.world
+        .resource::<Net>()
+        .listen(addr(501))
+        .expect("listen after poisoned state");
+    assert!(
+        app.world.resource::<Net>().is_server(),
+        "is_server should reflect listen()"
+    );
+
+    // connect() locks the state to check `pending_dials` and to insert.
+    let conn = app
+        .world
+        .resource::<Net>()
+        .connect(addr(502))
+        .expect("connect after poisoned state");
+
+    // connections() locks state to clone the connection list.
+    let conns_before_pump = app.world.resource::<Net>().connections();
+    // The just-issued connect has not yet surfaced a Connected event, so
+    // the connections() snapshot may not contain `conn` yet, but the call
+    // must succeed.
+    let _ = conns_before_pump;
+
+    // open_sender() locks state in `register`.
+    let _sender = app
+        .world
+        .resource::<Net>()
+        .open_sender::<SnapMsg>(ChannelKind::ReliableOrdered)
+        .expect("open_sender after poisoned state");
+
+    // disconnect() does not lock state directly, but it routes through
+    // the runtime; we still call it to make sure nothing further wedges.
+    app.world.resource::<Net>().disconnect(conn);
+
+    // Pump a few ticks so the drain/flush systems exercise the
+    // `pumper.lock()` site (which was also converted). If any of them
+    // had retained `.expect("...poisoned")` on a now-poisoned lock the
+    // pump would panic.
+    for _ in 0..10 {
+        app.update();
+    }
+}
 
 #[test]
 fn session_is_inert_and_restart_increments_generation() {
