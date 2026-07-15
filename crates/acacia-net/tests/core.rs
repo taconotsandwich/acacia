@@ -12,6 +12,7 @@
 use acacia_net::NetMessage;
 use serde::{Deserialize, Serialize};
 
+#[path = "core/support.rs"]
 mod support;
 
 #[derive(NetMessage, Serialize, Deserialize, Debug, PartialEq, Eq, Clone)]
@@ -48,6 +49,9 @@ struct ConflictMsg {
     x: u8,
 }
 
+#[path = "core/codec.rs"]
 mod codec;
+#[path = "core/lifecycle.rs"]
 mod lifecycle;
+#[path = "core/loopback.rs"]
 mod loopback;

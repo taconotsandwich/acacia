@@ -35,12 +35,19 @@ use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::StatusCode;
 use serde::{Deserialize, Serialize};
 
+#[path = "ffi/bridge.rs"]
 mod bridge;
+#[path = "ffi/events_rpc.rs"]
 mod events_rpc;
+#[path = "ffi/quic.rs"]
 mod quic;
+#[path = "ffi/raw_messages.rs"]
 mod raw_messages;
+#[path = "ffi/session.rs"]
 mod session;
+#[path = "ffi/standalone.rs"]
 mod standalone;
+#[path = "ffi/support.rs"]
 mod support;
 
 use support::*;

@@ -176,7 +176,11 @@ impl Predicted for PlayerState {
     }
 }
 
+#[path = "integration/composition.rs"]
 mod composition;
+#[path = "integration/disconnect.rs"]
 mod disconnect;
+#[path = "integration/interest.rs"]
 mod interest;
+#[path = "integration/support.rs"]
 mod support;
