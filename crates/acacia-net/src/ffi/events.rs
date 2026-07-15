@@ -1,0 +1,102 @@
+use std::net::SocketAddr;
+
+use crate::core::error::DisconnectReason;
+use crate::core::net::NetEvent;
+
+use super::common::{status_invalid, status_ok, with_net};
+use super::{FfiDisconnectReason, FfiNetEvent, FfiNetEventKind, FFI_NET_EVENT_DETAIL_CAPACITY};
+
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_drain_events(
+    out_events: *mut FfiNetEvent,
+    capacity: i32,
+    out_count: *mut i32,
+) -> u32 {
+    if out_count.is_null() {
+        return status_invalid("out_count is null");
+    }
+    if capacity < 0 {
+        return status_invalid("negative capacity");
+    }
+    if capacity > 0 && out_events.is_null() {
+        return status_invalid("out_events null with non-zero capacity");
+    }
+    match with_net(|net| Ok(net.runtime().drain_ffi_events(capacity as usize))) {
+        Ok(events) => {
+            let n = events.len() as i32;
+            for (i, ev) in events.iter().enumerate() {
+                let record = encode_event(ev);
+                unsafe { *out_events.add(i) = record };
+            }
+            unsafe { *out_count = n };
+            status_ok()
+        }
+        Err(code) => code,
+    }
+}
+
+pub(super) fn encode_event(ev: &NetEvent) -> FfiNetEvent {
+    let mut out = FfiNetEvent::default();
+    match ev {
+        NetEvent::Connected { conn, addr } => {
+            out.kind = FfiNetEventKind::Connected as u8;
+            out.has_conn = 1;
+            out.conn = conn.0;
+            encode_addr(addr, &mut out.addr_v6, &mut out.addr_port);
+        }
+        NetEvent::Disconnected { conn, reason } => {
+            out.kind = FfiNetEventKind::Disconnected as u8;
+            out.has_conn = 1;
+            out.conn = conn.0;
+            out.disconnect_reason = FfiDisconnectReason::from(reason) as u8;
+            if let Some(ctx) = disconnect_ctx(reason) {
+                encode_event_detail(&mut out, ctx);
+            }
+        }
+        NetEvent::Error { conn, error } => {
+            out.kind = FfiNetEventKind::Error as u8;
+            if let Some(c) = conn {
+                out.has_conn = 1;
+                out.conn = c.0;
+            }
+            encode_event_detail(&mut out, error);
+        }
+    }
+    out
+}
+
+fn encode_event_detail(out: &mut FfiNetEvent, detail: &str) {
+    let mut len = detail.len().min(FFI_NET_EVENT_DETAIL_CAPACITY);
+    while !detail.is_char_boundary(len) {
+        len -= 1;
+    }
+    out.detail[..len].copy_from_slice(&detail.as_bytes()[..len]);
+    out.detail_len = len as u16;
+    out.detail_truncated = u8::from(len < detail.len());
+}
+
+fn disconnect_ctx(reason: &DisconnectReason) -> Option<&str> {
+    match reason {
+        DisconnectReason::LocalClose | DisconnectReason::RemoteClose => None,
+        DisconnectReason::Lost(s) | DisconnectReason::AuthRejected(s) => Some(s.as_str()),
+    }
+}
+
+fn encode_addr(addr: &SocketAddr, out: &mut [u8; 16], port: &mut u16) {
+    *port = addr.port();
+    match addr {
+        SocketAddr::V4(v4) => {
+            // IPv4-mapped IPv6: ::ffff:a.b.c.d
+            out[10] = 0xff;
+            out[11] = 0xff;
+            let octets = v4.ip().octets();
+            out[12] = octets[0];
+            out[13] = octets[1];
+            out[14] = octets[2];
+            out[15] = octets[3];
+        }
+        SocketAddr::V6(v6) => {
+            out.copy_from_slice(&v6.ip().octets());
+        }
+    }
+}

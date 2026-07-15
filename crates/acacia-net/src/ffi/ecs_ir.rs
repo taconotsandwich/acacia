@@ -1,0 +1,222 @@
+use crate::core::message::MessageTypeId;
+use crate::core::net::ConnectionId;
+
+use super::common::{
+    map_replication_bridge_error, push_replication_bridge_inbound, status_invalid, status_ok,
+    with_replication_bridge,
+};
+use super::{FfiReplicationBridgeDisconnectLease, FfiReplicationBridgeLease};
+
+#[no_mangle]
+pub extern "C" fn acacia_net_ecs_ir_message_type_id() -> u64 {
+    MessageTypeId::from_path("acacia::internal", "EcsReplicationBatch").raw()
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_net_ecs_ir_set_session(role: u8, generation: u64) -> u32 {
+    let Some(role) = crate::replication::ReplicationBridgeRole::from_u8(role) else {
+        return status_invalid("invalid ECS IR replication role");
+    };
+    match with_replication_bridge(|bridge| {
+        bridge
+            .transition(role, generation)
+            .map_err(map_replication_bridge_error)
+    }) {
+        Ok(()) => status_ok(),
+        Err(code) => code,
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_net_ecs_ir_peer_connected(peer: u64) -> u32 {
+    match with_replication_bridge(|bridge| {
+        bridge
+            .connect_peer(ConnectionId(peer))
+            .map(|_| ())
+            .map_err(map_replication_bridge_error)
+    }) {
+        Ok(()) => status_ok(),
+        Err(code) => code,
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_net_ecs_ir_peer_disconnected(peer: u64) -> u32 {
+    match with_replication_bridge(|bridge| {
+        bridge.disconnect_peer(ConnectionId(peer));
+        Ok(())
+    }) {
+        Ok(()) => status_ok(),
+        Err(code) => code,
+    }
+}
+
+#[no_mangle]
+/// Lease one terminal ECS IR peer-disconnect request.
+///
+/// # Safety
+///
+/// `out_lease` must point to one writable lease record. A zero request id means
+/// no request is currently queued.
+pub unsafe extern "C" fn acacia_net_ecs_ir_disconnect_lease(
+    out_lease: *mut FfiReplicationBridgeDisconnectLease,
+) -> u32 {
+    if out_lease.is_null() {
+        return status_invalid("out_lease is null");
+    }
+    match with_replication_bridge(|bridge| {
+        bridge
+            .lease_disconnect_request()
+            .map_err(map_replication_bridge_error)
+    }) {
+        Ok(lease) => {
+            let record = lease.map_or(FfiReplicationBridgeDisconnectLease::default(), |lease| {
+                FfiReplicationBridgeDisconnectLease {
+                    request_id: lease.id,
+                    peer: lease.peer.0,
+                }
+            });
+            unsafe { *out_lease = record };
+            status_ok()
+        }
+        Err(code) => code,
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_net_ecs_ir_disconnect_complete(request_id: u64, accepted: u8) -> u32 {
+    let accepted = match accepted {
+        0 => false,
+        1 => true,
+        _ => return status_invalid("accepted must be zero or one"),
+    };
+    match with_replication_bridge(|bridge| {
+        bridge
+            .complete_disconnect_request(request_id, accepted)
+            .map_err(map_replication_bridge_error)
+    }) {
+        Ok(()) => status_ok(),
+        Err(code) => code,
+    }
+}
+
+#[no_mangle]
+/// Push one opaque ECS IR batch received by the active managed transport.
+///
+/// # Safety
+///
+/// `payload_ptr` must reference `payload_len` readable bytes, or be null when
+/// `payload_len` is zero.
+pub unsafe extern "C" fn acacia_net_ecs_ir_push_inbound(
+    peer: u64,
+    payload_ptr: *const u8,
+    payload_len: i32,
+) -> u32 {
+    if payload_len < 0 {
+        return status_invalid("payload_len is negative");
+    }
+    let payload = if payload_len == 0 {
+        &[]
+    } else if payload_ptr.is_null() {
+        return status_invalid("payload_ptr is null but payload_len is positive");
+    } else {
+        unsafe { std::slice::from_raw_parts(payload_ptr, payload_len as usize) }
+    };
+    match with_replication_bridge(|bridge| {
+        push_replication_bridge_inbound(bridge, ConnectionId(peer), payload)
+    }) {
+        Ok(()) => status_ok(),
+        Err(code) => code,
+    }
+}
+
+#[no_mangle]
+/// Read the next outbound ECS IR payload length, or `-1` when idle.
+///
+/// # Safety
+///
+/// `out_len` must point to one writable `i32`.
+pub unsafe extern "C" fn acacia_net_ecs_ir_outbound_next_len(out_len: *mut i32) -> u32 {
+    if out_len.is_null() {
+        return status_invalid("out_len is null");
+    }
+    match with_replication_bridge(|bridge| {
+        bridge
+            .next_outbound_len()
+            .map_err(map_replication_bridge_error)
+    }) {
+        Ok(length) => {
+            let length = length.map_or(-1, |value| {
+                i32::try_from(value).expect("bridge payload length exceeds i32")
+            });
+            unsafe { *out_len = length };
+            status_ok()
+        }
+        Err(code) => code,
+    }
+}
+
+#[no_mangle]
+/// Copy and lease the next outbound ECS IR payload for transport delivery.
+///
+/// # Safety
+///
+/// `out_lease` must point to one writable lease record. `payload_ptr` must
+/// reference `payload_capacity` writable bytes, or be null when capacity is
+/// zero.
+pub unsafe extern "C" fn acacia_net_ecs_ir_outbound_lease(
+    out_lease: *mut FfiReplicationBridgeLease,
+    payload_ptr: *mut u8,
+    payload_capacity: i32,
+) -> u32 {
+    if out_lease.is_null() {
+        return status_invalid("out_lease is null");
+    }
+    if payload_capacity < 0 {
+        return status_invalid("payload_capacity is negative");
+    }
+    let payload = if payload_capacity == 0 {
+        &mut []
+    } else if payload_ptr.is_null() {
+        return status_invalid("payload_ptr is null but payload_capacity is positive");
+    } else {
+        unsafe { std::slice::from_raw_parts_mut(payload_ptr, payload_capacity as usize) }
+    };
+    match with_replication_bridge(|bridge| {
+        bridge
+            .lease_outbound_into(payload)
+            .map_err(map_replication_bridge_error)
+    }) {
+        Ok(lease) => {
+            let record = lease.map_or(FfiReplicationBridgeLease::default(), |lease| {
+                FfiReplicationBridgeLease {
+                    lease_id: lease.id,
+                    peer: lease.peer.0,
+                    payload_len: i32::try_from(lease.payload_len)
+                        .expect("bridge payload length exceeds i32"),
+                    _reserved: 0,
+                }
+            });
+            unsafe { *out_lease = record };
+            status_ok()
+        }
+        Err(code) => code,
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_net_ecs_ir_outbound_complete(lease_id: u64, accepted: u8) -> u32 {
+    let accepted = match accepted {
+        0 => false,
+        1 => true,
+        _ => return status_invalid("accepted must be zero or one"),
+    };
+    match with_replication_bridge(|bridge| {
+        bridge
+            .complete_outbound(lease_id, accepted)
+            .map_err(map_replication_bridge_error)
+    }) {
+        Ok(()) => status_ok(),
+        Err(code) => code,
+    }
+}

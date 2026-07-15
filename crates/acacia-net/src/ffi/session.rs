@@ -1,0 +1,182 @@
+use acacia_scripting_core::error_buffer::set_last_error;
+
+use crate::core::net::ConnectionId;
+
+use super::common::{map_net_error, status_invalid, status_ok, with_net};
+use super::{
+    net_status, FfiAuthenticatedIdentity, FfiSessionRole, FfiSessionState, FfiSessionStatus,
+};
+
+/// Stop the active endpoint and wait up to one second for socket teardown.
+/// On success the same world session can be restarted immediately.
+#[no_mangle]
+pub extern "C" fn acacia_net_stop() -> u32 {
+    match with_net(|net| {
+        net.stop_and_wait(std::time::Duration::from_secs(1))
+            .map_err(map_net_error)
+    }) {
+        Ok(()) => status_ok(),
+        Err(code) => code,
+    }
+}
+
+/// Copy the current role/state/generation and generation-scoped lifecycle
+/// queue overflow counters into `out_status`.
+///
+/// # Safety
+///
+/// `out_status` must point to writable storage for one [`FfiSessionStatus`].
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_session_status(out_status: *mut FfiSessionStatus) -> u32 {
+    if out_status.is_null() {
+        return status_invalid("out_status is null");
+    }
+    match with_net(|net| {
+        let status = net.status();
+        let (engine_events_dropped, ffi_events_dropped) = net.event_drop_counts();
+        Ok(FfiSessionStatus {
+            role: FfiSessionRole::from(status.role) as u8,
+            state: FfiSessionState::from(status.state) as u8,
+            _pad0: [0; 6],
+            generation: status.generation.0,
+            engine_events_dropped,
+            ffi_events_dropped,
+        })
+    }) {
+        Ok(status) => {
+            unsafe { *out_status = status };
+            status_ok()
+        }
+        Err(code) => code,
+    }
+}
+
+/// Copy the authenticated ACJT principal bound to a public engine connection
+/// id. The fixed-size record keeps claims bounded and makes the snapshot
+/// atomic from managed code's perspective.
+///
+/// # Safety
+///
+/// `out_identity` must point to writable storage for one
+/// [`FfiAuthenticatedIdentity`].
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_authenticated_identity_v1(
+    conn: u64,
+    out_identity: *mut FfiAuthenticatedIdentity,
+) -> u32 {
+    if conn == 0 || out_identity.is_null() {
+        return status_invalid("connection is zero or out_identity is null");
+    }
+    let identity = match with_net(|net| {
+        net.authenticated_identity(ConnectionId(conn))
+            .and_then(|client| client.join_ticket)
+            .ok_or_else(|| {
+                set_last_error("connection has no authenticated join-ticket identity");
+                net_status::NotConnected
+            })
+    }) {
+        Ok(identity) => identity,
+        Err(code) => return code,
+    };
+    if identity.claims.len() > crate::core::join_ticket::MAX_JOIN_TICKET_CLAIMS_BYTES {
+        return status_invalid("authenticated join-ticket claims exceed the ABI capacity");
+    }
+    let mut snapshot = FfiAuthenticatedIdentity {
+        subject: identity.subject,
+        issued_at: identity.issued_at,
+        expires_at: identity.expires_at,
+        claims_len: identity.claims.len() as u16,
+        ..FfiAuthenticatedIdentity::default()
+    };
+    snapshot.claims[..identity.claims.len()].copy_from_slice(&identity.claims);
+    unsafe { *out_identity = snapshot };
+    status_ok()
+}
+
+/// Close a connection. `NetEvent::Disconnected` follows.
+#[no_mangle]
+pub extern "C" fn acacia_net_disconnect(conn: u64) -> u32 {
+    match with_net(|net| net.disconnect(ConnectionId(conn)).map_err(map_net_error)) {
+        Ok(()) => status_ok(),
+        Err(c) => c,
+    }
+}
+
+/// Copy the current list of connected `ConnectionId`s into the caller's
+/// buffer. If `buf` is null or `buf_capacity` is too small, writes
+/// `*out_count = <required>` and returns `Ok` without copying. Otherwise
+/// writes the ids and `*out_count = <copied>`.
+///
+/// # Safety
+///
+/// `buf` must point to a writable `[u64; buf_capacity]` (or be null);
+/// `out_count` must be a writable `i32`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_connections(
+    buf: *mut u64,
+    buf_capacity: i32,
+    out_count: *mut i32,
+) -> u32 {
+    if out_count.is_null() {
+        return status_invalid("out_count is null");
+    }
+    match with_net(|net| {
+        let conns = net.connections();
+        Ok(conns)
+    }) {
+        Ok(conns) => {
+            unsafe { *out_count = conns.len() as i32 };
+            if buf.is_null() || buf_capacity < conns.len() as i32 {
+                return status_ok();
+            }
+            for (i, c) in conns.iter().enumerate() {
+                unsafe { *buf.add(i) = c.0 };
+            }
+            status_ok()
+        }
+        Err(c) => c,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Message registration + raw-bytes send/recv
+// ---------------------------------------------------------------------------
+
+/// Read the server-issued identity for this client in the authority's
+/// connection-id namespace.
+///
+/// Semantics:
+/// - On a **server** (i.e. `NetworkSession::listen` has been called on this app),
+///   the local app does not have a peer connection that refers back to
+///   itself; this returns `0` (`ClientId::None` on the C# side). The C#
+///   bridge treats `0` as "I am the server" and gates
+///   `NetworkIdentity.IsOwner` accordingly.
+/// - On a **client**, this returns the identity allocated by the accepting
+///   server and delivered over Acacia's reliable internal control lane. It is
+///   deliberately not the client's endpoint-local upstream connection handle.
+/// - Before that assignment arrives, and after disconnect/stop, this returns
+///   `0`. Callers should retry on a later tick.
+///
+/// # Safety
+///
+/// `out_conn` must be a writable `u64`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_local_client_id(out_conn: *mut u64) -> u32 {
+    if out_conn.is_null() {
+        return status_invalid("out_conn is null");
+    }
+    match with_net(|net| {
+        if net.is_server() {
+            // Server: no peer link to ourselves; the sentinel is 0
+            // (ClientId::None on the C# side).
+            return Ok(0u64);
+        }
+        Ok(net.authoritative_client_id().map(|id| id.0).unwrap_or(0))
+    }) {
+        Ok(raw) => {
+            unsafe { *out_conn = raw };
+            status_ok()
+        }
+        Err(c) => c,
+    }
+}
