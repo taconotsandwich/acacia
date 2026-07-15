@@ -91,7 +91,13 @@ impl World {
     /// # Safety
     ///
     /// `data` must point to `data_len` bytes of valid, properly-initialized
-    /// component data matching the layout registered for `type_id`.
+    /// component data matching the layout registered for `type_id`. A value
+    /// with drop glue must already be in [`std::mem::ManuallyDrop`] (or have
+    /// otherwise had its ownership relinquished) before this call. The caller
+    /// may reclaim it after a returned `Err`, but not after success or unwind.
+    /// It must not alias another owned value, including one in another world or
+    /// subobject. Direct same-type element pointers into this world are rejected
+    /// at runtime; the caller guarantees all other alias cases are absent.
     pub unsafe fn add_component_by_id(
         &mut self,
         entity: Entity,
@@ -111,12 +117,20 @@ impl World {
         if data_len != info.layout.size() {
             return Err("data size mismatch");
         }
+        if data.is_null() {
+            return Err("component data pointer is null");
+        }
 
-        // This scalar API does not forbid a source pointer into world storage.
-        // Copy it before an overwrite drop or target-column growth can
-        // invalidate the caller's pointer. Staging has no drop glue because
-        // ownership transfers onward to the destination slot.
-        let mut staged_data = BlobVec::new(info.layout, None, None);
+        let layout = info.layout;
+        let drop_fn = info.drop_fn;
+        if drop_fn.is_some() && self.component_data_aliases_world(type_id, data) {
+            return Err("component data aliases world storage");
+        }
+
+        // Staging owns drop-bearing input until a destination slot has taken
+        // ownership. This also keeps external input valid if an allocation or
+        // old-value destructor unwinds.
+        let mut staged_data = BlobVec::new(layout, drop_fn, None);
         unsafe { staged_data.push(data) };
         let data = staged_data.data_ptr();
 
@@ -125,20 +139,20 @@ impl World {
         let row = meta.row as usize;
 
         if self.archetypes.get(archetype_id).has_component(type_id) {
-            let drop_fn = self
-                .component_registry
-                .get(type_id)
-                .expect("registered")
-                .drop_fn;
             let change = self.change_clock.next();
-            let table = self.archetypes.get_mut(archetype_id);
-            let col = table.get_column_mut(type_id).expect("column must exist");
-            let slot = col.get_mut(row);
-            if let Some(f) = drop_fn {
-                unsafe { f(slot) };
+            let mut old_value = drop_fn.map(|drop_fn| BlobVec::new(layout, Some(drop_fn), None));
+            {
+                let table = self.archetypes.get_mut(archetype_id);
+                let col = table.get_column_mut(type_id).expect("column must exist");
+                let slot = col.get_mut(row);
+                if let Some(old_value) = &mut old_value {
+                    unsafe { old_value.push(slot) };
+                }
+                unsafe { ptr::copy_nonoverlapping(data, slot, data_len) };
+                staged_data.swap_remove_forget(0);
+                table.mark_changed(type_id, row, change);
             }
-            unsafe { ptr::copy_nonoverlapping(data, slot, data_len) };
-            table.mark_changed(type_id, row, change);
+            drop(old_value);
             return Ok(());
         }
 
@@ -173,6 +187,7 @@ impl World {
             &extra_components,
             Some(self.change_clock.next()),
         );
+        staged_data.swap_remove_forget(0);
 
         // Fire on_add hooks: primary first, then requirements.
         let mut hook_types = vec![type_id];
@@ -323,17 +338,7 @@ impl World {
         );
 
         self.move_entity_to_archetype(entity, meta.archetype_id, meta.row, target, &[], None);
-        drop(removed_values);
-
-        for &type_id in &removed_types {
-            if self.multi_instance_map.extra_count(entity, type_id) > 0 {
-                self.fire_on_remove_hooks(entity, &[type_id]);
-                while self.multi_instance_map.extra_count(entity, type_id) > 0 {
-                    self.multi_instance_map.remove_extra(entity, type_id, 0);
-                }
-            }
-            self.fire_on_remove_hooks(entity, &[type_id]);
-        }
+        self.finish_component_removals(entity, &removed_types, removed_values);
 
         Ok(removed_types.len())
     }
@@ -409,10 +414,7 @@ impl World {
         let removed_values = self.stage_removed_component_values(archetype_id, row, &[type_id]);
 
         self.move_entity_to_archetype(entity, archetype_id, row as u32, target_id, &[], None);
-        drop(removed_values);
-
-        // Fire on_remove hook.
-        self.fire_on_remove_hooks(entity, &[type_id]);
+        self.finish_component_removals(entity, &[type_id], removed_values);
 
         // A hook may despawn the entity or restore the removed requirement
         // (for example by reparenting during hierarchy cleanup). In either

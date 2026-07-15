@@ -75,34 +75,6 @@ impl World {
         self.bump_structural_epoch();
     }
 
-    pub(super) fn stage_removed_component_values(
-        &self,
-        archetype: ArchetypeId,
-        row: usize,
-        removed_types: &[ComponentTypeId],
-    ) -> SmallVec<[BlobVec; 8]> {
-        let mut staged = SmallVec::new();
-        for &type_id in removed_types {
-            let info = self
-                .component_registry
-                .get(type_id)
-                .expect("removed component must be registered");
-            let Some(drop_fn) = info.drop_fn else {
-                continue;
-            };
-            let source = self
-                .archetypes
-                .get(archetype)
-                .get_column(type_id)
-                .expect("removed component must have a source column")
-                .get(row);
-            let mut value = BlobVec::new(info.layout, Some(drop_fn), None);
-            unsafe { value.push(source) };
-            staged.push(value);
-        }
-        staged
-    }
-
     /// Walk the requirement graph starting from `primary_type_id` and return
     /// the additional requirement edges that need to be added. Does NOT include
     /// the primary. Handles cycles via a visited set seeded with the entity's
@@ -482,17 +454,18 @@ impl World {
             return;
         }
 
-        self.hook_depth += 1;
-        assert!(
-            self.hook_depth <= 8,
-            "component hook recursion limit exceeded"
-        );
-
-        for (_tid, callback) in hooks {
-            callback(self, entity);
+        let prior_depth = self.hook_depth;
+        assert!(prior_depth < 8, "component hook recursion limit exceeded");
+        self.hook_depth = prior_depth + 1;
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            for (_tid, callback) in hooks {
+                callback(self, entity);
+            }
+        }));
+        self.hook_depth = prior_depth;
+        if let Err(payload) = result {
+            std::panic::resume_unwind(payload);
         }
-
-        self.hook_depth -= 1;
     }
 
     /// Fire on_remove hooks for the given component types on an entity.
@@ -511,16 +484,17 @@ impl World {
             return;
         }
 
-        self.hook_depth += 1;
-        assert!(
-            self.hook_depth <= 8,
-            "component hook recursion limit exceeded"
-        );
-
-        for (_tid, callback) in hooks {
-            callback(self, entity);
+        let prior_depth = self.hook_depth;
+        assert!(prior_depth < 8, "component hook recursion limit exceeded");
+        self.hook_depth = prior_depth + 1;
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            for (_tid, callback) in hooks {
+                callback(self, entity);
+            }
+        }));
+        self.hook_depth = prior_depth;
+        if let Err(payload) = result {
+            std::panic::resume_unwind(payload);
         }
-
-        self.hook_depth -= 1;
     }
 }

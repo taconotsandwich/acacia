@@ -161,12 +161,22 @@ impl ArchetypeTable {
         self.entities.swap(row, last);
         self.entities.pop();
 
+        let mut first_panic = None;
         for col in self.columns.values_mut() {
-            col.swap_remove(row);
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                col.swap_remove(row);
+            }));
+            if first_panic.is_none() {
+                first_panic = result.err();
+            }
         }
 
         for trackers in self.changes.values_mut() {
             trackers.swap_remove(row);
+        }
+
+        if let Some(payload) = first_panic {
+            std::panic::resume_unwind(payload);
         }
 
         if row == last {

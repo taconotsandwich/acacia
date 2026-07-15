@@ -160,6 +160,7 @@ mod component;
 mod dynamic;
 mod entity;
 mod instances;
+mod removal;
 mod resources;
 mod structural;
 
@@ -180,3 +181,11 @@ mod tests;
 #[cfg(test)]
 #[path = "world/structural_tests.rs"]
 mod structural_tests;
+
+#[cfg(test)]
+#[path = "world/ownership_tests.rs"]
+mod ownership_tests;
+
+#[cfg(test)]
+#[path = "world/despawn_safety_tests.rs"]
+mod despawn_safety_tests;

@@ -237,18 +237,33 @@ impl World {
         }
 
         // Clean up multi-instance side-table (drops extra instance data).
-        self.multi_instance_map.remove_entity(entity);
+        // Preserve a destructor panic while still completing base-row removal
+        // and entity metadata finalization below.
+        let extra_cleanup = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.multi_instance_map.remove_entity(entity);
+        }));
+        let mut first_panic = extra_cleanup.err();
 
         // If the entity was reserved but not yet flushed (sentinel row),
         // skip the archetype swap-remove -- it was never inserted.
         if row != u32::MAX {
+            let row_removal = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                self.archetypes
+                    .get_mut(archetype_id)
+                    .swap_remove_row(row as usize);
+            }));
             let swapped = self
                 .archetypes
-                .get_mut(archetype_id)
-                .swap_remove_row(row as usize);
+                .get(archetype_id)
+                .entities()
+                .get(row as usize)
+                .copied();
             if let Some(moved_entity) = swapped {
                 // The entity that was in the last row got swapped into `row`.
                 self.entities[moved_entity.index() as usize].row = row;
+            }
+            if first_panic.is_none() {
+                first_panic = row_removal.err();
             }
         }
 
@@ -277,6 +292,10 @@ impl World {
         // columns (the early return above covers the observer-already-despawned
         // case, whose nested despawn bumped on its own).
         self.bump_structural_epoch();
+
+        if let Some(payload) = first_panic {
+            std::panic::resume_unwind(payload);
+        }
 
         // Fire on_remove hooks AFTER the swap-remove. The entity's component
         // data is no longer accessible -- this is intentional per spec.

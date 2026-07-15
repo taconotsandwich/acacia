@@ -31,12 +31,11 @@ impl World {
             let col = table.get_column_mut(type_id).expect("column must exist");
             let dst = col.get_mut(row);
             // SAFETY: dst points to a valid, initialised T in the column.
-            // We drop the old value and write the new one.
-            unsafe {
-                ptr::drop_in_place(dst as *mut T);
-                ptr::write(dst as *mut T, value);
-            }
+            // Install the replacement before running the old destructor so an
+            // unwind always leaves a live value in world storage.
+            let old = unsafe { ptr::replace(dst as *mut T, value) };
             table.mark_changed(type_id, row, change);
+            drop(old);
             return;
         }
 
@@ -363,22 +362,11 @@ impl World {
         let removed_values = self.stage_removed_component_values(archetype_id, row, &[type_id]);
 
         self.move_entity_to_archetype(entity, archetype_id, row as u32, target_id, &[], None);
-        drop(removed_values);
+        self.finish_component_removals(entity, &[type_id], removed_values);
 
-        // If the base component had multi-instance extras, drop them all.
-        // The base is being removed so extras must go too.
-        if self.multi_instance_map.extra_count(entity, type_id) > 0 {
-            // Fire on_remove hooks for extras before cleanup. We use the base
-            // type_id since extras share the same hook registrations.
-            self.fire_on_remove_hooks(entity, &[type_id]);
-            // Drop extra instance data (BlobVec handles drop_fn).
-            while self.multi_instance_map.extra_count(entity, type_id) > 0 {
-                self.multi_instance_map.remove_extra(entity, type_id, 0);
-            }
+        if !self.is_alive(entity) || self.has_component_by_id(entity, type_id) {
+            return true;
         }
-
-        // Fire on_remove hook for the primary component.
-        self.fire_on_remove_hooks(entity, &[type_id]);
 
         // Cascade: remove dependent components.
         for dep_tid in cascade_ids {

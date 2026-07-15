@@ -60,7 +60,8 @@ impl MultiInstanceMap {
     /// # Safety
     ///
     /// `data` must point to a valid, initialised value matching the layout
-    /// registered for `base_id`.
+    /// registered for `base_id`. It must not point into this map's component
+    /// storage because inserting may grow and relocate the destination.
     pub unsafe fn push_extra(
         &mut self,
         entity: Entity,
@@ -115,16 +116,20 @@ impl MultiInstanceMap {
         base_id: ComponentTypeId,
         extra_index: usize,
     ) -> bool {
-        let blob = match self.storage.get_mut(&(entity, base_id)) {
-            Some(b) => b,
-            None => return false,
+        let (drop_result, became_empty) = {
+            let blob = match self.storage.get_mut(&(entity, base_id)) {
+                Some(b) => b,
+                None => return false,
+            };
+            if extra_index >= blob.len() {
+                return false;
+            }
+            let drop_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                blob.swap_remove(extra_index);
+            }));
+            (drop_result, blob.is_empty())
         };
-        if extra_index >= blob.len() {
-            return false;
-        }
-        blob.swap_remove(extra_index);
-        // Clean up empty storage.
-        if blob.is_empty() {
+        if became_empty {
             self.storage.remove(&(entity, base_id));
             if let Some(bases) = self.entity_index.get_mut(&entity) {
                 bases.retain(|id| *id != base_id);
@@ -133,17 +138,59 @@ impl MultiInstanceMap {
                 }
             }
         }
+        if let Err(payload) = drop_result {
+            std::panic::resume_unwind(payload);
+        }
         true
+    }
+
+    pub(crate) fn take_extras(
+        &mut self,
+        entity: Entity,
+        base_id: ComponentTypeId,
+    ) -> Option<BlobVec> {
+        let extras = self.storage.remove(&(entity, base_id))?;
+        if let Some(bases) = self.entity_index.get_mut(&entity) {
+            bases.retain(|id| *id != base_id);
+            if bases.is_empty() {
+                self.entity_index.remove(&entity);
+            }
+        }
+        Some(extras)
+    }
+
+    pub(crate) fn contains_element_ptr(&self, base_id: ComponentTypeId, ptr: *const u8) -> bool {
+        self.storage
+            .iter()
+            .any(|((_, stored_id), blob)| *stored_id == base_id && blob.contains_element_ptr(ptr))
     }
 
     /// Remove all extra instances for an entity (called on despawn). BlobVec
     /// drop handles calling drop_fn on each value.
     pub fn remove_entity(&mut self, entity: Entity) {
-        if let Some(bases) = self.entity_index.remove(&entity) {
-            for base_id in bases {
-                self.storage.remove(&(entity, base_id));
-                // BlobVec::drop handles calling drop_fn on remaining elements.
+        let Some(base_count) = self.entity_index.get(&entity).map(Vec::len) else {
+            return;
+        };
+        let mut detached = Vec::with_capacity(base_count);
+        let bases = self
+            .entity_index
+            .remove(&entity)
+            .expect("entity index entry was just observed");
+        for base_id in bases {
+            if let Some(blob) = self.storage.remove(&(entity, base_id)) {
+                detached.push(blob);
             }
+        }
+
+        let mut first_panic = None;
+        for blob in detached {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(blob)));
+            if first_panic.is_none() {
+                first_panic = result.err();
+            }
+        }
+        if let Some(payload) = first_panic {
+            std::panic::resume_unwind(payload);
         }
     }
 

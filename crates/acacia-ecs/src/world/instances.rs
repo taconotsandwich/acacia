@@ -153,7 +153,13 @@ impl World {
     /// # Safety
     ///
     /// `data` must point to `data_len` bytes of valid, properly-initialized
-    /// component data matching the layout registered for `type_id`.
+    /// component data matching the layout registered for `type_id`. A value
+    /// with drop glue must already be in [`std::mem::ManuallyDrop`] (or have
+    /// otherwise had its ownership relinquished) before this call. The caller
+    /// may reclaim it after a returned `Err`, but not after success or unwind.
+    /// It must not alias another owned value, including one in another world or
+    /// subobject. Direct same-type element pointers into this world are rejected
+    /// at runtime; the caller guarantees all other alias cases are absent.
     pub unsafe fn add_instance_by_id(
         &mut self,
         entity: Entity,
@@ -173,6 +179,9 @@ impl World {
         if data_len != info.layout.size() {
             return Err("data size mismatch");
         }
+        if data.is_null() {
+            return Err("component data pointer is null");
+        }
 
         let meta = self.entities[entity.index() as usize];
         let archetype_id = meta.archetype_id;
@@ -187,10 +196,19 @@ impl World {
         let layout = info.layout;
         let drop_fn = info.drop_fn;
         let clone_fn = info.clone_fn;
+        if drop_fn.is_some() && self.component_data_aliases_world(type_id, data) {
+            return Err("component data aliases world storage");
+        }
+        let mut staged_data = BlobVec::new(layout, drop_fn, None);
+        unsafe { staged_data.push(data) };
         self.multi_instance_map
             .register(type_id, layout, drop_fn, clone_fn);
 
-        let extra_index = unsafe { self.multi_instance_map.push_extra(entity, type_id, data) };
+        let extra_index = unsafe {
+            self.multi_instance_map
+                .push_extra(entity, type_id, staged_data.data_ptr())
+        };
+        staged_data.swap_remove_forget(0);
 
         self.fire_on_add_hooks(entity, &[type_id]);
 
