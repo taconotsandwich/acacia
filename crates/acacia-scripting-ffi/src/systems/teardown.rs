@@ -81,7 +81,9 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
         if different_world_is_active
             && acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback(world)
         {
-            panic!("managed despawn teardown cannot run while a different World FFI context is active");
+            panic!(
+                "managed despawn teardown cannot run while a different World FFI context is active"
+            );
         }
         let revisions_before = world
             .get_resource::<acacia_scripting_core::ManagedScriptStore>()
@@ -152,6 +154,9 @@ fn run_entity_teardown_payload(
         }
     });
     preserve_first_panic(failure, || {
+        if acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(world) {
+            return;
+        }
         let accepted = dispatch_controls(
             world,
             &[DispatchControlBatch::EntityDestroyed { entity_bits }],
