@@ -333,9 +333,8 @@ fn set_entity_health(fixture: &mut Fixture, entity: Entity, health: i32) {
     fixture
         .world
         .resource_mut::<ManagedScriptStore>()
-        .get_mut(entity, ScriptTypeId(SCRIPT_TYPE_ID))
+        .fixed_fields_mut(entity, ScriptTypeId(SCRIPT_TYPE_ID))
         .unwrap()
-        .fixed_fields_mut()
         .copy_from_slice(&health.to_le_bytes());
 }
 

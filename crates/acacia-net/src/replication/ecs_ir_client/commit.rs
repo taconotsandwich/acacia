@@ -405,17 +405,15 @@ fn commit_entity_plan(
                     )
                     .expect("new script storage insertion failed after commit preflight");
             } else {
-                let entry = store
-                    .get_mut(entity, script_type_id)
+                let fixed_fields = store
+                    .fixed_fields_mut(entity, script_type_id)
                     .expect("existing script storage disappeared after commit preflight");
                 assert_eq!(
-                    entry.fixed_fields().len(),
+                    fixed_fields.len(),
                     storage.fixed_fields.len(),
                     "existing script fixed storage changed after commit preflight"
                 );
-                entry
-                    .fixed_fields_mut()
-                    .copy_from_slice(&storage.fixed_fields);
+                fixed_fields.copy_from_slice(&storage.fixed_fields);
             }
         }
         if entity_plan.dynamic_changed {
