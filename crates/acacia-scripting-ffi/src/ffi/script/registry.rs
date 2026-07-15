@@ -1,6 +1,9 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::field_map::FieldMapResource;
+use acacia_scripting_core::managed_lifecycle::{
+    ManagedLifecycleAccessMode, ManagedLifecycleDescriptor, ManagedLifecycleRegistry,
+};
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{FfiScriptTypeId, StatusCode};
@@ -14,8 +17,14 @@ pub extern "C" fn acacia_script_registration_begin() -> StatusCode {
         if world.get_resource::<ScriptTypeMap>().is_none() {
             world.insert_resource(ScriptTypeMap::new());
         }
+        if world.get_resource::<ManagedLifecycleRegistry>().is_none() {
+            world.insert_resource(ManagedLifecycleRegistry::new());
+        }
         world
             .resource_mut::<ScriptTypeMap>()
+            .begin_registration_set();
+        world
+            .resource_mut::<ManagedLifecycleRegistry>()
             .begin_registration_set();
         StatusCode::Ok
     }) {
@@ -26,6 +35,122 @@ pub extern "C" fn acacia_script_registration_begin() -> StatusCode {
         }
     }
 }
+
+#[no_mangle]
+pub unsafe extern "C" fn acacia_script_set_lifecycle_descriptor(
+    type_id: FfiScriptTypeId,
+    callback_bit: u8,
+    access_mode: u8,
+    read_keys: *const u64,
+    read_key_count: i32,
+    write_keys: *const u64,
+    write_key_count: i32,
+) -> StatusCode {
+    let access_mode = match ManagedLifecycleAccessMode::try_from(access_mode) {
+        Ok(mode) => mode,
+        Err(_) => {
+            set_last_error("managed lifecycle access mode is invalid");
+            return StatusCode::InvalidArgument;
+        }
+    };
+    let reads = match unsafe { decode_logical_keys(read_keys, read_key_count, "read") } {
+        Ok(keys) => keys,
+        Err(status) => return status,
+    };
+    let writes = match unsafe { decode_logical_keys(write_keys, write_key_count, "write") } {
+        Ok(keys) => keys,
+        Err(status) => return status,
+    };
+    let descriptor = match access_mode {
+        ManagedLifecycleAccessMode::WorldExclusive => {
+            if !reads.is_empty() || !writes.is_empty() {
+                set_last_error("world-exclusive managed lifecycle descriptor cannot declare keys");
+                return StatusCode::InvalidArgument;
+            }
+            ManagedLifecycleDescriptor::world_exclusive()
+        }
+        ManagedLifecycleAccessMode::Declared => {
+            match ManagedLifecycleDescriptor::declared(reads, writes) {
+                Ok(descriptor) => descriptor,
+                Err(error) => {
+                    set_last_error(&format!(
+                        "managed lifecycle descriptor has invalid logical access: {error:?}"
+                    ));
+                    return StatusCode::InvalidArgument;
+                }
+            }
+        }
+    };
+
+    match with_world_mut(|world| {
+        let script_type_id = ScriptTypeId::from(type_id);
+        let Some(info) = world
+            .get_resource::<ScriptTypeMap>()
+            .and_then(|types| types.registration_info(script_type_id))
+        else {
+            set_last_error("script type must be registered before its lifecycle descriptor");
+            return StatusCode::ScriptNotFound;
+        };
+        if !info.callback_mask.has(callback_bit) {
+            set_last_error("lifecycle descriptor names a callback not implemented by the script");
+            return StatusCode::InvalidArgument;
+        }
+        if world.get_resource::<ManagedLifecycleRegistry>().is_none() {
+            world.insert_resource(ManagedLifecycleRegistry::new());
+        }
+        let registry = world.resource_mut::<ManagedLifecycleRegistry>();
+        if registry
+            .register(script_type_id, callback_bit, descriptor)
+            .is_err()
+        {
+            set_last_error("managed lifecycle callback bit is invalid");
+            return StatusCode::InvalidArgument;
+        }
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+unsafe fn decode_logical_keys(
+    keys: *const u64,
+    count: i32,
+    kind: &str,
+) -> Result<Vec<acacia_ecs::LogicalAccessKey>, StatusCode> {
+    if count < 0 {
+        set_last_error(&format!(
+            "managed lifecycle {kind} key count must be non-negative"
+        ));
+        return Err(StatusCode::InvalidArgument);
+    }
+    if count == 0 {
+        return Ok(Vec::new());
+    }
+    if keys.is_null() {
+        set_last_error(&format!("managed lifecycle {kind} key pointer is null"));
+        return Err(StatusCode::InvalidArgument);
+    }
+    let pair_count = match (count as usize).checked_mul(2) {
+        Some(pair_count) => pair_count,
+        None => {
+            set_last_error("managed lifecycle logical key count overflows");
+            return Err(StatusCode::InvalidArgument);
+        }
+    };
+    let pairs = unsafe { std::slice::from_raw_parts(keys, pair_count) };
+    Ok(pairs
+        .chunks_exact(2)
+        .map(|pair| acacia_ecs::LogicalAccessKey::new(pair[0], pair[1]))
+        .collect())
+}
+
+#[cfg(test)]
+#[path = "registry_tests.rs"]
+mod tests;
 
 /// Register a C# script type with the ScriptHost so that instances can be
 /// attached to entities.

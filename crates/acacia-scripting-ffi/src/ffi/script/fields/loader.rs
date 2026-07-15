@@ -4,16 +4,23 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{ManagedScriptStore, PendingScriptFields, StatusCode};
+use acacia_scripting_core::{
+    ManagedLifecycleRegistry, ManagedScriptStore, PendingScriptFields, StatusCode,
+};
 
 use super::align_up;
 
 fn abort_registration_set() {
-    let _ = with_world_mut(|world| {
-        if let Some(script_types) = world.get_resource_mut::<ScriptTypeMap>() {
-            script_types.abort_registration_set();
-        }
-    });
+    let _ = with_world_mut(abort_registration_set_in_world);
+}
+
+fn abort_registration_set_in_world(world: &mut acacia_ecs::World) {
+    if let Some(script_types) = world.get_resource_mut::<ScriptTypeMap>() {
+        script_types.abort_registration_set();
+    }
+    if let Some(lifecycle) = world.get_resource_mut::<ManagedLifecycleRegistry>() {
+        lifecycle.abort_registration_set();
+    }
 }
 
 fn registration_error(message: impl Into<String>) -> StatusCode {
@@ -259,9 +266,7 @@ pub unsafe extern "C" fn acacia_field_map_load(path_ptr: *const u8, path_len: i3
             world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
         {
             if let Err(error) = active_field_map.validate_reference_reload_compatibility(&fmr) {
-                if let Some(script_types) = world.get_resource_mut::<ScriptTypeMap>() {
-                    script_types.abort_registration_set();
-                }
+                abort_registration_set_in_world(world);
                 return registration_error(format!(
                     "paired reference metadata cannot be installed transactionally: {error}"
                 ));
@@ -278,9 +283,7 @@ pub unsafe extern "C" fn acacia_field_map_load(path_ptr: *const u8, path_len: i3
                 .iter()
                 .map(|(type_id, name, fingerprint)| (name.as_str(), type_id.0, *fingerprint)),
         ) {
-            if let Some(script_types) = world.get_resource_mut::<ScriptTypeMap>() {
-                script_types.abort_registration_set();
-            }
+            abort_registration_set_in_world(world);
             set_last_error(&format!(
                 "registered scripts do not match paired script metadata: {error}"
             ));
@@ -290,9 +293,7 @@ pub unsafe extern "C" fn acacia_field_map_load(path_ptr: *const u8, path_len: i3
         let removed_neutralized = match preflight_removed_script_storage(world, &registrations) {
             Ok(entries) => entries,
             Err(status) => {
-                if let Some(script_types) = world.get_resource_mut::<ScriptTypeMap>() {
-                    script_types.abort_registration_set();
-                }
+                abort_registration_set_in_world(world);
                 return status;
             }
         };
@@ -300,9 +301,7 @@ pub unsafe extern "C" fn acacia_field_map_load(path_ptr: *const u8, path_len: i3
         let storage_layouts = match prepare_registration_storage(world, &registrations, &fmr) {
             Ok(layouts) => layouts,
             Err(status) => {
-                if let Some(script_types) = world.get_resource_mut::<ScriptTypeMap>() {
-                    script_types.abort_registration_set();
-                }
+                abort_registration_set_in_world(world);
                 return status;
             }
         };
@@ -310,6 +309,9 @@ pub unsafe extern "C" fn acacia_field_map_load(path_ptr: *const u8, path_len: i3
         apply_registration_storage(world, storage_layouts);
         if let Some(script_types) = world.get_resource_mut::<ScriptTypeMap>() {
             script_types.commit_registration_set();
+        }
+        if let Some(lifecycle) = world.get_resource_mut::<ManagedLifecycleRegistry>() {
+            lifecycle.commit_registration_set();
         }
         if let Some(store) = world.get_resource_mut::<ManagedScriptStore>() {
             for removed in &removed_neutralized {

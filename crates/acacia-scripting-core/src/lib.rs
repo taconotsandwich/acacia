@@ -9,6 +9,7 @@ pub mod field_map;
 pub mod generated;
 pub mod host_marker;
 pub mod managed_dispatch;
+pub mod managed_lifecycle;
 pub mod managed_script_store;
 pub mod node_guard;
 pub mod pending_script_fields;
@@ -29,6 +30,10 @@ pub use dynamic_script_fields::{DynamicFieldEncoding, DynamicFieldValue, Dynamic
 pub use error_buffer::{acacia_clear_error, acacia_get_last_error};
 pub use field_map::{DictionaryUpsertOutcome, HashCollectionError};
 pub use host_marker::acacia_ffi_main_program_marker;
+pub use managed_lifecycle::{
+    ManagedLifecycleAccessMode, ManagedLifecycleDescriptor, ManagedLifecycleRegistry,
+    ManagedLifecycleRegistryError, MANAGED_SCRIPT_STATE_DOMAIN,
+};
 pub use managed_script_store::{
     ClonedManagedScript, ManagedScriptEntry, ManagedScriptStore, ManagedScriptStoreError,
     ManagedScriptStoreRevisions,

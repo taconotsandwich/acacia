@@ -65,6 +65,20 @@ params = [
 doc = "Set the execution order for a script type."
 
 [[functions]]
+name = "acacia_script_set_lifecycle_descriptor"
+returns = "StatusCode"
+params = [
+    { name = "type_id", type = "ScriptTypeId" },
+    { name = "callback_bit", type = "u8" },
+    { name = "access_mode", type = "u8" },
+    { name = "read_keys", type = "*const u64" },
+    { name = "read_key_count", type = "i32" },
+    { name = "write_keys", type = "*const u64" },
+    { name = "write_key_count", type = "i32" },
+]
+doc = "Register the hidden execution descriptor for one managed lifecycle callback."
+
+[[functions]]
 name = "acacia_script_set_required_components"
 returns = "StatusCode"
 params = [

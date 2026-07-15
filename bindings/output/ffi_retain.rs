@@ -1273,6 +1273,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_script_registration_begin();
         fn acacia_script_set_enabled();
         fn acacia_script_set_execution_order();
+        fn acacia_script_set_lifecycle_descriptor();
         fn acacia_script_set_required_components();
         #[cfg(feature = "acacia-render")]
         fn acacia_shader_asset_entry_point_count();
@@ -2853,6 +2854,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_script_registration_begin as *const () as usize);
     black_box(acacia_script_set_enabled as *const () as usize);
     black_box(acacia_script_set_execution_order as *const () as usize);
+    black_box(acacia_script_set_lifecycle_descriptor as *const () as usize);
     black_box(acacia_script_set_required_components as *const () as usize);
     #[cfg(feature = "acacia-render")]
     black_box(acacia_shader_asset_entry_point_count as *const () as usize);

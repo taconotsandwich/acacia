@@ -15841,6 +15841,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Register the hidden execution descriptor for one managed lifecycle callback.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_set_lifecycle_descriptor")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_set_lifecycle_descriptor_native(ScriptTypeId type_id, byte callback_bit, byte access_mode, IntPtr read_keys, int read_key_count, IntPtr write_keys, int write_key_count);
+
+    internal static StatusCode acacia_script_set_lifecycle_descriptor(ScriptTypeId type_id, byte callback_bit, byte access_mode, IntPtr read_keys, int read_key_count, IntPtr write_keys, int write_key_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_set_lifecycle_descriptor_native(type_id, callback_bit, access_mode, read_keys, read_key_count, write_keys, write_key_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_set_lifecycle_descriptor_native(type_id, callback_bit, access_mode, read_keys, read_key_count, write_keys, write_key_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_set_lifecycle_descriptor", __ffiStart);
+        }
+    }
+
     /// <summary>Set the required component type IDs for a script type.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_set_required_components")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

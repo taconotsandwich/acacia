@@ -14,7 +14,7 @@ use acacia_scripting_core::managed_dispatch::{
 };
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::time::TimeResource;
-use acacia_scripting_core::{ManagedScriptStore, ScriptReferenceTable};
+use acacia_scripting_core::{ManagedLifecycleRegistry, ManagedScriptStore, ScriptReferenceTable};
 
 /// The scripting plugin. Registers the `ScriptDispatcher` resource and wires
 /// dispatch systems into the scheduler for each lifecycle phase.
@@ -42,6 +42,7 @@ impl Plugin for ScriptingPlugin {
         ));
         app.add_resource(ScriptStorageEpoch::default());
         app.add_resource(ManagedScriptStore::new());
+        app.add_resource(ManagedLifecycleRegistry::new());
         ScriptReferenceTable::register(&mut app.world);
         // Register the single despawn observer that fires managed script
         // teardown (OnDisable/OnDestroy) for every despawned entity, on every
@@ -81,6 +82,10 @@ mod tests {
             .get_resource::<ManagedDispatchTransactionCleanup>()
             .is_some());
         assert!(app.world.get_resource::<ManagedScriptStore>().is_some());
+        assert!(app
+            .world
+            .get_resource::<ManagedLifecycleRegistry>()
+            .is_some());
     }
 
     #[test]
