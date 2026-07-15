@@ -54,6 +54,7 @@ mod persistence;
 mod plugins;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_boot;
+mod project_time;
 #[cfg(any(
     test,
     all(
@@ -64,7 +65,6 @@ mod project_boot;
     )
 ))]
 mod web_settings;
-mod project_time;
 // The web boot entry needs a canvas-backed GPU device (`acacia-render`, the
 // feature shared by both `acacia-render2d` and `acacia-render3d`) and a
 // browser window/winit surface (`internal-window`) to assemble; those are
@@ -224,8 +224,26 @@ pub use managed_scripts::{
 ))]
 pub use web::{acacia_runtime_run_web, acacia_web_bridge_alloc, acacia_web_bridge_free};
 
+#[cfg(any(
+    not(target_arch = "wasm32"),
+    all(
+        target_arch = "wasm32",
+        feature = "acacia-render",
+        feature = "internal-window",
+        not(feature = "server")
+    )
+))]
 struct PendingManagedScriptAttachPass;
 
+#[cfg(any(
+    not(target_arch = "wasm32"),
+    all(
+        target_arch = "wasm32",
+        feature = "acacia-render",
+        feature = "internal-window",
+        not(feature = "server")
+    )
+))]
 pub fn install_pending_managed_script_attach_pass(app: &mut App) {
     if app
         .schedule
