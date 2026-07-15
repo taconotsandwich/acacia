@@ -61,13 +61,15 @@ fn acacia_net_standalone_create_tick_destroy_drives_idle_world() {
     }
 
     // 3) Destroy clears the world ptr and drops the App.
-    let st = unsafe { ffi::acacia_net_standalone_destroy(handle) };
+    let stale_handle = handle;
+    let st = unsafe { ffi::acacia_net_standalone_destroy(&mut handle) };
     assert_eq!(
         st,
         StatusCode::Ok as u32,
         "standalone_destroy returned status {st}: {}",
         read_error()
     );
+    assert_eq!(handle, 0, "standalone_destroy must consume its handle");
     assert!(
         with_world(|_| ()).is_none(),
         "world ptr should be cleared after standalone_destroy"
@@ -75,7 +77,7 @@ fn acacia_net_standalone_create_tick_destroy_drives_idle_world() {
 
     // 4) The stale registry ID no longer resolves and cannot touch the freed
     // App.
-    let st = unsafe { ffi::acacia_net_standalone_tick(handle) };
+    let st = unsafe { ffi::acacia_net_standalone_tick(stale_handle) };
     assert_eq!(
         st,
         StatusCode::InvalidArgument as u32,
@@ -101,14 +103,16 @@ fn standalone_handle_is_thread_affine_and_foreign_destroy_cannot_free_it() {
     );
 
     let foreign = std::thread::spawn(move || {
-        let tick = unsafe { ffi::acacia_net_standalone_tick(handle) };
-        let destroy = unsafe { ffi::acacia_net_standalone_destroy(handle) };
-        (tick, destroy)
+        let mut foreign_handle = handle;
+        let tick = unsafe { ffi::acacia_net_standalone_tick(foreign_handle) };
+        let destroy = unsafe { ffi::acacia_net_standalone_destroy(&mut foreign_handle) };
+        (tick, destroy, foreign_handle)
     })
     .join()
     .expect("foreign thread");
     assert_eq!(foreign.0, StatusCode::InvalidArgument as u32);
     assert_eq!(foreign.1, StatusCode::InvalidArgument as u32);
+    assert_eq!(foreign.2, handle);
 
     assert_eq!(
         unsafe { ffi::acacia_net_standalone_tick(handle) },
@@ -116,9 +120,10 @@ fn standalone_handle_is_thread_affine_and_foreign_destroy_cannot_free_it() {
         "foreign destroy must leave the creator-owned session alive"
     );
     assert_eq!(
-        unsafe { ffi::acacia_net_standalone_destroy(handle) },
+        unsafe { ffi::acacia_net_standalone_destroy(&mut handle) },
         StatusCode::Ok as u32
     );
+    assert_eq!(handle, 0);
     clear_world_ptr();
     acacia_clear_error();
 }
@@ -131,25 +136,28 @@ fn standalone_registry_ids_are_not_reused_after_destroy() {
         unsafe { ffi::acacia_net_standalone_create(&mut first) },
         StatusCode::Ok as u32
     );
+    let first_id = first;
     assert_eq!(
-        unsafe { ffi::acacia_net_standalone_destroy(first) },
+        unsafe { ffi::acacia_net_standalone_destroy(&mut first) },
         StatusCode::Ok as u32
     );
+    assert_eq!(first, 0);
 
     let mut second = 0;
     assert_eq!(
         unsafe { ffi::acacia_net_standalone_create(&mut second) },
         StatusCode::Ok as u32
     );
-    assert_ne!(first, second);
+    assert_ne!(first_id, second);
     assert_eq!(
-        unsafe { ffi::acacia_net_standalone_tick(first) },
+        unsafe { ffi::acacia_net_standalone_tick(first_id) },
         StatusCode::InvalidArgument as u32
     );
     assert_eq!(
-        unsafe { ffi::acacia_net_standalone_destroy(second) },
+        unsafe { ffi::acacia_net_standalone_destroy(&mut second) },
         StatusCode::Ok as u32
     );
+    assert_eq!(second, 0);
     clear_world_ptr();
     acacia_clear_error();
 }

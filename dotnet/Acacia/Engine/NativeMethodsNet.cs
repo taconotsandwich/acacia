@@ -74,11 +74,41 @@ internal unsafe struct FfiSessionStatus
     public ulong FfiEventsDropped;
 }
 
+/// <summary>
+/// Atomic authenticated ACJT principal snapshot (2088 bytes, 8-byte aligned).
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct FfiAuthenticatedIdentity
+{
+    public fixed byte Subject[16];
+    public ulong IssuedAt;
+    public ulong ExpiresAt;
+    public ushort ClaimsLen;
+    public fixed byte Pad[6];
+    public fixed byte Claims[2048];
+}
+
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiByteSlice
 {
     public IntPtr Ptr;
     public int Len;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiReplicationBridgeLease
+{
+    public ulong LeaseId;
+    public ulong Peer;
+    public int PayloadLen;
+    public uint Reserved;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiReplicationBridgeDisconnectLease
+{
+    public ulong RequestId;
+    public ulong Peer;
 }
 
 internal static partial class NativeMethods
@@ -91,6 +121,11 @@ internal static partial class NativeMethods
     // it without dragging in the full runtime. Production runtime hosts can
     // still resolve the same symbols from the main-program handle.
     private const string NetLibName = "acacia_net";
+#if ACACIA_BROWSER
+    private const string WorldNetLibName = "acacia_web_bridge";
+#else
+    private const string WorldNetLibName = NetLibName;
+#endif
 
     // -----------------------------------------------------------------------
     // MessageTypeId
@@ -106,77 +141,129 @@ internal static partial class NativeMethods
         int path_len,
         IntPtr out_id);
 
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial ulong acacia_net_ecs_ir_message_type_id();
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_ecs_ir_set_session(byte role, ulong generation);
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_ecs_ir_peer_connected(ulong peer);
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_ecs_ir_peer_disconnected(ulong peer);
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_ecs_ir_disconnect_lease(IntPtr out_lease);
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_ecs_ir_disconnect_complete(
+        ulong request_id,
+        byte accepted);
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_ecs_ir_push_inbound(
+        ulong peer,
+        IntPtr payload_ptr,
+        int payload_len);
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_ecs_ir_outbound_next_len(IntPtr out_len);
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_ecs_ir_outbound_lease(
+        IntPtr out_lease,
+        IntPtr payload_ptr,
+        int payload_capacity);
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_ecs_ir_outbound_complete(
+        ulong lease_id,
+        byte accepted);
+
     // -----------------------------------------------------------------------
     // Connection control
     // -----------------------------------------------------------------------
-
-    /// <summary>Start listening on a UTF-8 socket address.</summary>
-    [LibraryImport(NetLibName)]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_listen(IntPtr addr_ptr, int addr_len);
-
-    /// <summary>Initiate an outbound connection to a UTF-8 socket address.</summary>
-    [LibraryImport(NetLibName)]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_connect(IntPtr addr_ptr, int addr_len, IntPtr out_conn);
 
     [LibraryImport(NetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint acacia_net_stop();
 
-    [LibraryImport(NetLibName)]
+    [LibraryImport(WorldNetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint acacia_net_session_status(IntPtr out_status);
 
     [LibraryImport(NetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_quic_listen_with_identity(
+    internal static partial uint acacia_net_quic_listen_authenticated_v1(
         IntPtr addr_ptr,
         int addr_len,
         IntPtr certificates,
         int certificate_count,
         IntPtr private_key_ptr,
-        int private_key_len);
+        int private_key_len,
+        IntPtr validator,
+        IntPtr validator_context,
+        IntPtr out_validator_lease);
 
     [LibraryImport(NetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_quic_host_with_identity(
+    internal static partial uint acacia_net_quic_host_authenticated_v1(
         IntPtr addr_ptr,
         int addr_len,
         IntPtr certificates,
         int certificate_count,
         IntPtr private_key_ptr,
-        int private_key_len);
+        int private_key_len,
+        IntPtr validator,
+        IntPtr validator_context,
+        IntPtr out_validator_lease);
 
     [LibraryImport(NetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_quic_connect_webpki(
+    internal static partial uint acacia_net_quic_connect_webpki_authenticated_v1(
         IntPtr addr_ptr,
         int addr_len,
         IntPtr server_name_ptr,
         int server_name_len,
+        IntPtr credentials_ptr,
+        int credentials_len,
         IntPtr out_conn);
 
     [LibraryImport(NetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_quic_connect_custom_roots(
+    internal static partial uint acacia_net_quic_connect_custom_roots_authenticated_v1(
         IntPtr addr_ptr,
         int addr_len,
         IntPtr server_name_ptr,
         int server_name_len,
         IntPtr roots,
         int root_count,
+        IntPtr credentials_ptr,
+        int credentials_len,
         IntPtr out_conn);
 
     [LibraryImport(NetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_quic_connect_pinned_certificate(
+    internal static partial uint acacia_net_quic_connect_pinned_certificate_authenticated_v1(
         IntPtr addr_ptr,
         int addr_len,
         IntPtr server_name_ptr,
         int server_name_len,
         IntPtr certificate_ptr,
         int certificate_len,
+        IntPtr credentials_ptr,
+        int credentials_len,
         IntPtr out_conn);
 
     [LibraryImport(NetLibName)]
@@ -190,6 +277,16 @@ internal static partial class NativeMethods
         IntPtr private_key_out,
         int private_key_capacity,
         IntPtr out_private_key_len);
+
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_managed_validator_revoke_v1(ulong validator_lease);
+
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_authenticated_identity_v1(
+        ulong conn,
+        IntPtr out_identity);
 
     /// <summary>Close a connection.</summary>
     [LibraryImport(NetLibName)]
@@ -297,22 +394,21 @@ internal static partial class NativeMethods
     /// </summary>
     [LibraryImport(NetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_standalone_create(
-        byte mode,
-        IntPtr addr_ptr,
-        int addr_len,
-        IntPtr out_handle);
+    internal static partial uint acacia_net_standalone_create(IntPtr out_handle);
 
     [LibraryImport(NetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_standalone_create_quic_server(
+    internal static partial uint acacia_net_standalone_create_quic_server_authenticated_v1(
         IntPtr addr_ptr,
         int addr_len,
         IntPtr certificates,
         int certificate_count,
         IntPtr private_key_ptr,
         int private_key_len,
-        IntPtr out_handle);
+        IntPtr validator,
+        IntPtr validator_context,
+        IntPtr out_handle,
+        IntPtr out_validator_lease);
 
     /// <summary>Drive one schedule tick on a standalone session.</summary>
     [LibraryImport(NetLibName)]
@@ -322,7 +418,7 @@ internal static partial class NativeMethods
     /// <summary>Tear down a standalone session and clear the thread-local world pointer.</summary>
     [LibraryImport(NetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_standalone_destroy(ulong handle);
+    internal static partial uint acacia_net_standalone_destroy(ref ulong handle);
 
     /// <summary>
     /// W8.5 fix A8: read the local connection id assigned by the runtime,
@@ -332,4 +428,12 @@ internal static partial class NativeMethods
     [LibraryImport(NetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint acacia_net_local_client_id(IntPtr out_conn);
+
+    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_get_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int acacia_net_get_last_error(IntPtr output, int capacity);
+
+    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_clear_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void acacia_net_clear_error();
 }

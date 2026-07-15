@@ -2031,8 +2031,16 @@ public sealed class NetSession : IDisposable
         {
             DeactivateEcsIrBridge(abandonIfWorldUnavailable: true);
             try { DrainPendingForDispose(); } catch { /* best-effort */ }
-            standaloneDestroyStatus = NativeMethods.acacia_net_standalone_destroy(_standaloneHandle);
-            _standaloneHandle = 0;
+            standaloneDestroyStatus = NativeMethods.acacia_net_standalone_destroy(
+                ref _standaloneHandle);
+            if (_standaloneHandle != 0)
+            {
+                NetStatus.ThrowIfError(
+                    standaloneDestroyStatus,
+                    "acacia_net_standalone_destroy");
+                throw new BadImageFormatException(
+                    "acacia_net_standalone_destroy returned success without consuming the standalone handle.");
+            }
             _standaloneOwnerThreadId = 0;
             if (_backend is NativeNetBackend standaloneNative)
                 standaloneNative.AbandonAfterNativeStop();
