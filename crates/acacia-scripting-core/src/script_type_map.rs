@@ -34,8 +34,6 @@ pub struct ScriptTypeInfo {
     /// Script types that must be present on an entity when this script is attached.
     /// Each entry is the `ScriptTypeId` of a required script type.
     pub required_components: Vec<ScriptTypeId>,
-    /// When true, only one instance of this script type may be attached to an entity.
-    pub disallow_multiple: bool,
 }
 
 /// Maps C# script type identifiers to their runtime metadata.
@@ -172,7 +170,6 @@ impl ScriptTypeMap {
                     field_blob_alignment,
                     user_field_size,
                     required_components: Vec::new(),
-                    disallow_multiple: false,
                 },
             );
             staged.script_types.push(script_type_id);
@@ -197,7 +194,6 @@ impl ScriptTypeMap {
                     field_blob_alignment: 1,
                     user_field_size: 0,
                     required_components: Vec::new(),
-                    disallow_multiple: false,
                 },
             );
             self.script_types.push(script_type_id);
@@ -285,26 +281,6 @@ impl ScriptTypeMap {
         self.type_map
             .get(&script_type_id)
             .map_or(&[], |i| &i.required_components)
-    }
-
-    /// Set whether a script type disallows multiple instances on the same entity.
-    pub fn set_disallow_multiple(&mut self, script_type_id: ScriptTypeId, disallow: bool) {
-        if let Some(staged) = self.staged.as_mut() {
-            if let Some(info) = staged.type_map.get_mut(&script_type_id) {
-                info.disallow_multiple = disallow;
-            }
-            return;
-        }
-        if let Some(info) = self.type_map.get_mut(&script_type_id) {
-            info.disallow_multiple = disallow;
-        }
-    }
-
-    /// Get whether a script type disallows multiple instances on the same entity.
-    pub fn disallow_multiple(&self, script_type_id: ScriptTypeId) -> bool {
-        self.type_map
-            .get(&script_type_id)
-            .is_some_and(|i| i.disallow_multiple)
     }
 
     /// Register fixed-field storage metadata for a script type.
@@ -443,7 +419,6 @@ mod tests {
         register(&mut map, 1, "Old");
         map.set_execution_order(make_id(1), 17);
         map.set_required_components(make_id(1), vec![make_id(2)]);
-        map.set_disallow_multiple(make_id(1), true);
         map.register_field_blob(make_id(1), 24, 16, 20);
         map.register(
             make_id(1),
@@ -456,7 +431,6 @@ mod tests {
         assert_eq!(map.callback_mask(make_id(1)), Some(CallbackMask::NONE));
         assert_eq!(map.execution_order(make_id(1)), 17);
         assert_eq!(map.required_components(make_id(1)), &[make_id(2)]);
-        assert!(map.disallow_multiple(make_id(1)));
         assert_eq!(map.field_blob_size(make_id(1)), 24);
         assert_eq!(map.field_blob_alignment(make_id(1)), 16);
         assert_eq!(map.user_field_size(make_id(1)), 20);
@@ -474,7 +448,6 @@ mod tests {
         assert_eq!(map.field_blob_alignment(make_id(99)), 1);
         assert_eq!(map.user_field_size(make_id(99)), 0);
         assert!(map.required_components(make_id(99)).is_empty());
-        assert!(!map.disallow_multiple(make_id(99)));
     }
 
     #[test]
@@ -483,14 +456,12 @@ mod tests {
         register(&mut map, 1, "Test");
         map.set_execution_order(make_id(1), -50);
         map.set_required_components(make_id(1), vec![make_id(10), make_id(20)]);
-        map.set_disallow_multiple(make_id(1), true);
 
         assert_eq!(map.execution_order(make_id(1)), -50);
         assert_eq!(
             map.required_components(make_id(1)),
             &[make_id(10), make_id(20)]
         );
-        assert!(map.disallow_multiple(make_id(1)));
     }
 
     #[test]
@@ -498,12 +469,10 @@ mod tests {
         let mut map = ScriptTypeMap::new();
         map.set_execution_order(make_id(99), 42);
         map.set_required_components(make_id(99), vec![make_id(10)]);
-        map.set_disallow_multiple(make_id(99), true);
         map.register_field_blob(make_id(99), 20, 16, 12);
 
         assert_eq!(map.execution_order(make_id(99)), 0);
         assert!(map.required_components(make_id(99)).is_empty());
-        assert!(!map.disallow_multiple(make_id(99)));
         assert_eq!(map.field_blob_size(make_id(99)), 0);
     }
 
@@ -579,7 +548,6 @@ mod tests {
         register(&mut map, 2, "Committed");
         map.set_execution_order(make_id(2), 7);
         map.set_required_components(make_id(2), vec![make_id(3)]);
-        map.set_disallow_multiple(make_id(2), true);
         map.register_field_blob(make_id(2), 32, 8, 28);
         assert_eq!(
             map.registration_info(make_id(2)).unwrap().execution_order,
@@ -591,7 +559,6 @@ mod tests {
         assert!(map.is_registered(make_id(2)));
         assert_eq!(map.execution_order(make_id(2)), 7);
         assert_eq!(map.required_components(make_id(2)), &[make_id(3)]);
-        assert!(map.disallow_multiple(make_id(2)));
         assert_eq!(map.field_blob_size(make_id(2)), 32);
         assert_ne!(map.dispatch_revision(), initial_revision);
     }

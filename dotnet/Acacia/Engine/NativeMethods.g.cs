@@ -15863,28 +15863,6 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Set whether a script type disallows multiple instances on the same entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_set_disallow_multiple")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_script_set_disallow_multiple_native(ScriptTypeId type_id, byte disallow);
-
-    internal static StatusCode acacia_script_set_disallow_multiple(ScriptTypeId type_id, byte disallow)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_script_set_disallow_multiple_native(type_id, disallow);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_script_set_disallow_multiple_native(type_id, disallow);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_set_disallow_multiple", __ffiStart);
-        }
-    }
-
     /// <summary>Load and validate paired `field_map.bin` and `behavior_manifest.json` metadata for script field blobs.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_field_map_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

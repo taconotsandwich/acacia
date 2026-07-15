@@ -23,8 +23,7 @@ pub use packet::acacia_script_exchange;
 pub use reference::collect_deferred_script_references_from_world;
 pub use registry::{
     acacia_script_register_type, acacia_script_registration_begin,
-    acacia_script_set_disallow_multiple, acacia_script_set_execution_order,
-    acacia_script_set_required_components,
+    acacia_script_set_execution_order, acacia_script_set_required_components,
 };
 
 pub(crate) fn remove_script_packet_entity(

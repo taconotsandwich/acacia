@@ -289,13 +289,6 @@ public static class ScriptRuntime
         }
     }
 
-    public static void SetScriptDisallowMultiple(ulong typeId, byte disallow)
-    {
-        NativeMethods.acacia_script_set_disallow_multiple(
-            new ScriptTypeId { Id = typeId },
-            disallow);
-    }
-
     public static void RegisterDataType(ulong typeId, string name)
     {
         unsafe

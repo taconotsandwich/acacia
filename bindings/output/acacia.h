@@ -1440,7 +1440,6 @@ acacia_status_code acacia_script_detach(acacia_entity entity, acacia_script_type
 acacia_status_code acacia_script_set_enabled(acacia_entity entity, acacia_script_type_id type_id, uint64_t attachment_identity, uint8_t enabled);
 acacia_status_code acacia_script_set_execution_order(acacia_script_type_id type_id, int32_t order);
 acacia_status_code acacia_script_set_required_components(acacia_script_type_id type_id, const uint64_t* component_ids, int32_t count);
-acacia_status_code acacia_script_set_disallow_multiple(acacia_script_type_id type_id, uint8_t disallow);
 acacia_status_code acacia_field_map_load(const uint8_t* path_ptr, int32_t path_len);
 acacia_status_code acacia_render2d_sprite_renderer2d_set_sprite(acacia_entity entity, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_render2d_sprite_renderer2d_get_sprite(acacia_entity entity, uint8_t* out_asset_id_ptr);

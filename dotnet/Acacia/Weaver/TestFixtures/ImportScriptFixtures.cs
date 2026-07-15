@@ -27,13 +27,12 @@ public abstract class ImportedScriptBase : AcaciaScript, IUpdate
 
 /// <summary>
 /// Full-surface concrete script: several callbacks, an execution order, a
-/// required component, and disallow-multiple. It is intentionally fieldless:
+/// and a required component. It is intentionally fieldless:
 /// import weaving may register fieldless scripts, while focused tests inject a
 /// serialized field into a staged copy to exercise the fail-closed boundary.
 /// </summary>
 [ExecutionOrder(42)]
 [RequireComponent(typeof(SampleRequiredComponent))]
-[DisallowMultipleComponent]
 public sealed class ImportedPlayerController : AcaciaScript, IStart, IUpdate, IOnDestroy
 {
     public void Start()

@@ -45,7 +45,7 @@ fn attach_script_storage(
     }
     let tid = ScriptTypeId::from(type_id);
 
-    let (type_name, field_blob_size, mask, disallow_multiple, required_types) = {
+    let (type_name, field_blob_size, mask, required_types) = {
         let stm = match world.get_resource::<ScriptTypeMap>() {
             Some(m) => m,
             None => {
@@ -60,7 +60,6 @@ fn attach_script_storage(
                     .to_owned(),
                 stm.field_blob_size(tid),
                 stm.callback_mask(tid).unwrap_or(CallbackMask::ALL),
-                stm.disallow_multiple(tid),
                 stm.required_components(tid).to_vec(),
             )
         } else {
@@ -74,11 +73,7 @@ fn attach_script_storage(
         .and_then(|store| store.get(e, tid))
         .is_some_and(|entry| entry.slot().gc_handle != 0);
     if already_attached {
-        set_last_error(if disallow_multiple {
-            "entity already has a script of this type and DisallowMultipleComponent is set"
-        } else {
-            "entity already has a script of this type"
-        });
+        set_last_error("entity already has a script of this type");
         return Err(StatusCode::AlreadyExists);
     }
 
@@ -279,7 +274,7 @@ pub unsafe fn acacia_script_attach_to_world(
 /// Fails with `StatusCode::EntityDead` if the entity is not alive,
 /// `StatusCode::ScriptNotFound` if the type has not been registered via
 /// `acacia_script_register_type`, `StatusCode::AlreadyExists` if the entity
-/// already has this script type and `DisallowMultipleComponent` is set, or
+/// already has this script type, or
 /// `StatusCode::MissingRequiredComponent` if any required component
 /// (declared via `acacia_script_set_required_components`) is absent.
 #[no_mangle]

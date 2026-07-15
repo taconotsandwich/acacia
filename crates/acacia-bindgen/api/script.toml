@@ -75,15 +75,6 @@ params = [
 doc = "Set the required component type IDs for a script type."
 
 [[functions]]
-name = "acacia_script_set_disallow_multiple"
-returns = "StatusCode"
-params = [
-    { name = "type_id", type = "ScriptTypeId" },
-    { name = "disallow", type = "u8" },
-]
-doc = "Set whether a script type disallows multiple instances on the same entity."
-
-[[functions]]
 name = "acacia_field_map_load"
 returns = "StatusCode"
 params = [

@@ -445,10 +445,6 @@ fn retain_managed_pinvoke_exports() {
             as unsafe extern "C" fn(FfiScriptTypeId, *const u64, i32) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_set_disallow_multiple
-            as extern "C" fn(FfiScriptTypeId, u8) -> StatusCode,
-    );
-    std::hint::black_box(
         acacia_scripting::ffi::script::acacia_script_set_enabled
             as extern "C" fn(FfiEntity, FfiScriptTypeId, u64, FfiBool) -> StatusCode,
     );

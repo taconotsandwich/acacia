@@ -3905,65 +3905,8 @@ fn set_execution_order_no_world_returns_internal_error() {
     assert_eq!(status, StatusCode::InternalError);
 }
 
-// --- DisallowMultiple tests ---
-
 #[test]
-fn set_disallow_multiple_success() {
-    let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
-
-    register_type(TYPE_ID);
-    let status = acacia_script_set_disallow_multiple(TYPE_ID, 1);
-    assert_eq!(status, StatusCode::Ok);
-
-    let tid = acacia_scripting_core::script_host::ScriptTypeId::from(TYPE_ID);
-    let disallow = world
-        .get_resource::<ScriptTypeMap>()
-        .map(|m| m.disallow_multiple(tid))
-        .unwrap_or(false);
-    assert!(disallow);
-
-    clear_world_ptr();
-}
-
-#[test]
-fn set_disallow_multiple_unregistered_returns_not_found() {
-    let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
-
-    let status = acacia_script_set_disallow_multiple(FfiScriptTypeId(999), 1);
-    assert_eq!(status, StatusCode::ScriptNotFound);
-
-    clear_world_ptr();
-}
-
-#[test]
-fn set_disallow_multiple_no_world_returns_internal_error() {
-    clear_world_ptr();
-    let status = acacia_script_set_disallow_multiple(TYPE_ID, 1);
-    assert_eq!(status, StatusCode::InternalError);
-}
-
-#[test]
-fn attach_disallow_multiple_blocks_second_attach() {
-    let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
-
-    register_type(TYPE_ID);
-    acacia_script_set_disallow_multiple(TYPE_ID, 1);
-
-    let entity = acacia_entity_create();
-    let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
-    assert_eq!(status, StatusCode::Ok);
-
-    let status2 = acacia_script_attach(entity, TYPE_ID, FfiGCHandle(0xBEEF));
-    assert_eq!(status2, StatusCode::AlreadyExists);
-
-    clear_world_ptr();
-}
-
-#[test]
-fn attach_without_disallow_multiple_rejects_same_type_reattach() {
+fn attach_rejects_same_type_reattach() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 

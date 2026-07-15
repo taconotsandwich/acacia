@@ -2621,9 +2621,6 @@ value = "HandJoint"
                     public ExecutionOrderAttribute(int order) { }
                 }
 
-                [AttributeUsage(AttributeTargets.Class)]
-                public sealed class DisallowMultipleComponentAttribute : Attribute { }
-
                 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
                 public sealed class RequireComponentAttribute : Attribute
                 {
@@ -2682,7 +2679,6 @@ value = "HandJoint"
                 public sealed class CatalogAsset : Asset { }
 
                 [ExecutionOrder(99)]
-                [DisallowMultipleComponent]
                 [RequireComponent(typeof(Transform3D))]
                 [RenamedFrom("Game.LegacyIdentityScript")]
                 public partial class IdentityScript : Spoof.AcaciaScript, Spoof.IUpdate
@@ -2754,10 +2750,6 @@ value = "HandJoint"
             .SourceText.ToString();
         Assert.DoesNotContain(
             $"SetScriptExecutionOrder(0x{identityTypeId:X16}UL",
-            registrationSource,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            $"SetScriptDisallowMultiple(0x{identityTypeId:X16}UL",
             registrationSource,
             StringComparison.Ordinal);
         Assert.DoesNotContain(
