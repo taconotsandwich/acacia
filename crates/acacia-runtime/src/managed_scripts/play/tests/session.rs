@@ -1,5 +1,4 @@
 use std::cell::Cell;
-use std::sync::Mutex;
 
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_slot::ScriptSlot;
@@ -13,9 +12,7 @@ use crate::managed_scripts::play::{
     cleanup_loaded_managed_play_setup, teardown_managed_play, ManagedScriptRetrySnapshot,
 };
 
-use super::{entity_bits, install_test_dispatch};
-
-static GENERATION_TEST_SERIAL: Mutex<()> = Mutex::new(());
+use super::{entity_bits, install_test_dispatch, GENERATION_TEST_SERIAL};
 
 thread_local! {
     static GENERATION_BEGIN_CALLS: Cell<usize> = const { Cell::new(0) };

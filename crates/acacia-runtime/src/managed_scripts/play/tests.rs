@@ -1,4 +1,5 @@
 use std::cell::Cell;
+use std::sync::Mutex;
 
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_slot::ScriptSlot;
@@ -9,6 +10,8 @@ mod detach;
 mod reload;
 mod session;
 mod shutdown;
+
+static GENERATION_TEST_SERIAL: Mutex<()> = Mutex::new(());
 
 fn immediate_dispatch_scope(
     world: &mut acacia_ecs::World,

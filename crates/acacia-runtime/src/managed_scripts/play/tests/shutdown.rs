@@ -257,8 +257,8 @@ mod http {
         stop_native_play_services,
     };
     use crate::managed_scripts::play::shutdown::run_managed_play_shutdown_sequence;
+    use super::super::GENERATION_TEST_SERIAL;
 
-    static SERIAL: Mutex<()> = Mutex::new(());
     static SERVER: Mutex<Option<acacia_http::HttpServer>> = Mutex::new(None);
     static STATUS: AtomicI32 = AtomicI32::new(0);
     static CALLS: AtomicUsize = AtomicUsize::new(0);
@@ -302,7 +302,9 @@ mod http {
 
     #[test]
     fn native_http_is_stopped_before_managed_exit_and_retry_is_idempotent() {
-        let _serial = SERIAL.lock().expect("HTTP exit test serial");
+        let _serial = GENERATION_TEST_SERIAL
+            .lock()
+            .expect("managed generation test serial");
         let server = acacia_http::HttpServer::new();
         server
             .start(acacia_http::HttpServerConfig::localhost(0))
