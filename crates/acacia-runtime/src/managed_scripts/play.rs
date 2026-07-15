@@ -1,7 +1,9 @@
 use acacia_app::App;
 use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
-use crate::coreclr_host::{shared_coreclr_engine_bridge_dll, shared_coreclr_host};
+use crate::coreclr_host::{
+    claim_coreclr_play_session, shared_coreclr_engine_bridge_dll, shared_coreclr_host,
+};
 use crate::pending_scripts::attach_pending_managed_scripts_report;
 
 use super::coreclr::{
@@ -302,6 +304,20 @@ pub fn setup_managed_play(
         );
     }
 
+    let play_lease = claim_coreclr_play_session()
+        .map_err(acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed)?;
+    if app
+        .world
+        .get_resource::<ManagedCoreClrRuntimeResource>()
+        .is_some()
+    {
+        return Err(
+            acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed(
+                "a CoreCLR managed runtime is already loaded in this world".to_string(),
+            ),
+        );
+    }
+
     let host = shared_coreclr_host(&runtime_config)?;
     let engine_bridge_dll = shared_coreclr_engine_bridge_dll(&engine_dll)?;
     let retry_snapshot = ManagedScriptRetrySnapshot::capture(&app.world);
@@ -335,6 +351,7 @@ pub fn setup_managed_play(
             ),
         };
     }
+    let setup_lease = play_lease.clone();
     let setup_result = catch_unwind(AssertUnwindSafe(|| {
         let (dispatcher, data_dispatcher) = host.resolve_dispatchers(&engine_bridge_dll)?;
         let play_dispatcher = host.resolve_play_dispatcher(&engine_bridge_dll)?;
@@ -344,6 +361,7 @@ pub fn setup_managed_play(
         app.world.insert_resource(ManagedCoreClrRuntimeResource {
             host,
             engine_dll: engine_bridge_dll.clone(),
+            play_lease: Some(play_lease),
         });
 
         let attach = attach_pending_managed_scripts_report(&mut app.world);
@@ -370,6 +388,7 @@ pub fn setup_managed_play(
             &retry_snapshot,
         )
     })?;
+    drop(setup_lease);
     Ok(true)
 }
 
@@ -378,6 +397,7 @@ pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, Str
         let runtime = world
             .get_resource::<ManagedCoreClrRuntimeResource>()
             .ok_or_else(|| "no CoreCLR managed play runtime is loaded".to_string())?;
+        runtime.validate_play_owner("tear down managed play")?;
         (runtime.host, runtime.engine_dll.clone())
     };
     let teardown = catch_unwind(AssertUnwindSafe(|| -> Result<usize, String> {
@@ -435,7 +455,12 @@ pub fn managed_play_is_loaded(world: &acacia_ecs::World) -> bool {
 pub fn abort_managed_play(world: &mut acacia_ecs::World) -> Result<bool, String> {
     let Some((host, engine_dll)) = world
         .get_resource::<ManagedCoreClrRuntimeResource>()
-        .map(|runtime| (runtime.host, runtime.engine_dll.clone()))
+        .map(|runtime| {
+            runtime
+                .validate_play_owner("abort managed play")
+                .map(|()| (runtime.host, runtime.engine_dll.clone()))
+        })
+        .transpose()?
     else {
         return Ok(false);
     };
@@ -452,6 +477,7 @@ pub fn reload_managed_play(
         let runtime = world
             .get_resource::<ManagedCoreClrRuntimeResource>()
             .ok_or_else(|| "no CoreCLR managed play runtime is loaded".to_string())?;
+        runtime.validate_play_owner("reload managed play")?;
         let callbacks = ReloadCallbacks::resolve(runtime.host.runtime(), &runtime.engine_dll)
             .map_err(|err| format!("failed to resolve script reload callbacks: {err}"))?;
         let raw_mode = unsafe { (callbacks.get_reload_mode)() };

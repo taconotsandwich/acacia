@@ -1,10 +1,20 @@
 use acacia_app::App;
 
-use crate::coreclr_host::shared_coreclr_host;
+use crate::coreclr_host::{shared_coreclr_host, CoreClrPlayLease};
 
 pub(super) struct ManagedCoreClrRuntimeResource {
     pub(super) host: &'static acacia_scripting::hosting::bridge::CoreClrHost,
     pub(super) engine_dll: std::path::PathBuf,
+    pub(super) play_lease: Option<CoreClrPlayLease>,
+}
+
+impl ManagedCoreClrRuntimeResource {
+    pub(super) fn validate_play_owner(&self, operation: &str) -> Result<(), String> {
+        self.play_lease
+            .as_ref()
+            .ok_or_else(|| "no owned CoreCLR managed play session is loaded".to_string())?
+            .validate(operation)
+    }
 }
 
 impl acacia_ecs::Resource for ManagedCoreClrRuntimeResource {}
@@ -38,8 +48,11 @@ pub(super) fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path)
         app.world.insert_resource(dispatcher);
         app.world.insert_resource(data_dispatcher);
         app.world.insert_resource(play_dispatcher);
-        app.world
-            .insert_resource(ManagedCoreClrRuntimeResource { host, engine_dll });
+        app.world.insert_resource(ManagedCoreClrRuntimeResource {
+            host,
+            engine_dll,
+            play_lease: None,
+        });
         Ok(())
     })();
 
