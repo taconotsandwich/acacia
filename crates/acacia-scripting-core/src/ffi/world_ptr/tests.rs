@@ -159,6 +159,32 @@ fn clear_world_ptr_refuses_active_borrow() {
 }
 
 #[test]
+fn claimed_world_context_blocks_clear_replacement_and_foreign_installation() {
+    clear_world_ptr();
+    let mut world = World::new();
+    let ptr = &mut world as *mut World;
+    let ptr_addr = ptr as usize;
+    let mut claim = unsafe { claim_world_ptr(ptr) }.expect("claim world pointer");
+
+    assert!(!clear_world_ptr());
+    assert!(!set_world_ptr(std::ptr::null_mut()));
+    assert!(
+        !thread::spawn(move || set_world_ptr(ptr_addr as *mut World))
+            .join()
+            .expect("foreign install check must not panic")
+    );
+    assert_eq!(with_world(|_| claim.try_clear_context()), Some(false));
+    assert!(is_active_world_ptr(ptr));
+
+    assert!(claim.try_clear_context());
+    assert!(!has_active_world_ptr());
+    assert!(!set_world_ptr(ptr));
+    drop(claim);
+    assert!(set_world_ptr(ptr));
+    assert!(clear_world_ptr());
+}
+
+#[test]
 fn world_access_block_blocks_reentrant_mutable_access() {
     clear_world_ptr();
     let mut world = World::new();
