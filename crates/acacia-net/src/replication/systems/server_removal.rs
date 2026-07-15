@@ -45,10 +45,9 @@ pub(super) fn plan(
     pairs.sort_unstable_by_key(|(_, removal)| (removal.entity.get(), removal.type_id));
     let frame_slots = remaining_frame_bytes / ComponentRemoval::ENCODED_BYTES;
     pairs.truncate(frame_slots.min(MAX_COMPONENT_REMOVALS_PER_MESSAGE));
-    let (keys, wire) = pairs.into_iter().unzip();
-    let encoded_bytes = wire
-        .len()
-        .saturating_mul(ComponentRemoval::ENCODED_BYTES);
+    let (keys, wire): (Vec<(Entity, ComponentTypeId)>, Vec<ComponentRemoval>) =
+        pairs.into_iter().unzip();
+    let encoded_bytes = wire.len().saturating_mul(ComponentRemoval::ENCODED_BYTES);
     RemovalPlan {
         keys,
         wire,
