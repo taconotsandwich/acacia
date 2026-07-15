@@ -1,0 +1,136 @@
+use super::*;
+
+impl World {
+    // ------------------------------------------------------------------
+    // Resources
+    // ------------------------------------------------------------------
+
+    pub fn insert_resource<R: Resource>(&mut self, resource: R) {
+        self.resources.insert(resource);
+    }
+
+    /// Insert a cloneable resource. The resource will be deep-cloned when
+    /// `snapshot()` is called. Use this for lightweight value-type resources
+    /// that should survive undo/redo snapshots.
+    pub fn insert_resource_cloneable<R: Resource + Clone>(&mut self, resource: R) {
+        self.resources.insert_cloneable(resource);
+    }
+
+    /// Get a shared reference to a resource. Panics if not present.
+    pub fn resource<R: Resource>(&self) -> &R {
+        self.resources
+            .get::<R>()
+            .unwrap_or_else(|| panic!("resource {} not found", std::any::type_name::<R>()))
+    }
+
+    /// Get an exclusive reference to a resource. Panics if not present.
+    pub fn resource_mut<R: Resource>(&mut self) -> &mut R {
+        self.resources
+            .get_mut::<R>()
+            .unwrap_or_else(|| panic!("resource {} not found", std::any::type_name::<R>()))
+    }
+
+    pub fn get_resource<R: Resource>(&self) -> Option<&R> {
+        self.resources.get::<R>()
+    }
+
+    pub fn get_resource_mut<R: Resource>(&mut self) -> Option<&mut R> {
+        self.resources.get_mut::<R>()
+    }
+
+    pub fn remove_resource<R: Resource>(&mut self) -> Option<R> {
+        self.resources.remove::<R>()
+    }
+
+    // ------------------------------------------------------------------
+    // Events
+    // ------------------------------------------------------------------
+
+    pub fn register_event<E: Event>(&mut self) {
+        self.events.register::<E>();
+    }
+
+    pub fn send_event<E: Event>(&mut self, event: E) {
+        self.events.send(event);
+    }
+
+    pub fn read_events<E: Event>(&self) -> Option<&[E]> {
+        self.events.read::<E>()
+    }
+
+    pub fn swap_events(&mut self) {
+        self.events.swap_all();
+    }
+
+    // ------------------------------------------------------------------
+    // Commands
+    // ------------------------------------------------------------------
+
+    /// Flush a single command queue against the world.
+    pub fn flush_command_queue(&mut self, queue: &mut crate::command::CommandQueue) -> bool {
+        queue.apply(self)
+    }
+
+    pub fn change_cursor(&self) -> ChangeCursor {
+        self.change_clock.current()
+    }
+
+    pub fn change_read(&self, reader: &ChangeReader) -> ChangeRead {
+        ChangeRead::new(reader.cursor(), self.change_cursor())
+    }
+
+    pub fn iter_component_changes_by_id(
+        &self,
+        type_id: ComponentTypeId,
+        read: ChangeRead,
+    ) -> impl Iterator<Item = ComponentChange> + '_ {
+        self.archetypes
+            .tables_iter()
+            .filter(move |table| table.has_component(type_id))
+            .flat_map(move |table| {
+                table
+                    .component_change_candidate_chunks(type_id, read)
+                    .into_iter()
+                    .flatten()
+                    .flat_map(move |rows| {
+                        rows.filter_map(move |row| {
+                            let added = table.row_added_since(type_id, row, read);
+                            let changed = table.row_changed_since(type_id, row, read);
+                            (added || changed).then(|| ComponentChange {
+                                entity: table.entity_at(row),
+                                added,
+                                changed,
+                            })
+                        })
+                    })
+            })
+    }
+
+    pub fn component_change_by_id(
+        &self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+        read: ChangeRead,
+    ) -> Option<ComponentChange> {
+        if !self.is_alive(entity) {
+            return None;
+        }
+        let meta = self.entities[entity.index() as usize];
+        let table = self.archetypes.get(meta.archetype_id);
+        if !table.has_component(type_id) {
+            return None;
+        }
+        let row = meta.row as usize;
+        let added = table.row_added_since(type_id, row, read);
+        let changed = table.row_changed_since(type_id, row, read);
+        Some(ComponentChange {
+            entity,
+            added,
+            changed,
+        })
+    }
+
+    pub(crate) fn next_change_cursor(&self) -> ChangeCursor {
+        self.change_clock.next()
+    }
+}
