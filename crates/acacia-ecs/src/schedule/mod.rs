@@ -1,9 +1,12 @@
 pub mod executor;
 pub mod graph;
+mod panic_cleanup;
 pub mod phase;
+mod run;
 pub mod set;
 
 pub use executor::{ExecutionPlacement, PhaseExecutor, ScheduleNodeKey};
+pub use panic_cleanup::SchedulePanicCleanup;
 pub use phase::Phase;
 pub use set::{IntoSystemConfig, SystemConfig, SystemSet};
 
@@ -304,151 +307,6 @@ impl Schedule {
         executor.configure_set_order_typed::<Before, After>();
         self.initialized = false;
         self
-    }
-
-    /// Initialize all systems in all phases.
-    pub fn initialize(&mut self, world: &mut World) {
-        for phase in Phase::all_in_order() {
-            if let Some(executor) = self.phases.get_mut(phase) {
-                executor.initialize(world);
-            }
-        }
-        self.initialized = true;
-    }
-
-    /// Run one complete frame: swap events, then execute all phases in order.
-    ///
-    /// When a [`FixedTimestep`] resource is present in the world, the
-    /// `FixedUpdate` phase runs 0..N times based on accumulated delta time
-    /// (with command flushes between iterations). All other phases run exactly
-    /// once.
-    ///
-    /// When profiling is enabled via [`enable_profiling`], phase durations are
-    /// recorded and can be retrieved with [`take_frame_timings`].
-    pub fn run_once(&mut self, world: &mut World) {
-        if !self.initialized {
-            self.initialize(world);
-        }
-
-        world.swap_events();
-
-        let profiling = PROFILING_ENABLED.with(|f| *f.borrow());
-
-        // Read the per-frame delta once so we can tick delayed destroys.
-        let frame_delta = world
-            .get_resource::<FixedTimestep>()
-            .map(|fs| fs.delta_secs)
-            .unwrap_or(0.0);
-
-        if profiling {
-            let frame_start = std::time::Instant::now();
-            let mut timings = [0.0f64; 7];
-            let mut system_timings = Vec::new();
-
-            for (i, phase) in Phase::all_in_order().iter().enumerate() {
-                if *phase == Phase::Update {
-                    world.tick_delayed_destroys(frame_delta);
-                }
-                let phase_name = phase.as_str();
-                if *phase == Phase::FixedUpdate {
-                    let start = std::time::Instant::now();
-                    let per_system = self.run_fixed_update(world, true);
-                    timings[i] = start.elapsed().as_secs_f64() * 1_000_000.0;
-                    for (name, dur) in per_system {
-                        system_timings.push(SystemTimingEntry {
-                            name,
-                            phase: phase_name.to_string(),
-                            duration_us: dur,
-                        });
-                    }
-                } else if let Some(executor) = self.phases.get_mut(phase) {
-                    let start = std::time::Instant::now();
-                    let per_system = executor.run_profiled(world);
-                    timings[i] = start.elapsed().as_secs_f64() * 1_000_000.0;
-                    for (name, dur) in per_system {
-                        system_timings.push(SystemTimingEntry {
-                            name,
-                            phase: phase_name.to_string(),
-                            duration_us: dur,
-                        });
-                    }
-                }
-            }
-
-            let total_us = frame_start.elapsed().as_secs_f64() * 1_000_000.0;
-            FRAME_TIMINGS.with(|ft| {
-                *ft.borrow_mut() = Some(FrameTimingData {
-                    total_us,
-                    phase_us: timings,
-                    system_timings,
-                });
-            });
-        } else {
-            for phase in Phase::all_in_order() {
-                if *phase == Phase::Update {
-                    world.tick_delayed_destroys(frame_delta);
-                }
-                if *phase == Phase::FixedUpdate {
-                    let _ = self.run_fixed_update(world, false);
-                } else if let Some(executor) = self.phases.get_mut(phase) {
-                    executor.run(world);
-                }
-            }
-        }
-    }
-
-    /// Run the FixedUpdate phase 0..N times based on the [`FixedTimestep`]
-    /// accumulator. Falls back to a single run if no `FixedTimestep` resource
-    /// is present.
-    fn run_fixed_update(&mut self, world: &mut World, profiled: bool) -> Vec<(String, f64)> {
-        let executor = match self.phases.get_mut(&Phase::FixedUpdate) {
-            Some(e) => e as *mut PhaseExecutor,
-            None => return Vec::new(),
-        };
-        let mut timings = Vec::new();
-
-        // Read timestep parameters from the resource.
-        let (fixed_dt, max_iter) = if let Some(fs) = world.get_resource::<FixedTimestep>() {
-            (fs.fixed_delta_secs, fs.max_iterations)
-        } else {
-            // No FixedTimestep resource -- run once (legacy behavior).
-            // SAFETY: executor pointer is valid; we hold &mut self.
-            if profiled {
-                timings.extend(unsafe { &mut *executor }.run_profiled(world));
-            } else {
-                unsafe { &mut *executor }.run(world);
-            }
-            return timings;
-        };
-
-        // Feed the frame's variable delta into the accumulator.
-        let frame_delta = world.resource::<FixedTimestep>().delta_secs;
-        world.resource_mut::<FixedTimestep>().accumulator += frame_delta;
-
-        let mut iterations = 0u32;
-        while world.resource::<FixedTimestep>().accumulator >= fixed_dt && iterations < max_iter {
-            world.resource_mut::<FixedTimestep>().in_fixed_update = true;
-
-            // SAFETY: executor pointer is valid; we hold &mut self and the
-            // borrow to the FixedTimestep resource is not active here.
-            if profiled {
-                timings.extend(unsafe { &mut *executor }.run_profiled(world));
-            } else {
-                unsafe { &mut *executor }.run(world);
-            }
-
-            world.resource_mut::<FixedTimestep>().accumulator -= fixed_dt;
-            iterations += 1;
-        }
-
-        world.resource_mut::<FixedTimestep>().in_fixed_update = false;
-
-        // Clamp accumulator to avoid unbounded growth if max_iter was hit.
-        if world.resource::<FixedTimestep>().accumulator > fixed_dt {
-            world.resource_mut::<FixedTimestep>().accumulator = fixed_dt;
-        }
-
-        timings
     }
 }
 
