@@ -205,5 +205,7 @@ fn mapped_client_entity(server: &App, client: &App, server_entity: Entity) -> Op
 
 #[path = "interpolation/buffer.rs"]
 mod buffer;
+#[path = "interpolation/lifecycle.rs"]
+mod lifecycle;
 #[path = "interpolation/runtime.rs"]
 mod runtime;
