@@ -1,0 +1,115 @@
+use acacia_core::{ComponentTypeId, Entity};
+use acacia_ecs::world::World;
+
+use crate::managed_dispatch::{
+    advance_reference_retirement_epoch, dispatch_reference_retirements,
+    has_managed_dispatch_callback,
+};
+use crate::script_packet::RetirementIdentity;
+use crate::ScriptReferenceTable;
+
+pub fn fire_entity_reference_teardown(
+    world: &mut World,
+    entity: Entity,
+) -> Result<(), crate::reference_table::ReferenceTableError> {
+    let (owner, required) = {
+        let Some(table) = world.get_component::<ScriptReferenceTable>(entity) else {
+            return Ok(());
+        };
+        (table.owner().get(), table.preflight_drain_gc_handles()?)
+    };
+    require_retirement_dispatcher(world, required);
+    if required != 0 {
+        advance_reference_retirement_epoch(world)
+            .map_err(|_| crate::reference_table::ReferenceTableError::RevisionExhausted)?;
+    }
+    let records = world
+        .get_component_mut::<ScriptReferenceTable>(entity)
+        .expect("reference table disappeared after retirement preflight")
+        .drain_gc_handles()?
+        .into_iter()
+        .map(|drained| RetirementIdentity {
+            table_owner_id: owner,
+            reference_id: drained.id().get(),
+            concrete_type_id: drained.concrete_type_id(),
+            layout_id: drained.layout_id().get(),
+            gc_handle: drained.gc_handle().0,
+            reason: 2,
+        })
+        .collect::<Vec<_>>();
+    debug_assert_eq!(records.len(), required);
+    if !world.remove_component::<ScriptReferenceTable>(entity) {
+        panic!("script reference table disappeared during entity teardown");
+    }
+    dispatch_reference_batches(world, vec![(entity, records)]);
+    Ok(())
+}
+
+pub fn drain_all_reference_handles(
+    world: &mut World,
+) -> Result<usize, crate::reference_table::ReferenceTableError> {
+    let mut planned = Vec::new();
+    for (entity, pointer) in
+        world.iter_component_by_id_mut(ComponentTypeId::of::<ScriptReferenceTable>())
+    {
+        let table = unsafe { &*(pointer as *const ScriptReferenceTable) };
+        let required = table.preflight_drain_gc_handles()?;
+        if required != 0 {
+            planned.push((entity, required));
+        }
+    }
+    let count = planned.iter().map(|(_, required)| *required).sum();
+    require_retirement_dispatcher(world, count);
+    if count != 0 {
+        advance_reference_retirement_epoch(world)
+            .map_err(|_| crate::reference_table::ReferenceTableError::RevisionExhausted)?;
+    }
+
+    let mut batches = Vec::with_capacity(planned.len());
+    for (entity, required) in planned {
+        let table = world
+            .get_component_mut::<ScriptReferenceTable>(entity)
+            .expect("reference table disappeared after retirement preflight");
+        let owner = table.owner().get();
+        let records = table
+            .drain_gc_handles()?
+            .into_iter()
+            .map(|drained| RetirementIdentity {
+                table_owner_id: owner,
+                reference_id: drained.id().get(),
+                concrete_type_id: drained.concrete_type_id(),
+                layout_id: drained.layout_id().get(),
+                gc_handle: drained.gc_handle().0,
+                reason: 4,
+            })
+            .collect::<Vec<_>>();
+        debug_assert_eq!(records.len(), required);
+        batches.push((entity, records));
+    }
+    dispatch_reference_batches(world, batches);
+    Ok(count)
+}
+
+fn dispatch_reference_batches(world: &mut World, batches: Vec<(Entity, Vec<RetirementIdentity>)>) {
+    if batches.iter().all(|(_, records)| records.is_empty()) {
+        return;
+    }
+    for (entity, records) in batches {
+        if records.is_empty() {
+            continue;
+        }
+        if !dispatch_reference_retirements(world, entity_bits(entity), &records) {
+            panic!("script reference retirement dispatch callback disappeared");
+        }
+    }
+}
+
+fn require_retirement_dispatcher(world: &World, count: usize) {
+    if count != 0 && !has_managed_dispatch_callback(world) {
+        panic!("nonzero script reference handles have no managed dispatch callback");
+    }
+}
+
+fn entity_bits(entity: Entity) -> u64 {
+    ((entity.generation() as u64) << 32) | entity.index() as u64
+}

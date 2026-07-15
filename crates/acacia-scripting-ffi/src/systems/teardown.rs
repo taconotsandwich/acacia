@@ -15,12 +15,14 @@ use acacia_ecs::{Resource, World};
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_dispatch::{dispatch_controls, DispatchControlBatch};
 use acacia_scripting_core::script_teardown::{
-    fire_entity_reference_teardown, fire_entity_script_teardown,
+    collect_entity_script_teardown, fire_entity_reference_teardown,
 };
+use std::any::Any;
 use std::collections::HashSet;
 use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
 use super::guards::DeferredDispatchGuard;
+use crate::lifecycle_graph::dispatch_lifecycle_teardown;
 
 #[derive(Default)]
 struct ScriptTeardownState {
@@ -82,56 +84,90 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
         .map(acacia_scripting_core::ManagedScriptStore::revisions)
         .unwrap_or_default();
     mark_entity_retiring(world, entity);
+    let mut failure = None;
     match world_ptr::enter_world_ptr(world as *mut World) {
         Some(guard) => {
             // Situation (b): no ambient dispatch context. Bracket the managed
             // callbacks with a dispatch window + deferred mode, then flush.
             {
                 let _deferred = DeferredDispatchGuard::enter();
-                run_entity_teardown_payload(world, entity, entity_bits);
-                super::index::remove_indexed_entity(world, entity, revisions_before);
+                run_entity_teardown_payload(world, entity, entity_bits, &mut failure);
+                preserve_first_panic(&mut failure, || {
+                    super::index::remove_indexed_entity(world, entity, revisions_before);
+                });
             }
             // Close the dispatch window (clear the world pointer, exit deferred)
             // before flushing so any despawns triggered by the flush re-enter
             // this observer cleanly rather than nesting inside the window.
             drop(guard);
-            super::sequential::flush_script_commands(world);
+            if failure.is_none() {
+                preserve_first_panic(&mut failure, || {
+                    super::sequential::flush_script_commands(world);
+                });
+            }
         }
         None => {
             // Situation (a): already inside an FFI dispatch holding the world
             // pointer under an exclusive borrow. Fire directly; re-entrant world
             // access is blocked by that borrow, matching detach.
-            run_entity_teardown_payload(world, entity, entity_bits);
-            super::index::remove_indexed_entity(world, entity, revisions_before);
+            run_entity_teardown_payload(world, entity, entity_bits, &mut failure);
+            preserve_first_panic(&mut failure, || {
+                super::index::remove_indexed_entity(world, entity, revisions_before);
+            });
         }
+    }
+    if let Some(payload) = failure {
+        crate::lifecycle_graph::abort_lifecycle_dispatch(world);
+        resume_unwind(payload);
     }
 }
 
-fn run_entity_teardown_payload(world: &mut World, entity: Entity, entity_bits: u64) {
-    let teardown = catch_unwind(AssertUnwindSafe(|| {
-        fire_entity_script_teardown(world, entity);
+fn run_entity_teardown_payload(
+    world: &mut World,
+    entity: Entity,
+    entity_bits: u64,
+    failure: &mut Option<PanicPayload>,
+) {
+    preserve_first_panic(failure, || {
+        let teardown = collect_entity_script_teardown(world, entity);
+        if !teardown.is_empty() {
+            let (disable, destroy) = teardown.into_entries();
+            dispatch_lifecycle_teardown(world, disable, destroy);
+        }
+    });
+    preserve_first_panic(failure, || {
         if let Some(store) = world.get_resource_mut::<acacia_scripting_core::ManagedScriptStore>() {
             store.remove_entity(entity);
         }
+    });
+    preserve_first_panic(failure, || {
         if let Err(error) = fire_entity_reference_teardown(world, entity) {
             panic!("script reference teardown failed: {error}");
         }
+    });
+    preserve_first_panic(failure, || {
         if let Err(error) = crate::ffi::script::remove_script_packet_entity(world, entity_bits) {
             panic!("{error}");
         }
-    }));
-
-    let notification = catch_unwind(AssertUnwindSafe(|| {
+    });
+    preserve_first_panic(failure, || {
         dispatch_controls(
             world,
             &[DispatchControlBatch::EntityDestroyed { entity_bits }],
         );
-    }));
+    });
+}
 
-    if let Err(payload) = teardown {
-        resume_unwind(payload);
-    }
-    if let Err(payload) = notification {
-        resume_unwind(payload);
+type PanicPayload = Box<dyn Any + Send + 'static>;
+
+fn preserve_first_panic(failure: &mut Option<PanicPayload>, action: impl FnOnce()) {
+    if let Err(payload) = catch_unwind(AssertUnwindSafe(action)) {
+        if failure.is_none() {
+            *failure = Some(payload);
+        }
     }
 }
+
+#[cfg(test)]
+#[path = "teardown/tests.rs"]
+mod tests;

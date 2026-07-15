@@ -1,6 +1,9 @@
 use acacia_ecs::world::World;
-use acacia_scripting_core::managed_dispatch::{dispatch_controls, DispatchControlBatch};
 use acacia_scripting_core::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl};
+
+use crate::lifecycle_graph::{
+    dispatch_lifecycle_event_waves, ManagedLifecycleEvent, ManagedLifecycleEventWave,
+};
 
 use super::index::{ensure_dispatch_index, ScriptDispatchIndex};
 use super::slots::ScriptDispatchScratch;
@@ -22,10 +25,7 @@ pub fn dispatch_active_transitions(world: &mut World) {
         world.insert_resource(scratch);
         return;
     }
-    let mut controls = Vec::with_capacity(scratch.transitions.len() + 2);
-    controls.push(DispatchControlBatch::Empty(
-        ScriptDispatchControl::BeginFrame,
-    ));
+    let mut events = Vec::with_capacity(scratch.transitions.len());
     for (attachment, gc_handle, entity_bits, script_type_id, _callback_mask, active) in
         scratch.transitions.drain(..)
     {
@@ -53,18 +53,8 @@ pub fn dispatch_active_transitions(world: &mut World) {
             entity_bits,
             script_type_id,
         };
-        match controls.last_mut() {
-            Some(DispatchControlBatch::Lifecycle {
-                control: previous,
-                entries,
-            }) if *previous == control => entries.push(entry),
-            _ => controls.push(DispatchControlBatch::Lifecycle {
-                control,
-                entries: vec![entry],
-            }),
-        };
+        events.push(ManagedLifecycleEvent::new(control, entry));
     }
-    controls.push(DispatchControlBatch::Empty(ScriptDispatchControl::EndFrame));
-    dispatch_controls(world, &controls);
+    dispatch_lifecycle_event_waves(world, &[ManagedLifecycleEventWave::new(events)]);
     world.insert_resource(scratch);
 }

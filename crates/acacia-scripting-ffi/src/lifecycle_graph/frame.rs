@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 
 use acacia_ecs::{Phase, Resource, World};
@@ -63,7 +63,7 @@ impl ManagedLifecycleStage {
 #[derive(Default)]
 pub(crate) struct ManagedLifecycleFrame {
     callback: Option<ManagedScriptDispatchPacketFn>,
-    storage_epoch: u64,
+    storage_epoch: AtomicU64,
     delta_seconds: f32,
     entries: HashMap<(ManagedLifecycleStage, ScriptTypeId), Arc<[DispatchPhaseEntry]>>,
     started: Vec<DispatchAttachmentKey>,
@@ -76,7 +76,11 @@ impl ManagedLifecycleFrame {
     }
 
     pub(crate) fn storage_epoch(&self) -> u64 {
-        self.storage_epoch
+        self.storage_epoch.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn set_storage_epoch(&self, storage_epoch: u64) {
+        self.storage_epoch.store(storage_epoch, Ordering::Release);
     }
 
     pub(crate) fn delta_seconds(&self) -> f32 {
@@ -124,7 +128,7 @@ pub(crate) fn prepare_lifecycle_frame(world: &mut World, phase: Phase) {
         Phase::FixedUpdate => world.resource::<TimeResource>().fixed_delta_time,
         _ => 0.0,
     };
-    frame.storage_epoch = if callback.is_some() {
+    let storage_epoch = if callback.is_some() {
         world
             .resource_mut::<ScriptStorageEpoch>()
             .claim_for_dispatch()
@@ -133,6 +137,7 @@ pub(crate) fn prepare_lifecycle_frame(world: &mut World, phase: Phase) {
     } else {
         0
     };
+    frame.set_storage_epoch(storage_epoch);
 
     if callback.is_some() && ensure_dispatch_index(world) && refresh_indexed_phase_activity(world) {
         match phase {

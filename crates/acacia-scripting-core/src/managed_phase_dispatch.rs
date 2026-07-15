@@ -1,6 +1,5 @@
-use std::sync::atomic::{AtomicU64, Ordering};
-
 use crate::dispatch::ManagedScriptDispatchPacketFn;
+use crate::managed_packet_identity::{next_managed_dispatch_serial, next_managed_request_id};
 use crate::script_packet::{
     DispatchPhaseEntry, DispatchPhaseRecord, Opcode, PacketBuilder, PacketStatus, PacketView,
     ScriptDispatchPhase, WireRange, WireRecord, MAX_PACKET_BYTES, MAX_PHASE_ENTRIES,
@@ -8,18 +7,6 @@ use crate::script_packet::{
 };
 
 const MIN_PACKET_CAPACITY: usize = PACKET_HEADER_BYTES + MAX_TEXT_BYTES;
-static NEXT_REQUEST_ID: AtomicU64 = AtomicU64::new(1);
-static NEXT_DISPATCH_SERIAL: AtomicU64 = AtomicU64::new(1);
-
-fn next_nonzero(counter: &AtomicU64, exhausted: &str) -> u64 {
-    loop {
-        let value = counter.fetch_add(1, Ordering::Relaxed);
-        assert_ne!(value, u64::MAX, "{exhausted}");
-        if value != 0 {
-            return value;
-        }
-    }
-}
 
 #[derive(Debug, Eq, PartialEq)]
 pub struct ManagedPhaseDispatchError(String);
@@ -74,11 +61,8 @@ impl ManagedPhasePacket {
         assert!(capacity <= MAX_PACKET_BYTES);
         self.packet.resize(capacity, 0);
 
-        let request_id = next_nonzero(&NEXT_REQUEST_ID, "managed request id exhausted");
-        let dispatch_serial = next_nonzero(
-            &NEXT_DISPATCH_SERIAL,
-            "managed phase dispatch serial exhausted",
-        );
+        let request_id = next_managed_request_id();
+        let dispatch_serial = next_managed_dispatch_serial();
         let entries_offset = if entries.is_empty() {
             0
         } else {
@@ -138,18 +122,26 @@ impl ManagedPhasePacket {
             .crossing_bytes
             .checked_add(self.packet.len() as u64)
             .expect("managed dispatch byte count overflow");
+        let fatal_scope = crate::script_fatal::DispatchFatalScope::enter();
         let returned = unsafe { callback(self.packet.as_mut_ptr(), self.packet.len() as u32) };
+        let fatal = fatal_scope.take();
         let response = PacketView::decode_response(&self.packet).map_err(|error| {
-            ManagedPhaseDispatchError(format!(
-                "managed declared dispatch returned a malformed packet: {error}"
+            ManagedPhaseDispatchError(crate::script_fatal::with_fatal_context(
+                format!("managed declared dispatch returned a malformed packet: {error}"),
+                fatal.as_ref(),
             ))
         })?;
         let header = response.header();
         if returned != u32::from(header.status) {
-            return Err(ManagedPhaseDispatchError(format!(
-                "managed dispatch return {returned} disagrees with response status {}",
-                u32::from(header.status)
-            )));
+            return Err(ManagedPhaseDispatchError(
+                crate::script_fatal::with_fatal_context(
+                    format!(
+                        "managed dispatch return {returned} disagrees with response status {}",
+                        u32::from(header.status)
+                    ),
+                    fatal.as_ref(),
+                ),
+            ));
         }
         if header.opcode != request_header.opcode
             || header.request_id != request_header.request_id
@@ -157,16 +149,21 @@ impl ManagedPhasePacket {
             || header.storage_epoch != storage_epoch
         {
             return Err(ManagedPhaseDispatchError(
-                "managed declared dispatch response identity does not match its request".to_owned(),
+                crate::script_fatal::with_fatal_context(
+                    "managed declared dispatch response identity does not match its request"
+                        .to_owned(),
+                    fatal.as_ref(),
+                ),
             ));
         }
         if header.status == PacketStatus::Ok {
             response.validate_empty_body().map_err(|error| {
-                ManagedPhaseDispatchError(format!(
-                    "successful managed declared dispatch response has a body: {error}"
+                ManagedPhaseDispatchError(crate::script_fatal::with_fatal_context(
+                    format!("successful managed declared dispatch response has a body: {error}"),
+                    fatal.as_ref(),
                 ))
             })?;
-            crate::script_fatal::bail_if_fatal();
+            crate::script_fatal::bail_with_fatal(fatal);
             return Ok(());
         }
         let detail = response
@@ -176,10 +173,15 @@ impl ManagedPhasePacket {
                 "managed declared dispatch error",
             )
             .unwrap_or("managed declared dispatch returned invalid UTF-8 detail");
-        Err(ManagedPhaseDispatchError(format!(
-            "managed declared dispatch failed with {:?}: {detail}",
-            header.status
-        )))
+        Err(ManagedPhaseDispatchError(
+            crate::script_fatal::with_fatal_context(
+                format!(
+                    "managed declared dispatch failed with {:?}: {detail}",
+                    header.status
+                ),
+                fatal.as_ref(),
+            ),
+        ))
     }
 }
 

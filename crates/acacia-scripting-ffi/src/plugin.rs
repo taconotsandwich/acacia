@@ -1,5 +1,6 @@
 use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
+use acacia_ecs::schedule::SchedulePanicCleanup;
 use acacia_ecs::tags::LayerNames;
 
 #[cfg(feature = "acacia-render2d")]
@@ -45,6 +46,12 @@ impl Plugin for ScriptingPlugin {
         app.add_resource(ManagedLifecycleRegistry::new());
         app.add_resource(crate::lifecycle_graph::ManagedLifecycleFrame::default());
         app.add_resource(crate::lifecycle_graph::ManagedLifecycleGraphState::default());
+        if app.world.get_resource::<SchedulePanicCleanup>().is_none() {
+            app.add_resource(SchedulePanicCleanup::default());
+        }
+        app.world
+            .resource_mut::<SchedulePanicCleanup>()
+            .register(crate::lifecycle_graph::abort_lifecycle_dispatch);
         ScriptReferenceTable::register(&mut app.world);
         // Register the single despawn observer that fires managed script
         // teardown (OnDisable/OnDestroy) for every despawned entity, on every

@@ -6,8 +6,10 @@ namespace Acacia.Engine;
 /// </summary>
 public static class Time
 {
+    [ThreadStatic]
     private static float _deltaTime;
-    private static float _fixedDeltaTime = 1f / 60f;
+    [ThreadStatic]
+    private static float _fixedDeltaTime;
 
     /// <summary>Time in seconds since the last frame.</summary>
     public static float DeltaTime
@@ -19,7 +21,7 @@ public static class Time
     /// <summary>Fixed timestep for physics updates.</summary>
     public static float FixedDeltaTime
     {
-        get => _fixedDeltaTime;
+        get => _fixedDeltaTime > 0f ? _fixedDeltaTime : 1f / 60f;
         internal set => _fixedDeltaTime = RuntimeReferenceGuards.RequirePositive(value, nameof(value));
     }
 

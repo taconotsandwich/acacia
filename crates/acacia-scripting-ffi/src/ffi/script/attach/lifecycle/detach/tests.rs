@@ -1,0 +1,286 @@
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::Mutex;
+
+use acacia_ecs::{Resource, World};
+use acacia_scripting_core::dispatch::ScriptDispatcher;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr, with_world};
+use acacia_scripting_core::managed_dispatch::{ActiveManagedDispatchSerial, ManagedDispatchState};
+use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
+use acacia_scripting_core::script_packet::{
+    DispatchControlRecord, Opcode, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl,
+    ScriptStorageEpoch, PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+};
+use acacia_scripting_core::script_slot::ScriptSlot;
+use acacia_scripting_core::{
+    script_commands, FfiEntity, FfiScriptTypeId, ManagedScriptEntry, ManagedScriptStore,
+    ScriptTypeMap, StatusCode,
+};
+
+use super::{detach_from_bound_world, detach_from_world};
+use crate::systems::index::ensure_dispatch_index;
+
+const TYPE_ID: ScriptTypeId = ScriptTypeId(42);
+const GC_HANDLE: u64 = 0xdead;
+static TEST_LOCK: Mutex<()> = Mutex::new(());
+static CALLBACK_WORLD_ACCESS: AtomicBool = AtomicBool::new(false);
+static FAIL_TEARDOWN: AtomicBool = AtomicBool::new(false);
+static DESTROY_CALLS: AtomicUsize = AtomicUsize::new(0);
+static LAST_REQUEST_EPOCH: AtomicU64 = AtomicU64::new(0);
+static TEST_ENTITY_BITS: AtomicU64 = AtomicU64::new(0);
+static QUEUE_POST_CLEANUP_CHECK: AtomicBool = AtomicBool::new(false);
+
+struct PostCleanupCommandApplied;
+
+impl Resource for PostCleanupCommandApplied {}
+
+unsafe extern "C" fn teardown_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
+    let view = match PacketView::decode_request(packet) {
+        Ok(view) if view.header().opcode == Opcode::DispatchControl => view,
+        _ => return u32::from(PacketStatus::InvalidPacket),
+    };
+    if view.validate_top_level::<DispatchControlRecord>().is_err() {
+        return u32::from(PacketStatus::InvalidPacket);
+    }
+    let request = view.header();
+    let controls = match view.records::<DispatchControlRecord>(
+        request.records_offset,
+        request.record_count,
+        "detach test controls",
+    ) {
+        Ok(controls) => controls,
+        Err(_) => return u32::from(PacketStatus::InvalidPacket),
+    };
+    DESTROY_CALLS.fetch_add(
+        controls
+            .iter()
+            .filter(|control| control.control == ScriptDispatchControl::Destroy)
+            .count(),
+        Ordering::AcqRel,
+    );
+    CALLBACK_WORLD_ACCESS.store(with_world(|_| ()).is_some(), Ordering::Release);
+    LAST_REQUEST_EPOCH.store(request.storage_epoch, Ordering::Release);
+    if QUEUE_POST_CLEANUP_CHECK.swap(false, Ordering::AcqRel) {
+        let entity = acacia_core::Entity::from(FfiEntity(TEST_ENTITY_BITS.load(Ordering::Acquire)));
+        script_commands::push_world_command(move |world| {
+            assert!(!world
+                .resource::<ManagedScriptStore>()
+                .contains(entity, TYPE_ID));
+            world.insert_resource(PostCleanupCommandApplied);
+        });
+    }
+
+    let fatal = FAIL_TEARDOWN.load(Ordering::Acquire);
+    let status = if fatal {
+        PacketStatus::FatalManaged
+    } else {
+        PacketStatus::Ok
+    };
+    let payload = fatal.then_some(b"fatal teardown".as_slice());
+    let payload_length = payload.map_or(0, <[u8]>::len);
+    let used_bytes = PACKET_HEADER_BYTES + payload_length;
+    packet.fill(0);
+    PacketHeader {
+        opcode: request.opcode,
+        flags: PACKET_FLAG_RESPONSE | if fatal { PACKET_FLAG_FATAL } else { 0 },
+        status,
+        used_bytes: used_bytes as u32,
+        required_bytes: used_bytes as u32,
+        record_count: 0,
+        records_offset: 0,
+        payload_offset: if fatal { PACKET_HEADER_BYTES as u32 } else { 0 },
+        payload_length: payload_length as u32,
+        request_id: request.request_id,
+        transaction_id: 0,
+        storage_epoch: request.storage_epoch,
+    }
+    .encode(packet)
+    .expect("detach test response header");
+    if let Some(payload) = payload {
+        packet[PACKET_HEADER_BYTES..used_bytes].copy_from_slice(payload);
+    }
+    u32::from(status)
+}
+
+fn reset_callback(fail: bool) {
+    CALLBACK_WORLD_ACCESS.store(false, Ordering::Release);
+    FAIL_TEARDOWN.store(fail, Ordering::Release);
+    DESTROY_CALLS.store(0, Ordering::Release);
+    LAST_REQUEST_EPOCH.store(0, Ordering::Release);
+    TEST_ENTITY_BITS.store(0, Ordering::Release);
+    QUEUE_POST_CLEANUP_CHECK.store(false, Ordering::Release);
+}
+
+fn test_world() -> (World, acacia_core::Entity) {
+    let mut world = World::new();
+    let entity = world.spawn();
+    let entity_bits = FfiEntity::from(entity).0;
+    TEST_ENTITY_BITS.store(entity_bits, Ordering::Release);
+    let mut store = ManagedScriptStore::new();
+    store
+        .insert(
+            entity,
+            TYPE_ID,
+            ManagedScriptEntry::new(
+                ScriptSlot::new(GCHandle(GC_HANDLE), entity_bits, CallbackMask::ALL),
+                vec![1, 2, 3],
+            ),
+            3,
+        )
+        .expect("test script storage");
+    let mut types = ScriptTypeMap::new();
+    types.register(
+        TYPE_ID,
+        "Game.DetachTest".to_owned(),
+        0x42,
+        CallbackMask::ALL,
+    );
+    let mut dispatcher = ScriptDispatcher::new();
+    dispatcher.dispatch_packet = Some(teardown_dispatch);
+    world.insert_resource(store);
+    world.insert_resource(types);
+    world.insert_resource(dispatcher);
+    world.insert_resource(ManagedDispatchState::default());
+    world.insert_resource(ScriptStorageEpoch::default());
+    assert!(ensure_dispatch_index(&mut world));
+    (world, entity)
+}
+
+#[test]
+fn bound_world_detach_releases_borrow_before_teardown_callbacks() {
+    let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    reset_callback(false);
+    let (mut world, entity) = test_world();
+    assert!(set_world_ptr(&mut world));
+
+    assert_eq!(
+        detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true,),
+        StatusCode::Ok
+    );
+
+    assert!(clear_world_ptr());
+    assert!(CALLBACK_WORLD_ACCESS.load(Ordering::Acquire));
+    assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 1);
+}
+
+#[test]
+fn detach_flushes_destroy_commands_after_native_cleanup() {
+    let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    reset_callback(false);
+    let (mut world, entity) = test_world();
+    QUEUE_POST_CLEANUP_CHECK.store(true, Ordering::Release);
+
+    assert_eq!(
+        detach_from_world(
+            &mut world,
+            FfiEntity::from(entity),
+            FfiScriptTypeId(TYPE_ID.0),
+            true,
+        ),
+        StatusCode::Ok
+    );
+
+    assert!(world.get_resource::<PostCleanupCommandApplied>().is_some());
+    assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 1);
+}
+
+#[test]
+fn fatal_teardown_cleans_store_index_and_owner_once_before_resuming() {
+    let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    reset_callback(true);
+    let (mut world, entity) = test_world();
+    QUEUE_POST_CLEANUP_CHECK.store(true, Ordering::Release);
+    assert!(set_world_ptr(&mut world));
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true)
+    }));
+    assert!(result.is_err());
+    assert!(clear_world_ptr());
+
+    assert!(!world
+        .resource::<ManagedScriptStore>()
+        .contains(entity, TYPE_ID));
+    assert_eq!(
+        crate::systems::indexed_handles_for_entity(&world, entity, false),
+        Some(Vec::new())
+    );
+    assert!(
+        world.resource::<ScriptStorageEpoch>().get() > LAST_REQUEST_EPOCH.load(Ordering::Acquire)
+    );
+    assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 1);
+    assert!(world.get_resource::<PostCleanupCommandApplied>().is_none());
+
+    FAIL_TEARDOWN.store(false, Ordering::Release);
+    assert!(set_world_ptr(&mut world));
+    assert_eq!(
+        detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true,),
+        StatusCode::ScriptNotFound
+    );
+    assert!(clear_world_ptr());
+    assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 1);
+}
+
+#[test]
+fn reload_detach_preserves_neutralized_native_fields() {
+    let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    reset_callback(false);
+    let (mut world, entity) = test_world();
+
+    assert_eq!(
+        detach_from_world(
+            &mut world,
+            FfiEntity::from(entity),
+            FfiScriptTypeId(TYPE_ID.0),
+            false,
+        ),
+        StatusCode::Ok
+    );
+
+    let stored = world
+        .resource::<ManagedScriptStore>()
+        .get(entity, TYPE_ID)
+        .expect("reload detach keeps native storage");
+    assert_eq!(stored.slot().gc_handle, 0);
+    assert_eq!(stored.fixed_fields(), [1, 2, 3]);
+    assert_eq!(
+        crate::systems::indexed_handles_for_entity(&world, entity, false),
+        Some(Vec::new())
+    );
+}
+
+#[test]
+fn active_dispatch_rejects_detach_before_storage_mutation() {
+    let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    reset_callback(false);
+    let (mut world, entity) = test_world();
+    world.insert_resource(
+        ActiveManagedDispatchSerial::new(7).expect("test dispatch serial is nonzero"),
+    );
+
+    assert_eq!(
+        detach_from_world(
+            &mut world,
+            FfiEntity::from(entity),
+            FfiScriptTypeId(TYPE_ID.0),
+            true,
+        ),
+        StatusCode::InternalError
+    );
+    assert_eq!(world.resource::<ActiveManagedDispatchSerial>().get(), 7);
+    assert_eq!(
+        world
+            .resource::<ManagedScriptStore>()
+            .get(entity, TYPE_ID)
+            .expect("rejected detach keeps script")
+            .slot()
+            .gc_handle,
+        GC_HANDLE
+    );
+    assert_eq!(
+        crate::systems::indexed_handles_for_entity(&world, entity, false),
+        Some(vec![GC_HANDLE])
+    );
+    assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 0);
+}

@@ -1,12 +1,14 @@
 use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
 use acacia_ecs::{Phase, World};
-use acacia_scripting_core::ffi::world_ptr;
-use acacia_scripting_core::managed_dispatch::dispatch_phase;
+use acacia_scripting_core::managed_dispatch::{
+    abort_deferred_controls, dispatch_phase_unflushed, flush_deferred_controls,
+};
+use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_host::ScriptTypeId;
+use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 
-use crate::systems::guards::DeferredDispatchGuard;
-
+use super::dispatch_scope::with_dispatch_scope;
 use super::frame::{prepare_lifecycle_frame, ManagedLifecycleFrame, ManagedLifecycleStage};
 
 pub(crate) fn prepare_update(world: &mut World) {
@@ -45,15 +47,15 @@ pub(crate) fn run_fallback_stage(
     }
 
     let result = catch_unwind(AssertUnwindSafe(|| {
-        let _world_guard = world_ptr::enter_world_ptr(world as *mut World)
-            .expect("managed fallback lifecycle could not enter its world context");
-        let _deferred = DeferredDispatchGuard::enter();
-        dispatch_phase(world, stage.dispatch_phase(), delta_seconds, &entries);
+        with_dispatch_scope(world, |world| {
+            dispatch_phase_unflushed(world, stage.dispatch_phase(), delta_seconds, &entries);
+        });
     }));
     if let Err(payload) = result {
         world.resource::<ManagedLifecycleFrame>().cancel();
         resume_unwind(payload);
     }
+    refresh_storage_epoch(world);
 }
 
 pub(crate) fn mark_started_checkpoint(world: &mut World) {
@@ -62,5 +64,24 @@ pub(crate) fn mark_started_checkpoint(world: &mut World) {
 }
 
 pub(crate) fn finish_lifecycle_phase(world: &mut World) {
+    with_dispatch_scope(world, flush_deferred_controls);
     crate::systems::sequential::flush_script_commands(world);
+}
+
+pub(crate) fn abort_lifecycle_dispatch(world: &mut World) {
+    abort_deferred_controls(world);
+    let _ = script_commands::take_commands();
+    let _ = crate::domain_commands::take_domain_commands();
+    script_commands::clear_world_commands();
+}
+
+fn refresh_storage_epoch(world: &mut World) {
+    let storage_epoch = world
+        .resource_mut::<ScriptStorageEpoch>()
+        .claim_for_dispatch()
+        .expect("managed lifecycle storage epoch exhausted")
+        .get();
+    world
+        .resource::<ManagedLifecycleFrame>()
+        .set_storage_epoch(storage_epoch);
 }

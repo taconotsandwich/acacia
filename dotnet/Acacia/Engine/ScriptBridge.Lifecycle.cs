@@ -1,0 +1,191 @@
+namespace Acacia.Engine;
+
+public static partial class ScriptBridge
+{
+    public static void InvokeBindAttachment(
+        ulong gcHandle,
+        ulong entityBits,
+        ulong scriptTypeId,
+        ulong attachmentIdentity,
+        byte enabled)
+    {
+        if (gcHandle == 0 || entityBits == 0 || scriptTypeId == 0 || attachmentIdentity == 0)
+        {
+            throw new ScriptDispatchFatalException(
+                "Script attachment binding contains a reserved zero identity.");
+        }
+        if (enabled > 1)
+            throw new ScriptDispatchFatalException("Script attachment enabled state is not canonical.");
+
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeBindAttachment));
+        PlayModeRuntime.TrackGCHandle(gcHandle);
+        ulong actualTypeId = behaviour.ScriptTypeId;
+        if (actualTypeId != scriptTypeId)
+        {
+            throw new ScriptDispatchFatalException(
+                $"Script attachment type mismatch: dispatch type 0x{scriptTypeId:X}, managed type 0x{actualTypeId:X}.");
+        }
+
+        try
+        {
+            behaviour.BindAttachment(
+                new Entity { Bits = entityBits },
+                attachmentIdentity,
+                enabled != 0);
+        }
+        catch (ScriptDispatchFatalException)
+        {
+            throw;
+        }
+        catch (Exception error)
+        {
+            throw new ScriptDispatchFatalException(
+                "Script attachment binding failed before lifecycle dispatch.",
+                error);
+        }
+    }
+
+    public static void InvokeAwake(ulong gcHandle, ulong entityBits)
+    {
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeAwake));
+
+        BindScript(behaviour, entityBits);
+        InvokeAsCurrent(behaviour, () => ((IAwake)behaviour).Awake());
+    }
+
+    public static void InvokeEnable(ulong gcHandle, ulong entityBits)
+    {
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeEnable));
+
+        BindScript(behaviour, entityBits);
+        if (behaviour.TryActivateLifecycle() && behaviour is IOnEnable enable)
+            InvokeAsCurrent(behaviour, enable.OnEnable);
+    }
+
+    public static void InvokeDisable(ulong gcHandle, ulong entityBits)
+    {
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeDisable));
+
+        BindScript(behaviour, entityBits);
+        if (behaviour.TryDeactivateLifecycle() && behaviour is IOnDisable disable)
+            InvokeAsCurrent(behaviour, disable.OnDisable);
+    }
+
+    public static void InvokeStart(ulong gcHandle, ulong entityBits)
+    {
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeStart));
+
+        BindScript(behaviour, entityBits);
+        InvokeAsCurrent(behaviour, () => ((IStart)behaviour).Start());
+    }
+
+    public static void InvokeUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
+    {
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeUpdate));
+
+        BindScript(behaviour, entityBits);
+        Acacia.CurrentPhase = Phase.Update;
+        Time.DeltaTime = deltaTime;
+        InvokeAsCurrent(behaviour, () => ((IUpdate)behaviour).Update());
+    }
+
+    public static void InvokeFixedUpdate(ulong gcHandle, ulong entityBits, float fixedDeltaTime)
+    {
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeFixedUpdate));
+
+        BindScript(behaviour, entityBits);
+        Acacia.CurrentPhase = Phase.FixedUpdate;
+        Time.FixedDeltaTime = fixedDeltaTime;
+        InvokeAsCurrent(behaviour, () => ((IFixedUpdate)behaviour).FixedUpdate());
+    }
+
+    public static void InvokeLateUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
+    {
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeLateUpdate));
+
+        BindScript(behaviour, entityBits);
+        Acacia.CurrentPhase = Phase.LateUpdate;
+        Time.DeltaTime = deltaTime;
+        InvokeAsCurrent(behaviour, () => ((ILateUpdate)behaviour).LateUpdate());
+    }
+
+    public static void InvokeDestroy(ulong gcHandle, ulong entityBits)
+    {
+        AcaciaScript? behaviour = null;
+        try
+        {
+            behaviour = RequireBehaviour(gcHandle, nameof(InvokeDestroy));
+            try
+            {
+                BindScript(behaviour, entityBits);
+            }
+            finally
+            {
+                behaviour.DeactivateLifecycleForRelease();
+            }
+            if (behaviour is IOnDestroy destroy)
+            {
+                InvokeAsCurrent(behaviour, destroy.OnDestroy);
+            }
+        }
+        finally
+        {
+            PlayModeRuntime.ReleaseDispatchedGCHandle(gcHandle, behaviour);
+        }
+    }
+
+    internal static void InvokeEntityDestroyed(ulong entityBits)
+    {
+        if (entityBits == 0)
+            throw new ArgumentOutOfRangeException(nameof(entityBits));
+
+        try
+        {
+            ContinuationScheduler.PurgeEntity(entityBits);
+        }
+        finally
+        {
+            try
+            {
+                ScriptOwnerCache.EvictEntity(entityBits);
+            }
+            finally
+            {
+                NativeComponentCache.RemoveEntity(new Entity { Bits = entityBits });
+            }
+        }
+    }
+
+    private static void InvokeAsCurrent(AcaciaScript behaviour, Action callback)
+    {
+        AcaciaScript? previous = AcaciaScript.Current;
+        AcaciaScript.Current = behaviour;
+        try
+        {
+            callback();
+        }
+        finally
+        {
+            AcaciaScript.Current = previous;
+        }
+    }
+
+    private static void BindScript(AcaciaScript behaviour, ulong entityBits)
+    {
+        if (entityBits == 0)
+            return;
+
+        var entity = new Entity { Bits = entityBits };
+        ulong boundEntityBits = behaviour.Entity.Inner.Bits;
+        if (boundEntityBits == 0)
+        {
+            behaviour.Entity = new EntityRef(entity);
+            return;
+        }
+        if (boundEntityBits != entityBits)
+        {
+            throw new ScriptDispatchFatalException(
+                $"Script callback entity mismatch: bound 0x{boundEntityBits:X}, dispatched 0x{entityBits:X}.");
+        }
+    }
+}

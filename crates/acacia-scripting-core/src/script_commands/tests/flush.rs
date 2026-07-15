@@ -1,0 +1,271 @@
+use super::*;
+
+#[test]
+fn deferred_mode_default_off() {
+    exit_deferred();
+    assert!(!is_deferred());
+}
+
+#[test]
+fn enter_exit_deferred() {
+    exit_deferred();
+    enter_deferred();
+    assert!(is_deferred());
+    exit_deferred();
+    assert!(!is_deferred());
+}
+
+#[test]
+fn nested_deferred_scopes_exit_independently() {
+    exit_deferred();
+    enter_deferred();
+    enter_deferred();
+    exit_deferred();
+    assert!(is_deferred());
+    exit_deferred();
+    assert!(!is_deferred());
+}
+
+#[test]
+fn push_and_take_commands() {
+    let _ = take_commands();
+    let entity = Entity::new(0, 1);
+    push_command(CoreCommand::Despawn(entity));
+    push_command(CoreCommand::SetActive {
+        entity,
+        active: false,
+    });
+    let cmds = take_commands();
+    assert_eq!(cmds.len(), 2);
+    assert!(take_commands().is_empty());
+}
+
+#[test]
+fn taking_commands_preserves_queue_capacity() {
+    let _ = take_commands();
+    COMMANDS.with(|c| c.borrow_mut().reserve(8));
+    let capacity = COMMANDS.with(|c| c.borrow().capacity());
+
+    push_command(CoreCommand::Despawn(Entity::new(0, 1)));
+    let commands = take_commands();
+
+    assert_eq!(commands.len(), 1);
+    COMMANDS.with(|c| {
+        let commands = c.borrow();
+        assert!(commands.is_empty());
+        assert_eq!(commands.capacity(), capacity);
+    });
+}
+
+#[test]
+fn taking_world_commands_preserves_queue_capacity() {
+    let _ = take_world_commands();
+    WORLD_COMMANDS.with(|c| c.borrow_mut().reserve(8));
+    let capacity = WORLD_COMMANDS.with(|c| c.borrow().capacity());
+
+    push_world_command(|_| {});
+    let commands = take_world_commands();
+
+    assert_eq!(commands.len(), 1);
+    WORLD_COMMANDS.with(|c| {
+        let commands = c.borrow();
+        assert!(commands.is_empty());
+        assert_eq!(commands.capacity(), capacity);
+    });
+}
+
+#[test]
+fn flush_despawn_defers_until_flush() {
+    let mut world = setup();
+    let entity = world.spawn();
+    assert!(world.is_alive(entity));
+
+    push_command(CoreCommand::Despawn(entity));
+    assert!(
+        world.is_alive(entity),
+        "entity must still be alive before flush"
+    );
+
+    flush_core_commands(&mut world);
+    assert!(!world.is_alive(entity), "entity must be dead after flush");
+}
+
+#[test]
+fn flush_set_parent() {
+    let mut world = setup();
+    let parent = world.spawn();
+    let child = world.spawn();
+
+    push_command(CoreCommand::SetParent { child, parent });
+    flush_core_commands(&mut world);
+
+    let p = world.get_component::<acacia_ecs::hierarchy::Parent>(child);
+    assert!(p.is_some());
+    assert_eq!(p.unwrap().0, parent);
+}
+
+#[test]
+fn flush_remove_parent() {
+    let mut world = setup();
+    let parent = world.spawn();
+    let child = world.spawn();
+    world.set_parent(child, parent);
+
+    push_command(CoreCommand::RemoveParent(child));
+    flush_core_commands(&mut world);
+
+    let p = world.get_component::<acacia_ecs::hierarchy::Parent>(child);
+    assert!(p.is_none());
+}
+
+#[test]
+fn flush_set_active() {
+    let mut world = setup();
+    let entity = world.spawn();
+
+    push_command(CoreCommand::SetActive {
+        entity,
+        active: false,
+    });
+    flush_core_commands(&mut world);
+
+    let disabled = world
+        .get_component::<acacia_ecs::disable::Disabled>(entity)
+        .is_some();
+    assert!(disabled, "entity must be disabled after flush");
+}
+
+#[test]
+fn flush_skips_dead_entities() {
+    let mut world = setup();
+    let entity = world.spawn();
+    world.despawn(entity);
+
+    push_command(CoreCommand::SetActive {
+        entity,
+        active: false,
+    });
+    flush_core_commands(&mut world);
+}
+
+#[test]
+fn flush_preserves_command_order() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    use acacia_core::ComponentTypeId;
+    use acacia_ecs::world::ComponentHook;
+
+    let mut world = setup();
+    let parent = world.spawn();
+    let child = world.spawn();
+    let parent_was_added = Arc::new(AtomicBool::new(false));
+    let observed = parent_was_added.clone();
+    world.on_add(
+        ComponentTypeId::of::<acacia_ecs::hierarchy::Parent>(),
+        ComponentHook {
+            label: "observe_ordered_parent_add",
+            callback: Arc::new(move |_, entity| {
+                if entity == child {
+                    observed.store(true, Ordering::SeqCst);
+                }
+            }),
+        },
+    );
+
+    push_command(CoreCommand::SetParent { child, parent });
+    push_command(CoreCommand::Despawn(parent));
+
+    flush_core_commands(&mut world);
+
+    assert!(!world.is_alive(parent));
+    assert!(parent_was_added.load(Ordering::SeqCst));
+    assert!(
+        world
+            .get_component::<acacia_ecs::hierarchy::Parent>(child)
+            .is_none(),
+        "despawning the parent must not leave a dangling hierarchy edge"
+    );
+}
+
+#[test]
+fn flush_insert_component_by_id() {
+    let mut world = setup();
+    let entity = world.spawn();
+
+    let comp_id = ComponentTypeId::next_dynamic();
+    world.component_registry_mut().register_by_id(
+        comp_id,
+        std::alloc::Layout::new::<[u8; 4]>(),
+        None,
+        None,
+        "TestComp",
+    );
+
+    let data = vec![1u8, 2, 3, 4];
+    push_command(CoreCommand::InsertComponentById {
+        entity,
+        component_id: comp_id,
+        data,
+    });
+
+    assert!(
+        !world.has_component_by_id(entity, comp_id),
+        "component must not exist before flush"
+    );
+
+    flush_core_commands(&mut world);
+
+    assert!(
+        world.has_component_by_id(entity, comp_id),
+        "component must exist after flush"
+    );
+}
+
+#[test]
+fn flush_remove_component_by_id() {
+    let mut world = setup();
+    let entity = world.spawn();
+
+    let comp_id = ComponentTypeId::next_dynamic();
+    world.component_registry_mut().register_by_id(
+        comp_id,
+        std::alloc::Layout::new::<[u8; 4]>(),
+        None,
+        None,
+        "TestComp",
+    );
+    let data = [0u8; 4];
+    unsafe {
+        let _ = world.add_component_by_id(entity, comp_id, data.as_ptr(), 4);
+    }
+
+    push_command(CoreCommand::RemoveComponentById {
+        entity,
+        component_id: comp_id,
+    });
+
+    flush_core_commands(&mut world);
+
+    assert!(
+        !world.has_component_by_id(entity, comp_id),
+        "component must be removed after flush"
+    );
+}
+
+#[test]
+fn flush_set_name() {
+    let mut world = setup();
+    world.register_component::<acacia_ecs::tags::Name>("Name");
+    let entity = world.spawn();
+
+    push_command(CoreCommand::SetName {
+        entity,
+        name: "Player".to_string(),
+    });
+    flush_core_commands(&mut world);
+
+    let name = world.get_component::<acacia_ecs::tags::Name>(entity);
+    assert!(name.is_some(), "Name must exist after flush");
+    assert_eq!(name.unwrap().0, "Player");
+}

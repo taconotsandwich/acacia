@@ -1,0 +1,329 @@
+use super::support::*;
+
+#[test]
+fn clone_neutralizes_slot_and_stages_pending_fields() {
+    let mut world = setup_world_with_lifecycle();
+    world.insert_resource(speed_field_map());
+    set_world_ptr(&mut world as *mut World);
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let source = attach_scripted_entity(&mut world, GC_HANDLE, "3.5");
+
+    let clone = world
+        .clone_entity_recursive(acacia_core::Entity::from(source), None, None)
+        .expect("clone succeeds");
+
+    // Source keeps its own live managed handle.
+    assert_eq!(
+        slot_gc_handle(&world, acacia_core::Entity::from(source)),
+        GC_HANDLE.0,
+        "source retains its managed instance"
+    );
+
+    assert_eq!(slot_gc_handle(&world, clone), 0);
+
+    // Instead it carries a pending-attach entry holding the exact field bytes, so
+    // the runtime attach pass will give it a fresh managed shell with equal data.
+    let pending = world
+        .get_component::<PendingScriptFields>(clone)
+        .expect("clone staged for a fresh managed shell");
+    let blob = pending
+        .scripts
+        .get("TestScript")
+        .expect("pending entry for the cloned script");
+    assert_eq!(blob.len(), 4, "raw fixed-field blob is staged verbatim");
+    assert_eq!(f32::from_le_bytes(blob[..].try_into().unwrap()), 3.5);
+
+    assert_eq!(
+        acacia_script_attach(FfiEntity::from(clone), TYPE_ID, FfiGCHandle(0xCAFE)),
+        StatusCode::Ok
+    );
+    let attached_blob: [u8; 4] = script_fixed_fields(&world, clone, TYPE_ID)
+        .try_into()
+        .unwrap();
+    assert_eq!(
+        f32::from_le_bytes(attached_blob),
+        3.5,
+        "reattaching a clone preserves its exact blob instead of reapplying defaults"
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn despawning_clone_source_tears_down_source_only() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    world.insert_resource(speed_field_map());
+    set_world_ptr(&mut world as *mut World);
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let source = attach_scripted_entity(&mut world, GC_HANDLE, "1.0");
+    let clone = world
+        .clone_entity_recursive(acacia_core::Entity::from(source), None, None)
+        .expect("clone succeeds");
+    reset_lifecycle_counts();
+
+    // Despawning the source tears down ONLY the source's live instance; the clone
+    // shares no managed handle, so it is untouched and stays alive.
+    assert_eq!(acacia_entity_destroy(source), StatusCode::Ok);
+    assert_eq!(
+        DESTROY_COUNT.with(|c| c.get()),
+        1,
+        "teardown fires once, for the source's live instance only"
+    );
+    assert!(world.is_alive(clone), "clone survives source despawn");
+    assert!(
+        world.get_component::<PendingScriptFields>(clone).is_some(),
+        "clone still awaits its fresh managed shell"
+    );
+
+    // Despawning the clone fires no further teardown: it never held a live handle,
+    // so there is nothing to double-free.
+    assert!(world.despawn(clone));
+    assert_eq!(
+        DESTROY_COUNT.with(|c| c.get()),
+        1,
+        "clone holds no managed handle -- no second OnDestroy"
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn clone_field_values_are_independent_of_later_source_mutation() {
+    let mut world = setup_world_with_lifecycle();
+    world.insert_resource(speed_field_map());
+    set_world_ptr(&mut world as *mut World);
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let source = attach_scripted_entity(&mut world, GC_HANDLE, "3.5");
+
+    let clone = world
+        .clone_entity_recursive(acacia_core::Entity::from(source), None, None)
+        .expect("clone succeeds");
+
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .fixed_fields_mut(
+            acacia_core::Entity::from(source),
+            ScriptTypeId::from(TYPE_ID),
+        )
+        .expect("source managed script")
+        .copy_from_slice(&9.0f32.to_le_bytes());
+
+    // The clone's staged fields captured the value at clone time and are unaffected.
+    let pending = world
+        .get_component::<PendingScriptFields>(clone)
+        .expect("clone staged");
+    let blob = pending.scripts.get("TestScript").expect("pending entry");
+    assert_eq!(
+        f32::from_le_bytes(blob[..].try_into().unwrap()),
+        3.5,
+        "clone field data is an independent snapshot, not aliased to the source"
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn disabled_script_clone_replaces_colliding_pending_and_preserves_unrelated() {
+    let canonical_name = "Game.TestScript";
+    let historical_name = "Legacy.Gameplay.TestScript";
+    let mut world = setup_world_with_lifecycle();
+    world.insert_resource(speed_field_map_with_aliases(vec![
+        xxhash_rust::xxh64::xxh64(historical_name.as_bytes(), 0),
+    ]));
+    set_world_ptr(&mut world as *mut World);
+    PendingScriptFields::register(&mut world);
+    assert_eq!(
+        register_type_with_metadata(TYPE_ID, canonical_name, TEST_LAYOUT_FINGERPRINT),
+        StatusCode::Ok
+    );
+
+    let source = attach_scripted_entity(&mut world, GC_HANDLE, "2.0");
+    assert_eq!(
+        acacia_script_set_enabled(
+            source,
+            TYPE_ID,
+            script_attachment_identity(&world, source, TYPE_ID),
+            FfiBool::FALSE,
+        ),
+        StatusCode::Ok
+    );
+    let source_entity = acacia_core::Entity::from(source);
+    let mut lingering = PendingScriptFields::default();
+    lingering.insert_materialized(canonical_name.to_string(), 0.5f32.to_le_bytes().to_vec());
+    lingering.insert_materialized("TestScript".to_string(), 1.0f32.to_le_bytes().to_vec());
+    lingering.insert_authored(historical_name.to_string(), b"speed = 1.5\n".to_vec());
+    lingering.insert_authored("OtherScript".to_string(), b"hp = 10\n".to_vec());
+    world.add_component(source_entity, lingering);
+
+    let clone = world
+        .clone_entity_recursive(source_entity, None, None)
+        .expect("clone succeeds");
+
+    let cloned_entry = world
+        .resource::<ManagedScriptStore>()
+        .get(clone, ScriptTypeId::from(TYPE_ID))
+        .expect("disabled clone keeps neutralized storage");
+    assert_eq!(cloned_entry.slot().gc_handle, 0);
+    assert!(!cloned_entry.slot().is_enabled());
+    assert_eq!(cloned_entry.fixed_fields(), 2.0f32.to_le_bytes());
+    let clone_pending = world
+        .get_component::<PendingScriptFields>(clone)
+        .expect("clone retains its reshell intent and unrelated pending script");
+    assert_eq!(
+        clone_pending.scripts.get("OtherScript").map(Vec::as_slice),
+        Some(b"hp = 10\n".as_slice())
+    );
+    assert_eq!(
+        clone_pending.scripts.get(canonical_name).map(Vec::as_slice),
+        Some(2.0f32.to_le_bytes().as_slice())
+    );
+    assert_eq!(clone_pending.is_enabled(canonical_name), Some(false));
+    assert!(!clone_pending.scripts.contains_key("TestScript"));
+    assert!(!clone_pending.scripts.contains_key(historical_name));
+
+    assert!(world
+        .resource::<ManagedScriptStore>()
+        .contains(source_entity, ScriptTypeId::from(TYPE_ID)));
+    let source_pending = world
+        .get_component::<PendingScriptFields>(source_entity)
+        .expect("source pending scripts remain unchanged");
+    assert!(source_pending.scripts.contains_key(canonical_name));
+    assert!(source_pending.scripts.contains_key("TestScript"));
+    assert!(source_pending.scripts.contains_key(historical_name));
+    assert!(source_pending.scripts.contains_key("OtherScript"));
+
+    clear_world_ptr();
+}
+
+#[test]
+fn clone_during_registration_gap_preserves_store_state_and_pending_alias() {
+    let historical_name = "Legacy.Gameplay.TestScript";
+    let mut world = setup_world_with_lifecycle();
+    world.insert_resource(speed_field_map_with_aliases(vec![
+        xxhash_rust::xxh64::xxh64(historical_name.as_bytes(), 0),
+    ]));
+    PendingScriptFields::register(&mut world);
+    set_world_ptr(&mut world as *mut World);
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let source = attach_scripted_entity(&mut world, GC_HANDLE, "3.5");
+    let source_entity = acacia_core::Entity::from(source);
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .dynamic_fields_mut(source_entity)
+        .expect("source dynamic storage")
+        .set(
+            TYPE_ID.0,
+            "label".to_string(),
+            acacia_scripting_core::DynamicFieldValue::binary(b"source-label".to_vec()),
+        );
+    let mut pending = PendingScriptFields::default();
+    pending.insert_authored(historical_name.to_string(), b"speed = 1.0\n".to_vec());
+    pending.insert_authored("Other.Script".to_string(), b"value = 7\n".to_vec());
+    world.add_component(source_entity, pending);
+    world.remove_resource::<ScriptTypeMap>();
+
+    let clone = world
+        .clone_entity_recursive(source_entity, None, None)
+        .expect("clone succeeds during the registration gap");
+
+    let store = world.resource::<ManagedScriptStore>();
+    assert!(store.contains(source_entity, ScriptTypeId::from(TYPE_ID)));
+    let cloned_entry = store
+        .get(clone, ScriptTypeId::from(TYPE_ID))
+        .expect("clone keeps neutralized managed storage");
+    assert_eq!(cloned_entry.slot().gc_handle, 0);
+    assert_eq!(cloned_entry.fixed_fields(), 3.5f32.to_le_bytes());
+    assert_eq!(
+        store
+            .dynamic_fields(clone)
+            .and_then(|fields| fields.get(TYPE_ID.0, "label"))
+            .map(|value| value.bytes.as_slice()),
+        Some(b"source-label".as_slice())
+    );
+    let clone_pending = world
+        .get_component::<PendingScriptFields>(clone)
+        .expect("pending aliases survive the registration gap");
+    assert_eq!(
+        clone_pending
+            .scripts
+            .get(historical_name)
+            .map(Vec::as_slice),
+        Some(b"speed = 1.0\n".as_slice())
+    );
+    assert_eq!(
+        clone_pending.scripts.get("Other.Script").map(Vec::as_slice),
+        Some(b"value = 7\n".as_slice())
+    );
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    assert_eq!(
+        acacia_script_attach(FfiEntity::from(clone), TYPE_ID, FfiGCHandle(0xcafe)),
+        StatusCode::Ok
+    );
+    let adopted = script_entry(&world, clone, TYPE_ID);
+    assert_eq!(adopted.slot().gc_handle, 0xcafe);
+    assert_eq!(adopted.fixed_fields(), 3.5f32.to_le_bytes());
+    assert_eq!(
+        world
+            .resource::<ManagedScriptStore>()
+            .dynamic_fields(clone)
+            .and_then(|fields| fields.get(TYPE_ID.0, "label"))
+            .map(|value| value.bytes.as_slice()),
+        Some(b"source-label".as_slice())
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn clone_with_missing_script_type_map_preserves_neutralized_storage() {
+    let mut world = setup_world_with_lifecycle();
+    world.insert_resource(ManagedScriptStore::new());
+    PendingScriptFields::register(&mut world);
+    let source = world.spawn();
+    let removed_type_name = "MissingMap.Script";
+    let script_type_id = ScriptTypeId(xxhash_rust::xxh64::xxh64(removed_type_name.as_bytes(), 0));
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .insert(
+            source,
+            script_type_id,
+            ManagedScriptEntry::new(
+                ScriptSlot::new(
+                    GCHandle(0xbeef),
+                    FfiEntity::from(source).0,
+                    CallbackMask::NONE,
+                ),
+                Vec::new(),
+            ),
+            0,
+        )
+        .unwrap();
+    let mut pending = PendingScriptFields::default();
+    pending.insert_materialized(removed_type_name.to_string(), Vec::new());
+    pending.insert_authored("Other.Script".to_string(), b"value = 9\n".to_vec());
+    world.add_component(source, pending);
+
+    let clone = world
+        .clone_entity_recursive(source, None, None)
+        .expect("clone succeeds without script type metadata");
+
+    let cloned_entry = world
+        .resource::<ManagedScriptStore>()
+        .get(clone, script_type_id)
+        .expect("neutralized storage survives without a type map");
+    assert_eq!(cloned_entry.slot().gc_handle, 0);
+    let clone_pending = world
+        .get_component::<PendingScriptFields>(clone)
+        .expect("pending scripts survive without a type map");
+    assert!(clone_pending.scripts.contains_key(removed_type_name));
+    assert_eq!(
+        clone_pending.scripts.get("Other.Script").map(Vec::as_slice),
+        Some(b"value = 9\n".as_slice())
+    );
+}

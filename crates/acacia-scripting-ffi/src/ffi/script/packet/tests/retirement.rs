@@ -1,0 +1,119 @@
+use super::support::*;
+
+#[test]
+fn deferred_collection_without_dispatcher_preserves_handles_and_epoch() {
+    let mut fixture = Fixture::new(false);
+    let reference_id = install_reference_handle(&mut fixture);
+    let before = fixture.world.resource::<ScriptStorageEpoch>().get();
+
+    let error = crate::ffi::script::collect_deferred_script_references_from_world(
+        &mut fixture.world,
+        fixture.entity,
+    )
+    .unwrap_err();
+
+    assert!(error.contains("no managed collection callback"));
+    assert_eq!(fixture.world.resource::<ScriptStorageEpoch>().get(), before);
+    assert_eq!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(fixture.entity)
+            .unwrap()
+            .get(reference_id)
+            .unwrap()
+            .gc_handle(),
+        GCHandle(0xfeed)
+    );
+}
+
+#[test]
+fn global_drain_without_dispatcher_preserves_handles_and_epoch() {
+    let mut fixture = Fixture::new(false);
+    let reference_id = install_reference_handle(&mut fixture);
+    let before = fixture.world.resource::<ScriptStorageEpoch>().get();
+
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        acacia_scripting_core::script_teardown::drain_all_reference_handles(&mut fixture.world)
+    }));
+
+    assert!(result.is_err());
+    assert_eq!(fixture.world.resource::<ScriptStorageEpoch>().get(), before);
+    assert_eq!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(fixture.entity)
+            .unwrap()
+            .get(reference_id)
+            .unwrap()
+            .gc_handle(),
+        GCHandle(0xfeed)
+    );
+}
+
+#[test]
+fn deferred_collection_advances_epoch_before_sweep_and_retirement_dispatch() {
+    let mut fixture = Fixture::new(false);
+    let reference_id = install_retirement_capture(&mut fixture);
+    let before = fixture.world.resource::<ScriptStorageEpoch>().get();
+
+    assert_eq!(
+        crate::ffi::script::collect_deferred_script_references_from_world(
+            &mut fixture.world,
+            fixture.entity,
+        )
+        .unwrap(),
+        1
+    );
+
+    assert_retirement_epoch_advanced(&fixture, before);
+    assert!(fixture
+        .world
+        .get_component::<ScriptReferenceTable>(fixture.entity)
+        .unwrap()
+        .get(reference_id)
+        .is_none());
+}
+
+#[test]
+fn global_reference_drain_advances_epoch_before_retirement_dispatch() {
+    let mut fixture = Fixture::new(false);
+    let reference_id = install_retirement_capture(&mut fixture);
+    let before = fixture.world.resource::<ScriptStorageEpoch>().get();
+
+    assert_eq!(
+        acacia_scripting_core::script_teardown::drain_all_reference_handles(&mut fixture.world)
+            .unwrap(),
+        1
+    );
+
+    assert_retirement_epoch_advanced(&fixture, before);
+    assert_eq!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(fixture.entity)
+            .unwrap()
+            .get(reference_id)
+            .unwrap()
+            .gc_handle(),
+        GCHandle(0)
+    );
+}
+
+#[test]
+fn entity_reference_teardown_advances_epoch_before_retirement_dispatch() {
+    let mut fixture = Fixture::new(false);
+    install_retirement_capture(&mut fixture);
+    let before = fixture.world.resource::<ScriptStorageEpoch>().get();
+
+    acacia_scripting_core::script_teardown::fire_entity_reference_teardown(
+        &mut fixture.world,
+        fixture.entity,
+    )
+    .unwrap();
+
+    assert_retirement_epoch_advanced(&fixture, before);
+    assert!(fixture
+        .world
+        .get_component::<ScriptReferenceTable>(fixture.entity)
+        .is_none());
+}

@@ -16,6 +16,7 @@ public enum Phase : byte
 /// </summary>
 public static class Acacia
 {
+    [ThreadStatic]
     private static Phase _currentPhase;
 
     /// <summary>The ECS phase currently being executed by the script dispatcher.</summary>

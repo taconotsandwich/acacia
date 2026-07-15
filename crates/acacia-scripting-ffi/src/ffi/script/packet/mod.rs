@@ -184,6 +184,48 @@ pub(super) fn script_owner_removed(
     advance_storage_epoch(world)
 }
 
+#[cfg(test)]
+pub(crate) fn seed_script_owner_revision_for_test(
+    world: &mut acacia_ecs::World,
+    entity_bits: u64,
+    type_id: u64,
+) {
+    if world.get_resource::<ScriptPacketRevisionStore>().is_none() {
+        world.insert_resource(ScriptPacketRevisionStore::default());
+    }
+    world
+        .resource_mut::<ScriptPacketRevisionStore>()
+        .observe(
+            owner::ScriptOwnerIdentity {
+                entity_bits,
+                type_id,
+            },
+            None,
+            &[(71, 1)],
+        )
+        .expect("seed script packet owner revision");
+}
+
+#[cfg(test)]
+pub(crate) fn script_owner_revision_exists_for_test(
+    world: &acacia_ecs::World,
+    entity_bits: u64,
+    type_id: u64,
+) -> bool {
+    world
+        .get_resource::<ScriptPacketRevisionStore>()
+        .and_then(|revisions| {
+            revisions.field_revision(
+                owner::ScriptOwnerIdentity {
+                    entity_bits,
+                    type_id,
+                },
+                71,
+            )
+        })
+        .is_some()
+}
+
 pub(super) fn script_entity_removed(
     world: &mut acacia_ecs::World,
     entity_bits: u64,

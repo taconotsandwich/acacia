@@ -73,7 +73,7 @@ pub enum CoreCommand {
 }
 
 thread_local! {
-    static DEFERRED: Cell<bool> = const { Cell::new(false) };
+    static DEFERRED_DEPTH: Cell<u32> = const { Cell::new(0) };
     static COMMANDS: RefCell<Vec<CoreCommand>> = const { RefCell::new(Vec::new()) };
     static WORLD_COMMANDS: RefCell<Vec<WorldCommand>> = const { RefCell::new(Vec::new()) };
 }
@@ -82,17 +82,24 @@ pub type WorldCommand = Box<dyn FnOnce(&mut acacia_ecs::World)>;
 
 /// Returns `true` if structural FFI calls should be deferred.
 pub fn is_deferred() -> bool {
-    DEFERRED.with(|d| d.get())
+    DEFERRED_DEPTH.with(|depth| depth.get() != 0)
 }
 
 /// Enable deferred mode.
 pub fn enter_deferred() {
-    DEFERRED.with(|d| d.set(true));
+    DEFERRED_DEPTH.with(|depth| {
+        depth.set(
+            depth
+                .get()
+                .checked_add(1)
+                .expect("script command deferred depth exhausted"),
+        );
+    });
 }
 
 /// Disable deferred mode.
 pub fn exit_deferred() {
-    DEFERRED.with(|d| d.set(false));
+    DEFERRED_DEPTH.with(|depth| depth.set(depth.get().saturating_sub(1)));
 }
 
 /// Push a core command into the buffer.

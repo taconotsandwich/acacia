@@ -1,3 +1,5 @@
+using Xunit;
+
 namespace Acacia.Engine.Tests;
 
 public sealed class ScriptLifecycleDescriptorTests

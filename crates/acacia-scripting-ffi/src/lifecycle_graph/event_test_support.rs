@@ -1,0 +1,285 @@
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Mutex;
+use std::time::Duration;
+
+use acacia_ecs::{LogicalAccessKey, Resource, World};
+use acacia_scripting_core::ffi::world_ptr;
+use acacia_scripting_core::managed_dispatch::{DispatchControlBatch, ManagedDispatchState};
+use acacia_scripting_core::managed_lifecycle::{
+    ManagedLifecycleDescriptor, ManagedLifecycleRegistry, MANAGED_SCRIPT_STATE_DOMAIN,
+};
+use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
+use acacia_scripting_core::script_packet::{
+    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, Opcode, PacketHeader,
+    PacketStatus, PacketView, ScriptDispatchControl, ScriptStorageEpoch, PACKET_FLAG_RESPONSE,
+    PACKET_HEADER_BYTES,
+};
+use acacia_scripting_core::{script_commands, ScriptDispatcher, ScriptTypeMap};
+
+use super::{dispatch_lifecycle_transition, ManagedLifecycleEvent};
+
+pub(super) static TEST_LOCK: Mutex<()> = Mutex::new(());
+static CALLS: Mutex<Vec<ObservedCall>> = Mutex::new(Vec::new());
+static SEQUENCE: AtomicUsize = AtomicUsize::new(0);
+static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+pub(super) static MAX_ACTIVE: AtomicUsize = AtomicUsize::new(0);
+pub(super) static REENTER_ATTACHMENT: AtomicBool = AtomicBool::new(false);
+pub(super) static NESTED_DEFERRED: AtomicBool = AtomicBool::new(false);
+pub(super) static ADVANCE_FALLBACK_EPOCH: AtomicBool = AtomicBool::new(false);
+pub(super) static QUEUE_WORLD_COMMAND: AtomicBool = AtomicBool::new(false);
+
+pub(super) struct LifecycleCommandApplied;
+
+impl Resource for LifecycleCommandApplied {}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct ObservedCall {
+    pub(super) control: ScriptDispatchControl,
+    pub(super) script_type_id: u64,
+    pub(super) attachment_identity: u64,
+    pub(super) storage_epoch: u64,
+    pub(super) world_available: bool,
+    pub(super) started: usize,
+    pub(super) finished: usize,
+}
+
+unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
+    let request_header = match PacketView::decode_request(packet) {
+        Ok(request) => request.header(),
+        Err(_) => return u32::from(PacketStatus::InvalidPacket),
+    };
+    let observations = match decode_observations(packet) {
+        Some(observations) => observations,
+        None => return u32::from(PacketStatus::InvalidPacket),
+    };
+    let world_available = world_ptr::with_world(|_| ()).is_some();
+    if world_available && ADVANCE_FALLBACK_EPOCH.swap(false, Ordering::AcqRel) {
+        let _ = world_ptr::with_world_mut(|world| {
+            let _ = world.resource_mut::<ScriptStorageEpoch>().advance();
+        });
+    }
+    let started = SEQUENCE.fetch_add(1, Ordering::AcqRel) + 1;
+    let active = ACTIVE.fetch_add(1, Ordering::AcqRel) + 1;
+    MAX_ACTIVE.fetch_max(active, Ordering::AcqRel);
+
+    if REENTER_ATTACHMENT.swap(false, Ordering::AcqRel) {
+        let deferred = world_ptr::with_world_mut(|world| {
+            dispatch_lifecycle_transition(
+                world,
+                vec![DispatchControlBatch::Attachments {
+                    entries: vec![attachment_entry(202)],
+                }],
+                &[],
+            )
+        });
+        NESTED_DEFERRED.store(deferred == Some(true), Ordering::Release);
+    }
+    if QUEUE_WORLD_COMMAND.swap(false, Ordering::AcqRel) {
+        script_commands::push_world_command(|world| {
+            world.insert_resource(LifecycleCommandApplied);
+        });
+    }
+
+    std::thread::sleep(Duration::from_millis(5));
+    ACTIVE.fetch_sub(1, Ordering::AcqRel);
+    let finished = SEQUENCE.fetch_add(1, Ordering::AcqRel) + 1;
+    CALLS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .extend(
+            observations
+                .into_iter()
+                .map(|(control, type_id, attachment)| ObservedCall {
+                    control,
+                    script_type_id: type_id,
+                    attachment_identity: attachment,
+                    storage_epoch: request_header.storage_epoch,
+                    world_available,
+                    started,
+                    finished,
+                }),
+        );
+
+    packet.fill(0);
+    PacketHeader {
+        opcode: request_header.opcode,
+        flags: PACKET_FLAG_RESPONSE,
+        status: PacketStatus::Ok,
+        used_bytes: PACKET_HEADER_BYTES as u32,
+        required_bytes: PACKET_HEADER_BYTES as u32,
+        record_count: 0,
+        records_offset: 0,
+        payload_offset: 0,
+        payload_length: 0,
+        request_id: request_header.request_id,
+        transaction_id: 0,
+        storage_epoch: request_header.storage_epoch,
+    }
+    .encode(packet)
+    .expect("test response header");
+    u32::from(PacketStatus::Ok)
+}
+
+fn decode_observations(packet: &[u8]) -> Option<Vec<(ScriptDispatchControl, u64, u64)>> {
+    let view = PacketView::decode_request(packet).ok()?;
+    if view.header().opcode != Opcode::DispatchControl {
+        return None;
+    }
+    view.validate_top_level::<DispatchControlRecord>().ok()?;
+    let controls = view
+        .records::<DispatchControlRecord>(
+            view.header().records_offset,
+            view.header().record_count,
+            "event test controls",
+        )
+        .ok()?;
+    let mut observations = Vec::new();
+    for control in controls {
+        if control.control == ScriptDispatchControl::BindAttachment {
+            let entries = view
+                .records::<DispatchAttachmentEntry>(
+                    control.entries_offset,
+                    control.entry_count,
+                    "event test attachments",
+                )
+                .ok()?;
+            observations.extend(entries.iter().map(|entry| {
+                (
+                    control.control,
+                    entry.script_type_id,
+                    entry.attachment_identity,
+                )
+            }));
+        } else {
+            let entries = view
+                .records::<DispatchLifecycleEntry>(
+                    control.entries_offset,
+                    control.entry_count,
+                    "event test lifecycle entries",
+                )
+                .ok()?;
+            observations.extend(
+                entries
+                    .iter()
+                    .map(|entry| (control.control, entry.script_type_id, 0)),
+            );
+        }
+    }
+    Some(observations)
+}
+
+pub(super) fn test_world() -> World {
+    let mut world = World::new();
+    let mut dispatcher = ScriptDispatcher::new();
+    dispatcher.dispatch_packet = Some(capture_dispatch);
+    world.insert_resource(dispatcher);
+    world.insert_resource(ManagedDispatchState::default());
+    world.insert_resource(ScriptStorageEpoch::default());
+    world.insert_resource(ScriptTypeMap::new());
+    world.insert_resource(ManagedLifecycleRegistry::new());
+    world
+}
+
+pub(super) fn reset_capture() {
+    CALLS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .clear();
+    SEQUENCE.store(0, Ordering::Release);
+    ACTIVE.store(0, Ordering::Release);
+    MAX_ACTIVE.store(0, Ordering::Release);
+    REENTER_ATTACHMENT.store(false, Ordering::Release);
+    NESTED_DEFERRED.store(false, Ordering::Release);
+    ADVANCE_FALLBACK_EPOCH.store(false, Ordering::Release);
+    QUEUE_WORLD_COMMAND.store(false, Ordering::Release);
+}
+
+pub(super) fn register_type(
+    world: &mut World,
+    type_id: u64,
+    order: i32,
+    callbacks: &[u8],
+    declared: bool,
+) {
+    let type_id = ScriptTypeId(type_id);
+    world.resource_mut::<ScriptTypeMap>().register(
+        type_id,
+        format!("Game.Script{}", type_id.0),
+        0x8195_4b12_0000_0000 | type_id.0,
+        CallbackMask(callbacks.iter().fold(0, |mask, callback| mask | callback)),
+    );
+    world
+        .resource_mut::<ScriptTypeMap>()
+        .set_execution_order(type_id, order);
+    for callback in callbacks {
+        let descriptor = if declared {
+            ManagedLifecycleDescriptor::declared(
+                Vec::new(),
+                vec![LogicalAccessKey::new(
+                    MANAGED_SCRIPT_STATE_DOMAIN,
+                    type_id.0,
+                )],
+            )
+            .expect("unique test access key")
+        } else {
+            ManagedLifecycleDescriptor::world_exclusive()
+        };
+        world
+            .resource_mut::<ManagedLifecycleRegistry>()
+            .register(type_id, *callback, descriptor)
+            .expect("valid lifecycle callback");
+    }
+}
+
+const fn lifecycle_entry(type_id: u64) -> DispatchLifecycleEntry {
+    DispatchLifecycleEntry {
+        gc_handle: type_id + 100,
+        entity_bits: type_id + 200,
+        script_type_id: type_id,
+    }
+}
+
+pub(super) const fn attachment_entry(identity: u64) -> DispatchAttachmentEntry {
+    DispatchAttachmentEntry {
+        gc_handle: identity + 100,
+        entity_bits: identity + 200,
+        script_type_id: 1,
+        attachment_identity: identity,
+        enabled: 1,
+    }
+}
+
+pub(super) fn event(control: ScriptDispatchControl, type_id: u64) -> ManagedLifecycleEvent {
+    ManagedLifecycleEvent::new(control, lifecycle_entry(type_id))
+}
+
+pub(super) fn calls() -> Vec<ObservedCall> {
+    let mut calls = CALLS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .clone();
+    calls.sort_by_key(|call| call.started);
+    calls
+}
+
+pub(super) fn assert_order_barriers(calls: &[ObservedCall], control: ScriptDispatchControl) {
+    let finish = |types: &[u64]| {
+        calls
+            .iter()
+            .filter(|call| control == call.control && types.contains(&call.script_type_id))
+            .map(|call| call.finished)
+            .max()
+            .expect("order group finished")
+    };
+    let start = |types: &[u64]| {
+        calls
+            .iter()
+            .filter(|call| control == call.control && types.contains(&call.script_type_id))
+            .map(|call| call.started)
+            .min()
+            .expect("order group started")
+    };
+    assert!(finish(&[1]) < start(&[2, 3]));
+    assert!(finish(&[2, 3]) < start(&[4]));
+}

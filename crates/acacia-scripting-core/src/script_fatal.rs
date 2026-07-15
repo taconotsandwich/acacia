@@ -24,11 +24,8 @@
 //! reported within that dispatch window -- the charter's "no further callbacks"
 //! guarantee.
 //!
-//! The record is thread-local. Script dispatch is single-threaded (the FFI
-//! serializes callback work onto the caller thread so a single `World` pointer is
-//! never exposed to two threads at once), so a thread-local both matches the
-//! execution model and keeps reporting allocation-free beyond the owned message
-//! and free of any lock.
+//! The record is thread-local so concurrently scheduled managed packets cannot
+//! overwrite one another's fatal state.
 
 use std::cell::RefCell;
 
@@ -93,7 +90,7 @@ pub struct EngineAccessFatal {
 
 impl EngineAccessFatal {
     /// The panic message surfaced through the tick-panic machinery.
-    fn panic_message(&self) -> String {
+    pub(crate) fn panic_message(&self) -> String {
         format!(
             "engine-access violation in script callback: {} (node bits {:#x}, script type id {:#x}): {}",
             self.violation.label(),
@@ -133,10 +130,41 @@ pub fn take() -> Option<EngineAccessFatal> {
     PENDING.with(|slot| slot.borrow_mut().take())
 }
 
-/// Clear any pending fatal without surfacing it. There is no production caller;
-/// it exists so tests can guarantee a clean thread-local between cases.
+/// Clear any pending fatal without surfacing it.
 pub fn clear() {
     PENDING.with(|slot| *slot.borrow_mut() = None);
+}
+
+pub(crate) struct DispatchFatalScope;
+
+impl DispatchFatalScope {
+    pub(crate) fn enter() -> Self {
+        clear();
+        Self
+    }
+
+    pub(crate) fn take(&self) -> Option<EngineAccessFatal> {
+        take()
+    }
+}
+
+impl Drop for DispatchFatalScope {
+    fn drop(&mut self) {
+        clear();
+    }
+}
+
+pub(crate) fn with_fatal_context(message: String, fatal: Option<&EngineAccessFatal>) -> String {
+    match fatal {
+        Some(fatal) => format!("{message}; {}", fatal.panic_message()),
+        None => message,
+    }
+}
+
+pub(crate) fn bail_with_fatal(fatal: Option<EngineAccessFatal>) {
+    if let Some(fatal) = fatal {
+        panic!("{}", fatal.panic_message());
+    }
 }
 
 /// Poll the fatal slot immediately after a managed callback returns. If a fatal
