@@ -1,0 +1,96 @@
+use std::any::TypeId;
+use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+
+use acacia_ecs::query::access::Access;
+use acacia_ecs::system::function_system::System;
+use acacia_ecs::world::World;
+use acacia_ecs::world_cell::UnsafeWorldCell;
+use acacia_scripting_core::managed_lifecycle::ManagedLifecycleDescriptor;
+use acacia_scripting_core::managed_phase_dispatch::ManagedPhasePacket;
+use acacia_scripting_core::script_host::ScriptTypeId;
+
+use super::frame::{ManagedLifecycleFrame, ManagedLifecycleStage};
+
+pub(crate) struct ManagedDeclaredSystem {
+    name: String,
+    script_type_id: ScriptTypeId,
+    stage: ManagedLifecycleStage,
+    access: Access,
+    packet: ManagedPhasePacket,
+}
+
+impl ManagedDeclaredSystem {
+    pub(crate) fn new(
+        script_type_id: ScriptTypeId,
+        stage: ManagedLifecycleStage,
+        descriptor: &ManagedLifecycleDescriptor,
+    ) -> Self {
+        let mut access = Access::new();
+        access.add_resource_read(TypeId::of::<ManagedLifecycleFrame>());
+        for key in descriptor.reads() {
+            access.add_logical_read(*key);
+        }
+        for key in descriptor.writes() {
+            access.add_logical_write(*key);
+        }
+        Self {
+            name: format!("managed::{:?}::{:#018x}", stage, script_type_id.0),
+            script_type_id,
+            stage,
+            access,
+            packet: ManagedPhasePacket::default(),
+        }
+    }
+}
+
+impl System for ManagedDeclaredSystem {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn access(&self) -> &Access {
+        &self.access
+    }
+
+    unsafe fn run_unsafe(&mut self, world: UnsafeWorldCell<'_>) {
+        let frame = unsafe {
+            world
+                .get_resource::<ManagedLifecycleFrame>()
+                .expect("managed lifecycle frame resource")
+        };
+        if frame.is_cancelled() {
+            return;
+        }
+        let Some(callback) = frame.callback() else {
+            return;
+        };
+        let Some(entries) = frame.entries(self.stage, self.script_type_id) else {
+            return;
+        };
+        if entries.is_empty() {
+            return;
+        }
+        let dispatch = catch_unwind(AssertUnwindSafe(|| {
+            self.packet.dispatch(
+                callback,
+                frame.storage_epoch(),
+                self.stage.dispatch_phase(),
+                frame.delta_seconds(),
+                entries,
+            )
+        }));
+        match dispatch {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => {
+                frame.cancel();
+                panic!("{error}");
+            }
+            Err(payload) => {
+                frame.cancel();
+                resume_unwind(payload);
+            }
+        }
+    }
+
+    fn initialize(&mut self, _world: &mut World) {}
+}

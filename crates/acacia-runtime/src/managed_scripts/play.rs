@@ -378,6 +378,7 @@ pub fn setup_managed_play(
                 )),
             );
         }
+        acacia_scripting::reconcile_managed_lifecycle_graph(app);
         Ok(())
     }));
     finish_initialized_managed_setup(setup_result, || {

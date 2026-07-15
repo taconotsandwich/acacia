@@ -525,7 +525,7 @@ mod sync;
 
 #[cfg(test)]
 pub(super) use runtime::hook_installation_count;
-pub(super) use runtime::{ensure_dispatch_index, refresh_indexed_phase_activity};
+pub(crate) use runtime::{ensure_dispatch_index, refresh_indexed_phase_activity};
 pub(crate) use runtime::{
     index_attached_script, indexed_handles_for_entity, remove_indexed_entity,
     remove_indexed_script, set_indexed_enabled,

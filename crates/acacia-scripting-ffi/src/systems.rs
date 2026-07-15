@@ -1,13 +1,14 @@
 mod active;
 mod batch;
 mod clone;
-mod guards;
-mod index;
-mod sequential;
+pub(crate) mod guards;
+pub(crate) mod index;
+pub(crate) mod sequential;
 mod slots;
 mod teardown;
 
 pub use active::dispatch_active_transitions;
+pub(crate) use batch::mark_started;
 pub use clone::install_script_clone_observer;
 pub use index::ScriptDispatchIndex;
 pub(crate) use index::{

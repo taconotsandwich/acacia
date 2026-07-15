@@ -1,6 +1,5 @@
 use acacia_app::app::App;
 use acacia_ecs::Phase;
-use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::time::TimeResource;
 
 #[cfg(feature = "internal-physics")]
@@ -10,10 +9,7 @@ use crate::ffi::collision_events::{
 };
 #[cfg(feature = "internal-physics")]
 use crate::systems::run_script_dispatch_scope;
-use crate::systems::{
-    script_active_transitions, script_fixed_update, script_late_update, script_swap_events,
-    script_update,
-};
+use crate::systems::{script_active_transitions, script_swap_events};
 
 pub(super) fn install_script_schedule(app: &mut App) {
     app.add_exclusive_system(Phase::EarlyUpdate, |world| {
@@ -40,40 +36,7 @@ pub(super) fn install_script_schedule(app: &mut App) {
         script_active_transitions(world);
     });
 
-    app.add_exclusive_system(Phase::Update, |world| {
-        if world
-            .resource::<ScriptDispatcher>()
-            .dispatch_packet
-            .is_some()
-        {
-            let dt = world.resource::<TimeResource>().delta_time;
-            script_update(world, dt);
-        }
-    });
-
-    app.add_exclusive_system(Phase::FixedUpdate, |world| {
-        if world
-            .resource::<ScriptDispatcher>()
-            .dispatch_packet
-            .is_some()
-        {
-            let fdt = world.resource::<TimeResource>().fixed_delta_time;
-            script_fixed_update(world, fdt);
-        }
-    });
-
     install_collision_event_dispatch(app);
-
-    app.add_exclusive_system(Phase::LateUpdate, |world| {
-        if world
-            .resource::<ScriptDispatcher>()
-            .dispatch_packet
-            .is_some()
-        {
-            let dt = world.resource::<TimeResource>().delta_time;
-            script_late_update(world, dt);
-        }
-    });
 
     configure_collision_event_dispatch_order(app);
 }

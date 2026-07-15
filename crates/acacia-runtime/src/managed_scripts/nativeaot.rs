@@ -38,6 +38,7 @@ pub(super) fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) 
             });
         app.world
             .insert_resource(ManagedNativeRuntimeResource { _runtime: runtime });
+        acacia_scripting::reconcile_managed_lifecycle_graph(app);
         Ok(())
     })();
 

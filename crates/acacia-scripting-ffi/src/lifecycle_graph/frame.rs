@@ -1,0 +1,221 @@
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+use acacia_ecs::{Phase, Resource, World};
+use acacia_scripting_core::dispatch::ManagedScriptDispatchPacketFn;
+use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
+use acacia_scripting_core::script_packet::{
+    DispatchPhaseEntry, ScriptDispatchPhase, ScriptStorageEpoch, PHASE_ENTRY_FLAG_INVOKE,
+    PHASE_ENTRY_FLAG_START,
+};
+use acacia_scripting_core::time::TimeResource;
+
+use crate::systems::index::{
+    ensure_dispatch_index, refresh_indexed_phase_activity, DispatchAttachmentKey, DispatchIndexKey,
+    ScriptDispatchIndex,
+};
+
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) enum ManagedLifecycleStage {
+    Start,
+    Update,
+    FixedUpdate,
+    LateUpdate,
+}
+
+impl ManagedLifecycleStage {
+    pub(crate) const fn callback_bit(self) -> u8 {
+        match self {
+            Self::Start => CallbackMask::CB_START,
+            Self::Update => CallbackMask::CB_UPDATE,
+            Self::FixedUpdate => CallbackMask::CB_FIXED,
+            Self::LateUpdate => CallbackMask::CB_LATE,
+        }
+    }
+
+    pub(crate) const fn phase(self) -> Phase {
+        match self {
+            Self::Start | Self::Update => Phase::Update,
+            Self::FixedUpdate => Phase::FixedUpdate,
+            Self::LateUpdate => Phase::LateUpdate,
+        }
+    }
+
+    pub(crate) const fn dispatch_phase(self) -> ScriptDispatchPhase {
+        match self {
+            Self::Start | Self::Update => ScriptDispatchPhase::Update,
+            Self::FixedUpdate => ScriptDispatchPhase::FixedUpdate,
+            Self::LateUpdate => ScriptDispatchPhase::LateUpdate,
+        }
+    }
+
+    pub(crate) const fn code(self) -> u64 {
+        match self {
+            Self::Start => 1,
+            Self::Update => 2,
+            Self::FixedUpdate => 3,
+            Self::LateUpdate => 4,
+        }
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct ManagedLifecycleFrame {
+    callback: Option<ManagedScriptDispatchPacketFn>,
+    storage_epoch: u64,
+    delta_seconds: f32,
+    entries: HashMap<(ManagedLifecycleStage, ScriptTypeId), Arc<[DispatchPhaseEntry]>>,
+    started: Vec<DispatchAttachmentKey>,
+    cancelled: AtomicBool,
+}
+
+impl ManagedLifecycleFrame {
+    pub(crate) fn callback(&self) -> Option<ManagedScriptDispatchPacketFn> {
+        self.callback
+    }
+
+    pub(crate) fn storage_epoch(&self) -> u64 {
+        self.storage_epoch
+    }
+
+    pub(crate) fn delta_seconds(&self) -> f32 {
+        self.delta_seconds
+    }
+
+    pub(crate) fn entries(
+        &self,
+        stage: ManagedLifecycleStage,
+        script_type_id: ScriptTypeId,
+    ) -> Option<&[DispatchPhaseEntry]> {
+        self.entries
+            .get(&(stage, script_type_id))
+            .map(AsRef::as_ref)
+    }
+
+    pub(crate) fn started(&self) -> &[DispatchAttachmentKey] {
+        &self.started
+    }
+
+    pub(crate) fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn cancel(&self) {
+        self.cancelled.store(true, Ordering::Release);
+    }
+}
+
+impl Resource for ManagedLifecycleFrame {}
+
+pub(crate) fn prepare_lifecycle_frame(world: &mut World, phase: Phase) {
+    let callback = world
+        .get_resource::<acacia_scripting_core::ScriptDispatcher>()
+        .and_then(|dispatcher| dispatcher.dispatch_packet);
+    let mut frame = world
+        .remove_resource::<ManagedLifecycleFrame>()
+        .unwrap_or_default();
+    frame.callback = callback;
+    frame.entries.clear();
+    frame.started.clear();
+    frame.cancelled.store(false, Ordering::Release);
+    frame.delta_seconds = match phase {
+        Phase::Update | Phase::LateUpdate => world.resource::<TimeResource>().delta_time,
+        Phase::FixedUpdate => world.resource::<TimeResource>().fixed_delta_time,
+        _ => 0.0,
+    };
+    frame.storage_epoch = if callback.is_some() {
+        world
+            .resource_mut::<ScriptStorageEpoch>()
+            .claim_for_dispatch()
+            .expect("managed lifecycle storage epoch exhausted")
+            .get()
+    } else {
+        0
+    };
+
+    if callback.is_some() && ensure_dispatch_index(world) && refresh_indexed_phase_activity(world) {
+        match phase {
+            Phase::Update => collect_update_entries(world, &mut frame),
+            Phase::FixedUpdate => {
+                collect_tick_entries(world, &mut frame, ManagedLifecycleStage::FixedUpdate)
+            }
+            Phase::LateUpdate => {
+                collect_tick_entries(world, &mut frame, ManagedLifecycleStage::LateUpdate)
+            }
+            _ => {}
+        }
+    }
+    world.insert_resource(frame);
+}
+
+fn collect_update_entries(world: &World, frame: &mut ManagedLifecycleFrame) {
+    let index = world.resource::<ScriptDispatchIndex>();
+    let mut grouped =
+        HashMap::<(ManagedLifecycleStage, ScriptTypeId), Vec<DispatchPhaseEntry>>::new();
+    for script in index.update_phase() {
+        if !script.phase_active_in_hierarchy || script.enabled == 0 {
+            continue;
+        }
+        let type_id = ScriptTypeId(script.script_type_id);
+        let mask = CallbackMask(script.callback_mask);
+        if script.started == 0 {
+            frame.started.push(DispatchAttachmentKey {
+                key: DispatchIndexKey {
+                    entity: script.key.entity,
+                    script_type_id: type_id,
+                },
+                attachment_identity: script.attachment_identity,
+            });
+            if mask.has(CallbackMask::CB_START) {
+                grouped
+                    .entry((ManagedLifecycleStage::Start, type_id))
+                    .or_default()
+                    .push(entry(script, PHASE_ENTRY_FLAG_START));
+            }
+        }
+        if mask.has(CallbackMask::CB_UPDATE) {
+            grouped
+                .entry((ManagedLifecycleStage::Update, type_id))
+                .or_default()
+                .push(entry(script, PHASE_ENTRY_FLAG_INVOKE));
+        }
+    }
+    frame.entries.extend(
+        grouped
+            .into_iter()
+            .map(|(key, entries)| (key, Arc::from(entries))),
+    );
+}
+
+fn collect_tick_entries(
+    world: &World,
+    frame: &mut ManagedLifecycleFrame,
+    stage: ManagedLifecycleStage,
+) {
+    let index = world.resource::<ScriptDispatchIndex>();
+    let mut grouped = HashMap::<ScriptTypeId, Vec<DispatchPhaseEntry>>::new();
+    for script in index.tick_phase(stage.callback_bit()) {
+        if !script.phase_active_in_hierarchy || script.enabled == 0 || script.started == 0 {
+            continue;
+        }
+        grouped
+            .entry(ScriptTypeId(script.script_type_id))
+            .or_default()
+            .push(entry(script, PHASE_ENTRY_FLAG_INVOKE));
+    }
+    frame.entries.extend(
+        grouped
+            .into_iter()
+            .map(|(type_id, entries)| ((stage, type_id), Arc::from(entries))),
+    );
+}
+
+fn entry(script: &crate::systems::index::IndexedScript, flags: u32) -> DispatchPhaseEntry {
+    DispatchPhaseEntry {
+        gc_handle: script.gc_handle,
+        entity_bits: script.entity_bits,
+        script_type_id: script.script_type_id,
+        flags,
+    }
+}

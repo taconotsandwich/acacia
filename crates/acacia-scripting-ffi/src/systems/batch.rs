@@ -94,7 +94,7 @@ pub(super) fn build_tick_batch(
 /// the per-script path's semantics: a fatal reported during the phase panics
 /// out before any script is marked started, while contained (ordinary) script
 /// exceptions still leave every enabled script marked.
-pub(super) fn mark_started(world: &mut World, started: &[DispatchAttachmentKey]) {
+pub(crate) fn mark_started(world: &mut World, started: &[DispatchAttachmentKey]) {
     let Some(store) = world.get_resource_mut::<ManagedScriptStore>() else {
         return;
     };
