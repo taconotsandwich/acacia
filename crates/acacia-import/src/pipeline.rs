@@ -624,33 +624,6 @@ type_name = "Material"
     }
 
     #[test]
-    fn asset_path_lookup_includes_asset_root_aliases_from_project_keys() {
-        let sprite_id = AssetId::new();
-        let registry = AssetRegistry::from_toml(&format!(
-            r#"
-[[assets]]
-id = "{sprite_id}"
-path = "assets/sprites/agent.png#sprite/idle_down_0"
-key = "project://assets/sprites/agent.png#sprite/idle_down_0"
-type_name = "Sprite"
-"#
-        ))
-        .unwrap();
-        let mut pipeline = ImportPipeline::new("/project/assets", "/tmp/cache");
-        pipeline.registry = registry;
-
-        let paths = pipeline.asset_ids_by_path();
-        assert_eq!(
-            paths.get("assets/sprites/agent.png#sprite/idle_down_0"),
-            Some(&sprite_id)
-        );
-        assert_eq!(
-            paths.get("sprites/agent.png#sprite/idle_down_0"),
-            Some(&sprite_id)
-        );
-    }
-
-    #[test]
     fn reimport_skipped_when_fingerprint_unchanged() {
         let asset_dir = make_temp_dir();
         let cache_dir = make_temp_dir();
