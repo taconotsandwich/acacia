@@ -1,0 +1,485 @@
+#[test]
+fn blob_to_toml_basic_types() {
+    let fields = vec![
+        FieldEntry {
+            replication: Default::default(),
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "Speed".to_owned(),
+            aliases: vec![],
+        },
+        FieldEntry {
+            replication: Default::default(),
+            type_tag: 1,
+            ecs_offset: 4,
+            name: "Health".to_owned(),
+            aliases: vec![],
+        },
+    ];
+    let mut blob = vec![0u8; 8];
+    blob[0..4].copy_from_slice(&5.0f32.to_le_bytes());
+    blob[4..8].copy_from_slice(&100i32.to_le_bytes());
+
+    let table = blob_to_toml(&blob, &fields);
+    assert_eq!(table.get("Speed").unwrap().as_float().unwrap(), 5.0);
+    assert_eq!(table.get("Health").unwrap().as_integer().unwrap(), 100);
+}
+
+#[test]
+fn blob_to_toml_bool_field() {
+    let fields = vec![FieldEntry {
+        replication: Default::default(),
+        type_tag: 2,
+        ecs_offset: 0,
+        name: "Active".to_owned(),
+        aliases: vec![],
+    }];
+    let blob = vec![1u8];
+    let table = blob_to_toml(&blob, &fields);
+    assert!(table.get("Active").unwrap().as_bool().unwrap());
+}
+
+#[test]
+fn blob_to_toml_vec3_field() {
+    let fields = vec![FieldEntry {
+        replication: Default::default(),
+        type_tag: 9,
+        ecs_offset: 0,
+        name: "Position".to_owned(),
+        aliases: vec![],
+    }];
+    let mut blob = vec![0u8; 12];
+    blob[0..4].copy_from_slice(&1.0f32.to_le_bytes());
+    blob[4..8].copy_from_slice(&2.0f32.to_le_bytes());
+    blob[8..12].copy_from_slice(&3.0f32.to_le_bytes());
+
+    let table = blob_to_toml(&blob, &fields);
+    let arr = table.get("Position").unwrap().as_array().unwrap();
+    assert_eq!(arr.len(), 3);
+    assert_eq!(arr[0].as_float().unwrap(), 1.0);
+    assert_eq!(arr[1].as_float().unwrap(), 2.0);
+    assert_eq!(arr[2].as_float().unwrap(), 3.0);
+}
+
+#[test]
+fn toml_to_blob_basic_types() {
+    let fields = vec![
+        FieldEntry {
+            replication: Default::default(),
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "Speed".to_owned(),
+            aliases: vec![],
+        },
+        FieldEntry {
+            replication: Default::default(),
+            type_tag: 1,
+            ecs_offset: 4,
+            name: "Health".to_owned(),
+            aliases: vec![],
+        },
+    ];
+    let mut table = toml::Table::new();
+    table.insert("Speed".to_owned(), toml::Value::Float(5.0));
+    table.insert("Health".to_owned(), toml::Value::Integer(100));
+
+    let blob = toml_to_blob(&table, &fields, 8);
+    let speed = f32::from_le_bytes(blob[0..4].try_into().unwrap());
+    let health = i32::from_le_bytes(blob[4..8].try_into().unwrap());
+    assert_eq!(speed, 5.0);
+    assert_eq!(health, 100);
+}
+
+#[test]
+fn toml_to_blob_missing_key_stays_zero() {
+    let fields = vec![
+        FieldEntry {
+            replication: Default::default(),
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "Speed".to_owned(),
+            aliases: vec![],
+        },
+        FieldEntry {
+            replication: Default::default(),
+            type_tag: 1,
+            ecs_offset: 4,
+            name: "Health".to_owned(),
+            aliases: vec![],
+        },
+    ];
+    let mut table = toml::Table::new();
+    table.insert("Speed".to_owned(), toml::Value::Float(3.0));
+
+    let blob = toml_to_blob(&table, &fields, 8);
+    let speed = f32::from_le_bytes(blob[0..4].try_into().unwrap());
+    let health = i32::from_le_bytes(blob[4..8].try_into().unwrap());
+    assert_eq!(speed, 3.0);
+    assert_eq!(health, 0);
+}
+
+#[test]
+fn asset_ref_blob_toml_round_trip() {
+    let fields = vec![FieldEntry {
+        replication: Default::default(),
+        type_tag: FIELD_TAG_ASSET_REF,
+        ecs_offset: 0,
+        name: "Prefab".to_owned(),
+        aliases: vec![],
+    }];
+    let asset_id = uuid::Uuid::parse_str("6f9619ff-8b86-d011-b42d-00cf4fc964ff").unwrap();
+    let mut original = vec![0u8; 16];
+    original.copy_from_slice(asset_id.as_bytes());
+
+    let table = blob_to_toml(&original, &fields);
+    assert_eq!(
+        table.get("Prefab").and_then(toml::Value::as_str),
+        Some("6f9619ff-8b86-d011-b42d-00cf4fc964ff")
+    );
+
+    let restored = toml_to_blob(&table, &fields, 16);
+    assert_eq!(restored, original);
+}
+
+#[test]
+fn empty_asset_ref_blob_serializes_as_empty_string() {
+    let fields = vec![FieldEntry {
+        replication: Default::default(),
+        type_tag: FIELD_TAG_ASSET_REF,
+        ecs_offset: 0,
+        name: "Prefab".to_owned(),
+        aliases: vec![],
+    }];
+
+    let table = blob_to_toml(&[0u8; 16], &fields);
+    assert_eq!(table.get("Prefab").and_then(toml::Value::as_str), Some(""));
+
+    let restored = toml_to_blob(&table, &fields, 16);
+    assert_eq!(restored, vec![0u8; 16]);
+}
+
+#[test]
+fn node_ref_blob_toml_round_trip() {
+    let fields = vec![FieldEntry {
+        replication: Default::default(),
+        type_tag: FIELD_TAG_NODE_REF,
+        ecs_offset: 0,
+        name: "TargetNode".to_owned(),
+        aliases: vec![],
+    }];
+    let node_id = uuid::Uuid::parse_str("6f9619ff-8b86-d011-b42d-00cf4fc964ff").unwrap();
+    let mut original = vec![0u8; 16];
+    original.copy_from_slice(node_id.as_bytes());
+
+    let table = blob_to_toml(&original, &fields);
+    assert_eq!(
+        table.get("TargetNode").and_then(toml::Value::as_str),
+        Some("6f9619ff-8b86-d011-b42d-00cf4fc964ff")
+    );
+
+    let restored = toml_to_blob(&table, &fields, 16);
+    assert_eq!(restored, original);
+}
+
+#[test]
+fn empty_node_ref_blob_serializes_as_empty_string() {
+    let fields = vec![FieldEntry {
+        replication: Default::default(),
+        type_tag: FIELD_TAG_NODE_REF,
+        ecs_offset: 0,
+        name: "TargetNode".to_owned(),
+        aliases: vec![],
+    }];
+
+    let table = blob_to_toml(&[0u8; 16], &fields);
+    assert_eq!(
+        table.get("TargetNode").and_then(toml::Value::as_str),
+        Some("")
+    );
+
+    let restored = toml_to_blob(&table, &fields, 16);
+    assert_eq!(restored, vec![0u8; 16]);
+}
+
+#[test]
+fn blob_toml_round_trip() {
+    let fields = vec![
+        FieldEntry {
+            replication: Default::default(),
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "Speed".to_owned(),
+            aliases: vec![],
+        },
+        FieldEntry {
+            replication: Default::default(),
+            type_tag: 1,
+            ecs_offset: 4,
+            name: "Health".to_owned(),
+            aliases: vec![],
+        },
+        FieldEntry {
+            replication: Default::default(),
+            type_tag: 2,
+            ecs_offset: 8,
+            name: "Active".to_owned(),
+            aliases: vec![],
+        },
+    ];
+    let mut original = vec![0u8; 12];
+    original[0..4].copy_from_slice(&7.5f32.to_le_bytes());
+    original[4..8].copy_from_slice(&42i32.to_le_bytes());
+    original[8] = 1;
+
+    let table = blob_to_toml(&original, &fields);
+    let restored = toml_to_blob(&table, &fields, 12);
+
+    assert_eq!(original[0..9], restored[0..9]);
+}
+
+#[test]
+fn extended_fixed_integer_tags_round_trip_through_defaults_and_toml() {
+    let fields = vec![
+        FieldEntry {
+            replication: Default::default(),
+            type_tag: DYNAMIC_TAG_I8,
+            ecs_offset: 0,
+            name: "Bias".to_owned(),
+            aliases: vec![],
+        },
+        FieldEntry {
+            replication: Default::default(),
+            type_tag: DYNAMIC_TAG_U16,
+            ecs_offset: 2,
+            name: "Capacity".to_owned(),
+            aliases: vec![],
+        },
+        FieldEntry {
+            replication: Default::default(),
+            type_tag: DYNAMIC_TAG_CHAR,
+            ecs_offset: 4,
+            name: "Marker".to_owned(),
+            aliases: vec![],
+        },
+    ];
+    let mut default_blob = vec![0u8; 6];
+    default_blob[0] = (-7i8).to_le_bytes()[0];
+    default_blob[2..4].copy_from_slice(&65000u16.to_le_bytes());
+    default_blob[4..6].copy_from_slice(&937u16.to_le_bytes());
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: 0xE17E,
+        layout_fingerprint: 0,
+        type_aliases: vec![],
+        blob_size: 6,
+        blob_alignment: 2,
+        fields,
+        dynamic_fields: Vec::new(),
+        default_blob,
+        dynamic_defaults: Vec::new(),
+    })
+    .expect("seal canonical v8 field-map fixture");
+
+    let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
+    assert_eq!(parsed.script_types, vec![entry.clone()]);
+
+    let table = blob_to_toml(&entry.default_blob, &entry.fields);
+    assert_eq!(table["Bias"].as_integer(), Some(-7));
+    assert_eq!(table["Capacity"].as_integer(), Some(65000));
+    assert_eq!(table["Marker"].as_integer(), Some(937));
+    assert_eq!(
+        toml_to_blob(&table, &entry.fields, entry.blob_size as usize),
+        entry.default_blob
+    );
+    let mut strict_blob = vec![0u8; entry.blob_size as usize];
+    try_apply_toml_to_blob(&table, &entry.fields, &mut strict_blob).unwrap();
+    assert_eq!(strict_blob, entry.default_blob);
+
+    let mut invalid = table;
+    invalid.insert("Bias".to_owned(), toml::Value::Integer(128));
+    assert!(try_apply_toml_to_blob(
+        &invalid,
+        &entry.fields,
+        &mut vec![0u8; entry.blob_size as usize]
+    )
+    .unwrap_err()
+    .contains("must be an i8"));
+}
+
+#[test]
+fn u64_values_above_i64_max_round_trip_as_toml_strings() {
+    let fields = vec![FieldEntry {
+        replication: Default::default(),
+        type_tag: 7,
+        ecs_offset: 0,
+        name: "Mask".to_owned(),
+        aliases: vec![],
+    }];
+    let original_value = i64::MAX as u64 + 42;
+    let mut original = vec![0u8; 8];
+    original.copy_from_slice(&original_value.to_le_bytes());
+
+    let table = blob_to_toml(&original, &fields);
+    let expected = original_value.to_string();
+    assert_eq!(
+        table.get("Mask").and_then(toml::Value::as_str),
+        Some(expected.as_str())
+    );
+
+    let restored = toml_to_blob(&table, &fields, 8);
+    assert_eq!(
+        u64::from_le_bytes(restored[0..8].try_into().unwrap()),
+        original_value
+    );
+}
+
+#[test]
+fn dynamic_binary_toml_round_trip() {
+    let field = DynamicFieldEntry {
+        replication: Default::default(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
+        kind: DynamicFieldKind::List,
+        element_tag: DYNAMIC_TAG_STRING,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Tags".to_owned(),
+        aliases: vec![],
+    };
+    let value = toml::Value::Array(vec![
+        toml::Value::String("alpha".to_owned()),
+        toml::Value::String("beta".to_owned()),
+    ]);
+
+    let bytes = dynamic_toml_to_binary(&value, &field).unwrap();
+    let restored = dynamic_binary_to_toml(&bytes, &field).unwrap();
+
+    assert_eq!(restored, value);
+}
+
+#[test]
+fn dynamic_math_collections_round_trip_exact_nested_vectors() {
+    fn vector(components: &[f32]) -> toml::Value {
+        toml::Value::Array(
+            components
+                .iter()
+                .copied()
+                .map(f64::from)
+                .map(toml::Value::Float)
+                .collect(),
+        )
+    }
+
+    for (tag, value, width) in [
+        (DYNAMIC_TAG_VECTOR2, vector(&[1.25, -2.5]), 8),
+        (DYNAMIC_TAG_VECTOR3, vector(&[1.0, 2.0, 3.0]), 12),
+        (DYNAMIC_TAG_VECTOR4, vector(&[1.0, 2.0, 3.0, 4.0]), 16),
+        (DYNAMIC_TAG_QUATERNION, vector(&[0.1, 0.2, 0.3, 0.9]), 16),
+    ] {
+        let field = DynamicFieldEntry {
+            replication: Default::default(),
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
+            kind: DynamicFieldKind::List,
+            element_tag: tag,
+            key_tag: 0,
+            value_tag: 0,
+            name: "Values".to_owned(),
+            aliases: vec![],
+        };
+        let authored = toml::Value::Array(vec![value]);
+        let bytes = dynamic_toml_to_binary(&authored, &field).unwrap();
+        assert_eq!(bytes.len(), 4 + width);
+        assert_eq!(dynamic_binary_to_toml(&bytes, &field), Some(authored));
+    }
+}
+
+#[test]
+fn dynamic_math_values_require_exact_component_counts_and_payload_widths() {
+    let field = DynamicFieldEntry {
+        replication: Default::default(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
+        kind: DynamicFieldKind::List,
+        element_tag: DYNAMIC_TAG_VECTOR3,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Positions".to_owned(),
+        aliases: vec![],
+    };
+    let too_short = toml::Value::Array(vec![toml::Value::Array(vec![
+        toml::Value::Float(1.0),
+        toml::Value::Float(2.0),
+    ])]);
+    assert_eq!(dynamic_toml_to_binary(&too_short, &field), None);
+
+    let mut truncated = 1i32.to_le_bytes().to_vec();
+    truncated.extend_from_slice(&[0; 8]);
+    assert_eq!(dynamic_binary_to_toml(&truncated, &field), None);
+}
+
+#[test]
+fn vector_dictionary_and_set_normalization_match_managed_equality() {
+    let vector =
+        |x: f64, y: f64| toml::Value::Array(vec![toml::Value::Float(x), toml::Value::Float(y)]);
+    let dictionary = DynamicFieldEntry {
+        replication: Default::default(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
+        kind: DynamicFieldKind::Dictionary,
+        element_tag: 0,
+        key_tag: DYNAMIC_TAG_VECTOR2,
+        value_tag: DYNAMIC_TAG_I32,
+        name: "Lookup".to_owned(),
+        aliases: vec![],
+    };
+    let rows = toml::Value::Array(vec![
+        dictionary_row(vector(0.0, 2.0), toml::Value::Integer(10)),
+        dictionary_row(vector(-0.0, 2.0), toml::Value::Integer(20)),
+    ]);
+    let bytes = dynamic_toml_to_binary(&rows, &dictionary).unwrap();
+    assert_eq!(i32::from_le_bytes(bytes[..4].try_into().unwrap()), 1);
+    let decoded = dynamic_binary_to_toml(&bytes, &dictionary).unwrap();
+    let decoded = decoded.as_array().unwrap();
+    assert_eq!(decoded.len(), 1);
+    assert_eq!(
+        decoded[0]
+            .as_table()
+            .and_then(|row| row.get("Value"))
+            .and_then(toml::Value::as_integer),
+        Some(20)
+    );
+
+    let set = DynamicFieldEntry {
+        replication: Default::default(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
+        kind: DynamicFieldKind::Set,
+        element_tag: DYNAMIC_TAG_QUATERNION,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Rotations".to_owned(),
+        aliases: vec![],
+    };
+    let rotations = toml::Value::Array(vec![
+        toml::Value::Array(
+            [0.1, 0.2, 0.3, 0.9]
+                .into_iter()
+                .map(toml::Value::Float)
+                .collect(),
+        ),
+        toml::Value::Array(
+            [-0.1, -0.2, -0.3, -0.9]
+                .into_iter()
+                .map(toml::Value::Float)
+                .collect(),
+        ),
+    ]);
+    let bytes = dynamic_toml_to_binary(&rotations, &set).unwrap();
+    assert_eq!(i32::from_le_bytes(bytes[..4].try_into().unwrap()), 2);
+}

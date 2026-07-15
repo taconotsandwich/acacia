@@ -1,0 +1,599 @@
+use std::path::Path;
+
+use super::container::MAGIC;
+use super::dynamic_field::{dictionary_row, is_null_toml_value, null_toml_value};
+use super::{
+    blob_to_toml, dynamic_binary_to_toml, dynamic_toml_to_binary, load_field_map,
+    load_named_field_map, parse_field_map, parse_named_field_map, remap_dynamic_node_refs,
+    toml_to_blob, try_apply_toml_to_blob, validate_dynamic_field_payload,
+    validate_dynamic_role_payload, AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry,
+    DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry, FieldEntry, FieldMapMetadata,
+    FieldMapResource, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
+    ReferenceImplementer, ReferenceTypeEntry, ReplicationPolicy, SerializedTypeOwnerKind,
+    DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_I16,
+    DYNAMIC_TAG_I32, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
+    DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3,
+    DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID,
+    MAX_REFERENCE_RID, VERSION,
+};
+
+const MALFORMED_LAYOUT_FINGERPRINT: u64 = u64::MAX;
+
+#[test]
+fn network_schema_is_selected_shape_and_policy_only() {
+    let base = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: 0x4e37,
+        layout_fingerprint: 0,
+        type_aliases: Vec::new(),
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            replication: ReplicationPolicy::replicated(false),
+            type_tag: DYNAMIC_TAG_I32,
+            ecs_offset: 0,
+            name: "Health".into(),
+            aliases: Vec::new(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: vec![0; 4],
+        dynamic_defaults: Vec::new(),
+    })
+    .unwrap();
+    assert_ne!(base.network_schema_id, 0);
+
+    let mut predicted = base.clone();
+    predicted.fields[0].replication = ReplicationPolicy::replicated(true);
+    predicted.layout_fingerprint =
+        crate::field_map::canonical_script_layout_fingerprint(&predicted).unwrap();
+    predicted.network_schema_id =
+        crate::field_map::canonical_network_schema_id(&predicted).unwrap();
+    assert_eq!(predicted.layout_fingerprint, base.layout_fingerprint);
+    assert_ne!(predicted.network_schema_id, base.network_schema_id);
+
+    let mut changed_shape = base.clone();
+    changed_shape.fields[0].type_tag = DYNAMIC_TAG_U32;
+    changed_shape.layout_fingerprint =
+        crate::field_map::canonical_script_layout_fingerprint(&changed_shape).unwrap();
+    changed_shape.network_schema_id =
+        crate::field_map::canonical_network_schema_id(&changed_shape).unwrap();
+    assert_ne!(changed_shape.layout_fingerprint, base.layout_fingerprint);
+    assert_ne!(changed_shape.network_schema_id, base.network_schema_id);
+
+    let mut unrelated_shape = base.clone();
+    unrelated_shape.blob_size = 8;
+    unrelated_shape.fields.push(FieldEntry {
+        replication: ReplicationPolicy::NONE,
+        type_tag: DYNAMIC_TAG_I32,
+        ecs_offset: 4,
+        name: "LocalOnly".into(),
+        aliases: Vec::new(),
+    });
+    unrelated_shape.default_blob.resize(8, 0);
+    unrelated_shape.layout_fingerprint =
+        crate::field_map::canonical_script_layout_fingerprint(&unrelated_shape).unwrap();
+    unrelated_shape.network_schema_id =
+        crate::field_map::canonical_network_schema_id(&unrelated_shape).unwrap();
+    assert_ne!(unrelated_shape.layout_fingerprint, base.layout_fingerprint);
+    assert_eq!(unrelated_shape.network_schema_id, base.network_schema_id);
+}
+
+#[test]
+fn network_schema_matches_weaver_for_dynamic_aggregate_reference_contract() {
+    let owner_type_id = 0x4e37;
+    let mut entry = FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: owner_type_id,
+        layout_fingerprint: 0,
+        type_aliases: Vec::new(),
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![DynamicFieldEntry {
+            kind: DynamicFieldKind::Array,
+            replication: ReplicationPolicy::replicated(true),
+            element_tag: DYNAMIC_TAG_AGGREGATE,
+            key_tag: 0,
+            value_tag: 0,
+            name: "Values".into(),
+            aliases: Vec::new(),
+            element_layout: vec![
+                AggregateLeaf {
+                    path: "Nested.Count".into(),
+                    tag: DYNAMIC_TAG_I32,
+                    aliases: Vec::new(),
+                },
+                AggregateLeaf {
+                    path: "Nested.Payload".into(),
+                    tag: FIELD_TAG_REFERENCE_RID,
+                    aliases: Vec::new(),
+                },
+            ],
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
+        }],
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
+    };
+    let contracts = vec![ReferenceContract {
+        declared_type: "Contracts.IPayload".into(),
+        implementers: vec![ReferenceImplementer {
+            full_name: "Metadata.Payload".into(),
+            type_id: xxhash_rust::xxh64::xxh64(b"Metadata.Payload", 0),
+        }],
+    }];
+    let bindings = vec![ReferenceBinding {
+        owner_kind: SerializedTypeOwnerKind::Script,
+        owner_type_id,
+        field_name: "Values".into(),
+        role: ReferenceFieldRole::Dynamic {
+            role: DynamicReferenceRole::Element,
+            aggregate_path: Some("Nested.Payload".into()),
+        },
+        contract_id: ReferenceContractId(0),
+    }];
+
+    let network_schema_id =
+        super::canonical_network_schema_id_with_contracts(&entry, &contracts, &bindings).unwrap();
+    assert_eq!(network_schema_id, 0x9c5f_2deb_d10c_7ba7);
+    entry.layout_fingerprint = super::canonical_script_layout_fingerprint(&entry).unwrap();
+    entry.network_schema_id = network_schema_id;
+    let resource = FieldMapResource::from_metadata(FieldMapMetadata {
+        script_types: vec![entry.clone()],
+        reference_types: Vec::new(),
+        reference_contracts: contracts,
+        reference_bindings: bindings,
+    });
+    assert_eq!(resource.script_packet_metadata_build_count(), 1);
+    assert_eq!(
+        resource.script_packet_layout_id(owner_type_id).unwrap(),
+        entry.layout_fingerprint
+    );
+    assert_eq!(
+        resource.script_network_schema_id(owner_type_id).unwrap(),
+        network_schema_id
+    );
+}
+
+#[test]
+fn script_packet_layout_and_field_metadata_are_built_once_and_reused() {
+    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: 0x1234,
+        layout_fingerprint: 0,
+        type_aliases: vec![0x5678],
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            replication: Default::default(),
+            type_tag: DYNAMIC_TAG_I32,
+            ecs_offset: 0,
+            name: "Value".to_owned(),
+            aliases: vec!["LegacyValue".to_owned()],
+        }],
+        dynamic_fields: vec![],
+        default_blob: vec![0; 4],
+        dynamic_defaults: vec![],
+    })
+    .expect("seal canonical v8 field-map fixture");
+    let resource = FieldMapResource::from_entries(vec![entry]);
+    assert_eq!(resource.script_packet_metadata_build_count(), 1);
+    let layout = resource.script_packet_layout_id(0x1234).unwrap();
+    let fields = resource.script_packet_field_ids(0x1234).unwrap();
+    let fields_pointer = std::ptr::from_ref(fields);
+    for _ in 0..1_024 {
+        assert_eq!(resource.script_packet_layout_id(0x5678).unwrap(), layout);
+        assert_eq!(
+            std::ptr::from_ref(resource.script_packet_field_ids(0x5678).unwrap()),
+            fields_pointer
+        );
+    }
+    assert_eq!(resource.script_packet_metadata_build_count(), 1);
+}
+
+fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
+    let mut data = Vec::new();
+    data.extend_from_slice(MAGIC);
+    data.extend_from_slice(&VERSION.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+
+    for entry in entries {
+        data.extend_from_slice(&entry.type_id.to_le_bytes());
+        assert_ne!(entry.layout_fingerprint, 0);
+        data.extend_from_slice(&entry.layout_fingerprint.to_le_bytes());
+        data.extend_from_slice(&entry.network_schema_id.to_le_bytes());
+        data.extend_from_slice(&(entry.type_aliases.len() as u16).to_le_bytes());
+        for alias in &entry.type_aliases {
+            data.extend_from_slice(&alias.to_le_bytes());
+        }
+        data.extend_from_slice(&entry.blob_size.to_le_bytes());
+        data.extend_from_slice(&entry.blob_alignment.to_le_bytes());
+        data.extend_from_slice(&(entry.fields.len() as u16).to_le_bytes());
+
+        for field in &entry.fields {
+            data.push(field.type_tag);
+            data.push(field.replication.wire_bits());
+            data.extend_from_slice(&u16::MAX.to_le_bytes());
+            data.extend_from_slice(&field.ecs_offset.to_le_bytes());
+            let name_bytes = field.name.as_bytes();
+            data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
+            data.extend_from_slice(name_bytes);
+            write_aliases(&mut data, &field.aliases);
+        }
+
+        data.extend_from_slice(&(entry.dynamic_fields.len() as u16).to_le_bytes());
+        for field in &entry.dynamic_fields {
+            data.push(field.kind as u8);
+            data.push(field.element_tag);
+            data.push(field.key_tag);
+            data.push(field.value_tag);
+            data.push(field.replication.wire_bits());
+            data.extend_from_slice(&u16::MAX.to_le_bytes());
+            let name_bytes = field.name.as_bytes();
+            data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
+            data.extend_from_slice(name_bytes);
+            write_aliases(&mut data, &field.aliases);
+            write_layout(&mut data, &field.element_layout);
+            write_layout(&mut data, &field.key_layout);
+            write_layout(&mut data, &field.value_layout);
+        }
+
+        let mut defaults = serde_json::Map::new();
+        for (name, value) in blob_to_toml(&entry.default_blob, &entry.fields) {
+            defaults.insert(name, serde_json::to_value(value).unwrap());
+        }
+        for field in &entry.dynamic_fields {
+            let value = if let Some(default) = entry
+                .dynamic_defaults
+                .iter()
+                .find(|default| default.name == field.name)
+            {
+                let value = dynamic_binary_to_toml(&default.bytes, field).unwrap();
+                if is_null_toml_value(&value) {
+                    serde_json::Value::Null
+                } else {
+                    serde_json::to_value(value).unwrap()
+                }
+            } else {
+                match field.kind {
+                    DynamicFieldKind::Dictionary => serde_json::Value::Null,
+                    DynamicFieldKind::Scalar if field.value_tag == DYNAMIC_TAG_CHAR => {
+                        serde_json::json!(65)
+                    }
+                    _ => panic!("missing encoded default for woven field {}", field.name),
+                }
+            };
+            defaults.insert(field.name.clone(), value);
+        }
+        let defaults = serde_json::to_vec(&defaults).unwrap();
+        data.extend_from_slice(&(defaults.len() as u32).to_le_bytes());
+        data.extend_from_slice(&defaults);
+    }
+
+    data.extend_from_slice(&0u16.to_le_bytes());
+
+    data
+}
+
+fn replace_single_entry_defaults(mut data: Vec<u8>, json: &str) -> Vec<u8> {
+    let defaults_start = data
+        .iter()
+        .rposition(|byte| *byte == b'{')
+        .expect("defaults object");
+    data.truncate(defaults_start - 4);
+    data.extend_from_slice(&(json.len() as u32).to_le_bytes());
+    data.extend_from_slice(json.as_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data
+}
+
+fn build_single_dynamic_field_map(
+    field: &DynamicFieldEntry,
+    default: serde_json::Value,
+) -> Vec<u8> {
+    let mut entry = FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: 0xD1A6,
+        layout_fingerprint: 0,
+        type_aliases: Vec::new(),
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![field.clone()],
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
+    };
+    let layout_fingerprint = crate::field_map::canonical_script_layout_fingerprint(&entry)
+        .unwrap_or(MALFORMED_LAYOUT_FINGERPRINT);
+    entry.layout_fingerprint = layout_fingerprint;
+    let network_schema_id =
+        crate::field_map::canonical_network_schema_id(&entry).unwrap_or(u64::MAX - 1);
+    let mut data = Vec::new();
+    data.extend_from_slice(MAGIC);
+    data.extend_from_slice(&VERSION.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&1u16.to_le_bytes());
+    data.extend_from_slice(&0xD1A6u64.to_le_bytes());
+    data.extend_from_slice(&layout_fingerprint.to_le_bytes());
+    data.extend_from_slice(&network_schema_id.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&0u32.to_le_bytes());
+    data.extend_from_slice(&1u32.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&1u16.to_le_bytes());
+    data.push(field.kind as u8);
+    data.push(field.element_tag);
+    data.push(field.key_tag);
+    data.push(field.value_tag);
+    data.push(field.replication.wire_bits());
+    data.extend_from_slice(&u16::MAX.to_le_bytes());
+    data.extend_from_slice(&(field.name.len() as u16).to_le_bytes());
+    data.extend_from_slice(field.name.as_bytes());
+    write_aliases(&mut data, &field.aliases);
+    write_layout(&mut data, &field.element_layout);
+    write_layout(&mut data, &field.key_layout);
+    write_layout(&mut data, &field.value_layout);
+
+    let mut defaults = serde_json::Map::new();
+    defaults.insert(field.name.clone(), default);
+    let defaults = serde_json::to_vec(&defaults).unwrap();
+    data.extend_from_slice(&(defaults.len() as u32).to_le_bytes());
+    data.extend_from_slice(&defaults);
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data
+}
+
+fn write_layout(data: &mut Vec<u8>, layout: &[AggregateLeaf]) {
+    data.extend_from_slice(&(layout.len() as u16).to_le_bytes());
+    for leaf in layout {
+        data.push(leaf.tag);
+        data.extend_from_slice(&u16::MAX.to_le_bytes());
+        data.extend_from_slice(&(leaf.path.len() as u16).to_le_bytes());
+        data.extend_from_slice(leaf.path.as_bytes());
+        write_aliases(data, &leaf.aliases);
+    }
+}
+
+fn write_aliases(data: &mut Vec<u8>, aliases: &[String]) {
+    data.extend_from_slice(&(aliases.len() as u16).to_le_bytes());
+    for alias in aliases {
+        data.extend_from_slice(&(alias.len() as u16).to_le_bytes());
+        data.extend_from_slice(alias.as_bytes());
+    }
+}
+
+fn write_test_string(data: &mut Vec<u8>, value: &str) {
+    data.extend_from_slice(&(value.len() as u16).to_le_bytes());
+    data.extend_from_slice(value.as_bytes());
+}
+
+fn build_reference_field_map_bin() -> Vec<u8> {
+    let implementer_name = "Game.FireAbility";
+    let implementer_id = xxhash_rust::xxh64::xxh64(implementer_name.as_bytes(), 0);
+    let script_entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: 0x51,
+        layout_fingerprint: 0,
+        type_aliases: Vec::new(),
+        blob_size: 8,
+        blob_alignment: 8,
+        fields: vec![FieldEntry {
+            replication: Default::default(),
+            type_tag: FIELD_TAG_REFERENCE_RID,
+            ecs_offset: 0,
+            name: "Ability".into(),
+            aliases: Vec::new(),
+        }],
+        dynamic_fields: vec![
+            DynamicFieldEntry {
+                replication: Default::default(),
+                kind: DynamicFieldKind::List,
+                element_tag: FIELD_TAG_REFERENCE_RID,
+                key_tag: 0,
+                value_tag: 0,
+                name: "Abilities".into(),
+                aliases: Vec::new(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            },
+            DynamicFieldEntry {
+                replication: Default::default(),
+                kind: DynamicFieldKind::Dictionary,
+                element_tag: 0,
+                key_tag: DYNAMIC_TAG_I32,
+                value_tag: FIELD_TAG_REFERENCE_RID,
+                name: "Lookup".into(),
+                aliases: Vec::new(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            },
+            DynamicFieldEntry {
+                replication: Default::default(),
+                kind: DynamicFieldKind::List,
+                element_tag: DYNAMIC_TAG_AGGREGATE,
+                key_tag: 0,
+                value_tag: 0,
+                name: "Nested".into(),
+                aliases: Vec::new(),
+                element_layout: vec![AggregateLeaf {
+                    path: "Ability".into(),
+                    tag: FIELD_TAG_REFERENCE_RID,
+                    aliases: Vec::new(),
+                }],
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            },
+        ],
+        default_blob: vec![0; 8],
+        dynamic_defaults: Vec::new(),
+    })
+    .expect("seal reference fixture script layout");
+    let reference_entry = ReferenceTypeEntry {
+        full_name: implementer_name.into(),
+        factory_eligible: true,
+        field_blob: FieldBlobEntry {
+            network_schema_id: 0,
+            type_id: implementer_id,
+            layout_fingerprint: 0,
+            type_aliases: vec![xxhash_rust::xxh64::xxh64(b"Game.LegacyFireAbility", 0)],
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                replication: Default::default(),
+                type_tag: DYNAMIC_TAG_I32,
+                ecs_offset: 0,
+                name: "Power".into(),
+                aliases: Vec::new(),
+            }],
+            dynamic_fields: Vec::new(),
+            default_blob: vec![0; 4],
+            dynamic_defaults: Vec::new(),
+        },
+    };
+    let contract = ReferenceContract {
+        declared_type: "Game.IAbility".into(),
+        implementers: vec![ReferenceImplementer {
+            full_name: implementer_name.into(),
+            type_id: implementer_id,
+        }],
+    };
+    let bindings = vec![
+        ReferenceBinding {
+            owner_kind: SerializedTypeOwnerKind::Script,
+            owner_type_id: 0x51,
+            field_name: "Ability".into(),
+            role: ReferenceFieldRole::Fixed,
+            contract_id: ReferenceContractId(0),
+        },
+        ReferenceBinding {
+            owner_kind: SerializedTypeOwnerKind::Script,
+            owner_type_id: 0x51,
+            field_name: "Abilities".into(),
+            role: ReferenceFieldRole::Dynamic {
+                role: DynamicReferenceRole::Element,
+                aggregate_path: None,
+            },
+            contract_id: ReferenceContractId(0),
+        },
+        ReferenceBinding {
+            owner_kind: SerializedTypeOwnerKind::Script,
+            owner_type_id: 0x51,
+            field_name: "Lookup".into(),
+            role: ReferenceFieldRole::Dynamic {
+                role: DynamicReferenceRole::Value,
+                aggregate_path: None,
+            },
+            contract_id: ReferenceContractId(0),
+        },
+        ReferenceBinding {
+            owner_kind: SerializedTypeOwnerKind::Script,
+            owner_type_id: 0x51,
+            field_name: "Nested".into(),
+            role: ReferenceFieldRole::Dynamic {
+                role: DynamicReferenceRole::Element,
+                aggregate_path: Some("Ability".into()),
+            },
+            contract_id: ReferenceContractId(0),
+        },
+    ];
+    let resource = FieldMapResource::from_metadata(super::FieldMapMetadata {
+        script_types: vec![script_entry.clone()],
+        reference_types: vec![reference_entry],
+        reference_contracts: vec![contract],
+        reference_bindings: bindings,
+    });
+    let reference_type = resource.reference_type_by_id(implementer_id).unwrap();
+    let (reference_layout_id, _) =
+        crate::reference_table::reference_layout_fingerprint(&resource, reference_type)
+            .expect("compute reference fixture layout");
+    let mut data = Vec::new();
+    data.extend_from_slice(MAGIC);
+    data.extend_from_slice(&VERSION.to_le_bytes());
+    data.extend_from_slice(&1u16.to_le_bytes());
+    write_test_string(&mut data, "Game.IAbility");
+    data.extend_from_slice(&1u16.to_le_bytes());
+    write_test_string(&mut data, implementer_name);
+    data.extend_from_slice(&implementer_id.to_le_bytes());
+
+    data.extend_from_slice(&1u16.to_le_bytes());
+    data.extend_from_slice(&0x51u64.to_le_bytes());
+    data.extend_from_slice(&script_entry.layout_fingerprint.to_le_bytes());
+    data.extend_from_slice(&script_entry.network_schema_id.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&8u32.to_le_bytes());
+    data.extend_from_slice(&8u32.to_le_bytes());
+    data.extend_from_slice(&1u16.to_le_bytes());
+    data.push(FIELD_TAG_REFERENCE_RID);
+    data.push(0);
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+    write_test_string(&mut data, "Ability");
+    data.extend_from_slice(&0u16.to_le_bytes());
+
+    data.extend_from_slice(&3u16.to_le_bytes());
+    data.extend_from_slice(&[DynamicFieldKind::List as u8, FIELD_TAG_REFERENCE_RID, 0, 0]);
+    data.push(0);
+    data.extend_from_slice(&0u16.to_le_bytes());
+    write_test_string(&mut data, "Abilities");
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+
+    data.extend_from_slice(&[
+        DynamicFieldKind::Dictionary as u8,
+        0,
+        DYNAMIC_TAG_I32,
+        FIELD_TAG_REFERENCE_RID,
+    ]);
+    data.push(0);
+    data.extend_from_slice(&0u16.to_le_bytes());
+    write_test_string(&mut data, "Lookup");
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+
+    data.extend_from_slice(&[DynamicFieldKind::List as u8, DYNAMIC_TAG_AGGREGATE, 0, 0]);
+    data.push(0);
+    data.extend_from_slice(&u16::MAX.to_le_bytes());
+    write_test_string(&mut data, "Nested");
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&1u16.to_le_bytes());
+    data.push(FIELD_TAG_REFERENCE_RID);
+    data.extend_from_slice(&0u16.to_le_bytes());
+    write_test_string(&mut data, "Ability");
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+
+    let defaults = br#"{"Ability":null,"Abilities":null,"Lookup":null,"Nested":null}"#;
+    data.extend_from_slice(&(defaults.len() as u32).to_le_bytes());
+    data.extend_from_slice(defaults);
+
+    data.extend_from_slice(&1u16.to_le_bytes());
+    write_test_string(&mut data, implementer_name);
+    data.push(1);
+    data.extend_from_slice(&implementer_id.to_le_bytes());
+    data.extend_from_slice(&reference_layout_id.get().to_le_bytes());
+    data.extend_from_slice(&0u64.to_le_bytes());
+    data.extend_from_slice(&1u16.to_le_bytes());
+    data.extend_from_slice(&xxhash_rust::xxh64::xxh64(b"Game.LegacyFireAbility", 0).to_le_bytes());
+    data.extend_from_slice(&4u32.to_le_bytes());
+    data.extend_from_slice(&4u32.to_le_bytes());
+    data.extend_from_slice(&1u16.to_le_bytes());
+    data.push(DYNAMIC_TAG_I32);
+    data.push(0);
+    data.extend_from_slice(&u16::MAX.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+    write_test_string(&mut data, "Power");
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+    let reference_defaults = br#"{"Power":0}"#;
+    data.extend_from_slice(&(reference_defaults.len() as u32).to_le_bytes());
+    data.extend_from_slice(reference_defaults);
+    data
+}
