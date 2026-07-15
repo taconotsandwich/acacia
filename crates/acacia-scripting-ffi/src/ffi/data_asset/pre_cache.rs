@@ -92,13 +92,13 @@ fn is_acaciadata_entry(entry: &acacia_loader::CatalogEntry) -> bool {
     })
 }
 
-/// Cache the staged `<data_dir>/ProjectSettings/*.acaciadata` files into the
+/// Cache staged project and player settings files into the
 /// managed `DataBridge` under their stable `settings://<stem>` asset ids.
 ///
 /// Native settings (input, physics, rendering, ...) are applied as world
 /// resources by `acacia_app::load_all_settings`; this pass mirrors the same
 /// stable settings files into `DataBridge` for C# `ProjectSettings.Get<T>()`.
-/// The CLI does not place `ProjectSettings/` files in the asset catalog, so
+/// The CLI does not place scoped settings files in the asset catalog, so
 /// `pre_cache_acaciadata` skips them. Without this step managed settings reads
 /// return defaults, and the additive renderer merge cannot resolve the project's
 /// configured renderer.
@@ -113,26 +113,7 @@ pub fn pre_cache_project_settings(
     world: &mut acacia_ecs::World,
     data_dir: &std::path::Path,
 ) -> usize {
-    let settings_dir = data_dir.join("ProjectSettings");
-    let read_dir = match std::fs::read_dir(&settings_dir) {
-        Ok(d) => d,
-        Err(_) => return 0,
-    };
-
-    let mut files: Vec<(String, std::path::PathBuf)> = Vec::new();
-    for entry in read_dir.flatten() {
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("acaciadata") {
-            continue;
-        }
-        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
-            continue;
-        };
-        if stem.is_empty() {
-            continue;
-        }
-        files.push((stem.to_string(), path));
-    }
+    let files = acacia_app::scan_settings_dir(data_dir);
 
     if files.is_empty() {
         return 0;
@@ -148,20 +129,20 @@ pub fn pre_cache_project_settings(
     };
 
     let mut count = 0;
-    for (stem, path) in files {
-        let toml = match std::fs::read_to_string(&path) {
+    for file in files {
+        let toml = match std::fs::read_to_string(&file.path) {
             Ok(content) => content,
             Err(e) => {
                 tracing::warn!(
                     "pre_cache_project_settings: failed to read {}: {e}",
-                    path.display()
+                    file.path.display()
                 );
                 continue;
             }
         };
 
         let asset_id =
-            acacia_core::AssetId::from_stable_name(&format!("settings://{stem}")).to_string();
+            acacia_core::AssetId::from_stable_name(&format!("settings://{}", file.key)).to_string();
         let status = unsafe {
             acacia_data_load(
                 asset_id.as_ptr(),
@@ -177,7 +158,8 @@ pub fn pre_cache_project_settings(
             // consumed natively) -> not cached in DataBridge, which is fine.
             let detail = acacia_scripting_core::error_buffer::peek_last_error();
             tracing::debug!(
-                "pre_cache_project_settings: '{stem}' not cached: {status:?}{}",
+                "pre_cache_project_settings: '{}' not cached: {status:?}{}",
+                file.key,
                 if detail.is_empty() {
                     String::new()
                 } else {

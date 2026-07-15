@@ -1189,7 +1189,9 @@ fn service_create_mesh_node_for_existing_asset_at_seeds_the_drop_position() {
 // -- Project-settings service surface ---------------------------------
 
 fn player_settings_categories() -> Vec<crate::settings_fields::SettingsCategory> {
-    use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection};
+    use acacia_app::{
+        SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsScope, SettingsSection,
+    };
     vec![crate::settings_fields::SettingsCategory::new(
         "player",
         "Player",
@@ -1206,7 +1208,8 @@ fn player_settings_categories() -> Vec<crate::settings_fields::SettingsCategory>
                 }],
             }],
         },
-    )]
+    )
+    .with_scope(SettingsScope::Player)]
 }
 
 #[test]
@@ -1229,11 +1232,9 @@ fn service_set_project_setting_writes_and_undo_restores() {
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
     service.set_settings_categories(player_settings_categories());
-    // A fresh project already scaffolds ProjectSettings/player.acaciadata, so
+    // A fresh project already scaffolds settings/player/player.acaciadata, so
     // this edit rewrites an existing file; undo restores its prior bytes.
-    let path = project_dir
-        .join("ProjectSettings")
-        .join("player.acaciadata");
+    let path = project_dir.join("settings/player/player.acaciadata");
     let before = std::fs::read(&path).unwrap();
 
     let result = service.set_project_setting("player/default_width", "2560");

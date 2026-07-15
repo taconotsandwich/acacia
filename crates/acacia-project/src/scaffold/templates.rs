@@ -54,6 +54,14 @@ pub(super) const DEFAULT_TERRAIN: &str = include_str!("data/terrain.toml");
 
 pub(super) const DEFAULT_PLAYER: &str = include_str!("data/player.toml");
 
+pub(super) const DEFAULT_PERSISTENCE: &str = include_str!("data/persistence.toml");
+
+pub(super) const DEFAULT_EDITOR: &str = include_str!("data/editor.toml");
+
+pub(super) const DEFAULT_RENDERING_2D: &str = include_str!("data/rendering_2d.toml");
+
+pub(super) const DEFAULT_SORT_LAYERS: &str = include_str!("data/sort_layers.toml");
+
 pub(super) const DEFAULT_TAGS: &str = include_str!("data/tags.toml");
 
 pub(super) const DEFAULT_RENDER_PIPELINE: &str = include_str!("data/render_pipeline.toml");

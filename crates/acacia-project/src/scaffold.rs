@@ -135,14 +135,9 @@ enabled = [
 [build]
 startup_world = "assets/worlds/main.acacia"
 
-[audio]
-backend = "builtin"
-
 [scripting]
 runtime = "coreclr"
 entry_assembly = "GameAssembly"
-
-[editor]
 "#
     )
 }
@@ -262,7 +257,7 @@ fn finalize_sample_project(
 
     if project_has_csharp(project_dir)? {
         if project_dir
-            .join("ProjectSettings/audio_mixer.toml")
+            .join("settings/project/audio_mixer.toml")
             .is_file()
         {
             generate_project_audio_buses(project_dir, &namespace)?;
@@ -441,7 +436,9 @@ fn create_project_package_driven(
     }
     std::fs::create_dir_all(project_dir.join(".acacia/hooks"))?;
     std::fs::create_dir_all(project_dir.join(".acacia-cache"))?;
-    std::fs::create_dir_all(project_dir.join("ProjectSettings"))?;
+    std::fs::create_dir_all(project_dir.join("settings/project"))?;
+    std::fs::create_dir_all(project_dir.join("settings/user"))?;
+    std::fs::create_dir_all(project_dir.join("settings/player"))?;
     if scaffold_csharp {
         std::fs::create_dir_all(project_dir.join("assets/scripts"))?;
     }
@@ -539,29 +536,29 @@ fn create_project_package_driven(
 
     if has_physics3d_settings {
         std::fs::write(
-            project_dir.join("ProjectSettings/physics.acaciadata"),
+            project_dir.join("settings/project/physics.acaciadata"),
             DEFAULT_PHYSICS,
         )?;
     }
     if has_physics2d_settings {
         std::fs::write(
-            project_dir.join("ProjectSettings/physics2d.acaciadata"),
+            project_dir.join("settings/project/physics2d.acaciadata"),
             DEFAULT_PHYSICS2D,
         )?;
     }
     std::fs::write(
-        project_dir.join("ProjectSettings/layers.acaciadata"),
+        project_dir.join("settings/project/layers.acaciadata"),
         DEFAULT_LAYERS,
     )?;
     if has_input_settings {
         std::fs::write(
-            project_dir.join("ProjectSettings/input.acaciadata"),
+            project_dir.join("settings/project/input.acaciadata"),
             DEFAULT_INPUT,
         )?;
     }
     if has_audio_settings {
         std::fs::write(
-            project_dir.join("ProjectSettings/audio_mixer.acaciadata"),
+            project_dir.join("settings/project/audio_mixer.acaciadata"),
             DEFAULT_AUDIO_MIXER,
         )?;
     }
@@ -569,27 +566,43 @@ fn create_project_package_driven(
     // C# scaffolding is enabled so render-only starter projects do not need dotnet.
     if scaffold_csharp && has_audio_settings {
         std::fs::write(
-            project_dir.join("ProjectSettings/audio_mixer.toml"),
+            project_dir.join("settings/project/audio_mixer.toml"),
             DEFAULT_AUDIO_MIXER_GRAPH,
         )?;
     }
     if has_terrain_settings {
         std::fs::write(
-            project_dir.join("ProjectSettings/terrain.acaciadata"),
+            project_dir.join("settings/project/terrain.acaciadata"),
             DEFAULT_TERRAIN,
         )?;
     }
     std::fs::write(
-        project_dir.join("ProjectSettings/player.acaciadata"),
+        project_dir.join("settings/player/player.acaciadata"),
         DEFAULT_PLAYER,
     )?;
     std::fs::write(
-        project_dir.join("ProjectSettings/tags.acaciadata"),
+        project_dir.join("settings/player/persistence.acaciadata"),
+        DEFAULT_PERSISTENCE,
+    )?;
+    std::fs::write(
+        project_dir.join("settings/user/editor.acaciadata"),
+        DEFAULT_EDITOR,
+    )?;
+    std::fs::write(
+        project_dir.join("settings/project/rendering_2d.acaciadata"),
+        DEFAULT_RENDERING_2D,
+    )?;
+    std::fs::write(
+        project_dir.join("settings/project/sort_layers.acaciadata"),
+        DEFAULT_SORT_LAYERS,
+    )?;
+    std::fs::write(
+        project_dir.join("settings/project/tags.acaciadata"),
         DEFAULT_TAGS,
     )?;
     if let Some(render_ids) = &render_ids {
         std::fs::write(
-            project_dir.join("ProjectSettings/render_pipeline.acaciadata"),
+            project_dir.join("settings/project/render_pipeline.acaciadata"),
             DEFAULT_RENDER_PIPELINE
                 .replace("{renderer_id}", &render_ids.default_renderer.to_string()),
         )?;
@@ -672,31 +685,31 @@ mod tests {
             .exists());
         assert!(project_path.join(".acacia-cache").exists());
         assert!(project_path
-            .join("ProjectSettings/physics.acaciadata")
+            .join("settings/project/physics.acaciadata")
             .exists());
         assert!(project_path
-            .join("ProjectSettings/layers.acaciadata")
+            .join("settings/project/layers.acaciadata")
             .exists());
         assert!(project_path
-            .join("ProjectSettings/input.acaciadata")
+            .join("settings/project/input.acaciadata")
             .exists());
         assert!(project_path
-            .join("ProjectSettings/audio_mixer.acaciadata")
+            .join("settings/project/audio_mixer.acaciadata")
             .exists());
         assert!(project_path
-            .join("ProjectSettings/audio_mixer.toml")
+            .join("settings/project/audio_mixer.toml")
             .exists());
         assert!(project_path
-            .join("ProjectSettings/terrain.acaciadata")
+            .join("settings/project/terrain.acaciadata")
             .exists());
         assert!(project_path
-            .join("ProjectSettings/player.acaciadata")
+            .join("settings/player/player.acaciadata")
             .exists());
         assert!(project_path
-            .join("ProjectSettings/tags.acaciadata")
+            .join("settings/project/tags.acaciadata")
             .exists());
         assert!(project_path
-            .join("ProjectSettings/render_pipeline.acaciadata")
+            .join("settings/project/render_pipeline.acaciadata")
             .exists());
         assert!(project_path
             .join("assets/scripts/TestProject.csproj")
@@ -738,7 +751,7 @@ mod tests {
         // pre-registered id; the registry entry must pair that id with the
         // assets-dir-relative path.
         let pipeline = std::fs::read_to_string(
-            project_path.join("ProjectSettings/render_pipeline.acaciadata"),
+            project_path.join("settings/project/render_pipeline.acaciadata"),
         )
         .unwrap();
         let pipeline: toml::Table = toml::from_str(&pipeline).unwrap();
@@ -912,17 +925,17 @@ mod tests {
         create_project(&project_path, "settings-test", ScaffoldOptions::default()).unwrap();
 
         let physics =
-            std::fs::read_to_string(project_path.join("ProjectSettings/physics.acaciadata"))
+            std::fs::read_to_string(project_path.join("settings/project/physics.acaciadata"))
                 .unwrap();
         assert!(physics.starts_with("type = \"Physics3DSettings\""));
 
         let layers =
-            std::fs::read_to_string(project_path.join("ProjectSettings/layers.acaciadata"))
+            std::fs::read_to_string(project_path.join("settings/project/layers.acaciadata"))
                 .unwrap();
         assert!(layers.starts_with("type = \"LayerSettings\""));
 
         let render_pipeline = std::fs::read_to_string(
-            project_path.join("ProjectSettings/render_pipeline.acaciadata"),
+            project_path.join("settings/project/render_pipeline.acaciadata"),
         )
         .unwrap();
         assert!(render_pipeline.starts_with("type = \"AcaciaRenderPipelineAsset\""));
@@ -1262,7 +1275,7 @@ mod tests {
         );
         assert!(
             !project_path
-                .join("ProjectSettings/audio_mixer.toml")
+                .join("settings/project/audio_mixer.toml")
                 .exists(),
             "2D template must not emit audio_mixer.toml (the C# bus generator's input)"
         );
@@ -1340,22 +1353,22 @@ mod tests {
         assert!(!project_path.join("assets/rendering").exists());
         assert!(!project_path.join("assets/scripts").exists());
         assert!(!project_path
-            .join("ProjectSettings/render_pipeline.acaciadata")
+            .join("settings/project/render_pipeline.acaciadata")
             .exists());
         assert!(!project_path
-            .join("ProjectSettings/input.acaciadata")
+            .join("settings/project/input.acaciadata")
             .exists());
         assert!(!project_path
-            .join("ProjectSettings/audio_mixer.acaciadata")
+            .join("settings/project/audio_mixer.acaciadata")
             .exists());
         assert!(!project_path
-            .join("ProjectSettings/physics.acaciadata")
+            .join("settings/project/physics.acaciadata")
             .exists());
         assert!(!project_path
-            .join("ProjectSettings/physics2d.acaciadata")
+            .join("settings/project/physics2d.acaciadata")
             .exists());
         assert!(!project_path
-            .join("ProjectSettings/terrain.acaciadata")
+            .join("settings/project/terrain.acaciadata")
             .exists());
     }
 

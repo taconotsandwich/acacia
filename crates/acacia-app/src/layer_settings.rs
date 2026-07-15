@@ -156,7 +156,7 @@ mod tests {
     #[test]
     fn loading_layer_settings_applies_runtime_layer_names() {
         let dir = tempdir().unwrap();
-        let settings_dir = dir.path().join("ProjectSettings");
+        let settings_dir = crate::SettingsScope::Project.directory(dir.path());
         std::fs::create_dir_all(&settings_dir).unwrap();
         std::fs::write(
             settings_dir.join("layers.acaciadata"),
@@ -240,7 +240,7 @@ mod tests {
     #[test]
     fn loading_layer_settings_publishes_authored_matrices() {
         let dir = tempdir().unwrap();
-        let settings_dir = dir.path().join("ProjectSettings");
+        let settings_dir = crate::SettingsScope::Project.directory(dir.path());
         std::fs::create_dir_all(&settings_dir).unwrap();
         // Disable the (0,1) pair in 3D only.
         let mut rows_3d = [u32::MAX; 32];

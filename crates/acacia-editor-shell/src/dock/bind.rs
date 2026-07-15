@@ -8,6 +8,7 @@
 
 use std::{collections::HashMap, path::PathBuf, rc::Rc};
 
+use acacia_paths::AcaciaPaths;
 use slint::VecModel;
 
 use super::model::DockTree;
@@ -58,6 +59,7 @@ pub struct DockState {
     /// Project root the layout is persisted under; `None` disables persistence
     /// (e.g. in tests).
     layout_root: Option<PathBuf>,
+    user_paths: Option<AcaciaPaths>,
     leaf_model: Rc<VecModel<LeafSlot>>,
     splitter_model: Rc<VecModel<SplitterSlot>>,
     window_menu_model: Rc<VecModel<WindowMenuEntry>>,
@@ -81,6 +83,14 @@ impl Default for DockState {
 
 impl DockState {
     pub fn new() -> Self {
+        Self::with_optional_paths(None)
+    }
+
+    pub fn with_paths(paths: AcaciaPaths) -> Self {
+        Self::with_optional_paths(Some(paths))
+    }
+
+    fn with_optional_paths(user_paths: Option<AcaciaPaths>) -> Self {
         DockState {
             tree: registry::default_tree(),
             floating: Vec::new(),
@@ -91,6 +101,7 @@ impl DockState {
             area_origin: (0.0, 0.0),
             layout: Layout::default(),
             layout_root: None,
+            user_paths,
             leaf_model: Rc::new(VecModel::default()),
             splitter_model: Rc::new(VecModel::default()),
             window_menu_model: Rc::new(VecModel::default()),
@@ -913,21 +924,23 @@ mod tests {
 
     #[test]
     fn bind_project_persists_and_restores_across_sessions() {
-        let dir = std::env::temp_dir().join(format!("acacia-dock-bind-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let root = std::env::temp_dir().join(format!("acacia-dock-bind-{}", std::process::id()));
+        let project = root.join("project");
+        let paths = AcaciaPaths::from_root(root.join("user"));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&project).unwrap();
 
         // Session 1: close Inspector and persist.
-        let mut first = DockState::new();
-        first.bind_project(dir.clone());
+        let mut first = DockState::with_paths(paths.clone());
+        first.bind_project(project.clone());
         first.toggle_panel(INSPECTOR);
         first.save();
         assert!(!first.tree.is_mounted(INSPECTOR));
 
         // Session 2: a fresh state binding the same project restores the complete
         // v1 panel set.
-        let mut second = DockState::new();
-        second.bind_project(dir.clone());
+        let mut second = DockState::with_paths(paths);
+        second.bind_project(project.clone());
         assert!(
             second.tree.is_mounted(INSPECTOR),
             "registered v1 panels are ensured on load"
@@ -938,19 +951,22 @@ mod tests {
         second.reset();
         assert!(second.tree.is_mounted(INSPECTOR));
 
-        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!project.join(".editor").exists());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
     fn bind_project_restores_a_floating_panel_as_floating_not_docked() {
-        let dir =
+        let root =
             std::env::temp_dir().join(format!("acacia-dock-float-restore-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let project = root.join("project");
+        let paths = AcaciaPaths::from_root(root.join("user"));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&project).unwrap();
 
         // Session 1: float Inspector out into its own window, then persist.
-        let mut first = DockState::new();
-        first.bind_project(dir.clone());
+        let mut first = DockState::with_paths(paths.clone());
+        first.bind_project(project.clone());
         assert!(first.float_panel(INSPECTOR));
         assert!(!first.tree.is_mounted(INSPECTOR));
         first.save();
@@ -958,8 +974,8 @@ mod tests {
         // Session 2: a fresh state binding the same project must restore Inspector
         // as FLOATING (so the caller recreates its window), never re-docked into
         // the tree — re-docking is what produced the windowless ghost.
-        let mut second = DockState::new();
-        second.bind_project(dir.clone());
+        let mut second = DockState::with_paths(paths);
+        second.bind_project(project.clone());
         assert!(
             second.is_floating(INSPECTOR),
             "a panel saved floating restores as floating"
@@ -982,7 +998,8 @@ mod tests {
             "a restored float shows open in the Window menu"
         );
 
-        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!project.join(".editor").exists());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

@@ -286,7 +286,7 @@ path = "Mouse/LeftButton"
     }
 
     /// Mirror of the action-map block in
-    /// `acacia-flare/ProjectSettings/input.acaciadata`. Verifies that the
+    /// `acacia-flare/settings/project/input.acaciadata`. Verifies that the
     /// settings path resolves `MoveUp` to W + ArrowUp through the runtime
     /// `InputResource`.
     const FLARE_INPUT_TOML: &str = r#"

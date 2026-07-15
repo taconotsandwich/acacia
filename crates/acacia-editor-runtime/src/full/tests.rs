@@ -124,6 +124,12 @@ fn write_test_manifest(project: &Path, packages: &[&str], extra: &str) {
     .unwrap();
 }
 
+fn write_test_setting(project: &Path, relative: &str, content: &str) {
+    let path = project.join(relative);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, content).unwrap();
+}
+
 fn body_y(world: &NodeFile) -> f32 {
     world.nodes[0].transform_3d.as_ref().unwrap().position[1]
 }
@@ -165,10 +171,14 @@ fn play_apps_register_ui_canvas_descriptor() {
 
 #[cfg(feature = "editor-package-acacia-storage")]
 #[test]
-fn enter_configures_project_scoped_persistence() {
+fn enter_configures_global_editor_persistence() {
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-storage"], "");
-    let mut backend = RuntimePlayBackend::new();
+    let user_paths = acacia_paths::AcaciaPaths::from_root(project.path().with_extension("user"));
+    let expected_save = user_paths
+        .editor_play_user_data_dir(project.path())
+        .join("saves/slot_0.toml");
+    let mut backend = RuntimePlayBackend::new().with_user_paths(user_paths);
     let world = two_root_world();
 
     backend.enter(&world, project.path()).unwrap();
@@ -184,13 +194,8 @@ fn enter_configures_project_scoped_persistence() {
     data.insert("score".to_string(), toml::Value::Integer(9));
     manager.write_save(0, 1, data, Default::default()).unwrap();
 
-    assert!(
-        project
-            .path()
-            .join(".acacia/play-user-data/saves/slot_0.toml")
-            .exists(),
-        "play mode saves must go to project-local user data, not a global fallback path"
-    );
+    assert!(expected_save.exists());
+    assert!(!project.path().join(".acacia/play-user-data").exists());
 }
 
 #[cfg(feature = "editor-package-acacia-storage")]
@@ -215,14 +220,16 @@ fn enter_without_persistence_package_does_not_install_persistence() {
 
 #[cfg(feature = "editor-package-acacia-storage")]
 #[test]
-fn enter_uses_manifest_save_slot_limit() {
+fn enter_uses_player_save_slot_limit() {
     let project = tempfile::tempdir().unwrap();
-    write_test_manifest(
+    write_test_manifest(project.path(), &["acacia-storage"], "");
+    write_test_setting(
         project.path(),
-        &["acacia-storage"],
-        "[persistence]\nmax_save_slots = 2\n",
+        "settings/player/persistence.acaciadata",
+        "max_save_slots = 2\n",
     );
-    let mut backend = RuntimePlayBackend::new();
+    let user_paths = acacia_paths::AcaciaPaths::from_root(project.path().with_extension("user"));
+    let mut backend = RuntimePlayBackend::new().with_user_paths(user_paths);
 
     backend.enter(&two_root_world(), project.path()).unwrap();
 
@@ -239,12 +246,14 @@ fn enter_uses_manifest_save_slot_limit() {
 #[test]
 fn enter_rejects_protected_persistence_without_downgrading() {
     let project = tempfile::tempdir().unwrap();
-    write_test_manifest(
+    write_test_manifest(project.path(), &["acacia-storage"], "");
+    write_test_setting(
         project.path(),
-        &["acacia-storage"],
-        "[persistence]\nencryption = \"aes-256-gcm\"\n",
+        "settings/player/persistence.acaciadata",
+        "encryption = \"aes-256-gcm\"\n",
     );
-    let mut backend = RuntimePlayBackend::new();
+    let user_paths = acacia_paths::AcaciaPaths::from_root(project.path().with_extension("user"));
+    let mut backend = RuntimePlayBackend::new().with_user_paths(user_paths);
 
     let err = backend
         .enter(&two_root_world(), project.path())
@@ -504,7 +513,7 @@ fn enter_hydrates_authored_layer_settings_at_play_start() {
     // Author a project with custom layer names and a 3D collision matrix that
     // disables the (0,1) layer pair, exactly as the editor would write it.
     let project = tempfile::tempdir().unwrap();
-    let settings_dir = project.path().join("ProjectSettings");
+    let settings_dir = project.path().join("settings/project");
     std::fs::create_dir_all(&settings_dir).unwrap();
     let mut rows_3d = [u32::MAX; 32];
     rows_3d[0] = u32::MAX & !(1 << 1);
@@ -540,7 +549,7 @@ fn enter_hydrates_authored_layer_settings_at_play_start() {
 #[test]
 fn scripting_play_app_loads_authored_input_settings() {
     let project = tempfile::tempdir().unwrap();
-    let settings_dir = project.path().join("ProjectSettings");
+    let settings_dir = project.path().join("settings/project");
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
         settings_dir.join("input.acaciadata"),
@@ -596,7 +605,7 @@ path = "Mouse/LeftButton"
 fn enter_without_settings_dir_keeps_default_layers() {
     use acacia_ecs::tags::LayerNames;
 
-    // No ProjectSettings/ at all: play still starts and the world keeps the
+    // No settings/project/ at all: play still starts and the world keeps the
     // default layer names (the hydration call is a no-op for a missing dir).
     let project = tempfile::tempdir().unwrap();
     let world = falling_body_world(10.0);

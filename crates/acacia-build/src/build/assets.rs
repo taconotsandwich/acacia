@@ -20,7 +20,7 @@ pub(super) fn reset_build_data_dir(ctx: &BuildContext) -> Result<(), CliError> {
 }
 
 pub(super) fn step_generate_project_audio_buses(ctx: &BuildContext) -> Result<(), CliError> {
-    let config_path = ctx.project_dir.join("ProjectSettings/audio_mixer.toml");
+    let config_path = ctx.project_dir.join("settings/project/audio_mixer.toml");
     if !config_path.exists() {
         eprintln!("step 4/14: generating project audio buses... no audio_mixer.toml, skipping");
         return Ok(());
@@ -217,11 +217,9 @@ fn pack_node_file(
         ctx.target.platform_profile().name,
     );
     let expansion = match field_map {
-        Some(field_map) => acacia_node::expand_all_instances_with_field_map(
-            tree_file,
-            &mut resolver,
-            field_map,
-        ),
+        Some(field_map) => {
+            acacia_node::expand_all_instances_with_field_map(tree_file, &mut resolver, field_map)
+        }
         None => expand_all_instances(tree_file, &mut resolver),
     };
     let (tree_file, _) = expansion

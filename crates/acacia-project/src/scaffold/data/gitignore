@@ -2,4 +2,3 @@
 .acacia-packages/
 build/
 Directory.Build.props
-acacia.local.toml

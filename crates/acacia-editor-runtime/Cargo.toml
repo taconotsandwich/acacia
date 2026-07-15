@@ -161,6 +161,7 @@ acacia-material = { path = "../acacia-material", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-navigation = { path = "../acacia-navigation", optional = true }
 acacia-node = { path = "../acacia-node" }
+acacia-paths = { path = "../acacia-paths" }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }

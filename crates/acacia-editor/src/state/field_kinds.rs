@@ -140,13 +140,13 @@ pub fn editor_kind_for_descriptor_field(
 }
 
 /// Resolve the 32 layer names the mask checklist labels its rows with. Authored
-/// slots (`ProjectSettings/layers.acaciadata`, `layer_names` CSV) win where
+/// slots (`settings/project/layers.acaciadata`, `layer_names` CSV) win where
 /// non-empty; `attribute_names` (a C# `[Flags(names: [...])]` field) fill in
 /// next; any slot still empty falls back to `Layer N`. This keeps the checklist
 /// usable even with no `layers.acaciadata` at all.
 pub fn resolve_layer_names(project_dir: &Path, attribute_names: &[String]) -> Vec<String> {
     let authored = settings_csv_slots(
-        read_settings_table(project_dir, "layers").as_ref(),
+        read_settings_table(project_dir, acacia_app::SettingsScope::Project, "layers").as_ref(),
         "layer_names",
         LAYER_COUNT,
     );

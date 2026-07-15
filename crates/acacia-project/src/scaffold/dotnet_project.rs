@@ -453,12 +453,12 @@ pub fn ensure_csproj(project_dir: &Path, name: &str) -> Result<PathBuf, ProjectE
     Ok(csproj_path)
 }
 
-/// Generate the project-specific audio bus ID surface from ProjectSettings/audio_mixer.toml.
+/// Generate the project-specific audio bus ID surface from settings/project/audio_mixer.toml.
 pub fn generate_project_audio_buses(
     project_dir: &Path,
     namespace: &str,
 ) -> Result<PathBuf, ProjectError> {
-    let config_path = project_dir.join("ProjectSettings/audio_mixer.toml");
+    let config_path = project_dir.join("settings/project/audio_mixer.toml");
     let buses = acacia_bindgen::audio_bus_gen::load_audio_bus_config(&config_path)
         .map_err(|e| ProjectError::Other(e.to_string()))?;
     let csharp = acacia_bindgen::audio_bus_gen::emit_csharp_audio_buses(

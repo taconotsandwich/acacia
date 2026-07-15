@@ -132,6 +132,7 @@ acacia-import = { path = "../acacia-import", default-features = false }
 acacia-light = { path = "../acacia-light", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node" }
+acacia-paths = { path = "../acacia-paths" }
 acacia-pkg = { path = "../acacia-pkg" }
 acacia-project = { path = "../acacia-project" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }

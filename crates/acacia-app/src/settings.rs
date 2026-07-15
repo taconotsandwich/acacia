@@ -1,8 +1,12 @@
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use acacia_ecs::Resource;
 use serde::Serialize;
+
+mod files;
+
+pub use files::{scan_settings_dir, SettingsFile, SettingsScope};
 
 // ---------------------------------------------------------------------------
 // Schema types -- describe settings fields for the editor UI.
@@ -89,8 +93,10 @@ pub enum SettingsError {
 /// settings load/save pipeline.
 pub trait SettingsProvider: Resource + Default + Clone + Sized {
     /// Stable settings key, e.g. `"physics"` -> `settings://physics`.
-    /// The current desktop backend persists this under `ProjectSettings/`.
     const KEY: &'static str;
+
+    /// Physical project settings scope. Most providers are project-wide.
+    const SCOPE: SettingsScope = SettingsScope::Project;
 
     /// Human-readable name shown in the editor settings panel.
     const DISPLAY_NAME: &'static str;
@@ -127,6 +133,7 @@ pub trait SettingsProvider: Resource + Default + Clone + Sized {
 /// Type-erased descriptor for a registered settings type. Stores monomorphized
 /// function pointers so the registry can load/save without knowing the concrete type.
 pub struct SettingsDescriptor {
+    pub scope: SettingsScope,
     pub key: &'static str,
     pub display_name: &'static str,
     pub has_companion: bool,
@@ -165,6 +172,7 @@ impl SettingsRegistry {
         }
 
         self.descriptors.push(SettingsDescriptor {
+            scope: T::SCOPE,
             key: T::KEY,
             display_name: T::DISPLAY_NAME,
             has_companion: T::has_companion(),
@@ -201,67 +209,6 @@ impl SettingsRegistry {
     }
 }
 
-/// A loaded `.acaciadata` file from `ProjectSettings/`.
-pub struct SettingsFile {
-    pub key: String,
-    pub path: PathBuf,
-    pub data: toml::Table,
-}
-
-/// Scan `{project}/ProjectSettings/` and load all `.acaciadata` files.
-/// Returns a vec of `SettingsFile` entries sorted by key.
-/// A missing directory is not an error -- returns an empty vec.
-pub fn scan_settings_dir(project_path: &Path) -> Vec<SettingsFile> {
-    let settings_dir = project_path.join("ProjectSettings");
-    if !settings_dir.is_dir() {
-        return Vec::new();
-    }
-
-    let read_dir = match std::fs::read_dir(&settings_dir) {
-        Ok(d) => d,
-        Err(_) => return Vec::new(),
-    };
-
-    let mut entries = Vec::new();
-    for entry in read_dir.flatten() {
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("acaciadata") {
-            continue;
-        }
-
-        let key = path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("")
-            .to_string();
-
-        if key.is_empty() {
-            continue;
-        }
-
-        match std::fs::read_to_string(&path) {
-            Ok(content) => match content.parse::<toml::Table>() {
-                Ok(table) => {
-                    entries.push(SettingsFile {
-                        key,
-                        path: path.clone(),
-                        data: table,
-                    });
-                }
-                Err(e) => {
-                    tracing::warn!("Failed to parse {}: {e}", path.display());
-                }
-            },
-            Err(e) => {
-                tracing::warn!("Failed to read {}: {e}", path.display());
-            }
-        }
-    }
-
-    entries.sort_by(|a, b| a.key.cmp(&b.key));
-    entries
-}
-
 /// Derive the stable asset ID for a project setting key.
 pub fn settings_asset_id(key: &str) -> String {
     format!("settings://{key}")
@@ -274,7 +221,14 @@ pub fn settings_asset_id(key: &str) -> String {
 /// consumed by C# or other systems). Settings types that have no file on disk
 /// keep their default resource values.
 pub fn load_all_settings(world: &mut acacia_ecs::World, project_path: &Path) {
-    let files = scan_settings_dir(project_path);
+    let mut files = scan_settings_dir(project_path);
+    if let Some(registry) = world.get_resource::<SettingsRegistry>() {
+        files.retain(|file| {
+            registry
+                .get(&file.key)
+                .is_none_or(|descriptor| descriptor.scope == file.scope)
+        });
+    }
     load_settings_tables(world, files.into_iter().map(|file| (file.key, file.data)));
 }
 
@@ -513,9 +467,23 @@ mod tests {
     }
 
     #[test]
+    fn scan_settings_dir_does_not_read_legacy_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let legacy = dir.path().join("ProjectSettings");
+        std::fs::create_dir_all(&legacy).unwrap();
+        std::fs::write(
+            legacy.join("physics.acaciadata"),
+            "gravity = [0.0, -9.81, 0.0]\n",
+        )
+        .unwrap();
+
+        assert!(scan_settings_dir(dir.path()).is_empty());
+    }
+
+    #[test]
     fn scan_settings_dir_finds_files() {
         let dir = tempfile::tempdir().unwrap();
-        let settings_dir = dir.path().join("ProjectSettings");
+        let settings_dir = SettingsScope::Project.directory(dir.path());
         std::fs::create_dir_all(&settings_dir).unwrap();
 
         std::fs::write(
@@ -539,7 +507,7 @@ mod tests {
     #[test]
     fn scan_settings_dir_skips_invalid_toml() {
         let dir = tempfile::tempdir().unwrap();
-        let settings_dir = dir.path().join("ProjectSettings");
+        let settings_dir = SettingsScope::Project.directory(dir.path());
         std::fs::create_dir_all(&settings_dir).unwrap();
 
         std::fs::write(
@@ -555,9 +523,29 @@ mod tests {
     }
 
     #[test]
+    fn scan_settings_dir_excludes_user_scope() {
+        let dir = tempfile::tempdir().unwrap();
+        let user_dir = SettingsScope::User.directory(dir.path());
+        let player_dir = SettingsScope::Player.directory(dir.path());
+        std::fs::create_dir_all(&user_dir).unwrap();
+        std::fs::create_dir_all(&player_dir).unwrap();
+        std::fs::write(user_dir.join("editor.acaciadata"), "grid_size = 32\n").unwrap();
+        std::fs::write(
+            player_dir.join("player.acaciadata"),
+            "default_width = 1280\n",
+        )
+        .unwrap();
+
+        let result = scan_settings_dir(dir.path());
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0].scope, SettingsScope::Player);
+        assert_eq!(result[0].key, "player");
+    }
+
+    #[test]
     fn load_all_settings_applies_matching_files() {
         let dir = tempfile::tempdir().unwrap();
-        let settings_dir = dir.path().join("ProjectSettings");
+        let settings_dir = SettingsScope::Project.directory(dir.path());
         std::fs::create_dir_all(&settings_dir).unwrap();
 
         std::fs::write(
@@ -583,7 +571,7 @@ mod tests {
     #[test]
     fn load_all_settings_keeps_defaults_when_no_file() {
         let dir = tempfile::tempdir().unwrap();
-        let settings_dir = dir.path().join("ProjectSettings");
+        let settings_dir = SettingsScope::Project.directory(dir.path());
         std::fs::create_dir_all(&settings_dir).unwrap();
 
         let mut world = acacia_ecs::World::new();
@@ -603,7 +591,7 @@ mod tests {
     #[test]
     fn load_all_settings_skips_unknown_files() {
         let dir = tempfile::tempdir().unwrap();
-        let settings_dir = dir.path().join("ProjectSettings");
+        let settings_dir = SettingsScope::Project.directory(dir.path());
         std::fs::create_dir_all(&settings_dir).unwrap();
 
         std::fs::write(settings_dir.join("unknown.acaciadata"), "foo = \"bar\"\n").unwrap();

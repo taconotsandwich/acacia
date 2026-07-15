@@ -28,7 +28,7 @@ pub use profiler_plugin::{ProfilerConfigRes, ProfilerPlugin, ProfilerStateRes};
 pub use settings::{
     load_all_settings, scan_settings_dir, settings_asset_id, CategorySchemaDto, SettingsError,
     SettingsFieldDef, SettingsFieldType, SettingsProvider, SettingsRange, SettingsRegistry,
-    SettingsSchema, SettingsSection,
+    SettingsSchema, SettingsScope, SettingsSection,
 };
 pub use time::Time;
 
@@ -126,7 +126,7 @@ mod plugin_group_tests {
     #[test]
     fn minimal_plugins_load_player_settings_from_disk() {
         let dir = tempfile::tempdir().unwrap();
-        let settings_dir = dir.path().join("ProjectSettings");
+        let settings_dir = SettingsScope::Player.directory(dir.path());
         std::fs::create_dir_all(&settings_dir).unwrap();
         std::fs::write(
             settings_dir.join("player.acaciadata"),
@@ -145,5 +145,26 @@ mod plugin_group_tests {
         assert!(!config.vsync);
         // Fields absent from the file keep their defaults.
         assert!(config.resizable);
+    }
+
+    #[test]
+    fn player_settings_are_not_loaded_from_project_scope() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings_dir = SettingsScope::Project.directory(dir.path());
+        std::fs::create_dir_all(&settings_dir).unwrap();
+        std::fs::write(
+            settings_dir.join("player.acaciadata"),
+            "default_width = 2560\n",
+        )
+        .unwrap();
+
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        load_all_settings(&mut app.world, dir.path());
+
+        assert_eq!(
+            app.world.resource::<PlayerConfig>().default_width,
+            PlayerConfig::default().default_width
+        );
     }
 }

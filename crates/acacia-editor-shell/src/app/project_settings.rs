@@ -14,7 +14,7 @@ use acacia_editor::settings_fields::SettingsCategory;
 ///
 /// Terrain is deliberately absent: no crate implements `SettingsProvider` for a
 /// terrain category (`acacia-terrain` exposes per-node authoring, not a
-/// project-wide `ProjectSettings/terrain.acaciadata`), so there is nothing to
+/// project-wide `settings/project/terrain.acaciadata`), so there is nothing to
 /// inject -- adding `acacia-terrain` as a dependency here would render no fields.
 /// A terrain section requires a `TerrainConfig: SettingsProvider` to exist first;
 /// only then does linking its crate become worthwhile.
@@ -32,7 +32,8 @@ pub(super) fn project_settings_categories() -> Vec<SettingsCategory> {
             acacia_app::PlayerConfig::KEY,
             acacia_app::PlayerConfig::DISPLAY_NAME,
             acacia_app::PlayerConfig::schema(),
-        ),
+        )
+        .with_scope(acacia_app::PlayerConfig::SCOPE),
         #[cfg(feature = "editor-package-acacia-render")]
         SettingsCategory::new(
             acacia_render::RenderPipelineSettings::KEY,

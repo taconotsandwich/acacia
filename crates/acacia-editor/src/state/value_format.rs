@@ -1,19 +1,22 @@
 use std::path::Path;
 
+use acacia_app::SettingsScope;
 use glam::{EulerRot, Quat};
 
 use super::EditorStateError;
 
-/// Read and parse `ProjectSettings/<key>.acaciadata` from `project_dir`, or
+/// Read and parse `settings/<scope>/<key>.acaciadata` from `project_dir`, or
 /// `None` if no project is open, the file is absent, or it fails to parse. The
 /// inspector falls back to empty values in that case.
-pub(super) fn read_settings_table(project_dir: &Path, key: &str) -> Option<toml::Table> {
+pub(super) fn read_settings_table(
+    project_dir: &Path,
+    scope: SettingsScope,
+    key: &str,
+) -> Option<toml::Table> {
     if project_dir.as_os_str().is_empty() {
         return None;
     }
-    let path = project_dir
-        .join("ProjectSettings")
-        .join(format!("{key}.acaciadata"));
+    let path = scope.file(project_dir, key);
     let text = std::fs::read_to_string(path).ok()?;
     text.parse::<toml::Table>().ok()
 }

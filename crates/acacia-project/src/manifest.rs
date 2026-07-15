@@ -13,6 +13,12 @@ pub enum ManifestError {
     #[error("I/O error reading manifest: {0}")]
     Io(#[from] std::io::Error),
 
+    #[error("failed to parse settings file {path}: {source}")]
+    SettingsParse {
+        path: String,
+        source: toml::de::Error,
+    },
+
     #[error("acacia.toml not found in {0}")]
     NotFound(String),
 
@@ -27,6 +33,7 @@ pub enum ManifestError {
 }
 
 #[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ProjectManifest {
     #[serde(default)]
     pub project: ProjectSection,
@@ -38,19 +45,10 @@ pub struct ProjectManifest {
     pub build: BuildSection,
 
     #[serde(default)]
-    pub audio: AudioSection,
-
-    #[serde(default)]
     pub scripting: ScriptingSection,
 
     #[serde(default)]
     pub assets: AssetSection,
-
-    #[serde(default)]
-    pub editor: EditorSection,
-
-    #[serde(default)]
-    pub persistence: PersistenceSection,
 
     #[serde(default)]
     pub native_plugins: HashMap<String, NativePluginDep>,
@@ -60,17 +58,9 @@ pub struct ProjectManifest {
 
     #[serde(default)]
     pub registry: Option<RegistryConfig>,
-
-    /// Project-wide ordered list of 2D sort layers. Default: `["Default", "UI"]`.
-    #[serde(default)]
-    pub sort_layers: SortLayersConfig,
-
-    /// Project-wide 2D rendering knobs (`[rendering_2d]`).
-    #[serde(default)]
-    pub rendering_2d: Rendering2DConfig,
 }
 
-/// `[sort_layers]` table in `acacia.toml`. Maps the project's 2D sort layer
+/// `settings/project/sort_layers.acaciadata`. Maps the project's 2D sort layer
 /// names to `u8` indices used by sprites and tilemaps.
 ///
 /// The default (when missing or `order` is empty) is `["Default", "UI"]`,
@@ -92,7 +82,7 @@ impl SortLayersConfig {
     }
 }
 
-/// `[rendering_2d]` table in `acacia.toml`. Project-wide 2D rendering knobs.
+/// `settings/project/rendering_2d.acaciadata`. Project-wide 2D rendering knobs.
 #[derive(Debug, Default, Deserialize)]
 pub struct Rendering2DConfig {
     /// When set, the projection axis used by `IsometricSort` becomes
@@ -196,20 +186,6 @@ pub struct BuildSection {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct AudioSection {
-    #[serde(default = "default_audio_backend")]
-    pub backend: String,
-}
-
-impl Default for AudioSection {
-    fn default() -> Self {
-        Self {
-            backend: default_audio_backend(),
-        }
-    }
-}
-
-#[derive(Debug, Deserialize)]
 pub struct ScriptingSection {
     #[serde(default = "default_scripting_runtime")]
     pub runtime: String,
@@ -272,48 +248,6 @@ pub struct ContentGroupConfig {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct EditorSection {
-    #[serde(default = "default_auto_save_interval")]
-    pub auto_save_interval_seconds: u32,
-
-    #[serde(default = "default_grid_size")]
-    pub grid_size: u32,
-
-    #[serde(default = "default_grid_spacing")]
-    pub grid_spacing: f32,
-
-    #[serde(default = "default_snap_translate")]
-    pub snap_translate: f32,
-
-    #[serde(default = "default_snap_rotate")]
-    pub snap_rotate: f32,
-
-    #[serde(default = "default_snap_scale")]
-    pub snap_scale: f32,
-
-    #[serde(default = "default_camera_distance")]
-    pub camera_distance: f32,
-
-    #[serde(default = "default_camera_fov_degrees")]
-    pub camera_fov_degrees: f32,
-}
-
-impl Default for EditorSection {
-    fn default() -> Self {
-        Self {
-            auto_save_interval_seconds: default_auto_save_interval(),
-            grid_size: default_grid_size(),
-            grid_spacing: default_grid_spacing(),
-            snap_translate: default_snap_translate(),
-            snap_rotate: default_snap_rotate(),
-            snap_scale: default_snap_scale(),
-            camera_distance: default_camera_distance(),
-            camera_fov_degrees: default_camera_fov_degrees(),
-        }
-    }
-}
-
-#[derive(Debug, Deserialize)]
 pub struct PersistenceSection {
     #[serde(default = "default_max_save_slots")]
     pub max_save_slots: u32,
@@ -347,48 +281,12 @@ fn default_version() -> String {
     "0.1.0".to_string()
 }
 
-fn default_audio_backend() -> String {
-    "builtin".to_string()
-}
-
 fn default_scripting_runtime() -> String {
     "coreclr".to_string()
 }
 
 fn default_unreferenced_pool_mb() -> u32 {
     256
-}
-
-fn default_auto_save_interval() -> u32 {
-    60
-}
-
-fn default_grid_size() -> u32 {
-    50
-}
-
-fn default_grid_spacing() -> f32 {
-    1.0
-}
-
-fn default_snap_translate() -> f32 {
-    0.5
-}
-
-fn default_snap_rotate() -> f32 {
-    15.0
-}
-
-fn default_snap_scale() -> f32 {
-    0.1
-}
-
-fn default_camera_distance() -> f32 {
-    10.0
-}
-
-fn default_camera_fov_degrees() -> f32 {
-    60.0
 }
 
 fn default_max_save_slots() -> u32 {
@@ -401,6 +299,34 @@ fn default_persistence_encryption() -> String {
 
 fn default_persistence_integrity() -> String {
     "none".to_string()
+}
+
+fn load_settings_file<T>(project_dir: &Path, relative_path: &str) -> Result<T, ManifestError>
+where
+    T: serde::de::DeserializeOwned + Default,
+{
+    let path = project_dir.join(relative_path);
+    let content = match std::fs::read_to_string(&path) {
+        Ok(content) => content,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(T::default()),
+        Err(err) => return Err(ManifestError::Io(err)),
+    };
+    toml::from_str(&content).map_err(|source| ManifestError::SettingsParse {
+        path: path.display().to_string(),
+        source,
+    })
+}
+
+pub fn load_persistence_settings(project_dir: &Path) -> Result<PersistenceSection, ManifestError> {
+    load_settings_file(project_dir, "settings/player/persistence.acaciadata")
+}
+
+pub fn load_rendering_2d_settings(project_dir: &Path) -> Result<Rendering2DConfig, ManifestError> {
+    load_settings_file(project_dir, "settings/project/rendering_2d.acaciadata")
+}
+
+pub fn load_sort_layers_settings(project_dir: &Path) -> Result<SortLayersConfig, ManifestError> {
+    load_settings_file(project_dir, "settings/project/sort_layers.acaciadata")
 }
 
 impl ProjectManifest {
@@ -463,12 +389,7 @@ version = "0.1.0"
         let manifest = parse_test_manifest(toml);
         assert_eq!(manifest.engine.version, "0.1.0");
         assert_eq!(manifest.project.name, "untitled");
-        assert_eq!(manifest.audio.backend, "builtin");
         assert_eq!(manifest.scripting.runtime, "coreclr");
-        assert_eq!(manifest.persistence.max_save_slots, 10);
-        assert_eq!(manifest.persistence.encryption, "none");
-        assert_eq!(manifest.persistence.integrity, "none");
-        assert_eq!(manifest.persistence.secret_key_env, None);
     }
 
     #[test]
@@ -484,21 +405,9 @@ version = "0.3.0"
 [build]
 startup_world = "assets/worlds/main.acacia"
 
-[audio]
-backend = "fmod"
-
 [scripting]
 runtime = "nativeaot"
 entry_assembly = "GameAssembly"
-
-[editor]
-auto_save_interval_seconds = 120
-
-[persistence]
-max_save_slots = 12
-encryption = "aes-256-gcm"
-integrity = "hmac-sha256"
-secret_key_env = "ACACIA_SAVE_KEY"
 "#;
         let manifest = parse_test_manifest(toml);
         assert_eq!(manifest.project.name, "my-game");
@@ -508,20 +417,25 @@ secret_key_env = "ACACIA_SAVE_KEY"
             manifest.build.startup_world.as_deref(),
             Some("assets/worlds/main.acacia")
         );
-        assert_eq!(manifest.audio.backend, "fmod");
         assert_eq!(manifest.scripting.runtime, "nativeaot");
         assert_eq!(
             manifest.scripting.entry_assembly.as_deref(),
             Some("GameAssembly")
         );
-        assert_eq!(manifest.editor.auto_save_interval_seconds, 120);
-        assert_eq!(manifest.persistence.max_save_slots, 12);
-        assert_eq!(manifest.persistence.encryption, "aes-256-gcm");
-        assert_eq!(manifest.persistence.integrity, "hmac-sha256");
-        assert_eq!(
-            manifest.persistence.secret_key_env.as_deref(),
-            Some("ACACIA_SAVE_KEY")
-        );
+    }
+
+    #[test]
+    fn settings_sections_are_rejected_in_manifest() {
+        for section in [
+            "audio",
+            "editor",
+            "persistence",
+            "sort_layers",
+            "rendering_2d",
+        ] {
+            let input = format!("[{section}]\nvalue = true\n");
+            assert!(ProjectManifest::from_toml(&with_engine_packages(&input)).is_err());
+        }
     }
 
     #[test]
@@ -789,27 +703,19 @@ pixel-fx = { git = "https://example.com/pixel-fx", tage = "v1.0.0" }
 
     #[test]
     fn sort_layers_default_when_absent() {
-        let toml = r#"
-[project]
-name = "test"
-version = "0.1.0"
-"#;
-        let manifest = parse_test_manifest(toml);
-        assert_eq!(manifest.sort_layers.resolved(), vec!["Default", "UI"]);
+        let dir = tempfile::tempdir().unwrap();
+        let settings = load_sort_layers_settings(dir.path()).unwrap();
+        assert_eq!(settings.resolved(), vec!["Default", "UI"]);
     }
 
     #[test]
     fn sort_layers_default_when_empty_order() {
-        let toml = r#"
-[project]
-name = "test"
-version = "0.1.0"
-
-[sort_layers]
-order = []
-"#;
-        let manifest = parse_test_manifest(toml);
-        assert_eq!(manifest.sort_layers.resolved(), vec!["Default", "UI"]);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings/project/sort_layers.acaciadata");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "order = []\n").unwrap();
+        let settings = load_sort_layers_settings(dir.path()).unwrap();
+        assert_eq!(settings.resolved(), vec!["Default", "UI"]);
     }
 
     #[test]
@@ -886,60 +792,48 @@ enabled = ["does-not-exist"]
 
     #[test]
     fn sort_layers_user_provided_order_honored() {
-        let toml = r#"
-[project]
-name = "test"
-version = "0.1.0"
-
-[sort_layers]
-order = ["Background", "Default", "Foreground", "UI"]
-"#;
-        let manifest = parse_test_manifest(toml);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings/project/sort_layers.acaciadata");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(
+            &path,
+            "order = [\"Background\", \"Default\", \"Foreground\", \"UI\"]\n",
+        )
+        .unwrap();
+        let settings = load_sort_layers_settings(dir.path()).unwrap();
         assert_eq!(
-            manifest.sort_layers.resolved(),
+            settings.resolved(),
             vec!["Background", "Default", "Foreground", "UI"]
         );
     }
 
     #[test]
-    fn rendering_2d_defaults_when_table_absent() {
-        let toml = r#"
-[project]
-name = "test"
-version = "0.1.0"
-"#;
-        let manifest = parse_test_manifest(toml);
-        assert!(manifest.rendering_2d.isometric_angle.is_none());
-        assert!(manifest.rendering_2d.isometric_axis().is_none());
-        assert!(manifest.rendering_2d.y_sort_scale.is_none());
+    fn rendering_2d_defaults_when_file_absent() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings = load_rendering_2d_settings(dir.path()).unwrap();
+        assert!(settings.isometric_angle.is_none());
+        assert!(settings.isometric_axis().is_none());
+        assert!(settings.y_sort_scale.is_none());
     }
 
     #[test]
     fn rendering_2d_y_sort_scale_parses() {
-        let toml = r#"
-[project]
-name = "test"
-version = "0.1.0"
-
-[rendering_2d]
-y_sort_scale = 100.0
-"#;
-        let manifest = parse_test_manifest(toml);
-        assert_eq!(manifest.rendering_2d.y_sort_scale, Some(100.0));
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings/project/rendering_2d.acaciadata");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "y_sort_scale = 100.0\n").unwrap();
+        let settings = load_rendering_2d_settings(dir.path()).unwrap();
+        assert_eq!(settings.y_sort_scale, Some(100.0));
     }
 
     #[test]
     fn rendering_2d_angle_set_resolves_to_cos_sin() {
-        let toml = r#"
-[project]
-name = "test"
-version = "0.1.0"
-
-[rendering_2d]
-isometric_angle = 30.0
-"#;
-        let manifest = parse_test_manifest(toml);
-        let axis = manifest.rendering_2d.isometric_axis().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings/project/rendering_2d.acaciadata");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "isometric_angle = 30.0\n").unwrap();
+        let settings = load_rendering_2d_settings(dir.path()).unwrap();
+        let axis = settings.isometric_axis().unwrap();
         let expected_cos = 30_f32.to_radians().cos();
         let expected_sin = 30_f32.to_radians().sin();
         assert!(
@@ -954,6 +848,23 @@ isometric_angle = 30.0
             axis[1],
             expected_sin
         );
+    }
+
+    #[test]
+    fn persistence_settings_load_from_player_scope() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings/player/persistence.acaciadata");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(
+            &path,
+            "max_save_slots = 12\nencryption = \"aes-256-gcm\"\nintegrity = \"hmac-sha256\"\nsecret_key_env = \"ACACIA_SAVE_KEY\"\n",
+        )
+        .unwrap();
+        let settings = load_persistence_settings(dir.path()).unwrap();
+        assert_eq!(settings.max_save_slots, 12);
+        assert_eq!(settings.encryption, "aes-256-gcm");
+        assert_eq!(settings.integrity, "hmac-sha256");
+        assert_eq!(settings.secret_key_env.as_deref(), Some("ACACIA_SAVE_KEY"));
     }
 
     #[test]

@@ -1,6 +1,8 @@
 use std::path::{Component, Path, PathBuf};
 
+use acacia_app::SettingsScope;
 use acacia_engine_packages::{package_spec, EnginePackageDomain};
+use acacia_project::manifest::{load_persistence_settings, load_rendering_2d_settings};
 
 use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
@@ -53,21 +55,17 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
         .as_deref()
         .map(packed_node_path_for_startup_world)
         .transpose()?;
-    let persistence_encryption = ctx
-        .manifest
-        .persistence
+    let persistence = load_persistence_settings(&ctx.project_dir)?;
+    let rendering_2d = load_rendering_2d_settings(&ctx.project_dir)?;
+    let persistence_encryption = persistence
         .encryption
         .parse::<acacia_storage::PersistenceEncryption>()
         .map_err(|err| CliError::Other(err.to_string()))?;
-    let persistence_integrity = ctx
-        .manifest
-        .persistence
+    let persistence_integrity = persistence
         .integrity
         .parse::<acacia_storage::PersistenceIntegrity>()
         .map_err(|err| CliError::Other(err.to_string()))?;
-    let persistence_secret_key_env = ctx
-        .manifest
-        .persistence
+    let persistence_secret_key_env = persistence
         .secret_key_env
         .as_deref()
         .map(str::trim)
@@ -86,14 +84,14 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
         project_name: ctx.manifest.project.name.clone(),
         startup_world,
         startup_node_bin,
-        max_save_slots: ctx.manifest.persistence.max_save_slots,
+        max_save_slots: persistence.max_save_slots,
         persistence_encryption: persistence_encryption.as_str().to_string(),
         persistence_integrity: persistence_integrity.as_str().to_string(),
         persistence_secret_key_env,
         engine_packages: runtime_manifest_engine_packages(ctx),
         project_settings: collect_project_settings_manifest_paths(ctx)?,
-        isometric_angle: ctx.manifest.rendering_2d.isometric_angle,
-        y_sort_scale: ctx.manifest.rendering_2d.y_sort_scale,
+        isometric_angle: rendering_2d.isometric_angle,
+        y_sort_scale: rendering_2d.y_sort_scale,
         static_native_plugins: ctx.native_plugin_statics.clone(),
         native_plugins: ctx.native_plugin_outputs.clone(),
     };
@@ -121,61 +119,56 @@ fn runtime_manifest_engine_packages(ctx: &BuildContext) -> Vec<String> {
 }
 
 fn collect_project_settings_manifest_paths(ctx: &BuildContext) -> Result<Vec<String>, CliError> {
-    let src_dir = ctx.project_dir.join("ProjectSettings");
-    if !src_dir.is_dir() {
-        return Ok(Vec::new());
-    }
-
     let mut paths = Vec::new();
-    for entry in std::fs::read_dir(&src_dir)? {
-        let entry = entry?;
-        let path = entry.path();
-        if !path.is_file() {
+    for scope in SettingsScope::RUNTIME {
+        let src_dir = scope.directory(&ctx.project_dir);
+        if !src_dir.is_dir() {
             continue;
         }
-        if path.extension().and_then(|e| e.to_str()) != Some("acaciadata") {
-            continue;
-        }
-        if let Some(file_name) = path.file_name().and_then(|name| name.to_str()) {
-            paths.push(format!("ProjectSettings/{file_name}"));
+        for entry in std::fs::read_dir(&src_dir)? {
+            let entry = entry?;
+            let path = entry.path();
+            if !path.is_file() {
+                continue;
+            }
+            if path.extension().and_then(|e| e.to_str()) != Some("acaciadata") {
+                continue;
+            }
+            if let Some(file_name) = path.file_name().and_then(|name| name.to_str()) {
+                paths.push(format!("settings/{}/{file_name}", scope.directory_name()));
+            }
         }
     }
     paths.sort();
     Ok(paths)
 }
 
-/// Stage `<project>/ProjectSettings/*.acaciadata` into `<build>/data/ProjectSettings/`
-/// so the runtime can apply project settings (e.g. the InputSettings action
-/// map) at boot. The runtime's `load_all_settings` scans
-/// `<data_dir>/ProjectSettings/`, and `step_link` copies `build/data` into the
-/// staged payload, so this is where authored bindings need to land. Only
-/// `.acaciadata` files are copied; other ProjectSettings artifacts (e.g.
-/// `audio_mixer.toml`) are consumed by their own build steps.
+/// Stage runtime-authoritative project and player settings into the build data
+/// directory so the runtime can apply them at boot. User scope is editor-only.
 pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliError> {
     eprintln!("step 11/14: staging project settings...");
 
-    let src_dir = ctx.project_dir.join("ProjectSettings");
-    if !src_dir.is_dir() {
-        eprintln!("  no ProjectSettings/ directory, skipping");
-        return Ok(());
-    }
-
-    let dst_dir = ctx.build_dir.join("data/ProjectSettings");
-    std::fs::create_dir_all(&dst_dir)?;
-
     let mut count = 0;
-    for entry in std::fs::read_dir(&src_dir)? {
-        let entry = entry?;
-        let path = entry.path();
-        if !path.is_file() {
+    for scope in SettingsScope::RUNTIME {
+        let src_dir = scope.directory(&ctx.project_dir);
+        if !src_dir.is_dir() {
             continue;
         }
-        if path.extension().and_then(|e| e.to_str()) != Some("acaciadata") {
-            continue;
-        }
-        if let Some(file_name) = path.file_name() {
-            std::fs::copy(&path, dst_dir.join(file_name))?;
-            count += 1;
+        let dst_dir = scope.directory(&ctx.build_dir.join("data"));
+        std::fs::create_dir_all(&dst_dir)?;
+        for entry in std::fs::read_dir(&src_dir)? {
+            let entry = entry?;
+            let path = entry.path();
+            if !path.is_file() {
+                continue;
+            }
+            if path.extension().and_then(|e| e.to_str()) != Some("acaciadata") {
+                continue;
+            }
+            if let Some(file_name) = path.file_name() {
+                std::fs::copy(&path, dst_dir.join(file_name))?;
+                count += 1;
+            }
         }
     }
 

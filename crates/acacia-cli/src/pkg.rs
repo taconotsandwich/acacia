@@ -814,10 +814,7 @@ dependencies = []
             content.contains(".acacia-packages/"),
             "gitignore should include .acacia-packages/"
         );
-        assert!(
-            content.contains("acacia.local.toml"),
-            "gitignore should include acacia.local.toml"
-        );
+        assert!(!content.contains("acacia.local.toml"));
     }
 
     #[test]

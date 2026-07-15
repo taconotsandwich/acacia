@@ -6,6 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
+use acacia_paths::AcaciaPaths;
 use serde::{Deserialize, Serialize};
 
 use crate::error::PkgError;
@@ -38,7 +39,7 @@ pub struct RegistryMeta {
 
 /// Resolves packages from a registry URL.
 ///
-/// The registry is a git repository cloned locally to `~/.acacia/registry/`.
+/// The registry is a git repository cloned into the platform cache directory.
 /// Lookup is performed by reading index files from the local clone.
 pub struct PackageRegistry {
     url: String,
@@ -47,14 +48,12 @@ pub struct PackageRegistry {
 
 impl PackageRegistry {
     /// Create a new registry handle. Does not fetch or clone on creation.
-    pub fn new(url: &str) -> Self {
-        let cache_dir = dirs::home_dir()
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join(".acacia/registry");
-        Self {
+    pub fn new(url: &str) -> Result<Self, PkgError> {
+        let cache_dir = AcaciaPaths::discover()?.package_registry_cache_dir();
+        Ok(Self {
             url: url.to_string(),
             local_path: cache_dir,
-        }
+        })
     }
 
     /// Create with an explicit local path (for testing).

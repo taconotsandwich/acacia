@@ -381,7 +381,7 @@ fn pre_cache_project_settings_missing_dir_is_noop() {
 
     let dir = tempfile::tempdir().unwrap();
     let mut world = acacia_ecs::World::new();
-    // No ProjectSettings/ subdirectory exists under the temp data dir.
+    // No settings/project/ subdirectory exists under the temp data dir.
     let count = pre_cache_project_settings(&mut world, dir.path());
     assert_eq!(count, 0);
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
@@ -395,7 +395,7 @@ fn pre_cache_project_settings_caches_under_stable_settings_id() {
     reset_for_test();
 
     let dir = tempfile::tempdir().unwrap();
-    let settings_dir = dir.path().join("ProjectSettings");
+    let settings_dir = dir.path().join("settings/project");
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
             settings_dir.join("render_pipeline.acaciadata"),

@@ -12,11 +12,11 @@ use super::{EditorProjectError, SettingsFileRewrite};
 /// `field_key` is the qualified inspector key the settings rows report:
 /// `<category>/<field>` (e.g. `player/default_width`), optionally suffixed `[i]`
 /// for an indexed CSV slot (e.g. `layers/layer_names[3]`). The category resolves
-/// the `ProjectSettings/<category>.acaciadata` file and the schema; the schema's
+/// the `settings/<scope>/<category>.acaciadata` file and the schema; the schema's
 /// [`SettingsFieldDef`](acacia_app::SettingsFieldDef) drives validation and
 /// numeric clamping. The TOML is rewritten in place via `toml_edit` so unrelated
 /// keys, comments, and ordering survive, written atomically, and the file (and
-/// `ProjectSettings/` dir) is created if absent. The edit records a command in
+/// scoped settings directory) is created if absent. The edit records a command in
 /// the engine history (label-matched to the returned [`SettingsFileRewrite`]) so
 /// `EditorService::undo` reaches the file journal in order.
 pub fn set_project_setting_journaled(
@@ -38,6 +38,7 @@ pub fn set_project_setting_journaled(
         .find(|category| category.key == category_key)
         .ok_or_else(|| EditorProjectError::UnknownSettingsCategory(category_key.to_string()))?;
     let category_type_name = category.type_name.clone();
+    let category_scope = category.scope;
 
     // The base field key (without any `[i]` index) keys the schema lookup.
     let (base_field_key, slot_index) = match parse_indexed_field_key(field_part) {
@@ -60,9 +61,7 @@ pub fn set_project_setting_journaled(
     let category_key = category_key.to_string();
     let indexed_len = slot_index.and_then(|_| indexed_csv_len(&category_key, &base_field_key));
 
-    let settings_path = project_dir
-        .join("ProjectSettings")
-        .join(format!("{category_key}.acaciadata"));
+    let settings_path = category_scope.file(&project_dir, &category_key);
     let (before_bytes, created) = match std::fs::read(&settings_path) {
         Ok(bytes) => (bytes, false),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => (Vec::new(), true),

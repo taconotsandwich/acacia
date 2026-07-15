@@ -124,7 +124,7 @@ impl AssetFilesystemOperation {
     }
 }
 
-/// An undoable in-place rewrite of a single `ProjectSettings/<key>.acaciadata`
+/// An undoable in-place rewrite of a single `settings/project/<key>.acaciadata`
 /// file. Parallel to [`AssetFileRewrite`] but with no registry or reimport:
 /// settings files are plain TOML the runtime loads per provider, so undo/redo
 /// only restore the file bytes (or delete a file the edit created). The `label`

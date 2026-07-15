@@ -347,6 +347,7 @@ dependencies = [
  "acacia-light",
  "acacia-mesh",
  "acacia-node",
+ "acacia-paths",
  "acacia-pkg",
  "acacia-project",
  "acacia-scripting-core",
@@ -449,6 +450,7 @@ dependencies = [
  "acacia-mesh",
  "acacia-navigation",
  "acacia-node",
+ "acacia-paths",
  "acacia-physics2d",
  "acacia-physics2d-rapier",
  "acacia-physics3d",
@@ -499,6 +501,7 @@ dependencies = [
  "acacia-mesh",
  "acacia-navigation",
  "acacia-node",
+ "acacia-paths",
  "acacia-physics2d",
  "acacia-physics2d-rapier",
  "acacia-physics3d",
@@ -706,6 +709,7 @@ name = "acacia-launcher"
 version = "0.1.0"
 dependencies = [
  "acacia-engine-packages",
+ "acacia-paths",
  "acacia-project",
  "dirs",
  "objc2-app-kit 0.3.2",
@@ -718,6 +722,7 @@ dependencies = [
  "slint-build",
  "tempfile",
  "thiserror 2.0.18",
+ "toml 0.8.23",
  "trash",
 ]
 
@@ -954,6 +959,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-paths"
+version = "0.1.0"
+dependencies = [
+ "dirs",
+ "tempfile",
+ "thiserror 2.0.18",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-physics2d"
 version = "0.1.0"
 dependencies = [
@@ -1039,7 +1054,7 @@ name = "acacia-pkg"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
- "dirs",
+ "acacia-paths",
  "glob",
  "insta",
  "proptest",

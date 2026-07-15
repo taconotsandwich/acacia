@@ -5,6 +5,7 @@ edition = "2021"
 
 [dependencies]
 acacia-asset = { path = "../acacia-asset" }
+acacia-paths = { path = "../acacia-paths" }
 glob.workspace = true
 semver = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
@@ -12,7 +13,6 @@ serde_json = { workspace = true }
 thiserror.workspace = true
 toml.workspace = true
 toml_edit.workspace = true
-dirs.workspace = true
 
 [dev-dependencies]
 proptest = { workspace = true }

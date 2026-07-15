@@ -1,6 +1,6 @@
 //! Project-settings inspector field machinery.
 //!
-//! The editor can inspect and edit a project's `ProjectSettings/<key>.acaciadata`
+//! The editor can inspect and edit a project's scoped settings files
 //! TOML files schema-driven. The schemas themselves come from
 //! [`acacia_app::SettingsSchema`] values that the *shell* injects at construction
 //! (one per registered settings provider). editor-core only depends on the
@@ -14,10 +14,12 @@
 //!   expanded into one indexed inspector row per slot (currently only the 32
 //!   layer-name slots of the `layers` category's `layer_names` field).
 
-use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema};
+use acacia_app::{
+    SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema, SettingsScope,
+};
 
 /// One settings category the inspector can target: its TOML file stem
-/// (`key` -> `ProjectSettings/<key>.acaciadata`), the human label shown as the
+/// (`key` -> `settings/<scope>/<key>.acaciadata`), the human label shown as the
 /// inspector section group, and the schema describing its fields.
 ///
 /// The shell supplies a `Vec<SettingsCategory>` to the [`EditorService`] at
@@ -27,6 +29,8 @@ use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSch
 /// [`EditorService`]: crate::service::EditorService
 #[derive(Clone, Debug, PartialEq)]
 pub struct SettingsCategory {
+    /// Physical settings scope containing the category file.
+    pub scope: SettingsScope,
     /// Stable settings key, e.g. `"layers"`.
     pub key: String,
     /// Human-readable label used as the inspector section group name. Must not be
@@ -41,11 +45,17 @@ pub struct SettingsCategory {
 impl SettingsCategory {
     pub fn new(key: impl Into<String>, label: impl Into<String>, schema: SettingsSchema) -> Self {
         Self {
+            scope: SettingsScope::Project,
             key: key.into(),
             label: label.into(),
             schema,
             type_name: None,
         }
+    }
+
+    pub fn with_scope(mut self, scope: SettingsScope) -> Self {
+        self.scope = scope;
+        self
     }
 
     pub fn with_type_name(mut self, type_name: impl Into<String>) -> Self {

@@ -13,6 +13,12 @@ use acacia_loader::{catalog::Compression, BinaryCatalog, Catalog};
 use std::path::PathBuf;
 use std::str::FromStr;
 
+fn write_settings_file(project_dir: &std::path::Path, relative: &str, content: &str) {
+    let path = project_dir.join(relative);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, content).unwrap();
+}
+
 #[test]
 fn build_context_construction() {
     let dir = tempfile::tempdir().unwrap();
@@ -574,7 +580,7 @@ fn build_step_generates_project_audio_buses() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
 
-    std::fs::create_dir_all(project_dir.join("ProjectSettings")).unwrap();
+    std::fs::create_dir_all(project_dir.join("settings/project")).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/scripts")).unwrap();
     std::fs::write(
         project_dir.join("acacia.toml"),
@@ -590,7 +596,7 @@ enabled = []
     )
     .unwrap();
     std::fs::write(
-        project_dir.join("ProjectSettings/audio_mixer.toml"),
+        project_dir.join("settings/project/audio_mixer.toml"),
         r#"
 [[buses]]
 name = "Master"
@@ -1234,15 +1240,19 @@ version = "0.1.0"
 
 [engine.packages]
 enabled = []
-[rendering_2d]
-isometric_angle = 30.0
-y_sort_scale = 100.0
-
-[persistence]
-max_save_slots = 7
 "#,
     )
     .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/project/rendering_2d.acaciadata",
+        "isometric_angle = 30.0\ny_sort_scale = 100.0\n",
+    );
+    write_settings_file(
+        project_dir,
+        "settings/player/persistence.acaciadata",
+        "max_save_slots = 7\n",
+    );
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
@@ -1299,6 +1309,51 @@ enabled = []
 }
 
 #[test]
+fn runtime_settings_stage_project_and_player_but_not_user_scope() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[project]\nname = \"scoped\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/project/layers.acaciadata",
+        "layer_names = \"Default\"\n",
+    );
+    write_settings_file(
+        project_dir,
+        "settings/player/player.acaciadata",
+        "default_width = 1280\n",
+    );
+    write_settings_file(
+        project_dir,
+        "settings/user/editor.acaciadata",
+        "grid_size = 32\n",
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_copy_project_settings(&ctx).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    assert!(ctx
+        .build_dir
+        .join("data/settings/project/layers.acaciadata")
+        .is_file());
+    assert!(ctx
+        .build_dir
+        .join("data/settings/player/player.acaciadata")
+        .is_file());
+    assert!(!ctx.build_dir.join("data/settings/user").exists());
+
+    let runtime = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml")).unwrap();
+    assert!(runtime.contains("settings/project/layers.acaciadata"));
+    assert!(runtime.contains("settings/player/player.acaciadata"));
+    assert!(!runtime.contains("settings/user/editor.acaciadata"));
+}
+
+#[test]
 fn runtime_manifest_serialises_persistence_protection() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
@@ -1313,15 +1368,14 @@ version = "0.1.0"
 
 [engine.packages]
 enabled = []
-
-[persistence]
-max_save_slots = 5
-encryption = "aes_256_gcm"
-integrity = "hmac_sha256"
-secret_key_env = "ACACIA_SAVE_KEY"
 "#,
     )
     .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/player/persistence.acaciadata",
+        "max_save_slots = 5\nencryption = \"aes_256_gcm\"\nintegrity = \"hmac_sha256\"\nsecret_key_env = \"ACACIA_SAVE_KEY\"\n",
+    );
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
@@ -1353,12 +1407,14 @@ version = "0.1.0"
 
 [engine.packages]
 enabled = []
-
-[persistence]
-encryption = "rot13"
 "#,
     )
     .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/player/persistence.acaciadata",
+        "encryption = \"rot13\"\n",
+    );
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let err = step_write_runtime_manifest(&ctx).unwrap_err();
@@ -1380,12 +1436,14 @@ version = "0.1.0"
 
 [engine.packages]
 enabled = []
-
-[persistence]
-integrity = "hmac-sha256"
 "#,
     )
     .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/player/persistence.acaciadata",
+        "integrity = \"hmac-sha256\"\n",
+    );
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let err = step_write_runtime_manifest(&ctx).unwrap_err();

@@ -94,7 +94,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         // Apply the project's authored settings before the world loads, exactly as
         // a real `acacia run` does in `boot_project`: `load_all_settings` runs each
         // registered provider's `apply_to_world`, so pressing Play after editing
-        // `ProjectSettings/*.acaciadata` picks the edits up at play start. This
+        // `settings/project/*.acaciadata` picks the edits up at play start. This
         // publishes layer names and the per-dimension collision matrices (via
         // `LayerSettings`), input action maps (via `InputSettings` in scripted
         // PlayMode), plus `Physics3DConfig`; the physics plugins consume the
@@ -110,7 +110,8 @@ impl PlayModeBackend for RuntimePlayBackend {
                 acacia_audio::refresh_audio_mixer_state(&mut app.world);
             }
         }
-        Self::configure_play_persistence(&mut app, project_root)?;
+        let user_paths = self.resolved_user_paths()?;
+        Self::configure_play_persistence(&mut app, project_root, &user_paths)?;
 
         // Translate the editor's authoring world (components keyed by name) into
         // the canonical descriptor-id form the runtime loader expects. Keep the

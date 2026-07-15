@@ -63,7 +63,7 @@ impl AssetId {
     /// in `dotnet/Acacia/Engine/Asset.cs`: SHA-256 the UTF-8 name, take the first 16
     /// bytes, force the UUID version nibble to 5 and the RFC 4122 variant, and treat
     /// the result as RFC 4122 big-endian bytes. The runtime uses this to cache staged
-    /// `ProjectSettings/*.acaciadata` into the C# `DataBridge` under the same id the
+    /// `settings/project/*.acaciadata` into the C# `DataBridge` under the same id the
     /// managed `ProjectSettings.Get<T>()` looks up, so settings authored on disk reach
     /// managed consumers (the additive renderer merge depends on it).
     pub fn from_stable_name(name: &str) -> AssetId {

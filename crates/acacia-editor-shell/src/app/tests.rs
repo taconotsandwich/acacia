@@ -2045,7 +2045,7 @@ fn edit_asset_field_dispatch_rewrites_material_and_refreshes_surfaces() {
 /// field-key the inspector row carries verbatim. The edit must succeed,
 /// refresh the inspector, and reach the on-disk physics settings file — the
 /// flow the user drives by hand (open Project Settings, edit gravity, check
-/// `ProjectSettings/physics.acaciadata`).
+/// `settings/project/physics.acaciadata`).
 #[test]
 fn project_settings_dispatch_selects_and_rewrites_physics_gravity() {
     let temp = tempfile::tempdir().expect("tempdir");
@@ -2113,7 +2113,7 @@ fn project_settings_dispatch_selects_and_rewrites_physics_gravity() {
     // The edit lands in the provider's settings file, creating it if the fresh
     // project did not scaffold one.
     let settings_path = project_dir
-        .join("ProjectSettings")
+        .join("settings/project")
         .join("physics.acaciadata");
     let source = std::fs::read_to_string(&settings_path)
         .expect("physics settings file should exist after the edit");

@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use acacia_paths::AcaciaPaths;
+
 use crate::error::PkgError;
 
 /// Build a `git` command pre-authorized to operate inside the bare clones this
@@ -14,7 +16,7 @@ pub(crate) fn git_in_bare(dir: &Path) -> Command {
     cmd
 }
 
-/// Global bare-clone cache at `~/.acacia/packages/git/`.
+/// Global bare-clone cache in the platform cache directory.
 /// Directory names: `{package-name}-{hash(url)[0..8]}`.
 pub struct GitCache {
     cache_dir: PathBuf,
@@ -22,13 +24,7 @@ pub struct GitCache {
 
 impl GitCache {
     pub fn new() -> Result<Self, PkgError> {
-        let home = dirs::home_dir().ok_or_else(|| {
-            PkgError::Io(std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                "could not determine home directory",
-            ))
-        })?;
-        let cache_dir = home.join(".acacia/packages/git");
+        let cache_dir = AcaciaPaths::discover()?.package_git_cache_dir();
         std::fs::create_dir_all(&cache_dir)?;
         Ok(Self { cache_dir })
     }

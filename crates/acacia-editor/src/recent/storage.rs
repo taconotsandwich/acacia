@@ -1,8 +1,6 @@
-use std::{
-    cell::RefCell,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
+use acacia_paths::AcaciaPaths;
 use serde::{Deserialize, Serialize};
 
 use super::{RecentProjectEntry, RecentProjectStatus, MAX_RECENTS};
@@ -92,11 +90,9 @@ pub(super) fn write_recent_projects_to_path(
 }
 
 pub(super) fn recents_path_for_runtime() -> Option<PathBuf> {
-    TEST_RECENTS_PATH.with(|path| {
-        path.borrow()
-            .clone()
-            .or_else(|| dirs::config_dir().map(default_recents_path))
-    })
+    AcaciaPaths::discover()
+        .ok()
+        .map(|paths| paths.editor_recents_file())
 }
 
 pub(super) fn validate_recent_project_at_path(project_dir: &Path) -> RecentProjectStatus {
@@ -141,14 +137,6 @@ fn normalize_entries(projects: Vec<RecentProjectEntry>) -> Vec<RecentProjectEntr
         }
     }
     normalized
-}
-
-thread_local! {
-    static TEST_RECENTS_PATH: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
-}
-
-fn default_recents_path(base: PathBuf) -> PathBuf {
-    base.join("acacia").join("editor-recents.toml")
 }
 
 #[cfg(test)]

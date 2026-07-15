@@ -115,7 +115,13 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
     // host borrow. Seed an initial solve so the first frame has positioned
     // panels; the dock area's `changed` callbacks correct it to the real size on
     // the first layout pass.
-    let dock = Rc::new(RefCell::new(DockState::new()));
+    let dock_state = acacia_paths::AcaciaPaths::discover()
+        .map(DockState::with_paths)
+        .unwrap_or_else(|err| {
+            tracing::error!("failed to resolve global editor state paths: {err}");
+            DockState::new()
+        });
+    let dock = Rc::new(RefCell::new(dock_state));
     {
         let mut dock_state = dock.borrow_mut();
         dock_state.set_panel_availability(panel_availability_for_project(project_root.as_ref()));

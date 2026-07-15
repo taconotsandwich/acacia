@@ -89,6 +89,7 @@ impl Resource for PlayerConfig {}
 
 impl SettingsProvider for PlayerConfig {
     const KEY: &'static str = "player";
+    const SCOPE: crate::SettingsScope = crate::SettingsScope::Player;
     const DISPLAY_NAME: &'static str = "Player";
 
     fn from_toml_table(table: &toml::Table) -> Result<Self, SettingsError> {

@@ -834,8 +834,12 @@ mod tests {
     use super::*;
 
     fn test_state(project_root: PathBuf) -> LauncherUiState {
+        let user_root = project_root
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join("launcher-user-data");
         LauncherUiState {
-            store: LauncherStore::at(project_root.join(".acacia-state")),
+            store: LauncherStore::at(user_root),
             config: LauncherConfig {
                 project_root,
                 ..LauncherConfig::default()

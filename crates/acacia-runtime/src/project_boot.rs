@@ -42,11 +42,11 @@ pub(crate) fn boot_project(app: &mut App) {
     configure_persistence(app, &config);
     mount_asset_data(app, &data_dir);
     // Apply project settings (e.g. the InputSettings action map) from
-    // `<data_dir>/ProjectSettings/*.acaciadata`. The CLI stages this directory
+    // `<data_dir>/settings/project/*.acaciadata`. The CLI stages this directory
     // under `data/` so the action-map lookups (`Input.ResolveAction`) used by
     // gameplay scripts resolve against the project's authored bindings instead
-    // of defaults. `load_all_settings` scans `<project_path>/ProjectSettings/`,
-    // so the directory that *contains* `ProjectSettings/` is `data_dir`.
+    // of defaults. `load_all_settings` scans `<project_path>/settings/project/`,
+    // so the directory that *contains* `settings/project/` is `data_dir`.
     acacia_app::load_all_settings(&mut app.world, &data_dir);
     #[cfg(feature = "acacia-audio")]
     if app

@@ -16,19 +16,19 @@ pub(crate) struct RuntimeConfig {
     #[serde(default)]
     pub(crate) engine_packages: Vec<String>,
     /// Data-dir-relative ProjectSettings files to fetch on browser builds,
-    /// populated by the CLI. Native builds continue scanning ProjectSettings/.
+    /// populated by the CLI. Native builds continue scanning settings/project/.
     #[serde(default)]
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(crate) project_settings: Vec<String>,
     /// Project-configured iso projection angle in degrees, sourced from
-    /// `acacia.toml`'s `[rendering_2d].isometric_angle`. The runtime installs
+    /// `settings/project/rendering_2d.acaciadata`'s `isometric_angle`. The runtime installs
     /// `IsometricProjection::from_angle_degrees(angle)` before `SpritePlugin`
     /// runs when the `acacia-render2d` package is enabled.
     #[serde(default)]
     #[cfg_attr(not(feature = "acacia-render2d"), allow(dead_code))]
     pub(crate) isometric_angle: Option<f32>,
     /// Project-configured YSort/IsometricSort depth scale, sourced from
-    /// `acacia.toml`'s `[rendering_2d].y_sort_scale`. The runtime installs
+    /// `settings/project/rendering_2d.acaciadata`'s `y_sort_scale`. The runtime installs
     /// `YSortScale(scale)` before `SpritePlugin` runs when the `rendering-2d`
     /// package is enabled.
     #[serde(default)]

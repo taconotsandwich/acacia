@@ -27,11 +27,6 @@ enabled = [
 [build]
 startup_world = "assets/worlds/main.acacia"
 
-[audio]
-backend = "builtin"
-
 [scripting]
 runtime = "coreclr"
 entry_assembly = "GameAssembly"
-
-[editor]

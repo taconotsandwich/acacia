@@ -60,7 +60,7 @@ impl AssetOperationJournal {
 }
 
 /// Undo/redo journal for project-settings file edits. Parallel to
-/// [`AssetOperationJournal`] but for `ProjectSettings/<key>.acaciadata` files,
+/// [`AssetOperationJournal`] but for `settings/project/<key>.acaciadata` files,
 /// which are *not* registry assets and need no reimport: each operation just
 /// restores the prior bytes (or deletes a file the edit created). Like the asset
 /// journal, an undo/redo only fires when the engine command journal's next label

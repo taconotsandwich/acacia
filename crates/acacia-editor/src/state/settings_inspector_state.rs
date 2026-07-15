@@ -8,7 +8,7 @@ impl EditorState {
     /// Build the inspector rows for the project-settings target: one section per
     /// injected settings category (group label = the category's display name),
     /// one editable row per schema field. Values come from the project's
-    /// `ProjectSettings/<key>.acaciadata` file, falling back to an empty value
+    /// `settings/<scope>/<key>.acaciadata` file, falling back to an empty value
     /// when the file or key is absent (the schema carries no defaults). Fixed-size
     /// CSV array fields (e.g. the 32 layer-name slots) expand into one indexed
     /// row per slot.
@@ -22,7 +22,7 @@ impl EditorState {
         let mut fields = Vec::new();
 
         for category in &self.settings_categories {
-            let table = read_settings_table(project_dir, &category.key);
+            let table = read_settings_table(project_dir, category.scope, &category.key);
             for section in &category.schema.sections {
                 for field in &section.fields {
                     let (editor_kind, enum_variants, _editable) =

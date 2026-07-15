@@ -33,6 +33,7 @@ members = [
     "crates/acacia-dylib",
     "crates/acacia-bindgen",
     "crates/acacia-engine-packages",
+    "crates/acacia-paths",
     "crates/acacia-project",
     "crates/acacia-cli",
     "crates/acacia-pkg",

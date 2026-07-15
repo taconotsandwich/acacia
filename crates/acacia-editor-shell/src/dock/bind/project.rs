@@ -13,9 +13,13 @@ impl DockState {
     pub fn bind_project(&mut self, project_root: PathBuf) {
         self.tree = registry::default_tree_for_availability(&self.available_builtin_panels);
         self.floating.clear();
-        if let Some(restored) = persist::load(&project_root, &self.available_builtin_panels) {
-            self.tree = restored.tree;
-            self.floating = restored.floating;
+        if let Some(paths) = &self.user_paths {
+            if let Some(restored) =
+                persist::load(paths, &project_root, &self.available_builtin_panels)
+            {
+                self.tree = restored.tree;
+                self.floating = restored.floating;
+            }
         }
         self.select_default_panel();
         self.layout_root = Some(project_root);
@@ -45,8 +49,8 @@ impl DockState {
     /// Persist the current layout, if bound to a project. Best-effort: an I/O
     /// failure is logged but never blocks editing.
     pub fn save(&self) {
-        if let Some(root) = &self.layout_root {
-            if let Err(err) = persist::save(root, &self.tree, &self.floating) {
+        if let (Some(paths), Some(root)) = (&self.user_paths, &self.layout_root) {
+            if let Err(err) = persist::save(paths, root, &self.tree, &self.floating) {
                 eprintln!("acacia-editor-shell: failed to save dock layout: {err}");
                 // Surface the persistence failure in the editor log too. This
                 // call site has no window/host handle, so route through `tracing`,

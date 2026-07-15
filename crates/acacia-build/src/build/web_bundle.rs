@@ -207,7 +207,7 @@ async function installManagedScriptsIfPresent(rust) {{
 }
 
 fn load_player_config(ctx: &BuildContext) -> Result<PlayerConfig, CliError> {
-    let path = ctx.project_dir.join("ProjectSettings/player.acaciadata");
+    let path = ctx.project_dir.join("settings/player/player.acaciadata");
     if !path.exists() {
         return Ok(PlayerConfig::default());
     }

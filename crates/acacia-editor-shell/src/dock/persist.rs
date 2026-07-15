@@ -1,8 +1,8 @@
-//! Per-project dock layout persistence.
+//! Per-project dock layout persistence in global user state.
 //!
-//! The live layout is serialized to `<project>/.editor/dock_layout.toml` (the
-//! tree structure + split weights + tab order/selection, plus the set of panels
-//! that were torn out into their own floating OS windows) and restored on launch.
+//! The live layout is serialized outside the project tree (the tree structure +
+//! split weights + tab order/selection, plus the set of panels that were torn
+//! out into their own floating OS windows) and restored on launch.
 //! Loading is strict: the file must match the current layout shape and panel-home
 //! rules. A malformed or semantically invalid file cannot wedge the editor into
 //! an unusable window arrangement.
@@ -10,13 +10,11 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use acacia_paths::AcaciaPaths;
 use serde::{Deserialize, Serialize};
 
 use super::model::{DockNode, DockTree};
 use super::registry;
-
-const LAYOUT_DIR: &str = ".editor";
-const LAYOUT_FILE: &str = "dock_layout.toml";
 
 /// The restored layout: the docked tree plus the set of panels that were
 /// floating (in their own OS windows) when the layout was last saved. The caller
@@ -35,22 +33,27 @@ struct LayoutFile {
     floating: Vec<String>,
 }
 
-/// Path to the live layout file for a project.
-pub fn layout_path(project_root: &Path) -> PathBuf {
-    project_root.join(LAYOUT_DIR).join(LAYOUT_FILE)
+/// Path to the live layout file for a project in global user state.
+pub fn layout_path(paths: &AcaciaPaths, project_root: &Path) -> PathBuf {
+    paths.dock_layout_file(project_root)
 }
 
 /// Persist the current tree and the set of floating panels. Best-effort: the
 /// returned error is for the caller to log; a failed save must never block
 /// editing.
-pub fn save(project_root: &Path, tree: &DockTree, floating: &[String]) -> std::io::Result<()> {
+pub fn save(
+    paths: &AcaciaPaths,
+    project_root: &Path,
+    tree: &DockTree,
+    floating: &[String],
+) -> std::io::Result<()> {
     let file = LayoutFile {
         root: tree.root.clone(),
         floating: floating.to_vec(),
     };
     let text = toml::to_string_pretty(&file)
         .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
-    let path = layout_path(project_root);
+    let path = layout_path(paths, project_root);
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
@@ -64,10 +67,11 @@ pub fn save(project_root: &Path, tree: &DockTree, floating: &[String]) -> std::i
 /// No migration or partial repair happens here. The restored `floating` set is
 /// exactly the saved current-v1 floating set after validation.
 pub fn load(
+    paths: &AcaciaPaths,
     project_root: &Path,
     availability: &registry::PanelAvailability,
 ) -> Option<RestoredLayout> {
-    let text = fs::read_to_string(layout_path(project_root)).ok()?;
+    let text = fs::read_to_string(layout_path(paths, project_root)).ok()?;
     let file: LayoutFile = toml::from_str(&text).ok()?;
     validate_layout_file(&file, availability)?;
     Some(RestoredLayout {
@@ -161,24 +165,31 @@ mod tests {
     use crate::dock::model::{DockNode, Orientation};
 
     /// A unique temp dir for one test, removed on drop.
-    struct TempProject(PathBuf);
+    struct TempProject {
+        root: PathBuf,
+        project: PathBuf,
+    }
 
     impl TempProject {
         fn new(tag: &str) -> Self {
             let dir = std::env::temp_dir()
                 .join(format!("acacia-dock-persist-{}-{tag}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
-            fs::create_dir_all(&dir).unwrap();
-            TempProject(dir)
+            let project = dir.join("project");
+            fs::create_dir_all(&project).unwrap();
+            TempProject { root: dir, project }
         }
         fn path(&self) -> &Path {
-            &self.0
+            &self.project
+        }
+        fn paths(&self) -> AcaciaPaths {
+            AcaciaPaths::from_root(self.root.join("user"))
         }
     }
 
     impl Drop for TempProject {
         fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
+            let _ = fs::remove_dir_all(&self.root);
         }
     }
 
@@ -189,23 +200,26 @@ mod tests {
     #[test]
     fn save_then_load_round_trips_the_default_tree() {
         let project = TempProject::new("roundtrip");
+        let paths = project.paths();
         let tree = registry::default_tree();
-        save(project.path(), &tree, &[]).unwrap();
-        let loaded = load(project.path(), &all_panels()).expect("a saved layout loads");
+        save(&paths, project.path(), &tree, &[]).unwrap();
+        let loaded = load(&paths, project.path(), &all_panels()).expect("a saved layout loads");
         assert_eq!(loaded.tree, tree);
         assert!(loaded.floating.is_empty());
+        assert!(!project.path().join(".editor").exists());
     }
 
     #[test]
     fn load_missing_file_returns_none() {
         let project = TempProject::new("missing");
-        assert!(load(project.path(), &all_panels()).is_none());
+        assert!(load(&project.paths(), project.path(), &all_panels()).is_none());
     }
 
     #[test]
     fn load_rejects_layouts_that_mix_panel_homes() {
         let project = TempProject::new("mixed-homes");
-        let path = layout_path(project.path());
+        let paths = project.paths();
+        let path = layout_path(&paths, project.path());
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(
             &path,
@@ -213,7 +227,7 @@ mod tests {
         )
         .unwrap();
         assert!(
-            load(project.path(), &all_panels()).is_none(),
+            load(&paths, project.path(), &all_panels()).is_none(),
             "layouts mixing tool panels with Inspector panels are invalid"
         );
     }
@@ -221,6 +235,7 @@ mod tests {
     #[test]
     fn load_rejects_unknown_panels() {
         let project = TempProject::new("unknown");
+        let paths = project.paths();
         let tree = DockTree::new(DockNode::split(
             Orientation::Horizontal,
             vec![
@@ -228,34 +243,36 @@ mod tests {
                 DockNode::leaf("ghost-panel-from-the-future"),
             ],
         ));
-        save(project.path(), &tree, &[]).unwrap();
-        assert!(load(project.path(), &all_panels()).is_none());
+        save(&paths, project.path(), &tree, &[]).unwrap();
+        assert!(load(&paths, project.path(), &all_panels()).is_none());
     }
 
     #[test]
     fn load_rejects_missing_builtin_panels() {
         let project = TempProject::new("missing-builtins");
-        let path = layout_path(project.path());
+        let paths = project.paths();
+        let path = layout_path(&paths, project.path());
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(
             &path,
             "floating = []\n[root]\nkind = \"leaf\"\ntabs = [\"viewport\"]\nselected = 0\n",
         )
         .unwrap();
-        assert!(load(project.path(), &all_panels()).is_none());
+        assert!(load(&paths, project.path(), &all_panels()).is_none());
     }
 
     #[test]
     fn load_rejects_panels_disabled_by_current_packages() {
         let project = TempProject::new("disabled-panel");
+        let paths = project.paths();
         let tree = registry::default_tree();
-        save(project.path(), &tree, &[]).unwrap();
+        save(&paths, project.path(), &tree, &[]).unwrap();
 
         let packages = acacia_engine_packages::resolve_engine_packages(["acacia-render"]).unwrap();
         let availability = registry::PanelAvailability::for_packages(&packages);
 
         assert!(
-            load(project.path(), &availability).is_none(),
+            load(&paths, project.path(), &availability).is_none(),
             "a layout saved with Timeline/Animation/Build must not load when those packages are disabled"
         );
     }
@@ -263,10 +280,18 @@ mod tests {
     #[test]
     fn save_then_load_round_trips_the_floating_set() {
         let project = TempProject::new("floating-roundtrip");
+        let paths = project.paths();
         let mut tree = registry::default_tree();
         tree.close_panel(registry::INSPECTOR);
-        save(project.path(), &tree, &[registry::INSPECTOR.to_string()]).unwrap();
-        let loaded = load(project.path(), &all_panels()).expect("a layout with a float loads");
+        save(
+            &paths,
+            project.path(),
+            &tree,
+            &[registry::INSPECTOR.to_string()],
+        )
+        .unwrap();
+        let loaded =
+            load(&paths, project.path(), &all_panels()).expect("a layout with a float loads");
         assert!(
             !loaded.tree.is_mounted(registry::INSPECTOR),
             "a floating panel is not also docked"
@@ -281,23 +306,32 @@ mod tests {
     #[test]
     fn load_rejects_unknown_floating_panels() {
         let project = TempProject::new("unknown-floating");
+        let paths = project.paths();
         let tree = registry::default_tree();
-        save(project.path(), &tree, &["ghost".to_string()]).unwrap();
-        assert!(load(project.path(), &all_panels()).is_none());
+        save(&paths, project.path(), &tree, &["ghost".to_string()]).unwrap();
+        assert!(load(&paths, project.path(), &all_panels()).is_none());
     }
 
     #[test]
     fn load_rejects_panel_that_is_docked_and_floating() {
         let project = TempProject::new("docked-and-floating");
+        let paths = project.paths();
         let tree = registry::default_tree();
-        save(project.path(), &tree, &[registry::INSPECTOR.to_string()]).unwrap();
-        assert!(load(project.path(), &all_panels()).is_none());
+        save(
+            &paths,
+            project.path(),
+            &tree,
+            &[registry::INSPECTOR.to_string()],
+        )
+        .unwrap();
+        assert!(load(&paths, project.path(), &all_panels()).is_none());
     }
 
     #[test]
     fn load_rejects_duplicate_docked_panels() {
         let project = TempProject::new("duplicate-docked");
-        let path = layout_path(project.path());
+        let paths = project.paths();
+        let path = layout_path(&paths, project.path());
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(
             &path,
@@ -305,19 +339,20 @@ mod tests {
              [root]\nkind = \"leaf\"\ntabs = [\"viewport\", \"viewport\"]\nselected = 0\n",
         )
         .unwrap();
-        assert!(load(project.path(), &all_panels()).is_none());
+        assert!(load(&paths, project.path(), &all_panels()).is_none());
     }
 
     #[test]
     fn load_rejects_missing_floating_field() {
         let project = TempProject::new("missing-floating");
-        let path = layout_path(project.path());
+        let paths = project.paths();
+        let path = layout_path(&paths, project.path());
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(
             &path,
             "[root]\nkind = \"leaf\"\ntabs = [\"viewport\"]\nselected = 0\n",
         )
         .unwrap();
-        assert!(load(project.path(), &all_panels()).is_none());
+        assert!(load(&paths, project.path(), &all_panels()).is_none());
     }
 }

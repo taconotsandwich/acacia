@@ -7,7 +7,7 @@ use acacia_build::TargetPlatform;
 #[cfg(feature = "build")]
 use acacia_build::{cmd_build, validate_dlc};
 use acacia_cli::merge_tool::cmd_merge_tool;
-use acacia_cli::migrate::{cmd_migrate_rename_materials, cmd_migrate_settings};
+use acacia_cli::migrate::cmd_migrate_rename_materials;
 use acacia_cli::new_project::cmd_new;
 use acacia_cli::pkg;
 #[cfg(feature = "editor")]
@@ -118,13 +118,6 @@ enum Commands {
         /// Path label for diagnostics.
         #[arg(long)]
         path_label: Option<String>,
-    },
-
-    /// Migrate subsystem settings from acacia.toml to ProjectSettings/.
-    MigrateSettings {
-        /// Path to the project directory.
-        #[arg(long, default_value = ".")]
-        project: PathBuf,
     },
 
     /// Rewrite legacy material/morph asset files into the `.acaciadata`
@@ -355,7 +348,6 @@ fn main() {
             path_label,
         } => cmd_merge_tool(&base, &ours, &theirs, path_label.as_deref()),
 
-        Commands::MigrateSettings { project } => cmd_migrate_settings(&project),
         Commands::MigrateRenameMaterials { project } => cmd_migrate_rename_materials(&project),
 
         #[cfg(feature = "import")]

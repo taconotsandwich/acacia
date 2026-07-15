@@ -37,6 +37,7 @@ use acacia_editor_play::PlayError;
 use acacia_editor_play::PlayModeBackend;
 #[cfg(test)]
 use acacia_node::{save_world_node, NodeComponentRegistry, NodeFile};
+use acacia_paths::AcaciaPaths;
 
 mod app_stack;
 mod backend;
@@ -66,6 +67,7 @@ const DEFAULT_PLAY_VIEWPORT_HEIGHT: u32 = 720;
 /// A [`PlayModeBackend`] backed by a live headless engine `App`.
 pub struct RuntimePlayBackend {
     session: Option<PlaySession>,
+    user_paths: Option<AcaciaPaths>,
     viewport_width: u32,
     viewport_height: u32,
     viewport_resized_pending: bool,
@@ -83,6 +85,7 @@ impl Default for RuntimePlayBackend {
     fn default() -> Self {
         Self {
             session: None,
+            user_paths: None,
             viewport_width: DEFAULT_PLAY_VIEWPORT_WIDTH,
             viewport_height: DEFAULT_PLAY_VIEWPORT_HEIGHT,
             viewport_resized_pending: true,
@@ -116,6 +119,20 @@ impl Drop for RuntimePlayBackend {
 impl RuntimePlayBackend {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn with_user_paths(mut self, paths: AcaciaPaths) -> Self {
+        self.user_paths = Some(paths);
+        self
+    }
+
+    fn resolved_user_paths(&self) -> Result<AcaciaPaths, PlayError> {
+        match &self.user_paths {
+            Some(paths) => Ok(paths.clone()),
+            None => AcaciaPaths::discover().map_err(|err| {
+                PlayError::backend(format!("failed to resolve editor user paths: {err}"))
+            }),
+        }
     }
 
     pub fn input_debug_state(&self) -> Result<RuntimeInputDebugState, PlayError> {
@@ -157,8 +174,12 @@ impl RuntimePlayBackend {
         project_config::apply_engine_packages(_app, project_root)
     }
 
-    fn configure_play_persistence(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
-        project_config::configure_play_persistence(app, project_root)
+    fn configure_play_persistence(
+        app: &mut App,
+        project_root: &Path,
+        user_paths: &AcaciaPaths,
+    ) -> Result<(), PlayError> {
+        project_config::configure_play_persistence(app, project_root, user_paths)
     }
 
     /// Load and attach the project's built C# scripts into `app`, wiring console

@@ -55,8 +55,8 @@ impl Default for ParallaxLayer {
 pub struct SortLayers(pub Vec<String>);
 
 impl SortLayers {
-    /// Project default when `[sort_layers]` is missing or empty in
-    /// `acacia.toml`.
+    /// Project default when `settings/project/sort_layers.acaciadata` is missing
+    /// or empty.
     pub fn defaults() -> Self {
         Self(vec!["Default".to_string(), "UI".to_string()])
     }
@@ -183,7 +183,7 @@ impl IsometricProjection {
 /// 100-pixels-per-unit isometric maps) should raise it accordingly —
 /// `100.0` resolves differences of a hundredth of a unit.
 ///
-/// Configured via `acacia.toml`'s `[rendering_2d].y_sort_scale`; the runtime
+/// Configured via `settings/project/rendering_2d.acaciadata`; the runtime
 /// installs the resource before `SpritePlugin` runs.
 #[derive(Debug, Clone, Copy)]
 pub struct YSortScale(pub f32);

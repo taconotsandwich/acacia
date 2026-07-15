@@ -85,7 +85,8 @@ _install-profile platform prefix:
     @set -eu; \
     platform="{{platform}}"; \
     prefix="{{prefix}}"; \
-    if [ -z "$prefix" ]; then prefix="$HOME/.local"; fi; \
+    default_prefix=false; \
+    if [ -z "$prefix" ]; then prefix="$HOME/.local"; default_prefix=true; fi; \
     case "$platform" in \
         fedora|steamos|ubuntu) \
             bundle="target/dev-bundle/acacia-$platform"; \
@@ -116,17 +117,20 @@ _install-profile platform prefix:
         macos) \
             app="target/dev-app/acacia.app"; \
             install_root="$HOME/Applications"; \
-            if [ -n "$prefix" ]; then install_root="$prefix/Applications"; fi; \
+            if [ "$default_prefix" = false ]; then install_root="$prefix/Applications"; fi; \
             install_dir="$install_root/Acacia.app"; \
+            bin_dir="$prefix/bin"; \
             if [ ! -d "$app/Contents/MacOS" ]; then \
                 echo "missing staged app: $app"; \
                 echo "run: just build-profile-macos <profile>"; \
                 exit 1; \
             fi; \
-            mkdir -p "$install_root"; \
+            mkdir -p "$install_root" "$bin_dir"; \
             rm -rf "$install_dir"; \
             cp -aL "$app" "$install_dir"; \
+            ln -sfn "$install_dir/Contents/MacOS/acacia-cli" "$bin_dir/acacia"; \
             echo "installed $install_dir"; \
+            echo "linked $bin_dir/acacia"; \
             ;; \
         *) \
             echo "unknown platform '$platform'; expected fedora, steamos, ubuntu, or macos"; \
@@ -138,7 +142,8 @@ _uninstall-profile platform prefix:
     @set -eu; \
     platform="{{platform}}"; \
     prefix="{{prefix}}"; \
-    if [ -z "$prefix" ]; then prefix="$HOME/.local"; fi; \
+    default_prefix=false; \
+    if [ -z "$prefix" ]; then prefix="$HOME/.local"; default_prefix=true; fi; \
     case "$platform" in \
         fedora|steamos|ubuntu) \
             install_root="$prefix/share/acacia"; \
@@ -157,8 +162,14 @@ _uninstall-profile platform prefix:
             ;; \
         macos) \
             install_root="$HOME/Applications"; \
-            if [ -n "$prefix" ]; then install_root="$prefix/Applications"; fi; \
+            if [ "$default_prefix" = false ]; then install_root="$prefix/Applications"; fi; \
             install_dir="$install_root/Acacia.app"; \
+            bin_dir="$prefix/bin"; \
+            link="$bin_dir/acacia"; \
+            target="$(readlink "$link" 2>/dev/null || true)"; \
+            if [ "$target" = "$install_dir/Contents/MacOS/acacia-cli" ]; then \
+                rm -f "$link"; \
+            fi; \
             rm -rf "$install_dir"; \
             echo "uninstalled $install_dir"; \
             ;; \

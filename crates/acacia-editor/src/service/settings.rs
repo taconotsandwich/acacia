@@ -4,7 +4,7 @@ impl EditorService {
     /// Edit one project-settings field, identified by the qualified `field_key`
     /// (`<category>/<field>`, optionally suffixed `[i]` for an indexed CSV slot)
     /// the inspector row reports. The value is validated and clamped against the
-    /// category's schema, the `ProjectSettings/<category>.acaciadata` TOML is
+    /// category's schema, the `settings/project/<category>.acaciadata` TOML is
     /// rewritten in place (preserving unrelated keys), and the edit is journaled
     /// so undo restores the prior bytes (or deletes a file the edit created).
     pub fn set_project_setting(&mut self, field_key: &str, value: &str) -> EditorCommandResult {

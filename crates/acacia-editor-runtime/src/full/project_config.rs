@@ -2,9 +2,12 @@ use std::path::Path;
 
 use acacia_app::App;
 use acacia_editor_play::PlayError;
+use acacia_paths::AcaciaPaths;
 #[cfg(feature = "editor-package-acacia-physics3d")]
 use acacia_physics3d_rapier::Physics3DPlugin;
-use acacia_project::manifest::{ManifestError, ProjectManifest};
+use acacia_project::manifest::{
+    load_persistence_settings, load_rendering_2d_settings, ManifestError, ProjectManifest,
+};
 
 /// Load a project manifest for editor play, treating missing manifests as empty
 /// package declarations for tests and scratch projects.
@@ -80,7 +83,12 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     }
     #[cfg(feature = "editor-package-acacia-render2d")]
     if packages.contains("acacia-render2d") {
-        if let Some(angle) = manifest.rendering_2d.isometric_angle {
+        let rendering_2d = load_rendering_2d_settings(project_root).map_err(|err| {
+            PlayError::backend(format!(
+                "failed to load 2D rendering settings for play mode: {err}"
+            ))
+        })?;
+        if let Some(angle) = rendering_2d.isometric_angle {
             _app.add_resource(acacia_render2d::IsometricProjection::from_angle_degrees(
                 angle,
             ));
@@ -102,6 +110,7 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
 pub(super) fn configure_play_persistence(
     _app: &mut App,
     project_root: &Path,
+    user_paths: &AcaciaPaths,
 ) -> Result<(), PlayError> {
     let manifest = load_manifest(project_root, "play mode persistence")?;
     let packages = manifest.resolve_engine_packages().map_err(|err| {
@@ -112,8 +121,12 @@ pub(super) fn configure_play_persistence(
     let _ = (&manifest, &packages);
     #[cfg(feature = "editor-package-acacia-storage")]
     if packages.contains("acacia-storage") {
-        let encryption = manifest
-            .persistence
+        let persistence = load_persistence_settings(project_root).map_err(|err| {
+            PlayError::backend(format!(
+                "failed to load persistence settings for play mode: {err}"
+            ))
+        })?;
+        let encryption = persistence
             .encryption
             .parse::<acacia_storage::PersistenceEncryption>()
             .map_err(|err| {
@@ -121,8 +134,7 @@ pub(super) fn configure_play_persistence(
                     "invalid play mode persistence encryption config: {err}"
                 ))
             })?;
-        let integrity = manifest
-            .persistence
+        let integrity = persistence
             .integrity
             .parse::<acacia_storage::PersistenceIntegrity>()
             .map_err(|err| {
@@ -138,11 +150,11 @@ pub(super) fn configure_play_persistence(
             ));
         }
 
-        let root = project_root.join(".acacia").join("play-user-data");
+        let root = user_paths.editor_play_user_data_dir(project_root);
         _app.world
             .insert_resource(acacia_storage::PersistenceManager::filesystem(
                 root,
-                manifest.persistence.max_save_slots,
+                persistence.max_save_slots,
             ));
     }
     Ok(())
