@@ -1411,6 +1411,69 @@ impl World {
         self.remove_component_by_id_internal(entity, type_id, false)
     }
 
+    /// Remove multiple component types with one archetype transition.
+    ///
+    /// Requirement policies are resolved against the prospective final
+    /// component set before storage is changed. Duplicate and absent type ids
+    /// are ignored. The returned count includes components reached through a
+    /// cascade policy.
+    pub fn remove_components_by_id(
+        &mut self,
+        entity: Entity,
+        type_ids: &[ComponentTypeId],
+    ) -> Result<usize, &'static str> {
+        if !self.is_alive(entity) {
+            return Err("entity is dead");
+        }
+        if type_ids.is_empty() {
+            return Ok(0);
+        }
+
+        let meta = self.entities[entity.index() as usize];
+        let present_types = self
+            .archetypes
+            .get(meta.archetype_id)
+            .component_types()
+            .to_vec();
+        let removed_types = self.plan_component_batch_removal(&present_types, type_ids)?;
+        if removed_types.is_empty() {
+            return Ok(0);
+        }
+
+        let target = self.find_or_create_batch_remove_target(meta.archetype_id, &removed_types);
+        let mut removed_values: SmallVec<[BlobVec; 8]> = SmallVec::new();
+        for &type_id in &removed_types {
+            let info = self
+                .component_registry
+                .get(type_id)
+                .expect("registered component");
+            let pointer = self
+                .archetypes
+                .get_mut(meta.archetype_id)
+                .get_column_mut(type_id)
+                .expect("component column must exist")
+                .get_mut(meta.row as usize);
+            let mut staged = BlobVec::new(info.layout, info.drop_fn, None);
+            unsafe { staged.push(pointer) };
+            removed_values.push(staged);
+        }
+
+        self.move_entity_to_archetype(entity, meta.archetype_id, meta.row, target, &[], None);
+        drop(removed_values);
+
+        for &type_id in &removed_types {
+            if self.multi_instance_map.extra_count(entity, type_id) > 0 {
+                self.fire_on_remove_hooks(entity, &[type_id]);
+                while self.multi_instance_map.extra_count(entity, type_id) > 0 {
+                    self.multi_instance_map.remove_extra(entity, type_id, 0);
+                }
+            }
+            self.fire_on_remove_hooks(entity, &[type_id]);
+        }
+
+        Ok(removed_types.len())
+    }
+
     pub(crate) fn force_remove_component_by_id(
         &mut self,
         entity: Entity,
@@ -2092,6 +2155,166 @@ impl World {
         Ok(cascade)
     }
 
+    fn plan_component_batch_removal(
+        &self,
+        present_types: &[ComponentTypeId],
+        requested_types: &[ComponentTypeId],
+    ) -> Result<SmallVec<[ComponentTypeId; 16]>, &'static str> {
+        let present: HashSet<ComponentTypeId> = present_types.iter().copied().collect();
+        let mut requested: SmallVec<[ComponentTypeId; 16]> = requested_types
+            .iter()
+            .copied()
+            .filter(|type_id| present.contains(type_id))
+            .collect();
+        requested.sort_unstable();
+        requested.dedup();
+
+        let mut removed: HashSet<ComponentTypeId> = requested.iter().copied().collect();
+        let mut pending: VecDeque<ComponentTypeId> = requested.iter().copied().collect();
+        while let Some(required_type) = pending.pop_front() {
+            let mut dependents: SmallVec<[ComponentTypeId; 8]> = self
+                .component_registry
+                .required_by(required_type)
+                .iter()
+                .copied()
+                .filter(|dependent| present.contains(dependent))
+                .collect();
+            dependents.sort_unstable();
+
+            for dependent in dependents {
+                if removed.contains(&dependent) {
+                    continue;
+                }
+                let policy = self
+                    .component_registry
+                    .get(dependent)
+                    .and_then(|info| {
+                        info.required_components
+                            .iter()
+                            .find(|requirement| requirement.type_id == required_type)
+                            .map(|requirement| requirement.removal_policy)
+                    })
+                    .unwrap_or(RemovalPolicy::Prevent);
+                if policy == RemovalPolicy::Cascade {
+                    removed.insert(dependent);
+                    pending.push_back(dependent);
+                }
+            }
+        }
+
+        let mut warned_dependents = SmallVec::<[&'static str; 8]>::new();
+        for &required_type in present_types {
+            if !removed.contains(&required_type) {
+                continue;
+            }
+            let mut dependents: SmallVec<[ComponentTypeId; 8]> = self
+                .component_registry
+                .required_by(required_type)
+                .iter()
+                .copied()
+                .filter(|dependent| present.contains(dependent) && !removed.contains(dependent))
+                .collect();
+            dependents.sort_unstable();
+
+            for dependent in dependents {
+                let policy = self
+                    .component_registry
+                    .get(dependent)
+                    .and_then(|info| {
+                        info.required_components
+                            .iter()
+                            .find(|requirement| requirement.type_id == required_type)
+                            .map(|requirement| requirement.removal_policy)
+                    })
+                    .unwrap_or(RemovalPolicy::Prevent);
+                let dependent_name = self
+                    .component_registry
+                    .get(dependent)
+                    .map_or("unknown", |info| info.name);
+                match policy {
+                    RemovalPolicy::Prevent => {
+                        tracing::warn!("cannot remove component: required by {}", dependent_name);
+                        return Err("cannot remove: required by dependent component");
+                    }
+                    RemovalPolicy::Warn => warned_dependents.push(dependent_name),
+                    RemovalPolicy::Cascade => {}
+                }
+            }
+        }
+
+        for dependent_name in warned_dependents {
+            tracing::warn!(
+                "removing component required by {} (Warn policy)",
+                dependent_name
+            );
+        }
+
+        Ok(present_types
+            .iter()
+            .copied()
+            .filter(|type_id| removed.contains(type_id))
+            .collect())
+    }
+
+    fn find_or_create_batch_remove_target(
+        &mut self,
+        source: ArchetypeId,
+        removed_types: &[ComponentTypeId],
+    ) -> ArchetypeId {
+        if removed_types.len() == 1 {
+            if let Some(target) = self.archetypes.find_remove_target(source, removed_types[0]) {
+                return target;
+            }
+        } else if let Some(target) = self
+            .archetypes
+            .find_bundle_remove_target(source, removed_types)
+        {
+            return target;
+        }
+
+        let retained_types: SmallVec<[ComponentTypeId; 16]> = self
+            .archetypes
+            .get(source)
+            .component_types()
+            .iter()
+            .copied()
+            .filter(|type_id| !removed_types.contains(type_id))
+            .collect();
+        let infos: SmallVec<[(ComponentTypeId, ComponentInfo); 16]> = retained_types
+            .iter()
+            .map(|type_id| {
+                let source = self
+                    .component_registry
+                    .get(*type_id)
+                    .expect("registered component");
+                (
+                    *type_id,
+                    ComponentInfo {
+                        type_id: source.type_id,
+                        layout: source.layout,
+                        drop_fn: source.drop_fn,
+                        clone_fn: source.clone_fn,
+                        name: source.name,
+                        required_components: Vec::new(),
+                    },
+                )
+            })
+            .collect();
+        let refs: SmallVec<[(ComponentTypeId, &ComponentInfo); 16]> = infos
+            .iter()
+            .map(|(type_id, info)| (*type_id, info))
+            .collect();
+        let target = self.archetypes.get_or_insert(&refs);
+        if removed_types.len() == 1 {
+            self.archetypes
+                .cache_remove_edge(source, removed_types[0], target);
+        } else {
+            self.archetypes
+                .cache_bundle_remove_edge(source, removed_types.to_vec(), target);
+        }
+        target
+    }
+
     /// Fire on_add hooks for the given component types on an entity.
     fn fire_on_add_hooks(&mut self, entity: Entity, type_ids: &[ComponentTypeId]) {
         // Collect hooks to fire (Arc clone is cheap).
@@ -2597,3 +2820,7 @@ impl Default for World {
 #[cfg(test)]
 #[path = "world/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "world/structural_tests.rs"]
+mod structural_tests;

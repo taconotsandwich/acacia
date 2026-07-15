@@ -372,6 +372,9 @@ pub struct Archetypes {
     /// Graph edge cache for component removals:
     /// (source archetype, removed component type) -> target archetype.
     remove_edges: HashMap<(ArchetypeId, ComponentTypeId), ArchetypeId>,
+    /// Graph edges for multi-component removals, grouped by source so a
+    /// canonical component slice can be borrowed for allocation-free lookup.
+    bundle_remove_edges: HashMap<ArchetypeId, HashMap<Vec<ComponentTypeId>, ArchetypeId>>,
     /// Monotonically increasing counter bumped whenever a new archetype is created.
     generation: u32,
 }
@@ -390,6 +393,7 @@ impl Archetypes {
             add_edges: HashMap::new(),
             bundle_add_edges: HashMap::new(),
             remove_edges: HashMap::new(),
+            bundle_remove_edges: HashMap::new(),
             generation: 0,
         }
     }
@@ -507,6 +511,31 @@ impl Archetypes {
         self.remove_edges.insert((source, component), target);
     }
 
+    #[inline]
+    pub fn find_bundle_remove_target(
+        &self,
+        source: ArchetypeId,
+        components: &[ComponentTypeId],
+    ) -> Option<ArchetypeId> {
+        self.bundle_remove_edges
+            .get(&source)
+            .and_then(|edges| edges.get(components))
+            .copied()
+    }
+
+    #[inline]
+    pub fn cache_bundle_remove_edge(
+        &mut self,
+        source: ArchetypeId,
+        components: Vec<ComponentTypeId>,
+        target: ArchetypeId,
+    ) {
+        self.bundle_remove_edges
+            .entry(source)
+            .or_default()
+            .insert(components, target);
+    }
+
     /// Return the total number of archetype tables, including the empty one.
     #[inline]
     pub fn len(&self) -> usize {
@@ -555,6 +584,7 @@ impl Archetypes {
             add_edges: self.add_edges.clone(),
             bundle_add_edges: self.bundle_add_edges.clone(),
             remove_edges: self.remove_edges.clone(),
+            bundle_remove_edges: self.bundle_remove_edges.clone(),
             generation: self.generation,
         }
     }
