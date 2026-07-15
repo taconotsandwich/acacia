@@ -1,0 +1,495 @@
+use std::sync::Arc;
+
+use acacia_core::{ComponentTypeId, Entity};
+use acacia_ecs::World;
+
+use crate::core::error::NetError;
+use crate::core::net::Net;
+use crate::core::sender::Sender;
+use crate::replication::acks::{ConnectionAckState, ReplicationAcks};
+use crate::replication::registry::ReplicationRegistry;
+use crate::replication::ticks::{ReplicationClock, ReplicationTicks};
+use crate::replication::wire::{DeltaEntry, ReplicationMessage};
+
+use super::state::{
+    CacheEntry, ReplicationBudgets, ReplicationChangeReader, ReplicationRemovals, ReplicationState,
+};
+
+pub(super) struct PendingUpdate {
+    pub(super) entity: Entity,
+    pub(super) component: ComponentTypeId,
+    pub(super) bytes: Arc<[u8]>,
+    pub(super) replace_existing: bool,
+}
+
+// ---------------------------------------------------------------------------
+// Server-side: NetSync
+// ---------------------------------------------------------------------------
+
+/// One pass of the server-side replication system. Runs as an exclusive
+/// system in `LateUpdate` inside the `net_sync` set.
+///
+/// Steps (mirrors spec lines 522-526):
+///   1. Advance the replication clock.
+///   2. Consume added/changed rows and queued removals into persistent state.
+///   3. For each connection, build deltas only for its dirty membership keys.
+///   4. Ship via the typed `Sender<ReplicationMessage>` stored as a resource
+///      by the plugin builder.
+pub(crate) fn net_sync_server(world: &mut World) {
+    if world.get_resource::<ReplicationRegistry>().is_none() {
+        return;
+    }
+    if world.get_resource::<Sender<ReplicationMessage>>().is_none() {
+        return;
+    }
+    if world.get_resource::<ReplicationTicks>().is_none() {
+        return;
+    }
+    if world.get_resource::<ReplicationState>().is_none()
+        || world.get_resource::<ReplicationRemovals>().is_none()
+        || world.get_resource::<ReplicationAcks>().is_none()
+    {
+        return;
+    }
+
+    let registered_types: Vec<(
+        acacia_core::ComponentTypeId,
+        crate::replication::registry::EncodeFullFn,
+        crate::replication::wire::ReplicatedTypeId,
+    )> = world
+        .resource::<ReplicationRegistry>()
+        .iter()
+        .map(|r| (r.rust_type_id, r.encode_full.clone(), r.wire_id))
+        .collect();
+
+    let tick = {
+        let clock = match world.get_resource_mut::<ReplicationClock>() {
+            Some(c) => c,
+            None => return,
+        };
+        clock.advance()
+    };
+
+    let change_read = match world.get_resource::<ReplicationChangeReader>() {
+        Some(reader) => world.change_read(&reader.0),
+        None => return,
+    };
+
+    let removals: Vec<_> = world
+        .resource_mut::<ReplicationRemovals>()
+        .drain()
+        .collect();
+    for key in removals {
+        world.resource_mut::<ReplicationState>().invalidate(key);
+        world
+            .resource_mut::<ReplicationTicks>()
+            .remove(key.0, key.1);
+        world
+            .resource_mut::<ReplicationAcks>()
+            .remove_membership(key);
+    }
+
+    for (rust_tid, encode_full, wire_id) in &registered_types {
+        let changed_entities: Vec<Entity> = world
+            .iter_component_changes_by_id(*rust_tid, change_read)
+            .map(|change| change.entity)
+            .collect();
+        for entity in changed_entities {
+            let Some(component) = world.get_component_ptr_by_id(entity, *rust_tid) else {
+                continue;
+            };
+            let key = (entity, *rust_tid);
+            let bytes = Arc::from(encode_full(component));
+            world.resource_mut::<ReplicationState>().insert(
+                key,
+                CacheEntry {
+                    bytes,
+                    wire_id: *wire_id,
+                },
+            );
+            world
+                .resource_mut::<ReplicationTicks>()
+                .mark_changed(entity, *rust_tid, tick);
+            world.resource_mut::<ReplicationAcks>().mark_dirty(key);
+        }
+    }
+
+    world
+        .resource_mut::<ReplicationChangeReader>()
+        .0
+        .commit(change_read);
+
+    let connections = world.resource::<Net>().connections();
+    if connections.is_empty() {
+        return;
+    }
+
+    let uninitialized_connections: Vec<_> = {
+        let acks = world.resource::<ReplicationAcks>();
+        connections
+            .iter()
+            .filter(|conn| {
+                !acks
+                    .get(**conn)
+                    .is_some_and(|state| state.membership_initialized())
+            })
+            .copied()
+            .collect()
+    };
+    if !uninitialized_connections.is_empty() {
+        let membership: Vec<_> = world.resource::<ReplicationState>().keys().collect();
+        let acks = world.resource_mut::<ReplicationAcks>();
+        for conn in uninitialized_connections {
+            acks.ensure(conn)
+                .initialize_membership(membership.iter().copied());
+        }
+    }
+
+    // Interest gating: when `feature = "interest"` is on AND the
+    // `InterestTracker` resource is installed, we additionally snapshot
+    // each connection's current relevancy set. Entries whose entity is
+    // not in the set are skipped during the delta build below. The
+    // tracker's `update` system runs in `LateUpdate` before this one (by
+    // convention; see `interest/plugin.rs::build` and the AllPlugins
+    // ordering note).
+    #[cfg(feature = "interest")]
+    let relevancy_sets: std::collections::HashMap<
+        crate::core::net::ConnectionId,
+        std::collections::HashSet<Entity>,
+    > = {
+        match world.get_resource::<crate::interest::InterestTracker>() {
+            Some(tracker) => connections
+                .iter()
+                // Only include clients the tracker knows about (registered
+                // via `add_client`). Unregistered clients keep the
+                // backwards-compatible behaviour of receiving everything.
+                .filter(|conn| tracker.has_client(**conn))
+                .map(|conn| {
+                    let set: std::collections::HashSet<Entity> =
+                        tracker.client_set(*conn).collect();
+                    (*conn, set)
+                })
+                .collect(),
+            None => std::collections::HashMap::new(),
+        }
+    };
+
+    #[cfg(feature = "interest")]
+    {
+        let relevancy_changes: Vec<_> = {
+            let acks = world.resource_mut::<ReplicationAcks>();
+            connections
+                .iter()
+                .map(|conn| {
+                    let (entered, became_unrestricted) =
+                        acks.replace_connection_relevancy(*conn, relevancy_sets.get(conn));
+                    (*conn, entered, became_unrestricted)
+                })
+                .collect()
+        };
+        for (conn, entered, became_unrestricted) in relevancy_changes {
+            let keys: Vec<_> = if became_unrestricted {
+                world.resource::<ReplicationState>().keys().collect()
+            } else {
+                let state = world.resource::<ReplicationState>();
+                entered
+                    .into_iter()
+                    .flat_map(|entity| state.keys_for_entity(entity))
+                    .collect()
+            };
+            if !keys.is_empty() {
+                world
+                    .resource_mut::<ReplicationAcks>()
+                    .ensure(conn)
+                    .mark_all_dirty(keys);
+            }
+        }
+    }
+
+    let budgets = world
+        .get_resource::<ReplicationBudgets>()
+        .copied()
+        .unwrap_or_default();
+    let max_message_frame_bytes = budgets
+        .max_frame_bytes_per_message
+        .min(crate::core::codec::MAX_FRAME_BYTES);
+    let conn_states: Vec<(crate::core::net::ConnectionId, usize, usize, Vec<_>)> = {
+        let acks = world.resource_mut::<ReplicationAcks>();
+        connections
+            .iter()
+            .map(|conn| {
+                let state = acks.ensure(*conn);
+                state.configure_pending_limits(
+                    budgets.max_pending_entries_per_connection,
+                    budgets.max_pending_snapshot_bytes_per_connection,
+                );
+                let pending_count = state.pending.len();
+                let pending_bytes = state.pending_snapshot_bytes();
+                let candidates =
+                    state.take_dirty_keys(budgets.max_candidates_per_connection_per_tick);
+                (*conn, pending_count, pending_bytes, candidates)
+            })
+            .collect()
+    };
+
+    // For each connection, build the list of outgoing entries.
+    let mut outbound: Vec<(
+        crate::core::net::ConnectionId,
+        ReplicationMessage,
+        Vec<PendingUpdate>,
+    )> = Vec::new();
+    let mut dirty_requeues = Vec::new();
+
+    for (conn, pending_count, pending_snapshot_bytes, candidates) in &conn_states {
+        // Per-connection relevancy filter. None => no interest gating in
+        // effect for this conn (either feature off, tracker missing, or
+        // the conn has no registered relevancy set). Some(empty) means
+        // "the tracker explicitly tracks this client but nothing is
+        // relevant"; in that case we ship nothing.
+        #[cfg(feature = "interest")]
+        let relevancy: Option<&std::collections::HashSet<Entity>> = relevancy_sets.get(conn);
+
+        let mut entries: Vec<DeltaEntry> = Vec::new();
+        let mut message_frame_bytes =
+            crate::core::codec::FRAME_HEADER_BYTES + ReplicationMessage::FIXED_ENCODED_BYTES;
+        let mut pending_updates: Vec<PendingUpdate> = Vec::new();
+        let mut projected_pending_count = *pending_count;
+        let mut projected_pending_bytes = *pending_snapshot_bytes;
+        let mut deferred_keys = Vec::new();
+
+        for (entity, rust_tid) in candidates {
+            // Interest gating: when the tracker is present and the client
+            // has a registered relevancy set, drop entities that are not
+            // in the set. Clients with no registered set continue to
+            // receive everything (backwards-compatible default).
+            #[cfg(feature = "interest")]
+            if let Some(set) = relevancy {
+                if !set.contains(entity) {
+                    continue;
+                }
+            }
+
+            let key = (*entity, *rust_tid);
+            if entries.len() >= budgets.max_entries_per_message {
+                deferred_keys.push(key);
+                continue;
+            }
+            let Some((wire_id, current_bytes)) = world
+                .resource::<ReplicationState>()
+                .by_key
+                .get(&key)
+                .map(|entry| (entry.wire_id, entry.bytes.clone()))
+            else {
+                continue;
+            };
+
+            let (baseline, pending_bytes) = {
+                let state = world.resource::<ReplicationAcks>().get(*conn).unwrap();
+                (
+                    state.baselines.get(&key).cloned(),
+                    state.latest_pending_bytes(key).cloned(),
+                )
+            };
+            let replace_existing = pending_bytes.is_some();
+            if baseline.is_some() && replace_existing {
+                continue;
+            }
+            if baseline.is_none()
+                && pending_bytes
+                    .as_ref()
+                    .is_some_and(|pending| *pending == current_bytes)
+            {
+                continue;
+            }
+            if baseline.is_none()
+                && ReplicationMessage::single_entry_frame_len(current_bytes.len())
+                    > max_message_frame_bytes
+            {
+                world
+                    .resource_mut::<ReplicationAcks>()
+                    .ensure(*conn)
+                    .mark_oversized(key);
+                tracing::warn!(
+                    target: "acacia_net::replication",
+                    "quarantined oversized replication value for {key:?}"
+                );
+                continue;
+            }
+
+            let previous_bytes = pending_bytes.as_ref().map_or(0, |bytes| bytes.len());
+            let candidate_count = projected_pending_count + usize::from(!replace_existing);
+            let candidate_bytes = projected_pending_bytes
+                .saturating_sub(previous_bytes)
+                .saturating_add(current_bytes.len());
+            if candidate_count > budgets.max_pending_entries_per_connection
+                || candidate_bytes > budgets.max_pending_snapshot_bytes_per_connection
+            {
+                deferred_keys.push(key);
+                continue;
+            }
+
+            let (full, payload) = if let Some(baseline_bytes) = baseline {
+                let encode_delta = world
+                    .resource::<ReplicationRegistry>()
+                    .by_rust(*rust_tid)
+                    .map(|record| record.encode_delta.clone());
+                if let (Some(ptr), Some(encode_delta)) = (
+                    world.get_component_ptr_by_id(*entity, *rust_tid),
+                    encode_delta,
+                ) {
+                    match encode_delta(ptr, baseline_bytes.as_ref()) {
+                        Some(delta) if delta.len() < current_bytes.len() => (false, delta),
+                        Some(_) => (true, current_bytes.to_vec()),
+                        None => continue,
+                    }
+                } else {
+                    continue;
+                }
+            } else {
+                (true, current_bytes.to_vec())
+            };
+
+            let entry = DeltaEntry {
+                entity: entity_bits(*entity),
+                type_id: wire_id.raw(),
+                full,
+                payload,
+            };
+            if ReplicationMessage::single_entry_frame_len(entry.payload.len())
+                > max_message_frame_bytes
+            {
+                world
+                    .resource_mut::<ReplicationAcks>()
+                    .ensure(*conn)
+                    .mark_oversized(key);
+                tracing::warn!(
+                    target: "acacia_net::replication",
+                    "quarantined oversized replication value for {key:?}"
+                );
+                continue;
+            }
+            let candidate_frame_bytes = message_frame_bytes.saturating_add(entry.encoded_len());
+            if candidate_frame_bytes > max_message_frame_bytes {
+                deferred_keys.push(key);
+                continue;
+            }
+            message_frame_bytes = candidate_frame_bytes;
+            entries.push(entry);
+            pending_updates.push(PendingUpdate {
+                entity: *entity,
+                component: *rust_tid,
+                bytes: current_bytes,
+                replace_existing,
+            });
+            projected_pending_count = candidate_count;
+            projected_pending_bytes = candidate_bytes;
+        }
+
+        if !deferred_keys.is_empty() {
+            dirty_requeues.push((*conn, deferred_keys));
+        }
+
+        if !entries.is_empty() {
+            outbound.push((*conn, ReplicationMessage { tick, entries }, pending_updates));
+        }
+    }
+
+    // Ship messages first. Pending state represents only payloads accepted by
+    // the runtime queue; failed sends remain dirty and are retried next tick.
+    let sender = world.resource::<Sender<ReplicationMessage>>().clone();
+    {
+        let acks = world.resource_mut::<ReplicationAcks>();
+        for (conn, keys) in dirty_requeues {
+            acks.ensure(conn).requeue_dirty(keys);
+        }
+    }
+    for (conn, msg, pending) in outbound {
+        let result = {
+            let state = world.resource_mut::<ReplicationAcks>().ensure(conn);
+            send_outbound_with(state, conn, msg, pending, |conn, msg| {
+                sender.send_ref(conn, msg)
+            })
+        };
+        if let Err(e) = result {
+            tracing::warn!(target: "acacia_net::replication", "net_sync send to {conn:?}: {e}");
+        }
+    }
+}
+
+pub(super) fn send_outbound_with(
+    state: &mut ConnectionAckState,
+    conn: crate::core::net::ConnectionId,
+    mut message: ReplicationMessage,
+    mut pending: Vec<PendingUpdate>,
+    mut send: impl FnMut(crate::core::net::ConnectionId, &ReplicationMessage) -> Result<(), NetError>,
+) -> Result<(), NetError> {
+    let tick = message.tick;
+    let mut deferred_tail = Vec::new();
+    debug_assert_eq!(message.entries.len(), pending.len());
+    debug_assert!(
+        pending
+            .iter()
+            .filter(|update| !update.replace_existing)
+            .count()
+            <= state.available_pending_slots()
+    );
+    loop {
+        match send(conn, &message) {
+            Ok(()) => break,
+            Err(NetError::FrameTooLarge(_)) if message.entries.len() > 1 => {
+                let retained = message.entries.len().div_ceil(2);
+                let _tail_entries = message.entries.split_off(retained);
+                let mut tail_pending = pending.split_off(retained);
+                tail_pending.append(&mut deferred_tail);
+                deferred_tail = tail_pending;
+            }
+            Err(NetError::FrameTooLarge(size)) => {
+                if let Some(update) = pending.first() {
+                    let key = (update.entity, update.component);
+                    state.mark_oversized(key);
+                    tracing::warn!(
+                        target: "acacia_net::replication",
+                        "quarantined replication value {key:?} after {size}-byte frame rejection"
+                    );
+                }
+                state.requeue_dirty(
+                    deferred_tail
+                        .iter()
+                        .map(|update| (update.entity, update.component)),
+                );
+                return Ok(());
+            }
+            Err(error) => {
+                state.requeue_dirty(
+                    pending
+                        .iter()
+                        .chain(deferred_tail.iter())
+                        .map(|update| (update.entity, update.component)),
+                );
+                return Err(error);
+            }
+        }
+    }
+    state.requeue_dirty(
+        deferred_tail
+            .iter()
+            .map(|update| (update.entity, update.component)),
+    );
+    for update in pending {
+        if update.replace_existing {
+            let inserted =
+                state.replace_pending(update.entity, update.component, tick, update.bytes);
+            debug_assert!(inserted);
+        } else {
+            let inserted =
+                state.insert_pending(update.entity, update.component, tick, update.bytes);
+            debug_assert!(inserted);
+        }
+    }
+    Ok(())
+}
+
+/// Build the raw bit-encoding of an `Entity` for wire transport.
+pub(super) fn entity_bits(e: acacia_core::Entity) -> u64 {
+    ((e.generation() as u64) << 32) | (e.index() as u64)
+}
