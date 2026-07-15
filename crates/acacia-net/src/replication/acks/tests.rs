@@ -1,4 +1,3 @@
-
 use super::*;
 
 #[test]
@@ -227,13 +226,14 @@ fn acknowledged_snapshot_stays_dirty_until_current_value_is_compared() {
 }
 
 #[test]
-fn newer_pending_snapshot_keeps_key_dirty_after_older_ack() {
+fn newer_unacknowledged_full_replaces_older_pending_snapshot() {
     let key = (Entity::new(1, 1), ComponentTypeId(7));
     let mut state = ConnectionAckState::new();
     state.initialize_membership([key]);
     state.insert_pending(key.0, key.1, 4, vec![4]);
     state.mark_dirty(key);
-    state.insert_pending(key.0, key.1, 5, vec![5]);
+    assert_eq!(state.take_dirty_keys(1), vec![key]);
+    state.replace_pending(key.0, key.1, 5, vec![5]);
 
     state.advance_ack(4);
 
@@ -241,7 +241,8 @@ fn newer_pending_snapshot_keeps_key_dirty_after_older_ack() {
     assert_eq!(state.pending[&key].tick, 5);
     assert!(state.dirty_keys().next().is_none());
     state.advance_ack(5);
-    assert_eq!(state.take_dirty_keys(1), vec![key]);
+    assert!(state.take_dirty_keys(1).is_empty());
+    assert_eq!(state.baselines[&key].as_ref(), [5]);
 }
 
 #[test]
@@ -356,6 +357,7 @@ fn dirty_during_flight_survives_until_ack_comparison() {
     let mut state = ConnectionAckState::new();
     state.initialize_membership([key]);
     state.take_dirty_keys(1);
+    state.baselines.insert(key, vec![0].into());
     assert!(state.insert_pending(key.0, key.1, 7, vec![1]));
 
     state.mark_dirty(key);
@@ -364,6 +366,34 @@ fn dirty_during_flight_survives_until_ack_comparison() {
 
     assert_eq!(state.take_dirty_keys(1), vec![key]);
     assert_eq!(state.baselines[&key].as_ref(), [1]);
+}
+
+#[test]
+fn changed_unacknowledged_full_snapshot_is_immediately_retryable() {
+    let key = (Entity::new(1, 1), ComponentTypeId(42));
+    let mut state = ConnectionAckState::new();
+    state.initialize_membership([key]);
+    state.take_dirty_keys(1);
+    assert!(state.insert_pending(key.0, key.1, 7, vec![1]));
+
+    state.mark_dirty(key);
+
+    assert_eq!(state.take_dirty_keys(1), vec![key]);
+    assert!(state.dirty_during_flight.is_empty());
+}
+
+#[test]
+fn acknowledgement_clears_only_the_heartbeat_it_covers() {
+    let key = (Entity::new(1, 1), ComponentTypeId(42));
+    let mut state = ConnectionAckState::new();
+    state.insert_pending(key.0, key.1, 2, vec![2]);
+    state.record_sent_message(Some(2));
+
+    state.advance_ack(1);
+    assert!(state.heartbeat_due());
+
+    state.advance_ack(2);
+    assert!(!state.heartbeat_due());
 }
 
 #[test]

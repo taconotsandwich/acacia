@@ -20,6 +20,7 @@ pub(super) struct PendingUpdate {
     pub(super) component: ComponentTypeId,
     pub(super) bytes: Arc<[u8]>,
     pub(super) replace_existing: bool,
+    pub(super) schedule_heartbeat: bool,
 }
 
 // ---------------------------------------------------------------------------
@@ -213,7 +214,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
     let max_message_frame_bytes = budgets
         .max_frame_bytes_per_message
         .min(crate::core::codec::MAX_FRAME_BYTES);
-    let conn_states: Vec<(crate::core::net::ConnectionId, usize, usize, Vec<_>)> = {
+    let conn_states: Vec<(crate::core::net::ConnectionId, usize, usize, bool, Vec<_>)> = {
         let acks = world.resource_mut::<ReplicationAcks>();
         connections
             .iter()
@@ -223,11 +224,18 @@ pub(crate) fn net_sync_server(world: &mut World) {
                     budgets.max_pending_entries_per_connection,
                     budgets.max_pending_snapshot_bytes_per_connection,
                 );
-                let pending_count = state.pending.len();
+                let pending_count = state.pending_records().len();
                 let pending_bytes = state.pending_snapshot_bytes();
+                let heartbeat_due = state.heartbeat_due();
                 let candidates =
                     state.take_dirty_keys(budgets.max_candidates_per_connection_per_tick);
-                (*conn, pending_count, pending_bytes, candidates)
+                (
+                    *conn,
+                    pending_count,
+                    pending_bytes,
+                    heartbeat_due,
+                    candidates,
+                )
             })
             .collect()
     };
@@ -240,7 +248,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
     )> = Vec::new();
     let mut dirty_requeues = Vec::new();
 
-    for (conn, pending_count, pending_snapshot_bytes, candidates) in &conn_states {
+    for (conn, pending_count, pending_snapshot_bytes, heartbeat_due, candidates) in &conn_states {
         // Per-connection relevancy filter. None => no interest gating in
         // effect for this conn (either feature off, tracker missing, or
         // the conn has no registered relevancy set). Some(empty) means
@@ -291,6 +299,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 )
             };
             let replace_existing = pending_bytes.is_some();
+            let has_acknowledged_baseline = baseline.is_some();
             if baseline.is_some() && replace_existing {
                 continue;
             }
@@ -303,7 +312,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
             }
             if baseline.is_none()
                 && ReplicationMessage::single_entry_frame_len(current_bytes.len())
-                    > max_message_frame_bytes
+                    > crate::core::codec::MAX_FRAME_BYTES
             {
                 world
                     .resource_mut::<ReplicationAcks>()
@@ -315,7 +324,6 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 );
                 continue;
             }
-
             let previous_bytes = pending_bytes.as_ref().map_or(0, |bytes| bytes.len());
             let candidate_count = projected_pending_count + usize::from(!replace_existing);
             let candidate_bytes = projected_pending_bytes
@@ -355,9 +363,9 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 full,
                 payload,
             };
-            if ReplicationMessage::single_entry_frame_len(entry.payload.len())
-                > max_message_frame_bytes
-            {
+            let single_entry_frame_bytes =
+                ReplicationMessage::single_entry_frame_len(entry.payload.len());
+            if single_entry_frame_bytes > crate::core::codec::MAX_FRAME_BYTES {
                 world
                     .resource_mut::<ReplicationAcks>()
                     .ensure(*conn)
@@ -366,6 +374,10 @@ pub(crate) fn net_sync_server(world: &mut World) {
                     target: "acacia_net::replication",
                     "quarantined oversized replication value for {key:?}"
                 );
+                continue;
+            }
+            if single_entry_frame_bytes > max_message_frame_bytes {
+                deferred_keys.push(key);
                 continue;
             }
             let candidate_frame_bytes = message_frame_bytes.saturating_add(entry.encoded_len());
@@ -380,6 +392,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 component: *rust_tid,
                 bytes: current_bytes,
                 replace_existing,
+                schedule_heartbeat: !has_acknowledged_baseline,
             });
             projected_pending_count = candidate_count;
             projected_pending_bytes = candidate_bytes;
@@ -389,7 +402,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
             dirty_requeues.push((*conn, deferred_keys));
         }
 
-        if !entries.is_empty() {
+        if !entries.is_empty() || *heartbeat_due {
             outbound.push((*conn, ReplicationMessage { tick, entries }, pending_updates));
         }
     }
@@ -475,6 +488,11 @@ pub(super) fn send_outbound_with(
             .iter()
             .map(|update| (update.entity, update.component)),
     );
+    let heartbeat_due_tick = pending
+        .iter()
+        .any(|update| update.schedule_heartbeat)
+        .then_some(tick);
+    state.record_sent_message(heartbeat_due_tick);
     for update in pending {
         if update.replace_existing {
             let inserted =

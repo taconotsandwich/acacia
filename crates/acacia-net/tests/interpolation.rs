@@ -501,7 +501,20 @@ fn standalone_interpolation_replaces_unacknowledged_pending_history() {
         .get(connection)
         .unwrap();
     assert!(state.baselines.is_empty());
-    assert_eq!(state.pending.len(), 1);
+    assert_eq!(state.pending_records().len(), 1);
+
+    server.update();
+    client.update();
+    let tick_after_one_shot_heartbeat = client.world.resource::<RenderClock>().latest_server_tick;
+    for _ in 0..5 {
+        server.update();
+        client.update();
+    }
+    assert_eq!(
+        client.world.resource::<RenderClock>().latest_server_tick,
+        tick_after_one_shot_heartbeat,
+        "idle no-ack clients must not receive endless heartbeat messages"
+    );
 }
 
 // ---------------------------------------------------------------------------

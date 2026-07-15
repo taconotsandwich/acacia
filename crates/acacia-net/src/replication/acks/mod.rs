@@ -71,7 +71,7 @@ pub struct ConnectionAckState {
     /// the client applied before the next delta is encoded.
     ///
     /// Bounded by both entry count and snapshot bytes.
-    pub pending: HashMap<(Entity, ComponentTypeId), PendingRecord>,
+    pending: HashMap<(Entity, ComponentTypeId), PendingRecord>,
     pending_snapshot_bytes: usize,
     max_pending_entries: usize,
     max_pending_snapshot_bytes: usize,
@@ -81,6 +81,7 @@ pub struct ConnectionAckState {
     cold_order: VecDeque<(Entity, ComponentTypeId)>,
     dirty_during_flight: HashSet<(Entity, ComponentTypeId)>,
     oversized: HashSet<(Entity, ComponentTypeId)>,
+    heartbeat_due_tick: Option<u32>,
     prefer_hot: bool,
     membership_initialized: bool,
     #[cfg(feature = "interest")]
@@ -102,6 +103,7 @@ impl Default for ConnectionAckState {
             cold_order: VecDeque::new(),
             dirty_during_flight: HashSet::new(),
             oversized: HashSet::new(),
+            heartbeat_due_tick: None,
             prefer_hot: true,
             membership_initialized: false,
             #[cfg(feature = "interest")]
@@ -145,6 +147,7 @@ impl ConnectionAckState {
         self.pending.insert(key, PendingRecord { tick, snapshot });
         self.hot_dirty.remove(&key);
         self.cold_dirty.remove(&key);
+        self.debug_assert_pending_accounting();
         true
     }
 
@@ -189,8 +192,10 @@ impl ConnectionAckState {
         if self.membership_initialized {
             self.oversized.remove(&key);
             if self.pending.contains_key(&key) {
-                self.dirty_during_flight.insert(key);
-                return;
+                if self.baselines.contains_key(&key) {
+                    self.dirty_during_flight.insert(key);
+                    return;
+                }
             }
             self.requeue_dirty([key]);
         }
@@ -300,6 +305,14 @@ impl ConnectionAckState {
         self.max_pending_entries.saturating_sub(self.pending.len())
     }
 
+    pub(crate) fn heartbeat_due(&self) -> bool {
+        self.heartbeat_due_tick.is_some()
+    }
+
+    pub(crate) fn record_sent_message(&mut self, heartbeat_due_tick: Option<u32>) {
+        self.heartbeat_due_tick = heartbeat_due_tick;
+    }
+
     pub(crate) fn latest_pending_bytes(
         &self,
         key: (Entity, ComponentTypeId),
@@ -309,6 +322,10 @@ impl ConnectionAckState {
 
     pub fn pending_snapshot_bytes(&self) -> usize {
         self.pending_snapshot_bytes
+    }
+
+    pub fn pending_records(&self) -> &HashMap<(Entity, ComponentTypeId), PendingRecord> {
+        &self.pending
     }
 
     pub(crate) fn replace_pending(
@@ -342,6 +359,7 @@ impl ConnectionAckState {
         self.cold_order.retain(|queued| *queued != key);
         self.dirty_during_flight.remove(&key);
         self.oversized.remove(&key);
+        self.debug_assert_pending_accounting();
     }
 
     /// Promote any pending entries whose tick is <= `ack_tick` into the
@@ -381,6 +399,13 @@ impl ConnectionAckState {
         }
         self.requeue_dirty(changed_during_flight);
         self.last_acked_tick = ack_tick;
+        if self
+            .heartbeat_due_tick
+            .is_some_and(|tick| !matches!(cmp_tick(tick, ack_tick), Ordering::Greater))
+        {
+            self.heartbeat_due_tick = None;
+        }
+        self.debug_assert_pending_accounting();
         self.last_acked_tick
     }
 
@@ -434,6 +459,17 @@ impl ConnectionAckState {
             .values()
             .map(|record| record.snapshot.len())
             .sum();
+        self.debug_assert_pending_accounting();
+    }
+
+    fn debug_assert_pending_accounting(&self) {
+        debug_assert_eq!(
+            self.pending_snapshot_bytes,
+            self.pending
+                .values()
+                .map(|record| record.snapshot.len())
+                .sum::<usize>()
+        );
     }
 
     #[cfg(feature = "interest")]

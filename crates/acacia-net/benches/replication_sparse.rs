@@ -108,7 +108,7 @@ fn bench_large_sparse_replication(c: &mut Criterion) {
                 .resource::<ReplicationAcks>()
                 .get(connection)
                 .is_some_and(|state| {
-                    state.baselines.len() == ENTITY_COUNT && state.pending.is_empty()
+                    state.baselines.len() == ENTITY_COUNT && state.pending_records().is_empty()
                 })
         }
     ));
