@@ -1,18 +1,28 @@
 use std::net::SocketAddr;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::core::auth::ClientData;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::core::clock::Instant;
 use crate::core::error::NetError;
+use crate::core::runtime::{NetCommand, NetRuntimeHandle, RuntimeOwner};
 use crate::core::transport::TransportConfig;
 
 use super::{
-    managed_play_start_admission, ConnectionId, NetworkSession, SessionRole, SessionState,
-    SessionStatus,
+    managed_play_start_admission, ConnectionId, NetState, NetStats, NetworkSession, SessionRole,
+    SessionState, SessionStatus,
 };
 
 impl NetworkSession {
+    pub(crate) fn new(runtime: NetRuntimeHandle, owner: Arc<RuntimeOwner>) -> Self {
+        Self {
+            state: Arc::new(Mutex::new(NetState::default())),
+            runtime,
+            owner,
+        }
+    }
+
     /// Start a client endpoint and begin connecting to `addr`.
     pub fn start_client(&self, addr: SocketAddr) -> Result<ConnectionId, NetError> {
         let _admission = managed_play_start_admission()?;
@@ -342,6 +352,51 @@ impl NetworkSession {
             ));
         }
         self.start_client_inner(addr, Some(transport))
+    }
+
+    /// Close a connection. `NetEvent::Disconnected` follows.
+    pub fn disconnect(&self, conn: ConnectionId) -> Result<(), NetError> {
+        self.runtime.send(NetCommand::Disconnect(conn))
+    }
+
+    /// W8.5 fix A5: cancel a pending `connect`. If the handshake has not
+    /// yet completed the in-flight attempt is dropped; if it has, this is
+    /// equivalent to `disconnect`.
+    ///
+    /// W9 C-B3: `connect(addr)` is now idempotent — repeated calls return
+    /// the same `ConnectionId` while a dial is in flight. Reconnect
+    /// loops therefore no longer accumulate parallel dials; explicit
+    /// `cancel_connect` is only needed to abandon a dial without
+    /// transitioning through the connected state.
+    ///
+    /// W10 #12: returns `Result` so the caller can distinguish "cancel
+    /// posted" from "command queue closed". The dedup-map entry is
+    /// always dropped first regardless of queue state.
+    pub fn cancel_connect(&self, conn: ConnectionId) -> Result<(), NetError> {
+        // Drop the dedup-map entry first so a subsequent `connect(addr)`
+        // issues a fresh dial rather than returning the cancelled id.
+        self.clear_pending_dial_for(conn);
+        self.runtime.send(NetCommand::CancelConnect(conn))
+    }
+
+    /// Snapshot of currently-known connections.
+    pub fn connections(&self) -> Vec<ConnectionId> {
+        self.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .connections
+            .clone()
+    }
+
+    /// Snapshot current runtime counters.
+    pub fn stats(&self) -> NetStats {
+        self.runtime.stats()
+    }
+
+    /// Generation-scoped number of ECS lifecycle records discarded because
+    /// the bounded engine event queue overflowed.
+    pub fn engine_events_dropped(&self) -> u64 {
+        self.runtime.engine_events_dropped()
     }
 }
 
