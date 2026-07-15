@@ -11,9 +11,12 @@ internal readonly record struct EmittedLifecycleDescriptor(
     ulong TypeId,
     byte CallbackBit,
     byte AccessMode,
-    bool HasManagedStateDomain);
+    IReadOnlyList<ulong> ManagedStateTypeIds)
+{
+    internal bool HasManagedStateDomain => ManagedStateTypeIds.Count != 0;
+}
 
-internal static class LifecycleDescriptorFixtureBuilder
+internal static partial class LifecycleDescriptorFixtureBuilder
 {
     private const string Namespace = "Acacia.Weaver.LifecycleFixtures";
 
@@ -37,6 +40,9 @@ internal static class LifecycleDescriptorFixtureBuilder
         AddStateMachineScript(assembly.MainModule, "AsyncScript", async: true);
         AddStateMachineScript(assembly.MainModule, "IteratorScript", async: false);
         AddForeignFieldScript(assembly.MainModule);
+        AddArrayOpcodeScripts(assembly.MainModule);
+        AddBaseHierarchyScripts(assembly.MainModule);
+        AddAmbiguousVirtualDispatchScripts(assembly.MainModule);
         assembly.Write(target);
         return target;
     }
@@ -71,17 +77,23 @@ internal static class LifecycleDescriptorFixtureBuilder
             ulong typeId = unchecked((ulong)(long)instructions[start].Operand);
             byte callback = checked((byte)(int)instructions[start + 1].Operand);
             byte mode = checked((byte)(int)instructions[start + 2].Operand);
-            bool hasDomain = false;
+            var writeValues = new List<ulong>();
             for (int cursor = start + 3; cursor < index; cursor++)
             {
-                if (instructions[cursor].OpCode.Code == Code.Ldc_I8 &&
-                    unchecked((ulong)(long)instructions[cursor].Operand) ==
-                    LifecycleDescriptorModel.ManagedScriptStateDomain)
-                {
-                    hasDomain = true;
-                }
+                if (instructions[cursor].OpCode.Code == Code.Ldc_I8)
+                    writeValues.Add(unchecked((ulong)(long)instructions[cursor].Operand));
             }
-            result.Add(new EmittedLifecycleDescriptor(typeId, callback, mode, hasDomain));
+            var managedStateTypeIds = new List<ulong>();
+            for (int cursor = 0; cursor + 1 < writeValues.Count; cursor += 2)
+            {
+                if (writeValues[cursor] == LifecycleDescriptorModel.ManagedScriptStateDomain)
+                    managedStateTypeIds.Add(writeValues[cursor + 1]);
+            }
+            result.Add(new EmittedLifecycleDescriptor(
+                typeId,
+                callback,
+                mode,
+                managedStateTypeIds));
         }
         return result;
     }

@@ -85,7 +85,13 @@ internal static class LifecycleDescriptorEmitter
             Insert(il, before, OpCodes.Ldc_I4, (int)descriptor.AccessMode);
             EmitEmptyKeys(il, before, target.Module.TypeSystem.UInt64);
             if (descriptor.AccessMode == LifecycleAccessMode.Declared)
-                EmitManagedStateWrite(il, before, descriptor.TypeId, target.Module.TypeSystem.UInt64);
+            {
+                EmitManagedStateWrites(
+                    il,
+                    before,
+                    descriptor.ManagedStateTypeIds,
+                    target.Module.TypeSystem.UInt64);
+            }
             else
                 EmitEmptyKeys(il, before, target.Module.TypeSystem.UInt64);
             Insert(il, before, OpCodes.Call, registration);
@@ -102,22 +108,34 @@ internal static class LifecycleDescriptorEmitter
         Insert(il, before, OpCodes.Newarr, uint64);
     }
 
-    private static void EmitManagedStateWrite(
+    private static void EmitManagedStateWrites(
         ILProcessor il,
         Instruction before,
-        ulong typeId,
+        IReadOnlyList<ulong> typeIds,
         TypeReference uint64)
     {
-        Insert(il, before, OpCodes.Ldc_I4_2);
+        Insert(il, before, OpCodes.Ldc_I4, checked(typeIds.Count * 2));
         Insert(il, before, OpCodes.Newarr, uint64);
+        for (int index = 0; index < typeIds.Count; index++)
+        {
+            EmitArrayElement(
+                il,
+                before,
+                index * 2,
+                LifecycleDescriptorModel.ManagedScriptStateDomain);
+            EmitArrayElement(il, before, index * 2 + 1, typeIds[index]);
+        }
+    }
+
+    private static void EmitArrayElement(
+        ILProcessor il,
+        Instruction before,
+        int index,
+        ulong value)
+    {
         Insert(il, before, OpCodes.Dup);
-        Insert(il, before, OpCodes.Ldc_I4_0);
-        Insert(il, before, OpCodes.Ldc_I8,
-            unchecked((long)LifecycleDescriptorModel.ManagedScriptStateDomain));
-        Insert(il, before, OpCodes.Stelem_I8);
-        Insert(il, before, OpCodes.Dup);
-        Insert(il, before, OpCodes.Ldc_I4_1);
-        Insert(il, before, OpCodes.Ldc_I8, unchecked((long)typeId));
+        Insert(il, before, OpCodes.Ldc_I4, index);
+        Insert(il, before, OpCodes.Ldc_I8, unchecked((long)value));
         Insert(il, before, OpCodes.Stelem_I8);
     }
 

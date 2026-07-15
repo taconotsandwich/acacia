@@ -1,4 +1,5 @@
 using Acacia.Weaver.Passes;
+using Mono.Cecil;
 using Xunit;
 
 namespace Acacia.Weaver.Tests;
@@ -28,10 +29,15 @@ public sealed class LifecycleDescriptorPassTests
                 .OrderBy(descriptor => descriptor.CallbackBit)
                 .ToArray();
             Assert.Equal(8, pureDescriptors.Length);
-            Assert.All(pureDescriptors, descriptor =>
+            Assert.All(pureDescriptors.Take(6), descriptor =>
             {
                 Assert.Equal((byte)LifecycleAccessMode.Declared, descriptor.AccessMode);
                 Assert.True(descriptor.HasManagedStateDomain);
+            });
+            Assert.All(pureDescriptors.Skip(6), descriptor =>
+            {
+                Assert.Equal((byte)LifecycleAccessMode.WorldExclusive, descriptor.AccessMode);
+                Assert.False(descriptor.HasManagedStateDomain);
             });
 
             ulong opaque = LifecycleDescriptorFixtureBuilder.TypeId("OpaqueScript");
@@ -72,6 +78,120 @@ public sealed class LifecycleDescriptorPassTests
 
             Assert.Equal((byte)LifecycleAccessMode.WorldExclusive, descriptor.AccessMode);
             Assert.False(descriptor.HasManagedStateDomain);
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(assembly)!, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Array_element_opcodes_fail_closed()
+    {
+        string assembly = LifecycleDescriptorFixtureBuilder.Stage();
+        try
+        {
+            Weaver.Run(new WeaveOptions(
+                assembly,
+                LifecycleDescriptorFixtureBuilder.ReferencePaths,
+                Import: true));
+            IReadOnlyList<EmittedLifecycleDescriptor> descriptors =
+                LifecycleDescriptorFixtureBuilder.ReadDescriptors(assembly);
+
+            foreach (string scriptName in LifecycleDescriptorFixtureBuilder.ArrayOpcodeScriptNames)
+            {
+                EmittedLifecycleDescriptor descriptor = descriptors.Single(candidate =>
+                    candidate.TypeId == LifecycleDescriptorFixtureBuilder.TypeId(scriptName));
+                Assert.Equal((byte)LifecycleAccessMode.WorldExclusive, descriptor.AccessMode);
+                Assert.Empty(descriptor.ManagedStateTypeIds);
+            }
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(assembly)!, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Declared_descriptors_include_custom_base_state_keys()
+    {
+        string assembly = LifecycleDescriptorFixtureBuilder.Stage();
+        try
+        {
+            Weaver.Run(new WeaveOptions(
+                assembly,
+                LifecycleDescriptorFixtureBuilder.ReferencePaths,
+                Import: true));
+            IReadOnlyList<EmittedLifecycleDescriptor> descriptors =
+                LifecycleDescriptorFixtureBuilder.ReadDescriptors(assembly);
+            ulong sharedBase = LifecycleDescriptorFixtureBuilder.TypeId("SharedBaseScript");
+
+            foreach (string scriptName in new[] { "SharedLeftScript", "SharedRightScript" })
+            {
+                ulong script = LifecycleDescriptorFixtureBuilder.TypeId(scriptName);
+                EmittedLifecycleDescriptor descriptor = descriptors.Single(candidate =>
+                    candidate.TypeId == script);
+                Assert.Equal((byte)LifecycleAccessMode.Declared, descriptor.AccessMode);
+                Assert.Equal(new[] { script, sharedBase }, descriptor.ManagedStateTypeIds);
+            }
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(assembly)!, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Base_typed_virtual_receiver_fails_closed_for_sealed_script()
+    {
+        string assembly = LifecycleDescriptorFixtureBuilder.Stage();
+        try
+        {
+            Weaver.Run(new WeaveOptions(
+                assembly,
+                LifecycleDescriptorFixtureBuilder.ReferencePaths,
+                Import: true));
+            EmittedLifecycleDescriptor descriptor =
+                LifecycleDescriptorFixtureBuilder.ReadDescriptors(assembly)
+                    .Single(candidate => candidate.TypeId ==
+                        LifecycleDescriptorFixtureBuilder.TypeId(
+                            "AmbiguousVirtualReceiverScript"));
+
+            Assert.Equal((byte)LifecycleAccessMode.WorldExclusive, descriptor.AccessMode);
+            Assert.Empty(descriptor.ManagedStateTypeIds);
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(assembly)!, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Unresolved_script_hierarchy_fails_closed()
+    {
+        string assembly = LifecycleDescriptorFixtureBuilder.Stage();
+        try
+        {
+            using var definition = AssemblyDefinition.ReadAssembly(assembly);
+            ModuleDefinition module = definition.MainModule;
+            TypeDefinition script = module.GetType(
+                "Acacia.Weaver.LifecycleFixtures.PureScript");
+            var missingAssembly = new AssemblyNameReference(
+                "Missing.ScriptBase",
+                new Version(1, 0));
+            module.AssemblyReferences.Add(missingAssembly);
+            script.BaseType = new TypeReference(
+                "Missing",
+                "ScriptBase",
+                module,
+                missingAssembly);
+
+            IReadOnlyList<LifecycleDescriptor> descriptors =
+                LifecycleDescriptorAnalysis.AnalyzeScript(module, script);
+
+            Assert.Equal(8, descriptors.Count);
+            Assert.All(descriptors, descriptor =>
+                Assert.Equal(LifecycleAccessMode.WorldExclusive, descriptor.AccessMode));
         }
         finally
         {

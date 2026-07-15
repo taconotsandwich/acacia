@@ -12,14 +12,16 @@ internal enum LifecycleAccessMode : byte
 internal readonly record struct LifecycleCallback(
     string InterfaceFullName,
     string MethodName,
-    byte Bit);
+    byte Bit,
+    bool RequiresExclusiveRuntime = false);
 
 internal sealed record LifecycleDescriptor(
     TypeDefinition Script,
     MethodDefinition Callback,
     ulong TypeId,
     byte CallbackBit,
-    LifecycleAccessMode AccessMode);
+    LifecycleAccessMode AccessMode,
+    IReadOnlyList<ulong> ManagedStateTypeIds);
 
 internal static class LifecycleDescriptorModel
 {
@@ -34,7 +36,7 @@ internal static class LifecycleDescriptorModel
             new("Acacia.Engine.IFixedUpdate", "FixedUpdate", 1 << 3),
             new("Acacia.Engine.ILateUpdate", "LateUpdate", 1 << 4),
             new("Acacia.Engine.IOnEnable", "OnEnable", 1 << 5),
-            new("Acacia.Engine.IOnDisable", "OnDisable", 1 << 6),
-            new("Acacia.Engine.IOnDestroy", "OnDestroy", 1 << 7),
+            new("Acacia.Engine.IOnDisable", "OnDisable", 1 << 6, true),
+            new("Acacia.Engine.IOnDestroy", "OnDestroy", 1 << 7, true),
         };
 }

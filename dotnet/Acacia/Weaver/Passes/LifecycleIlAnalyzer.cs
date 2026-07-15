@@ -78,10 +78,7 @@ internal sealed class LifecycleIlAnalyzer
                 return false;
             bool staticallyBound = method.IsFinal ||
                 !method.IsVirtual ||
-                method.DeclaringType.IsSealed ||
-                (_script.IsSealed && LifecycleCallbackResolver.IsScriptOwnedType(
-                    method.DeclaringType,
-                    _script));
+                method.DeclaringType.IsSealed;
             if (!staticallyBound)
                 return false;
         }
@@ -168,7 +165,28 @@ internal sealed class LifecycleIlAnalyzer
         Code.Refanyval or
         Code.Ldftn or
         Code.Ldvirtftn or
+        Code.Ldelem_I or
+        Code.Ldelem_I1 or
+        Code.Ldelem_I2 or
+        Code.Ldelem_I4 or
+        Code.Ldelem_I8 or
+        Code.Ldelem_U1 or
+        Code.Ldelem_U2 or
+        Code.Ldelem_U4 or
+        Code.Ldelem_R4 or
+        Code.Ldelem_R8 or
+        Code.Ldelem_Ref or
+        Code.Ldelem_Any or
         Code.Ldelema or
+        Code.Stelem_I or
+        Code.Stelem_I1 or
+        Code.Stelem_I2 or
+        Code.Stelem_I4 or
+        Code.Stelem_I8 or
+        Code.Stelem_R4 or
+        Code.Stelem_R8 or
+        Code.Stelem_Ref or
+        Code.Stelem_Any or
         Code.Ldflda or
         Code.Ldsflda or
         Code.Unaligned or
