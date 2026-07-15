@@ -1,46 +1,67 @@
+mod error;
+mod plan;
+mod publication;
+mod schema;
+
+pub use error::EcsIrClientApplyError;
+use plan::{
+    BatchPlan, ClientCommit, ClientOwnershipState, ClientReferenceMappingState,
+    ClientReplicationState, DespawnPlan, EntityMutationInput, EntityPlan, EntityTarget,
+    PreparedIncoming, ReferencePlan, RemovalPlan, ScriptOwnership, ScriptStorageWrite,
+    SpawnLeasePlan, SpawnPlan, TouchedScript,
+};
+use publication::prepare_storage_publication;
+use schema::{
+    client_schema_key, snapshot_metadata, validate_cleanup_schema, CompiledClientSchema,
+    CompiledRequirementPlan, MetadataSnapshot, ScriptMetadata,
+};
+
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::num::NonZeroU64;
 
 use acacia_core::{ComponentTypeId, Entity, Resource};
 use acacia_ecs::World;
 use acacia_scripting_core::field_map::{
-    DynamicFieldDefault, FieldBlobEntry, FieldMapResource, FIELD_TAG_REFERENCE_RID,
+    DynamicFieldDefault, FieldBlobEntry, FIELD_TAG_REFERENCE_RID,
 };
 use acacia_scripting_core::managed_dispatch::{
     dispatch_controls, dispatch_reference_retirements, has_managed_dispatch_callback,
     ActiveManagedDispatchSerial, DispatchControlBatch,
 };
 use acacia_scripting_core::reference_table::{
-    CollectedReference, ReferencePayload, ReferenceTableError, ScriptReferenceTable,
+    CollectedReference, ReferencePayload, ScriptReferenceTable,
 };
-use acacia_scripting_core::script_packet::{OwnerKey, RetirementIdentity};
+use acacia_scripting_core::script_packet::RetirementIdentity;
 use acacia_scripting_core::script_teardown::{
     fire_entity_reference_teardown, fire_entity_script_teardown, fire_script_teardown,
     with_script_entity_retiring, ScriptTeardownObserverInstalled,
 };
 use acacia_scripting_core::{
-    advance_script_storage_mutation_publication, begin_script_storage_mutation_publication,
     DynamicFieldValue, DynamicScriptFields, GCHandle, ManagedScriptEntry, ManagedScriptStore,
-    PendingScriptFieldOrigin, PendingScriptFields, ScriptDispatchScope, ScriptSlot,
-    ScriptStorageMutation, ScriptStorageMutationPublication, ScriptTypeId, ScriptTypeMap,
+    PendingScriptFieldOrigin, PendingScriptFields, ScriptDispatchScope, ScriptSlot, ScriptTypeId,
 };
-use thiserror::Error;
+
+#[cfg(test)]
+use acacia_scripting_core::field_map::FieldMapResource;
+#[cfg(test)]
+use acacia_scripting_core::script_packet::OwnerKey;
+#[cfg(test)]
+use acacia_scripting_core::ScriptTypeMap;
 
 use crate::core::net::ConnectionId;
 
 use super::ecs_ir_wire::{EcsIrAck, EcsIrScriptKey, EcsIrSnapshotBatch};
 use super::entity::{
-    InboundEntityDomain, InboundEntityLeaseState, NetworkEntityError, NetworkEntityId,
-    NetworkEntityMappings, MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER, MAX_NETWORK_ENTITY_PEERS,
+    InboundEntityDomain, InboundEntityLeaseState, NetworkEntityId, NetworkEntityMappings,
+    MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER, MAX_NETWORK_ENTITY_PEERS,
 };
-use super::schema::{ScriptSchemaDigest, MAX_SCRIPT_SCHEMA_ROWS};
 use super::script::{
-    decode_script_snapshot, prepare_script_snapshot, PreparedScriptApply,
-    PreparedScriptStorageApply, ScriptReplicationCatalog, ScriptReplicationError,
+    decode_script_snapshot, prepare_script_snapshot, PreparedScriptStorageApply,
+    ScriptReplicationCatalog,
 };
 use super::script_reference::{
     resolve_script_reference_fields_in_transaction, NetworkReferenceApplyContext,
-    NetworkReferenceMap, ScriptReferenceCompositionError, MAX_NETWORK_REFERENCES_PER_ENTITY,
+    NetworkReferenceMap, MAX_NETWORK_REFERENCES_PER_ENTITY,
 };
 
 pub const MAX_ECS_IR_CLIENT_NETWORK_REFERENCES: usize = MAX_NETWORK_REFERENCES_PER_ENTITY * 16;
@@ -382,689 +403,6 @@ impl EcsIrClientReplication {
 
 impl Resource for EcsIrClientReplication {}
 
-#[derive(Debug, Error)]
-pub enum EcsIrClientApplyError {
-    #[error("ECS IR sequence from peer {peer:?} replayed {actual} after {previous}")]
-    SequenceReplay {
-        peer: ConnectionId,
-        previous: NonZeroU64,
-        actual: NonZeroU64,
-    },
-    #[error("ECS IR sequence from peer {peer:?} has a gap: expected {expected}, got {actual}")]
-    SequenceGap {
-        peer: ConnectionId,
-        expected: NonZeroU64,
-        actual: NonZeroU64,
-    },
-    #[error("ECS IR sequence space for peer {peer:?} is exhausted")]
-    SequenceExhausted { peer: ConnectionId },
-    #[error("ECS IR client peer count exceeds the limit {limit}")]
-    PeerLimit { limit: usize },
-    #[error("ECS IR client network-reference entity count exceeds the per-peer limit {limit}")]
-    ReferenceEntityLimit { limit: usize },
-    #[error(
-        "ECS IR client network-reference mappings would use {actual}, exceeding the aggregate limit {limit}"
-    )]
-    ReferenceMappingLimit { limit: usize, actual: usize },
-    #[error("the installed script dispatch scope rejected the ECS IR operation")]
-    DispatchScopeRejected,
-    #[error("the installed script dispatch scope did not invoke the ECS IR operation")]
-    DispatchScopeInvocation,
-    #[error("ECS IR client managed mutation requires ScriptDispatchScope")]
-    MissingDispatchScope,
-    #[error("ECS IR client mutation cannot reenter active managed dispatch {serial}")]
-    ManagedDispatchReentry { serial: u64 },
-    #[error("ECS IR client requires NetworkEntityMappings")]
-    MissingMappings,
-    #[error("ECS IR client requires ScriptTypeMap")]
-    MissingScriptTypes,
-    #[error("ECS IR client requires FieldMapResource")]
-    MissingFieldMap,
-    #[error("ECS IR client requires ManagedScriptStore")]
-    MissingManagedScriptStore,
-    #[error("ECS IR client has active script ownership but no compiled cleanup schema")]
-    MissingCleanupSchema,
-    #[error(
-        "ECS IR cleanup schema changed after ownership was recorded: registration {compiled_registration}->{active_registration}, field map {compiled_field_map}->{active_field_map}"
-    )]
-    CleanupSchemaChanged {
-        compiled_registration: u64,
-        active_registration: u64,
-        compiled_field_map: u64,
-        active_field_map: u64,
-    },
-    #[error(
-        "script registration changed after catalog discovery: catalog {catalog}, active {active}"
-    )]
-    RegistrationRevisionMismatch { catalog: u64, active: u64 },
-    #[error("script snapshots are not strictly sorted at index {index}")]
-    NonCanonicalScriptOrder { index: usize },
-    #[error(
-        "script {script_type_id:#018x} on network entity {entity:?} is both updated and removed"
-    )]
-    ConflictingScriptMutation {
-        entity: NetworkEntityId,
-        script_type_id: u64,
-    },
-    #[error("network entity {0:?} is not mapped and is not spawned by this batch")]
-    UnknownNetworkEntity(NetworkEntityId),
-    #[error("network entity {0:?} is already mapped and cannot be spawned again")]
-    DuplicateSpawn(NetworkEntityId),
-    #[error("network entity {0:?} is reserved and cannot receive state without hydration")]
-    UnhydratedReservedEntity(NetworkEntityId),
-    #[error("network entity {network_id:?} resolves to dead local entity {entity:?}")]
-    DeadMappedEntity {
-        network_id: NetworkEntityId,
-        entity: Entity,
-    },
-    #[error("network entity {0:?} carries script state while being despawned")]
-    StateForDespawn(NetworkEntityId),
-    #[error(
-        "network script {script_type_id:#018x} collides with local script state on entity {entity:?}"
-    )]
-    LocalScriptCollision {
-        entity: NetworkEntityId,
-        script_type_id: u64,
-    },
-    #[error(
-        "script {script_type_id:#018x} on network entity {entity:?} is not directly owned by ECS IR"
-    )]
-    UnownedScriptRemoval {
-        entity: NetworkEntityId,
-        script_type_id: u64,
-    },
-    #[error("network entity {0:?} has no ECS IR script ownership state")]
-    MissingScriptOwnership(NetworkEntityId),
-    #[error(
-        "ECS IR client owned-script count would use {actual}, exceeding the aggregate limit {limit}"
-    )]
-    OwnedScriptLimit { limit: usize, actual: usize },
-    #[error(
-        "network entity {entity:?} owns {actual} scripts, exceeding the per-entity limit {limit}"
-    )]
-    EntityOwnedScriptLimit {
-        entity: NetworkEntityId,
-        limit: usize,
-        actual: usize,
-    },
-    #[error("script {script_type_id:#018x} has conflicting non-network pending storage")]
-    PendingStorageConflict { script_type_id: u64 },
-    #[error("script type {script_type_id:#018x} has no committed runtime metadata")]
-    MissingScriptMetadata { script_type_id: u64 },
-    #[error("script type {script_type_id:#018x} has no field-map metadata")]
-    MissingScriptFieldMap { script_type_id: u64 },
-    #[error("script type {script_type_id:#018x} has no valid packet layout metadata")]
-    MissingScriptPacketLayout { script_type_id: u64 },
-    #[error("script type {script_type_id:#018x} has inconsistent fixed storage metadata")]
-    FixedStorageMetadata { script_type_id: u64 },
-    #[error("script type {script_type_id:#018x} is missing fixed storage on {entity:?}")]
-    MissingFixedStorage {
-        entity: NetworkEntityId,
-        script_type_id: u64,
-    },
-    #[error("script type {script_type_id:#018x} dynamic field {field_name:?} has no default")]
-    MissingDynamicDefault {
-        script_type_id: u64,
-        field_name: String,
-    },
-    #[error("script {script_type_id:#018x} requires unknown script {required_type_id:#018x}")]
-    UnknownRequiredScript {
-        script_type_id: u64,
-        required_type_id: u64,
-    },
-    #[error("required script graph contains a cycle at {script_type_id:#018x}")]
-    RequiredScriptCycle { script_type_id: u64 },
-    #[error(
-        "script {script_type_id:#018x} requires missing script {required_type_id:#018x} after this batch"
-    )]
-    MissingRequiredScript {
-        script_type_id: u64,
-        required_type_id: u64,
-    },
-    #[error("script reference storage is missing for entity {0:?}")]
-    MissingReferenceTable(NetworkEntityId),
-    #[error("script reference retirement requires a managed dispatcher")]
-    MissingRetirementDispatcher,
-    #[error("script storage epoch is exhausted")]
-    StorageEpochExhausted,
-    #[error("ECS IR commit invariant failed: {0}")]
-    CommitInvariant(&'static str),
-    #[error("required scripting storage component {0} is not registered")]
-    MissingStorageComponent(&'static str),
-    #[error(transparent)]
-    NetworkEntity(#[from] NetworkEntityError),
-    #[error(transparent)]
-    Script(#[from] ScriptReplicationError),
-    #[error(transparent)]
-    ScriptReference(#[from] ScriptReferenceCompositionError),
-    #[error(transparent)]
-    ReferenceTable(#[from] ReferenceTableError),
-}
-
-struct MetadataSnapshot {
-    scripts: BTreeMap<u64, ScriptMetadata>,
-    reference_schema: std::sync::Arc<acacia_scripting_core::ReferenceSchema>,
-}
-
-#[derive(Clone, Copy, Eq, PartialEq)]
-struct ClientSchemaKey {
-    registration_revision: u64,
-    schema_digest: ScriptSchemaDigest,
-    field_map_instance_id: u64,
-}
-
-struct CompiledClientSchema {
-    key: ClientSchemaKey,
-    metadata: MetadataSnapshot,
-    requirements: CompiledRequirementPlan,
-}
-
-struct CompiledRequirementPlan {
-    requirements: BTreeMap<u64, Vec<u64>>,
-    topological_rank: BTreeMap<u64, usize>,
-}
-
-impl CompiledRequirementPlan {
-    fn compile(metadata: &MetadataSnapshot) -> Result<Self, EcsIrClientApplyError> {
-        let mut requirements = BTreeMap::new();
-        let mut dependents = BTreeMap::<u64, Vec<u64>>::new();
-        let mut indegree = BTreeMap::<u64, usize>::new();
-        for script_type_id in metadata.scripts.keys() {
-            dependents.insert(*script_type_id, Vec::new());
-            indegree.insert(*script_type_id, 0);
-        }
-        for (script_type_id, script) in &metadata.scripts {
-            let required = script
-                .required
-                .iter()
-                .map(|required| required.0)
-                .collect::<BTreeSet<_>>()
-                .into_iter()
-                .collect::<Vec<_>>();
-            for required_type_id in &required {
-                if !metadata.scripts.contains_key(required_type_id) {
-                    return Err(EcsIrClientApplyError::UnknownRequiredScript {
-                        script_type_id: *script_type_id,
-                        required_type_id: *required_type_id,
-                    });
-                }
-                dependents
-                    .get_mut(required_type_id)
-                    .expect("validated required script exists")
-                    .push(*script_type_id);
-            }
-            indegree.insert(*script_type_id, required.len());
-            requirements.insert(*script_type_id, required);
-        }
-        for values in dependents.values_mut() {
-            values.sort_unstable();
-        }
-        let mut ready = indegree
-            .iter()
-            .filter_map(|(script_type_id, degree)| (*degree == 0).then_some(*script_type_id))
-            .collect::<BTreeSet<_>>();
-        let mut topological_rank = BTreeMap::new();
-        while let Some(script_type_id) = ready.pop_first() {
-            let rank = topological_rank.len();
-            topological_rank.insert(script_type_id, rank);
-            for dependent in &dependents[&script_type_id] {
-                let degree = indegree
-                    .get_mut(dependent)
-                    .expect("compiled dependent exists");
-                *degree -= 1;
-                if *degree == 0 {
-                    ready.insert(*dependent);
-                }
-            }
-        }
-        if topological_rank.len() != metadata.scripts.len() {
-            let script_type_id = indegree
-                .into_iter()
-                .find_map(|(script_type_id, degree)| (degree != 0).then_some(script_type_id))
-                .expect("a short topological order has a cyclic node");
-            return Err(EcsIrClientApplyError::RequiredScriptCycle { script_type_id });
-        }
-        Ok(Self {
-            requirements,
-            topological_rank,
-        })
-    }
-
-    fn closure(
-        &self,
-        seeds: impl IntoIterator<Item = u64>,
-    ) -> Result<BTreeSet<u64>, EcsIrClientApplyError> {
-        let mut closure = BTreeSet::new();
-        let mut pending = seeds.into_iter().collect::<Vec<_>>();
-        while let Some(script_type_id) = pending.pop() {
-            if !closure.insert(script_type_id) {
-                continue;
-            }
-            let required = self
-                .requirements
-                .get(&script_type_id)
-                .ok_or(EcsIrClientApplyError::MissingScriptMetadata { script_type_id })?;
-            pending.extend(required.iter().copied());
-        }
-        Ok(closure)
-    }
-
-    fn validate_closure(&self, post_scripts: &BTreeSet<u64>) -> Result<(), EcsIrClientApplyError> {
-        for script_type_id in post_scripts {
-            let required = self.requirements.get(script_type_id).ok_or(
-                EcsIrClientApplyError::MissingScriptMetadata {
-                    script_type_id: *script_type_id,
-                },
-            )?;
-            if let Some(required_type_id) = required
-                .iter()
-                .find(|required| !post_scripts.contains(required))
-            {
-                return Err(EcsIrClientApplyError::MissingRequiredScript {
-                    script_type_id: *script_type_id,
-                    required_type_id: *required_type_id,
-                });
-            }
-        }
-        Ok(())
-    }
-
-    fn order_removals(&self, removals: &mut [RemovalPlan]) {
-        removals.sort_unstable_by_key(|removal| {
-            std::cmp::Reverse(self.topological_rank[&removal.script_type_id])
-        });
-    }
-}
-
-#[derive(Clone)]
-struct ScriptMetadata {
-    type_name: String,
-    packet_layout_id: u64,
-    blob_size: usize,
-    callback_mask: acacia_scripting_core::CallbackMask,
-    required: Vec<ScriptTypeId>,
-    field_map: FieldBlobEntry,
-}
-
-struct PreparedIncoming {
-    key: EcsIrScriptKey,
-    apply: PreparedScriptApply,
-}
-
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-struct ScriptOwnership {
-    direct: BTreeSet<u64>,
-    automatic: BTreeSet<u64>,
-}
-
-impl ScriptOwnership {
-    fn len(&self) -> usize {
-        self.direct.len() + self.automatic.len()
-    }
-
-    fn is_empty(&self) -> bool {
-        self.direct.is_empty() && self.automatic.is_empty()
-    }
-
-    fn contains(&self, script_type_id: u64) -> bool {
-        self.direct.contains(&script_type_id) || self.automatic.contains(&script_type_id)
-    }
-
-    fn all(&self) -> impl Iterator<Item = u64> + '_ {
-        self.direct.iter().chain(&self.automatic).copied()
-    }
-
-    fn validate(&self, entity: NetworkEntityId) -> Result<(), EcsIrClientApplyError> {
-        if self
-            .direct
-            .iter()
-            .any(|script_type_id| self.automatic.contains(script_type_id))
-        {
-            return Err(EcsIrClientApplyError::CommitInvariant(
-                "direct and automatic script ownership overlap",
-            ));
-        }
-        let actual = self.len();
-        if actual > MAX_SCRIPT_SCHEMA_ROWS {
-            return Err(EcsIrClientApplyError::EntityOwnedScriptLimit {
-                entity,
-                limit: MAX_SCRIPT_SCHEMA_ROWS,
-                actual,
-            });
-        }
-        Ok(())
-    }
-}
-
-struct BatchPlan {
-    spawns: Vec<SpawnPlan>,
-    despawns: Vec<DespawnPlan>,
-    entities: Vec<EntityPlan>,
-    has_retirements: bool,
-    reference_mapping_updates: Vec<ReferenceMappingUpdate>,
-    reference_mapping_count: usize,
-    ownership_updates: Vec<OwnershipUpdate>,
-    owned_script_count: usize,
-}
-
-impl BatchPlan {
-    fn take_client_commit(&mut self) -> ClientCommit {
-        ClientCommit {
-            reference_mapping_updates: std::mem::take(&mut self.reference_mapping_updates),
-            reference_mapping_count: self.reference_mapping_count,
-            ownership_updates: std::mem::take(&mut self.ownership_updates),
-            owned_script_count: self.owned_script_count,
-        }
-    }
-}
-
-type ReferenceMappingUpdate = (NetworkEntityId, Option<NetworkReferenceMap>);
-type OwnershipUpdate = (NetworkEntityId, Option<ScriptOwnership>);
-
-struct ClientCommit {
-    reference_mapping_updates: Vec<ReferenceMappingUpdate>,
-    reference_mapping_count: usize,
-    ownership_updates: Vec<OwnershipUpdate>,
-    owned_script_count: usize,
-}
-
-struct ClientReferenceMappingState<'a> {
-    peer: Option<&'a BTreeMap<NetworkEntityId, NetworkReferenceMap>>,
-    total: usize,
-}
-
-struct ClientOwnershipState<'a> {
-    peer: Option<&'a BTreeMap<NetworkEntityId, ScriptOwnership>>,
-    total: usize,
-}
-
-struct ClientReplicationState<'a> {
-    references: ClientReferenceMappingState<'a>,
-    ownership: ClientOwnershipState<'a>,
-}
-
-struct SpawnPlan {
-    network_id: NetworkEntityId,
-    lease: SpawnLeasePlan,
-}
-
-struct DespawnPlan {
-    network_id: NetworkEntityId,
-    entity: Entity,
-    lease_state: InboundEntityLeaseState,
-    physical_removed: bool,
-    cleanup: Option<EntityPlan>,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum SpawnLeasePlan {
-    Reserved(Entity),
-    ExistingPhysical(Entity),
-    NewPhysical,
-}
-
-enum EntityTarget {
-    Existing(Entity),
-    Spawn {
-        network_id: NetworkEntityId,
-        existing: Option<Entity>,
-    },
-}
-
-struct EntityPlan {
-    network_id: NetworkEntityId,
-    target: EntityTarget,
-    storage_writes: Vec<ScriptStorageWrite>,
-    dynamic: DynamicScriptFields,
-    dynamic_changed: bool,
-    pending: PendingScriptFields,
-    pending_changed: bool,
-    removals: Vec<RemovalPlan>,
-    references: Option<ReferencePlan>,
-    touched_scripts: Vec<TouchedScript>,
-}
-
-struct EntityMutationInput {
-    incoming: Vec<PreparedIncoming>,
-    removals: Vec<EcsIrScriptKey>,
-    current_network_references: NetworkReferenceMap,
-    current_ownership: ScriptOwnership,
-    release_all: bool,
-    physical_despawn: bool,
-}
-
-#[derive(Clone, Copy)]
-struct TouchedScript {
-    script_type_id: u64,
-    packet_layout_id: u64,
-    attachment_identity: Option<u64>,
-    removed: bool,
-}
-
-struct ScriptOwnerResyncPlan {
-    peer: ConnectionId,
-    network_id: NetworkEntityId,
-    entity: Option<Entity>,
-    script: TouchedScript,
-}
-
-struct StoragePublicationPlan {
-    changed: bool,
-    store_topology_revision: u64,
-    owner_resyncs: Vec<ScriptOwnerResyncPlan>,
-}
-
-impl StoragePublicationPlan {
-    fn begin(
-        &self,
-        world: &mut World,
-    ) -> Result<Option<ScriptStorageMutationPublication>, EcsIrClientApplyError> {
-        let topology_revision = world
-            .get_resource::<ManagedScriptStore>()
-            .ok_or(EcsIrClientApplyError::MissingManagedScriptStore)?
-            .topology_revision();
-        if topology_revision != self.store_topology_revision {
-            return Err(EcsIrClientApplyError::CommitInvariant(
-                "managed script topology changed after preparation",
-            ));
-        }
-        let publication = begin_script_storage_mutation_publication(world, self.changed)
-            .map_err(|_| EcsIrClientApplyError::StorageEpochExhausted)?;
-        if let Some(publication) = publication.as_ref() {
-            let mutations = self.resolved_mutations(world, false);
-            publication.invalidate(world, &mutations);
-        }
-        Ok(publication)
-    }
-
-    fn finish(self, world: &mut World, publication: Option<ScriptStorageMutationPublication>) {
-        match publication {
-            Some(publication) => {
-                advance_script_storage_mutation_publication(world)
-                    .expect("script storage epoch exhausted after ECS IR commit");
-                let mutations = self.resolved_mutations(world, true);
-                publication.invalidate(world, &mutations);
-                publication.finish(world, &mutations);
-            }
-            None => assert!(
-                !self.changed,
-                "changed storage plan has no active publication"
-            ),
-        }
-    }
-
-    fn resolved_mutations(&self, world: &World, require_all: bool) -> Vec<ScriptStorageMutation> {
-        let mut seen = HashSet::new();
-        self.owner_resyncs
-            .iter()
-            .filter_map(|owner| {
-                let attachment_identity = owner.script.attachment_identity?;
-                let entity = owner.entity.or_else(|| {
-                    require_all.then(|| {
-                        world
-                            .resource::<NetworkEntityMappings>()
-                            .resolve_inbound(owner.peer, owner.network_id)
-                            .expect("committed owner mapping lookup must remain valid")
-                            .expect("committed owner mapping must exist")
-                    })
-                })?;
-                let owner_key = OwnerKey::script(
-                    entity_bits(entity),
-                    owner.script.script_type_id,
-                    owner.script.packet_layout_id,
-                    attachment_identity,
-                )
-                .expect("preflighted script owner identity must remain valid");
-                let mutation = if owner.script.removed {
-                    ScriptStorageMutation::removed(owner_key)
-                } else {
-                    ScriptStorageMutation::updated(owner_key)
-                };
-                seen.insert(mutation).then_some(mutation)
-            })
-            .collect()
-    }
-}
-
-fn prepare_storage_publication<'a>(
-    world: &World,
-    plans: impl IntoIterator<Item = (ConnectionId, &'a BatchPlan)>,
-) -> Result<StoragePublicationPlan, EcsIrClientApplyError> {
-    let store_topology_revision = world
-        .get_resource::<ManagedScriptStore>()
-        .ok_or(EcsIrClientApplyError::MissingManagedScriptStore)?
-        .topology_revision();
-    let mut changed = false;
-    let mut owner_resyncs = Vec::new();
-    for (peer, plan) in plans {
-        for entity_plan in plan.entities.iter().chain(
-            plan.despawns
-                .iter()
-                .filter(|despawn| !despawn.physical_removed)
-                .filter_map(|despawn| despawn.cleanup.as_ref()),
-        ) {
-            changed |= entity_plan_mutates_script_storage(entity_plan);
-            let entity = match &entity_plan.target {
-                EntityTarget::Existing(entity) => Some(*entity),
-                EntityTarget::Spawn { existing, .. } => *existing,
-            };
-            owner_resyncs.extend(entity_plan.touched_scripts.iter().map(|script| {
-                ScriptOwnerResyncPlan {
-                    peer,
-                    network_id: entity_plan.network_id,
-                    entity,
-                    script: *script,
-                }
-            }));
-        }
-        for despawn in plan
-            .despawns
-            .iter()
-            .filter(|despawn| despawn.physical_removed)
-        {
-            let scripts = active_script_storage_on_entity(world, despawn.entity)?;
-            changed |= world
-                .get_resource::<ScriptTeardownObserverInstalled>()
-                .is_some()
-                || !scripts.is_empty()
-                || world
-                    .get_resource::<ManagedScriptStore>()
-                    .is_some_and(|store| store.scripts_for_entity(despawn.entity).next().is_some())
-                || world
-                    .get_component::<PendingScriptFields>(despawn.entity)
-                    .is_some()
-                || world
-                    .get_component::<ScriptReferenceTable>(despawn.entity)
-                    .is_some();
-            owner_resyncs.extend(scripts.into_iter().map(|script| ScriptOwnerResyncPlan {
-                peer,
-                network_id: despawn.network_id,
-                entity: Some(despawn.entity),
-                script,
-            }));
-        }
-    }
-    if !owner_resyncs.is_empty() {
-        changed = true;
-    }
-    for owner in &owner_resyncs {
-        let Some(attachment_identity) = owner.script.attachment_identity else {
-            continue;
-        };
-        OwnerKey::script(
-            owner.entity.map_or(1, entity_bits),
-            owner.script.script_type_id,
-            owner.script.packet_layout_id,
-            attachment_identity,
-        )
-        .map_err(|_| {
-            EcsIrClientApplyError::CommitInvariant("script owner resync identity is invalid")
-        })?;
-    }
-    Ok(StoragePublicationPlan {
-        changed,
-        store_topology_revision,
-        owner_resyncs,
-    })
-}
-
-fn entity_plan_mutates_script_storage(plan: &EntityPlan) -> bool {
-    !plan.storage_writes.is_empty()
-        || plan.dynamic_changed
-        || plan.pending_changed
-        || !plan.removals.is_empty()
-        || plan.references.is_some()
-}
-
-fn active_script_storage_on_entity(
-    world: &World,
-    entity: Entity,
-) -> Result<Vec<TouchedScript>, EcsIrClientApplyError> {
-    let Some(store) = world.get_resource::<ManagedScriptStore>() else {
-        return Ok(Vec::new());
-    };
-    let field_map = world
-        .get_resource::<FieldMapResource>()
-        .ok_or(EcsIrClientApplyError::MissingFieldMap)?;
-    let mut active = Vec::new();
-    for (script_type_id, entry) in store.scripts_for_entity(entity) {
-        let attachment_identity = entry.attachment_identity();
-        if attachment_identity == 0 {
-            continue;
-        }
-        let packet_layout_id = field_map
-            .script_packet_layout_id(script_type_id.0)
-            .map_err(|_| EcsIrClientApplyError::MissingScriptPacketLayout {
-                script_type_id: script_type_id.0,
-            })?;
-        active.push(TouchedScript {
-            script_type_id: script_type_id.0,
-            packet_layout_id,
-            attachment_identity: Some(attachment_identity),
-            removed: true,
-        });
-    }
-    Ok(active)
-}
-
-struct ScriptStorageWrite {
-    script_type_id: u64,
-    fixed_fields: Vec<u8>,
-    insert: bool,
-    callback_mask: acacia_scripting_core::CallbackMask,
-}
-
-struct RemovalPlan {
-    script_type_id: u64,
-}
-
-struct ReferencePlan {
-    base: Option<(acacia_scripting_core::ReferenceOwnerId, u64, u64)>,
-    staged: ScriptReferenceTable,
-    remove_component: bool,
-    retirements: Vec<RetirementIdentity>,
-}
-
 fn project_reference_mapping_count(
     current: usize,
     deltas: impl IntoIterator<Item = (usize, usize)>,
@@ -1117,31 +455,6 @@ fn project_owned_script_count(
         });
     }
     Ok(projected)
-}
-
-fn validate_cleanup_schema(
-    world: &World,
-    schema: &CompiledClientSchema,
-) -> Result<(), EcsIrClientApplyError> {
-    let active_registration = world
-        .get_resource::<ScriptTypeMap>()
-        .ok_or(EcsIrClientApplyError::MissingScriptTypes)?
-        .active_revision();
-    let active_field_map = world
-        .get_resource::<FieldMapResource>()
-        .ok_or(EcsIrClientApplyError::MissingFieldMap)?
-        .instance_id();
-    if active_registration != schema.key.registration_revision
-        || active_field_map != schema.key.field_map_instance_id
-    {
-        return Err(EcsIrClientApplyError::CleanupSchemaChanged {
-            compiled_registration: schema.key.registration_revision,
-            active_registration,
-            compiled_field_map: schema.key.field_map_instance_id,
-            active_field_map,
-        });
-    }
-    Ok(())
 }
 
 fn prepare_peer_cleanup(
@@ -1625,99 +938,6 @@ fn prepare_batch(
         ownership_updates: ownership_updates.into_iter().collect(),
         owned_script_count,
     })
-}
-
-fn snapshot_metadata(
-    world: &World,
-    catalog: &ScriptReplicationCatalog,
-) -> Result<MetadataSnapshot, EcsIrClientApplyError> {
-    let script_types = world
-        .get_resource::<ScriptTypeMap>()
-        .ok_or(EcsIrClientApplyError::MissingScriptTypes)?;
-    if script_types.active_revision() != catalog.registration_revision() {
-        return Err(EcsIrClientApplyError::RegistrationRevisionMismatch {
-            catalog: catalog.registration_revision(),
-            active: script_types.active_revision(),
-        });
-    }
-    let field_map = world
-        .get_resource::<FieldMapResource>()
-        .ok_or(EcsIrClientApplyError::MissingFieldMap)?;
-    if world.get_resource::<ManagedScriptStore>().is_none() {
-        return Err(EcsIrClientApplyError::MissingManagedScriptStore);
-    }
-    ensure_storage_component::<PendingScriptFields>(world, "PendingScriptFields")?;
-    ensure_storage_component::<ScriptReferenceTable>(world, "ScriptReferenceTable")?;
-    let mut scripts = BTreeMap::new();
-    for script_type_id in script_types.iter_script_types() {
-        let info = script_types.active_info(*script_type_id).ok_or(
-            EcsIrClientApplyError::MissingScriptMetadata {
-                script_type_id: script_type_id.0,
-            },
-        )?;
-        let entry = field_map.get_by_id(script_type_id.0).cloned().ok_or(
-            EcsIrClientApplyError::MissingScriptFieldMap {
-                script_type_id: script_type_id.0,
-            },
-        )?;
-        validate_storage_metadata(script_type_id.0, info, &entry)?;
-        let packet_layout_id = field_map
-            .script_packet_layout_id(script_type_id.0)
-            .map_err(|_| EcsIrClientApplyError::MissingScriptPacketLayout {
-                script_type_id: script_type_id.0,
-            })?;
-        scripts.insert(
-            script_type_id.0,
-            ScriptMetadata {
-                type_name: info.name.clone(),
-                packet_layout_id,
-                blob_size: info.field_blob_size,
-                callback_mask: info.callback_mask,
-                required: info.required_components.clone(),
-                field_map: entry,
-            },
-        );
-    }
-    Ok(MetadataSnapshot {
-        scripts,
-        reference_schema: field_map.reference_schema(),
-    })
-}
-
-fn client_schema_key(
-    world: &World,
-    catalog: &ScriptReplicationCatalog,
-) -> Result<ClientSchemaKey, EcsIrClientApplyError> {
-    let script_types = world
-        .get_resource::<ScriptTypeMap>()
-        .ok_or(EcsIrClientApplyError::MissingScriptTypes)?;
-    let active = script_types.active_revision();
-    if active != catalog.registration_revision() {
-        return Err(EcsIrClientApplyError::RegistrationRevisionMismatch {
-            catalog: catalog.registration_revision(),
-            active,
-        });
-    }
-    let field_map = world
-        .get_resource::<FieldMapResource>()
-        .ok_or(EcsIrClientApplyError::MissingFieldMap)?;
-    Ok(ClientSchemaKey {
-        registration_revision: active,
-        schema_digest: catalog.schema().digest(),
-        field_map_instance_id: field_map.instance_id(),
-    })
-}
-
-fn validate_storage_metadata(
-    script_type_id: u64,
-    info: &acacia_scripting_core::script_type_map::ScriptTypeInfo,
-    entry: &FieldBlobEntry,
-) -> Result<(), EcsIrClientApplyError> {
-    let expected = entry.blob_size as usize;
-    if info.field_blob_size != expected || entry.default_blob.len() != expected {
-        return Err(EcsIrClientApplyError::FixedStorageMetadata { script_type_id });
-    }
-    Ok(())
 }
 
 fn ensure_storage_component<T: 'static>(
@@ -3753,7 +2973,13 @@ mod tests {
             schema.key.registration_revision,
             first_key.registration_revision + 1
         );
-        assert!(schema.requirements.requirements[&DEPENDENT_SCRIPT_TYPE_ID].is_empty());
+        assert_eq!(
+            schema
+                .requirements
+                .closure([DEPENDENT_SCRIPT_TYPE_ID])
+                .unwrap(),
+            BTreeSet::from([DEPENDENT_SCRIPT_TYPE_ID])
+        );
     }
 
     #[test]
