@@ -9,7 +9,7 @@ use crate::{
     asset_data::{discover_data_dir, mount_asset_data},
     install_pending_managed_script_attach_pass,
     managed_scripts::{load_managed_scripts, load_native_plugins, register_static_native_plugins},
-    pending_scripts::{attach_pending_managed_scripts, attach_pending_managed_scripts_report},
+    pending_scripts::attach_pending_managed_scripts_report,
     project_time::configure_fixed_timestep,
     world_boot::{ensure_visible_world, load_startup_node},
     RuntimeConfig,

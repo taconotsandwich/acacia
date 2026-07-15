@@ -10,6 +10,7 @@ mod nativeaot;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use native_plugins::{load_native_plugins, register_static_native_plugins};
 mod play;
+#[cfg(not(target_arch = "wasm32"))]
 mod retry;
 pub use play::teardown_managed_play;
 #[cfg(not(target_arch = "wasm32"))]
