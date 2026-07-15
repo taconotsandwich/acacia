@@ -3,6 +3,7 @@ use std::marker::PhantomData;
 use acacia_core::ArchetypeId;
 
 use super::SystemParam;
+use crate::archetype::Archetypes;
 use crate::change_detection::{ChangeCursor, ChangeRead, CHANGE_CHUNK_ROWS};
 use crate::query::access::Access;
 use crate::query::fetch::{ReadOnlyWorldQuery, WorldQuery};
@@ -20,7 +21,7 @@ pub struct Query<'w, Q: WorldQuery, F: QueryFilter = ()> {
     world: UnsafeWorldCell<'w>,
     /// When running inside a system, this holds the cached list of matched
     /// archetype IDs from the system's `QueryState`. Ad-hoc queries created
-    /// outside systems set this to `None` and fall back to a full scan.
+    /// outside systems set this to `None` and scan active archetypes.
     matched_archetypes: Option<&'w [ArchetypeId]>,
     read: ChangeRead,
     write_cursor: ChangeCursor,
@@ -76,6 +77,28 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
         });
     }
 
+    fn par_iterate_matches(
+        archetypes: &Archetypes,
+        cached: Option<&[ArchetypeId]>,
+        read: ChangeRead,
+        write_cursor: ChangeCursor,
+        f: &(impl Fn(Q::Item<'_>) + Send + Sync),
+    ) {
+        if let Some(cached) = cached.filter(|ids| !archetypes.should_scan_active(ids.len())) {
+            for &id in cached {
+                Self::par_iterate_table(archetypes.get(id), read, write_cursor, f);
+            }
+            return;
+        }
+
+        for &id in archetypes.active_ids() {
+            let table = archetypes.get(id);
+            if Q::matches_archetype(table) && F::matches_archetype(table) {
+                Self::par_iterate_table(table, read, write_cursor, f);
+            }
+        }
+    }
+
     pub fn iter_mut<'q>(&'q mut self) -> QueryIter<'q, Q, F>
     where
         'w: 'q,
@@ -102,20 +125,13 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
     /// disjoint batches before `Q::fetch` is called.
     pub fn par_each_mut(&mut self, f: impl Fn(Q::Item<'_>) + Send + Sync) {
         let archetypes = unsafe { self.world.archetypes() };
-
-        if let Some(cached) = self.matched_archetypes {
-            for &id in cached {
-                let table = archetypes.get(id);
-                Self::par_iterate_table(table, self.read, self.write_cursor, &f);
-            }
-        } else {
-            for table in archetypes.tables_iter() {
-                if !Q::matches_archetype(table) || !F::matches_archetype(table) {
-                    continue;
-                }
-                Self::par_iterate_table(table, self.read, self.write_cursor, &f);
-            }
-        }
+        Self::par_iterate_matches(
+            archetypes,
+            self.matched_archetypes,
+            self.read,
+            self.write_cursor,
+            &f,
+        );
     }
 }
 
@@ -148,20 +164,13 @@ impl<'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Query<'w, Q, F> {
     /// work distribution.
     pub fn par_each(&self, f: impl Fn(Q::Item<'_>) + Send + Sync) {
         let archetypes = unsafe { self.world.archetypes() };
-
-        if let Some(cached) = self.matched_archetypes {
-            for &id in cached {
-                let table = archetypes.get(id);
-                Self::par_iterate_table(table, self.read, self.write_cursor, &f);
-            }
-        } else {
-            for table in archetypes.tables_iter() {
-                if !Q::matches_archetype(table) || !F::matches_archetype(table) {
-                    continue;
-                }
-                Self::par_iterate_table(table, self.read, self.write_cursor, &f);
-            }
-        }
+        Self::par_iterate_matches(
+            archetypes,
+            self.matched_archetypes,
+            self.read,
+            self.write_cursor,
+            &f,
+        );
     }
 }
 

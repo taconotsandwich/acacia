@@ -85,7 +85,9 @@ impl World {
         read: ChangeRead,
     ) -> impl Iterator<Item = ComponentChange> + '_ {
         self.archetypes
-            .tables_iter()
+            .active_ids()
+            .iter()
+            .map(|id| self.archetypes.get(*id))
             .filter(move |table| table.has_component(type_id))
             .flat_map(move |table| {
                 table

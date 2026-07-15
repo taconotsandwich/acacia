@@ -35,11 +35,8 @@ impl World {
             let new_row = unsafe {
                 // SAFETY: a reserved entity has no retained columns, so the
                 // caller supplies every initialized value in the target row.
-                self.archetypes.get_mut(new_archetype_id).push_row(
-                    entity,
-                    extra_components,
-                    &change_data,
-                )
+                self.archetypes
+                    .push_row(new_archetype_id, entity, extra_components, &change_data)
             };
             let meta = &mut self.entities[entity.index() as usize];
             meta.archetype_id = new_archetype_id;

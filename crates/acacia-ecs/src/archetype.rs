@@ -102,7 +102,7 @@ impl ArchetypeTable {
     ///
     /// Each `*const u8` in `component_data` must point to a valid,
     /// fully-initialised value whose type matches the corresponding column.
-    pub(crate) unsafe fn push_row(
+    unsafe fn push_row(
         &mut self,
         entity: Entity,
         component_data: &[(ComponentTypeId, *const u8)],
@@ -155,7 +155,7 @@ impl ArchetypeTable {
     /// # Panics
     ///
     /// Panics if `row >= self.len()`.
-    pub fn swap_remove_row(&mut self, row: usize) -> Option<Entity> {
+    fn swap_remove_row(&mut self, row: usize) -> Option<Entity> {
         let last = self.entities.len().checked_sub(1).expect("table is empty");
 
         self.entities.swap(row, last);
@@ -193,7 +193,7 @@ impl ArchetypeTable {
     /// # Panics
     ///
     /// Panics if `row >= self.len()`.
-    pub fn swap_remove_row_forget(&mut self, row: usize) -> Option<Entity> {
+    fn swap_remove_row_forget(&mut self, row: usize) -> Option<Entity> {
         let last = self.entities.len().checked_sub(1).expect("table is empty");
 
         self.entities.swap(row, last);
@@ -385,6 +385,8 @@ pub struct Archetypes {
     /// Graph edges for multi-component removals, grouped by source so a
     /// canonical component slice can be borrowed for allocation-free lookup.
     bundle_remove_edges: HashMap<ArchetypeId, HashMap<Vec<ComponentTypeId>, ArchetypeId>>,
+    /// Stable-id-ordered archetypes that currently contain at least one row.
+    active_ids: Vec<ArchetypeId>,
     /// Monotonically increasing counter bumped whenever a new archetype is created.
     generation: u32,
 }
@@ -404,6 +406,7 @@ impl Archetypes {
             bundle_add_edges: HashMap::new(),
             remove_edges: HashMap::new(),
             bundle_remove_edges: HashMap::new(),
+            active_ids: Vec::new(),
             generation: 0,
         }
     }
@@ -595,6 +598,7 @@ impl Archetypes {
             bundle_add_edges: self.bundle_add_edges.clone(),
             remove_edges: self.remove_edges.clone(),
             bundle_remove_edges: self.bundle_remove_edges.clone(),
+            active_ids: self.active_ids.clone(),
             generation: self.generation,
         }
     }
@@ -610,6 +614,7 @@ impl Default for Archetypes {
 // Tests
 // ---------------------------------------------------------------------------
 
+mod occupancy;
 mod transfer;
 
 #[cfg(test)]

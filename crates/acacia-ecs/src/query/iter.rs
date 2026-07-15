@@ -24,7 +24,7 @@ pub struct QueryIter<'w, Q: WorldQuery, F: QueryFilter = ()> {
 
 enum MatchSource<'w> {
     Cached(&'w [ArchetypeId]),
-    FullScan { table_index: usize },
+    ActiveScan { active_index: usize },
 }
 
 impl<'w, Q: WorldQuery, F: QueryFilter> QueryIter<'w, Q, F> {
@@ -41,8 +41,10 @@ impl<'w, Q: WorldQuery, F: QueryFilter> QueryIter<'w, Q, F> {
         access.merge(&filter_access);
 
         let matched = match matched_archetypes {
-            Some(cached) => MatchSource::Cached(cached),
-            None => MatchSource::FullScan { table_index: 0 },
+            Some(cached) if !archetypes.should_scan_active(cached.len()) => {
+                MatchSource::Cached(cached)
+            }
+            _ => MatchSource::ActiveScan { active_index: 0 },
         };
         let mut iter = Self {
             archetypes,
@@ -73,15 +75,16 @@ impl<'w, Q: WorldQuery, F: QueryFilter> QueryIter<'w, Q, F> {
                     self.arch_index += 1;
                     self.archetypes.get(id)
                 }
-                MatchSource::FullScan { table_index } => loop {
-                    if *table_index >= self.archetypes.len() {
+                MatchSource::ActiveScan { active_index } => loop {
+                    let active = self.archetypes.active_ids();
+                    if *active_index >= active.len() {
                         self.current_fetch = None;
                         self.current_table = None;
                         return;
                     }
-                    let idx = *table_index;
-                    *table_index += 1;
-                    let t = &self.archetypes.tables_slice()[idx];
+                    let id = active[*active_index];
+                    *active_index += 1;
+                    let t = self.archetypes.get(id);
                     if Q::matches_archetype(t) && F::matches_archetype(t) {
                         break t;
                     }

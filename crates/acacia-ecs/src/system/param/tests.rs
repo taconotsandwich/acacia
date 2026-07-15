@@ -6,8 +6,73 @@ use super::*;
 use crate::archetype::ArchetypeTable;
 use crate::component::Health;
 use crate::query::filter::{Changed, QueryFilter};
+use crate::world_cell::UnsafeWorldCell;
 
 static PARALLEL_ROW_CHECKS: AtomicUsize = AtomicUsize::new(0);
+static ACTIVE_SCAN_MATCH_CHECKS: AtomicUsize = AtomicUsize::new(0);
+static CACHED_SOURCE_MATCH_CHECKS: AtomicUsize = AtomicUsize::new(0);
+
+#[derive(acacia_derive::Component)]
+struct Rare(u32);
+
+struct Historical<const N: usize>;
+
+struct ActiveScanCountingFilter;
+
+unsafe impl QueryFilter for ActiveScanCountingFilter {
+    fn update_access(_access: &mut Access) {}
+
+    fn matches_archetype(_table: &ArchetypeTable) -> bool {
+        ACTIVE_SCAN_MATCH_CHECKS.fetch_add(1, Ordering::SeqCst);
+        true
+    }
+}
+
+struct CachedSourceCountingFilter;
+
+unsafe impl QueryFilter for CachedSourceCountingFilter {
+    fn update_access(_access: &mut Access) {}
+
+    fn matches_archetype(_table: &ArchetypeTable) -> bool {
+        CACHED_SOURCE_MATCH_CHECKS.fetch_add(1, Ordering::SeqCst);
+        true
+    }
+}
+
+fn create_empty_rare_archetype<const N: usize>(world: &mut World) {
+    world.register_component::<Historical<N>>("Historical");
+    let entity = world.spawn();
+    world.add_component(entity, Rare(N as u32));
+    world.add_component(entity, Historical::<N>);
+    assert!(world.despawn(entity));
+}
+
+fn create_active_unrelated_archetype<const N: usize>(world: &mut World) {
+    world.register_component::<Historical<N>>("Historical");
+    let entity = world.spawn();
+    world.add_component(entity, Historical::<N>);
+}
+
+macro_rules! for_historical_types {
+    ($function:ident, $world:expr) => {
+        $function::<0>($world);
+        $function::<1>($world);
+        $function::<2>($world);
+        $function::<3>($world);
+        $function::<4>($world);
+        $function::<5>($world);
+        $function::<6>($world);
+        $function::<7>($world);
+        $function::<8>($world);
+        $function::<9>($world);
+        $function::<10>($world);
+        $function::<11>($world);
+        $function::<12>($world);
+        $function::<13>($world);
+        $function::<14>($world);
+        $function::<15>($world);
+    };
+}
 
 struct ParallelCountingChangedHealth;
 
@@ -120,4 +185,64 @@ fn parallel_change_filter_skips_clean_chunks_before_row_checks() {
         PARALLEL_ROW_CHECKS.load(Ordering::SeqCst),
         CHANGE_CHUNK_ROWS
     );
+}
+
+#[test]
+fn historical_cache_uses_active_candidates_for_serial_and_parallel_iteration() {
+    let mut world = World::new();
+    world.register_component::<Rare>("Rare");
+    for_historical_types!(create_empty_rare_archetype, &mut world);
+    let live = world.spawn();
+    world.add_component(live, Rare(77));
+
+    let mut state =
+        <Query<'_, &Rare, ActiveScanCountingFilter> as SystemParam>::init_state(&mut world);
+    assert!(
+        world.archetypes().active_ids().len() * 2 < state.query_state.matched_archetypes().len()
+    );
+    ACTIVE_SCAN_MATCH_CHECKS.store(0, Ordering::SeqCst);
+    let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+    let query = unsafe {
+        <Query<'_, &Rare, ActiveScanCountingFilter> as SystemParam>::get_param(&mut state, cell)
+    };
+
+    assert_eq!(query.iter().map(|rare| rare.0).sum::<u32>(), 77);
+    assert!(ACTIVE_SCAN_MATCH_CHECKS.load(Ordering::SeqCst) > 0);
+
+    ACTIVE_SCAN_MATCH_CHECKS.store(0, Ordering::SeqCst);
+    let parallel_sum = AtomicUsize::new(0);
+    query.par_each(|rare| {
+        parallel_sum.fetch_add(rare.0 as usize, Ordering::SeqCst);
+    });
+    assert_eq!(parallel_sum.load(Ordering::SeqCst), 77);
+    assert!(ACTIVE_SCAN_MATCH_CHECKS.load(Ordering::SeqCst) > 0);
+}
+
+#[test]
+fn selective_cache_stays_cached_for_serial_and_parallel_iteration() {
+    let mut world = World::new();
+    world.register_component::<Rare>("Rare");
+    let rare_entity = world.spawn();
+    world.add_component(rare_entity, Rare(91));
+    for_historical_types!(create_active_unrelated_archetype, &mut world);
+
+    let mut state =
+        <Query<'_, &Rare, CachedSourceCountingFilter> as SystemParam>::init_state(&mut world);
+    assert_eq!(state.query_state.matched_archetypes().len(), 1);
+    assert!(world.archetypes().active_ids().len() > 1);
+    CACHED_SOURCE_MATCH_CHECKS.store(0, Ordering::SeqCst);
+    let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+    let query = unsafe {
+        <Query<'_, &Rare, CachedSourceCountingFilter> as SystemParam>::get_param(&mut state, cell)
+    };
+
+    assert_eq!(query.iter().map(|rare| rare.0).sum::<u32>(), 91);
+    assert_eq!(CACHED_SOURCE_MATCH_CHECKS.load(Ordering::SeqCst), 0);
+
+    let parallel_sum = AtomicUsize::new(0);
+    query.par_each(|rare| {
+        parallel_sum.fetch_add(rare.0 as usize, Ordering::SeqCst);
+    });
+    assert_eq!(parallel_sum.load(Ordering::SeqCst), 91);
+    assert_eq!(CACHED_SOURCE_MATCH_CHECKS.load(Ordering::SeqCst), 0);
 }

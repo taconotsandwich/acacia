@@ -452,15 +452,18 @@ impl World {
         &self,
         type_id: ComponentTypeId,
     ) -> impl Iterator<Item = (Entity, *const u8)> + '_ {
-        self.archetypes.tables_iter().flat_map(move |table| {
-            let col = match table.get_column(type_id) {
-                Some(c) => c,
-                None => return Vec::new(),
-            };
-            let entities = table.entities();
-            (0..table.len())
-                .map(|row| (entities[row], col.get(row)))
-                .collect::<Vec<_>>()
+        self.archetypes.active_ids().iter().flat_map(move |id| {
+            let table = self.archetypes.get(*id);
+            table
+                .get_column(type_id)
+                .into_iter()
+                .flat_map(move |column| {
+                    table
+                        .entities()
+                        .iter()
+                        .enumerate()
+                        .map(move |(row, entity)| (*entity, column.get(row)))
+                })
         })
     }
 
@@ -475,7 +478,10 @@ impl World {
     pub fn iter_component_by_id_mut(&mut self, type_id: ComponentTypeId) -> Vec<(Entity, *mut u8)> {
         let mut result = Vec::new();
         let change = self.change_clock.next();
-        for table in self.archetypes.tables_iter_mut() {
+        let active_len = self.archetypes.active_ids().len();
+        for active_index in 0..active_len {
+            let id = self.archetypes.active_ids()[active_index];
+            let table = self.archetypes.get_mut(id);
             let entities: Vec<Entity> = table.entities().to_vec();
             if !table.has_component(type_id) {
                 continue;

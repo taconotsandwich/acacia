@@ -32,6 +32,7 @@ impl Archetypes {
             let (before_source, source_and_after) = self.tables.split_at_mut(source_index);
             (&mut source_and_after[0], &mut before_source[target_index])
         };
+        let target_was_empty = target_table.is_empty();
 
         let mut component_data: SmallVec<[(ComponentTypeId, *const u8); 16]> =
             SmallVec::with_capacity(target_table.component_types().len());
@@ -67,6 +68,13 @@ impl Archetypes {
 
         let new_row = unsafe { target_table.push_row(entity, &component_data, &change_data) };
         let swapped = source_table.swap_remove_row_forget(source_row);
+        let source_became_empty = source_table.is_empty();
+        if target_was_empty {
+            self.activate(target);
+        }
+        if source_became_empty {
+            self.deactivate(source);
+        }
         (new_row, swapped)
     }
 }

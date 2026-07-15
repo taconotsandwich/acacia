@@ -191,7 +191,8 @@ fn direct_transfer_allocates_no_retained_staging_buffers() {
 
     for index in 0..3u32 {
         unsafe {
-            archetypes.get_mut(target).push_row(
+            archetypes.push_row(
+                target,
                 Entity::new(index, 1),
                 &[(u32_tid, &index as *const u32 as *const u8)],
                 &unchanged(&[u32_tid]),
@@ -202,7 +203,8 @@ fn direct_transfer_allocates_no_retained_staging_buffers() {
     let removed = 1.5f32;
     let entity = Entity::new(99, 1);
     unsafe {
-        archetypes.get_mut(source).push_row(
+        archetypes.push_row(
+            source,
             entity,
             &[
                 (u32_tid, &retained as *const u32 as *const u8),

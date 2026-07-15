@@ -189,3 +189,7 @@ mod ownership_tests;
 #[cfg(test)]
 #[path = "world/despawn_safety_tests.rs"]
 mod despawn_safety_tests;
+
+#[cfg(test)]
+#[path = "world/occupancy_tests.rs"]
+mod occupancy_tests;

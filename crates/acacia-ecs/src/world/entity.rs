@@ -90,8 +90,7 @@ impl World {
         let row = unsafe {
             // SAFETY: no component data pointers -- the empty archetype has zero columns.
             self.archetypes
-                .get_mut(ArchetypeId::EMPTY)
-                .push_row(entity, &[], &[])
+                .push_row(ArchetypeId::EMPTY, entity, &[], &[])
         };
         self.entities[entity.index() as usize].row = row as u32;
 
@@ -177,8 +176,7 @@ impl World {
         }
         let row = unsafe {
             self.archetypes
-                .get_mut(ArchetypeId::EMPTY)
-                .push_row(entity, &[], &[])
+                .push_row(ArchetypeId::EMPTY, entity, &[], &[])
         };
         self.entities[entity.index() as usize].row = row as u32;
         // Deferred archetype insertion: the column push may reallocate.
@@ -248,9 +246,7 @@ impl World {
         // skip the archetype swap-remove -- it was never inserted.
         if row != u32::MAX {
             let row_removal = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                self.archetypes
-                    .get_mut(archetype_id)
-                    .swap_remove_row(row as usize);
+                self.archetypes.swap_remove_row(archetype_id, row as usize);
             }));
             let swapped = self
                 .archetypes
