@@ -49,6 +49,7 @@ fn web_boot_data_and_fetch_are_split_from_web_entrypoint() {
     let web_src = include_str!("../web.rs");
     let boot_data_src = include_str!("../web/boot_data.rs");
     let fetch_src = include_str!("../web/fetch.rs");
+    let settings_src = include_str!("../web_settings.rs");
 
     for module in ["mod boot_data;", "mod fetch;"] {
         assert!(
@@ -59,7 +60,6 @@ fn web_boot_data_and_fetch_are_split_from_web_entrypoint() {
     for token in [
         "load_web_boot_data",
         "catalog_groups",
-        "project_setting_key",
         "behavior_manifest.json",
     ] {
         assert!(
@@ -71,6 +71,8 @@ fn web_boot_data_and_fetch_are_split_from_web_entrypoint() {
             "web entrypoint must not own `{token}`"
         );
     }
+    assert!(boot_data_src.contains("project_setting_identity"));
+    assert!(settings_src.contains("fn project_setting_identity"));
     for token in ["fetch_text", "fetch_optional_bytes", "fetch_response"] {
         assert!(
             fetch_src.contains(token),

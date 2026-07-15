@@ -243,6 +243,17 @@ enum PkgAction {
         project: PathBuf,
     },
 
+    /// Print the machine-local package override file path.
+    OverridePath {
+        /// Create an empty override file if it does not exist.
+        #[arg(long)]
+        create: bool,
+
+        /// Path to the project directory.
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+    },
+
     /// Create a new package scaffold.
     New {
         /// Package name (also the directory name).
@@ -391,6 +402,9 @@ fn main() {
             PkgAction::Update { name, project } => pkg::cmd_pkg_update(&project, name.as_deref()),
             PkgAction::Install { project } => pkg::cmd_pkg_install(&project),
             PkgAction::List { project } => pkg::cmd_pkg_list(&project),
+            PkgAction::OverridePath { create, project } => {
+                pkg::cmd_pkg_override_path(&project, create)
+            }
             PkgAction::New { name } => pkg::cmd_pkg_new(&name),
             PkgAction::Publish { package, version } => pkg::cmd_pkg_publish(&package, &version),
         },
@@ -407,10 +421,23 @@ fn main() {
     }
 }
 
-#[cfg(all(test, feature = "import"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
+    #[test]
+    fn package_override_path_subcommand_parses() {
+        let cli = Cli::try_parse_from(["acacia", "pkg", "override-path", "--create"])
+            .expect("package override path should parse");
+        assert!(matches!(
+            cli.command,
+            Commands::Pkg {
+                action: PkgAction::OverridePath { create: true, .. }
+            }
+        ));
+    }
+
+    #[cfg(feature = "import")]
     #[test]
     fn import_model_subcommand_parses() {
         let cli = Cli::try_parse_from(["acacia", "import-model", "model.fbx"])
@@ -418,6 +445,7 @@ mod tests {
         assert!(matches!(cli.command, Commands::ImportModel { .. }));
     }
 
+    #[cfg(feature = "import")]
     #[test]
     fn import_fbx_subcommand_is_gone() {
         // The old `import-fbx` name was folded into `import-model` (no alias), so

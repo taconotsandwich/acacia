@@ -69,7 +69,7 @@ async fn build_web_app(
     config: RuntimeConfig,
     catalog: acacia_loader::BinaryCatalog,
     provider: acacia_loader::PackedMemoryProvider,
-    settings: Vec<(String, toml::Table)>,
+    settings: Vec<(acacia_app::SettingsScope, String, toml::Table)>,
     script_metadata: Option<(Vec<u8>, Vec<u8>)>,
     startup_node: Option<(String, Vec<u8>)>,
     canvas: &web_sys::HtmlCanvasElement,
@@ -113,7 +113,7 @@ async fn build_web_app(
     #[cfg(feature = "acacia-storage")]
     configure_persistence(&mut app, &config);
     mount_asset_data_web(&mut app, catalog, provider);
-    acacia_app::settings::load_settings_tables(&mut app.world, settings);
+    acacia_app::settings::load_scoped_settings_tables(&mut app.world, settings);
 
     if let Some((field_map, behavior_manifest)) = script_metadata {
         install_web_script_metadata(&mut app, &field_map, &behavior_manifest)?;

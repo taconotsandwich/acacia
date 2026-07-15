@@ -14,6 +14,10 @@ use semver::Version;
 
 use crate::error::CliError;
 
+mod override_path;
+
+pub use override_path::cmd_pkg_override_path;
+
 pub fn cmd_pkg_install(project_dir: &Path) -> Result<(), CliError> {
     let manifest = acacia_project::manifest::ProjectManifest::load(project_dir)?;
     let overrides = LocalOverrides::load(project_dir).map_err(pkg_err)?;

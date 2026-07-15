@@ -1,3 +1,4 @@
+use crate::web_settings::project_setting_identity;
 use crate::{RuntimeConfig, RuntimeError};
 
 use super::fetch::{fetch_bytes, fetch_optional_bytes, fetch_text};
@@ -10,7 +11,7 @@ pub(super) async fn load_web_boot_data(
         RuntimeConfig,
         acacia_loader::BinaryCatalog,
         acacia_loader::PackedMemoryProvider,
-        Vec<(String, toml::Table)>,
+        Vec<(acacia_app::SettingsScope, String, toml::Table)>,
         Option<(Vec<u8>, Vec<u8>)>,
         Option<(String, Vec<u8>)>,
     ),
@@ -33,11 +34,11 @@ pub(super) async fn load_web_boot_data(
 
     let mut settings = Vec::new();
     for path in &config.project_settings {
-        let key = project_setting_key(path)?;
+        let (scope, key) = project_setting_identity(path).map_err(RuntimeError::Web)?;
         let url = web_data_url(data_base_url, path)?;
         let text = fetch_text(&url).await?;
         let table = text.parse::<toml::Table>()?;
-        settings.push((key, table));
+        settings.push((scope, key, table));
     }
 
     let startup_node = match config.startup_node_bin.as_deref() {
@@ -102,23 +103,6 @@ fn catalog_groups(
     }
     groups.sort_by(|a, b| a.file.cmp(&b.file));
     Ok(groups)
-}
-
-fn project_setting_key(path: &str) -> Result<String, RuntimeError> {
-    validate_web_data_path(path)?;
-    let file_name = std::path::Path::new(path)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .ok_or_else(|| RuntimeError::Web(format!("invalid project settings path '{path}'")))?;
-    let key = file_name.strip_suffix(".acaciadata").ok_or_else(|| {
-        RuntimeError::Web(format!("project settings path '{path}' is not .acaciadata"))
-    })?;
-    if key.is_empty() {
-        return Err(RuntimeError::Web(format!(
-            "project settings path '{path}' has an empty key"
-        )));
-    }
-    Ok(key.to_string())
 }
 
 fn web_data_url(base: &str, path: &str) -> Result<String, RuntimeError> {

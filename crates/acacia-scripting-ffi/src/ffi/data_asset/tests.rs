@@ -426,3 +426,71 @@ fn pre_cache_project_settings_caches_under_stable_settings_id() {
     assert!(calls[0].1.contains("AcaciaRenderPipelineAsset"));
     assert!(calls[0].1.contains("default_camera3d_renderer"));
 }
+
+#[test]
+fn pre_cache_project_settings_uses_the_registered_native_scope() {
+    let _guard = PRE_CACHE_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    reset_for_test();
+
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path().join("settings/project");
+    let player_dir = dir.path().join("settings/player");
+    std::fs::create_dir_all(&project_dir).unwrap();
+    std::fs::create_dir_all(&player_dir).unwrap();
+    std::fs::write(
+        project_dir.join("player.acaciadata"),
+        "type = \"PlayerSettings\"\ndefault_width = 111\n",
+    )
+    .unwrap();
+    std::fs::write(
+        player_dir.join("player.acaciadata"),
+        "type = \"PlayerSettings\"\ndefault_width = 222\n",
+    )
+    .unwrap();
+
+    let mut registry = acacia_app::SettingsRegistry::new();
+    registry.register::<acacia_app::PlayerConfig>();
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(registry);
+    world.insert_resource(DataDispatcher {
+        load: Some(test_load_fn),
+        evict: None,
+        reload: None,
+    });
+
+    assert_eq!(pre_cache_project_settings(&mut world, dir.path()), 1);
+    let calls = LOAD_CALLS.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    assert!(calls[0].1.contains("default_width = 222"));
+}
+
+#[test]
+fn pre_cache_project_settings_rejects_ambiguous_managed_only_keys() {
+    let _guard = PRE_CACHE_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    reset_for_test();
+
+    let dir = tempfile::tempdir().unwrap();
+    for scope in ["project", "player"] {
+        let settings_dir = dir.path().join("settings").join(scope);
+        std::fs::create_dir_all(&settings_dir).unwrap();
+        std::fs::write(
+            settings_dir.join("custom.acaciadata"),
+            "type = \"CustomSettings\"\nvalue = 1\n",
+        )
+        .unwrap();
+    }
+
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(DataDispatcher {
+        load: Some(test_load_fn),
+        evict: None,
+        reload: None,
+    });
+
+    assert_eq!(pre_cache_project_settings(&mut world, dir.path()), 0);
+    assert!(LOAD_CALLS.lock().unwrap().is_empty());
+}

@@ -110,8 +110,7 @@ impl PlayModeBackend for RuntimePlayBackend {
                 acacia_audio::refresh_audio_mixer_state(&mut app.world);
             }
         }
-        let user_paths = self.resolved_user_paths()?;
-        Self::configure_play_persistence(&mut app, project_root, &user_paths)?;
+        Self::configure_play_persistence(&mut app, project_root, self.user_paths.as_ref())?;
 
         // Translate the editor's authoring world (components keyed by name) into
         // the canonical descriptor-id form the runtime loader expects. Keep the

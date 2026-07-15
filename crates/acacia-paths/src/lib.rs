@@ -1,5 +1,10 @@
 use std::path::{Path, PathBuf};
 
+#[cfg(unix)]
+use std::os::unix::ffi::OsStrExt;
+#[cfg(windows)]
+use std::os::windows::ffi::OsStrExt;
+
 use uuid::Uuid;
 
 const APPLICATION_DIRECTORY: &str = "acacia";
@@ -21,30 +26,28 @@ pub struct AcaciaPaths {
 
 impl AcaciaPaths {
     pub fn discover() -> Result<Self, AcaciaPathError> {
-        let config_root = dirs::config_dir()
-            .ok_or(AcaciaPathError::MissingPlatformDirectory("configuration"))?;
         let local_data_root = dirs::data_local_dir()
-            .ok_or(AcaciaPathError::MissingPlatformDirectory("local data"))?;
-        let cache_root = dirs::cache_dir()
-            .ok_or(AcaciaPathError::MissingPlatformDirectory("cache"))?;
+            .or_else(dirs::config_local_dir)
+            .or_else(dirs::state_dir)
+            .or_else(dirs::cache_dir)
+            .ok_or(AcaciaPathError::MissingPlatformDirectory("user data"))?;
+        let application_data_root = local_data_root.join(APPLICATION_DIRECTORY);
+        let settings_dir = dirs::config_local_dir()
+            .map(|root| root.join(APPLICATION_DIRECTORY).join("settings"))
+            .unwrap_or_else(|| application_data_root.join("settings"));
         let state_dir = dirs::state_dir()
             .map(|root| root.join(APPLICATION_DIRECTORY))
-            .unwrap_or_else(|| {
-                local_data_root
-                    .join(APPLICATION_DIRECTORY)
-                    .join("state")
-            });
-        let logs_dir = platform_logs_dir(&state_dir)?;
+            .unwrap_or_else(|| application_data_root.join("state"));
+        let cache_dir = dirs::cache_dir()
+            .map(|root| root.join(APPLICATION_DIRECTORY))
+            .unwrap_or_else(|| application_data_root.join("cache"));
+        let logs_dir = platform_logs_dir(&state_dir);
 
         Ok(Self {
-            settings_dir: config_root
-                .join(APPLICATION_DIRECTORY)
-                .join("settings"),
+            settings_dir,
             state_dir,
-            data_dir: local_data_root
-                .join(APPLICATION_DIRECTORY)
-                .join("data"),
-            cache_dir: cache_root.join(APPLICATION_DIRECTORY),
+            data_dir: application_data_root.join("data"),
+            cache_dir,
             logs_dir,
         })
     }
@@ -142,22 +145,39 @@ pub fn project_path_key(project_root: &Path) -> String {
     let normalized = project_root
         .canonicalize()
         .unwrap_or_else(|_| project_root.to_path_buf());
-    let identity = format!("acacia://project-path/{}", normalized.to_string_lossy());
-    Uuid::new_v5(&Uuid::NAMESPACE_URL, identity.as_bytes())
+    let identity = project_identity_bytes(&normalized);
+    Uuid::new_v5(&Uuid::NAMESPACE_URL, &identity)
         .simple()
         .to_string()
 }
 
+fn project_identity_bytes(path: &Path) -> Vec<u8> {
+    let mut identity = b"acacia://project-path/".to_vec();
+    #[cfg(unix)]
+    identity.extend_from_slice(path.as_os_str().as_bytes());
+    #[cfg(windows)]
+    for unit in path.as_os_str().encode_wide() {
+        identity.extend_from_slice(&unit.to_le_bytes());
+    }
+    #[cfg(not(any(unix, windows)))]
+    identity.extend_from_slice(path.as_os_str().to_string_lossy().as_bytes());
+    identity
+}
+
 #[cfg(target_os = "macos")]
-fn platform_logs_dir(_state_dir: &Path) -> Result<PathBuf, AcaciaPathError> {
+fn platform_logs_dir(state_dir: &Path) -> PathBuf {
     dirs::home_dir()
-        .map(|home| home.join("Library").join("Logs").join(APPLICATION_DIRECTORY))
-        .ok_or(AcaciaPathError::MissingPlatformDirectory("logs"))
+        .map(|home| {
+            home.join("Library")
+                .join("Logs")
+                .join(APPLICATION_DIRECTORY)
+        })
+        .unwrap_or_else(|| state_dir.join("logs"))
 }
 
 #[cfg(not(target_os = "macos"))]
-fn platform_logs_dir(state_dir: &Path) -> Result<PathBuf, AcaciaPathError> {
-    Ok(state_dir.join("logs"))
+fn platform_logs_dir(state_dir: &Path) -> PathBuf {
+    state_dir.join("logs")
 }
 
 #[cfg(test)]
@@ -196,7 +216,10 @@ mod tests {
         let project = temp.path().join("project");
         std::fs::create_dir(&project).unwrap();
 
-        assert_eq!(project_path_key(&project), project_path_key(&project.join(".")));
+        assert_eq!(
+            project_path_key(&project),
+            project_path_key(&project.join("."))
+        );
     }
 
     #[test]
@@ -206,6 +229,18 @@ mod tests {
         let second = temp.path().join("second");
         std::fs::create_dir(&first).unwrap();
         std::fs::create_dir(&second).unwrap();
+
+        assert_ne!(project_path_key(&first), project_path_key(&second));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn distinct_non_utf_project_paths_have_different_state_keys() {
+        use std::ffi::OsString;
+        use std::os::unix::ffi::OsStringExt;
+
+        let first = PathBuf::from(OsString::from_vec(b"/tmp/acacia-project-\x80".to_vec()));
+        let second = PathBuf::from(OsString::from_vec(b"/tmp/acacia-project-\x81".to_vec()));
 
         assert_ne!(project_path_key(&first), project_path_key(&second));
     }

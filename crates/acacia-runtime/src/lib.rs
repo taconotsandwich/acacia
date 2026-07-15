@@ -20,6 +20,16 @@ mod persistence;
 mod plugins;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_boot;
+#[cfg(any(
+    test,
+    all(
+        target_arch = "wasm32",
+        feature = "acacia-render",
+        feature = "internal-window",
+        not(feature = "server")
+    )
+))]
+mod web_settings;
 // The web boot entry needs a canvas-backed GPU device (`acacia-render`, the
 // feature shared by both `acacia-render2d` and `acacia-render3d`) and a
 // browser window/winit surface (`internal-window`) to assemble; those are

@@ -126,15 +126,6 @@ impl RuntimePlayBackend {
         self
     }
 
-    fn resolved_user_paths(&self) -> Result<AcaciaPaths, PlayError> {
-        match &self.user_paths {
-            Some(paths) => Ok(paths.clone()),
-            None => AcaciaPaths::discover().map_err(|err| {
-                PlayError::backend(format!("failed to resolve editor user paths: {err}"))
-            }),
-        }
-    }
-
     pub fn input_debug_state(&self) -> Result<RuntimeInputDebugState, PlayError> {
         let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
         input::debug_state(session)
@@ -177,7 +168,7 @@ impl RuntimePlayBackend {
     fn configure_play_persistence(
         app: &mut App,
         project_root: &Path,
-        user_paths: &AcaciaPaths,
+        user_paths: Option<&AcaciaPaths>,
     ) -> Result<(), PlayError> {
         project_config::configure_play_persistence(app, project_root, user_paths)
     }

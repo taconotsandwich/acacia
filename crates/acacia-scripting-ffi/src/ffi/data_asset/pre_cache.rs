@@ -113,7 +113,34 @@ pub fn pre_cache_project_settings(
     world: &mut acacia_ecs::World,
     data_dir: &std::path::Path,
 ) -> usize {
-    let files = acacia_app::scan_settings_dir(data_dir);
+    let mut files = acacia_app::scan_settings_dir(data_dir);
+    if let Some(registry) = world.get_resource::<acacia_app::SettingsRegistry>() {
+        files.retain(|file| match registry.get(&file.key) {
+            Some(descriptor) if descriptor.scope != file.scope => {
+                tracing::warn!(
+                    "pre_cache_project_settings: ignoring '{}' from {} scope; expected {} scope",
+                    file.key,
+                    file.scope.directory_name(),
+                    descriptor.scope.directory_name()
+                );
+                false
+            }
+            _ => true,
+        });
+    }
+
+    let mut key_counts = std::collections::HashMap::new();
+    for file in &files {
+        *key_counts.entry(file.key.clone()).or_insert(0usize) += 1;
+    }
+    for (key, count) in &key_counts {
+        if *count > 1 {
+            tracing::warn!(
+                "pre_cache_project_settings: ignoring duplicate runtime settings key '{key}'"
+            );
+        }
+    }
+    files.retain(|file| key_counts.get(&file.key) == Some(&1));
 
     if files.is_empty() {
         return 0;

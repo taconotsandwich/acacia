@@ -110,7 +110,7 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
 pub(super) fn configure_play_persistence(
     _app: &mut App,
     project_root: &Path,
-    user_paths: &AcaciaPaths,
+    user_paths: Option<&AcaciaPaths>,
 ) -> Result<(), PlayError> {
     let manifest = load_manifest(project_root, "play mode persistence")?;
     let packages = manifest.resolve_engine_packages().map_err(|err| {
@@ -118,9 +118,15 @@ pub(super) fn configure_play_persistence(
             "failed to resolve engine packages for play mode persistence: {err}"
         ))
     })?;
-    let _ = (&manifest, &packages);
+    let _ = (&manifest, &packages, user_paths);
     #[cfg(feature = "editor-package-acacia-storage")]
     if packages.contains("acacia-storage") {
+        let user_paths = match user_paths {
+            Some(paths) => paths.clone(),
+            None => AcaciaPaths::discover().map_err(|err| {
+                PlayError::backend(format!("failed to resolve editor user paths: {err}"))
+            })?,
+        };
         let persistence = load_persistence_settings(project_root).map_err(|err| {
             PlayError::backend(format!(
                 "failed to load persistence settings for play mode: {err}"

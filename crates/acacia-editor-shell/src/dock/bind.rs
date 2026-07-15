@@ -228,6 +228,10 @@ mod tests {
         fn path(&self) -> &Path {
             &self.0
         }
+
+        fn paths(&self) -> AcaciaPaths {
+            AcaciaPaths::from_root(self.0.join("user"))
+        }
     }
 
     impl Drop for TempProject {
@@ -263,12 +267,13 @@ mod tests {
     #[test]
     fn bind_project_restores_viewport_as_authoring_surface() {
         let project = TempProject::new("viewport-authoring");
+        let paths = project.paths();
         let mut saved_tree = registry::default_tree();
         assert!(saved_tree.select_panel(GAME_VIEW));
         assert!(saved_tree.is_selected(GAME_VIEW));
-        persist::save(project.path(), &saved_tree, &[]).unwrap();
+        persist::save(&paths, project.path(), &saved_tree, &[]).unwrap();
 
-        let mut state = DockState::new();
+        let mut state = DockState::with_paths(paths);
         state.bind_project(project.path().to_path_buf());
 
         assert!(state.is_viewport_visible());
