@@ -116,7 +116,13 @@ where
 /// Returns `NetError::FrameTooLarge` when the post-encode payload would
 /// exceed [`MAX_FRAME_BYTES`].
 pub fn encode<T: NetMessage>(channel: ChannelKind, msg: &T) -> Result<Bytes, NetError> {
-    let payload = bincode::serialize(msg).map_err(|e| NetError::Codec(e.to_string()))?;
+    let payload = bounded_bincode_options().serialize(msg).map_err(|error| {
+        if matches!(error.as_ref(), bincode::ErrorKind::SizeLimit) {
+            NetError::FrameTooLarge(MAX_FRAME_BYTES + 1)
+        } else {
+            NetError::Codec(error.to_string())
+        }
+    })?;
 
     let (payload_bytes, flags) = compress_if_enabled::<T>(&payload);
 
@@ -137,8 +143,6 @@ pub fn encode<T: NetMessage>(channel: ChannelKind, msg: &T) -> Result<Bytes, Net
 #[cfg(feature = "compress")]
 fn compress_if_enabled<T: NetMessage>(payload: &[u8]) -> (Vec<u8>, u8) {
     if T::COMPRESS {
-        let mut out = Vec::with_capacity(payload.len());
-        out.extend_from_slice(payload);
         let compressed = lz4_flex::compress_prepend_size(payload);
         (compressed, FLAG_COMPRESSED)
     } else {
@@ -222,6 +226,17 @@ pub fn decode_payload<T: NetMessage>(header: &FrameHeader, payload: &[u8]) -> Re
     let raw: std::borrow::Cow<'_, [u8]> = if header.flags & FLAG_COMPRESSED != 0 {
         #[cfg(feature = "compress")]
         {
+            let declared_size = payload
+                .get(..std::mem::size_of::<u32>())
+                .and_then(|bytes| bytes.try_into().ok())
+                .map(u32::from_le_bytes)
+                .ok_or_else(|| NetError::Codec("lz4 payload is missing its size prefix".into()))?
+                as usize;
+            if declared_size > MAX_FRAME_PAYLOAD_BYTES {
+                return Err(NetError::FrameTooLarge(
+                    FRAME_HEADER_BYTES.saturating_add(declared_size),
+                ));
+            }
             let decompressed = lz4_flex::decompress_size_prepended(payload)
                 .map_err(|e| NetError::Codec(format!("lz4 decompress: {e}")))?;
             std::borrow::Cow::Owned(decompressed)
@@ -304,6 +319,25 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "compress")]
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    struct CompressedBulk {
+        bytes: Vec<u8>,
+    }
+
+    #[cfg(feature = "compress")]
+    impl crate::core::message::NetMessage for CompressedBulk {
+        const COMPRESS: bool = true;
+
+        fn type_id() -> MessageTypeId {
+            MessageTypeId::from_path("acacia_net::core::codec::tests", "CompressedBulk", 0)
+        }
+
+        fn type_name() -> &'static str {
+            "CompressedBulk"
+        }
+    }
+
     #[test]
     fn encode_rejects_oversize_payload() {
         let msg = Bulk {
@@ -336,6 +370,37 @@ mod tests {
         };
         assert!(matches!(
             encode(ChannelKind::ReliableOrdered, &over),
+            Err(NetError::FrameTooLarge(size)) if size == MAX_FRAME_BYTES + 1
+        ));
+    }
+
+    #[cfg(feature = "compress")]
+    #[test]
+    fn compression_cannot_hide_an_oversized_uncompressed_payload() {
+        let msg = CompressedBulk {
+            bytes: vec![0; MAX_FRAME_PAYLOAD_BYTES + 1],
+        };
+
+        assert!(matches!(
+            encode(ChannelKind::ReliableOrdered, &msg),
+            Err(NetError::FrameTooLarge(size)) if size > MAX_FRAME_BYTES
+        ));
+    }
+
+    #[cfg(feature = "compress")]
+    #[test]
+    fn compressed_payload_rejects_oversized_declared_expansion() {
+        let declared_size = (MAX_FRAME_PAYLOAD_BYTES + 1) as u32;
+        let payload = declared_size.to_le_bytes();
+        let header = FrameHeader {
+            flags: FLAG_COMPRESSED,
+            channel: ChannelKind::ReliableOrdered,
+            type_id: CompressedBulk::type_id(),
+            payload_len: payload.len() as u32,
+        };
+
+        assert!(matches!(
+            decode_payload::<CompressedBulk>(&header, &payload),
             Err(NetError::FrameTooLarge(size)) if size == MAX_FRAME_BYTES + 1
         ));
     }
