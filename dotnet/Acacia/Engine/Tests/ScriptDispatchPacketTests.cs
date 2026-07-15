@@ -59,6 +59,17 @@ internal sealed partial class DispatchPacketUpdateStressScript : AcaciaScript, I
     public void Update() => UpdateCount++;
 }
 
+internal sealed partial class DispatchPacketStartUpdateOrderScript : AcaciaScript, IStart, IUpdate
+{
+    internal static readonly List<string> Calls = new();
+
+    internal string Name { get; set; } = string.Empty;
+
+    public void Start() => Calls.Add($"{Name}.Start");
+
+    public void Update() => Calls.Add($"{Name}.Update");
+}
+
 internal sealed partial class DispatchPacketAttachmentOnlyScript : AcaciaScript
 {
     protected override ulong WovenScriptLayoutId => 0xda01;
@@ -928,6 +939,33 @@ public sealed class ScriptDispatchPacketTests : IDisposable
         }
     }
 
+    [Fact]
+    public void UpdatePhaseCompletesEveryStartBeforeAnyUpdate()
+    {
+        DispatchPacketStartUpdateOrderScript.Calls.Clear();
+        ulong[] handles =
+        [
+            MarshalHelper.Alloc(new DispatchPacketStartUpdateOrderScript { Name = "A" }),
+            MarshalHelper.Alloc(new DispatchPacketStartUpdateOrderScript { Name = "B" }),
+        ];
+        try
+        {
+            byte[] packet = BuildUpdatePhase(
+                handles,
+                ScriptDispatchEntryFlags.Start | ScriptDispatchEntryFlags.Invoke);
+
+            Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
+            Assert.Equal(
+                ["A.Start", "B.Start", "A.Update", "B.Update"],
+                DispatchPacketStartUpdateOrderScript.Calls);
+        }
+        finally
+        {
+            foreach (ulong handle in handles)
+                MarshalHelper.Free(handle);
+        }
+    }
+
     private static byte[] BuildLifecycleControl(
         ulong gcHandle,
         int entryOffset,
@@ -1190,7 +1228,9 @@ public sealed class ScriptDispatchPacketTests : IDisposable
         return packet;
     }
 
-    private static byte[] BuildUpdatePhase(ReadOnlySpan<ulong> handles)
+    private static byte[] BuildUpdatePhase(
+        ReadOnlySpan<ulong> handles,
+        ScriptDispatchEntryFlags flags = ScriptDispatchEntryFlags.Invoke)
     {
         int entriesOffset = ScriptPacketWire.Align8(
             ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchPhaseSize);
@@ -1230,7 +1270,7 @@ public sealed class ScriptDispatchPacketTests : IDisposable
                     handles[index],
                     checked(0x0000000100000001UL + (ulong)index),
                     1,
-                    ScriptDispatchEntryFlags.Invoke));
+                    flags));
         }
         return packet;
     }
