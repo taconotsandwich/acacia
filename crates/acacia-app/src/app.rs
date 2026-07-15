@@ -6,9 +6,9 @@ mod native_plugins;
 mod runtime;
 mod shutdown;
 
+pub use exit::AppExit;
 #[cfg(not(target_arch = "wasm32"))]
 pub use native_plugins::{DylibRegistry, DylibWatcher};
-pub use exit::AppExit;
 pub use native_plugins::{PluginLibraryNotifier, PluginRegisterFn, PluginUnregisterFn};
 pub use runtime::TickPanic;
 pub use shutdown::{ShutdownFailure, ShutdownHookFailure, ShutdownHookFailureKind};
@@ -21,5 +21,4 @@ pub struct App {
 }
 
 #[cfg(test)]
-#[path = "app/tests.rs"]
 mod tests;
