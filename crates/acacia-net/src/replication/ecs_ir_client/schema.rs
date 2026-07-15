@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use acacia_core::ComponentTypeId;
 use acacia_ecs::World;
 use acacia_scripting_core::field_map::{FieldBlobEntry, FieldMapResource};
 use acacia_scripting_core::{
@@ -9,7 +10,23 @@ use acacia_scripting_core::{
 use super::super::schema::ScriptSchemaDigest;
 use super::super::script::ScriptReplicationCatalog;
 use super::plan::RemovalPlan;
-use super::{ensure_storage_component, EcsIrClientApplyError};
+use super::EcsIrClientApplyError;
+
+fn ensure_storage_component<T: 'static>(
+    world: &World,
+    name: &'static str,
+) -> Result<(), EcsIrClientApplyError> {
+    let component_id = ComponentTypeId::of::<T>();
+    if world
+        .component_registry()
+        .get(component_id)
+        .is_some_and(|component| component.layout == std::alloc::Layout::new::<T>())
+    {
+        Ok(())
+    } else {
+        Err(EcsIrClientApplyError::MissingStorageComponent(name))
+    }
+}
 
 pub(super) struct MetadataSnapshot {
     pub(super) scripts: BTreeMap<u64, ScriptMetadata>,
