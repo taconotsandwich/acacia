@@ -182,6 +182,53 @@ fn all_columns_same_length() {
 }
 
 #[test]
+fn direct_transfer_allocates_no_retained_staging_buffers() {
+    let (u32_tid, u32_info) = test_info::<u32>("u32");
+    let (f32_tid, f32_info) = test_info::<f32>("f32");
+    let mut archetypes = Archetypes::new();
+    let source = archetypes.get_or_insert(&[(u32_tid, &u32_info), (f32_tid, &f32_info)]);
+    let target = archetypes.get_or_insert(&[(u32_tid, &u32_info)]);
+
+    for index in 0..3u32 {
+        unsafe {
+            archetypes.get_mut(target).push_row(
+                Entity::new(index, 1),
+                &[(u32_tid, &index as *const u32 as *const u8)],
+                &unchanged(&[u32_tid]),
+            );
+        }
+    }
+    let retained = 99u32;
+    let removed = 1.5f32;
+    let entity = Entity::new(99, 1);
+    unsafe {
+        archetypes.get_mut(source).push_row(
+            entity,
+            &[
+                (u32_tid, &retained as *const u32 as *const u8),
+                (f32_tid, &removed as *const f32 as *const u8),
+            ],
+            &unchanged(&[u32_tid, f32_tid]),
+        );
+    }
+
+    let ((new_row, swapped), allocations) = crate::test_alloc::allocations_during(|| unsafe {
+        archetypes.transfer_row(source, 0, target, entity, &[], None)
+    });
+
+    assert_eq!(allocations, 0);
+    assert_eq!(swapped, None);
+    assert_eq!(new_row, 3);
+    assert!(archetypes.get(source).is_empty());
+    assert_eq!(archetypes.get(target).entity_at(new_row), entity);
+    let retained_column = archetypes
+        .get(target)
+        .get_column(u32_tid)
+        .expect("retained column");
+    assert_eq!(unsafe { read_val::<u32>(retained_column.get(new_row)) }, 99);
+}
+
+#[test]
 fn change_trackers_follow_live_rows_after_high_water_churn() {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
     let mut table = ArchetypeTable::new(ArchetypeId(1), &[(u32_tid, &u32_info)]);

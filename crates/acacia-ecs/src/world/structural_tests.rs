@@ -34,7 +34,23 @@ struct PanicDrop(Arc<AtomicUsize>);
 
 struct CountDrop(Arc<AtomicUsize>);
 
+struct DropA(Arc<AtomicUsize>);
+
+struct DropB(Arc<AtomicUsize>);
+
 impl Drop for CountDrop {
+    fn drop(&mut self) {
+        self.0.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+impl Drop for DropA {
+    fn drop(&mut self) {
+        self.0.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+impl Drop for DropB {
     fn drop(&mut self) {
         self.0.fetch_add(1, Ordering::SeqCst);
     }
@@ -294,6 +310,77 @@ fn batch_removal_leaves_world_consistent_when_removed_value_drop_panics() {
     );
     assert!(world.despawn(entity));
     assert_eq!(drops.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn batch_removal_combines_drops_swapped_metadata_and_final_hooks() {
+    let mut world = World::new();
+    world.register_component::<DropA>("DropA");
+    world.register_component::<DropB>("DropB");
+    world.register_component::<Multi>("Multi");
+    let drops_a = Arc::new(AtomicUsize::new(0));
+    let drops_b = Arc::new(AtomicUsize::new(0));
+    let observations = Arc::new(Mutex::new(Vec::new()));
+    for type_id in [
+        ComponentTypeId::of::<DropA>(),
+        ComponentTypeId::of::<DropB>(),
+    ] {
+        let observations = Arc::clone(&observations);
+        world.on_remove(
+            type_id,
+            ComponentHook {
+                label: "observe_final_batch",
+                callback: Arc::new(move |world, entity| {
+                    observations.lock().expect("observation lock").push((
+                        world.has_component_by_id(entity, ComponentTypeId::of::<DropA>()),
+                        world.has_component_by_id(entity, ComponentTypeId::of::<DropB>()),
+                        world.get_component::<Multi>(entity).map(|value| value.0),
+                    ));
+                }),
+            },
+        );
+    }
+
+    let removed_entity = world.spawn();
+    world.add_component(removed_entity, DropA(Arc::clone(&drops_a)));
+    world.add_component(removed_entity, DropB(Arc::clone(&drops_b)));
+    world.add_component(removed_entity, Multi(11));
+    let swapped_entity = world.spawn();
+    world.add_component(swapped_entity, DropA(Arc::new(AtomicUsize::new(0))));
+    world.add_component(swapped_entity, DropB(Arc::new(AtomicUsize::new(0))));
+    world.add_component(swapped_entity, Multi(22));
+
+    let removed = world
+        .remove_components_by_id(
+            removed_entity,
+            &[
+                ComponentTypeId::of::<DropB>(),
+                ComponentTypeId::of::<DropA>(),
+            ],
+        )
+        .expect("batch removal succeeds");
+
+    assert_eq!(removed, 2);
+    assert_eq!(drops_a.load(Ordering::SeqCst), 1);
+    assert_eq!(drops_b.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        world
+            .get_component::<Multi>(removed_entity)
+            .expect("retained")
+            .0,
+        11
+    );
+    assert_eq!(
+        world
+            .get_component::<Multi>(swapped_entity)
+            .expect("swapped")
+            .0,
+        22
+    );
+    assert_eq!(
+        observations.lock().expect("observation lock").as_slice(),
+        &[(false, false, Some(11)), (false, false, Some(11))]
+    );
 }
 
 #[test]
