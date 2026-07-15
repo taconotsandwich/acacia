@@ -3,6 +3,26 @@ use std::collections::HashSet;
 
 use acacia_core::ComponentTypeId;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct LogicalAccessKey {
+    domain: u64,
+    value: u64,
+}
+
+impl LogicalAccessKey {
+    pub const fn new(domain: u64, value: u64) -> Self {
+        Self { domain, value }
+    }
+
+    pub const fn domain(self) -> u64 {
+        self.domain
+    }
+
+    pub const fn value(self) -> u64 {
+        self.value
+    }
+}
+
 /// Tracks which components and resources a system or query reads/writes.
 /// Used for conflict detection in the scheduler.
 #[derive(Debug, Clone, Default)]
@@ -13,6 +33,8 @@ pub struct Access {
     resource_writes: HashSet<TypeId>,
     event_reads: HashSet<TypeId>,
     event_writes: HashSet<TypeId>,
+    logical_reads: HashSet<LogicalAccessKey>,
+    logical_writes: HashSet<LogicalAccessKey>,
     entity_allocator_read: bool,
     entity_allocator_write: bool,
     world_structural_allocation_read: bool,
@@ -78,6 +100,29 @@ impl Access {
         self.event_writes.insert(id);
     }
 
+    pub fn add_logical_read(&mut self, key: LogicalAccessKey) {
+        assert!(
+            !self.logical_writes.contains(&key),
+            "logical access conflict: attempted to read {:?} after declaring a write",
+            key,
+        );
+        self.logical_reads.insert(key);
+    }
+
+    pub fn add_logical_write(&mut self, key: LogicalAccessKey) {
+        assert!(
+            !self.logical_writes.contains(&key),
+            "logical access conflict: attempted to write {:?} more than once",
+            key,
+        );
+        assert!(
+            !self.logical_reads.contains(&key),
+            "logical access conflict: attempted to write {:?} after declaring a read",
+            key,
+        );
+        self.logical_writes.insert(key);
+    }
+
     pub fn add_entity_allocator_read(&mut self) {
         self.entity_allocator_read = true;
     }
@@ -100,6 +145,14 @@ impl Access {
 
     pub fn event_writes(&self) -> &HashSet<TypeId> {
         &self.event_writes
+    }
+
+    pub fn logical_reads(&self) -> &HashSet<LogicalAccessKey> {
+        &self.logical_reads
+    }
+
+    pub fn logical_writes(&self) -> &HashSet<LogicalAccessKey> {
+        &self.logical_writes
     }
 
     /// Check if this access conflicts with another.
@@ -172,6 +225,20 @@ impl Access {
         {
             return true;
         }
+        if self
+            .logical_writes
+            .iter()
+            .any(|key| other.logical_writes.contains(key) || other.logical_reads.contains(key))
+        {
+            return true;
+        }
+        if self
+            .logical_reads
+            .iter()
+            .any(|key| other.logical_writes.contains(key))
+        {
+            return true;
+        }
         if self.entity_allocator_write && other.entity_allocator_write {
             return true;
         }
@@ -201,6 +268,8 @@ impl Access {
         self.resource_writes.extend(&other.resource_writes);
         self.event_reads.extend(&other.event_reads);
         self.event_writes.extend(&other.event_writes);
+        self.logical_reads.extend(&other.logical_reads);
+        self.logical_writes.extend(&other.logical_writes);
         self.entity_allocator_read |= other.entity_allocator_read;
         self.entity_allocator_write |= other.entity_allocator_write;
         self.world_structural_allocation_read |= other.world_structural_allocation_read;
@@ -389,6 +458,48 @@ mod tests {
         b.add_world_structural_allocation_write();
         assert!(a.conflicts_with(&b));
         assert!(b.conflicts_with(&a));
+    }
+
+    #[test]
+    fn logical_access_conflicts_only_with_matching_keys() {
+        let key = LogicalAccessKey::new(7, 42);
+        let other = LogicalAccessKey::new(7, 43);
+        let mut writer = Access::new();
+        writer.add_logical_write(key);
+        let mut reader = Access::new();
+        reader.add_logical_read(key);
+        let mut unrelated = Access::new();
+        unrelated.add_logical_write(other);
+
+        assert!(writer.conflicts_with(&reader));
+        assert!(reader.conflicts_with(&writer));
+        assert!(!writer.conflicts_with(&unrelated));
+    }
+
+    #[test]
+    fn logical_read_read_does_not_conflict() {
+        let key = LogicalAccessKey::new(9, 11);
+        let mut first = Access::new();
+        first.add_logical_read(key);
+        let mut second = Access::new();
+        second.add_logical_read(key);
+
+        assert!(!first.conflicts_with(&second));
+    }
+
+    #[test]
+    fn merge_carries_logical_access() {
+        let read = LogicalAccessKey::new(1, 2);
+        let write = LogicalAccessKey::new(3, 4);
+        let mut source = Access::new();
+        source.add_logical_read(read);
+        source.add_logical_write(write);
+        let mut merged = Access::new();
+
+        merged.merge(&source);
+
+        assert!(merged.logical_reads().contains(&read));
+        assert!(merged.logical_writes().contains(&write));
     }
 
     // --- access_set_snapshot ---

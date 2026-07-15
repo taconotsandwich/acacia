@@ -104,6 +104,45 @@ fn rebuilding_graph_after_adding_system_does_not_reinitialize_old_systems() {
 }
 
 #[test]
+fn keyed_upsert_replaces_in_place_and_remove_reconciles() {
+    let key = ScheduleNodeKey::new(4, 9);
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let mut world = World::new();
+    let mut executor = PhaseExecutor::new();
+    executor.set_parallel(false);
+
+    assert!(executor.upsert_system(
+        key,
+        "managed",
+        ExecutionPlacement::ScheduleThread,
+        Box::new(LoggingSystem::new("first", log.clone())),
+    ));
+    executor.add_system(Box::new(LoggingSystem::new("ordinary", log.clone())));
+    executor.initialize(&mut world);
+    executor.run(&mut world);
+
+    assert!(!executor.upsert_system(
+        key,
+        "managed",
+        ExecutionPlacement::ScheduleThread,
+        Box::new(LoggingSystem::new("replacement", log.clone())),
+    ));
+    executor.initialize(&mut world);
+    executor.run(&mut world);
+
+    assert!(executor.contains_node(key));
+    assert!(executor.remove_node(key));
+    assert!(!executor.remove_node(key));
+    executor.initialize(&mut world);
+    executor.run(&mut world);
+
+    assert_eq!(
+        *log.lock().unwrap(),
+        vec!["first", "ordinary", "replacement", "ordinary", "ordinary"]
+    );
+}
+
+#[test]
 fn allocator_and_structural_allocation_access_build_scheduler_edge() {
     let mut first = Access::new();
     first.add_entity_allocator_write();

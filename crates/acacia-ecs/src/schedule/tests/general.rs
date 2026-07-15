@@ -217,6 +217,42 @@ fn add_system_after_run_once_works() {
 }
 
 #[test]
+fn keyed_schedule_nodes_replace_and_remove_after_initialization() {
+    fn add_one(mut counter: ResMut<Counter>) {
+        counter.value += 1;
+    }
+    fn add_ten(mut counter: ResMut<Counter>) {
+        counter.value += 10;
+    }
+
+    let key = ScheduleNodeKey::new(12, 34);
+    let mut world = World::new();
+    world.insert_resource(Counter { value: 0 });
+    let mut schedule = Schedule::new();
+    schedule.upsert_system(
+        Phase::Update,
+        key,
+        "dynamic",
+        ExecutionPlacement::ScheduleThread,
+        add_one,
+    );
+    schedule.run_once(&mut world);
+
+    schedule.upsert_system(
+        Phase::Update,
+        key,
+        "dynamic",
+        ExecutionPlacement::ScheduleThread,
+        add_ten,
+    );
+    schedule.run_once(&mut world);
+    assert!(schedule.remove_node(Phase::Update, key));
+    schedule.run_once(&mut world);
+
+    assert_eq!(world.resource::<Counter>().value, 11);
+}
+
+#[test]
 fn adding_new_set_after_run_once_preserves_existing_set_order() {
     fn sys_a(mut log: ResMut<Log>) {
         log.entries.push("A".to_string());

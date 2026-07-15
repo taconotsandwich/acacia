@@ -3,7 +3,7 @@ pub mod graph;
 pub mod phase;
 pub mod set;
 
-pub use executor::{ExecutionPlacement, PhaseExecutor};
+pub use executor::{ExecutionPlacement, PhaseExecutor, ScheduleNodeKey};
 pub use phase::Phase;
 pub use set::{IntoSystemConfig, SystemConfig, SystemSet};
 
@@ -177,6 +177,42 @@ impl Schedule {
         executor.add_schedule_thread_system_to_set(set, Box::new(system.into_system()));
         self.initialized = false;
         self
+    }
+
+    pub fn upsert_system<Params>(
+        &mut self,
+        phase: Phase,
+        key: ScheduleNodeKey,
+        set: &str,
+        placement: ExecutionPlacement,
+        system: impl IntoSystem<Params, System: 'static>,
+    ) -> &mut Self {
+        let executor = self.phases.entry(phase).or_default();
+        executor.upsert_system(key, set, placement, Box::new(system.into_system()));
+        self.initialized = false;
+        self
+    }
+
+    pub fn upsert_exclusive_system(
+        &mut self,
+        phase: Phase,
+        key: ScheduleNodeKey,
+        set: &str,
+        system: impl FnMut(&mut World) + Send + 'static,
+    ) -> &mut Self {
+        let executor = self.phases.entry(phase).or_default();
+        executor.upsert_exclusive_system(key, set, Box::new(system));
+        self.initialized = false;
+        self
+    }
+
+    pub fn remove_node(&mut self, phase: Phase, key: ScheduleNodeKey) -> bool {
+        let removed = self
+            .phases
+            .get_mut(&phase)
+            .is_some_and(|executor| executor.remove_node(key));
+        self.initialized &= !removed;
+        removed
     }
 
     /// Add an exclusive system to the given phase. Exclusive systems receive

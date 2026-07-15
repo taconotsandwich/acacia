@@ -10,7 +10,8 @@ use crate::world::World;
 use crate::world_cell::{clear_debug_access, set_debug_access, UnsafeWorldCell};
 
 use super::graph::SystemGraph;
-use super::set::SystemSet;
+
+mod registry;
 
 type ExclusiveSystem = Box<dyn FnMut(&mut World) + Send>;
 
@@ -55,6 +56,18 @@ pub enum ExecutionPlacement {
     ScheduleThread,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ScheduleNodeKey {
+    namespace: u64,
+    value: u64,
+}
+
+impl ScheduleNodeKey {
+    pub const fn new(namespace: u64, value: u64) -> Self {
+        Self { namespace, value }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum AccessMode {
     Declared,
@@ -67,6 +80,7 @@ enum NodeRunner {
 }
 
 struct ExecutionNode {
+    key: Option<ScheduleNodeKey>,
     set_label: String,
     registration_order: usize,
     placement: ExecutionPlacement,
@@ -110,88 +124,6 @@ impl PhaseExecutor {
     /// Set whether to use parallel execution. Default is true.
     pub fn set_parallel(&mut self, parallel: bool) {
         self.parallel = parallel;
-    }
-
-    /// Add an exclusive system that receives `&mut World` directly.
-    pub fn add_exclusive_system(&mut self, system: ExclusiveSystem) {
-        self.add_exclusive_system_to_set("", system);
-    }
-
-    /// Add an exclusive system to a named set.
-    pub fn add_exclusive_system_to_set(&mut self, set_label: &str, system: ExclusiveSystem) {
-        self.push_node(
-            set_label,
-            ExecutionPlacement::ScheduleThread,
-            AccessMode::WorldExclusive,
-            NodeRunner::World(system),
-        );
-    }
-
-    /// Add a system to the default (unnamed) set.
-    pub fn add_system(&mut self, system: Box<dyn System>) {
-        self.add_system_to_set("", system);
-    }
-
-    /// Add a system to a named set.
-    pub fn add_system_to_set(&mut self, set_label: &str, system: Box<dyn System>) {
-        self.push_declared_node(set_label, system, ExecutionPlacement::AnyWorker);
-    }
-
-    pub fn add_schedule_thread_system(&mut self, system: Box<dyn System>) {
-        self.add_schedule_thread_system_to_set("", system);
-    }
-
-    pub fn add_schedule_thread_system_to_set(&mut self, set_label: &str, system: Box<dyn System>) {
-        self.push_declared_node(set_label, system, ExecutionPlacement::ScheduleThread);
-    }
-
-    fn push_declared_node(
-        &mut self,
-        set_label: &str,
-        system: Box<dyn System>,
-        placement: ExecutionPlacement,
-    ) {
-        self.push_node(
-            set_label,
-            placement,
-            AccessMode::Declared,
-            NodeRunner::Native(SystemEntry::new(system)),
-        );
-    }
-
-    fn push_node(
-        &mut self,
-        set_label: &str,
-        placement: ExecutionPlacement,
-        access_mode: AccessMode,
-        runner: NodeRunner,
-    ) {
-        let registration_order = self.next_registration_order;
-        self.next_registration_order += 1;
-        self.nodes.push(ExecutionNode {
-            set_label: set_label.to_string(),
-            registration_order,
-            placement,
-            access_mode,
-            access: Access::new(),
-            runner: SyncCell::new(runner),
-        });
-    }
-
-    /// Configure ordering: `before` must run before `after`.
-    pub fn configure_set_order(&mut self, before: &str, after: &str) {
-        self.ordering_constraints
-            .push((before.to_string(), after.to_string()));
-    }
-
-    /// Add a system to a typed set.
-    pub fn add_system_in_set<S: SystemSet>(&mut self, system: Box<dyn System>) {
-        self.add_system_to_set(S::label(), system);
-    }
-
-    /// Configure ordering between two typed sets: `Before` runs before `After`.
-    pub fn configure_set_order_typed<Before: SystemSet, After: SystemSet>(&mut self) {
-        self.configure_set_order(Before::label(), After::label());
     }
 
     fn set_ordering_edges(&self) -> Vec<(usize, usize)> {

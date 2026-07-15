@@ -33,12 +33,14 @@ pub use event::{Event, EventQueue, Events};
 pub use hierarchy::{Children, Parent};
 pub use multi_instance::MultiInstanceMap;
 pub use query::{
-    Access, Added, Changed, QueryIter, QueryState, ReadOnlyWorldQuery, With, Without, WorldQuery,
+    Access, Added, Changed, LogicalAccessKey, QueryIter, QueryState, ReadOnlyWorldQuery, With,
+    Without, WorldQuery,
 };
 pub use resource::{Resource, Resources};
 pub use schedule::{
     enable_profiling, take_frame_timings, ExecutionPlacement, FixedTimestep, FrameTimingData,
-    IntoSystemConfig, Phase, PhaseExecutor, Schedule, SystemConfig, SystemSet, SystemTimingEntry,
+    IntoSystemConfig, Phase, PhaseExecutor, Schedule, ScheduleNodeKey, SystemConfig, SystemSet,
+    SystemTimingEntry,
 };
 pub use system::param::{EventReader, EventWriter, Query, Res, ResMut};
 pub use system::{FunctionSystem, IntoSystem, System, SystemParam};
