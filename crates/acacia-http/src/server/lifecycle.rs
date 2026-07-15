@@ -12,11 +12,12 @@ use crate::route::{ExecutionKind, RouteId, RouteTable};
 use crate::{HttpError, HttpServerConfig};
 
 use super::bridge::{Admission, BridgeState, IngressBudget, RunShared, StatsAtomic};
+use super::transport::server_thread_main;
 #[cfg(feature = "ffi")]
 use super::HttpPumpCallback;
 use super::{
-    lock, server_thread_main, HttpRequest, HttpResponse, HttpServerState, HttpServerStatus,
-    HttpStartInfo, HttpStats, RequestAborted, RequestProbe,
+    lock, HttpRequest, HttpResponse, HttpServerState, HttpServerStatus, HttpStartInfo, HttpStats,
+    RequestAborted, RequestProbe,
 };
 
 struct ActiveServer {
