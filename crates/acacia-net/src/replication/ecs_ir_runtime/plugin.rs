@@ -1,0 +1,97 @@
+use acacia_app::{App, Plugin};
+use acacia_core::Resource;
+use acacia_ecs::{Phase, World};
+use acacia_scripting_core::script_packet::ScriptStorageEpoch;
+use acacia_scripting_core::{
+    ManagedScriptStore, PendingScriptFields, ScriptMutationJournal, ScriptReferenceTable,
+};
+
+use super::super::bridge::ReplicationBridgeSession;
+use super::super::ecs_ir_client::EcsIrClientReplication;
+use super::super::ecs_ir_server::EcsIrServerReplication;
+use super::super::entity::{NetworkEntityMappings, NetworkEntityRegistry};
+use super::disconnect::refresh_status;
+use super::emit::{emit_server_snapshots, offer_schema_to_servers};
+use super::lifecycle::{synchronize_catalog, synchronize_session};
+use super::peers::reconcile_peers;
+use super::receive::process_inbound;
+use super::state::{EcsIrRuntimeState, RuntimeResources};
+use super::status::EcsIrReplicationStatus;
+use super::{ECS_IR_APPLY_SET, ECS_IR_EMIT_SET};
+
+#[derive(Default)]
+pub struct EcsIrReplicationPlugin;
+
+impl Plugin for EcsIrReplicationPlugin {
+    fn build(&self, app: &mut App) {
+        ensure_resource(app, ReplicationBridgeSession::new);
+        ensure_resource(app, NetworkEntityMappings::new);
+        ensure_resource(app, NetworkEntityRegistry::new);
+        ensure_resource(app, EcsIrClientReplication::default);
+        ensure_resource(app, EcsIrServerReplication::new);
+        ensure_resource(app, ManagedScriptStore::new);
+        ensure_resource(app, ScriptStorageEpoch::default);
+        ensure_resource(app, ScriptMutationJournal::default);
+        ensure_resource(app, EcsIrRuntimeState::default);
+        ensure_resource(app, EcsIrReplicationStatus::default);
+
+        PendingScriptFields::register(&mut app.world);
+        ScriptReferenceTable::register(&mut app.world);
+
+        if app.world.get_resource::<EcsIrRuntimeInstalled>().is_some() {
+            return;
+        }
+        app.add_resource(EcsIrRuntimeInstalled);
+        app.add_exclusive_system_to_set(Phase::EarlyUpdate, ECS_IR_APPLY_SET, ecs_ir_apply);
+        app.add_exclusive_system_to_set(Phase::LateUpdate, ECS_IR_EMIT_SET, ecs_ir_emit);
+        app.schedule
+            .configure_set_order(Phase::EarlyUpdate, "net_drain", ECS_IR_APPLY_SET);
+        app.schedule.configure_set_order(
+            Phase::EarlyUpdate,
+            "script_network_pump",
+            ECS_IR_APPLY_SET,
+        );
+        app.schedule
+            .configure_set_order(Phase::LateUpdate, "net_interest", ECS_IR_EMIT_SET);
+        app.schedule
+            .configure_set_order(Phase::LateUpdate, ECS_IR_EMIT_SET, "net_flush");
+    }
+}
+
+fn ensure_resource<R>(app: &mut App, create: impl FnOnce() -> R)
+where
+    R: Resource,
+{
+    if app.world.get_resource::<R>().is_none() {
+        app.add_resource(create());
+    }
+}
+
+struct EcsIrRuntimeInstalled;
+
+impl Resource for EcsIrRuntimeInstalled {}
+
+pub(super) fn ecs_ir_apply(world: &mut World) {
+    let Some(mut resources) = RuntimeResources::take(world) else {
+        return;
+    };
+    if !synchronize_session(world, &mut resources) || !synchronize_catalog(world, &mut resources) {
+        refresh_status(&mut resources);
+        resources.restore(world);
+        return;
+    }
+    reconcile_peers(world, &mut resources);
+    process_inbound(world, &mut resources);
+    offer_schema_to_servers(&mut resources);
+    refresh_status(&mut resources);
+    resources.restore(world);
+}
+
+pub(super) fn ecs_ir_emit(world: &mut World) {
+    let Some(mut resources) = RuntimeResources::take(world) else {
+        return;
+    };
+    emit_server_snapshots(world, &mut resources);
+    refresh_status(&mut resources);
+    resources.restore(world);
+}
