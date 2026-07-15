@@ -282,7 +282,7 @@ fn reload_detach_preserves_neutralized_native_fields() {
 }
 
 #[test]
-fn active_dispatch_defers_detach_until_reverse_dispatch_completes() {
+fn active_dispatch_hides_retiring_attachment_until_deferred_detach_completes() {
     let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_callback(false);
     let (mut world, entity) = test_world();
@@ -311,7 +311,7 @@ fn active_dispatch_defers_detach_until_reverse_dispatch_completes() {
     );
     assert_eq!(
         crate::systems::indexed_handles_for_entity(&world, entity, false),
-        Some(vec![GC_HANDLE])
+        Some(Vec::new())
     );
     assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 0);
 

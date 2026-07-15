@@ -96,6 +96,7 @@ impl ScriptDispatchIndex {
 
     pub(crate) fn handles_for_entity(
         &self,
+        world: &World,
         store: &ManagedScriptStore,
         entity: Entity,
         enabled_only: bool,
@@ -107,11 +108,21 @@ impl ScriptDispatchIndex {
             .filter_map(|position| {
                 let dispatch = &self.entries[position];
                 let entry = &dispatch.script;
-                let slot = store
-                    .get(entry.key.entity, entry.key.script_type_id)?
-                    .slot();
+                let stored = store.get(entry.key.entity, entry.key.script_type_id)?;
+                let slot = stored.slot();
                 if slot.gc_handle == 0
                     || slot.entity_bits != entry.entity_bits
+                    || super::super::teardown::is_script_retiring(
+                        world,
+                        entry.key.entity,
+                        entry.key.script_type_id,
+                    )
+                    || acacia_scripting_core::script_teardown::is_script_attachment_retiring(
+                        world,
+                        entry.key.entity,
+                        entry.key.script_type_id,
+                        stored.attachment_identity(),
+                    )
                     || (enabled_only && !slot.is_enabled())
                 {
                     return None;

@@ -83,7 +83,13 @@ pub unsafe extern "C" fn acacia_script_collect_handles(
             let Some(entry) = store.get(e, *script_type_id) else {
                 continue;
             };
-            if is_script_attachment_retiring(world, e, *script_type_id, entry.attachment_identity())
+            if crate::systems::is_script_retiring(world, e, *script_type_id)
+                || is_script_attachment_retiring(
+                    world,
+                    e,
+                    *script_type_id,
+                    entry.attachment_identity(),
+                )
             {
                 continue;
             }
