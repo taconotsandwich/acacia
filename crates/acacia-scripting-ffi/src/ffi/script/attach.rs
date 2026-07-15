@@ -64,7 +64,6 @@ fn attach_script_storage(
     type_id: FfiScriptTypeId,
     gc_handle: FfiGCHandle,
 ) -> Result<AttachDispatch, StatusCode> {
-    validate_attach_context(world)?;
     let e = acacia_core::Entity::from(entity);
     if !world.is_alive(e) {
         set_last_error("entity is not alive");
@@ -74,6 +73,7 @@ fn attach_script_storage(
         set_last_error("entity is being destroyed");
         return Err(StatusCode::EntityDead);
     }
+    validate_attach_context(world)?;
     if crate::systems::is_managed_play_teardown_active(world) {
         set_last_error("managed play teardown is active");
         return Err(StatusCode::InternalError);
