@@ -18,6 +18,28 @@ struct PendingScriptRecordKey {
     script_name: String,
 }
 
+struct ManagedPlayResponseGuard {
+    ptr: *mut u8,
+    free: acacia_scripting::dispatch::ManagedPlayFreeFn,
+}
+
+const MANAGED_PLAY_RESPONSE_RECORD_SIZE: usize = 32;
+
+impl ManagedPlayResponseGuard {
+    fn new(ptr: *mut u8, free: acacia_scripting::dispatch::ManagedPlayFreeFn) -> Self {
+        Self { ptr, free }
+    }
+}
+
+impl Drop for ManagedPlayResponseGuard {
+    fn drop(&mut self) {
+        if !self.ptr.is_null() {
+            unsafe { (self.free)(self.ptr) };
+            self.ptr = std::ptr::null_mut();
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct ManagedScriptAttachReport {
     pub(crate) attempted: usize,
@@ -144,11 +166,9 @@ pub(crate) fn attach_pending_managed_scripts_report(
                 &mut out_len,
             )
         };
+        let _response_guard = ManagedPlayResponseGuard::new(out_ptr, play.free);
         if created < 0 {
             tracing::error!("managed play enter failed while attaching node scripts");
-            if !out_ptr.is_null() {
-                unsafe { (play.free)(out_ptr) };
-            }
             report.failed += entries.len();
             record_pending_script_attach_failures(
                 &mut report,
@@ -157,34 +177,38 @@ pub(crate) fn attach_pending_managed_scripts_report(
             );
             return report;
         }
-        if out_ptr.is_null() || out_len <= 0 {
-            let names: Vec<&str> = entries
-                .iter()
-                .map(|entry| entry.script_name.as_str())
-                .collect();
-            tracing::warn!(
-                "managed play enter created no scripts from {} authored entries: [{}] \
-                 (each name must match a registered script's fully qualified type name)",
-                entries.len(),
-                names.join(", ")
-            );
-            if !out_ptr.is_null() {
-                unsafe { (play.free)(out_ptr) };
-            }
+        if let Err(error) = validate_managed_play_response_shape(created, out_len, entries.len()) {
+            tracing::error!(%error, "managed play enter returned an invalid response");
             report.failed += entries.len();
-            record_pending_script_attach_failures(
-                &mut report,
-                &entries,
-                "managed play enter did not return an instance",
-            );
+            record_pending_script_attach_failures(&mut report, &entries, &error);
+            return report;
+        }
+        if out_ptr.is_null() {
+            let error = "managed play enter returned a null response pointer";
+            tracing::error!(error, "managed play enter returned an invalid response");
+            report.failed += entries.len();
+            record_pending_script_attach_failures(&mut report, &entries, error);
             return report;
         }
 
         let response =
-            unsafe { std::slice::from_raw_parts(out_ptr as *const u8, out_len as usize) };
+            unsafe { std::slice::from_raw_parts_mut(out_ptr.cast::<u8>(), out_len as usize) };
         let mut pending = pending_script_attach_keys(&entries);
+        let response_validation = world
+            .get_resource::<acacia_scripting_core::ScriptTypeMap>()
+            .ok_or_else(|| "no managed script type registry is loaded".to_string())
+            .and_then(|script_types| {
+                validate_managed_play_response_records(response, &pending, script_types)
+            });
+        if let Err(error) = response_validation {
+            tracing::error!(%error, "managed play enter returned an invalid response");
+            report.failed += entries.len();
+            record_pending_script_attach_failures(&mut report, &entries, &error);
+            return report;
+        }
+
         let mut successful = Vec::new();
-        for chunk in response.chunks_exact(32) {
+        for chunk in response.chunks_exact_mut(MANAGED_PLAY_RESPONSE_RECORD_SIZE) {
             let entity_bits = u64::from_le_bytes(chunk[0..8].try_into().unwrap());
             let type_id = u64::from_le_bytes(chunk[8..16].try_into().unwrap());
             let gc_handle = u64::from_le_bytes(chunk[16..24].try_into().unwrap());
@@ -193,6 +217,13 @@ pub(crate) fn attach_pending_managed_scripts_report(
                 .as_ref()
                 .map(|key| key.script_name.clone())
                 .unwrap_or_else(|| format!("script type {type_id:#x} on entity {entity_bits:#x}"));
+            let Some(pending_key) = pending_key else {
+                failed += 1;
+                report.failed_details.push(format!(
+                    "{script_name}: managed play enter returned an unrequested instance"
+                ));
+                continue;
+            };
             let status = unsafe {
                 acacia_scripting::ffi::script::acacia_script_attach_to_world(
                     world as *mut acacia_ecs::World,
@@ -202,15 +233,9 @@ pub(crate) fn attach_pending_managed_scripts_report(
                 )
             };
             if status == acacia_scripting::StatusCode::Ok {
-                if let Some(pending_key) = pending_key {
-                    attached += 1;
-                    successful.push(pending_key.record_key());
-                } else {
-                    failed += 1;
-                    report.failed_details.push(format!(
-                        "{script_name}: managed play enter returned an unrequested instance"
-                    ));
-                }
+                chunk[16..24].fill(0);
+                attached += 1;
+                successful.push(pending_key.record_key());
             } else {
                 failed += 1;
                 let detail = acacia_last_error_detail();
@@ -245,7 +270,6 @@ pub(crate) fn attach_pending_managed_scripts_report(
         let finalized = consume_pending_script_records(world, &successful);
         collect_finalized_script_references(world, finalized, &mut report);
     }
-    unsafe { (play.free)(out_ptr) };
 
     report.attached = attached;
     report.failed += failed;
@@ -327,6 +351,7 @@ fn canonicalize_pending_script_component(
             String,
             Vec<u8>,
             acacia_scripting_core::PendingScriptFieldOrigin,
+            bool,
         )>,
     >::new();
     for (authored_name, bytes) in &pending.scripts {
@@ -337,10 +362,12 @@ fn canonicalize_pending_script_component(
         let origin = pending
             .origin(authored_name)
             .unwrap_or(acacia_scripting_core::PendingScriptFieldOrigin::AuthoredToml);
+        let enabled = pending.is_enabled(authored_name).unwrap_or(true);
         grouped.entry(canonical_name).or_default().push((
             authored_name.clone(),
             bytes.clone(),
             origin,
+            enabled,
         ));
     }
 
@@ -351,18 +378,19 @@ fn canonicalize_pending_script_component(
         if scripts.len() > 1 {
             let authored_names = scripts
                 .iter()
-                .map(|(name, _, _)| name.clone())
+                .map(|(name, _, _, _)| name.clone())
                 .collect::<Vec<_>>();
-            for (authored_name, bytes, origin) in scripts {
+            for (authored_name, bytes, origin, enabled) in scripts {
                 match origin {
                     acacia_scripting_core::PendingScriptFieldOrigin::AuthoredToml => {
-                        normalized.insert_authored(authored_name, bytes);
+                        normalized.insert_authored_with_enabled(authored_name, bytes, enabled);
                     }
                     acacia_scripting_core::PendingScriptFieldOrigin::MaterializedBlob => {
-                        normalized.insert_materialized(authored_name, bytes);
+                        normalized.insert_materialized_with_enabled(authored_name, bytes, enabled);
                     }
                     acacia_scripting_core::PendingScriptFieldOrigin::ExistingNativeStorage => {
-                        normalized.insert_existing_native(authored_name);
+                        normalized.insert_existing_native(authored_name.clone());
+                        normalized.set_enabled(&authored_name, enabled);
                     }
                 }
             }
@@ -373,7 +401,7 @@ fn canonicalize_pending_script_component(
             });
             continue;
         }
-        let (authored_name, bytes, origin) = scripts.pop().unwrap();
+        let (authored_name, bytes, origin, enabled) = scripts.pop().unwrap();
         debug_assert_eq!(
             field_map
                 .canonical_name_for_authored(&authored_name)
@@ -382,13 +410,14 @@ fn canonicalize_pending_script_component(
         );
         match origin {
             acacia_scripting_core::PendingScriptFieldOrigin::AuthoredToml => {
-                normalized.insert_authored(canonical_name, bytes);
+                normalized.insert_authored_with_enabled(canonical_name, bytes, enabled);
             }
             acacia_scripting_core::PendingScriptFieldOrigin::MaterializedBlob => {
-                normalized.insert_materialized(canonical_name, bytes);
+                normalized.insert_materialized_with_enabled(canonical_name, bytes, enabled);
             }
             acacia_scripting_core::PendingScriptFieldOrigin::ExistingNativeStorage => {
-                normalized.insert_existing_native(canonical_name);
+                normalized.insert_existing_native(canonical_name.clone());
+                normalized.set_enabled(&canonical_name, enabled);
             }
         }
     }
@@ -472,6 +501,111 @@ fn pending_script_attach_keys(
             script_name: entry.script_name.clone(),
         })
         .collect()
+}
+
+fn validate_managed_play_response_shape(
+    created: i32,
+    response_len: i32,
+    requested: usize,
+) -> Result<usize, String> {
+    if created <= 0 {
+        return Err(format!(
+            "managed play enter returned non-positive created count {created}"
+        ));
+    }
+    if response_len <= 0 {
+        return Err(format!(
+            "managed play enter returned non-positive response length {response_len}"
+        ));
+    }
+
+    let response_len = response_len as usize;
+    if response_len % MANAGED_PLAY_RESPONSE_RECORD_SIZE != 0 {
+        return Err(format!(
+            "managed play enter returned noncanonical response length {response_len}"
+        ));
+    }
+
+    let record_count = response_len / MANAGED_PLAY_RESPONSE_RECORD_SIZE;
+    if created as usize != record_count {
+        return Err(format!(
+            "managed play enter created count {created} does not match response record count {record_count}"
+        ));
+    }
+    if record_count > requested {
+        return Err(format!(
+            "managed play enter returned {record_count} instances for {requested} requests"
+        ));
+    }
+
+    Ok(record_count)
+}
+
+fn validate_managed_play_response_records(
+    response: &[u8],
+    requested: &[PendingScriptAttachKey],
+    script_types: &acacia_scripting_core::ScriptTypeMap,
+) -> Result<(), String> {
+    if response.len() % MANAGED_PLAY_RESPONSE_RECORD_SIZE != 0 {
+        return Err(format!(
+            "managed play enter returned noncanonical response length {}",
+            response.len()
+        ));
+    }
+
+    let mut unmatched = requested.to_vec();
+    let mut returned_handles = std::collections::HashSet::with_capacity(
+        response.len() / MANAGED_PLAY_RESPONSE_RECORD_SIZE,
+    );
+    for chunk in response.chunks_exact(MANAGED_PLAY_RESPONSE_RECORD_SIZE) {
+        let entity_bits = u64::from_le_bytes(chunk[0..8].try_into().unwrap());
+        let type_id = u64::from_le_bytes(chunk[8..16].try_into().unwrap());
+        let Some(request) = take_pending_script_key(&mut unmatched, entity_bits, type_id) else {
+            return Err(format!(
+                "managed play enter returned an unrequested or duplicate instance for entity {entity_bits:#x} type {type_id:#x}"
+            ));
+        };
+        let gc_handle = u64::from_le_bytes(chunk[16..24].try_into().unwrap());
+        if gc_handle == 0 {
+            return Err(format!(
+                "managed play enter returned a zero GC handle for {} on entity {entity_bits:#x}",
+                request.script_name
+            ));
+        }
+        if !returned_handles.insert(gc_handle) {
+            return Err(format!(
+                "managed play enter returned duplicate GC handle {gc_handle:#x} for {} on entity {entity_bits:#x}",
+                request.script_name
+            ));
+        }
+        let expected_callback_mask = script_types
+            .callback_mask(acacia_scripting_core::ScriptTypeId(type_id))
+            .ok_or_else(|| {
+                format!(
+                    "managed play enter returned unregistered script type {type_id:#x} for {} on entity {entity_bits:#x}",
+                    request.script_name
+                )
+            })?
+            .0;
+        let returned_callback_mask = chunk[24];
+        if returned_callback_mask != expected_callback_mask {
+            return Err(format!(
+                "managed play enter returned callback mask {returned_callback_mask:#04x} for {} on entity {entity_bits:#x}, expected {expected_callback_mask:#04x}",
+                request.script_name
+            ));
+        }
+        if chunk[25..MANAGED_PLAY_RESPONSE_RECORD_SIZE]
+            .iter()
+            .any(|byte| *byte != 0)
+        {
+            return Err(format!(
+                "managed play enter returned nonzero reserved bytes for {} on entity {entity_bits:#x}",
+                request.script_name
+            ));
+        }
+    }
+
+    Ok(())
 }
 
 fn record_pending_script_attach_failures(
@@ -576,10 +710,6 @@ fn normalized_pending_script_toml(script_name: &str, field_toml: &[u8]) -> Optio
     let Ok(mut fields) = toml_text.parse::<toml::Table>() else {
         return Some(field_toml.to_vec());
     };
-    if !acacia_node::script_table_enabled(&fields) {
-        tracing::info!("skipping disabled managed script {script_name}");
-        return None;
-    }
     fields.remove(acacia_node::SCRIPT_METADATA_TABLE);
     match toml::to_string(&fields) {
         Ok(text) => Some(text.into_bytes()),
@@ -616,4 +746,152 @@ fn encode_pending_managed_script_entries(entries: &[PendingManagedScriptEntry]) 
         buffer.extend_from_slice(&entry.field_toml);
     }
     buffer
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_scripting_core::field_map::{
+        seal_script_layout_fingerprint, FieldBlobEntry, FieldMapResource,
+    };
+    use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
+    use acacia_scripting_core::{PendingScriptFields, ScriptTypeMap};
+
+    #[test]
+    fn managed_play_response_shape_rejects_noncanonical_lengths() {
+        let error = validate_managed_play_response_shape(1, 31, 1)
+            .expect_err("partial records must be rejected");
+        assert!(error.contains("noncanonical response length 31"));
+
+        let error = validate_managed_play_response_shape(1, 33, 1)
+            .expect_err("trailing response bytes must be rejected");
+        assert!(error.contains("noncanonical response length 33"));
+    }
+
+    #[test]
+    fn managed_play_response_shape_rejects_count_mismatches() {
+        let error = validate_managed_play_response_shape(2, 32, 2)
+            .expect_err("created count must equal record count");
+        assert!(error.contains("does not match response record count 1"));
+
+        let error = validate_managed_play_response_shape(2, 64, 1)
+            .expect_err("responses cannot exceed requests");
+        assert!(error.contains("returned 2 instances for 1 requests"));
+    }
+
+    #[test]
+    fn managed_play_response_records_reject_mask_and_reserved_byte_changes() {
+        let script_name = "Game.Script";
+        let type_id = script_type_id_from_name(script_name);
+        let entity_bits = 0x1000_0002a;
+        let callback_mask = CallbackMask(CallbackMask::CB_AWAKE | CallbackMask::CB_UPDATE);
+        let mut script_types = ScriptTypeMap::new();
+        script_types.register(
+            ScriptTypeId(type_id),
+            script_name.to_string(),
+            0x889b_f4eb_3dbf_c7f3,
+            callback_mask,
+        );
+        let requested = [PendingScriptAttachKey {
+            entity_bits,
+            type_id,
+            script_name: script_name.to_string(),
+        }];
+        let mut response = [0u8; MANAGED_PLAY_RESPONSE_RECORD_SIZE];
+        response[0..8].copy_from_slice(&entity_bits.to_le_bytes());
+        response[8..16].copy_from_slice(&type_id.to_le_bytes());
+        response[16..24].copy_from_slice(&41u64.to_le_bytes());
+        response[24] = callback_mask.0;
+
+        validate_managed_play_response_records(&response, &requested, &script_types)
+            .expect("canonical response record");
+
+        response[24] ^= CallbackMask::CB_START;
+        let error = validate_managed_play_response_records(&response, &requested, &script_types)
+            .expect_err("callback mask changes must reject the full response");
+        assert!(error.contains("returned callback mask"));
+
+        response[24] = callback_mask.0;
+        response[31] = 1;
+        let error = validate_managed_play_response_records(&response, &requested, &script_types)
+            .expect_err("reserved bytes must remain zero");
+        assert!(error.contains("nonzero reserved bytes"));
+    }
+
+    #[test]
+    fn managed_play_response_records_reject_zero_and_duplicate_handles() {
+        let script_name = "Game.Script";
+        let type_id = script_type_id_from_name(script_name);
+        let first_entity = 0x1000_0002a;
+        let second_entity = 0x1000_0002b;
+        let mut script_types = ScriptTypeMap::new();
+        script_types.register(
+            ScriptTypeId(type_id),
+            script_name.to_string(),
+            0x889b_f4eb_3dbf_c7f3,
+            CallbackMask::NONE,
+        );
+        let requested = [
+            PendingScriptAttachKey {
+                entity_bits: first_entity,
+                type_id,
+                script_name: script_name.to_string(),
+            },
+            PendingScriptAttachKey {
+                entity_bits: second_entity,
+                type_id,
+                script_name: script_name.to_string(),
+            },
+        ];
+        let mut response = [0u8; MANAGED_PLAY_RESPONSE_RECORD_SIZE * 2];
+        for (chunk, entity_bits) in response
+            .chunks_exact_mut(MANAGED_PLAY_RESPONSE_RECORD_SIZE)
+            .zip([first_entity, second_entity])
+        {
+            chunk[0..8].copy_from_slice(&entity_bits.to_le_bytes());
+            chunk[8..16].copy_from_slice(&type_id.to_le_bytes());
+        }
+
+        let error = validate_managed_play_response_records(&response, &requested, &script_types)
+            .expect_err("zero handles must reject the full response");
+        assert!(error.contains("zero GC handle"));
+
+        for chunk in response.chunks_exact_mut(MANAGED_PLAY_RESPONSE_RECORD_SIZE) {
+            chunk[16..24].copy_from_slice(&41u64.to_le_bytes());
+        }
+        let error = validate_managed_play_response_records(&response, &requested, &script_types)
+            .expect_err("duplicate handles must reject the full response");
+        assert!(error.contains("duplicate GC handle 0x29"));
+    }
+
+    #[test]
+    fn pending_name_canonicalization_preserves_disabled_state() {
+        let type_id = script_type_id_from_name("Game.DisabledScript");
+        let entry = seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 0,
+            blob_alignment: 1,
+            fields: vec![],
+            dynamic_fields: vec![],
+            default_blob: vec![],
+            dynamic_defaults: vec![],
+        })
+        .unwrap();
+        let mut field_map = FieldMapResource::from_entries(vec![entry]);
+        field_map.register_name("Game.DisabledScript".to_string(), type_id);
+        let mut pending = PendingScriptFields::default();
+        pending.insert_authored_with_enabled(
+            "Game.DisabledScript".to_string(),
+            b"Speed = 1.0\n".to_vec(),
+            false,
+        );
+
+        let (normalized, collisions) =
+            canonicalize_pending_script_component(&pending, &field_map, 41);
+
+        assert!(collisions.is_empty());
+        assert_eq!(normalized.is_enabled("Game.DisabledScript"), Some(false));
+    }
 }

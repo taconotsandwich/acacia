@@ -7,6 +7,11 @@ namespace Acacia.Engine.Tests;
 internal static class DetachedScripts
 {
     private static long s_nextEntityIndex = 1_000;
+    private static long s_nextAttachmentIdentity = 1_000;
+    private static readonly FieldInfo AttachmentIdentity = typeof(AcaciaScript).GetField(
+        "_attachmentIdentity",
+        BindingFlags.Instance | BindingFlags.NonPublic) ??
+        throw new InvalidOperationException("AcaciaScript attachment identity field is missing.");
 
     internal static T Create<T>(ulong entityBits = 0) where T : AcaciaScript, new()
     {
@@ -28,6 +33,9 @@ internal static class DetachedScripts
             ? entityBits
             : checked((ulong)Interlocked.Increment(ref s_nextEntityIndex));
         script.Entity = new EntityRef(new Entity { Bits = ownerEntityBits });
+        AttachmentIdentity.SetValue(
+            script,
+            checked((ulong)Interlocked.Increment(ref s_nextAttachmentIdentity)));
         int fixedLength = FixedLengthOf(type);
         ScriptOwnerKey owner = script.PacketOwnerKey;
         var transport = new ScriptPacketTransport(new DetachedScriptExchange(owner, fixedLength));

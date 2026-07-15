@@ -207,15 +207,21 @@ impl PlayModeBackend for RuntimePlayBackend {
             let frame_no = session.frame + 1;
             // Guard the tick: a panicking script must not abort the editor.
             if let Err(panic) = session.app.update_guarded() {
+                let cleanup_error = if acacia_runtime::managed_play_is_loaded(&session.app.world) {
+                    acacia_runtime::abort_managed_play(&mut session.app.world).err()
+                } else {
+                    None
+                };
                 // Tear the session down so `is_active()` becomes false and the
                 // host stops driving a world left mid-unwind, then surface the
                 // panic text to the caller (the host turns it into a non-crashing
                 // error response).
                 self.session = None;
-                return Err(PlayError::backend(format!(
-                    "script panic on frame {frame_no}: {}",
-                    panic.message
-                )));
+                let mut message = format!("script panic on frame {frame_no}: {}", panic.message);
+                if let Some(error) = cleanup_error {
+                    message.push_str(&format!("; managed play cleanup also failed: {error}"));
+                }
+                return Err(PlayError::backend(message));
             }
             session.frame += 1;
             #[cfg(feature = "editor-package-acacia-render")]
@@ -230,15 +236,21 @@ impl PlayModeBackend for RuntimePlayBackend {
     }
 
     fn exit(&mut self) -> Result<(), PlayError> {
-        if let Some(session) = self.session.as_mut() {
+        let teardown = if let Some(session) = self.session.as_mut() {
             if session.scripting.is_some() {
-                acacia_runtime::teardown_managed_play(&mut session.app.world).map_err(|err| {
-                    PlayError::backend(format!("managed play teardown failed: {err}"))
-                })?;
+                acacia_runtime::teardown_managed_play(&mut session.app.world)
+                    .map_err(|err| {
+                        PlayError::backend(format!("managed play teardown failed: {err}"))
+                    })
+                    .map(|_| ())
+            } else {
+                Ok(())
             }
-        }
+        } else {
+            Ok(())
+        };
         self.session = None;
-        Ok(())
+        teardown
     }
 
     fn snapshot(&self) -> Result<NodeFile, PlayError> {
@@ -254,12 +266,28 @@ impl PlayModeBackend for RuntimePlayBackend {
 
     fn apply_node(&mut self, node: &NodeData) -> Result<(), PlayError> {
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-        world_node::apply_to_live_world(&mut session.app.world, node)
+        let had_managed_runtime = session.scripting.is_some();
+        let result = world_node::apply_to_live_world(&mut session.app.world, node);
+        let managed_runtime_was_terminated = result.is_err()
+            && had_managed_runtime
+            && !acacia_runtime::managed_play_is_loaded(&session.app.world);
+        if managed_runtime_was_terminated {
+            self.session = None;
+        }
+        result
     }
 
     fn reload_scripts(&mut self, _project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-        script_reload::reload_scripts(session)
+        let had_managed_runtime = session.scripting.is_some();
+        let result = script_reload::reload_scripts(session);
+        let managed_runtime_was_terminated = result.is_err()
+            && had_managed_runtime
+            && !acacia_runtime::managed_play_is_loaded(&session.app.world);
+        if managed_runtime_was_terminated {
+            self.session = None;
+        }
+        result
     }
 
     fn send_command(&mut self, script: &str, field: &str, value: &str) -> Result<(), PlayError> {

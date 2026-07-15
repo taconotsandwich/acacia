@@ -15,6 +15,7 @@ pub struct PendingScriptFields {
     pub scripts: HashMap<String, Vec<u8>>,
     materialized_scripts: HashSet<String>,
     existing_native_scripts: HashSet<String>,
+    disabled_scripts: HashSet<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,21 +27,59 @@ pub enum PendingScriptFieldOrigin {
 
 impl PendingScriptFields {
     pub fn insert_authored(&mut self, name: String, bytes: Vec<u8>) {
+        self.insert_authored_with_enabled(name, bytes, true);
+    }
+
+    pub fn insert_authored_with_enabled(&mut self, name: String, bytes: Vec<u8>, enabled: bool) {
         self.materialized_scripts.remove(&name);
         self.existing_native_scripts.remove(&name);
+        self.set_enabled_state(&name, enabled);
         self.scripts.insert(name, bytes);
     }
 
     pub fn insert_materialized(&mut self, name: String, bytes: Vec<u8>) {
+        self.insert_materialized_with_enabled(name, bytes, true);
+    }
+
+    pub fn insert_materialized_with_enabled(
+        &mut self,
+        name: String,
+        bytes: Vec<u8>,
+        enabled: bool,
+    ) {
         self.existing_native_scripts.remove(&name);
         self.materialized_scripts.insert(name.clone());
+        self.set_enabled_state(&name, enabled);
         self.scripts.insert(name, bytes);
     }
 
     pub fn insert_existing_native(&mut self, name: String) {
         self.materialized_scripts.remove(&name);
         self.existing_native_scripts.insert(name.clone());
+        self.disabled_scripts.remove(&name);
         self.scripts.insert(name, Vec::new());
+    }
+
+    pub fn is_enabled(&self, name: &str) -> Option<bool> {
+        self.scripts
+            .contains_key(name)
+            .then(|| !self.disabled_scripts.contains(name))
+    }
+
+    pub fn set_enabled(&mut self, name: &str, enabled: bool) -> bool {
+        if !self.scripts.contains_key(name) {
+            return false;
+        }
+        self.set_enabled_state(name, enabled);
+        true
+    }
+
+    fn set_enabled_state(&mut self, name: &str, enabled: bool) {
+        if enabled {
+            self.disabled_scripts.remove(name);
+        } else {
+            self.disabled_scripts.insert(name.to_owned());
+        }
     }
 
     pub fn origin(&self, name: &str) -> Option<PendingScriptFieldOrigin> {
@@ -57,6 +96,7 @@ impl PendingScriptFields {
     pub fn remove(&mut self, name: &str) -> Option<Vec<u8>> {
         self.materialized_scripts.remove(name);
         self.existing_native_scripts.remove(name);
+        self.disabled_scripts.remove(name);
         self.scripts.remove(name)
     }
 
@@ -121,5 +161,20 @@ mod tests {
         assert!(!p.is_empty());
         assert_eq!(p.remove("EnemyAI"), Some(vec![0x42, 0x00, 0x80, 0xBF]));
         assert!(p.is_empty());
+    }
+
+    #[test]
+    fn enabled_state_tracks_insert_replace_and_remove() {
+        let mut pending = PendingScriptFields::default();
+        pending.insert_authored_with_enabled("Disabled".to_string(), Vec::new(), false);
+        assert_eq!(pending.is_enabled("Disabled"), Some(false));
+
+        pending.insert_materialized("Disabled".to_string(), vec![1]);
+        assert_eq!(pending.is_enabled("Disabled"), Some(true));
+
+        pending.insert_materialized_with_enabled("Disabled".to_string(), vec![2], false);
+        assert_eq!(pending.is_enabled("Disabled"), Some(false));
+        assert_eq!(pending.remove("Disabled"), Some(vec![2]));
+        assert_eq!(pending.is_enabled("Disabled"), None);
     }
 }

@@ -24,6 +24,8 @@ public class ReloadTests
     private const string ManualScriptName = "Acacia.Engine.Tests.ReloadTests.ManualScript";
     private const string LegacyManualScriptName = "Acacia.Engine.Tests.ReloadTests.LegacyManualScript";
     private const string PackageScriptName = "Acacia.Engine.Tests.ReloadTests.PackageManualScript";
+    private const ulong FirstEntityBits = 0x0000_0001_0000_1001;
+    private const ulong SecondEntityBits = 0x0000_0001_0000_1002;
 
     [Fact]
     public void Serialize_Deserialize_Uses_Generated_Delegates()
@@ -31,7 +33,7 @@ public class ReloadTests
         ScriptSerializer.ClearGeneratedBindings();
         RegisterManualSerializer();
 
-        var script = new ManualScript { Speed = 42.5f };
+        var script = Bind(new ManualScript { Speed = 42.5f }, FirstEntityBits);
         var data = ScriptSerializer.SerializeAll();
 
         script.Speed = 0;
@@ -71,6 +73,24 @@ public class ReloadTests
     }
 
     [Fact]
+    public void Serialize_Ignores_Retained_Unbound_Instance()
+    {
+        ScriptSerializer.ClearGeneratedBindings();
+        RegisterManualSerializer();
+
+        var script = Bind(new ManualScript { Speed = 42.5f }, FirstEntityBits);
+        script.UnbindAttachment();
+
+        byte[] data = ScriptSerializer.SerializeAll();
+        using var stream = new MemoryStream(data);
+        using var reader = new BinaryReader(stream);
+        Assert.Equal(0, reader.ReadInt32());
+        GC.KeepAlive(script);
+
+        ScriptSerializer.ClearGeneratedBindings();
+    }
+
+    [Fact]
     public void Deserialize_Allows_Empty_Snapshot_Without_Generated_Registration()
     {
         ScriptSerializer.ClearGeneratedBindings();
@@ -100,6 +120,7 @@ public class ReloadTests
         using (var writer = new BinaryWriter(negativeFieldMs, Encoding.UTF8, leaveOpen: true))
         {
             writer.Write(1);
+            writer.Write(FirstEntityBits);
             writer.Write("Missing.Script");
             writer.Write(1);
             writer.Write("Speed");
@@ -155,7 +176,7 @@ public class ReloadTests
             {
                 Assert.IsType<ManualScript>(script);
                 entrySerializeCount++;
-                WriteEmptyRecord(writer, ManualScriptName);
+                WriteEmptyPayload(writer);
             },
             (script, _, fieldCount) =>
             {
@@ -172,7 +193,7 @@ public class ReloadTests
             {
                 Assert.IsType<PackageManualScript>(script);
                 packageSerializeCount++;
-                WriteEmptyRecord(writer, PackageScriptName);
+                WriteEmptyPayload(writer);
             },
             (script, _, fieldCount) =>
             {
@@ -182,8 +203,8 @@ public class ReloadTests
             },
             script => script.GetType() == typeof(PackageManualScript) ? PackageScriptName : null);
 
-        var entry = new ManualScript();
-        var package = new PackageManualScript();
+        var entry = Bind(new ManualScript(), FirstEntityBits);
+        var package = Bind(new PackageManualScript(), SecondEntityBits);
 
         byte[] data = ScriptSerializer.SerializeAll();
         Assert.Equal(1, entrySerializeCount);
@@ -203,7 +224,7 @@ public class ReloadTests
     {
         ScriptSerializer.ClearGeneratedBindings();
         Action<AcaciaScript, BinaryWriter> serialize = (_, writer) =>
-            WriteEmptyRecord(writer, ManualScriptName);
+            WriteEmptyPayload(writer);
         Action<AcaciaScript, BinaryReader, int> deserialize = (_, _, _) => { };
         Func<AcaciaScript, string?> typeName = script =>
             script.GetType() == typeof(ManualScript) ? ManualScriptName : null;
@@ -228,7 +249,7 @@ public class ReloadTests
                 "ReloadTests.Entry",
                 new[] { ManualScriptName },
                 new Dictionary<string, string>(StringComparer.Ordinal),
-                (_, writer) => WriteEmptyRecord(writer, ManualScriptName),
+                (_, writer) => WriteEmptyPayload(writer),
                 deserialize,
                 typeName));
         Assert.Contains("different binding contract", error.Message, StringComparison.Ordinal);
@@ -243,7 +264,7 @@ public class ReloadTests
             "ReloadTests.Entry",
             new[] { ManualScriptName },
             new Dictionary<string, string>(StringComparer.Ordinal),
-            (_, writer) => WriteEmptyRecord(writer, ManualScriptName),
+            (_, writer) => WriteEmptyPayload(writer),
             (_, _, _) => { },
             script => script.GetType() == typeof(ManualScript) ? ManualScriptName : null);
 
@@ -252,7 +273,7 @@ public class ReloadTests
                 "ReloadTests.Package",
                 new[] { ManualScriptName },
                 new Dictionary<string, string>(StringComparer.Ordinal),
-                (_, writer) => WriteEmptyRecord(writer, ManualScriptName),
+                (_, writer) => WriteEmptyPayload(writer),
                 (_, _, _) => { },
                 script => script.GetType() == typeof(ManualScript) ? ManualScriptName : null));
         Assert.Equal(
@@ -268,7 +289,7 @@ public class ReloadTests
             {
                 [LegacyManualScriptName] = ManualScriptName,
             },
-            (_, writer) => WriteEmptyRecord(writer, ManualScriptName),
+            (_, writer) => WriteEmptyPayload(writer),
             (_, _, _) => { },
             script => script.GetType() == typeof(ManualScript) ? ManualScriptName : null);
         InvalidOperationException aliasError = Assert.Throws<InvalidOperationException>(() =>
@@ -276,7 +297,7 @@ public class ReloadTests
                 "ReloadTests.Package",
                 new[] { LegacyManualScriptName },
                 new Dictionary<string, string>(StringComparer.Ordinal),
-                (_, writer) => WriteEmptyRecord(writer, LegacyManualScriptName),
+                (_, writer) => WriteEmptyPayload(writer),
                 (_, _, _) => { },
                 _ => null));
         Assert.Equal(
@@ -298,7 +319,7 @@ public class ReloadTests
             {
                 [LegacyManualScriptName] = ManualScriptName,
             },
-            (_, writer) => WriteEmptyRecord(writer, ManualScriptName),
+            (_, writer) => WriteEmptyPayload(writer),
             (script, _, fieldCount) =>
             {
                 Assert.IsType<ManualScript>(script);
@@ -306,18 +327,197 @@ public class ReloadTests
                 deserializeCount++;
             },
             script => script.GetType() == typeof(ManualScript) ? ManualScriptName : null);
-        var current = new ManualScript();
+        var current = Bind(new ManualScript(), FirstEntityBits);
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true))
         {
             writer.Write(1);
-            WriteEmptyRecord(writer, LegacyManualScriptName);
+            writer.Write(FirstEntityBits);
+            writer.Write(LegacyManualScriptName);
+            WriteEmptyPayload(writer);
         }
 
         ScriptSerializer.DeserializeAll(stream.ToArray());
 
         Assert.Equal(1, deserializeCount);
         GC.KeepAlive(current);
+        ScriptSerializer.ClearGeneratedBindings();
+    }
+
+    [Fact]
+    public void Deserialize_Uses_Type_And_Entity_Key_For_Same_Type_Instances()
+    {
+        ScriptSerializer.ClearGeneratedBindings();
+        RegisterManualSerializer();
+
+        var originalFirst = Bind(
+            new ManualScript { Speed = 12.5f },
+            FirstEntityBits);
+        var originalSecond = Bind(
+            new ManualScript { Speed = 87.25f },
+            SecondEntityBits);
+        byte[] snapshot = ScriptSerializer.SerializeAll();
+
+        ScriptSerializer.CompleteReload();
+        var restoredSecond = Bind(new ManualScript(), SecondEntityBits);
+        var restoredFirst = Bind(new ManualScript(), FirstEntityBits);
+
+        ScriptSerializer.DeserializeAll(snapshot);
+
+        Assert.Equal(12.5f, restoredFirst.Speed);
+        Assert.Equal(87.25f, restoredSecond.Speed);
+        GC.KeepAlive(originalFirst);
+        GC.KeepAlive(originalSecond);
+        ScriptSerializer.ClearGeneratedBindings();
+    }
+
+    [Fact]
+    public void Deserialize_Rejects_Duplicate_Keys_Before_Applying_Fields()
+    {
+        ScriptSerializer.ClearGeneratedBindings();
+        RegisterManualSerializer();
+        var target = Bind(
+            new ManualScript { Speed = 99f },
+            FirstEntityBits);
+
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write(2);
+            WriteManualSnapshotRecord(writer, FirstEntityBits, 1f);
+            WriteManualSnapshotRecord(writer, FirstEntityBits, 2f);
+        }
+
+        InvalidDataException error = Assert.Throws<InvalidDataException>(
+            () => ScriptSerializer.DeserializeAll(stream.ToArray()));
+
+        Assert.Contains("duplicate key", error.Message, StringComparison.Ordinal);
+        Assert.Equal(99f, target.Speed);
+        ScriptSerializer.ClearGeneratedBindings();
+    }
+
+    [Fact]
+    public void Deserialize_Rejects_Missing_Keys_Before_Applying_Fields()
+    {
+        ScriptSerializer.ClearGeneratedBindings();
+        RegisterManualSerializer();
+        var first = Bind(
+            new ManualScript { Speed = 99f },
+            FirstEntityBits);
+        var second = Bind(
+            new ManualScript { Speed = 88f },
+            SecondEntityBits);
+
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write(1);
+            WriteManualSnapshotRecord(writer, FirstEntityBits, 1f);
+        }
+
+        InvalidDataException error = Assert.Throws<InvalidDataException>(
+            () => ScriptSerializer.DeserializeAll(stream.ToArray()));
+
+        Assert.Contains("missing from", error.Message, StringComparison.Ordinal);
+        Assert.Equal(99f, first.Speed);
+        Assert.Equal(88f, second.Speed);
+        ScriptSerializer.ClearGeneratedBindings();
+    }
+
+    [Fact]
+    public void Serialize_Rejects_Ambiguous_Tracked_Keys()
+    {
+        ScriptSerializer.ClearGeneratedBindings();
+        RegisterManualSerializer();
+        var first = Bind(new ManualScript(), FirstEntityBits);
+        var second = Bind(new ManualScript(), FirstEntityBits);
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+            () => ScriptSerializer.SerializeAll());
+
+        Assert.Contains("ambiguous reload key", error.Message, StringComparison.Ordinal);
+        GC.KeepAlive(first);
+        GC.KeepAlive(second);
+        ScriptSerializer.ClearGeneratedBindings();
+    }
+
+    [Fact]
+    public void Deserialize_Rejects_Ambiguous_Tracked_Keys_Before_Applying_Fields()
+    {
+        ScriptSerializer.ClearGeneratedBindings();
+        RegisterManualSerializer();
+        var first = Bind(
+            new ManualScript { Speed = 99f },
+            FirstEntityBits);
+        var second = Bind(
+            new ManualScript { Speed = 88f },
+            FirstEntityBits);
+
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write(1);
+            WriteManualSnapshotRecord(writer, FirstEntityBits, 1f);
+        }
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+            () => ScriptSerializer.DeserializeAll(stream.ToArray()));
+
+        Assert.Contains("ambiguous reload key", error.Message, StringComparison.Ordinal);
+        Assert.Equal(99f, first.Speed);
+        Assert.Equal(88f, second.Speed);
+        ScriptSerializer.ClearGeneratedBindings();
+    }
+
+    [Fact]
+    public void Deserialize_Rolls_Back_All_Targets_When_A_Later_Apply_Fails()
+    {
+        ScriptSerializer.ClearGeneratedBindings();
+        ScriptSerializer.RegisterGeneratedModule(
+            "ReloadTests.Entry",
+            new[] { ManualScriptName },
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            (script, writer) =>
+            {
+                var manual = Assert.IsType<ManualScript>(script);
+                WriteManualPayload(writer, manual.Speed);
+            },
+            (script, reader, fieldCount) =>
+            {
+                var manual = Assert.IsType<ManualScript>(script);
+                for (int i = 0; i < fieldCount; i++)
+                {
+                    string fieldName = reader.ReadString();
+                    int length = reader.ReadInt32();
+                    byte[] bytes = reader.ReadBytes(length);
+                    if (fieldName != "Speed")
+                        continue;
+
+                    using var fieldStream = new MemoryStream(bytes, writable: false);
+                    using var fieldReader = new BinaryReader(fieldStream, Encoding.UTF8);
+                    manual.Speed = fieldReader.ReadSingle();
+                    if (manual.Speed == 2f)
+                        throw new InvalidOperationException("second payload failed");
+                }
+            },
+            script => script is ManualScript ? ManualScriptName : null);
+        var first = Bind(new ManualScript { Speed = 10f }, FirstEntityBits);
+        var second = Bind(new ManualScript { Speed = 20f }, SecondEntityBits);
+
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write(2);
+            WriteManualSnapshotRecord(writer, FirstEntityBits, 1f);
+            WriteManualSnapshotRecord(writer, SecondEntityBits, 2f);
+        }
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+            () => ScriptSerializer.DeserializeAll(stream.ToArray()));
+
+        Assert.Equal("second payload failed", error.Message);
+        Assert.Equal(10f, first.Speed);
+        Assert.Equal(20f, second.Speed);
         ScriptSerializer.ClearGeneratedBindings();
     }
 
@@ -329,7 +529,7 @@ public class ReloadTests
             "ReloadTests.Entry",
             new[] { ManualScriptName },
             new Dictionary<string, string>(StringComparer.Ordinal),
-            (_, writer) => WriteEmptyRecord(writer, ManualScriptName),
+            (_, writer) => WriteEmptyPayload(writer),
             (_, _, _) => { },
             _ => PackageScriptName);
         var unowned = new ManualScript();
@@ -343,14 +543,14 @@ public class ReloadTests
             "ReloadTests.Entry",
             new[] { ManualScriptName },
             new Dictionary<string, string>(StringComparer.Ordinal),
-            (_, writer) => WriteEmptyRecord(writer, ManualScriptName),
+            (_, writer) => WriteEmptyPayload(writer),
             (_, _, _) => { },
             script => script.GetType() == typeof(ManualScript) ? ManualScriptName : null);
         ScriptSerializer.RegisterGeneratedModule(
             "ReloadTests.Package",
             new[] { PackageScriptName },
             new Dictionary<string, string>(StringComparer.Ordinal),
-            (_, writer) => WriteEmptyRecord(writer, PackageScriptName),
+            (_, writer) => WriteEmptyPayload(writer),
             (_, _, _) => { },
             script => script.GetType() == typeof(ManualScript) ? PackageScriptName : null);
         var multiplyClaimed = new ManualScript();
@@ -366,10 +566,40 @@ public class ReloadTests
         var _ = new ManualScript();
     }
 
-    private static void WriteEmptyRecord(BinaryWriter writer, string typeName)
+    private static void WriteEmptyPayload(BinaryWriter writer)
     {
-        writer.Write(typeName);
         writer.Write(0);
+    }
+
+    private static void WriteManualSnapshotRecord(
+        BinaryWriter writer,
+        ulong entityBits,
+        float speed)
+    {
+        writer.Write(entityBits);
+        writer.Write(ManualScriptName);
+        WriteManualPayload(writer, speed);
+    }
+
+    private static void WriteManualPayload(BinaryWriter writer, float speed)
+    {
+        writer.Write(1);
+        writer.Write("Speed");
+
+        using var fieldMs = new MemoryStream();
+        using var fieldWriter = new BinaryWriter(fieldMs, Encoding.UTF8);
+        fieldWriter.Write(speed);
+        fieldWriter.Flush();
+
+        byte[] bytes = fieldMs.ToArray();
+        writer.Write(bytes.Length);
+        writer.Write(bytes);
+    }
+
+    private static T Bind<T>(T script, ulong entityBits) where T : AcaciaScript
+    {
+        script.Entity = new EntityRef(new Entity { Bits = entityBits });
+        return script;
     }
 
     private static void RegisterManualSerializer()
@@ -382,18 +612,7 @@ public class ReloadTests
             if (script is not ManualScript manual)
                 throw new InvalidOperationException("Manual serializer only supports ManualScript.");
 
-            writer.Write(ManualScriptName);
-            writer.Write(1);
-            writer.Write("Speed");
-
-            using var fieldMs = new MemoryStream();
-            using var fieldWriter = new BinaryWriter(fieldMs, Encoding.UTF8);
-            fieldWriter.Write(manual.Speed);
-            fieldWriter.Flush();
-
-            var bytes = fieldMs.ToArray();
-            writer.Write(bytes.Length);
-            writer.Write(bytes);
+            WriteManualPayload(writer, manual.Speed);
         };
 
         Action<AcaciaScript, BinaryReader, int> deserialize = (script, reader, fieldCount) =>

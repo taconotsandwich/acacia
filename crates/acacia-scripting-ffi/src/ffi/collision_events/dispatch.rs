@@ -7,8 +7,8 @@ use acacia_scripting_core::managed_dispatch::{
 use acacia_scripting_core::script_packet::{
     DispatchContactPoint2D, DispatchContactPoint3D, DispatchTriggerEntry,
 };
-use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
+use acacia_scripting_core::ManagedScriptStore;
 
 #[cfg(feature = "acacia-physics2d")]
 use acacia_physics2d::{
@@ -68,29 +68,39 @@ fn has_managed_dispatch(world: &World) -> bool {
         .is_some()
 }
 
-fn enabled_script_handles(world: &mut World, entity: Entity) -> Vec<u64> {
+pub(super) fn enabled_script_handles(world: &mut World, entity: Entity) -> Vec<u64> {
     if !world.is_alive(entity) {
         return Vec::new();
     }
     if let Some(handles) = crate::systems::indexed_handles_for_entity(world, entity, true) {
         return handles;
     }
-    let Some(type_map) = world.get_resource::<ScriptTypeMap>() else {
+    let (Some(type_map), Some(store)) = (
+        world.get_resource::<ScriptTypeMap>(),
+        world.get_resource::<ManagedScriptStore>(),
+    ) else {
         return Vec::new();
     };
-    let component_ids: Vec<_> = type_map
-        .iter_script_components()
-        .map(|&(component_id, _)| component_id)
-        .collect();
-    component_ids
-        .iter()
-        .filter_map(|component_id| {
-            let slot = unsafe {
-                let pointer = world.get_component_ptr_mut_by_id(entity, *component_id)?;
-                &*(pointer as *const ScriptSlot)
-            };
-            (slot.enabled != 0 && slot.gc_handle != 0).then_some(slot.gc_handle)
+
+    let mut handles = type_map
+        .iter_script_types()
+        .enumerate()
+        .filter_map(|(registration_index, script_type_id)| {
+            let entry = store.get(entity, *script_type_id)?;
+            let slot = entry.slot();
+            (slot.enabled != 0 && slot.gc_handle != 0).then_some((
+                type_map.execution_order(*script_type_id),
+                registration_index,
+                slot.gc_handle,
+            ))
         })
+        .collect::<Vec<_>>();
+    handles.sort_unstable_by_key(|(execution_order, registration_index, _)| {
+        (*execution_order, *registration_index)
+    });
+    handles
+        .into_iter()
+        .map(|(_, _, gc_handle)| gc_handle)
         .collect()
 }
 

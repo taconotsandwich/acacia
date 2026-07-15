@@ -22,6 +22,22 @@ internal sealed partial class DispatchPacketThrowingDestroyScript : AcaciaScript
     public void OnDestroy() => throw new InvalidOperationException("contained destroy failure");
 }
 
+internal sealed partial class DispatchPacketFatalDisableScript : AcaciaScript, IOnDisable
+{
+    public void OnDisable() => throw new ScriptDispatchFatalException("first fatal disable");
+}
+
+internal sealed partial class DispatchPacketFatalDestroyScript : AcaciaScript, IOnDestroy
+{
+    internal static int DestroyCount;
+
+    public void OnDestroy()
+    {
+        DestroyCount++;
+        throw new ScriptDispatchFatalException("later fatal destroy");
+    }
+}
+
 internal sealed partial class DispatchPacketCountingScript : AcaciaScript, IAwake
 {
     internal static int AwakeCount;
@@ -43,12 +59,32 @@ internal sealed partial class DispatchPacketUpdateStressScript : AcaciaScript, I
     public void Update() => UpdateCount++;
 }
 
+internal sealed partial class DispatchPacketAttachmentOnlyScript : AcaciaScript
+{
+    protected override ulong WovenScriptLayoutId => 0xda01;
+}
+
+internal sealed partial class DispatchPacketAttachmentLifecycleScript : AcaciaScript,
+    IAwake,
+    IOnEnable
+{
+    internal static ScriptOwnerKey? AwakeOwner;
+    internal static ScriptOwnerKey? EnableOwner;
+
+    protected override ulong WovenScriptLayoutId => 0xda02;
+
+    public void Awake() => AwakeOwner = PacketOwnerKey;
+
+    public void OnEnable() => EnableOwner = PacketOwnerKey;
+}
+
 [Collection(ScriptPacketDataPlaneCollection.Name)]
 public sealed class ScriptDispatchPacketTests : IDisposable
 {
     private const int Capacity = ScriptPacketWire.HeaderSize + ScriptPacketWire.MaxUtf8Bytes;
     private const int CanonicalEntryOffset =
         ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchControlSize;
+    private const ulong AttachmentEntityBits = 0x0000000100000001;
 
     public ScriptDispatchPacketTests()
     {
@@ -62,6 +98,159 @@ public sealed class ScriptDispatchPacketTests : IDisposable
         ScriptDispatchPacket.OverlayBeginForTests = null;
         ScriptDispatchPacket.OverlayEndForTests = null;
         ScriptOwnerCache.EvictAll();
+    }
+
+    [Fact]
+    public void AttachmentControlBindsCallbackFreeScriptOwner()
+    {
+        var script = new DispatchPacketAttachmentOnlyScript();
+        script.SetManagedEnabled(false);
+        ulong typeId = RegisterManagedType(script);
+        const ulong attachmentIdentity = 0xa11;
+        ulong handle = MarshalHelper.Alloc(script);
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() => script.PacketOwnerKey);
+            byte[] packet = BuildAttachmentControls(
+                handle,
+                typeId,
+                attachmentIdentity,
+                includeLifecycle: false);
+
+            Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
+
+            Assert.True(script.Enabled);
+            Assert.Equal(
+                ScriptOwnerKey.ForScript(
+                    AttachmentEntityBits,
+                    typeId,
+                    script.ScriptLayoutId,
+                    attachmentIdentity),
+                script.PacketOwnerKey);
+        }
+        finally
+        {
+            ScriptBridge.InvokeDestroy(handle, AttachmentEntityBits);
+        }
+    }
+
+    [Fact]
+    public void AttachmentControlSynchronizesDisabledStateWithoutLifecycleCallback()
+    {
+        var script = new DispatchPacketAttachmentOnlyScript();
+        ulong typeId = RegisterManagedType(script);
+        const ulong attachmentIdentity = 0xa15;
+        ulong handle = MarshalHelper.Alloc(script);
+        try
+        {
+            Assert.True(script.Enabled);
+            byte[] packet = BuildAttachmentControls(
+                handle,
+                typeId,
+                attachmentIdentity,
+                includeLifecycle: false,
+                enabled: false);
+
+            Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
+
+            Assert.False(script.Enabled);
+            Assert.Equal(
+                ScriptOwnerKey.ForScript(
+                    AttachmentEntityBits,
+                    typeId,
+                    script.ScriptLayoutId,
+                    attachmentIdentity),
+                script.PacketOwnerKey);
+        }
+        finally
+        {
+            ScriptBridge.InvokeDestroy(handle, AttachmentEntityBits);
+        }
+    }
+
+    [Fact]
+    public void AttachmentControlPrecedesAwakeAndEnable()
+    {
+        DispatchPacketAttachmentLifecycleScript.AwakeOwner = null;
+        DispatchPacketAttachmentLifecycleScript.EnableOwner = null;
+        var script = new DispatchPacketAttachmentLifecycleScript();
+        ulong typeId = RegisterManagedType(script);
+        const ulong attachmentIdentity = 0xa12;
+        ulong handle = MarshalHelper.Alloc(script);
+        try
+        {
+            byte[] packet = BuildAttachmentControls(
+                handle,
+                typeId,
+                attachmentIdentity,
+                includeLifecycle: true);
+
+            Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
+
+            ScriptOwnerKey expected = ScriptOwnerKey.ForScript(
+                AttachmentEntityBits,
+                typeId,
+                script.ScriptLayoutId,
+                attachmentIdentity);
+            Assert.Equal(expected, DispatchPacketAttachmentLifecycleScript.AwakeOwner);
+            Assert.Equal(expected, DispatchPacketAttachmentLifecycleScript.EnableOwner);
+        }
+        finally
+        {
+            ScriptBridge.InvokeDestroy(handle, AttachmentEntityBits);
+        }
+    }
+
+    [Fact]
+    public void AttachmentControlRejectsManagedTypeMismatchAsFatal()
+    {
+        var script = new DispatchPacketAttachmentOnlyScript();
+        ulong typeId = RegisterManagedType(script);
+        ulong handle = MarshalHelper.Alloc(script);
+        try
+        {
+            byte[] packet = BuildAttachmentControls(
+                handle,
+                checked(typeId + 1),
+                0xa13,
+                includeLifecycle: false);
+
+            Assert.Equal((uint)ScriptPacketStatus.FatalManaged, Invoke(packet));
+            Assert.Equal(
+                ScriptPacketStatus.FatalManaged,
+                ScriptPacketWire.ReadHeader(packet).Status);
+            Assert.Throws<InvalidOperationException>(() => script.PacketOwnerKey);
+        }
+        finally
+        {
+            ScriptBridge.InvokeDestroy(handle, AttachmentEntityBits);
+        }
+    }
+
+    [Fact]
+    public void AttachmentControlRejectsZeroIdentityBeforeBinding()
+    {
+        var script = new DispatchPacketAttachmentOnlyScript();
+        ulong typeId = RegisterManagedType(script);
+        ulong handle = MarshalHelper.Alloc(script);
+        try
+        {
+            byte[] packet = BuildAttachmentControls(
+                handle,
+                typeId,
+                0xa14,
+                includeLifecycle: false);
+            BinaryPrimitives.WriteUInt64LittleEndian(
+                packet.AsSpan(CanonicalEntryOffset + 24),
+                0);
+
+            Assert.Equal((uint)ScriptPacketStatus.InvalidPacket, Invoke(packet));
+            Assert.Throws<InvalidOperationException>(() => script.PacketOwnerKey);
+        }
+        finally
+        {
+            MarshalHelper.Free(handle);
+        }
     }
 
     [Fact]
@@ -251,6 +440,7 @@ public sealed class ScriptDispatchPacketTests : IDisposable
     public void ThrowingDestroyStillClearsCurrentAndFreesHandle()
     {
         ulong handle = MarshalHelper.Alloc(new DispatchPacketThrowingDestroyScript());
+        PlayModeRuntime.TrackGCHandle(handle);
         byte[] packet = BuildLifecycleControl(
             handle,
             CanonicalEntryOffset,
@@ -268,6 +458,81 @@ public sealed class ScriptDispatchPacketTests : IDisposable
         Assert.Equal(ScriptPacketStatus.Ok, response.Status);
         Assert.Null(AcaciaScript.Current);
         Assert.Null(MarshalHelper.GetBehaviour(handle));
+    }
+
+    [Fact]
+    public void ThrowingDestroyDoesNotSkipLaterHandleRelease()
+    {
+        ulong throwingHandle = MarshalHelper.Alloc(new DispatchPacketThrowingDestroyScript());
+        ulong callbackFreeHandle = MarshalHelper.Alloc(new DispatchPacketAttachmentOnlyScript());
+        PlayModeRuntime.TrackGCHandle(throwingHandle);
+        PlayModeRuntime.TrackGCHandle(callbackFreeHandle);
+        byte[] packet = BuildLifecycleControlBatch(
+            ScriptDispatchControlKind.Destroy,
+            throwingHandle,
+            callbackFreeHandle);
+
+        uint returned = Invoke(packet);
+        ScriptPacketHeader response = ScriptPacketWire.ReadHeader(packet);
+
+        Assert.Equal((uint)ScriptPacketStatus.Ok, returned);
+        Assert.Equal(ScriptPacketStatus.Ok, response.Status);
+        Assert.Null(AcaciaScript.Current);
+        Assert.Null(MarshalHelper.GetBehaviour(throwingHandle));
+        Assert.Null(MarshalHelper.GetBehaviour(callbackFreeHandle));
+    }
+
+    [Fact]
+    public void FatalTeardownContinuesEveryRemainingDestroyAndPreservesFirstFatal()
+    {
+        ulong disableHandle = MarshalHelper.Alloc(new DispatchPacketFatalDisableScript());
+        ulong fatalDestroyHandle = MarshalHelper.Alloc(new DispatchPacketFatalDestroyScript());
+        ulong sameControlHandle = MarshalHelper.Alloc(new DispatchPacketAttachmentOnlyScript());
+        ulong laterControlHandle = MarshalHelper.Alloc(new DispatchPacketCountingScript());
+        ulong[] handles =
+        [
+            disableHandle,
+            fatalDestroyHandle,
+            sameControlHandle,
+            laterControlHandle,
+        ];
+        foreach (ulong handle in handles)
+            PlayModeRuntime.TrackGCHandle(handle);
+        DispatchPacketFatalDestroyScript.DestroyCount = 0;
+        DispatchPacketCountingScript.AwakeCount = 0;
+        try
+        {
+            byte[] packet = BuildLifecycleControls(
+                (ScriptDispatchControlKind.Disable, [disableHandle]),
+                (ScriptDispatchControlKind.Awake, [laterControlHandle]),
+                (ScriptDispatchControlKind.Destroy, [disableHandle]),
+                (ScriptDispatchControlKind.Destroy, [fatalDestroyHandle, sameControlHandle]),
+                (ScriptDispatchControlKind.Destroy, [laterControlHandle]));
+
+            uint returned = Invoke(packet);
+            ScriptPacketHeader response = ScriptPacketWire.ReadHeader(packet);
+            string detail = new UTF8Encoding(false, true).GetString(
+                packet,
+                checked((int)response.PayloadOffset),
+                checked((int)response.PayloadLength));
+
+            Assert.Equal((uint)ScriptPacketStatus.FatalManaged, returned);
+            Assert.Equal(ScriptPacketStatus.FatalManaged, response.Status);
+            Assert.Contains("first fatal disable", detail);
+            Assert.DoesNotContain("later fatal destroy", detail);
+            Assert.Equal(1, DispatchPacketFatalDestroyScript.DestroyCount);
+            Assert.Equal(0, DispatchPacketCountingScript.AwakeCount);
+            Assert.All(handles, handle => Assert.Null(MarshalHelper.GetBehaviour(handle)));
+        }
+        finally
+        {
+            AcaciaScript.Current = null;
+            foreach (ulong handle in handles)
+            {
+                if (MarshalHelper.GetBehaviour(handle) is not null)
+                    MarshalHelper.Free(handle);
+            }
+        }
     }
 
     [Fact]
@@ -697,6 +962,201 @@ public sealed class ScriptDispatchPacketTests : IDisposable
         ScriptPacketWire.WriteDispatchLifecycleEntry(
             packet.AsSpan(entryOffset),
             new ScriptDispatchLifecycleEntry(gcHandle, 1, 1));
+        return packet;
+    }
+
+    private static byte[] BuildLifecycleControlBatch(
+        ScriptDispatchControlKind kind,
+        params ulong[] handles)
+    {
+        int entriesOffset = ScriptPacketWire.Align8(
+            ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchControlSize);
+        int usedBytes = checked(
+            entriesOffset + handles.Length * ScriptPacketWire.DispatchLifecycleEntrySize);
+        var packet = new byte[Capacity];
+        ScriptPacketWire.WriteHeader(
+            packet,
+            new ScriptPacketHeader(
+                ScriptPacketOpcode.DispatchControl,
+                ScriptPacketFlags.None,
+                ScriptPacketStatus.Ok,
+                checked((uint)usedBytes),
+                0,
+                1,
+                ScriptPacketWire.HeaderSize,
+                checked((uint)entriesOffset),
+                checked((uint)(usedBytes - entriesOffset)),
+                12,
+                0,
+                7));
+        ScriptPacketWire.WriteDispatchControl(
+            packet.AsSpan(ScriptPacketWire.HeaderSize),
+            new ScriptDispatchControlRecord(
+                kind,
+                checked((uint)entriesOffset),
+                checked((uint)handles.Length),
+                1,
+                0));
+        for (int index = 0; index < handles.Length; index++)
+        {
+            ScriptPacketWire.WriteDispatchLifecycleEntry(
+                packet.AsSpan(
+                    entriesOffset + index * ScriptPacketWire.DispatchLifecycleEntrySize),
+                new ScriptDispatchLifecycleEntry(
+                    handles[index],
+                    checked(AttachmentEntityBits + (ulong)index),
+                    1));
+        }
+        return packet;
+    }
+
+    private static byte[] BuildLifecycleControls(
+        params (ScriptDispatchControlKind Kind, ulong[] Handles)[] controls)
+    {
+        int entriesOffset = ScriptPacketWire.Align8(checked(
+            ScriptPacketWire.HeaderSize +
+            controls.Length * ScriptPacketWire.DispatchControlSize));
+        int usedBytes = entriesOffset;
+        foreach ((_, ulong[] handles) in controls)
+        {
+            usedBytes = ScriptPacketWire.Align8(checked(
+                usedBytes + handles.Length * ScriptPacketWire.DispatchLifecycleEntrySize));
+        }
+        var packet = new byte[Capacity];
+        ScriptPacketWire.WriteHeader(
+            packet,
+            new ScriptPacketHeader(
+                ScriptPacketOpcode.DispatchControl,
+                ScriptPacketFlags.None,
+                ScriptPacketStatus.Ok,
+                checked((uint)usedBytes),
+                0,
+                checked((uint)controls.Length),
+                ScriptPacketWire.HeaderSize,
+                checked((uint)entriesOffset),
+                checked((uint)(usedBytes - entriesOffset)),
+                20,
+                0,
+                7));
+
+        int cursor = entriesOffset;
+        for (int controlIndex = 0; controlIndex < controls.Length; controlIndex++)
+        {
+            (ScriptDispatchControlKind kind, ulong[] handles) = controls[controlIndex];
+            ScriptPacketWire.WriteDispatchControl(
+                packet.AsSpan(
+                    ScriptPacketWire.HeaderSize +
+                    controlIndex * ScriptPacketWire.DispatchControlSize),
+                new ScriptDispatchControlRecord(
+                    kind,
+                    checked((uint)cursor),
+                    checked((uint)handles.Length),
+                    1,
+                    0));
+            for (int entryIndex = 0; entryIndex < handles.Length; entryIndex++)
+            {
+                ScriptPacketWire.WriteDispatchLifecycleEntry(
+                    packet.AsSpan(
+                        cursor + entryIndex * ScriptPacketWire.DispatchLifecycleEntrySize),
+                    new ScriptDispatchLifecycleEntry(
+                        handles[entryIndex],
+                        checked(AttachmentEntityBits + (ulong)entryIndex),
+                        1));
+            }
+            cursor = ScriptPacketWire.Align8(checked(
+                cursor + handles.Length * ScriptPacketWire.DispatchLifecycleEntrySize));
+        }
+        return packet;
+    }
+
+    private static ulong RegisterManagedType<T>(T script) where T : AcaciaScript, new()
+    {
+        Type type = typeof(T);
+        string name = type.FullName ?? type.Name;
+        ulong typeId = System.IO.Hashing.XxHash64.HashToUInt64(Encoding.UTF8.GetBytes(name));
+        if (typeId == 0)
+            typeId = 1;
+        ScriptRuntime.RegisterManagedScriptFactory<T>(
+            typeId,
+            script.ScriptLayoutId,
+            name,
+            0,
+            static () => new T());
+        return typeId;
+    }
+
+    private static byte[] BuildAttachmentControls(
+        ulong gcHandle,
+        ulong typeId,
+        ulong attachmentIdentity,
+        bool includeLifecycle,
+        bool enabled = true)
+    {
+        int controlCount = includeLifecycle ? 3 : 1;
+        int entriesOffset = ScriptPacketWire.Align8(
+            ScriptPacketWire.HeaderSize + controlCount * ScriptPacketWire.DispatchControlSize);
+        int awakeOffset = checked(entriesOffset + ScriptPacketWire.DispatchAttachmentEntrySize);
+        int enableOffset = checked(awakeOffset + ScriptPacketWire.DispatchLifecycleEntrySize);
+        int usedBytes = includeLifecycle
+            ? checked(enableOffset + ScriptPacketWire.DispatchLifecycleEntrySize)
+            : checked(entriesOffset + ScriptPacketWire.DispatchAttachmentEntrySize);
+        var packet = new byte[Capacity];
+        ScriptPacketWire.WriteHeader(
+            packet,
+            new ScriptPacketHeader(
+                ScriptPacketOpcode.DispatchControl,
+                ScriptPacketFlags.None,
+                ScriptPacketStatus.Ok,
+                checked((uint)usedBytes),
+                0,
+                checked((uint)controlCount),
+                ScriptPacketWire.HeaderSize,
+                checked((uint)entriesOffset),
+                checked((uint)(usedBytes - entriesOffset)),
+                19,
+                0,
+                7));
+        ScriptPacketWire.WriteDispatchControl(
+            packet.AsSpan(ScriptPacketWire.HeaderSize),
+            new ScriptDispatchControlRecord(
+                ScriptDispatchControlKind.BindAttachment,
+                checked((uint)entriesOffset),
+                1,
+                1,
+                0));
+        ScriptPacketWire.WriteDispatchAttachmentEntry(
+            packet.AsSpan(entriesOffset),
+            new ScriptDispatchAttachmentEntry(
+                gcHandle,
+                AttachmentEntityBits,
+                typeId,
+                attachmentIdentity,
+                enabled ? (byte)1 : (byte)0));
+        if (!includeLifecycle)
+            return packet;
+
+        ScriptPacketWire.WriteDispatchControl(
+            packet.AsSpan(ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchControlSize),
+            new ScriptDispatchControlRecord(
+                ScriptDispatchControlKind.Awake,
+                checked((uint)awakeOffset),
+                1,
+                1,
+                0));
+        ScriptPacketWire.WriteDispatchControl(
+            packet.AsSpan(ScriptPacketWire.HeaderSize + 2 * ScriptPacketWire.DispatchControlSize),
+            new ScriptDispatchControlRecord(
+                ScriptDispatchControlKind.Enable,
+                checked((uint)enableOffset),
+                1,
+                1,
+                0));
+        var lifecycle = new ScriptDispatchLifecycleEntry(
+            gcHandle,
+            AttachmentEntityBits,
+            typeId);
+        ScriptPacketWire.WriteDispatchLifecycleEntry(packet.AsSpan(awakeOffset), lifecycle);
+        ScriptPacketWire.WriteDispatchLifecycleEntry(packet.AsSpan(enableOffset), lifecycle);
         return packet;
     }
 

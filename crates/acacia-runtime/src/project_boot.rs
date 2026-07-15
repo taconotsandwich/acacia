@@ -6,6 +6,7 @@ use crate::persistence::configure_persistence;
 use crate::world_boot::apply_project_renderer_merge;
 use crate::{
     asset_data::{discover_data_dir, mount_asset_data},
+    install_pending_managed_script_attach_pass,
     managed_scripts::{load_managed_scripts, load_native_plugins, register_static_native_plugins},
     pending_scripts::attach_pending_managed_scripts,
     world_boot::{ensure_visible_world, load_startup_node},
@@ -96,9 +97,6 @@ pub(crate) fn boot_project(app: &mut App) {
     // boot pass above drains; drain again at end of frame so their authored
     // scripts attach. PostRender runs after every script dispatch phase, so a
     // spawn from any lifecycle callback is picked up the same frame.
-    app.add_exclusive_system(
-        acacia_ecs::Phase::PostRender,
-        attach_pending_managed_scripts,
-    );
+    install_pending_managed_script_attach_pass(app);
     ensure_visible_world(app);
 }

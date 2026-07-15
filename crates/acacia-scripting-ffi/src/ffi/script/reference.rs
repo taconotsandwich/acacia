@@ -9,7 +9,7 @@ use acacia_scripting_core::managed_dispatch::{
 };
 use acacia_scripting_core::script_packet::RetirementIdentity;
 use acacia_scripting_core::{
-    DynamicScriptFields, PendingScriptFields, ReferencePayload, ScriptReferenceTable, ScriptTypeMap,
+    ManagedScriptStore, PendingScriptFields, ReferencePayload, ScriptReferenceTable,
 };
 
 fn collect_script_roots(
@@ -17,53 +17,32 @@ fn collect_script_roots(
     entity: Entity,
     table: &ScriptReferenceTable,
 ) -> Result<Vec<acacia_scripting_core::ReferenceRoot>, String> {
-    let script_types = world
-        .get_resource::<ScriptTypeMap>()
-        .ok_or_else(|| "script type map is not installed".to_owned())?;
-    let attached = script_types
-        .iter_script_components()
-        .filter_map(|(component_id, script_type_id)| {
-            world.has_component_by_id(entity, *component_id).then_some((
-                *script_type_id,
-                script_types.field_blob_component_id(*script_type_id),
-            ))
-        })
+    let store = world
+        .get_resource::<ManagedScriptStore>()
+        .ok_or_else(|| "managed script store is not installed".to_owned())?;
+    let attached = store
+        .scripts_for_entity(entity)
+        .filter(|(_, entry)| entry.slot().gc_handle != 0)
+        .map(|(script_type_id, entry)| (script_type_id, entry.fixed_fields().to_vec()))
         .collect::<Vec<_>>();
     let field_map = world
         .get_resource::<FieldMapResource>()
         .ok_or_else(|| "field map is not installed".to_owned())?;
-    let dynamic_fields = world.get_component::<DynamicScriptFields>(entity);
+    let dynamic_fields = store.dynamic_fields(entity);
     let mut roots = BTreeSet::new();
 
-    for (script_type_id, blob_component_id) in attached {
+    for (script_type_id, fixed) in attached {
         let layout = field_map.get_by_id(script_type_id.0).ok_or_else(|| {
             format!(
                 "attached script type {:#018x} is missing from the authoritative field map",
                 script_type_id.0
             )
         })?;
-        let mut fixed = vec![0; layout.blob_size as usize];
-        if !fixed.is_empty() {
-            let component_id = blob_component_id.ok_or_else(|| {
-                format!(
-                    "attached script type {:#018x} has no fixed field blob component",
-                    script_type_id.0
-                )
-            })?;
-            let copied = unsafe {
-                world.get_component_bytes_by_id(
-                    entity,
-                    component_id,
-                    fixed.as_mut_ptr(),
-                    fixed.len(),
-                )
-            };
-            if copied != Some(fixed.len()) {
-                return Err(format!(
-                    "attached script type {:#018x} fixed field blob is missing",
-                    script_type_id.0
-                ));
-            }
+        if fixed.len() != layout.blob_size as usize {
+            return Err(format!(
+                "attached script type {:#018x} fixed field storage has the wrong size",
+                script_type_id.0
+            ));
         }
 
         let mut dynamic = BTreeMap::new();

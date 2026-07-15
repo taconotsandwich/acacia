@@ -74,6 +74,7 @@ pub(super) fn build_scripting_app() -> App {
     // The backend drives `raw_state` directly so injected edges survive a frame.
     #[cfg(feature = "editor-package-acacia-input")]
     input::install_input_resource(&mut app);
+    acacia_runtime::install_pending_managed_script_attach_pass(&mut app);
     app
 }
 

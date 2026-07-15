@@ -90,6 +90,29 @@ impl Default for RuntimePlayBackend {
     }
 }
 
+impl Drop for RuntimePlayBackend {
+    fn drop(&mut self) {
+        let Some(session) = self.session.as_mut() else {
+            return;
+        };
+        if !acacia_runtime::managed_play_is_loaded(&session.app.world) {
+            return;
+        }
+        let cleanup = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            acacia_runtime::abort_managed_play(&mut session.app.world)
+        }));
+        match cleanup {
+            Ok(Ok(_)) => {}
+            Ok(Err(error)) => {
+                eprintln!("managed play cleanup failed while dropping the editor backend: {error}");
+            }
+            Err(_) => {
+                eprintln!("managed play cleanup panicked while dropping the editor backend");
+            }
+        }
+    }
+}
+
 impl RuntimePlayBackend {
     pub fn new() -> Self {
         Self::default()

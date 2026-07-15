@@ -6,6 +6,50 @@ namespace Acacia.Engine.Tests;
 public sealed class ScriptPacketWireTests
 {
     [Fact]
+    public void ScriptOwnerRoundTripsNonzeroAttachmentIdentityAtOffset32()
+    {
+        ScriptOwnerKey owner = ScriptOwnerKey.ForScript(1, 2, 3, 4);
+        var bytes = new byte[ScriptPacketWire.OwnerKeySize];
+
+        ScriptPacketWire.WriteOwnerKey(bytes, owner);
+
+        Assert.Equal(owner, ScriptPacketWire.ReadOwnerKey(bytes));
+        Assert.Equal(
+            4UL,
+            System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(32)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ScriptOwnerKey.ForScript(1, 2, 3, 0));
+        Assert.Throws<InvalidDataException>(() =>
+            new ScriptOwnerKey(ScriptOwnerKind.Script, 1, 2, 3, 0, 0).Validate());
+    }
+
+    [Fact]
+    public void AttachmentEntryRoundTripsEnabledStateAndRejectsNoncanonicalValues()
+    {
+        var entry = new ScriptDispatchAttachmentEntry(1, 2, 3, 4, 1);
+        var bytes = new byte[ScriptPacketWire.DispatchAttachmentEntrySize];
+
+        ScriptPacketWire.WriteDispatchAttachmentEntry(bytes, entry);
+
+        Assert.Equal(entry, ScriptPacketWire.ReadDispatchAttachmentEntry(bytes));
+        Assert.Equal(1, bytes[32]);
+        for (int offset = 33; offset < bytes.Length; offset++)
+            Assert.Equal(0, bytes[offset]);
+        Assert.Throws<InvalidDataException>(() =>
+            ScriptPacketWire.WriteDispatchAttachmentEntry(
+                bytes,
+                new ScriptDispatchAttachmentEntry(1, 2, 3, 0, 1)));
+        Assert.Throws<InvalidDataException>(() =>
+            ScriptPacketWire.WriteDispatchAttachmentEntry(
+                bytes,
+                new ScriptDispatchAttachmentEntry(1, 2, 3, 4, 2)));
+
+        ScriptPacketWire.WriteDispatchAttachmentEntry(bytes, entry);
+        bytes[39] = 1;
+        Assert.Throws<InvalidDataException>(() =>
+            ScriptPacketWire.ReadDispatchAttachmentEntry(bytes));
+    }
+
+    [Fact]
     public void ErrorResponseRequiresOneCanonicalDetailBody()
     {
         ScriptPacketWire.ReadHeader(BuildErrorResponse(68, 64, 4));

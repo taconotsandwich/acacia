@@ -19,11 +19,16 @@ use acacia_scripting_core::script_packet::wire::{
     PREPARE_RECEIPT_FLAG_NO_TABLE,
 };
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{DynamicFieldValue, DynamicScriptFields, ScriptReferenceTable};
+use acacia_scripting_core::{
+    DynamicFieldValue, DynamicScriptFields, ManagedScriptStore, PendingScriptFields,
+    ScriptReferenceTable,
+};
 
 use super::decode::{validate_top_level, PacketFailure, PacketResult, ResponseEncoder};
 use super::fetch::{copy_fixed, script_payload};
-use super::owner::{entity_from_bits, ScriptOwnerIdentity, ScriptPacketRevisionStore};
+use super::owner::{
+    entity_from_bits, validate_script_attachment, ScriptOwnerIdentity, ScriptPacketRevisionStore,
+};
 use super::transaction::{
     digest_to_wire, require_active_serial, staged_bytes, PreparedEntry, PreparedSource,
     PreparedTransactionRegistry, TransactionLock,
@@ -64,6 +69,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
         ));
     }
     let (patches, nodes) = decode_body(view, request)?;
+    validate_script_attachment(world, request.owner)?;
     let entry = match request.owner.owner_kind {
         OwnerKind::Script => prepare_script(world, request, &patches, &nodes, active_serial)?,
         OwnerKind::Reference => prepare_reference(world, request, &patches, &nodes, active_serial)?,
@@ -383,32 +389,36 @@ fn prepare_script(
             "script source packet layout changed before PREPARE",
         ));
     }
-    let (script_component, fixed_component, fixed_length) = {
+    let fixed_length = {
         let types = world.resource::<ScriptTypeMap>();
         let info = types
             .get(ScriptTypeId(request.owner.concrete_type_id))
             .ok_or_else(|| {
                 PacketFailure::new(PacketStatus::NotFound, "script source is not registered")
             })?;
-        (
-            info.component_id,
-            info.field_blob_component_id,
-            info.field_blob_size,
-        )
+        info.field_blob_size
     };
-    if !world.has_component_by_id(entity, script_component) {
+    let script_type_id = ScriptTypeId(request.owner.concrete_type_id);
+    let attachment = world
+        .get_resource::<ManagedScriptStore>()
+        .and_then(|store| {
+            let entry = store.get(entity, script_type_id)?;
+            (entry.slot().gc_handle != 0 && entry.attachment_identity() != 0)
+                .then_some((entry.attachment_identity(), store.topology_revision()))
+        });
+    let Some((attachment_identity, topology_revision)) = attachment else {
         return Err(PacketFailure::new(
             PacketStatus::NotFound,
             "script source is not attached",
         ));
-    }
+    };
     if fixed_length != blob.blob_size as usize {
         return Err(PacketFailure::new(
             PacketStatus::Internal,
             "script source blob registration disagrees with metadata",
         ));
     }
-    let fixed = copy_fixed(world, entity, fixed_component, fixed_length)?;
+    let fixed = copy_fixed(world, entity, script_type_id, fixed_length)?;
     let previous_payload = script_payload(world, entity, &blob, fixed.clone())?;
     let identity = ScriptOwnerIdentity {
         entity_bits: request.owner.entity_bits,
@@ -529,7 +539,8 @@ fn prepare_script(
         transaction,
         source: PreparedSource::Script {
             identity,
-            fixed_component,
+            attachment_identity,
+            topology_revision,
             previous_payload,
             staged_dynamic,
             revisions: revision_commit,
@@ -861,19 +872,31 @@ fn collect_script_roots(
     table: &ScriptReferenceTable,
     replacement: Option<(ScriptOwnerIdentity, &ReferencePayload)>,
 ) -> PacketResult<Vec<ReferenceRoot>> {
-    let attached = {
-        let types = world.resource::<ScriptTypeMap>();
-        types
-            .iter_script_components()
-            .filter_map(|(component, type_id)| {
-                world
-                    .has_component_by_id(entity, *component)
-                    .then_some((*type_id, types.field_blob_component_id(*type_id)))
+    if world
+        .get_component::<PendingScriptFields>(entity)
+        .is_some_and(|pending| !pending.is_empty())
+    {
+        return table
+            .iter()
+            .map(|(id, _)| {
+                table.root(id).map_err(|error| {
+                    PacketFailure::new(PacketStatus::InvalidPacket, error.to_string())
+                })
             })
-            .collect::<Vec<_>>()
-    };
+            .collect();
+    }
+
+    let stored = world
+        .get_resource::<ManagedScriptStore>()
+        .map(|store| {
+            store
+                .scripts_for_entity(entity)
+                .map(|(type_id, _)| type_id)
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
     let mut roots = BTreeSet::new();
-    for (type_id, fixed_component) in attached {
+    for type_id in stored {
         let blob = world
             .resource::<FieldMapResource>()
             .get_by_id(type_id.0)
@@ -890,7 +913,7 @@ fn collect_script_roots(
                 .map(|(_, payload)| (*payload).clone())
                 .expect("replacement presence was checked")
         } else {
-            let fixed = copy_fixed(world, entity, fixed_component, blob.blob_size as usize)?;
+            let fixed = copy_fixed(world, entity, type_id, blob.blob_size as usize)?;
             script_payload(world, entity, &blob, fixed)?
         };
         for root in table
@@ -916,7 +939,9 @@ fn script_dynamic_versions(
     blob: &FieldBlobEntry,
     field_ids: &acacia_scripting_core::script_packet::DeterministicFieldIds,
 ) -> PacketResult<Vec<(u32, u64)>> {
-    let dynamic = world.get_component::<DynamicScriptFields>(entity);
+    let dynamic = world
+        .get_resource::<ManagedScriptStore>()
+        .and_then(|store| store.dynamic_fields(entity));
     blob.dynamic_fields
         .iter()
         .map(|metadata| {
@@ -958,8 +983,9 @@ fn stage_script_dynamic(
         None
     } else {
         let mut fields = world
-            .get_component::<DynamicScriptFields>(entity)
-            .cloned()
+            .get_resource::<ManagedScriptStore>()
+            .and_then(|store| store.dynamic_fields(entity))
+            .map(|fields| fields.clone_script(blob.type_id))
             .ok_or_else(|| {
                 PacketFailure::new(
                     PacketStatus::Internal,
@@ -983,7 +1009,11 @@ fn stage_script_dynamic(
                 previous.dynamic().get(&metadata.name) != next.dynamic().get(&metadata.name);
             let version = staged
                 .as_ref()
-                .or_else(|| world.get_component::<DynamicScriptFields>(entity))
+                .or_else(|| {
+                    world
+                        .get_resource::<ManagedScriptStore>()
+                        .and_then(|store| store.dynamic_fields(entity))
+                })
                 .and_then(|fields| fields.get(blob.type_id, &metadata.name))
                 .map_or(0, |value| value.version);
             Ok((field_id, version, changed))

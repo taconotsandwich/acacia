@@ -354,6 +354,7 @@ public sealed class ScriptOwnerCacheEpochTests : IDisposable
         ScriptOwnerCache cache = ScriptOwnerCache.For(EpochExchange.OwnerB, transport);
         Assert.Equal([0xb0], cache.DynamicField(FieldId).Bytes);
         ulong handle = MarshalHelper.Alloc(new DispatchPacketThrowingDestroyScript());
+        PlayModeRuntime.TrackGCHandle(handle);
         try
         {
             Assert.Throws<InvalidOperationException>(() =>
@@ -373,7 +374,7 @@ public sealed class ScriptOwnerCacheEpochTests : IDisposable
     }
 
     [Fact]
-    public void WrongTypeDestroyHandleIsFatalButStillEvictsEntityCaches()
+    public void WrongTypeDestroyHandleIsFatalButStillReleasesHandleAndEvictsEntityCaches()
     {
         ScriptOwnerCache.EvictAll();
         var exchange = new EpochExchange();
@@ -383,19 +384,23 @@ public sealed class ScriptOwnerCacheEpochTests : IDisposable
         var target = new object();
         RuntimeGCHandle handle = RuntimeGCHandle.Alloc(target);
         ulong handleBits = unchecked((ulong)RuntimeGCHandle.ToIntPtr(handle).ToInt64());
+        PlayModeRuntime.TrackGCHandle(handleBits);
+        bool released = false;
         try
         {
             Assert.Throws<ScriptDispatchFatalException>(() =>
                 ScriptBridge.InvokeDestroy(handleBits, EpochExchange.OwnerB.EntityBits));
+            released = true;
             ScriptBridge.InvokeEntityDestroyed(EpochExchange.OwnerB.EntityBits);
 
             Assert.Throws<InvalidOperationException>(() => cache.DynamicField(FieldId));
-            Assert.Same(target, handle.Target);
+            Assert.Null(handle.Target);
             Assert.Null(AcaciaScript.Current);
         }
         finally
         {
-            handle.Free();
+            if (!released)
+                handle.Free();
             ScriptOwnerCache.EvictAll();
         }
     }
@@ -412,9 +417,10 @@ public sealed class ScriptOwnerCacheEpochTests : IDisposable
                 ScriptOwnerKey.ForScript(
                     targetEntity,
                     checked((ulong)index + 1),
+                    1,
                     1));
         }
-        ScriptOwnerKey survivingOwner = ScriptOwnerKey.ForScript(survivingEntity, 1, 1);
+        ScriptOwnerKey survivingOwner = ScriptOwnerKey.ForScript(survivingEntity, 1, 1, 1);
         ScriptOwnerCache survivor = ScriptOwnerCache.For(survivingOwner);
 
         ScriptOwnerCache.EvictEntity(targetEntity);
@@ -424,12 +430,24 @@ public sealed class ScriptOwnerCacheEpochTests : IDisposable
             ScriptOwnerKey owner = ScriptOwnerKey.ForScript(
                 targetEntity,
                 checked((ulong)index + 1),
+                1,
                 1);
             Assert.False(targetCaches[index].IsReusableFor(owner));
             Assert.NotSame(targetCaches[index], ScriptOwnerCache.For(owner));
         }
         Assert.True(survivor.IsReusableFor(survivingOwner));
         Assert.Same(survivor, ScriptOwnerCache.For(survivingOwner));
+    }
+
+    [Fact]
+    public void ReplacementAttachmentUsesADistinctOwnerCache()
+    {
+        ScriptOwnerKey original = ScriptOwnerKey.ForScript(0xe10, 0xe11, 0xe12, 0xe13);
+        ScriptOwnerKey replacement = ScriptOwnerKey.ForScript(0xe10, 0xe11, 0xe12, 0xe14);
+        ScriptOwnerCache originalCache = ScriptOwnerCache.For(original);
+
+        Assert.False(originalCache.IsReusableFor(replacement));
+        Assert.NotSame(originalCache, ScriptOwnerCache.For(replacement));
     }
 
     private static void AssertAmbiguousCommittedPatch(EpochExchange exchange)
@@ -455,9 +473,9 @@ public sealed class ScriptOwnerCacheEpochTests : IDisposable
     private sealed class EpochExchange : IScriptPacketExchange
     {
         internal static readonly ScriptOwnerKey OwnerA =
-            ScriptOwnerKey.ForScript(0xa01, 0xa02, 0xa03);
+            ScriptOwnerKey.ForScript(0xa01, 0xa02, 0xa03, 0xa04);
         internal static readonly ScriptOwnerKey OwnerB =
-            ScriptOwnerKey.ForScript(0xb01, 0xb02, 0xb03);
+            ScriptOwnerKey.ForScript(0xb01, 0xb02, 0xb03, 0xb04);
 
         private ulong _epoch = 10;
         private byte _ownerAValue = 0xa0;

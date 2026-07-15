@@ -264,6 +264,7 @@ public class AsyncTests
     {
         AsyncDestroySchedulingScript.ContinuationRan = false;
         ulong handle = MarshalHelper.Alloc(new AsyncDestroySchedulingScript());
+        PlayModeRuntime.TrackGCHandle(handle);
 
         ScriptBridge.InvokeDestroy(handle, 0xd01);
         ScriptBridge.InvokeEntityDestroyed(0xd01);

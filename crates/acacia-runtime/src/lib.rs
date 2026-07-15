@@ -48,8 +48,8 @@ pub use ffi_exports::retain_managed_pinvoke_exports;
 pub use logging::init_logging;
 #[cfg(not(target_arch = "wasm32"))]
 pub use managed_scripts::{
-    reload_managed_play, setup_managed_play, teardown_managed_play, ManagedPlayScriptReloadMode,
-    ManagedPlayScriptReloadReport,
+    abort_managed_play, managed_play_is_loaded, reload_managed_play, setup_managed_play,
+    teardown_managed_play, ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport,
 };
 #[cfg(all(
     target_arch = "wasm32",
@@ -58,6 +58,20 @@ pub use managed_scripts::{
     not(feature = "server")
 ))]
 pub use web::{acacia_runtime_run_web, acacia_web_bridge_alloc, acacia_web_bridge_free};
+
+struct PendingManagedScriptAttachPass;
+
+pub fn install_pending_managed_script_attach_pass(app: &mut App) {
+    if app
+        .schedule
+        .insert_marker::<PendingManagedScriptAttachPass>()
+    {
+        app.add_exclusive_system(
+            acacia_ecs::Phase::PostRender,
+            pending_scripts::attach_pending_managed_scripts,
+        );
+    }
+}
 
 pub fn build_app() -> App {
     retain_managed_pinvoke_exports();

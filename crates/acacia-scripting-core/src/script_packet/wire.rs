@@ -6,7 +6,7 @@ use super::limits::{
 };
 
 pub const PACKET_MAGIC: u32 = 0x5053_4341;
-pub const PACKET_ABI_VERSION: u16 = 1;
+pub const PACKET_ABI_VERSION: u16 = 2;
 pub const PACKET_HEADER_BYTES: usize = 64;
 pub const PACKET_ALIGNMENT: usize = 8;
 
@@ -187,7 +187,8 @@ wire_enum! {
         Trigger3D = 9,
         Collision2D = 10,
         Trigger2D = 11,
-        EntityDestroyed = 12
+        EntityDestroyed = 12,
+        BindAttachment = 13
     }
     field = "dispatch control"
 }
@@ -1206,13 +1207,18 @@ pub struct OwnerKey {
 impl OwnerKey {
     pub const SIZE: usize = 48;
 
-    pub fn script(entity_bits: u64, script_type_id: u64, layout_id: u64) -> WireResult<Self> {
+    pub fn script(
+        entity_bits: u64,
+        script_type_id: u64,
+        layout_id: u64,
+        attachment_identity: u64,
+    ) -> WireResult<Self> {
         let owner = Self {
             owner_kind: OwnerKind::Script,
             entity_bits,
             concrete_type_id: script_type_id,
             layout_id,
-            table_owner_id: 0,
+            table_owner_id: attachment_identity,
             reference_id: 0,
         };
         owner.validate()?;
@@ -1252,9 +1258,14 @@ impl OwnerKey {
         }
         match self.owner_kind {
             OwnerKind::Script => {
-                if self.table_owner_id != 0 || self.reference_id != 0 {
+                if self.table_owner_id == 0 {
                     return Err(WireError::InvalidOwnerKey(
-                        "script owner has a table owner or reference ID",
+                        "script owner attachment identity is zero",
+                    ));
+                }
+                if self.reference_id != 0 {
+                    return Err(WireError::InvalidOwnerKey(
+                        "script owner has a reference ID",
                     ));
                 }
             }
@@ -2930,6 +2941,65 @@ impl DispatchLifecycleEntry {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct DispatchAttachmentEntry {
+    pub gc_handle: u64,
+    pub entity_bits: u64,
+    pub script_type_id: u64,
+    pub attachment_identity: u64,
+    pub enabled: u8,
+}
+
+impl WireRecord for DispatchAttachmentEntry {
+    const SIZE: usize = 40;
+
+    fn decode(bytes: &[u8]) -> WireResult<Self> {
+        let bytes = record_input(bytes, Self::SIZE)?;
+        let result = Self {
+            gc_handle: read_u64(bytes, 0)?,
+            entity_bits: read_u64(bytes, 8)?,
+            script_type_id: read_u64(bytes, 16)?,
+            attachment_identity: read_u64(bytes, 24)?,
+            enabled: bytes[32],
+        };
+        validate_zero(bytes, 33, 7, "DispatchAttachmentEntry.reserved")?;
+        result.validate()?;
+        Ok(result)
+    }
+
+    fn encode(&self, bytes: &mut [u8]) -> WireResult<()> {
+        self.validate()?;
+        let bytes = record_output(bytes, Self::SIZE)?;
+        write_u64(bytes, 0, self.gc_handle)?;
+        write_u64(bytes, 8, self.entity_bits)?;
+        write_u64(bytes, 16, self.script_type_id)?;
+        write_u64(bytes, 24, self.attachment_identity)?;
+        bytes[32] = self.enabled;
+        Ok(())
+    }
+}
+
+impl DispatchAttachmentEntry {
+    fn validate(&self) -> WireResult<()> {
+        validate_nonzero(self.gc_handle, "DispatchAttachmentEntry.gc_handle")?;
+        validate_nonzero(self.entity_bits, "DispatchAttachmentEntry.entity_bits")?;
+        validate_nonzero(
+            self.script_type_id,
+            "DispatchAttachmentEntry.script_type_id",
+        )?;
+        validate_nonzero(
+            self.attachment_identity,
+            "DispatchAttachmentEntry.attachment_identity",
+        )?;
+        if self.enabled > 1 {
+            return Err(WireError::InvalidSemantics(
+                "DispatchAttachmentEntry.enabled",
+            ));
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DispatchCollisionEntry {
     pub gc_handle: u64,
@@ -3185,6 +3255,7 @@ mod tests {
             0x0102_0304_0506_0708,
             0x1112_1314_1516_1718,
             0x2122_2324_2526_2728,
+            0x3132_3334_3536_3738,
         )
         .unwrap()
     }
@@ -3219,18 +3290,18 @@ mod tests {
             .collect::<String>();
         let record_name = std::any::type_name::<R>().rsplit("::").next().unwrap();
         let expected = match record_name {
-            "OwnerKey" => "000000000000000008070605040302011817161514131211282726252423222100000000000000000000000000000000",
-            "FetchQuery" => "00000000000000000807060504030201181716151413121128272625242322210000000000000000000000000000000000000000000000008000000003000500",
-            "OwnerSnapshot" => "00000000000000000807060504030201181716151413121128272625242322210000000000000000000000000000000003000000000000000400000000000000050000000000000080000000100000009000000002000000c0000000010000000001000004000000",
+            "OwnerKey" => "000000000000000008070605040302011817161514131211282726252423222138373635343332310000000000000000",
+            "FetchQuery" => "00000000000000000807060504030201181716151413121128272625242322213837363534333231000000000000000000000000000000008000000003000500",
+            "OwnerSnapshot" => "00000000000000000807060504030201181716151413121128272625242322213837363534333231000000000000000003000000000000000400000000000000050000000000000080000000100000009000000002000000c0000000010000000001000004000000",
             "DynamicFieldRecord" => "070000000300020008000000000000004001000009000000",
             "ResolvedReferenceRecord" => "09000000070000000c000000020006000a000000000000000b000000000000000c000000000000000d000000000000000e000000000000009001000004000000",
-            "PatchOwnerRecord" => "0000000000000000080706050403020118171615141312112827262524232221000000000000000000000000000000000f000000000000008000000002000000",
+            "PatchOwnerRecord" => "0000000000000000080706050403020118171615141312112827262524232221383736353433323100000000000000000f000000000000008000000002000000",
             "NonReferencePatch" => "0300000000000000100000000000000000010000080000000000000000000000",
             "PatchResult" => "03000000000000001100000000000000",
-            "OwnerRevisionRecord" => "0000000000000000080706050403020118171615141312112827262524232221000000000000000000000000000000001200000000000000130000000000000014000000000000009000000002000000",
+            "OwnerRevisionRecord" => "0000000000000000080706050403020118171615141312112827262524232221383736353433323100000000000000001200000000000000130000000000000014000000000000009000000002000000",
             "InstallHandleRecord" => "01000000000000000807060504030201181716151413121128272625242322213837363534333231484746454443424115000000000000001600000000000000",
             "InstallHandleResult" => "160000000000000017000000000000000100000000000000",
-            "PrepareSourceRecord" => "000000000000000008070605040302011817161514131211282726252423222100000000000000000000000000000000180000000000000019000000000000001a00000000000000a000000002000000e0000000010000000801000002000000",
+            "PrepareSourceRecord" => "000000000000000008070605040302011817161514131211282726252423222138373635343332310000000000000000180000000000000019000000000000001a00000000000000a000000002000000e0000000010000000801000002000000",
             "MutationPatch" => "04000000010000001b0000000000000040010000080000000000000000000000",
             "AdoptionNode" => "01000000000000001c000000000000001d0000000000000090010000100000000200000000000000",
             "AdoptionField" => "0100000005000000a0010000070000000000000000000000",
@@ -3245,6 +3316,7 @@ mod tests {
             "DispatchPhaseEntry" => "3400000000000000350000000000000036000000000000000300000000000000",
             "DispatchControlRecord" => "0200000000000000600000000100000037000000000000000000000000000000",
             "DispatchLifecycleEntry" => "380000000000000039000000000000003a00000000000000",
+            "DispatchAttachmentEntry" => "380000000000000039000000000000003a000000000000003b000000000000000100000000000000",
             _ => panic!("missing golden vector for {record_name}"),
         };
         assert_eq!(encoded, expected, "golden vector changed for {record_name}");
@@ -3277,7 +3349,7 @@ mod tests {
             storage_epoch: 0x2122_2324_2526_2728,
         };
         let expected = [
-            0x41, 0x43, 0x53, 0x50, 0x01, 0x00, 0x40, 0x00, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00,
+            0x41, 0x43, 0x53, 0x50, 0x02, 0x00, 0x40, 0x00, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00,
             0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
             0x40, 0x00, 0x00, 0x00, 0x70, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x08, 0x07,
             0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x18, 0x17, 0x16, 0x15, 0x14, 0x13, 0x12, 0x11,
@@ -3302,6 +3374,28 @@ mod tests {
         owner.encode(&mut bytes).unwrap();
         assert_eq!(bytes, expected);
         assert_eq!(OwnerKey::decode(&expected).unwrap(), owner);
+    }
+
+    #[test]
+    fn script_owner_requires_a_nonzero_attachment_identity() {
+        assert!(matches!(
+            OwnerKey::script(1, 2, 3, 0),
+            Err(WireError::InvalidOwnerKey(
+                "script owner attachment identity is zero"
+            ))
+        ));
+
+        let mut bytes = [0; OwnerKey::SIZE];
+        write_u32(&mut bytes, 0, OwnerKind::Script.into()).unwrap();
+        write_u64(&mut bytes, 8, 1).unwrap();
+        write_u64(&mut bytes, 16, 2).unwrap();
+        write_u64(&mut bytes, 24, 3).unwrap();
+        assert!(matches!(
+            OwnerKey::decode(&bytes),
+            Err(WireError::InvalidOwnerKey(
+                "script owner attachment identity is zero"
+            ))
+        ));
     }
 
     #[test]
@@ -3529,6 +3623,13 @@ mod tests {
             entity_bits: 57,
             script_type_id: 58,
         });
+        round_trip(DispatchAttachmentEntry {
+            gc_handle: 56,
+            entity_bits: 57,
+            script_type_id: 58,
+            attachment_identity: 59,
+            enabled: 1,
+        });
 
         assert_eq!(FetchQuery::SIZE, 64);
         assert_eq!(OwnerSnapshot::SIZE, 104);
@@ -3555,6 +3656,37 @@ mod tests {
         assert_eq!(DispatchPhaseEntry::SIZE, 32);
         assert_eq!(DispatchControlRecord::SIZE, 32);
         assert_eq!(DispatchLifecycleEntry::SIZE, 24);
+        assert_eq!(DispatchAttachmentEntry::SIZE, 40);
+    }
+
+    #[test]
+    fn attachment_entry_rejects_noncanonical_enabled_and_reserved_padding() {
+        let entry = DispatchAttachmentEntry {
+            gc_handle: 1,
+            entity_bits: 2,
+            script_type_id: 3,
+            attachment_identity: 4,
+            enabled: 1,
+        };
+        let mut bytes = [0; DispatchAttachmentEntry::SIZE];
+        entry.encode(&mut bytes).unwrap();
+
+        bytes[32] = 2;
+        assert_eq!(
+            DispatchAttachmentEntry::decode(&bytes),
+            Err(WireError::InvalidSemantics(
+                "DispatchAttachmentEntry.enabled"
+            ))
+        );
+
+        bytes[32] = 1;
+        bytes[39] = 1;
+        assert_eq!(
+            DispatchAttachmentEntry::decode(&bytes),
+            Err(WireError::NonZeroReserved {
+                field: "DispatchAttachmentEntry.reserved"
+            })
+        );
     }
 
     #[test]
@@ -3603,6 +3735,7 @@ mod tests {
         assert_eq!(u16::from(ScriptDispatchControl::Collision2D), 10);
         assert_eq!(u16::from(ScriptDispatchControl::Trigger2D), 11);
         assert_eq!(u16::from(ScriptDispatchControl::EntityDestroyed), 12);
+        assert_eq!(u16::from(ScriptDispatchControl::BindAttachment), 13);
         assert_eq!(PACKET_KNOWN_FLAGS, 0x000f);
     }
 

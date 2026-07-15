@@ -1,20 +1,19 @@
-use std::alloc::Layout;
 use std::cell::{Cell, RefCell};
 
-use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::change_detection::ChangeReader;
+use acacia_core::Entity;
 use acacia_ecs::world::World;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_fatal;
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
-    DispatchControlRecord, DispatchLifecycleEntry, DispatchPhaseEntry, DispatchPhaseRecord, Opcode,
-    PacketHeader, PacketStatus, PacketView, ScriptDispatchControl, ScriptDispatchPhase,
-    ScriptStorageEpoch, WireResult, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, DispatchPhaseEntry,
+    DispatchPhaseRecord, Opcode, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl,
+    ScriptDispatchPhase, ScriptStorageEpoch, WireResult, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
     PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START,
 };
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
+use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
 
 use super::slots::ScriptDispatchScratch;
 use super::*;
@@ -199,6 +198,13 @@ fn mock_dispatch_controls(view: &PacketView<'_>) -> WireResult<()> {
             | ScriptDispatchControl::Collision2D
             | ScriptDispatchControl::Trigger2D
             | ScriptDispatchControl::EntityDestroyed => {}
+            ScriptDispatchControl::BindAttachment => {
+                view.records::<DispatchAttachmentEntry>(
+                    control.entries_offset,
+                    control.entry_count,
+                    "test attachment entries",
+                )?;
+            }
         }
     }
     Ok(())
@@ -347,15 +353,7 @@ fn register_script_type(
     script_type_id: ScriptTypeId,
     name: &str,
     mask: CallbackMask,
-) -> ComponentTypeId {
-    let comp_id = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        comp_id,
-        Layout::new::<ScriptSlot>(),
-        None,
-        None,
-        "ScriptSlot",
-    );
+) {
     if world.get_resource::<ScriptTypeMap>().is_none() {
         world.insert_resource(ScriptTypeMap::new());
     }
@@ -364,9 +362,7 @@ fn register_script_type(
         name.to_owned(),
         TEST_LAYOUT_FINGERPRINT,
         mask,
-        comp_id,
     );
-    comp_id
 }
 
 fn add_script(
@@ -378,24 +374,23 @@ fn add_script(
     started: bool,
     enabled: bool,
 ) {
-    let comp_id = world
-        .get_resource::<ScriptTypeMap>()
-        .and_then(|m| m.component_id(script_type_id))
-        .expect("script type must be registered");
-
     let bits = entity_bits(entity);
     let mut slot = ScriptSlot::new(GCHandle(gc_handle), bits, mask);
     slot.started = if started { 1 } else { 0 };
     slot.enabled = if enabled { 1 } else { 0 };
 
-    unsafe {
-        let _ = world.add_component_by_id(
+    let fixed_size = world
+        .resource::<ScriptTypeMap>()
+        .field_blob_size(script_type_id);
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .insert(
             entity,
-            comp_id,
-            &slot as *const ScriptSlot as *const u8,
-            std::mem::size_of::<ScriptSlot>(),
-        );
-    }
+            script_type_id,
+            ManagedScriptEntry::new(slot, vec![0; fixed_size]),
+            fixed_size,
+        )
+        .expect("script storage must be unique");
 }
 
 fn attach_indexed_script(
@@ -405,40 +400,26 @@ fn attach_indexed_script(
     gc_handle: u64,
     mask: CallbackMask,
 ) {
-    let component_id = world
-        .resource::<ScriptTypeMap>()
-        .component_id(script_type_id)
-        .expect("script type must be registered");
     let mut slot = ScriptSlot::new(GCHandle(gc_handle), entity_bits(entity), mask);
     slot.started = 1;
 
-    unsafe {
-        world
-            .add_component_by_id(
-                entity,
-                component_id,
-                (&slot as *const ScriptSlot).cast::<u8>(),
-                std::mem::size_of::<ScriptSlot>(),
-            )
-            .expect("hot-attached script slot");
-    }
-    index_attached_script(world, entity, component_id, script_type_id, &slot);
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .insert(
+            entity,
+            script_type_id,
+            ManagedScriptEntry::new(slot, Vec::new()),
+            0,
+        )
+        .expect("hot-attached script storage");
+    index_attached_script(world, entity, script_type_id, &slot);
 }
 
-fn is_script_started(world: &mut World, entity: Entity, script_type_id: ScriptTypeId) -> bool {
-    let comp_id = world
-        .get_resource::<ScriptTypeMap>()
-        .and_then(|m| m.component_id(script_type_id))
-        .expect("script type must be registered");
-    unsafe {
-        world
-            .get_component_ptr_mut_by_id(entity, comp_id)
-            .map(|ptr| {
-                let slot = &*(ptr as *const ScriptSlot);
-                slot.started != 0
-            })
-            .unwrap_or(false)
-    }
+fn is_script_started(world: &World, entity: Entity, script_type_id: ScriptTypeId) -> bool {
+    world
+        .resource::<ManagedScriptStore>()
+        .get(entity, script_type_id)
+        .is_some_and(|entry| entry.slot().started != 0)
 }
 
 fn setup_world_with_dispatcher() -> World {
@@ -448,6 +429,7 @@ fn setup_world_with_dispatcher() -> World {
     dispatcher.dispatch_packet = Some(mock_dispatch_packet);
     world.insert_resource(dispatcher);
     world.insert_resource(ScriptStorageEpoch::default());
+    world.insert_resource(ManagedScriptStore::new());
     world.insert_resource(ScriptTypeMap::new());
     world
 }
@@ -661,6 +643,35 @@ fn active_hierarchy_transition_dispatches_enable_disable_once() {
 }
 
 #[test]
+fn despawn_after_hierarchy_deactivation_does_not_disable_twice() {
+    clear_world_ptr();
+    reset_counts();
+
+    let mut world = setup_world_with_dispatcher();
+    world.register_component::<acacia_ecs::Disabled>("Disabled");
+    world.register_component::<acacia_ecs::DisabledByParent>("DisabledByParent");
+    install_script_teardown_observer(&mut world);
+    let entity = world.spawn();
+    let tid = ScriptTypeId(44);
+    register_script_type(&mut world, tid, "DeactivateThenDespawn", CallbackMask::ALL);
+    add_script(&mut world, entity, tid, 440, CallbackMask::ALL, true, true);
+
+    script_active_transitions(&mut world);
+    world.set_active(entity, false);
+    script_active_transitions(&mut world);
+    assert_eq!(disable_count(), 1);
+    assert!(!world
+        .resource::<ManagedScriptStore>()
+        .get(entity, tid)
+        .unwrap()
+        .is_lifecycle_active());
+
+    assert!(world.despawn(entity));
+    assert_eq!(disable_count(), 1);
+    assert!(!world.resource::<ManagedScriptStore>().contains(entity, tid));
+}
+
+#[test]
 fn active_transitions_steady_state_makes_no_managed_crossings() {
     clear_world_ptr();
     reset_counts();
@@ -703,16 +714,17 @@ fn active_transitions_steady_state_does_not_mark_script_slots_changed() {
     world.register_component::<acacia_ecs::DisabledByParent>("DisabledByParent");
     let entity = world.spawn();
     let tid = ScriptTypeId(42);
-    let component = register_script_type(&mut world, tid, "ActiveUnchanged", CallbackMask::ALL);
+    register_script_type(&mut world, tid, "ActiveUnchanged", CallbackMask::ALL);
     add_script(&mut world, entity, tid, 420, CallbackMask::ALL, true, true);
 
     script_active_transitions(&mut world);
-    let reader = ChangeReader::from_cursor(world.change_cursor());
+    let topology_revision = world.resource::<ManagedScriptStore>().topology_revision();
     script_active_transitions(&mut world);
 
-    assert!(world
-        .iter_component_changes_by_id(component, world.change_read(&reader))
-        .all(|change| change.entity != entity));
+    assert_eq!(
+        world.resource::<ManagedScriptStore>().topology_revision(),
+        topology_revision
+    );
 }
 
 #[test]
@@ -859,6 +871,7 @@ fn script_late_update_noop_when_no_dispatcher() {
     let mut world = World::new();
     world.insert_resource(ScriptDispatcher::new());
     world.insert_resource(ScriptTypeMap::new());
+    world.insert_resource(ManagedScriptStore::new());
     let entity = world.spawn();
     let tid = ScriptTypeId(7);
     register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
@@ -993,16 +1006,15 @@ fn practical_mixed_script_workloads_dispatch_deterministically_at_product_scale(
             }
         }
 
-        let expected_disable = entity_scripts
+        let expected_activity_transitions = entity_scripts
             .iter()
             .filter(|(entity, _)| !world.is_active_in_hierarchy(*entity))
-            .flat_map(|(_, types)| types.iter().copied())
-            .filter(|type_index| callback_mask(*type_index).has(CallbackMask::CB_ON_DISABLE))
-            .count();
+            .map(|(_, types)| types.len())
+            .sum::<usize>();
         script_active_transitions(&mut world);
         assert_eq!(
             disable_count(),
-            u32::try_from(expected_disable).expect("mixed disable count")
+            u32::try_from(expected_activity_transitions).expect("mixed disable count")
         );
 
         let expected_phase_count = |mask_bit| {
@@ -1036,16 +1048,16 @@ fn practical_mixed_script_workloads_dispatch_deterministically_at_product_scale(
 
         let wave_type_index = 15usize;
         let wave_type = script_types[wave_type_index];
-        let wave_component = world
-            .resource::<ScriptTypeMap>()
-            .component_id(wave_type)
-            .expect("wave script component");
         let wave_size = (entity_count / 2).min(64);
         let wave_entities = entity_scripts
             .iter()
             .map(|(entity, _)| *entity)
             .filter(|entity| world.is_active_in_hierarchy(*entity))
-            .filter(|entity| !world.has_component_by_id(*entity, wave_component))
+            .filter(|entity| {
+                !world
+                    .resource::<ManagedScriptStore>()
+                    .contains(*entity, wave_type)
+            })
             .take(wave_size)
             .collect::<Vec<_>>();
         assert_eq!(wave_entities.len(), wave_size);
@@ -1073,10 +1085,11 @@ fn practical_mixed_script_workloads_dispatch_deterministically_at_product_scale(
         assert_eq!(late_count() as usize, expected_late + wave_size);
 
         for entity in &wave_entities {
-            assert_eq!(
-                world.remove_component_by_id(*entity, wave_component),
-                Ok(true)
-            );
+            assert!(world
+                .resource_mut::<ManagedScriptStore>()
+                .remove(*entity, wave_type)
+                .is_some());
+            remove_indexed_script(&mut world, *entity, wave_type);
         }
         assert_eq!(
             world.resource::<ScriptDispatchIndex>().len(),
@@ -1096,7 +1109,7 @@ fn practical_mixed_script_workloads_dispatch_deterministically_at_product_scale(
             world.set_active(*entity, true);
         }
         script_active_transitions(&mut world);
-        assert_eq!(enable_count() as usize, expected_disable);
+        assert_eq!(enable_count() as usize, expected_activity_transitions);
     }
 }
 
@@ -1357,13 +1370,12 @@ fn register_field_blob(
     world: &mut World,
     script_type_id: ScriptTypeId,
     user_field_size: usize,
-) -> ComponentTypeId {
+) -> usize {
     fn align_up(value: usize, align: usize) -> usize {
         debug_assert!(align.is_power_of_two());
         (value + align - 1) & !(align - 1)
     }
 
-    let blob_comp_id = ComponentTypeId::next_dynamic();
     let align = if user_field_size >= 8 {
         8
     } else if user_field_size >= 4 {
@@ -1372,33 +1384,12 @@ fn register_field_blob(
         1
     };
     let blob_size = align_up(user_field_size, align);
-    world.component_registry_mut().register_by_id(
-        blob_comp_id,
-        Layout::from_size_align(blob_size, align).unwrap(),
-        None,
-        None,
-        "FieldBlob",
-    );
     world.resource_mut::<ScriptTypeMap>().register_field_blob(
         script_type_id,
-        blob_comp_id,
         blob_size,
+        align,
         user_field_size,
     );
-    blob_comp_id
-}
-
-fn add_field_blob(world: &mut World, entity: Entity, blob_comp_id: ComponentTypeId) -> usize {
-    let blob_size = world
-        .component_registry()
-        .get(blob_comp_id)
-        .expect("field blob component must be registered")
-        .layout
-        .size();
-    let zeroed = vec![0u8; blob_size];
-    unsafe {
-        let _ = world.add_component_by_id(entity, blob_comp_id, zeroed.as_ptr(), blob_size);
-    }
     blob_size
 }
 
@@ -1410,29 +1401,28 @@ fn fixed_blob_storage_is_not_part_of_batch_dispatch() {
     let mut world = setup_world_with_dispatcher();
     let tid = ScriptTypeId(300);
     register_script_type(&mut world, tid, "NativeBlob", CallbackMask::ALL);
-    let blob_comp_id = register_field_blob(&mut world, tid, 8);
+    let blob_size = register_field_blob(&mut world, tid, 8);
     let entity = world.spawn();
     add_script(&mut world, entity, tid, 3000, CallbackMask::ALL, true, true);
-    let blob_size = add_field_blob(&mut world, entity, blob_comp_id);
 
-    unsafe {
-        let ptr = world
-            .get_component_ptr_mut_by_id(entity, blob_comp_id)
-            .expect("fixed blob must be installed");
-        std::ptr::write_bytes(ptr, 0xA5, blob_size);
-    }
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .get_mut(entity, tid)
+        .unwrap()
+        .fixed_fields_mut()
+        .fill(0xA5);
 
     script_update(&mut world, 0.016);
 
     assert_eq!(update_count(), 1);
     assert_eq!(batch_calls(), vec![(PHASE_UPDATE, 1)]);
-    unsafe {
-        let ptr = world
-            .get_component_ptr_mut_by_id(entity, blob_comp_id)
-            .expect("fixed blob must remain installed");
-        let bytes = std::slice::from_raw_parts(ptr.cast_const(), blob_size);
-        assert!(bytes.iter().all(|byte| *byte == 0xA5));
-    }
+    let bytes = world
+        .resource::<ManagedScriptStore>()
+        .get(entity, tid)
+        .unwrap()
+        .fixed_fields();
+    assert_eq!(bytes.len(), blob_size);
+    assert!(bytes.iter().all(|byte| *byte == 0xA5));
 }
 
 // ---------------------------------------------------------------------------
@@ -1540,11 +1530,11 @@ fn update_command_activation_enables_late_update_and_preserves_enable_transition
 }
 
 #[test]
-fn raw_script_component_removal_prunes_live_entity_from_dispatch_index() {
+fn managed_script_removal_prunes_live_entity_from_dispatch_index() {
     reset_counts();
     let mut world = setup_world_with_dispatcher();
     let script_type = ScriptTypeId(577);
-    let component_id = register_script_type(
+    register_script_type(
         &mut world,
         script_type,
         "RawRemoval",
@@ -1564,7 +1554,11 @@ fn raw_script_component_removal_prunes_live_entity_from_dispatch_index() {
     assert_eq!(update_count(), 1);
     assert_eq!(world.resource::<ScriptDispatchIndex>().len(), 1);
 
-    assert_eq!(world.remove_component_by_id(entity, component_id), Ok(true));
+    assert!(world
+        .resource_mut::<ManagedScriptStore>()
+        .remove(entity, script_type)
+        .is_some());
+    remove_indexed_script(&mut world, entity, script_type);
     reset_counts();
     script_late_update(&mut world, 0.016);
 

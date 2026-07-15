@@ -1,7 +1,14 @@
 use std::collections::HashMap;
 
 use acacia_core::{Entity, Resource};
-use acacia_scripting_core::script_packet::{Revision, RevisionExhausted};
+use acacia_ecs::World;
+use acacia_scripting_core::script_host::ScriptTypeId;
+use acacia_scripting_core::script_packet::{
+    OwnerKey, OwnerKind, PacketStatus, Revision, RevisionExhausted,
+};
+use acacia_scripting_core::ManagedScriptStore;
+
+use super::decode::{PacketFailure, PacketResult};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(super) struct ScriptOwnerIdentity {
@@ -207,6 +214,30 @@ impl ScriptPacketRevisionStore {
 
 pub(super) fn entity_from_bits(bits: u64) -> Entity {
     Entity::new(bits as u32, (bits >> 32) as u32)
+}
+
+pub(super) fn validate_script_attachment(world: &World, owner: OwnerKey) -> PacketResult<()> {
+    if owner.owner_kind != OwnerKind::Script {
+        return Ok(());
+    }
+    let entity = entity_from_bits(owner.entity_bits);
+    if !world.is_alive(entity) {
+        return Ok(());
+    }
+    let Some(entry) = world
+        .get_resource::<ManagedScriptStore>()
+        .and_then(|store| store.get(entity, ScriptTypeId(owner.concrete_type_id)))
+        .filter(|entry| entry.slot().gc_handle != 0)
+    else {
+        return Ok(());
+    };
+    if entry.attachment_identity() != owner.table_owner_id {
+        return Err(PacketFailure::new(
+            PacketStatus::IdentityMismatch,
+            "script owner attachment identity changed",
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

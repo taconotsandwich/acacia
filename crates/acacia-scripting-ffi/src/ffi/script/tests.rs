@@ -1,8 +1,10 @@
 use acacia_ecs::world::World;
-use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
+use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
+use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{
-    DynamicFieldEncoding, DynamicScriptFields, PendingScriptFields, ScriptReferenceTable,
+    DynamicFieldEncoding, ManagedScriptEntry, ManagedScriptStore, PendingScriptFields,
+    ScriptReferenceTable,
 };
 
 use super::*;
@@ -18,9 +20,10 @@ use acacia_scripting_core::field_map::{
 };
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_packet::{
-    DispatchControlRecord, DispatchLifecycleEntry, DispatchPhaseEntry, DispatchPhaseRecord, Opcode,
-    PacketHeader, PacketStatus, PacketView, ScriptDispatchControl, ScriptStorageEpoch, WireResult,
-    PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, DispatchPhaseEntry,
+    DispatchPhaseRecord, Opcode, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl,
+    ScriptDispatchPhase, ScriptStorageEpoch, WireResult, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    PHASE_ENTRY_FLAG_INVOKE,
 };
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiGCHandle, FfiScriptTypeId, StatusCode};
 use std::fs::File;
@@ -42,7 +45,41 @@ fn field_map_script_type_id() -> FfiScriptTypeId {
 fn setup_world() -> World {
     let mut world = World::new();
     world.insert_resource(ScriptDispatcher::new());
+    world.insert_resource(ManagedScriptStore::new());
     world
+}
+
+fn script_entry(
+    world: &World,
+    entity: acacia_core::Entity,
+    type_id: FfiScriptTypeId,
+) -> &acacia_scripting_core::ManagedScriptEntry {
+    world
+        .resource::<ManagedScriptStore>()
+        .get(entity, ScriptTypeId::from(type_id))
+        .expect("managed script entry")
+}
+
+fn script_fixed_fields(
+    world: &World,
+    entity: acacia_core::Entity,
+    type_id: FfiScriptTypeId,
+) -> &[u8] {
+    script_entry(world, entity, type_id).fixed_fields()
+}
+
+fn script_attachment_identity(world: &World, entity: FfiEntity, type_id: FfiScriptTypeId) -> u64 {
+    script_entry(world, acacia_core::Entity::from(entity), type_id).attachment_identity()
+}
+
+fn script_dynamic_fields(
+    world: &World,
+    entity: acacia_core::Entity,
+) -> &acacia_scripting_core::DynamicScriptFields {
+    world
+        .resource::<ManagedScriptStore>()
+        .dynamic_fields(entity)
+        .expect("managed dynamic script fields")
 }
 
 fn register_type(type_id: FfiScriptTypeId) -> StatusCode {
@@ -138,7 +175,7 @@ fn existing_native_intent_accepts_absent_nullable_dynamic_storage() {
         acacia_script_attach(FfiEntity::from(entity), TYPE_ID, GC_HANDLE),
         StatusCode::Ok
     );
-    assert!(world.get_component::<DynamicScriptFields>(entity).is_none());
+    assert!(script_dynamic_fields(&world, entity).is_empty());
     assert_eq!(
         world
             .get_component::<PendingScriptFields>(entity)
@@ -332,26 +369,15 @@ fn register_field_blob_aligns_user_field_size() {
 
     let tid = ScriptTypeId::from(TYPE_ID);
     let map = world.resource::<ScriptTypeMap>();
-    let blob_id = map
-        .field_blob_component_id(tid)
-        .expect("field blob should be registered");
     assert_eq!(map.user_field_size(tid), 1);
-    // 1 user-field byte rounded up to the 16-byte requested alignment.
     assert_eq!(map.field_blob_size(tid), 16);
-
-    let layout = world
-        .component_registry()
-        .get(blob_id)
-        .expect("blob component must exist")
-        .layout;
-    assert_eq!(layout.size(), 16);
-    assert_eq!(layout.align(), 16);
+    assert_eq!(map.field_blob_alignment(tid), 16);
 
     clear_world_ptr();
 }
 
 #[test]
-fn register_field_blob_zero_size_registers_no_component() {
+fn register_field_blob_zero_size_registers_no_storage_layout() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
@@ -361,8 +387,8 @@ fn register_field_blob_zero_size_registers_no_component() {
 
     let tid = ScriptTypeId::from(TYPE_ID);
     let map = world.resource::<ScriptTypeMap>();
-    assert_eq!(map.field_blob_component_id(tid), None);
     assert_eq!(map.field_blob_size(tid), 0);
+    assert_eq!(map.field_blob_alignment(tid), 1);
 
     clear_world_ptr();
 }
@@ -376,14 +402,17 @@ fn identical_type_reregistration_reuses_native_storage_metadata() {
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
     let entity = world.spawn();
     let type_id = ScriptTypeId::from(TYPE_ID);
-    let blob_component_id = world
-        .resource::<ScriptTypeMap>()
-        .field_blob_component_id(type_id)
-        .expect("field blob component");
+    assert_eq!(
+        acacia_script_attach(FfiEntity::from(entity), TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
     let fixed = 0x0123_4567_89ab_cdefu64.to_le_bytes();
-    unsafe {
-        let _ = world.add_component_by_id(entity, blob_component_id, fixed.as_ptr(), fixed.len());
-    }
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .get_mut(entity, type_id)
+        .expect("managed script entry")
+        .fixed_fields_mut()
+        .copy_from_slice(&fixed);
     let schema = world.resource::<FieldMapResource>().reference_schema();
     ScriptReferenceTable::register(&mut world);
     world.add_component(entity, ScriptReferenceTable::new(schema));
@@ -396,25 +425,10 @@ fn identical_type_reregistration_reuses_native_storage_metadata() {
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
     let script_types = world.resource::<ScriptTypeMap>();
-    assert_eq!(
-        script_types.field_blob_component_id(type_id),
-        Some(blob_component_id)
-    );
     assert_eq!(script_types.field_blob_size(type_id), fixed.len());
+    assert_eq!(script_types.field_blob_alignment(type_id), 8);
     assert_eq!(world.component_registry().iter().count(), registry_len);
-    let mut actual = [0u8; 8];
-    assert_eq!(
-        unsafe {
-            world.get_component_bytes_by_id(
-                entity,
-                blob_component_id,
-                actual.as_mut_ptr(),
-                actual.len(),
-            )
-        },
-        Some(actual.len())
-    );
-    assert_eq!(actual, fixed);
+    assert_eq!(script_fixed_fields(&world, entity, TYPE_ID), fixed);
     assert_eq!(
         world
             .get_component::<ScriptReferenceTable>(entity)
@@ -435,14 +449,17 @@ fn mismatched_blob_reregistration_fails_without_mutating_native_storage() {
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
     let entity = world.spawn();
     let type_id = ScriptTypeId::from(TYPE_ID);
-    let blob_component_id = world
-        .resource::<ScriptTypeMap>()
-        .field_blob_component_id(type_id)
-        .expect("field blob component");
+    assert_eq!(
+        acacia_script_attach(FfiEntity::from(entity), TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
     let fixed = 0xfedc_ba98_7654_3210u64.to_le_bytes();
-    unsafe {
-        let _ = world.add_component_by_id(entity, blob_component_id, fixed.as_ptr(), fixed.len());
-    }
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .get_mut(entity, type_id)
+        .expect("managed script entry")
+        .fixed_fields_mut()
+        .copy_from_slice(&fixed);
     let registry_len = world.component_registry().iter().count();
 
     assert_eq!(
@@ -451,25 +468,10 @@ fn mismatched_blob_reregistration_fails_without_mutating_native_storage() {
     );
 
     let script_types = world.resource::<ScriptTypeMap>();
-    assert_eq!(
-        script_types.field_blob_component_id(type_id),
-        Some(blob_component_id)
-    );
     assert_eq!(script_types.field_blob_size(type_id), fixed.len());
+    assert_eq!(script_types.field_blob_alignment(type_id), 8);
     assert_eq!(world.component_registry().iter().count(), registry_len);
-    let mut actual = [0u8; 8];
-    assert_eq!(
-        unsafe {
-            world.get_component_bytes_by_id(
-                entity,
-                blob_component_id,
-                actual.as_mut_ptr(),
-                actual.len(),
-            )
-        },
-        Some(actual.len())
-    );
-    assert_eq!(actual, fixed);
+    assert_eq!(script_fixed_fields(&world, entity, TYPE_ID), fixed);
 
     clear_world_ptr();
 }
@@ -624,6 +626,26 @@ fn load_staged_registration_set(entries: &[FieldBlobEntry], names: &[&str]) -> S
     status
 }
 
+fn insert_registration_test_script(
+    world: &mut World,
+    type_id: ScriptTypeId,
+    gc_handle: u64,
+) -> acacia_core::Entity {
+    let entity = world.spawn();
+    let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
+    let slot = ScriptSlot::new(GCHandle(gc_handle), entity_bits, CallbackMask::NONE);
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .insert(
+            entity,
+            type_id,
+            ManagedScriptEntry::new(slot, vec![0; 4]),
+            4,
+        )
+        .expect("registration test script storage");
+    entity
+}
+
 #[test]
 fn registration_set_commit_replaces_removed_types_and_accepts_empty_set() {
     let mut world = setup_world();
@@ -662,6 +684,97 @@ fn registration_set_commit_replaces_removed_types_and_accepts_empty_set() {
         .resource::<FieldMapResource>()
         .get_by_id(second.type_id)
         .is_none());
+
+    clear_world_ptr();
+}
+
+#[test]
+fn registration_set_commit_purges_removed_neutralized_storage() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let name = "Game.RemovedNeutralizedScript";
+    let entry = fixed_i32_field_map_entry(name, "Value");
+    assert_eq!(
+        load_staged_registration_set(std::slice::from_ref(&entry), &[name]),
+        StatusCode::Ok
+    );
+    let type_id = ScriptTypeId(entry.type_id);
+    let entity = insert_registration_test_script(&mut world, type_id, 0);
+    let retained_name = "Game.RetainedPendingScript";
+    let mut pending = PendingScriptFields::default();
+    pending.insert_existing_native(name.to_owned());
+    pending.insert_authored(retained_name.to_owned(), b"value = 7".to_vec());
+    PendingScriptFields::register(&mut world);
+    world.add_component(entity, pending);
+    assert!(world
+        .resource::<ManagedScriptStore>()
+        .contains(entity, type_id));
+
+    assert_eq!(load_staged_registration_set(&[], &[]), StatusCode::Ok);
+    assert!(!world.resource::<ScriptTypeMap>().is_registered(type_id));
+    assert!(world
+        .resource::<FieldMapResource>()
+        .get_by_id(entry.type_id)
+        .is_none());
+    assert!(!world
+        .resource::<ManagedScriptStore>()
+        .contains(entity, type_id));
+    let pending = world
+        .get_component::<PendingScriptFields>(entity)
+        .expect("unrelated pending script must remain");
+    assert!(pending.origin(name).is_none());
+    assert_eq!(
+        pending.scripts.get(retained_name).map(Vec::as_slice),
+        Some(b"value = 7".as_slice())
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn registration_set_rejects_live_type_removal_without_partial_cleanup() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let name = "Game.LiveReloadScript";
+    let entry = fixed_i32_field_map_entry(name, "Value");
+    assert_eq!(
+        load_staged_registration_set(std::slice::from_ref(&entry), &[name]),
+        StatusCode::Ok
+    );
+    let type_id = ScriptTypeId(entry.type_id);
+    let neutralized_entity = insert_registration_test_script(&mut world, type_id, 0);
+    let live_entity = insert_registration_test_script(&mut world, type_id, 77);
+    let active_info = world
+        .resource::<ScriptTypeMap>()
+        .get(type_id)
+        .expect("active registration")
+        .clone();
+
+    assert_eq!(
+        load_staged_registration_set(&[], &[]),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        world.resource::<ScriptTypeMap>().get(type_id),
+        Some(&active_info)
+    );
+    assert!(!world.resource::<ScriptTypeMap>().registration_set_active());
+    assert!(world
+        .resource::<FieldMapResource>()
+        .get_by_id(entry.type_id)
+        .is_some());
+    let store = world.resource::<ManagedScriptStore>();
+    assert!(store.contains(neutralized_entity, type_id));
+    assert_eq!(
+        store
+            .get(live_entity, type_id)
+            .expect("live storage remains")
+            .slot()
+            .gc_handle,
+        77
+    );
 
     clear_world_ptr();
 }
@@ -810,12 +923,8 @@ fn sealed_field_map_accepts_exact_registration_and_rejects_alias_rewrite() {
     );
     assert_eq!(register_type(alias_type_id), StatusCode::InvalidArgument);
     let script_types = world.resource::<ScriptTypeMap>();
-    assert!(script_types
-        .component_id(ScriptTypeId::from(canonical_type_id))
-        .is_some());
-    assert!(script_types
-        .component_id(ScriptTypeId::from(alias_type_id))
-        .is_none());
+    assert!(script_types.is_registered(ScriptTypeId::from(canonical_type_id)));
+    assert!(!script_types.is_registered(ScriptTypeId::from(alias_type_id)));
 
     clear_world_ptr();
 }
@@ -848,6 +957,25 @@ fn attach_success() {
     let entity = acacia_entity_create();
     let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
     assert_eq!(status, StatusCode::Ok);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_rejects_zero_gc_handle() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, FfiGCHandle(0)),
+        StatusCode::InvalidArgument
+    );
+    assert!(!world.resource::<ManagedScriptStore>().contains(
+        acacia_core::Entity::from(entity),
+        ScriptTypeId::from(TYPE_ID)
+    ));
 
     clear_world_ptr();
 }
@@ -901,27 +1029,14 @@ fn set_enabled_false_disables_script() {
     let entity = acacia_entity_create();
     acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
 
-    let status = acacia_script_set_enabled(entity, TYPE_ID, FfiBool::FALSE);
+    let identity = script_attachment_identity(&world, entity, TYPE_ID);
+    let status = acacia_script_set_enabled(entity, TYPE_ID, identity, FfiBool::FALSE);
     assert_eq!(status, StatusCode::Ok);
 
     clear_world_ptr();
 
     let e = acacia_core::Entity::from(entity);
-    let tid = acacia_scripting_core::script_host::ScriptTypeId::from(TYPE_ID);
-    let comp_id = world
-        .get_resource::<ScriptTypeMap>()
-        .and_then(|m| m.component_id(tid))
-        .expect("script type must be registered");
-    let enabled = unsafe {
-        world
-            .get_component_ptr_mut_by_id(e, comp_id)
-            .map(|ptr| {
-                let slot = &*(ptr as *const acacia_scripting_core::script_slot::ScriptSlot);
-                slot.enabled != 0
-            })
-            .unwrap_or(true)
-    };
-    assert!(!enabled);
+    assert!(!script_entry(&world, e, TYPE_ID).slot().is_enabled());
 }
 
 #[test]
@@ -930,7 +1045,7 @@ fn set_enabled_no_script_returns_not_found() {
     set_world_ptr(&mut world as *mut World);
 
     let entity = acacia_entity_create();
-    let status = acacia_script_set_enabled(entity, TYPE_ID, FfiBool::FALSE);
+    let status = acacia_script_set_enabled(entity, TYPE_ID, 1, FfiBool::FALSE);
     assert_eq!(status, StatusCode::ScriptNotFound);
 
     clear_world_ptr();
@@ -943,8 +1058,50 @@ fn set_enabled_dead_entity_returns_entity_dead() {
 
     let entity = acacia_entity_create();
     acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
-    let status = acacia_script_set_enabled(entity, TYPE_ID, FfiBool::FALSE);
+    let status = acacia_script_set_enabled(entity, TYPE_ID, 1, FfiBool::FALSE);
     assert_eq!(status, StatusCode::EntityDead);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn stale_attachment_identity_cannot_toggle_same_key_replacement() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    let stale_identity = script_attachment_identity(&world, entity, TYPE_ID);
+    assert_eq!(acacia_script_detach(entity, TYPE_ID), StatusCode::Ok);
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, FfiGCHandle(0xbeef)),
+        StatusCode::Ok
+    );
+    let replacement_identity = script_attachment_identity(&world, entity, TYPE_ID);
+    assert_ne!(replacement_identity, stale_identity);
+
+    assert_eq!(
+        acacia_script_set_enabled(entity, TYPE_ID, stale_identity, FfiBool::FALSE),
+        StatusCode::InvalidHandle
+    );
+    assert!(
+        script_entry(&world, acacia_core::Entity::from(entity), TYPE_ID)
+            .slot()
+            .is_enabled()
+    );
+    assert_eq!(
+        acacia_script_set_enabled(entity, TYPE_ID, replacement_identity, FfiBool::FALSE),
+        StatusCode::Ok
+    );
+    assert!(
+        !script_entry(&world, acacia_core::Entity::from(entity), TYPE_ID)
+            .slot()
+            .is_enabled()
+    );
 
     clear_world_ptr();
 }
@@ -975,10 +1132,12 @@ thread_local! {
     static AWAKE_BLOB_BITS: Cell<Option<u32>> = const { Cell::new(None) };
     static AWAKE_DYNAMIC_FIELD: RefCell<Option<(u8, Vec<u8>)>> = const { RefCell::new(None) };
     static CALLBACK_ORDER: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
+    static BIND_ATTACHMENTS: RefCell<Vec<DispatchAttachmentEntry>> = const { RefCell::new(Vec::new()) };
     static AWAKE_HOOK: Cell<Option<LifecycleHook>> = const { Cell::new(None) };
     static ENABLE_HOOK: Cell<Option<LifecycleHook>> = const { Cell::new(None) };
     static DISABLE_HOOK: Cell<Option<LifecycleHook>> = const { Cell::new(None) };
     static DESTROY_HOOK: Cell<Option<LifecycleHook>> = const { Cell::new(None) };
+    static PHASE_HOOK: Cell<Option<LifecycleHook>> = const { Cell::new(None) };
     static DESTROYED_ENTITIES: RefCell<Vec<u64>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -992,7 +1151,9 @@ fn reset_lifecycle_counts() {
     AWAKE_BLOB_BITS.with(|c| c.set(None));
     AWAKE_DYNAMIC_FIELD.with(|c| *c.borrow_mut() = None);
     CALLBACK_ORDER.with(|c| c.borrow_mut().clear());
+    BIND_ATTACHMENTS.with(|entries| entries.borrow_mut().clear());
     DESTROYED_ENTITIES.with(|entities| entities.borrow_mut().clear());
+    PHASE_HOOK.with(|hook| hook.set(None));
 }
 
 fn destroyed_entities() -> Vec<u64> {
@@ -1017,17 +1178,32 @@ fn mock_destroy(_gc: u64, _e: u64) {
     DESTROY_COUNT.with(|c| c.set(c.get() + 1));
 }
 
+fn mock_phase_disables_script(_gc: u64, entity_bits: u64) {
+    let identity = acacia_scripting_core::ffi::access::read_world(|world| {
+        script_attachment_identity(world, FfiEntity(entity_bits), TYPE_ID)
+    })
+    .expect("phase callback must retain world access");
+    assert_eq!(
+        acacia_script_set_enabled(FfiEntity(entity_bits), TYPE_ID, identity, FfiBool::FALSE,),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        DISABLE_COUNT.with(Cell::get),
+        0,
+        "script-originated lifecycle controls must wait for the phase callback to return"
+    );
+}
+
 fn capture_awake_blob(entity_bits: u64) {
     let bits = acacia_scripting_core::ffi::access::read_world(|world| {
         let entity = acacia_core::Entity::from(FfiEntity(entity_bits));
-        let component_id = world
-            .get_resource::<ScriptTypeMap>()?
-            .field_blob_component_id(ScriptTypeId::from(TYPE_ID))?;
-        let mut bytes = [0u8; 4];
-        let copied = unsafe {
-            world.get_component_bytes_by_id(entity, component_id, bytes.as_mut_ptr(), bytes.len())
-        };
-        (copied == Some(bytes.len())).then(|| u32::from_ne_bytes(bytes))
+        let bytes: [u8; 4] = world
+            .get_resource::<ManagedScriptStore>()?
+            .get(entity, ScriptTypeId::from(TYPE_ID))?
+            .fixed_fields()
+            .try_into()
+            .ok()?;
+        Some(u32::from_ne_bytes(bytes))
     })
     .flatten();
     if let Some(bits) = bits {
@@ -1043,9 +1219,8 @@ fn mock_awake_reads_blob(gc_handle: u64, entity_bits: u64) {
 fn capture_awake_dynamic_label(entity_bits: u64) {
     let value = acacia_scripting_core::ffi::access::read_world(|world| {
         world
-            .get_component::<DynamicScriptFields>(acacia_core::Entity::from(FfiEntity(
-                entity_bits,
-            )))?
+            .get_resource::<ManagedScriptStore>()?
+            .dynamic_fields(acacia_core::Entity::from(FfiEntity(entity_bits)))?
             .get(TYPE_ID.0, "Label")
             .map(|value| (value.encoding as u8, value.bytes.clone()))
     })
@@ -1119,7 +1294,15 @@ fn validate_lifecycle_phase(view: &PacketView<'_>) -> WireResult<()> {
         phase.entry_count,
         "lifecycle test phase entries",
     )?;
-    phase.validate_entries(&entries)
+    phase.validate_entries(&entries)?;
+    if let Some(hook) = PHASE_HOOK.with(Cell::get) {
+        for entry in entries {
+            if entry.flags & PHASE_ENTRY_FLAG_INVOKE != 0 {
+                hook(entry.gc_handle, entry.entity_bits);
+            }
+        }
+    }
+    Ok(())
 }
 
 fn dispatch_lifecycle_controls(view: &PacketView<'_>) -> WireResult<()> {
@@ -1131,6 +1314,16 @@ fn dispatch_lifecycle_controls(view: &PacketView<'_>) -> WireResult<()> {
         "lifecycle test controls",
     )?;
     for control in controls {
+        if control.control == ScriptDispatchControl::BindAttachment {
+            let entries = view.records::<DispatchAttachmentEntry>(
+                control.entries_offset,
+                control.entry_count,
+                "lifecycle test attachment entries",
+            )?;
+            BIND_ATTACHMENTS.with(|captured| captured.borrow_mut().extend(entries));
+            CALLBACK_ORDER.with(|order| order.borrow_mut().push("bind"));
+            continue;
+        }
         let hook = match control.control {
             ScriptDispatchControl::Awake => AWAKE_HOOK.with(Cell::get),
             ScriptDispatchControl::Enable => ENABLE_HOOK.with(Cell::get),
@@ -1148,7 +1341,8 @@ fn dispatch_lifecycle_controls(view: &PacketView<'_>) -> WireResult<()> {
             | ScriptDispatchControl::Collision3D
             | ScriptDispatchControl::Trigger3D
             | ScriptDispatchControl::Collision2D
-            | ScriptDispatchControl::Trigger2D => None,
+            | ScriptDispatchControl::Trigger2D
+            | ScriptDispatchControl::BindAttachment => None,
         };
         let Some(hook) = hook else {
             continue;
@@ -1196,6 +1390,24 @@ fn attach_fires_awake_then_enable() {
     let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
     assert_eq!(status, StatusCode::Ok);
 
+    let expected_attachment_identity =
+        script_entry(&world, acacia_core::Entity::from(entity), TYPE_ID).attachment_identity();
+    BIND_ATTACHMENTS.with(|entries| {
+        assert_eq!(
+            entries.borrow().as_slice(),
+            [DispatchAttachmentEntry {
+                gc_handle: GC_HANDLE.0,
+                entity_bits: entity.0,
+                script_type_id: TYPE_ID.0,
+                attachment_identity: expected_attachment_identity,
+                enabled: 1,
+            }]
+        );
+    });
+    CALLBACK_ORDER.with(|order| {
+        assert_eq!(order.borrow().as_slice(), ["bind", "awake", "enable"]);
+    });
+
     assert_eq!(
         AWAKE_COUNT.with(|c| c.get()),
         1,
@@ -1216,6 +1428,91 @@ fn attach_fires_awake_then_enable() {
         0,
         "on_destroy must not fire on attach"
     );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn callback_free_attach_binds_identity_and_synchronizes_lifecycle_state() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(
+        register_type_with_callback_mask(TYPE_ID, CallbackMask::NONE.0),
+        StatusCode::Ok
+    );
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    let attachment_identity =
+        script_entry(&world, acacia_core::Entity::from(entity), TYPE_ID).attachment_identity();
+    BIND_ATTACHMENTS.with(|entries| {
+        assert_eq!(
+            entries.borrow().as_slice(),
+            [DispatchAttachmentEntry {
+                gc_handle: GC_HANDLE.0,
+                entity_bits: entity.0,
+                script_type_id: TYPE_ID.0,
+                attachment_identity,
+                enabled: 1,
+            }]
+        );
+    });
+    CALLBACK_ORDER.with(|order| assert_eq!(order.borrow().as_slice(), ["bind", "enable"]));
+    assert_eq!(AWAKE_COUNT.with(Cell::get), 0);
+    assert_eq!(ENABLE_COUNT.with(Cell::get), 1);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn disabled_neutralized_adoption_does_not_dispatch_enable() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    let native_entity = acacia_core::Entity::from(entity);
+    if world.get_resource::<ManagedScriptStore>().is_none() {
+        world.insert_resource(ManagedScriptStore::new());
+    }
+    let mut placeholder = ManagedScriptEntry::new(
+        ScriptSlot::new(GCHandle(0), entity.0, CallbackMask::ALL),
+        Vec::new(),
+    );
+    placeholder.set_enabled(false);
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .insert(native_entity, ScriptTypeId::from(TYPE_ID), placeholder, 0)
+        .expect("disabled placeholder insertion");
+
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    assert!(!script_entry(&world, native_entity, TYPE_ID)
+        .slot()
+        .is_enabled());
+    let attachment_identity = script_entry(&world, native_entity, TYPE_ID).attachment_identity();
+    BIND_ATTACHMENTS.with(|entries| {
+        assert_eq!(
+            entries.borrow().as_slice(),
+            [DispatchAttachmentEntry {
+                gc_handle: GC_HANDLE.0,
+                entity_bits: entity.0,
+                script_type_id: TYPE_ID.0,
+                attachment_identity,
+                enabled: 0,
+            }]
+        );
+    });
+    assert_eq!(ENABLE_COUNT.with(Cell::get), 0);
+    CALLBACK_ORDER.with(|order| assert_eq!(order.borrow().as_slice(), ["bind", "awake"]));
 
     clear_world_ptr();
 }
@@ -1263,8 +1560,8 @@ fn attach_installs_authored_ecs_blob_before_awake() {
     CALLBACK_ORDER.with(|order| {
         assert_eq!(
             order.borrow().as_slice(),
-            ["awake", "enable"],
-            "Awake and OnEnable must retain lifecycle order"
+            ["bind", "awake", "enable"],
+            "attachment binding, Awake, and OnEnable must retain protocol order"
         );
     });
     assert_eq!(
@@ -1273,23 +1570,9 @@ fn attach_installs_authored_ecs_blob_before_awake() {
         "authored fixed storage must be installed before Awake"
     );
 
-    let tid = ScriptTypeId::from(TYPE_ID);
-    let map = world.resource::<ScriptTypeMap>();
-    let blob_id = map
-        .field_blob_component_id(tid)
-        .expect("field blob should be registered");
-    let blob_size = map.field_blob_size(tid);
-    let mut blob = vec![0u8; blob_size];
-    let copied = unsafe {
-        world.get_component_bytes_by_id(
-            acacia_core::Entity::from(entity),
-            blob_id,
-            blob.as_mut_ptr(),
-            blob.len(),
-        )
-    };
-    assert_eq!(copied, Some(blob_size));
-    assert_eq!(f32::from_le_bytes(blob[0..4].try_into().unwrap()), 3.5);
+    let blob = script_fixed_fields(&world, acacia_core::Entity::from(entity), TYPE_ID);
+    assert_eq!(blob.len(), 4);
+    assert_eq!(f32::from_le_bytes(blob.try_into().unwrap()), 3.5);
 
     clear_world_ptr();
 }
@@ -1409,9 +1692,7 @@ fn attach_hydrates_pending_dynamic_fields() {
     let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
     assert_eq!(status, StatusCode::Ok);
 
-    let dynamic = world
-        .get_component::<DynamicScriptFields>(acacia_core::Entity::from(entity))
-        .expect("dynamic serialized fields should be attached");
+    let dynamic = script_dynamic_fields(&world, acacia_core::Entity::from(entity));
     let value = dynamic
         .get(TYPE_ID.0, "label")
         .expect("pending TOML should hydrate the dynamic field");
@@ -1419,6 +1700,45 @@ fn attach_hydrates_pending_dynamic_fields() {
     assert_eq!(
         dynamic_binary_to_toml(&value.bytes, &label_field),
         Some(toml::Value::String("Spawned".to_string()))
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_preserves_disabled_pending_attachment_state() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+    world.insert_resource(FieldMapResource::from_entries(vec![
+        acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: TYPE_ID.0,
+            layout_fingerprint: 0,
+            type_aliases: Vec::new(),
+            blob_size: 0,
+            blob_alignment: 1,
+            fields: Vec::new(),
+            dynamic_fields: Vec::new(),
+            default_blob: Vec::new(),
+            dynamic_defaults: Vec::new(),
+        })
+        .expect("seal disabled attachment field map"),
+    ]));
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let entity = acacia_entity_create();
+    let mut pending = PendingScriptFields::default();
+    pending.insert_authored_with_enabled("TestScript".to_string(), Vec::new(), false);
+    PendingScriptFields::register(&mut world);
+    world.add_component(acacia_core::Entity::from(entity), pending);
+
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    assert!(
+        !script_entry(&world, acacia_core::Entity::from(entity), TYPE_ID)
+            .slot()
+            .is_enabled()
     );
 
     clear_world_ptr();
@@ -1473,21 +1793,9 @@ fn attach_seeds_fixed_defaults_before_partial_toml_overlay() {
         StatusCode::Ok
     );
 
-    let tid = ScriptTypeId::from(TYPE_ID);
-    let blob_id = world
-        .resource::<ScriptTypeMap>()
-        .field_blob_component_id(tid)
-        .expect("field blob registered");
-    let mut blob = [0u8; 8];
-    let copied = unsafe {
-        world.get_component_bytes_by_id(
-            acacia_core::Entity::from(entity),
-            blob_id,
-            blob.as_mut_ptr(),
-            blob.len(),
-        )
-    };
-    assert_eq!(copied, Some(blob.len()));
+    let blob: [u8; 8] = script_fixed_fields(&world, acacia_core::Entity::from(entity), TYPE_ID)
+        .try_into()
+        .unwrap();
     assert_eq!(f32::from_le_bytes(blob[0..4].try_into().unwrap()), 12.5);
     assert_eq!(i32::from_le_bytes(blob[4..8].try_into().unwrap()), 7);
 
@@ -1532,20 +1840,9 @@ fn attach_parses_authored_toml_even_when_its_length_matches_blob_size() {
         StatusCode::Ok
     );
 
-    let blob_id = world
-        .resource::<ScriptTypeMap>()
-        .field_blob_component_id(ScriptTypeId::from(TYPE_ID))
-        .expect("field blob registered");
-    let mut blob = [0u8; 12];
-    let copied = unsafe {
-        world.get_component_bytes_by_id(
-            acacia_core::Entity::from(entity),
-            blob_id,
-            blob.as_mut_ptr(),
-            blob.len(),
-        )
-    };
-    assert_eq!(copied, Some(blob.len()));
+    let blob: [u8; 12] = script_fixed_fields(&world, acacia_core::Entity::from(entity), TYPE_ID)
+        .try_into()
+        .unwrap();
     assert_eq!(f32::from_le_bytes(blob[0..4].try_into().unwrap()), 3.5);
 
     clear_world_ptr();
@@ -1587,20 +1884,9 @@ fn attach_uses_explicit_materialized_blob_origin_verbatim() {
         StatusCode::Ok
     );
 
-    let blob_id = world
-        .resource::<ScriptTypeMap>()
-        .field_blob_component_id(ScriptTypeId::from(TYPE_ID))
-        .expect("field blob registered");
-    let mut blob = [0u8; 4];
-    let copied = unsafe {
-        world.get_component_bytes_by_id(
-            acacia_core::Entity::from(entity),
-            blob_id,
-            blob.as_mut_ptr(),
-            blob.len(),
-        )
-    };
-    assert_eq!(copied, Some(blob.len()));
+    let blob: [u8; 4] = script_fixed_fields(&world, acacia_core::Entity::from(entity), TYPE_ID)
+        .try_into()
+        .unwrap();
     assert_eq!(f32::from_le_bytes(blob), 3.5);
 
     clear_world_ptr();
@@ -1642,18 +1928,10 @@ fn failed_materialized_attach_is_atomic_and_retry_succeeds() {
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
         StatusCode::InternalError
     );
-    let map = world.resource::<ScriptTypeMap>();
-    let script_id = map
-        .component_id(ScriptTypeId::from(TYPE_ID))
-        .expect("script component registered");
-    let blob_id = map
-        .field_blob_component_id(ScriptTypeId::from(TYPE_ID))
-        .expect("blob component registered");
-    assert!(!world.has_component_by_id(entity_id, script_id));
-    assert!(!world.has_component_by_id(entity_id, blob_id));
-    assert!(world
-        .get_component::<DynamicScriptFields>(entity_id)
-        .is_none());
+    let tid = ScriptTypeId::from(TYPE_ID);
+    assert!(!world
+        .resource::<ManagedScriptStore>()
+        .contains(entity_id, tid));
 
     world
         .get_component_mut::<PendingScriptFields>(entity_id)
@@ -1663,8 +1941,9 @@ fn failed_materialized_attach_is_atomic_and_retry_succeeds() {
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
         StatusCode::Ok
     );
-    assert!(world.has_component_by_id(entity_id, script_id));
-    assert!(world.has_component_by_id(entity_id, blob_id));
+    assert!(world
+        .resource::<ManagedScriptStore>()
+        .contains(entity_id, tid));
 
     clear_world_ptr();
 }
@@ -1695,13 +1974,7 @@ fn invalid_authored_fixed_fields_fail_atomically_and_can_be_retried() {
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
     PendingScriptFields::register(&mut world);
 
-    let map = world.resource::<ScriptTypeMap>();
-    let script_id = map
-        .component_id(ScriptTypeId::from(TYPE_ID))
-        .expect("script component registered");
-    let blob_id = map
-        .field_blob_component_id(ScriptTypeId::from(TYPE_ID))
-        .expect("blob component registered");
+    let tid = ScriptTypeId::from(TYPE_ID);
 
     let invalid_payloads = [
         vec![0xff],
@@ -1721,8 +1994,9 @@ fn invalid_authored_fixed_fields_fail_atomically_and_can_be_retried() {
             acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
             StatusCode::InvalidArgument
         );
-        assert!(!world.has_component_by_id(entity_id, script_id));
-        assert!(!world.has_component_by_id(entity_id, blob_id));
+        assert!(!world
+            .resource::<ManagedScriptStore>()
+            .contains(entity_id, tid));
         retry_entity = Some((entity, entity_id));
     }
 
@@ -1735,11 +2009,9 @@ fn invalid_authored_fixed_fields_fail_atomically_and_can_be_retried() {
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
         StatusCode::Ok
     );
-    let mut blob = [0u8; 4];
-    let copied = unsafe {
-        world.get_component_bytes_by_id(entity_id, blob_id, blob.as_mut_ptr(), blob.len())
-    };
-    assert_eq!(copied, Some(blob.len()));
+    let blob: [u8; 4] = script_fixed_fields(&world, entity_id, TYPE_ID)
+        .try_into()
+        .unwrap();
     assert_eq!(i32::from_le_bytes(blob), 7);
 
     clear_world_ptr();
@@ -1796,19 +2068,14 @@ fn alias_ambiguity_fails_attach_before_fixed_dynamic_or_slot_mutation() {
     );
     world.add_component(entity_id, pending);
 
-    let map = world.resource::<ScriptTypeMap>();
     let tid = ScriptTypeId::from(TYPE_ID);
-    let script_id = map.component_id(tid).unwrap();
-    let blob_id = map.field_blob_component_id(tid).unwrap();
     assert_eq!(
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
         StatusCode::InvalidArgument
     );
-    assert!(!world.has_component_by_id(entity_id, script_id));
-    assert!(!world.has_component_by_id(entity_id, blob_id));
-    assert!(world
-        .get_component::<DynamicScriptFields>(entity_id)
-        .is_none());
+    assert!(!world
+        .resource::<ManagedScriptStore>()
+        .contains(entity_id, tid));
 
     world
         .get_component_mut::<PendingScriptFields>(entity_id)
@@ -1821,13 +2088,13 @@ fn alias_ambiguity_fails_attach_before_fixed_dynamic_or_slot_mutation() {
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
         StatusCode::Ok
     );
-    let mut blob = [0u8; 4];
-    unsafe {
-        world.get_component_bytes_by_id(entity_id, blob_id, blob.as_mut_ptr(), blob.len());
-    }
+    let blob: [u8; 4] = script_fixed_fields(&world, entity_id, TYPE_ID)
+        .try_into()
+        .unwrap();
     assert_eq!(i32::from_le_bytes(blob), 7);
     let stored = world
-        .get_component::<DynamicScriptFields>(entity_id)
+        .resource::<ManagedScriptStore>()
+        .dynamic_fields(entity_id)
         .unwrap()
         .get(TYPE_ID.0, "New.Label")
         .unwrap();
@@ -1854,11 +2121,10 @@ fn attach_rejects_registered_blob_without_field_map_entry() {
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
         StatusCode::InternalError
     );
-    let script_id = world
-        .resource::<ScriptTypeMap>()
-        .component_id(ScriptTypeId::from(TYPE_ID))
-        .expect("script component registered");
-    assert!(!world.has_component_by_id(acacia_core::Entity::from(entity), script_id));
+    assert!(!world.resource::<ManagedScriptStore>().contains(
+        acacia_core::Entity::from(entity),
+        ScriptTypeId::from(TYPE_ID)
+    ));
 
     clear_world_ptr();
 }
@@ -1892,11 +2158,10 @@ fn attach_rejects_field_map_default_blob_layout_mismatch() {
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
         StatusCode::InternalError
     );
-    let script_id = world
-        .resource::<ScriptTypeMap>()
-        .component_id(ScriptTypeId::from(TYPE_ID))
-        .expect("script component registered");
-    assert!(!world.has_component_by_id(acacia_core::Entity::from(entity), script_id));
+    assert!(!world.resource::<ManagedScriptStore>().contains(
+        acacia_core::Entity::from(entity),
+        ScriptTypeId::from(TYPE_ID)
+    ));
     clear_world_ptr();
 }
 
@@ -1992,9 +2257,7 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
         Some(toml::Value::String("Override".to_string()))
     );
 
-    let fields = world
-        .get_component::<DynamicScriptFields>(acacia_core::Entity::from(entity))
-        .expect("dynamic fields attached");
+    let fields = script_dynamic_fields(&world, acacia_core::Entity::from(entity));
     let read = |name: &str| {
         fields
             .get(TYPE_ID.0, name)
@@ -2073,26 +2336,12 @@ fn attach_seeds_fixed_default_without_seeding_absent_dynamic_defaults() {
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
         StatusCode::Ok
     );
-    let tid = ScriptTypeId::from(TYPE_ID);
-    let blob_id = world
-        .resource::<ScriptTypeMap>()
-        .field_blob_component_id(tid)
-        .expect("fixed field blob registered");
-    let mut blob = [0u8; 4];
-    let copied = unsafe {
-        world.get_component_bytes_by_id(
-            acacia_core::Entity::from(entity),
-            blob_id,
-            blob.as_mut_ptr(),
-            blob.len(),
-        )
-    };
-    assert_eq!(copied, Some(blob.len()));
+    let blob: [u8; 4] = script_fixed_fields(&world, acacia_core::Entity::from(entity), TYPE_ID)
+        .try_into()
+        .unwrap();
     assert_eq!(f32::from_le_bytes(blob), 12.5);
 
-    let dynamic = world
-        .get_component::<DynamicScriptFields>(acacia_core::Entity::from(entity))
-        .expect("dynamic field storage attached");
+    let dynamic = script_dynamic_fields(&world, acacia_core::Entity::from(entity));
     assert!(
         dynamic.get(TYPE_ID.0, "Lookup").is_none(),
         "un-authored dictionary remains absent from native dynamic storage"
@@ -2116,7 +2365,8 @@ fn set_enabled_false_fires_on_disable() {
     acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
     reset_lifecycle_counts();
 
-    let status = acacia_script_set_enabled(entity, TYPE_ID, FfiBool::FALSE);
+    let identity = script_attachment_identity(&world, entity, TYPE_ID);
+    let status = acacia_script_set_enabled(entity, TYPE_ID, identity, FfiBool::FALSE);
     assert_eq!(status, StatusCode::Ok);
 
     assert_eq!(
@@ -2134,6 +2384,51 @@ fn set_enabled_false_fires_on_disable() {
 }
 
 #[test]
+fn phase_callback_defers_script_originated_lifecycle_controls() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    reset_lifecycle_counts();
+    PHASE_HOOK.with(|hook| hook.set(Some(mock_phase_disables_script)));
+
+    assert!(acacia_scripting_core::managed_dispatch::dispatch_phase(
+        &mut world,
+        ScriptDispatchPhase::Update,
+        0.016,
+        &[DispatchPhaseEntry {
+            gc_handle: GC_HANDLE.0,
+            entity_bits: entity.0,
+            script_type_id: TYPE_ID.0,
+            flags: PHASE_ENTRY_FLAG_INVOKE,
+        }],
+    ));
+
+    assert_eq!(DISABLE_COUNT.with(Cell::get), 1);
+    let entry = script_entry(&world, acacia_core::Entity::from(entity), TYPE_ID);
+    assert!(!entry.slot().is_enabled());
+    assert!(!entry.is_lifecycle_active());
+    assert_eq!(
+        BIND_ATTACHMENTS.with(|entries| entries.borrow().last().copied()),
+        Some(DispatchAttachmentEntry {
+            gc_handle: GC_HANDLE.0,
+            entity_bits: entity.0,
+            script_type_id: TYPE_ID.0,
+            attachment_identity: entry.attachment_identity(),
+            enabled: 0,
+        })
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
 fn set_enabled_true_fires_on_enable() {
     reset_lifecycle_counts();
     let mut world = setup_world_with_lifecycle();
@@ -2142,10 +2437,11 @@ fn set_enabled_true_fires_on_enable() {
     register_type(TYPE_ID);
     let entity = acacia_entity_create();
     acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
-    acacia_script_set_enabled(entity, TYPE_ID, FfiBool::FALSE);
+    let identity = script_attachment_identity(&world, entity, TYPE_ID);
+    acacia_script_set_enabled(entity, TYPE_ID, identity, FfiBool::FALSE);
     reset_lifecycle_counts();
 
-    let status = acacia_script_set_enabled(entity, TYPE_ID, FfiBool::TRUE);
+    let status = acacia_script_set_enabled(entity, TYPE_ID, identity, FfiBool::TRUE);
     assert_eq!(status, StatusCode::Ok);
 
     assert_eq!(
@@ -2163,6 +2459,93 @@ fn set_enabled_true_fires_on_enable() {
 }
 
 #[test]
+fn lifecycle_state_controls_do_not_depend_on_callback_mask() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type_with_callback_mask(TYPE_ID, 0), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    let identity = script_attachment_identity(&world, entity, TYPE_ID);
+    assert_eq!(ENABLE_COUNT.with(Cell::get), 1);
+
+    assert_eq!(
+        acacia_script_set_enabled(entity, TYPE_ID, identity, FfiBool::FALSE),
+        StatusCode::Ok
+    );
+    assert_eq!(DISABLE_COUNT.with(Cell::get), 1);
+
+    assert_eq!(
+        acacia_script_set_enabled(entity, TYPE_ID, identity, FfiBool::TRUE),
+        StatusCode::Ok
+    );
+    assert_eq!(ENABLE_COUNT.with(Cell::get), 2);
+
+    assert_eq!(acacia_script_detach(entity, TYPE_ID), StatusCode::Ok);
+    assert_eq!(DISABLE_COUNT.with(Cell::get), 2);
+    assert_eq!(DESTROY_COUNT.with(Cell::get), 1);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_to_inactive_entity_defers_on_enable() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    world.set_active(acacia_core::Entity::from(entity), false);
+    let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(AWAKE_COUNT.with(Cell::get), 1);
+    assert_eq!(ENABLE_COUNT.with(Cell::get), 0);
+    let entry = script_entry(&world, acacia_core::Entity::from(entity), TYPE_ID);
+    assert!(entry.slot().is_enabled());
+    assert!(!entry.is_lifecycle_active());
+
+    clear_world_ptr();
+}
+
+#[test]
+fn authored_enable_while_hierarchy_inactive_defers_on_enable() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    let identity = script_attachment_identity(&world, entity, TYPE_ID);
+    assert_eq!(
+        acacia_script_set_enabled(entity, TYPE_ID, identity, FfiBool::FALSE),
+        StatusCode::Ok
+    );
+    world.set_active(acacia_core::Entity::from(entity), false);
+    reset_lifecycle_counts();
+
+    assert_eq!(
+        acacia_script_set_enabled(entity, TYPE_ID, identity, FfiBool::TRUE),
+        StatusCode::Ok
+    );
+    assert_eq!(ENABLE_COUNT.with(Cell::get), 0);
+    let entry = script_entry(&world, acacia_core::Entity::from(entity), TYPE_ID);
+    assert!(entry.slot().is_enabled());
+    assert!(!entry.is_lifecycle_active());
+
+    clear_world_ptr();
+}
+
+#[test]
 fn set_enabled_same_state_no_callback() {
     reset_lifecycle_counts();
     let mut world = setup_world_with_lifecycle();
@@ -2173,7 +2556,8 @@ fn set_enabled_same_state_no_callback() {
     acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
     reset_lifecycle_counts();
 
-    let status = acacia_script_set_enabled(entity, TYPE_ID, FfiBool::TRUE);
+    let identity = script_attachment_identity(&world, entity, TYPE_ID);
+    let status = acacia_script_set_enabled(entity, TYPE_ID, identity, FfiBool::TRUE);
     assert_eq!(status, StatusCode::Ok);
 
     assert_eq!(
@@ -2227,7 +2611,8 @@ fn detach_disabled_only_fires_on_destroy() {
     register_type(TYPE_ID);
     let entity = acacia_entity_create();
     acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
-    acacia_script_set_enabled(entity, TYPE_ID, FfiBool::FALSE);
+    let identity = script_attachment_identity(&world, entity, TYPE_ID);
+    acacia_script_set_enabled(entity, TYPE_ID, identity, FfiBool::FALSE);
     reset_lifecycle_counts();
 
     let status = acacia_script_detach(entity, TYPE_ID);
@@ -2243,6 +2628,82 @@ fn detach_disabled_only_fires_on_destroy() {
         1,
         "on_destroy must fire on detach regardless of enabled state"
     );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn callback_free_detach_synchronizes_disable_before_release_destroy() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(
+        register_type_with_callback_mask(TYPE_ID, CallbackMask::NONE.0),
+        StatusCode::Ok
+    );
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    reset_lifecycle_counts();
+
+    assert_eq!(acacia_script_detach(entity, TYPE_ID), StatusCode::Ok);
+    assert_eq!(DISABLE_COUNT.with(Cell::get), 1);
+    assert_eq!(DESTROY_COUNT.with(Cell::get), 1);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn detach_uses_stored_disable_mask_when_type_registration_is_absent() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    world.insert_resource(ScriptTypeMap::new());
+    reset_lifecycle_counts();
+
+    assert_eq!(acacia_script_detach(entity, TYPE_ID), StatusCode::Ok);
+    assert_eq!(DISABLE_COUNT.with(Cell::get), 1);
+    assert_eq!(DESTROY_COUNT.with(Cell::get), 1);
+    assert!(!world.resource::<ManagedScriptStore>().contains(
+        acacia_core::Entity::from(entity),
+        ScriptTypeId::from(TYPE_ID)
+    ));
+
+    clear_world_ptr();
+}
+
+#[test]
+fn detach_uses_stored_disable_mask_when_type_map_is_absent() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    world.remove_resource::<ScriptTypeMap>();
+    reset_lifecycle_counts();
+
+    assert_eq!(acacia_script_detach(entity, TYPE_ID), StatusCode::Ok);
+    assert_eq!(DISABLE_COUNT.with(Cell::get), 1);
+    assert_eq!(DESTROY_COUNT.with(Cell::get), 1);
+    assert!(!world.resource::<ManagedScriptStore>().contains(
+        acacia_core::Entity::from(entity),
+        ScriptTypeId::from(TYPE_ID)
+    ));
 
     clear_world_ptr();
 }
@@ -2263,7 +2724,7 @@ fn scriptless_despawn_notifies_managed_once() {
 }
 
 #[test]
-fn despawn_without_destroy_callback_still_notifies_managed_once() {
+fn despawn_without_destroy_callback_still_releases_script_and_notifies_managed_once() {
     reset_lifecycle_counts();
     let mut world = setup_world_with_lifecycle();
     set_world_ptr(&mut world as *mut World);
@@ -2281,7 +2742,7 @@ fn despawn_without_destroy_callback_still_notifies_managed_once() {
 
     assert_eq!(acacia_entity_destroy(entity), StatusCode::Ok);
 
-    assert_eq!(DESTROY_COUNT.with(|count| count.get()), 0);
+    assert_eq!(DESTROY_COUNT.with(|count| count.get()), 1);
     assert_eq!(destroyed_entities(), vec![entity.0]);
     clear_world_ptr();
 }
@@ -2410,7 +2871,7 @@ fn despawn_after_detach_does_not_double_fire_teardown() {
     acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
     reset_lifecycle_counts();
 
-    // Detach fires teardown once and removes the ScriptSlot.
+    // Detach fires teardown once and removes the managed store entry.
     assert_eq!(acacia_script_detach(entity, TYPE_ID), StatusCode::Ok);
     assert_eq!(DESTROY_COUNT.with(|c| c.get()), 1);
     assert!(world.is_alive(acacia_core::Entity::from(entity)));
@@ -2488,7 +2949,7 @@ fn timer_delayed_entity_destroy_fires_teardown_once() {
         !world.is_alive(acacia_core::Entity::from(entity)),
         "timer elapsed -> entity despawned"
     );
-    // Teardown found the still-attached ScriptSlot, so it necessarily ran before
+    // Teardown found the still-attached managed entry, so it necessarily ran before
     // the entity's storage was removed.
     assert_eq!(
         DISABLE_COUNT.with(|c| c.get()),
@@ -2750,11 +3211,15 @@ fn reentrant_same_entity_destroy_notifies_managed_once() {
 
 /// A field map with a single fixed `speed: f32` field for the test script.
 fn speed_field_map() -> FieldMapResource {
+    speed_field_map_with_aliases(Vec::new())
+}
+
+fn speed_field_map_with_aliases(type_aliases: Vec<u64>) -> FieldMapResource {
     FieldMapResource::from_entries(vec![
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
-            type_aliases: vec![],
+            type_aliases,
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
@@ -2782,40 +3247,12 @@ fn attach_scripted_entity(world: &mut World, gc: FfiGCHandle, speed: &str) -> Ff
     world.register_component::<PendingScriptFields>("PendingScriptFields");
     world.add_component(acacia_core::Entity::from(entity), pending);
     assert_eq!(acacia_script_attach(entity, TYPE_ID, gc), StatusCode::Ok);
-    // The runtime attach pass drops `PendingScriptFields` the moment a managed
-    // instance is attached (runtime::pending_scripts::consume_pending_script_fields).
-    // Mirror that here so the entity models a fully-attached prototype -- the only
-    // state a runtime clone ever observes: live ScriptSlot + field blob, and no
-    // lingering pending-attach staging component.
     world.remove_component::<PendingScriptFields>(acacia_core::Entity::from(entity));
     entity
 }
 
-fn script_component_ids(
-    world: &World,
-) -> (
-    acacia_core::ComponentTypeId,
-    Option<acacia_core::ComponentTypeId>,
-) {
-    let tid = ScriptTypeId::from(TYPE_ID);
-    let map = world.resource::<ScriptTypeMap>();
-    (
-        map.component_id(tid).expect("script registered"),
-        map.field_blob_component_id(tid),
-    )
-}
-
-fn slot_gc_handle(
-    world: &mut World,
-    entity: acacia_core::Entity,
-    comp_id: acacia_core::ComponentTypeId,
-) -> u64 {
-    unsafe {
-        let ptr = world
-            .get_component_ptr_mut_by_id(entity, comp_id)
-            .expect("slot present");
-        (*(ptr as *const acacia_scripting_core::script_slot::ScriptSlot)).gc_handle
-    }
+fn slot_gc_handle(world: &World, entity: acacia_core::Entity) -> u64 {
+    script_entry(world, entity, TYPE_ID).slot().gc_handle
 }
 
 #[test]
@@ -2826,7 +3263,6 @@ fn clone_neutralizes_slot_and_stages_pending_fields() {
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
     let source = attach_scripted_entity(&mut world, GC_HANDLE, "3.5");
-    let (comp_id, _) = script_component_ids(&world);
 
     let clone = world
         .clone_entity_recursive(acacia_core::Entity::from(source), None, None)
@@ -2834,17 +3270,12 @@ fn clone_neutralizes_slot_and_stages_pending_fields() {
 
     // Source keeps its own live managed handle.
     assert_eq!(
-        slot_gc_handle(&mut world, acacia_core::Entity::from(source), comp_id),
+        slot_gc_handle(&world, acacia_core::Entity::from(source)),
         GC_HANDLE.0,
         "source retains its managed instance"
     );
 
-    // The clone must NOT carry a live ScriptSlot aliasing the source's handle:
-    // the neutralized placeholder was converted away.
-    assert!(
-        !world.has_component_by_id(clone, comp_id),
-        "clone must not alias the source's managed slot"
-    );
+    assert_eq!(slot_gc_handle(&world, clone), 0);
 
     // Instead it carries a pending-attach entry holding the exact field bytes, so
     // the runtime attach pass will give it a fresh managed shell with equal data.
@@ -2862,18 +3293,9 @@ fn clone_neutralizes_slot_and_stages_pending_fields() {
         acacia_script_attach(FfiEntity::from(clone), TYPE_ID, FfiGCHandle(0xCAFE)),
         StatusCode::Ok
     );
-    let (_, blob_cid) = script_component_ids(&world);
-    let blob_cid = blob_cid.expect("field blob registered");
-    let mut attached_blob = [0u8; 4];
-    let copied = unsafe {
-        world.get_component_bytes_by_id(
-            clone,
-            blob_cid,
-            attached_blob.as_mut_ptr(),
-            attached_blob.len(),
-        )
-    };
-    assert_eq!(copied, Some(attached_blob.len()));
+    let attached_blob: [u8; 4] = script_fixed_fields(&world, clone, TYPE_ID)
+        .try_into()
+        .unwrap();
     assert_eq!(
         f32::from_le_bytes(attached_blob),
         3.5,
@@ -2931,20 +3353,20 @@ fn clone_field_values_are_independent_of_later_source_mutation() {
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
     let source = attach_scripted_entity(&mut world, GC_HANDLE, "3.5");
-    let (_, blob_cid) = script_component_ids(&world);
-    let blob_cid = blob_cid.expect("field blob registered");
 
     let clone = world
         .clone_entity_recursive(acacia_core::Entity::from(source), None, None)
         .expect("clone succeeds");
 
-    // Mutate the source's field blob AFTER cloning.
-    unsafe {
-        let ptr = world
-            .get_component_ptr_mut_by_id(acacia_core::Entity::from(source), blob_cid)
-            .expect("source blob present");
-        ptr.copy_from_nonoverlapping(9.0f32.to_le_bytes().as_ptr(), 4);
-    }
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .get_mut(
+            acacia_core::Entity::from(source),
+            ScriptTypeId::from(TYPE_ID),
+        )
+        .expect("source managed script")
+        .fixed_fields_mut()
+        .copy_from_slice(&9.0f32.to_le_bytes());
 
     // The clone's staged fields captured the value at clone time and are unaffected.
     let pending = world
@@ -2961,43 +3383,205 @@ fn clone_field_values_are_independent_of_later_source_mutation() {
 }
 
 #[test]
-fn disabled_script_clones_without_instance_or_pending() {
+fn disabled_script_clone_replaces_colliding_pending_and_preserves_unrelated() {
+    let canonical_name = "Game.TestScript";
+    let historical_name = "Legacy.Gameplay.TestScript";
     let mut world = setup_world_with_lifecycle();
-    world.insert_resource(speed_field_map());
+    world.insert_resource(speed_field_map_with_aliases(vec![
+        xxhash_rust::xxh64::xxh64(historical_name.as_bytes(), 0),
+    ]));
     set_world_ptr(&mut world as *mut World);
-    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    PendingScriptFields::register(&mut world);
+    assert_eq!(
+        register_type_with_metadata(TYPE_ID, canonical_name, TEST_LAYOUT_FINGERPRINT),
+        StatusCode::Ok
+    );
 
     let source = attach_scripted_entity(&mut world, GC_HANDLE, "2.0");
     assert_eq!(
-        acacia_script_set_enabled(source, TYPE_ID, FfiBool::FALSE),
+        acacia_script_set_enabled(
+            source,
+            TYPE_ID,
+            script_attachment_identity(&world, source, TYPE_ID),
+            FfiBool::FALSE,
+        ),
         StatusCode::Ok
     );
-    let (comp_id, blob_cid) = script_component_ids(&world);
-    let blob_cid = blob_cid.expect("field blob registered");
+    let source_entity = acacia_core::Entity::from(source);
+    let mut lingering = PendingScriptFields::default();
+    lingering.insert_materialized(canonical_name.to_string(), 0.5f32.to_le_bytes().to_vec());
+    lingering.insert_materialized("TestScript".to_string(), 1.0f32.to_le_bytes().to_vec());
+    lingering.insert_authored(historical_name.to_string(), b"speed = 1.5\n".to_vec());
+    lingering.insert_authored("OtherScript".to_string(), b"hp = 10\n".to_vec());
+    world.add_component(source_entity, lingering);
 
     let clone = world
-        .clone_entity_recursive(acacia_core::Entity::from(source), None, None)
+        .clone_entity_recursive(source_entity, None, None)
         .expect("clone succeeds");
 
-    // A disabled authored script gets no managed instance at node load; a disabled
-    // clone matches that -- no live slot, no pending entry, no orphan field blob.
-    assert!(
-        !world.has_component_by_id(clone, comp_id),
-        "disabled clone carries no live slot"
+    let cloned_entry = world
+        .resource::<ManagedScriptStore>()
+        .get(clone, ScriptTypeId::from(TYPE_ID))
+        .expect("disabled clone keeps neutralized storage");
+    assert_eq!(cloned_entry.slot().gc_handle, 0);
+    assert!(!cloned_entry.slot().is_enabled());
+    assert_eq!(cloned_entry.fixed_fields(), 2.0f32.to_le_bytes());
+    let clone_pending = world
+        .get_component::<PendingScriptFields>(clone)
+        .expect("clone retains its reshell intent and unrelated pending script");
+    assert_eq!(
+        clone_pending.scripts.get("OtherScript").map(Vec::as_slice),
+        Some(b"hp = 10\n".as_slice())
     );
-    assert!(
-        !world.has_component_by_id(clone, blob_cid),
-        "disabled clone drops its orphaned field blob"
+    assert_eq!(
+        clone_pending.scripts.get(canonical_name).map(Vec::as_slice),
+        Some(2.0f32.to_le_bytes().as_slice())
     );
-    assert!(
-        world.get_component::<PendingScriptFields>(clone).is_none(),
-        "disabled clone is not staged for reattach"
-    );
+    assert_eq!(clone_pending.is_enabled(canonical_name), Some(false));
+    assert!(!clone_pending.scripts.contains_key("TestScript"));
+    assert!(!clone_pending.scripts.contains_key(historical_name));
 
-    // The source's disabled slot is untouched.
-    assert!(world.has_component_by_id(acacia_core::Entity::from(source), comp_id));
+    assert!(world
+        .resource::<ManagedScriptStore>()
+        .contains(source_entity, ScriptTypeId::from(TYPE_ID)));
+    let source_pending = world
+        .get_component::<PendingScriptFields>(source_entity)
+        .expect("source pending scripts remain unchanged");
+    assert!(source_pending.scripts.contains_key(canonical_name));
+    assert!(source_pending.scripts.contains_key("TestScript"));
+    assert!(source_pending.scripts.contains_key(historical_name));
+    assert!(source_pending.scripts.contains_key("OtherScript"));
 
     clear_world_ptr();
+}
+
+#[test]
+fn clone_during_registration_gap_preserves_store_state_and_pending_alias() {
+    let historical_name = "Legacy.Gameplay.TestScript";
+    let mut world = setup_world_with_lifecycle();
+    world.insert_resource(speed_field_map_with_aliases(vec![
+        xxhash_rust::xxh64::xxh64(historical_name.as_bytes(), 0),
+    ]));
+    PendingScriptFields::register(&mut world);
+    set_world_ptr(&mut world as *mut World);
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let source = attach_scripted_entity(&mut world, GC_HANDLE, "3.5");
+    let source_entity = acacia_core::Entity::from(source);
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .dynamic_fields_mut(source_entity)
+        .expect("source dynamic storage")
+        .set(
+            TYPE_ID.0,
+            "label".to_string(),
+            acacia_scripting_core::DynamicFieldValue::binary(b"source-label".to_vec()),
+        );
+    let mut pending = PendingScriptFields::default();
+    pending.insert_authored(historical_name.to_string(), b"speed = 1.0\n".to_vec());
+    pending.insert_authored("Other.Script".to_string(), b"value = 7\n".to_vec());
+    world.add_component(source_entity, pending);
+    world.remove_resource::<ScriptTypeMap>();
+
+    let clone = world
+        .clone_entity_recursive(source_entity, None, None)
+        .expect("clone succeeds during the registration gap");
+
+    let store = world.resource::<ManagedScriptStore>();
+    assert!(store.contains(source_entity, ScriptTypeId::from(TYPE_ID)));
+    let cloned_entry = store
+        .get(clone, ScriptTypeId::from(TYPE_ID))
+        .expect("clone keeps neutralized managed storage");
+    assert_eq!(cloned_entry.slot().gc_handle, 0);
+    assert_eq!(cloned_entry.fixed_fields(), 3.5f32.to_le_bytes());
+    assert_eq!(
+        store
+            .dynamic_fields(clone)
+            .and_then(|fields| fields.get(TYPE_ID.0, "label"))
+            .map(|value| value.bytes.as_slice()),
+        Some(b"source-label".as_slice())
+    );
+    let clone_pending = world
+        .get_component::<PendingScriptFields>(clone)
+        .expect("pending aliases survive the registration gap");
+    assert_eq!(
+        clone_pending
+            .scripts
+            .get(historical_name)
+            .map(Vec::as_slice),
+        Some(b"speed = 1.0\n".as_slice())
+    );
+    assert_eq!(
+        clone_pending.scripts.get("Other.Script").map(Vec::as_slice),
+        Some(b"value = 7\n".as_slice())
+    );
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    assert_eq!(
+        acacia_script_attach(FfiEntity::from(clone), TYPE_ID, FfiGCHandle(0xcafe)),
+        StatusCode::Ok
+    );
+    let adopted = script_entry(&world, clone, TYPE_ID);
+    assert_eq!(adopted.slot().gc_handle, 0xcafe);
+    assert_eq!(adopted.fixed_fields(), 3.5f32.to_le_bytes());
+    assert_eq!(
+        world
+            .resource::<ManagedScriptStore>()
+            .dynamic_fields(clone)
+            .and_then(|fields| fields.get(TYPE_ID.0, "label"))
+            .map(|value| value.bytes.as_slice()),
+        Some(b"source-label".as_slice())
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn clone_with_missing_script_type_map_preserves_neutralized_storage() {
+    let mut world = setup_world_with_lifecycle();
+    world.insert_resource(ManagedScriptStore::new());
+    PendingScriptFields::register(&mut world);
+    let source = world.spawn();
+    let removed_type_name = "MissingMap.Script";
+    let script_type_id = ScriptTypeId(xxhash_rust::xxh64::xxh64(removed_type_name.as_bytes(), 0));
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .insert(
+            source,
+            script_type_id,
+            ManagedScriptEntry::new(
+                ScriptSlot::new(
+                    GCHandle(0xbeef),
+                    FfiEntity::from(source).0,
+                    CallbackMask::NONE,
+                ),
+                Vec::new(),
+            ),
+            0,
+        )
+        .unwrap();
+    let mut pending = PendingScriptFields::default();
+    pending.insert_materialized(removed_type_name.to_string(), Vec::new());
+    pending.insert_authored("Other.Script".to_string(), b"value = 9\n".to_vec());
+    world.add_component(source, pending);
+
+    let clone = world
+        .clone_entity_recursive(source, None, None)
+        .expect("clone succeeds without script type metadata");
+
+    let cloned_entry = world
+        .resource::<ManagedScriptStore>()
+        .get(clone, script_type_id)
+        .expect("neutralized storage survives without a type map");
+    assert_eq!(cloned_entry.slot().gc_handle, 0);
+    let clone_pending = world
+        .get_component::<PendingScriptFields>(clone)
+        .expect("pending scripts survive without a type map");
+    assert!(clone_pending.scripts.contains_key(removed_type_name));
+    assert_eq!(
+        clone_pending.scripts.get("Other.Script").map(Vec::as_slice),
+        Some(b"value = 9\n".as_slice())
+    );
 }
 
 #[test]
@@ -3069,7 +3653,7 @@ fn cloning_pending_script_fields_yields_independent_maps() {
 
 #[test]
 fn clone_merges_slot_reshell_into_existing_pending_fields() {
-    // The source carries BOTH a live ScriptSlot (TestScript) AND unconsumed
+    // The source carries BOTH a live managed entry (TestScript) AND unconsumed
     // PendingScriptFields for a *different* script type -- the raw FFI attach
     // path does not consume pending. The clone must end up with both: the
     // slot-derived reshell entry AND the deep-cloned authored entry (union, no
@@ -3141,24 +3725,31 @@ fn clone_merges_slot_reshell_into_existing_pending_fields() {
 
 #[test]
 fn clone_reshell_wins_over_colliding_pending_entry() {
-    // The source carries a live ScriptSlot for TestScript AND a lingering
+    // The source carries a live managed entry for TestScript AND a lingering
     // PendingScriptFields entry for the SAME script type. The clone must not end
     // up with two entries for one script (which would build two managed shells);
     // the slot-derived reshell wins on collision.
+    let canonical_name = "Game.TestScript";
+    let historical_name = "Legacy.Gameplay.TestScript";
     let mut world = setup_world_with_lifecycle();
-    world.insert_resource(speed_field_map());
+    world.insert_resource(speed_field_map_with_aliases(vec![
+        xxhash_rust::xxh64::xxh64(historical_name.as_bytes(), 0),
+    ]));
     set_world_ptr(&mut world as *mut World);
     PendingScriptFields::register(&mut world);
-    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    assert_eq!(
+        register_type_with_metadata(TYPE_ID, canonical_name, TEST_LAYOUT_FINGERPRINT),
+        StatusCode::Ok
+    );
 
     let source = attach_scripted_entity(&mut world, GC_HANDLE, "3.5");
     let source_entity = acacia_core::Entity::from(source);
 
     // Lingering authored entry for the SAME type, with different bytes.
     let mut lingering = PendingScriptFields::default();
-    lingering
-        .scripts
-        .insert("TestScript".to_string(), b"speed = 1.0\n".to_vec());
+    lingering.insert_authored(canonical_name.to_string(), b"speed = 0.5\n".to_vec());
+    lingering.insert_authored("TestScript".to_string(), b"speed = 1.0\n".to_vec());
+    lingering.insert_authored(historical_name.to_string(), b"speed = 1.5\n".to_vec());
     world.add_component(source_entity, lingering);
 
     let clone = world
@@ -3175,8 +3766,10 @@ fn clone_reshell_wins_over_colliding_pending_entry() {
     );
     let blob = clone_pending
         .scripts
-        .get("TestScript")
+        .get(canonical_name)
         .expect("reshell entry present");
+    assert!(!clone_pending.scripts.contains_key("TestScript"));
+    assert!(!clone_pending.scripts.contains_key(historical_name));
     // Slot-derived reshell wins: 4 raw fixed-field blob bytes (3.5), NOT the
     // authored TOML text.
     assert_eq!(blob.len(), 4, "slot reshell blob wins over authored TOML");
@@ -3242,9 +3835,9 @@ fn clone_deep_copies_dynamic_script_fields() {
         .clone_entity_recursive(acacia_core::Entity::from(entity), None, None)
         .expect("clone succeeds");
 
-    // The clone owns an independent deep copy of the dynamic fields.
     let clone_value = world
-        .get_component::<DynamicScriptFields>(clone)
+        .resource::<ManagedScriptStore>()
+        .dynamic_fields(clone)
         .and_then(|d| d.get(TYPE_ID.0, "label"))
         .expect("clone has its own dynamic field storage")
         .bytes
@@ -3259,20 +3852,22 @@ fn clone_deep_copies_dynamic_script_fields() {
         StatusCode::Ok
     );
     let attached_clone_value = world
-        .get_component::<DynamicScriptFields>(clone)
+        .resource::<ManagedScriptStore>()
+        .dynamic_fields(clone)
         .and_then(|fields| fields.get(TYPE_ID.0, "label"))
         .expect("clone keeps its dynamic value through reattach")
         .bytes
         .clone();
     assert_eq!(attached_clone_value, clone_value);
 
-    // Mutating the source's dynamic fields must not touch the clone's copy.
     world
-        .get_component_mut::<DynamicScriptFields>(acacia_core::Entity::from(entity))
+        .resource_mut::<ManagedScriptStore>()
+        .dynamic_fields_mut(acacia_core::Entity::from(entity))
         .expect("source dynamic fields")
         .remove_script(TYPE_ID.0);
     let clone_value_after = world
-        .get_component::<DynamicScriptFields>(clone)
+        .resource::<ManagedScriptStore>()
+        .dynamic_fields(clone)
         .and_then(|d| d.get(TYPE_ID.0, "label"))
         .expect("clone dynamic field survives source mutation")
         .bytes
@@ -3368,20 +3963,23 @@ fn attach_disallow_multiple_blocks_second_attach() {
 }
 
 #[test]
-fn attach_without_disallow_multiple_allows_reattach() {
+fn attach_without_disallow_multiple_rejects_same_type_reattach() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
     register_type(TYPE_ID);
-    // disallow_multiple is false by default
-
     let entity = acacia_entity_create();
     let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
     assert_eq!(status, StatusCode::Ok);
 
-    // Without disallow_multiple, a second attach overwrites (no error)
     let status2 = acacia_script_attach(entity, TYPE_ID, FfiGCHandle(0xBEEF));
-    assert_eq!(status2, StatusCode::Ok);
+    assert_eq!(status2, StatusCode::AlreadyExists);
+    assert_eq!(
+        script_entry(&world, acacia_core::Entity::from(entity), TYPE_ID)
+            .slot()
+            .gc_handle,
+        GC_HANDLE.0
+    );
 
     clear_world_ptr();
 }
@@ -3517,7 +4115,7 @@ fn attach_with_required_component_present_succeeds() {
 // --- Script handle lookup (`acacia_script_collect_handles`) ---
 //
 // The native lookup that replaced the managed `ManagedComponentStore`: it reads
-// each attached script's managed GC handle straight from its ECS `ScriptSlot`, so
+// each attached script's managed GC handle straight from `ManagedScriptStore`, so
 // a script is findable the instant its slot exists. These tests pin the FFI's
 // found-after-attach, dispatch ordering, clone re-shell, despawn, off-thread, and
 // two-call contract behaviors that the managed `ScriptLookup` builds on.
@@ -3814,14 +4412,10 @@ fn collect_handles_skips_raw_removed_script_before_phase_refresh() {
         1
     );
 
-    let component_id = world
-        .resource::<ScriptTypeMap>()
-        .component_id(ScriptTypeId(TYPE_ID.0))
-        .expect("registered script component");
-    assert_eq!(
-        world.remove_component_by_id(acacia_core::Entity::from(entity), component_id),
-        Ok(true)
-    );
+    assert!(world
+        .resource_mut::<ManagedScriptStore>()
+        .remove(acacia_core::Entity::from(entity), ScriptTypeId(TYPE_ID.0),)
+        .is_some());
 
     let (status, handles) = collect_handles(entity);
     assert_eq!(status, StatusCode::Ok);

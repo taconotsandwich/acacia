@@ -1,10 +1,8 @@
 #![cfg(feature = "dotnet")]
 
-use std::alloc::Layout;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
-use acacia_core::ComponentTypeId;
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
 use acacia_scripting::dispatch::ScriptDispatcher;
@@ -16,7 +14,7 @@ use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::DynamicScriptFields;
+use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
 
 type TestSerializationInitFn = unsafe extern "C" fn() -> i32;
 type VerifySerializerCompositionFn = unsafe extern "C" fn() -> i32;
@@ -200,20 +198,13 @@ fn script_storage_snapshot(
     type_id: ScriptTypeId,
     field_entry: &FieldBlobEntry,
 ) -> ScriptStorageSnapshot {
-    let type_map = world.resource::<ScriptTypeMap>();
-    let blob_size = type_map.field_blob_size(type_id);
-    let mut blob = vec![0u8; blob_size];
-    if blob_size > 0 {
-        let component_id = type_map
-            .field_blob_component_id(type_id)
-            .expect("script field blob component must be registered");
-        let copied = unsafe {
-            world.get_component_bytes_by_id(entity, component_id, blob.as_mut_ptr(), blob.len())
-        };
-        assert_eq!(copied, Some(blob_size));
-    }
-
-    let fields = world.get_component::<DynamicScriptFields>(entity);
+    let store = world.resource::<ManagedScriptStore>();
+    let blob = store
+        .get(entity, type_id)
+        .expect("managed script storage must be present")
+        .fixed_fields()
+        .to_vec();
+    let fields = store.dynamic_fields(entity);
     let dynamic = field_entry
         .dynamic_fields
         .iter()
@@ -303,6 +294,8 @@ fn proxy_dispatcher(runtime: &CoreClrRuntime, assembly_dll: &Path) -> ScriptDisp
 fn insert_dispatcher(world: &mut World, dispatcher: ScriptDispatcher) {
     world.insert_resource(dispatcher);
     world.insert_resource(ScriptStorageEpoch::default());
+    world.insert_resource(ManagedScriptStore::new());
+    acacia_scripting::systems::install_script_teardown_observer(world);
 }
 
 fn setup_world_with_managed_dispatcher() -> (MutexGuard<'static, ()>, World) {
@@ -456,6 +449,10 @@ fn retain_managed_pinvoke_exports() {
             as extern "C" fn(FfiScriptTypeId, u8) -> StatusCode,
     );
     std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_set_enabled
+            as extern "C" fn(FfiEntity, FfiScriptTypeId, u64, FfiBool) -> StatusCode,
+    );
+    std::hint::black_box(
         acacia_scripting::ffi::script::acacia_field_map_load
             as unsafe extern "C" fn(*const u8, i32) -> StatusCode,
     );
@@ -472,7 +469,7 @@ fn retain_managed_pinvoke_exports() {
         acacia_scripting::ffi::script::acacia_script_overlay_end as extern "C" fn(),
     );
     // Managed `ScriptLookup` (Get/TryGet/Require<TScript>) resolves sibling
-    // scripts by reading their GC handles out of native ScriptSlot storage
+    // scripts by reading their GC handles out of native managed-script storage
     // through this export.
     std::hint::black_box(
         acacia_scripting::ffi::script::acacia_script_collect_handles
@@ -480,23 +477,17 @@ fn retain_managed_pinvoke_exports() {
     );
 }
 
-/// Register a script type in ScriptTypeMap and the component registry.
 fn register_script_type(
     world: &mut World,
     script_type_id: ScriptTypeId,
     name: &str,
     mask: CallbackMask,
-) -> ComponentTypeId {
-    let comp_id = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        comp_id,
-        Layout::new::<ScriptSlot>(),
-        None,
-        None,
-        "ScriptSlot",
-    );
+) {
     if world.get_resource::<ScriptTypeMap>().is_none() {
         world.insert_resource(ScriptTypeMap::new());
+    }
+    if world.get_resource::<ManagedScriptStore>().is_none() {
+        world.insert_resource(ManagedScriptStore::new());
     }
     let layout_fingerprint = world
         .get_resource::<FieldMapResource>()
@@ -510,12 +501,9 @@ fn register_script_type(
         name.to_owned(),
         layout_fingerprint,
         mask,
-        comp_id,
     );
-    comp_id
 }
 
-/// Add a ScriptSlot component to an entity via ECS.
 fn add_script_slot(
     world: &mut World,
     entity: acacia_core::Entity,
@@ -525,24 +513,22 @@ fn add_script_slot(
     started: bool,
     enabled: bool,
 ) {
-    let comp_id = world
-        .get_resource::<ScriptTypeMap>()
-        .and_then(|m| m.component_id(script_type_id))
-        .expect("script type must be registered");
-
     let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
     let mut slot = ScriptSlot::new(GCHandle(gc_handle), entity_bits, mask);
     slot.started = if started { 1 } else { 0 };
     slot.enabled = if enabled { 1 } else { 0 };
-
-    unsafe {
-        let _ = world.add_component_by_id(
+    let fixed_size = world
+        .resource::<ScriptTypeMap>()
+        .field_blob_size(script_type_id);
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .insert(
             entity,
-            comp_id,
-            &slot as *const ScriptSlot as *const u8,
-            std::mem::size_of::<ScriptSlot>(),
-        );
-    }
+            script_type_id,
+            ManagedScriptEntry::new(slot, vec![0; fixed_size]),
+            fixed_size,
+        )
+        .expect("managed script storage must attach");
 }
 
 /// The script type id the generated managed bootstrap computes for a
@@ -555,13 +541,6 @@ fn managed_script_type_id(fully_qualified_name: &str) -> ScriptTypeId {
     ))
 }
 
-/// Register a field-blob component for `script_type_id` and seed it on
-/// `entity` with `bytes` — the harness analogue of the native TOML→blob
-/// loader that owns woven Tier-1 script fields. Managed code never stores
-/// these fields inline; the woven properties read and write this blob.
-///
-/// Must run after `register_script_type` (the blob registration attaches to
-/// the existing ScriptTypeMap entry).
 fn add_script_field_blob(
     world: &mut World,
     entity: acacia_core::Entity,
@@ -569,23 +548,69 @@ fn add_script_field_blob(
     bytes: &[u8],
     align: usize,
 ) {
-    let blob_comp_id = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        blob_comp_id,
-        Layout::from_size_align(bytes.len(), align).expect("valid field blob layout"),
-        None,
-        None,
-        "ScriptFieldBlob",
-    );
     world.resource_mut::<ScriptTypeMap>().register_field_blob(
         script_type_id,
-        blob_comp_id,
         bytes.len(),
+        align,
         bytes.len(),
     );
-    unsafe {
-        let _ = world.add_component_by_id(entity, blob_comp_id, bytes.as_ptr(), bytes.len());
+    let slot = *world
+        .resource_mut::<ManagedScriptStore>()
+        .remove(entity, script_type_id)
+        .expect("managed script storage must already exist")
+        .slot();
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .insert(
+            entity,
+            script_type_id,
+            ManagedScriptEntry::new(slot, bytes.to_vec()),
+            bytes.len(),
+        )
+        .expect("managed script field storage must attach");
+    bind_script_attachments(world, [(entity, script_type_id)]);
+}
+
+fn bind_script_attachments(
+    world: &mut World,
+    scripts: impl IntoIterator<Item = (acacia_core::Entity, ScriptTypeId)>,
+) {
+    let entries = {
+        let store = world.resource::<ManagedScriptStore>();
+        scripts
+            .into_iter()
+            .map(|(entity, script_type_id)| {
+                let entry = store
+                    .get(entity, script_type_id)
+                    .expect("managed script storage must be present before binding");
+                assert_ne!(entry.slot().gc_handle, 0);
+                assert_ne!(entry.attachment_identity(), 0);
+                acacia_scripting_core::script_packet::DispatchAttachmentEntry {
+                    gc_handle: entry.slot().gc_handle,
+                    entity_bits: entry.slot().entity_bits,
+                    script_type_id: script_type_id.0,
+                    attachment_identity: entry.attachment_identity(),
+                    enabled: u8::from(entry.slot().is_enabled()),
+                }
+            })
+            .collect::<Vec<_>>()
+    };
+    if entries.is_empty() {
+        return;
     }
+    let _world_guard = acacia_scripting::ffi::world_ptr::enter_world_ptr(world as *mut World)
+        .expect("managed attachment binding must enter the world pointer");
+    assert!(
+        acacia_scripting_core::managed_dispatch::dispatch_controls(
+            world,
+            &[
+                acacia_scripting_core::managed_dispatch::DispatchControlBatch::Attachments {
+                    entries,
+                }
+            ],
+        ),
+        "managed attachment binding must dispatch"
+    );
 }
 
 /// Allocate a live managed StartCounter and return its GCHandle value.
@@ -619,37 +644,21 @@ fn add_transform_3d(world: &mut World, entity: acacia_core::Entity) {
     world.add_component(entity, LocalTransform3D::identity());
 }
 
-/// Check whether a script's ScriptSlot has the started flag set.
 fn is_script_started(
     world: &mut World,
     entity: acacia_core::Entity,
     script_type_id: ScriptTypeId,
 ) -> bool {
-    let comp_id = world
-        .get_resource::<ScriptTypeMap>()
-        .and_then(|m| m.component_id(script_type_id))
-        .expect("script type must be registered");
-    unsafe {
-        world
-            .get_component_ptr_mut_by_id(entity, comp_id)
-            .map(|ptr| {
-                let slot = &*(ptr as *const ScriptSlot);
-                slot.started != 0
-            })
-            .unwrap_or(false)
-    }
+    world
+        .get_resource::<ManagedScriptStore>()
+        .and_then(|store| store.get(entity, script_type_id))
+        .is_some_and(|entry| entry.slot().started != 0)
 }
 
-/// Check whether a script's ScriptSlot component exists on the entity.
 fn has_script(world: &World, entity: acacia_core::Entity, script_type_id: ScriptTypeId) -> bool {
-    let comp_id = match world
-        .get_resource::<ScriptTypeMap>()
-        .and_then(|m| m.component_id(script_type_id))
-    {
-        Some(id) => id,
-        None => return false,
-    };
-    world.has_component_by_id(entity, comp_id)
+    world
+        .get_resource::<ManagedScriptStore>()
+        .is_some_and(|store| store.contains(entity, script_type_id))
 }
 
 #[test]
@@ -927,7 +936,7 @@ fn despawn_removes_scripts() {
     world.despawn(entity);
     assert!(
         !has_script(&world, entity, tid),
-        "script component must be removed after despawn"
+        "managed script entry must be removed after despawn"
     );
 }
 
@@ -1336,8 +1345,6 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
         DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldMapResource,
         DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
     };
-    use acacia_scripting_core::DynamicScriptFields;
-
     fn encode_vectors<const N: usize>(values: &[[f32; N]]) -> Vec<u8> {
         let mut bytes = (values.len() as i32).to_le_bytes().to_vec();
         for value in values {
@@ -1495,7 +1502,8 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
     drop(world_scope);
     script_update(&mut world, 0.016);
     let rotations = &world
-        .get_component::<DynamicScriptFields>(entity)
+        .resource::<ManagedScriptStore>()
+        .dynamic_fields(entity)
         .expect("dynamic script fields must be present")
         .get(type_id.0, "Rotations")
         .expect("rotation dictionary must be present")
@@ -2021,6 +2029,134 @@ fn player_mover_60_frames() {
 }
 
 #[test]
+fn enabled_setter_defers_reentrant_controls_and_preserves_hierarchy_enable_token() {
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let runtime = shared_host().runtime();
+    let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+
+    let create: extern "C" fn() -> u64 = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "CreateEnabledLifecycleScript")
+                .expect("CreateEnabledLifecycleScript must be resolvable"),
+        )
+    };
+    let reset: extern "C" fn() = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "ResetEnabledLifecycleScript")
+                .expect("ResetEnabledLifecycleScript must be resolvable"),
+        )
+    };
+    let counts: extern "C" fn() -> u64 = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "EnabledLifecycleScriptCounts")
+                .expect("EnabledLifecycleScriptCounts must be resolvable"),
+        )
+    };
+    let set_enabled: extern "C" fn(u64, i32) -> i32 = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(
+                    &assembly_dll,
+                    helper_type,
+                    "SetEnabledLifecycleScriptEnabled",
+                )
+                .expect("SetEnabledLifecycleScriptEnabled must be resolvable"),
+        )
+    };
+    let disabled_cancelled: extern "C" fn(u64) -> i32 = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(
+                    &assembly_dll,
+                    helper_type,
+                    "EnabledLifecycleScriptDisabledCancelled",
+                )
+                .expect("EnabledLifecycleScriptDisabledCancelled must be resolvable"),
+        )
+    };
+
+    reset();
+    let gc_handle = create();
+    assert_ne!(gc_handle, 0);
+
+    let mut world = World::new();
+    insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
+    world.insert_resource(ScriptTypeMap::new());
+    world.insert_resource(FieldMapResource::from_entries(woven_field_map_entries(
+        &assembly_dll,
+    )));
+
+    let entity = world.spawn();
+    let type_name = "ScriptTestAssembly.EnabledLifecycleScript";
+    let type_id = managed_script_type_id(type_name);
+    let callback_mask = CallbackMask(CallbackMask::CB_UPDATE | CallbackMask::CB_ON_DISABLE);
+    register_script_type(&mut world, type_id, type_name, callback_mask);
+    add_script_slot(
+        &mut world,
+        entity,
+        type_id,
+        gc_handle,
+        callback_mask,
+        false,
+        true,
+    );
+    bind_script_attachments(&mut world, [(entity, type_id)]);
+    acacia_scripting::systems::script_active_transitions(&mut world);
+
+    assert_eq!(disabled_cancelled(gc_handle), 0);
+    script_update(&mut world, 0.016);
+
+    let observed = counts();
+    assert_eq!(observed as u32, 1, "Update must complete exactly once");
+    assert_eq!(observed >> 32, 1, "deferred Disable must run after Update");
+    assert_eq!(disabled_cancelled(gc_handle), 1);
+    let entry = world
+        .resource::<ManagedScriptStore>()
+        .get(entity, type_id)
+        .expect("script storage must survive its authored disable");
+    assert!(!entry.slot().is_enabled());
+    assert!(!entry.is_lifecycle_active());
+
+    world.set_active(entity, false);
+    acacia_scripting::systems::script_active_transitions(&mut world);
+    {
+        let _world_guard =
+            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+                .expect("managed setter must enter the world pointer");
+        assert_eq!(set_enabled(gc_handle, 1), 0);
+    }
+    assert_eq!(disabled_cancelled(gc_handle), 1);
+    let entry = world
+        .resource::<ManagedScriptStore>()
+        .get(entity, type_id)
+        .expect("script storage must survive its inactive authored enable");
+    assert!(entry.slot().is_enabled());
+    assert!(!entry.is_lifecycle_active());
+
+    world.set_active(entity, true);
+    acacia_scripting::systems::script_active_transitions(&mut world);
+    assert_eq!(
+        disabled_cancelled(gc_handle),
+        0,
+        "the real hierarchy Enable control must reset the disable token"
+    );
+
+    let _world_guard = acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+        .expect("managed detach must enter the world pointer");
+    assert_eq!(
+        acacia_scripting::ffi::script::acacia_script_detach(
+            acacia_scripting::types::FfiEntity::from(entity),
+            acacia_scripting::types::FfiScriptTypeId(type_id.0),
+        ),
+        acacia_scripting::StatusCode::Ok
+    );
+}
+
+#[test]
 fn managed_product_scale_empty_and_field_transform_callbacks() {
     const EMPTY_SCRIPT_COUNT: usize = 64;
     const PLAYER_MOVER_COUNT: usize = 64;
@@ -2117,20 +2253,11 @@ fn managed_product_scale_empty_and_field_transform_callbacks() {
     }
 
     let mover_type_id = managed_script_type_id("ScriptTestAssembly.PlayerMover");
-    let mover_component =
-        register_script_type(&mut world, mover_type_id, "PlayerMover", callback_mask);
-    let field_component = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        field_component,
-        Layout::new::<f32>(),
-        None,
-        None,
-        "ScriptFieldBlob",
-    );
+    register_script_type(&mut world, mover_type_id, "PlayerMover", callback_mask);
     world.resource_mut::<ScriptTypeMap>().register_field_blob(
         mover_type_id,
-        field_component,
         std::mem::size_of::<f32>(),
+        std::mem::align_of::<f32>(),
         std::mem::size_of::<f32>(),
     );
 
@@ -2145,30 +2272,25 @@ fn managed_product_scale_empty_and_field_transform_callbacks() {
         let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
         let mut slot = ScriptSlot::new(GCHandle(handle), entity_bits, callback_mask);
         slot.started = 1;
-        let components = [
-            (
-                ComponentTypeId::of::<LocalTransform3D>(),
-                (&local as *const LocalTransform3D).cast::<u8>(),
-                std::mem::size_of::<LocalTransform3D>(),
-            ),
-            (
-                mover_component,
-                (&slot as *const ScriptSlot).cast::<u8>(),
-                std::mem::size_of::<ScriptSlot>(),
-            ),
-            (
-                field_component,
-                (&speed as *const f32).cast::<u8>(),
+        world.add_component(entity, local);
+        world
+            .resource_mut::<ManagedScriptStore>()
+            .insert(
+                entity,
+                mover_type_id,
+                ManagedScriptEntry::new(slot, speed.to_le_bytes().to_vec()),
                 std::mem::size_of::<f32>(),
-            ),
-        ];
-        unsafe {
-            world
-                .add_components_by_id(entity, &components)
-                .expect("managed product-scale script storage");
-        }
+            )
+            .expect("managed product-scale script storage");
         mover_entities.push(entity);
     }
+    bind_script_attachments(
+        &mut world,
+        mover_entities
+            .iter()
+            .copied()
+            .map(|entity| (entity, mover_type_id)),
+    );
 
     script_update(&mut world, 1.0 / 60.0);
 
@@ -2223,20 +2345,11 @@ fn managed_player_mover_stress_crosses_native_field_and_transform_boundaries() {
 
     let script_type_id = managed_script_type_id("ScriptTestAssembly.PlayerMover");
     let callback_mask = CallbackMask(CallbackMask::CB_UPDATE);
-    let script_component =
-        register_script_type(&mut world, script_type_id, "PlayerMover", callback_mask);
-    let field_component = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        field_component,
-        Layout::new::<f32>(),
-        None,
-        None,
-        "ScriptFieldBlob",
-    );
+    register_script_type(&mut world, script_type_id, "PlayerMover", callback_mask);
     world.resource_mut::<ScriptTypeMap>().register_field_blob(
         script_type_id,
-        field_component,
         std::mem::size_of::<f32>(),
+        std::mem::align_of::<f32>(),
         std::mem::size_of::<f32>(),
     );
 
@@ -2255,30 +2368,25 @@ fn managed_player_mover_stress_crosses_native_field_and_transform_boundaries() {
         let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
         let mut slot = ScriptSlot::new(GCHandle(handle), entity_bits, callback_mask);
         slot.started = 1;
-        let components = [
-            (
-                ComponentTypeId::of::<LocalTransform3D>(),
-                (&local as *const LocalTransform3D).cast::<u8>(),
-                std::mem::size_of::<LocalTransform3D>(),
-            ),
-            (
-                script_component,
-                (&slot as *const ScriptSlot).cast::<u8>(),
-                std::mem::size_of::<ScriptSlot>(),
-            ),
-            (
-                field_component,
-                (&speed as *const f32).cast::<u8>(),
+        world.add_component(entity, local);
+        world
+            .resource_mut::<ManagedScriptStore>()
+            .insert(
+                entity,
+                script_type_id,
+                ManagedScriptEntry::new(slot, speed.to_le_bytes().to_vec()),
                 std::mem::size_of::<f32>(),
-            ),
-        ];
-        unsafe {
-            world
-                .add_components_by_id(entity, &components)
-                .expect("stress entity storage must attach in one transition");
-        }
+            )
+            .expect("stress entity storage must attach");
         entities.push(entity);
     }
+    bind_script_attachments(
+        &mut world,
+        entities
+            .iter()
+            .copied()
+            .map(|entity| (entity, script_type_id)),
+    );
 
     script_update(&mut world, 1.0 / 60.0);
 
@@ -2425,7 +2533,7 @@ fn position_trace_snapshot() {
     let entity = world.spawn();
     add_transform_3d(&mut world, entity);
     // Speed is woven: register under the real managed type id and seed the
-    // field blob the woven getter reads.
+    // fixed field bytes the woven getter reads from ManagedScriptStore.
     let tid = managed_script_type_id("ScriptTestAssembly.PlayerMover");
     register_script_type(&mut world, tid, "PlayerMover", CallbackMask::ALL);
     add_script_slot(
@@ -2458,19 +2566,20 @@ fn position_trace_snapshot() {
 /// Hot-reload serialize/deserialize round-trip test.
 ///
 /// This test validates the reload serializer's contract for WOVEN Tier-1
-/// fields: they are blob-owned (native ECS storage survives the ALC swap),
+/// fields: they are ManagedScriptStore-owned (native sparse storage survives
+/// the ALC swap),
 /// so the managed snapshot must neither save nor restore them. It does NOT
 /// perform a full ALC unload/reload (that is covered by `hot_reload_alc`),
 /// but instead exercises the serialize -> mutate -> deserialize path that is
 /// the core of state preservation during reload.
 ///
 /// Steps:
-/// 1. Create a tracked PlayerMover; seed its field blob with Speed=5
+/// 1. Create a tracked PlayerMover; seed its stored fixed fields with Speed=5
 /// 2. Run 60 frames (position advances by 5 * dt * 60)
 /// 3. Serialize all tracked instances (snapshot excludes woven Speed)
-/// 4. Mutate Speed to 10 through the woven property (writes the blob)
+/// 4. Mutate Speed to 10 through the woven property (writes the store entry)
 /// 5. Deserialize the snapshot
-/// 6. Verify Speed REMAINS 10: the blob is authoritative and the managed
+/// 6. Verify Speed REMAINS 10: ManagedScriptStore is authoritative and the managed
 ///    deserializer must not clobber it
 /// 7. Run 60 more frames at speed=10
 /// 8. Verify total position = 5*dt*60 + 10*dt*60 = 15
@@ -2560,8 +2669,8 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
 
     let entity_mover = world.spawn();
     add_transform_3d(&mut world, entity_mover);
-    // Speed is woven: real managed type id + blob seeded with the initial
-    // value (the mover instance itself carries no field state).
+    // Speed is woven: real managed type id + fixed store bytes seeded with the
+    // initial value (the mover instance itself carries no field state).
     let tid_mover = managed_script_type_id("ScriptTestAssembly.PlayerMover");
     register_script_type(&mut world, tid_mover, "PlayerMover", CallbackMask::ALL);
     add_script_slot(
@@ -2583,7 +2692,7 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
 
     let entity_counter = world.spawn();
     // StartCounter has no woven fields, so an arbitrary id still works: type
-    // ids only need to be real for scripts whose accessors fetch a blob.
+    // ids only need to be real for scripts whose accessors fetch fixed fields.
     let tid_counter = ScriptTypeId(101);
     register_script_type(&mut world, tid_counter, "StartCounter", CallbackMask::ALL);
     add_script_slot(
@@ -2616,7 +2725,7 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
         "StartCounter must be marked started after phase 1"
     );
 
-    // The woven Speed accessors resolve the entity's blob through the ambient
+    // The woven Speed accessors resolve the entity's ManagedScriptStore entry through the ambient
     // world pointer; outside `script_update` the test installs it explicitly,
     // exactly like the dispatch loop does.
     {
@@ -2624,14 +2733,14 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
             enter_world_ptr(&mut world as *mut World).expect("ambient world must install");
         assert!(
             (get_speed_fn(gc_mover) - initial_speed).abs() < f32::EPSILON,
-            "woven Speed must read the blob-seeded 5.0 after attach"
+            "woven Speed must read the store-seeded 5.0 after attach"
         );
     }
 
     // --- Simulated hot-reload: serialize -> mutate -> deserialize ---
 
     // Step 1: Serialize all tracked instances. Woven Speed is EXCLUDED from
-    // the snapshot (blob-owned); the payload still carries instance headers.
+    // the snapshot (store-owned); the payload still carries instance headers.
     let serialized_len = serialize_fn();
     assert!(
         serialized_len > 0,
@@ -2639,7 +2748,7 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
         serialized_len
     );
 
-    // Step 2: Mutate Speed through the woven property (writes the ECS blob).
+    // Step 2: Mutate Speed through the woven property (writes fixed store bytes).
     let mutated_speed: f32 = 10.0;
     {
         let _world_scope =
@@ -2652,8 +2761,8 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     }
 
     // Step 3: Deserialize. The snapshot has no woven fields, so the mutated
-    // blob value must SURVIVE: in a real reload the native blob outlives the
-    // ALC swap and is the sole authority for Tier-1 state.
+    // store value must SURVIVE: in a real reload ManagedScriptStore outlives
+    // the ALC swap and is the sole authority for Tier-1 state.
     let rc = deserialize_fn();
     assert_eq!(rc, 0, "DeserializeTracked must succeed");
 
@@ -2664,13 +2773,13 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     };
     assert!(
         (speed_after_deserialize - mutated_speed).abs() < f32::EPSILON,
-        "woven Speed is blob-owned; deserialize must not clobber it: expected {} got {}",
+        "woven Speed is store-owned; deserialize must not clobber it: expected {} got {}",
         mutated_speed,
         speed_after_deserialize
     );
 
     // --- Phase 2: Run 60 more frames at the mutated speed=10 ---
-    // The script slots still have started=true, so Start() must NOT be re-called.
+    // The managed store entries still have started=true, so Start() must NOT be re-called.
 
     for _ in 0..frames {
         script_update(&mut world, delta_time);

@@ -11,10 +11,14 @@ use acacia_scripting_core::script_packet::wire::{
     PatchOwnerRecord, PatchResult, WireRange,
 };
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{DynamicFieldValue, DynamicScriptFields, ScriptReferenceTable};
+use acacia_scripting_core::{DynamicFieldValue, ManagedScriptStore, ScriptReferenceTable};
 
 use super::decode::{validate_top_level, PacketFailure, PacketResult, ResponseEncoder};
-use super::owner::{entity_from_bits, ScriptOwnerIdentity, ScriptPacketRevisionStore};
+use super::fetch::copy_fixed;
+use super::owner::{
+    entity_from_bits, validate_script_attachment, ScriptOwnerIdentity, ScriptPacketRevisionStore,
+};
+use super::transaction::PreparedTransactionRegistry;
 
 struct DecodedPatch {
     wire: NonReferencePatch,
@@ -43,6 +47,16 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
         return Err(PacketFailure::new(
             PacketStatus::InvalidPacket,
             "PATCH_NON_REFERENCE requires at least one patch",
+        ));
+    }
+    validate_script_attachment(world, owner.owner)?;
+    if world
+        .get_resource::<PreparedTransactionRegistry>()
+        .is_some_and(|registry| registry.has_entity_lock(owner.owner.entity_bits))
+    {
+        return Err(PacketFailure::new(
+            PacketStatus::TransactionState,
+            "PATCH_NON_REFERENCE cannot mutate an entity with an active reference transaction",
         ));
     }
     let outcome = match owner.owner.owner_kind {
@@ -146,20 +160,21 @@ fn patch_script(
             "script packet layout identity changed",
         ));
     }
-    let (script_component, fixed_component, fixed_length) = {
+    let fixed_length = {
         let types = world.resource::<ScriptTypeMap>();
         let info = types
             .get(ScriptTypeId(request.owner.concrete_type_id))
             .ok_or_else(|| {
                 PacketFailure::new(PacketStatus::NotFound, "script type is not registered")
             })?;
-        (
-            info.component_id,
-            info.field_blob_component_id,
-            info.field_blob_size,
-        )
+        info.field_blob_size
     };
-    if !world.has_component_by_id(entity, script_component) {
+    let script_type_id = ScriptTypeId(request.owner.concrete_type_id);
+    let attached = world
+        .get_resource::<ManagedScriptStore>()
+        .and_then(|store| store.get(entity, script_type_id))
+        .is_some_and(|entry| entry.slot().gc_handle != 0);
+    if !attached {
         return Err(PacketFailure::new(
             PacketStatus::NotFound,
             "script is not attached",
@@ -172,18 +187,7 @@ fn patch_script(
         ));
     }
 
-    let mut fixed = if fixed_length == 0 {
-        Vec::new()
-    } else {
-        let component = fixed_component.ok_or_else(|| {
-            PacketFailure::new(PacketStatus::Internal, "script fixed component is absent")
-        })?;
-        let pointer =
-            unsafe { world.get_component_ptr_mut_by_id(entity, component) }.ok_or_else(|| {
-                PacketFailure::new(PacketStatus::NotFound, "script fixed blob is absent")
-            })?;
-        unsafe { std::slice::from_raw_parts(pointer.cast_const(), fixed_length) }.to_vec()
-    };
+    let mut fixed = copy_fixed(world, entity, script_type_id, fixed_length)?;
 
     let identity = ScriptOwnerIdentity {
         entity_bits: request.owner.entity_bits,
@@ -198,7 +202,8 @@ fn patch_script(
             )
         })?;
         let source_version = world
-            .get_component::<DynamicScriptFields>(entity)
+            .get_resource::<ManagedScriptStore>()
+            .and_then(|store| store.dynamic_fields(entity))
             .and_then(|fields| fields.get(blob.type_id, &metadata.name))
             .map_or(0, |value| value.version);
         dynamic_versions.push((field_id, source_version));
@@ -279,7 +284,8 @@ fn patch_script(
                 let metadata = dynamic_metadata(&blob, &assignment.canonical_name)?;
                 validate_dynamic_patch(metadata, &patch.value)?;
                 let current = world
-                    .get_component::<DynamicScriptFields>(entity)
+                    .get_resource::<ManagedScriptStore>()
+                    .and_then(|store| store.dynamic_fields(entity))
                     .and_then(|fields| fields.get(blob.type_id, &metadata.name))
                     .map(|value| value.bytes.as_slice())
                     .or_else(|| {
@@ -314,8 +320,9 @@ fn patch_script(
         None
     } else {
         let mut fields = world
-            .get_component::<DynamicScriptFields>(entity)
-            .cloned()
+            .get_resource::<ManagedScriptStore>()
+            .and_then(|store| store.dynamic_fields(entity))
+            .map(|fields| fields.clone_script(blob.type_id))
             .ok_or_else(|| {
                 PacketFailure::new(PacketStatus::Internal, "dynamic script storage is absent")
             })?;
@@ -327,7 +334,11 @@ fn patch_script(
         .map(|(field_id, name, _, changed)| {
             let version = staged_dynamic
                 .as_ref()
-                .or_else(|| world.get_component::<DynamicScriptFields>(entity))
+                .or_else(|| {
+                    world
+                        .get_resource::<ManagedScriptStore>()
+                        .and_then(|store| store.dynamic_fields(entity))
+                })
                 .and_then(|fields| fields.get(blob.type_id, name))
                 .map_or(0, |value| value.version);
             (*field_id, version, *changed)
@@ -368,30 +379,28 @@ fn patch_script(
     let graph_revision = world
         .get_component::<ScriptReferenceTable>(entity)
         .map_or(1, ScriptReferenceTable::graph_revision);
-    let fixed_pointer = if fixed_changed {
-        let component = fixed_component.ok_or_else(|| {
-            PacketFailure::new(PacketStatus::Internal, "script fixed component is absent")
-        })?;
-        Some(
-            unsafe { world.get_component_ptr_mut_by_id(entity, component) }.ok_or_else(|| {
-                PacketFailure::new(PacketStatus::NotFound, "script fixed blob is absent")
-            })?,
-        )
-    } else {
-        None
-    };
-    let dynamic_pointer = if staged_dynamic.is_some() {
-        Some(
-            world
-                .get_component_mut::<DynamicScriptFields>(entity)
-                .map(|fields| std::ptr::from_mut(fields))
-                .ok_or_else(|| {
-                    PacketFailure::new(PacketStatus::Internal, "dynamic script storage is absent")
-                })?,
-        )
-    } else {
-        None
-    };
+    if fixed_changed
+        && world
+            .get_resource::<ManagedScriptStore>()
+            .and_then(|store| store.get(entity, script_type_id))
+            .is_none()
+    {
+        return Err(PacketFailure::new(
+            PacketStatus::NotFound,
+            "script fixed storage is absent",
+        ));
+    }
+    if staged_dynamic.is_some()
+        && world
+            .get_resource::<ManagedScriptStore>()
+            .and_then(|store| store.dynamic_fields(entity))
+            .is_none()
+    {
+        return Err(PacketFailure::new(
+            PacketStatus::Internal,
+            "dynamic script storage is absent",
+        ));
+    }
     if changed {
         world
             .resource::<ScriptStorageEpoch>()
@@ -406,11 +415,20 @@ fn patch_script(
     world
         .resource_mut::<ScriptPacketRevisionStore>()
         .apply_prepared(prepared);
-    if let Some(pointer) = fixed_pointer {
-        unsafe { std::slice::from_raw_parts_mut(pointer, fixed.len()) }.copy_from_slice(&fixed);
+    if fixed_changed {
+        world
+            .resource_mut::<ManagedScriptStore>()
+            .get_mut(entity, script_type_id)
+            .expect("script storage was prevalidated")
+            .fixed_fields_mut()
+            .copy_from_slice(&fixed);
     }
-    if let (Some(pointer), Some(staged)) = (dynamic_pointer, staged_dynamic) {
-        unsafe { pointer.replace(staged) };
+    if let Some(staged) = staged_dynamic {
+        world
+            .resource_mut::<ManagedScriptStore>()
+            .dynamic_fields_mut(entity)
+            .expect("dynamic storage was prevalidated")
+            .replace_script_from(blob.type_id, staged);
     }
     Ok(PatchOutcome {
         owner: request.owner,
@@ -682,6 +700,7 @@ mod tests {
     use acacia_scripting_core::script_packet::wire::{Opcode, PacketHeader, WireRecord};
     use acacia_scripting_core::script_slot::ScriptSlot;
     use acacia_scripting_core::FfiEntity;
+    use acacia_scripting_core::ManagedScriptEntry;
 
     use super::*;
     use crate::ffi::script::fields::register_field_blob_layout;
@@ -691,9 +710,8 @@ mod tests {
     const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
 
     #[test]
-    fn mixed_patch_missing_dynamic_storage_keeps_fixed_storage_unchanged() {
+    fn mixed_patch_invalid_dynamic_payload_keeps_fixed_storage_unchanged() {
         let mut world = World::new();
-        world.register_clonable_component::<ScriptSlot>("ScriptSlot");
         let entity = world.spawn();
         let mut types = ScriptTypeMap::new();
         types.register(
@@ -701,32 +719,26 @@ mod tests {
             "Game.PacketAtomic".to_owned(),
             TEST_LAYOUT_FINGERPRINT,
             CallbackMask::NONE,
-            acacia_core::ComponentTypeId::of::<ScriptSlot>(),
         );
         world.insert_resource(types);
         assert_eq!(
             register_field_blob_layout(&mut world, ScriptTypeId(TYPE_ID), 4, 4),
             acacia_scripting_core::StatusCode::Ok
         );
-        let fixed_component = world
-            .resource::<ScriptTypeMap>()
-            .field_blob_component_id(ScriptTypeId(TYPE_ID))
-            .unwrap();
         let initial_fixed = 7i32.to_le_bytes();
-        unsafe {
-            world
-                .add_component_by_id(
-                    entity,
-                    fixed_component,
-                    initial_fixed.as_ptr(),
-                    initial_fixed.len(),
-                )
-                .unwrap();
-        }
-        world.add_component(
-            entity,
-            ScriptSlot::new(GCHandle(1), FfiEntity::from(entity).0, CallbackMask::NONE),
-        );
+        let mut store = ManagedScriptStore::new();
+        store
+            .insert(
+                entity,
+                ScriptTypeId(TYPE_ID),
+                ManagedScriptEntry::new(
+                    ScriptSlot::new(GCHandle(1), FfiEntity::from(entity).0, CallbackMask::NONE),
+                    initial_fixed.to_vec(),
+                ),
+                initial_fixed.len(),
+            )
+            .unwrap();
+        world.insert_resource(store);
         let blob =
             acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
                 type_id: TYPE_ID,
@@ -765,7 +777,18 @@ mod tests {
         world.insert_resource(ScriptPacketRevisionStore::default());
         let initial_epoch = world.resource::<ScriptStorageEpoch>().get();
 
-        let owner = OwnerKey::script(FfiEntity::from(entity).0, TYPE_ID, layout_id).unwrap();
+        let attachment_identity = world
+            .resource::<ManagedScriptStore>()
+            .get(entity, ScriptTypeId(TYPE_ID))
+            .unwrap()
+            .attachment_identity();
+        let owner = OwnerKey::script(
+            FfiEntity::from(entity).0,
+            TYPE_ID,
+            layout_id,
+            attachment_identity,
+        )
+        .unwrap();
         let mut packet = vec![0; 205];
         PatchOwnerRecord {
             owner,
@@ -794,7 +817,7 @@ mod tests {
         .encode(&mut packet[160..192])
         .unwrap();
         packet[192..196].copy_from_slice(&9i32.to_le_bytes());
-        packet[200..205].copy_from_slice(&[1, 0, 0, 0, b'x']);
+        packet[200..205].copy_from_slice(&[2, 0, 0, 0, b'x']);
         let mut header = PacketHeader::request(Opcode::PatchNonReference, 1);
         header.used_bytes = packet.len() as u32;
         header.record_count = 1;
@@ -805,14 +828,13 @@ mod tests {
         let view = PacketView::decode_request(&packet).unwrap();
 
         let failure = handle(&view, &mut world).unwrap_err();
-        assert_eq!(failure.status, PacketStatus::Internal);
-        let pointer = unsafe {
-            world
-                .get_component_ptr_mut_by_id(entity, fixed_component)
-                .unwrap()
-        };
+        assert_eq!(failure.status, PacketStatus::InvalidPacket);
         assert_eq!(
-            unsafe { std::slice::from_raw_parts(pointer.cast_const(), 4) },
+            world
+                .resource::<ManagedScriptStore>()
+                .get(entity, ScriptTypeId(TYPE_ID))
+                .unwrap()
+                .fixed_fields(),
             initial_fixed
         );
         assert_eq!(world.resource::<ScriptStorageEpoch>().get(), initial_epoch);

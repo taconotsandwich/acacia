@@ -1,11 +1,7 @@
-use std::alloc::Layout;
-
-use acacia_core::ComponentTypeId;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::field_map::FieldMapResource;
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
-use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{FfiScriptTypeId, StatusCode};
 
@@ -93,36 +89,11 @@ pub unsafe extern "C" fn acacia_script_register_type(
 
         let tid = ScriptTypeId::from(type_id);
 
-        let existing_comp_id = world
-            .resource::<ScriptTypeMap>()
-            .registration_info(tid)
-            .map(|info| info.component_id);
-
-        let comp_id = match existing_comp_id {
-            Some(id) => id,
-            None => {
-                let id = ComponentTypeId::next_dynamic();
-                if !registration_set_active {
-                    world.component_registry_mut().register_by_id(
-                        id,
-                        Layout::new::<ScriptSlot>(),
-                        None,
-                        // Clone glue neutralizes the managed handle so cloning an
-                        // entity never aliases a live C# instance across two slots.
-                        Some(ScriptSlot::clone_into_ptr),
-                        "ScriptSlot",
-                    );
-                }
-                id
-            }
-        };
-
         world.resource_mut::<ScriptTypeMap>().register(
             tid,
             name.clone(),
             layout_fingerprint,
             CallbackMask(callback_mask),
-            comp_id,
         );
 
         if !registration_set_active {
@@ -162,7 +133,7 @@ pub unsafe extern "C" fn acacia_script_register_type(
 
 /// Set the execution order for a registered script type.
 ///
-/// Lower values execute first. Types with equal order run in unspecified order.
+/// Lower values execute first. Types with equal order use registration order.
 /// If the type has not been registered, this is a no-op.
 #[no_mangle]
 pub extern "C" fn acacia_script_set_execution_order(

@@ -1437,7 +1437,7 @@ acacia_status_code acacia_script_registration_begin(void);
 acacia_status_code acacia_script_register_type(acacia_script_type_id type_id, uint64_t layout_fingerprint, const uint8_t* name_ptr, int32_t name_len, uint8_t callback_mask);
 acacia_status_code acacia_script_attach(acacia_entity entity, acacia_script_type_id type_id, acacia_g_c_handle gc_handle);
 acacia_status_code acacia_script_detach(acacia_entity entity, acacia_script_type_id type_id);
-acacia_status_code acacia_script_set_enabled(acacia_entity entity, acacia_script_type_id type_id, uint8_t enabled);
+acacia_status_code acacia_script_set_enabled(acacia_entity entity, acacia_script_type_id type_id, uint64_t attachment_identity, uint8_t enabled);
 acacia_status_code acacia_script_set_execution_order(acacia_script_type_id type_id, int32_t order);
 acacia_status_code acacia_script_set_required_components(acacia_script_type_id type_id, const uint64_t* component_ids, int32_t count);
 acacia_status_code acacia_script_set_disallow_multiple(acacia_script_type_id type_id, uint8_t disallow);

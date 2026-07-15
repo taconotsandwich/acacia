@@ -45,8 +45,16 @@ public static class TestHelper
         {
             EnsureGeneratedRuntime();
             ScriptSerializer.CompleteReload();
-            var entry = new PlayerMover();
-            var package = new ScriptPackageAssembly.ReferencedPackageScript();
+            const ulong entryEntityBits = 0x0000_0001_0000_2001;
+            const ulong packageEntityBits = 0x0000_0001_0000_2002;
+            var entry = new PlayerMover
+            {
+                Entity = new EntityRef(new Entity { Bits = entryEntityBits }),
+            };
+            var package = new ScriptPackageAssembly.ReferencedPackageScript
+            {
+                Entity = new EntityRef(new Entity { Bits = packageEntityBits }),
+            };
             byte[] snapshot = ScriptSerializer.SerializeAll();
 
             using var stream = new MemoryStream(snapshot);
@@ -54,8 +62,10 @@ public static class TestHelper
             if (reader.ReadInt32() != 2)
                 return -1;
             var names = new HashSet<string>(StringComparer.Ordinal);
+            var entities = new HashSet<ulong>();
             for (int i = 0; i < 2; i++)
             {
+                entities.Add(reader.ReadUInt64());
                 names.Add(reader.ReadString());
                 int fieldCount = reader.ReadInt32();
                 for (int fieldIndex = 0; fieldIndex < fieldCount; fieldIndex++)
@@ -67,6 +77,7 @@ public static class TestHelper
                 }
             }
             if (stream.Position != stream.Length ||
+                !entities.SetEquals([entryEntityBits, packageEntityBits]) ||
                 !names.Contains("ScriptTestAssembly.PlayerMover") ||
                 !names.Contains("ScriptPackageAssembly.ReferencedPackageScript"))
             {
@@ -100,6 +111,50 @@ public static class TestHelper
     {
         EnsureGeneratedRuntime();
         return MarshalHelper.Alloc(new EmptyUpdateScript());
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "create_enabled_lifecycle_script")]
+    public static ulong CreateEnabledLifecycleScript()
+    {
+        EnsureGeneratedRuntime();
+        return MarshalHelper.Alloc(new EnabledLifecycleScript());
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "reset_enabled_lifecycle_script")]
+    public static void ResetEnabledLifecycleScript()
+    {
+        EnabledLifecycleScript.Reset();
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "enabled_lifecycle_script_counts")]
+    public static ulong EnabledLifecycleScriptCounts()
+    {
+        return (uint)EnabledLifecycleScript.UpdateCount |
+            ((ulong)(uint)EnabledLifecycleScript.DisableCount << 32);
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "set_enabled_lifecycle_script_enabled")]
+    public static int SetEnabledLifecycleScriptEnabled(ulong gcHandle, int enabled)
+    {
+        MarkScriptThread();
+        if (MarshalHelper.GetBehaviour(gcHandle) is not EnabledLifecycleScript script)
+            return -1;
+        try
+        {
+            script.Enabled = enabled != 0;
+            return 0;
+        }
+        catch
+        {
+            return -2;
+        }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "enabled_lifecycle_script_disabled_cancelled")]
+    public static int EnabledLifecycleScriptDisabledCancelled(ulong gcHandle)
+    {
+        return MarshalHelper.GetBehaviour(gcHandle) is EnabledLifecycleScript script &&
+            script.Disabled.IsCancellationRequested ? 1 : 0;
     }
 
     [UnmanagedCallersOnly(EntryPoint = "reset_empty_update_count")]

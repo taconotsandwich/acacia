@@ -577,8 +577,53 @@ fn attach_pending_managed_scripts_retains_failed_pending_fields_for_retry() {
 }
 
 #[test]
+fn pending_managed_script_attach_pass_installs_once_and_recurs() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static ENTER_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+    unsafe extern "C" fn fake_enter(
+        _buf_ptr: *const u8,
+        _buf_len: i32,
+        _out_buf_ptr: *mut *mut u8,
+        _out_buf_len: *mut i32,
+    ) -> i32 {
+        ENTER_CALLS.fetch_add(1, Ordering::SeqCst);
+        0
+    }
+    unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
+
+    ENTER_CALLS.store(0, Ordering::SeqCst);
+    let mut app = App::new();
+    app.world
+        .insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+            enter: fake_enter,
+            exit: None,
+            free: fake_free,
+            apply_project_renderer: None,
+        });
+
+    let entity = app.world.spawn();
+    app.world
+        .register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
+    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    pending
+        .scripts
+        .insert("Game.Scripts.Spawned".to_string(), Vec::new());
+    app.world.add_component(entity, pending);
+
+    install_pending_managed_script_attach_pass(&mut app);
+    install_pending_managed_script_attach_pass(&mut app);
+
+    app.run_once();
+    assert_eq!(ENTER_CALLS.load(Ordering::SeqCst), 1);
+
+    app.update();
+    assert_eq!(ENTER_CALLS.load(Ordering::SeqCst), 2);
+}
+
+#[test]
 fn attach_pending_managed_scripts_uses_canonical_name_for_historical_type() {
-    use std::alloc::Layout;
     use std::sync::Mutex;
 
     const CURRENT_NAME: &str = "Game.Current";
@@ -629,23 +674,15 @@ fn attach_pending_managed_scripts_uses_canonical_name_for_historical_type() {
         apply_project_renderer: None,
     });
     world.insert_resource(acacia_scripting::dispatch::ScriptDispatcher::new());
+    world.insert_resource(acacia_scripting_core::ManagedScriptStore::new());
 
     let type_id = acacia_scripting_core::ScriptTypeId(script_type_id_from_name(CURRENT_NAME));
-    let script_component_id = acacia_core::ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        script_component_id,
-        Layout::new::<acacia_scripting_core::ScriptSlot>(),
-        None,
-        None,
-        "ScriptSlot",
-    );
     let mut script_types = acacia_scripting_core::ScriptTypeMap::new();
     script_types.register(
         type_id,
         CURRENT_NAME.to_owned(),
         TEST_LAYOUT_FINGERPRINT,
         acacia_scripting_core::CallbackMask::NONE,
-        script_component_id,
     );
     world.insert_resource(script_types);
 
@@ -680,7 +717,9 @@ fn attach_pending_managed_scripts_uses_canonical_name_for_historical_type() {
     assert_eq!(report.attempted_names, vec![CURRENT_NAME]);
     assert_eq!(report.attached, 1);
     assert_eq!(report.failed, 0);
-    assert!(world.has_component_by_id(entity, script_component_id));
+    assert!(world
+        .resource::<acacia_scripting_core::ManagedScriptStore>()
+        .contains(entity, type_id));
     assert!(world
         .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
         .is_none());
@@ -846,11 +885,12 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
 }
 
 #[test]
-fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_native_storage() {
-    use std::alloc::Layout;
+fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storage() {
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     const SCRIPT_NAME: &str = "Game.Scripts.Spawned";
     const ASSET_ID: &str = "00000000-0000-0000-0000-000000000001";
+    static FREED_RESPONSE_HANDLE: AtomicU64 = AtomicU64::new(u64::MAX);
 
     unsafe extern "C" fn fake_enter(
         buf_ptr: *const u8,
@@ -875,10 +915,16 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_native_storage
     unsafe extern "C" fn fake_free(ptr: *mut u8) {
         if !ptr.is_null() {
             unsafe {
+                let bytes = std::slice::from_raw_parts(ptr, 32);
+                FREED_RESPONSE_HANDLE.store(
+                    u64::from_le_bytes(bytes[16..24].try_into().unwrap()),
+                    Ordering::SeqCst,
+                );
                 drop(Vec::from_raw_parts(ptr, 32, 32));
             }
         }
     }
+    FREED_RESPONSE_HANDLE.store(u64::MAX, Ordering::SeqCst);
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
@@ -886,34 +932,17 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_native_storage
         free: fake_free,
         apply_project_renderer: None,
     });
+    world.insert_resource(acacia_scripting_core::ManagedScriptStore::new());
 
     let type_id = acacia_scripting_core::ScriptTypeId(script_type_id_from_name(SCRIPT_NAME));
-    let script_component_id = acacia_core::ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        script_component_id,
-        Layout::new::<acacia_scripting_core::ScriptSlot>(),
-        None,
-        None,
-        "ScriptSlot",
-    );
-    let blob_component_id = acacia_core::ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        blob_component_id,
-        Layout::from_size_align(16, 1).unwrap(),
-        None,
-        None,
-        "ScriptFieldBlob",
-    );
-
     let mut script_types = acacia_scripting_core::ScriptTypeMap::new();
     script_types.register(
         type_id,
         SCRIPT_NAME.to_string(),
         TEST_LAYOUT_FINGERPRINT,
         acacia_scripting_core::CallbackMask::NONE,
-        script_component_id,
     );
-    script_types.register_field_blob(type_id, blob_component_id, 16, 16);
+    script_types.register_field_blob(type_id, 16, 16, 16);
     world.insert_resource(script_types);
 
     let mut field_map = acacia_scripting::field_map::FieldMapResource::from_entries(vec![
@@ -956,6 +985,11 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_native_storage
     assert_eq!(report.attempted, 1);
     assert_eq!(report.attached, 1);
     assert_eq!(report.failed, 0);
+    assert_eq!(
+        FREED_RESPONSE_HANDLE.load(Ordering::SeqCst),
+        0,
+        "successfully adopted handles must be claimed before freeing the enter response"
+    );
     assert!(
         world
             .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
@@ -963,16 +997,15 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_native_storage
         "pending script fields must still be consumed after attach"
     );
     let expected = uuid::Uuid::parse_str(ASSET_ID).unwrap();
-    let blob_ptr = unsafe {
-        world
-            .get_component_ptr_mut_by_id(entity, blob_component_id)
-            .expect("attach must materialize the native field blob")
-    };
-    let blob = unsafe { std::slice::from_raw_parts(blob_ptr as *const u8, 16) };
+    let blob = world
+        .resource::<acacia_scripting_core::ManagedScriptStore>()
+        .get(entity, type_id)
+        .expect("attach must materialize managed script storage")
+        .fixed_fields();
     assert_eq!(
         blob,
         expected.as_bytes(),
-        "authored fields must hydrate directly into native ECS storage"
+        "authored fields must hydrate directly into managed script storage"
     );
 }
 
@@ -1011,11 +1044,11 @@ fn attach_pending_managed_scripts_reports_zero_created_as_failed() {
     assert_eq!(report.failed, 1);
     assert_eq!(report.attempted_names, vec!["Game.Scripts.Spawned"]);
     assert_eq!(
-            report.failed_details,
-            vec![format!(
-                "Game.Scripts.Spawned on entity {entity_bits:#x}: managed play enter did not return an instance"
-            )]
-        );
+        report.failed_details,
+        vec![format!(
+            "Game.Scripts.Spawned on entity {entity_bits:#x}: managed play enter returned non-positive created count 0"
+        )]
+    );
     assert!(world
         .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
         .is_some());
@@ -1023,6 +1056,10 @@ fn attach_pending_managed_scripts_reports_zero_created_as_failed() {
 
 #[test]
 fn attach_pending_managed_scripts_names_native_attach_failures() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static FREED_RESPONSE_HANDLE: AtomicU64 = AtomicU64::new(u64::MAX);
+
     unsafe extern "C" fn fake_enter(
         buf_ptr: *const u8,
         _buf_len: i32,
@@ -1047,11 +1084,17 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
     unsafe extern "C" fn fake_free(ptr: *mut u8) {
         if !ptr.is_null() {
             unsafe {
+                let bytes = std::slice::from_raw_parts(ptr, 32);
+                FREED_RESPONSE_HANDLE.store(
+                    u64::from_le_bytes(bytes[16..24].try_into().unwrap()),
+                    Ordering::SeqCst,
+                );
                 drop(Vec::from_raw_parts(ptr, 32, 32));
             }
         }
     }
 
+    FREED_RESPONSE_HANDLE.store(u64::MAX, Ordering::SeqCst);
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
@@ -1063,6 +1106,33 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
 
     let entity = world.spawn();
     let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
+    let type_id =
+        acacia_scripting_core::ScriptTypeId(script_type_id_from_name("Game.Scripts.Spawned"));
+    let mut script_types = acacia_scripting_core::ScriptTypeMap::new();
+    script_types.register(
+        type_id,
+        "Game.Scripts.Spawned".to_string(),
+        TEST_LAYOUT_FINGERPRINT,
+        acacia_scripting_core::CallbackMask::NONE,
+    );
+    world.insert_resource(script_types);
+    let mut store = acacia_scripting_core::ManagedScriptStore::new();
+    store
+        .insert(
+            entity,
+            type_id,
+            acacia_scripting_core::ManagedScriptEntry::new(
+                acacia_scripting_core::ScriptSlot::new(
+                    acacia_scripting_core::GCHandle(999),
+                    entity_bits,
+                    acacia_scripting_core::CallbackMask::NONE,
+                ),
+                Vec::new(),
+            ),
+            0,
+        )
+        .unwrap();
+    world.insert_resource(store);
     world.register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
     let mut pending = acacia_scripting_core::PendingScriptFields::default();
     pending
@@ -1075,11 +1145,16 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
     assert_eq!(report.attached, 0);
     assert_eq!(report.failed, 1);
     assert_eq!(
-            report.failed_details,
-            vec![format!(
-                "Game.Scripts.Spawned on entity {entity_bits:#x}: ScriptNotFound: script type not registered"
-            )]
-        );
+        FREED_RESPONSE_HANDLE.load(Ordering::SeqCst),
+        1234,
+        "rejected handles must remain unclaimed so managed response cleanup releases them"
+    );
+    assert_eq!(
+        report.failed_details,
+        vec![format!(
+            "Game.Scripts.Spawned on entity {entity_bits:#x}: AlreadyExists: entity already has a script of this type"
+        )]
+    );
     assert!(world
         .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
         .is_some());
@@ -1263,7 +1338,12 @@ unsafe extern "C" fn attach_batch_enter(
         instances.extend_from_slice(&entity_bits.to_le_bytes());
         instances.extend_from_slice(&script_type_id_from_name(name).to_le_bytes());
         instances.extend_from_slice(&(0x5000_u64 + instances.len() as u64).to_le_bytes());
-        instances.extend_from_slice(&0_u64.to_le_bytes());
+        instances.push(if name == ATTACH_BATCH_SCRIPT_A {
+            acacia_scripting_core::CallbackMask::CB_AWAKE
+        } else {
+            0
+        });
+        instances.extend_from_slice(&[0; 7]);
     }
     let count = i32::try_from(instances.len() / 32).unwrap();
     ATTACH_BATCH_RESPONSE_LEN.store(instances.len(), Ordering::SeqCst);
@@ -1298,18 +1378,12 @@ unsafe extern "C" fn attach_batch_awake(_gc_handle: u64, entity_bits: u64) {
         let entity = acacia_core::Entity::from(acacia_scripting_core::FfiEntity(entity_bits));
         let script_type =
             acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_A));
-        let blob_component = world
-            .resource::<acacia_scripting_core::ScriptTypeMap>()
-            .field_blob_component_id(script_type)
-            .unwrap();
-        let blob = unsafe {
-            world
-                .get_component_ptr_mut_by_id(entity, blob_component)
-                .unwrap()
-        };
-        unsafe {
-            std::ptr::write_bytes(blob, 0, 8);
-        }
+        world
+            .resource_mut::<acacia_scripting_core::ManagedScriptStore>()
+            .get_mut(entity, script_type)
+            .unwrap()
+            .fixed_fields_mut()
+            .fill(0);
         acacia_scripting::ffi::script::collect_deferred_script_references_from_world(world, entity)
     })
     .unwrap();
@@ -1466,7 +1540,6 @@ fn attach_batch_field_blob(type_id: u64) -> acacia_scripting_core::field_map::Fi
 }
 
 fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Entity) {
-    use std::alloc::Layout;
     use std::collections::BTreeMap;
     use std::sync::atomic::Ordering;
 
@@ -1495,35 +1568,7 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
     world.insert_resource(dispatcher);
     world.insert_resource(acacia_scripting_core::script_packet::ScriptStorageEpoch::default());
     world.insert_resource(acacia_scripting_core::managed_dispatch::ManagedDispatchState::default());
-
-    let script_a_component = acacia_core::ComponentTypeId::next_dynamic();
-    let script_b_component = acacia_core::ComponentTypeId::next_dynamic();
-    let blob_a_component = acacia_core::ComponentTypeId::next_dynamic();
-    let blob_b_component = acacia_core::ComponentTypeId::next_dynamic();
-    for (component, name) in [
-        (script_a_component, "AttachBatchScriptA"),
-        (script_b_component, "AttachBatchScriptB"),
-    ] {
-        world.component_registry_mut().register_by_id(
-            component,
-            Layout::new::<acacia_scripting_core::ScriptSlot>(),
-            None,
-            None,
-            name,
-        );
-    }
-    for (component, name) in [
-        (blob_a_component, "AttachBatchBlobA"),
-        (blob_b_component, "AttachBatchBlobB"),
-    ] {
-        world.component_registry_mut().register_by_id(
-            component,
-            Layout::from_size_align(8, 8).unwrap(),
-            None,
-            None,
-            name,
-        );
-    }
+    world.insert_resource(acacia_scripting_core::ManagedScriptStore::new());
     let script_a_blob = attach_batch_field_blob(script_a.0);
     let script_b_blob = attach_batch_field_blob(script_b.0);
     let mut script_types = acacia_scripting_core::ScriptTypeMap::new();
@@ -1532,17 +1577,15 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
         ATTACH_BATCH_SCRIPT_A.to_owned(),
         script_a_blob.layout_fingerprint,
         acacia_scripting_core::CallbackMask(acacia_scripting_core::CallbackMask::CB_AWAKE),
-        script_a_component,
     );
-    script_types.register_field_blob(script_a, blob_a_component, 8, 8);
+    script_types.register_field_blob(script_a, 8, 8, 8);
     script_types.register(
         script_b,
         ATTACH_BATCH_SCRIPT_B.to_owned(),
         script_b_blob.layout_fingerprint,
         acacia_scripting_core::CallbackMask::NONE,
-        script_b_component,
     );
-    script_types.register_field_blob(script_b, blob_b_component, 8, 8);
+    script_types.register_field_blob(script_b, 8, 8, 8);
     world.insert_resource(script_types);
 
     let reference_blob = acacia_scripting_core::field_map::FieldBlobEntry {
@@ -1676,14 +1719,12 @@ fn attach_batch_defers_awake_collection_until_all_script_roots_are_attached() {
 
     let script_b =
         acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_B));
-    let blob_b = world
-        .resource::<acacia_scripting_core::ScriptTypeMap>()
-        .field_blob_component_id(script_b)
-        .unwrap();
-    let blob = unsafe { world.get_component_ptr_mut_by_id(entity, blob_b).unwrap() };
-    unsafe {
-        std::ptr::write_bytes(blob, 0, 8);
-    }
+    world
+        .resource_mut::<acacia_scripting_core::ManagedScriptStore>()
+        .get_mut(entity, script_b)
+        .unwrap()
+        .fixed_fields_mut()
+        .fill(0);
     ATTACH_BATCH_COLLECTED.lock().unwrap().clear();
     let count = acacia_scripting::ffi::script::collect_deferred_script_references_from_world(
         &mut world, entity,
@@ -1715,15 +1756,18 @@ fn attach_batch_collection_callback_failure_is_not_retried() {
         .get(acacia_scripting_core::ReferenceId::new(3).unwrap())
         .is_none());
     assert_eq!(ATTACH_BATCH_ENTER_CALLS.load(Ordering::SeqCst), 1);
-    assert_eq!(ATTACH_BATCH_DISPATCH_CALLS.load(Ordering::SeqCst), 2);
+    assert_eq!(ATTACH_BATCH_DISPATCH_CALLS.load(Ordering::SeqCst), 3);
 
-    let leaked = ATTACH_BATCH_RESPONSE_PTR.load(Ordering::SeqCst) as *mut u8;
-    unsafe { attach_batch_free(leaked) };
+    assert_eq!(
+        ATTACH_BATCH_RESPONSE_PTR.load(Ordering::SeqCst),
+        0,
+        "the managed Enter response must be freed while unwinding"
+    );
 
     let retry = attach_pending_managed_scripts_report(&mut world);
     assert_eq!(retry, Default::default());
     assert_eq!(ATTACH_BATCH_ENTER_CALLS.load(Ordering::SeqCst), 1);
-    assert_eq!(ATTACH_BATCH_DISPATCH_CALLS.load(Ordering::SeqCst), 2);
+    assert_eq!(ATTACH_BATCH_DISPATCH_CALLS.load(Ordering::SeqCst), 3);
 }
 
 #[cfg(feature = "acacia-storage")]
@@ -2432,24 +2476,12 @@ fn managed_reference_script_state(
     layout: &acacia_scripting_core::field_map::FieldBlobEntry,
 ) -> ManagedReferenceScriptState {
     let type_id = acacia_scripting_core::ScriptTypeId(layout.type_id);
-    let script_types = world.resource::<acacia_scripting_core::ScriptTypeMap>();
-    let field_component = script_types
-        .field_blob_component_id(type_id)
-        .expect("ReferenceLifecycleScript field component");
-    let field_size = script_types.field_blob_size(type_id);
-    let script_component = script_types
-        .component_id(type_id)
-        .expect("ReferenceLifecycleScript component");
-    let mut fixed = vec![0u8; field_size];
-    let copied = unsafe {
-        world.get_component_bytes_by_id(entity, field_component, fixed.as_mut_ptr(), fixed.len())
-    };
-    assert_eq!(copied, Some(field_size));
-    let mut slot = vec![0u8; std::mem::size_of::<acacia_scripting_core::ScriptSlot>()];
-    let copied = unsafe {
-        world.get_component_bytes_by_id(entity, script_component, slot.as_mut_ptr(), slot.len())
-    };
-    assert_eq!(copied, Some(slot.len()));
+    let entry = world
+        .resource::<acacia_scripting_core::ManagedScriptStore>()
+        .get(entity, type_id)
+        .expect("ReferenceLifecycleScript managed storage");
+    let fixed = entry.fixed_fields();
+    assert_eq!(fixed.len(), usize::try_from(layout.blob_size).unwrap());
 
     let offset = |name: &str| {
         usize::from(
@@ -2470,7 +2502,7 @@ fn managed_reference_script_state(
         observation: i32::from_le_bytes(fixed[observation..observation + 4].try_into().unwrap()),
         awake_count: i32::from_le_bytes(fixed[awake_count..awake_count + 4].try_into().unwrap()),
         generation: u64::from_le_bytes(fixed[generation..generation + 8].try_into().unwrap()),
-        gc_handle: u64::from_le_bytes(slot[0..8].try_into().unwrap()),
+        gc_handle: entry.slot().gc_handle,
     }
 }
 

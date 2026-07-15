@@ -1,6 +1,3 @@
-use std::alloc::Layout;
-
-use acacia_core::ComponentTypeId;
 use acacia_ecs::{Disabled, DisabledByParent, World};
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
@@ -9,6 +6,7 @@ use acacia_scripting_core::script_packet::{
 };
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
+use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
 use acacia_scripting_ffi::systems::{
     script_active_transitions, script_fixed_update, script_late_update, script_update,
     ScriptDispatchIndex,
@@ -42,14 +40,6 @@ unsafe extern "C" fn complete_packet(packet_ptr: *mut u8, packet_len: u32) -> u3
 
 fn dispatch_world(script_count: usize) -> World {
     let mut world = World::new();
-    let component_id = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        component_id,
-        Layout::new::<ScriptSlot>(),
-        None,
-        None,
-        "DispatchBenchmarkSlot",
-    );
     let script_type_id = ScriptTypeId(1);
     let mut type_map = ScriptTypeMap::new();
     type_map.register(
@@ -57,9 +47,9 @@ fn dispatch_world(script_count: usize) -> World {
         "DispatchBenchmark".to_owned(),
         LAYOUT_FINGERPRINT,
         CallbackMask(CallbackMask::CB_UPDATE),
-        component_id,
     );
     world.insert_resource(type_map);
+    world.insert_resource(ManagedScriptStore::new());
     world.insert_resource(ScriptStorageEpoch::default());
     let mut dispatcher = ScriptDispatcher::new();
     dispatcher.dispatch_packet = Some(complete_packet);
@@ -74,16 +64,15 @@ fn dispatch_world(script_count: usize) -> World {
             CallbackMask(CallbackMask::CB_UPDATE),
         );
         slot.started = 1;
-        unsafe {
-            world
-                .add_component_by_id(
-                    entity,
-                    component_id,
-                    (&slot as *const ScriptSlot).cast::<u8>(),
-                    std::mem::size_of::<ScriptSlot>(),
-                )
-                .expect("benchmark script slot");
-        }
+        world
+            .resource_mut::<ManagedScriptStore>()
+            .insert(
+                entity,
+                script_type_id,
+                ManagedScriptEntry::new(slot, Vec::new()),
+                0,
+            )
+            .expect("benchmark script slot");
     }
     script_update(&mut world, 1.0 / 60.0);
     assert_eq!(world.resource::<ScriptDispatchIndex>().len(), script_count);
@@ -129,26 +118,16 @@ fn mixed_dispatch_world(entity_count: usize) -> World {
     world.register_component::<DisabledByParent>("DisabledByParent");
 
     let mut type_map = ScriptTypeMap::new();
-    let mut component_ids = Vec::with_capacity(TYPE_COUNT);
     for type_index in 0..TYPE_COUNT {
-        let component_id = ComponentTypeId::next_dynamic();
-        world.component_registry_mut().register_by_id(
-            component_id,
-            Layout::new::<ScriptSlot>(),
-            None,
-            None,
-            "MixedDispatchBenchmarkSlot",
-        );
         type_map.register(
             ScriptTypeId(100 + u64::try_from(type_index).expect("benchmark type index")),
             format!("MixedDispatchBenchmark{type_index}"),
             LAYOUT_FINGERPRINT,
             mixed_callback_mask(type_index),
-            component_id,
         );
-        component_ids.push(component_id);
     }
     world.insert_resource(type_map);
+    world.insert_resource(ManagedScriptStore::new());
     world.insert_resource(ScriptStorageEpoch::default());
     let mut dispatcher = ScriptDispatcher::new();
     dispatcher.dispatch_packet = Some(complete_packet);
@@ -160,32 +139,26 @@ fn mixed_dispatch_world(entity_count: usize) -> World {
         let entity = world.spawn();
         let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
         let combination = COMBINATIONS[entity_index % COMBINATIONS.len()];
-        let mut slots = Vec::with_capacity(combination.len());
         for &type_index in combination {
+            let script_type_id =
+                ScriptTypeId(100 + u64::try_from(type_index).expect("benchmark type index"));
             let mut slot = ScriptSlot::new(
                 GCHandle(next_handle),
                 entity_bits,
                 mixed_callback_mask(type_index),
             );
             slot.started = 1;
-            slots.push((type_index, slot));
+            world
+                .resource_mut::<ManagedScriptStore>()
+                .insert(
+                    entity,
+                    script_type_id,
+                    ManagedScriptEntry::new(slot, Vec::new()),
+                    0,
+                )
+                .expect("mixed benchmark script slot");
             next_handle += 1;
             expected_slots += 1;
-        }
-        let components = slots
-            .iter()
-            .map(|(type_index, slot)| {
-                (
-                    component_ids[*type_index],
-                    (slot as *const ScriptSlot).cast::<u8>(),
-                    std::mem::size_of::<ScriptSlot>(),
-                )
-            })
-            .collect::<Vec<_>>();
-        unsafe {
-            world
-                .add_components_by_id(entity, &components)
-                .expect("mixed benchmark script slots");
         }
         if entity_index % 7 == 0 {
             world.set_active(entity, false);

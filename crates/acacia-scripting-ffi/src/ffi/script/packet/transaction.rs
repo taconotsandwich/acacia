@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use acacia_core::{ComponentTypeId, Resource};
+use acacia_core::Resource;
 use acacia_scripting_core::script_packet::limits::{
     MAX_ACTIVE_TRANSACTIONS_PER_TABLE_OR_SOURCE, MAX_ACTIVE_TRANSACTIONS_PER_WORLD,
     MAX_STAGED_TRANSACTION_BYTES, MAX_STAGED_WORLD_BYTES,
@@ -25,7 +25,8 @@ pub(super) enum TransactionLock {
 pub(super) enum PreparedSource {
     Script {
         identity: ScriptOwnerIdentity,
-        fixed_component: Option<ComponentTypeId>,
+        attachment_identity: u64,
+        topology_revision: u64,
         previous_payload: ReferencePayload,
         staged_dynamic: Option<DynamicScriptFields>,
         revisions: PreparedOwnerRevisionCommit,
@@ -60,6 +61,18 @@ pub(super) struct PreparedTransactionRegistry {
 impl Resource for PreparedTransactionRegistry {}
 
 impl PreparedTransactionRegistry {
+    pub(super) fn has_entity_lock(&self, entity_bits: u64) -> bool {
+        self.entries.values().any(|entry| {
+            matches!(
+                entry.lock,
+                TransactionLock::Table {
+                    entity_bits: locked_entity,
+                    ..
+                } if locked_entity == entity_bits
+            )
+        })
+    }
+
     pub(super) fn insert(&mut self, entry: PreparedEntry) -> PacketResult<u64> {
         if self.entries.len() >= MAX_ACTIVE_TRANSACTIONS_PER_WORLD {
             return Err(PacketFailure::new(

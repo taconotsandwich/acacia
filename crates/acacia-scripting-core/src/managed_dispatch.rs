@@ -5,12 +5,12 @@ use std::sync::{Mutex, MutexGuard};
 
 use crate::dispatch::ScriptDispatcher;
 use crate::script_packet::{
-    DispatchCollisionEntry, DispatchContactPoint2D, DispatchContactPoint3D, DispatchControlRecord,
-    DispatchLifecycleEntry, DispatchPhaseEntry, DispatchPhaseRecord, DispatchTriggerEntry, Opcode,
-    PacketBuilder, PacketStatus, PacketView, RetirementIdentity, RevisionExhausted,
-    ScriptDispatchControl, ScriptDispatchPhase, ScriptStorageEpoch, WireRange, WireRecord,
-    MAX_COLLECTION_ELEMENTS, MAX_PACKET_BYTES, MAX_PHASE_ENTRIES, MAX_TEXT_BYTES,
-    PACKET_HEADER_BYTES,
+    DispatchAttachmentEntry, DispatchCollisionEntry, DispatchContactPoint2D,
+    DispatchContactPoint3D, DispatchControlRecord, DispatchLifecycleEntry, DispatchPhaseEntry,
+    DispatchPhaseRecord, DispatchTriggerEntry, Opcode, PacketBuilder, PacketStatus, PacketView,
+    RetirementIdentity, RevisionExhausted, ScriptDispatchControl, ScriptDispatchPhase,
+    ScriptStorageEpoch, WireRange, WireRecord, MAX_COLLECTION_ELEMENTS, MAX_PACKET_BYTES,
+    MAX_PHASE_ENTRIES, MAX_TEXT_BYTES, PACKET_HEADER_BYTES,
 };
 
 const MIN_REVERSE_CAPACITY: usize = PACKET_HEADER_BYTES + MAX_TEXT_BYTES;
@@ -61,6 +61,9 @@ pub enum DispatchControlBatch {
         control: ScriptDispatchControl,
         entries: Vec<DispatchLifecycleEntry>,
     },
+    Attachments {
+        entries: Vec<DispatchAttachmentEntry>,
+    },
     RetireReferences {
         context_entity_bits: u64,
         entries: Vec<RetirementIdentity>,
@@ -80,6 +83,13 @@ pub enum DispatchControlBatch {
         entries: Vec<DispatchTriggerEntry>,
     },
 }
+
+#[derive(Default)]
+struct DeferredDispatchControls {
+    controls: Vec<DispatchControlBatch>,
+}
+
+impl Resource for DeferredDispatchControls {}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DispatchCollisionBatchEntry {
@@ -342,12 +352,57 @@ pub fn dispatch_phase(
     world.insert_resource(state);
     drop(dispatch_gate);
     if let Err(payload) = result {
+        world.remove_resource::<DeferredDispatchControls>();
         resume_unwind(payload);
     }
+    flush_deferred_dispatch_controls(world);
     true
 }
 
 pub fn dispatch_controls(world: &mut World, controls: &[DispatchControlBatch]) -> bool {
+    let dispatched = dispatch_controls_once(world, controls);
+    if dispatched {
+        flush_deferred_dispatch_controls(world);
+    }
+    dispatched
+}
+
+pub fn dispatch_or_defer_controls(world: &mut World, controls: Vec<DispatchControlBatch>) -> bool {
+    if controls.is_empty() {
+        return false;
+    }
+    if world
+        .get_resource::<ActiveManagedDispatchSerial>()
+        .is_some()
+    {
+        if let Some(deferred) = world.get_resource_mut::<DeferredDispatchControls>() {
+            deferred.controls.extend(controls);
+        } else {
+            world.insert_resource(DeferredDispatchControls { controls });
+        }
+        return true;
+    }
+    dispatch_controls(world, &controls)
+}
+
+fn flush_deferred_dispatch_controls(world: &mut World) {
+    loop {
+        let Some(deferred) = world.remove_resource::<DeferredDispatchControls>() else {
+            return;
+        };
+        if deferred.controls.is_empty() {
+            return;
+        }
+        for controls in deferred.controls.chunks(MAX_PHASE_ENTRIES) {
+            if !dispatch_controls_once(world, controls) {
+                world.remove_resource::<DeferredDispatchControls>();
+                return;
+            }
+        }
+    }
+}
+
+fn dispatch_controls_once(world: &mut World, controls: &[DispatchControlBatch]) -> bool {
     if controls.is_empty() {
         return false;
     }
@@ -411,6 +466,17 @@ pub fn dispatch_controls(world: &mut World, controls: &[DispatchControlBatch]) -
                         *control,
                         entries.len(),
                         DispatchLifecycleEntry::SIZE,
+                        0,
+                        0,
+                        0,
+                    )
+                }
+                DispatchControlBatch::Attachments { entries } => {
+                    assert!(!entries.is_empty());
+                    (
+                        ScriptDispatchControl::BindAttachment,
+                        entries.len(),
+                        DispatchAttachmentEntry::SIZE,
                         0,
                         0,
                         0,
@@ -537,6 +603,12 @@ pub fn dispatch_controls(world: &mut World, controls: &[DispatchControlBatch]) -
                         .expect("failed to encode lifecycle entries");
                     assert_record_range(encoded, record, DispatchLifecycleEntry::SIZE);
                 }
+                DispatchControlBatch::Attachments { entries } => {
+                    let encoded = builder
+                        .append_records(entries, "dispatch attachment entries")
+                        .expect("failed to encode attachment entries");
+                    assert_record_range(encoded, record, DispatchAttachmentEntry::SIZE);
+                }
                 DispatchControlBatch::RetireReferences { entries, .. } => {
                     let encoded = builder
                         .append_records(entries, "dispatch retirement entries")
@@ -627,6 +699,7 @@ pub fn dispatch_controls(world: &mut World, controls: &[DispatchControlBatch]) -
     world.insert_resource(state);
     drop(dispatch_gate);
     if let Err(payload) = result {
+        world.remove_resource::<DeferredDispatchControls>();
         resume_unwind(payload);
     }
     true

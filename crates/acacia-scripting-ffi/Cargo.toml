@@ -181,6 +181,7 @@ tracing.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 serde_json.workspace = true
+xxhash-rust.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio = { workspace = true, default-features = false, features = ["rt-multi-thread", "fs", "sync", "macros"] }
@@ -194,7 +195,6 @@ acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
 criterion.workspace = true
 crossbeam-channel.workspace = true
 tempfile.workspace = true
-xxhash-rust.workspace = true
 
 [[bench]]
 name = "dispatch_index"

@@ -7,11 +7,18 @@ use acacia_ecs::{ChangeReader, Disabled, DisabledByParent, Resource, World};
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
+use acacia_scripting_core::ManagedScriptStore;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct DispatchIndexKey {
     pub(crate) entity: Entity,
-    pub(crate) component_id: ComponentTypeId,
+    pub(crate) script_type_id: ScriptTypeId,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct DispatchAttachmentKey {
+    pub(crate) key: DispatchIndexKey,
+    pub(crate) attachment_identity: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -24,6 +31,7 @@ struct DispatchSortKey {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct IndexedScript {
     pub(crate) key: DispatchIndexKey,
+    pub(crate) attachment_identity: u64,
     pub(crate) gc_handle: u64,
     pub(crate) entity_bits: u64,
     pub(crate) callback_mask: u8,
@@ -52,7 +60,6 @@ pub struct ScriptDispatchIndex {
     activity_changes: ChangeReader,
     order_dirty: bool,
     phase_indexes_dirty: bool,
-    next_sequence: u64,
     observed_type_revision: u64,
     rebuild_count: u64,
     metadata_sync_count: u64,
@@ -74,7 +81,6 @@ impl ScriptDispatchIndex {
             activity_changes: ChangeReader::from_start(),
             order_dirty: false,
             phase_indexes_dirty: false,
-            next_sequence: 1,
             observed_type_revision,
             rebuild_count: 0,
             metadata_sync_count: 0,
@@ -90,40 +96,48 @@ impl ScriptDispatchIndex {
             return index;
         };
         let mut index = Self::empty(type_map.dispatch_revision());
-        for (registration_index, &(component_id, script_type_id)) in
-            type_map.iter_script_components().enumerate()
-        {
-            let execution_order = type_map.execution_order(script_type_id);
-            for (entity, pointer) in world.iter_component_by_id(component_id) {
-                let slot = unsafe { &*(pointer.cast::<ScriptSlot>()) };
-                if slot.gc_handle == 0 {
-                    continue;
-                }
-                let sort_key = DispatchSortKey {
-                    execution_order,
-                    registration_index: registration_index as u32,
-                    sequence: index.take_sequence(),
-                };
-                let key = DispatchIndexKey {
-                    entity,
-                    component_id,
-                };
-                let active_in_hierarchy = world.is_active_in_hierarchy(entity);
-                index.entries.push(DispatchEntry {
-                    sort_key,
-                    script: IndexedScript {
-                        key,
-                        gc_handle: slot.gc_handle,
-                        entity_bits: slot.entity_bits,
-                        callback_mask: slot.callback_mask,
-                        enabled: slot.enabled,
-                        started: slot.started,
-                        script_type_id: script_type_id.0,
-                        active_in_hierarchy,
-                        phase_active_in_hierarchy: active_in_hierarchy,
-                    },
-                });
+        let Some(store) = world.get_resource::<ManagedScriptStore>() else {
+            index.rebuild_count = 1;
+            return index;
+        };
+        for (entity, script_type_id, stored) in store.iter() {
+            let Some(registration_index) = type_map.dispatch_registration_index(script_type_id)
+            else {
+                continue;
+            };
+            let slot = stored.slot();
+            if slot.gc_handle == 0 {
+                continue;
             }
+            let execution_order = type_map.execution_order(script_type_id);
+            let sort_key = DispatchSortKey {
+                execution_order,
+                registration_index,
+                sequence: stored.insertion_sequence(),
+            };
+            let key = DispatchIndexKey {
+                entity,
+                script_type_id,
+            };
+            let active_in_hierarchy = world.is_active_in_hierarchy(entity);
+            index.entries.push(DispatchEntry {
+                sort_key,
+                script: IndexedScript {
+                    key,
+                    attachment_identity: stored.attachment_identity(),
+                    gc_handle: slot.gc_handle,
+                    entity_bits: slot.entity_bits,
+                    callback_mask: type_map
+                        .callback_mask(script_type_id)
+                        .unwrap_or(CallbackMask::ALL)
+                        .0,
+                    enabled: slot.enabled,
+                    started: slot.started,
+                    script_type_id: script_type_id.0,
+                    active_in_hierarchy,
+                    phase_active_in_hierarchy: active_in_hierarchy,
+                },
+            });
         }
         index.entries.sort_by_key(|entry| entry.sort_key);
         index.rebuild_derived_indexes();
@@ -136,22 +150,22 @@ impl ScriptDispatchIndex {
         &mut self,
         key: DispatchIndexKey,
         script_type_id: ScriptTypeId,
+        attachment_identity: u64,
+        insertion_sequence: u64,
         slot: &ScriptSlot,
         execution_order: i32,
         registration_index: u32,
         active_in_hierarchy: bool,
     ) {
         let existing_position = self.positions.get(&key).copied();
-        let sequence = existing_position
-            .map(|position| self.entries[position].sort_key.sequence)
-            .unwrap_or_else(|| self.take_sequence());
         let sort_key = DispatchSortKey {
             execution_order,
             registration_index,
-            sequence,
+            sequence: insertion_sequence,
         };
         let indexed = IndexedScript {
             key,
+            attachment_identity,
             gc_handle: slot.gc_handle,
             entity_bits: slot.entity_bits,
             callback_mask: slot.callback_mask,
@@ -178,20 +192,12 @@ impl ScriptDispatchIndex {
         self.phase_indexes_dirty = true;
     }
 
-    fn take_sequence(&mut self) -> u64 {
-        let sequence = self.next_sequence;
-        self.next_sequence = self.next_sequence.wrapping_add(1);
-        if self.next_sequence == 0 {
-            self.next_sequence = 1;
-        }
-        sequence
-    }
-
     pub(crate) fn upsert(
         &mut self,
         entity: Entity,
-        component_id: ComponentTypeId,
         script_type_id: ScriptTypeId,
+        attachment_identity: u64,
+        insertion_sequence: u64,
         slot: &ScriptSlot,
         type_map: &ScriptTypeMap,
         active_in_hierarchy: bool,
@@ -199,19 +205,21 @@ impl ScriptDispatchIndex {
         if slot.gc_handle == 0 {
             self.remove(DispatchIndexKey {
                 entity,
-                component_id,
+                script_type_id,
             });
             return;
         }
         let registration_index = type_map
-            .dispatch_registration_index(script_type_id, component_id)
+            .dispatch_registration_index(script_type_id)
             .unwrap_or(type_map.len() as u32);
         self.insert_with_metadata(
             DispatchIndexKey {
                 entity,
-                component_id,
+                script_type_id,
             },
             script_type_id,
+            attachment_identity,
+            insertion_sequence,
             slot,
             type_map.execution_order(script_type_id),
             registration_index,
@@ -267,11 +275,14 @@ impl ScriptDispatchIndex {
         }
     }
 
-    pub(crate) fn mark_started(&mut self, keys: &[DispatchIndexKey]) {
+    pub(crate) fn mark_started(&mut self, keys: &[DispatchAttachmentKey]) {
         let mut changed = false;
-        for key in keys {
-            if let Some(position) = self.positions.get(key).copied() {
+        for attachment in keys {
+            if let Some(position) = self.positions.get(&attachment.key).copied() {
                 let entry = &mut self.entries[position].script;
+                if entry.attachment_identity != attachment.attachment_identity {
+                    continue;
+                }
                 changed |= entry.started == 0;
                 entry.started = 1;
             }
@@ -399,7 +410,7 @@ impl ScriptDispatchIndex {
     pub(crate) fn collect_active_transitions(
         &mut self,
         world: &World,
-        transitions: &mut Vec<(u64, u64, u64, u8, bool)>,
+        transitions: &mut Vec<(DispatchAttachmentKey, u64, u64, u64, u8, bool)>,
     ) {
         let dirty = std::mem::take(&mut self.transition_activity_dirty);
         let mut live = Vec::with_capacity(dirty.len());
@@ -434,6 +445,10 @@ impl ScriptDispatchIndex {
             let entry = &mut self.entries[position].script;
             if active != entry.active_in_hierarchy && entry.enabled != 0 {
                 transitions.push((
+                    DispatchAttachmentKey {
+                        key: entry.key,
+                        attachment_identity: entry.attachment_identity,
+                    },
                     entry.gc_handle,
                     entry.entity_bits,
                     entry.script_type_id,
@@ -448,7 +463,7 @@ impl ScriptDispatchIndex {
 
     pub(crate) fn handles_for_entity(
         &self,
-        world: &World,
+        store: &ManagedScriptStore,
         entity: Entity,
         enabled_only: bool,
     ) -> Option<Vec<u64>> {
@@ -459,19 +474,9 @@ impl ScriptDispatchIndex {
             .filter_map(|position| {
                 let dispatch = &self.entries[position];
                 let entry = &dispatch.script;
-                let mut slot = std::mem::MaybeUninit::<ScriptSlot>::uninit();
-                let copied = unsafe {
-                    world.get_component_bytes_by_id(
-                        entry.key.entity,
-                        entry.key.component_id,
-                        slot.as_mut_ptr().cast::<u8>(),
-                        std::mem::size_of::<ScriptSlot>(),
-                    )
-                };
-                if copied != Some(std::mem::size_of::<ScriptSlot>()) {
-                    return None;
-                }
-                let slot = unsafe { slot.assume_init() };
+                let slot = store
+                    .get(entry.key.entity, entry.key.script_type_id)?
+                    .slot();
                 if slot.gc_handle == 0
                     || slot.entity_bits != entry.entity_bits
                     || (enabled_only && !slot.is_enabled())
@@ -485,14 +490,15 @@ impl ScriptDispatchIndex {
         Some(handles.into_iter().map(|(_, handle)| handle).collect())
     }
 
-    fn synchronize_metadata(&mut self, type_map: &ScriptTypeMap) {
+    fn synchronize_metadata(&mut self, world: &World) {
+        let type_map = world.resource::<ScriptTypeMap>();
         if self.observed_type_revision == type_map.dispatch_revision() {
             return;
         }
         let metadata: HashMap<ScriptTypeId, (i32, u32, u8)> = type_map
-            .iter_script_components()
+            .iter_script_types()
             .enumerate()
-            .map(|(registration_index, &(_, script_type_id))| {
+            .map(|(registration_index, &script_type_id)| {
                 (
                     script_type_id,
                     (
@@ -521,6 +527,70 @@ impl ScriptDispatchIndex {
             };
             true
         });
+        let mut indexed = self
+            .entries
+            .iter()
+            .map(|entry| entry.script.key)
+            .collect::<HashSet<_>>();
+        let missing = world
+            .get_resource::<ManagedScriptStore>()
+            .into_iter()
+            .flat_map(ManagedScriptStore::iter)
+            .filter_map(|(entity, script_type_id, stored)| {
+                let &(execution_order, registration_index, callback_mask) =
+                    metadata.get(&script_type_id)?;
+                let slot = *stored.slot();
+                let key = DispatchIndexKey {
+                    entity,
+                    script_type_id,
+                };
+                if slot.gc_handle == 0 || !indexed.insert(key) {
+                    return None;
+                }
+                let active_in_hierarchy = world.is_active_in_hierarchy(entity);
+                Some((
+                    key,
+                    stored.attachment_identity(),
+                    stored.insertion_sequence(),
+                    slot,
+                    execution_order,
+                    registration_index,
+                    callback_mask,
+                    active_in_hierarchy,
+                ))
+            })
+            .collect::<Vec<_>>();
+        for (
+            key,
+            attachment_identity,
+            insertion_sequence,
+            slot,
+            execution_order,
+            registration_index,
+            callback_mask,
+            active_in_hierarchy,
+        ) in missing
+        {
+            self.entries.push(DispatchEntry {
+                sort_key: DispatchSortKey {
+                    execution_order,
+                    registration_index,
+                    sequence: insertion_sequence,
+                },
+                script: IndexedScript {
+                    key,
+                    attachment_identity,
+                    gc_handle: slot.gc_handle,
+                    entity_bits: slot.entity_bits,
+                    callback_mask,
+                    enabled: slot.enabled,
+                    started: slot.started,
+                    script_type_id: key.script_type_id.0,
+                    active_in_hierarchy,
+                    phase_active_in_hierarchy: active_in_hierarchy,
+                },
+            });
+        }
         self.order_dirty = true;
         self.phase_indexes_dirty = true;
         self.observed_type_revision = type_map.dispatch_revision();
@@ -549,21 +619,16 @@ impl Resource for ScriptDispatchIndex {}
 #[derive(Default)]
 struct ScriptDispatchHooks {
     activity_installed: bool,
-    script_components: HashSet<ComponentTypeId>,
-    observed_type_revision: u64,
     #[cfg(test)]
-    registration_scan_count: u64,
+    installation_count: u64,
 }
 
 impl Resource for ScriptDispatchHooks {}
 
 fn install_dispatch_hooks(world: &mut World) {
-    let type_revision = world.resource::<ScriptTypeMap>().dispatch_revision();
     if world
         .get_resource::<ScriptDispatchHooks>()
-        .is_some_and(|hooks| {
-            hooks.activity_installed && hooks.observed_type_revision == type_revision
-        })
+        .is_some_and(|hooks| hooks.activity_installed)
     {
         return;
     }
@@ -572,99 +637,46 @@ fn install_dispatch_hooks(world: &mut World) {
         .remove_resource::<ScriptDispatchHooks>()
         .unwrap_or_default();
 
-    if !hooks.activity_installed {
-        for component_id in [
-            ComponentTypeId::of::<Disabled>(),
-            ComponentTypeId::of::<DisabledByParent>(),
-        ] {
-            world.on_add(
-                component_id,
-                ComponentHook {
-                    label: "script_dispatch_activity_added",
-                    callback: Arc::new(|world, entity| {
-                        if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
-                            index.mark_activity_dirty(entity);
-                        }
-                    }),
-                },
-            );
-            world.on_remove(
-                component_id,
-                ComponentHook {
-                    label: "script_dispatch_activity_removed",
-                    callback: Arc::new(|world, entity| {
-                        if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
-                            index.mark_activity_dirty(entity);
-                        }
-                    }),
-                },
-            );
-        }
-        hooks.activity_installed = true;
+    for component_id in [
+        ComponentTypeId::of::<Disabled>(),
+        ComponentTypeId::of::<DisabledByParent>(),
+    ] {
+        world.on_add(
+            component_id,
+            ComponentHook {
+                label: "script_dispatch_activity_added",
+                callback: Arc::new(|world, entity| {
+                    if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
+                        index.mark_activity_dirty(entity);
+                    }
+                }),
+            },
+        );
+        world.on_remove(
+            component_id,
+            ComponentHook {
+                label: "script_dispatch_activity_removed",
+                callback: Arc::new(|world, entity| {
+                    if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
+                        index.mark_activity_dirty(entity);
+                    }
+                }),
+            },
+        );
     }
+    hooks.activity_installed = true;
 
-    let script_components = world
-        .resource::<ScriptTypeMap>()
-        .iter_script_components()
-        .map(|&(component_id, _)| component_id)
-        .collect::<Vec<_>>();
     #[cfg(test)]
     {
-        hooks.registration_scan_count = hooks.registration_scan_count.wrapping_add(1);
+        hooks.installation_count = hooks.installation_count.wrapping_add(1);
     }
 
-    for component_id in script_components {
-        install_script_component_hook(world, &mut hooks, component_id);
-    }
-
-    hooks.observed_type_revision = type_revision;
-    world.insert_resource(hooks);
-}
-
-fn install_script_component_hook(
-    world: &mut World,
-    hooks: &mut ScriptDispatchHooks,
-    component_id: ComponentTypeId,
-) {
-    if !hooks.script_components.insert(component_id) {
-        return;
-    }
-    world.on_remove(
-        component_id,
-        ComponentHook {
-            label: "script_dispatch_slot_removed",
-            callback: Arc::new(move |world, entity| {
-                if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
-                    index.remove(DispatchIndexKey {
-                        entity,
-                        component_id,
-                    });
-                }
-            }),
-        },
-    );
-}
-
-fn ensure_script_component_hook(world: &mut World, component_id: ComponentTypeId) {
-    if world
-        .get_resource::<ScriptDispatchHooks>()
-        .is_some_and(|hooks| hooks.script_components.contains(&component_id))
-    {
-        return;
-    }
-    let mut hooks = world
-        .remove_resource::<ScriptDispatchHooks>()
-        .unwrap_or_default();
-    install_script_component_hook(world, &mut hooks, component_id);
     world.insert_resource(hooks);
 }
 
 pub(crate) fn ensure_dispatch_index(world: &mut World) -> bool {
     if world.get_resource::<ScriptTypeMap>().is_none() {
         world.remove_resource::<ScriptDispatchIndex>();
-        if let Some(hooks) = world.get_resource_mut::<ScriptDispatchHooks>() {
-            hooks.observed_type_revision = 0;
-        }
         return false;
     }
     install_dispatch_hooks(world);
@@ -684,7 +696,7 @@ pub(crate) fn ensure_dispatch_index(world: &mut World) -> bool {
     }
     let mut index = world.remove_resource::<ScriptDispatchIndex>().unwrap();
     if index.observed_type_revision != revision {
-        index.synchronize_metadata(world.resource::<ScriptTypeMap>());
+        index.synchronize_metadata(world);
     }
     index.prepare_dispatch();
     world.insert_resource(index);
@@ -694,19 +706,23 @@ pub(crate) fn ensure_dispatch_index(world: &mut World) -> bool {
 pub(crate) fn index_attached_script(
     world: &mut World,
     entity: Entity,
-    component_id: ComponentTypeId,
     script_type_id: ScriptTypeId,
     slot: &ScriptSlot,
 ) {
-    ensure_script_component_hook(world, component_id);
+    let attachment_metadata = world
+        .get_resource::<ManagedScriptStore>()
+        .and_then(|store| store.get(entity, script_type_id))
+        .map(|entry| (entry.attachment_identity(), entry.insertion_sequence()))
+        .unwrap_or((0, 0));
     let Some(mut index) = world.remove_resource::<ScriptDispatchIndex>() else {
         return;
     };
     if let Some(type_map) = world.get_resource::<ScriptTypeMap>() {
         index.upsert(
             entity,
-            component_id,
             script_type_id,
+            attachment_metadata.0,
+            attachment_metadata.1,
             slot,
             type_map,
             world.is_active_in_hierarchy(entity),
@@ -729,12 +745,12 @@ pub(crate) fn refresh_indexed_phase_activity(world: &mut World) -> bool {
 pub(crate) fn remove_indexed_script(
     world: &mut World,
     entity: Entity,
-    component_id: ComponentTypeId,
+    script_type_id: ScriptTypeId,
 ) {
     if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
         index.remove(DispatchIndexKey {
             entity,
-            component_id,
+            script_type_id,
         });
     }
 }
@@ -748,14 +764,14 @@ pub(crate) fn remove_indexed_entity(world: &mut World, entity: Entity) {
 pub(crate) fn set_indexed_enabled(
     world: &mut World,
     entity: Entity,
-    component_id: ComponentTypeId,
+    script_type_id: ScriptTypeId,
     enabled: bool,
 ) {
     if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
         index.set_enabled(
             DispatchIndexKey {
                 entity,
-                component_id,
+                script_type_id,
             },
             enabled,
         );
@@ -771,34 +787,30 @@ pub(crate) fn indexed_handles_for_entity(
         return Some(Vec::new());
     }
     world.get_resource::<ScriptDispatchIndex>().map(|index| {
+        let Some(store) = world.get_resource::<ManagedScriptStore>() else {
+            return Vec::new();
+        };
         index
-            .handles_for_entity(world, entity, enabled_only)
+            .handles_for_entity(store, entity, enabled_only)
             .unwrap_or_default()
     })
 }
 
 #[cfg(test)]
 mod tests {
-    use std::alloc::Layout;
-
     use acacia_scripting_core::script_host::GCHandle;
+    use acacia_scripting_core::ManagedScriptEntry;
 
     use super::*;
 
     const LAYOUT_FINGERPRINT: u64 = 0x2c9e_4971_a62f_8d10;
 
-    fn register(
-        map: &mut ScriptTypeMap,
-        script_type_id: ScriptTypeId,
-        component_id: ComponentTypeId,
-        mask: CallbackMask,
-    ) {
+    fn register(map: &mut ScriptTypeMap, script_type_id: ScriptTypeId, mask: CallbackMask) {
         map.register(
             script_type_id,
             format!("Script{}", script_type_id.0),
             LAYOUT_FINGERPRINT,
             mask,
-            component_id,
         );
     }
 
@@ -809,39 +821,23 @@ mod tests {
         slot
     }
 
-    fn register_slot_component(world: &mut World, name: &'static str) -> ComponentTypeId {
-        let component_id = ComponentTypeId::next_dynamic();
-        world.component_registry_mut().register_by_id(
-            component_id,
-            Layout::new::<ScriptSlot>(),
-            None,
-            None,
-            name,
-        );
-        component_id
-    }
-
     #[test]
-    fn steady_dispatch_hook_installation_scans_once_per_registration_revision() {
+    fn dispatch_activity_hooks_install_once_across_metadata_revisions() {
         let mut world = World::new();
         world.register_component::<Disabled>("Disabled");
         world.register_component::<DisabledByParent>("DisabledByParent");
 
-        let first_component = register_slot_component(&mut world, "FirstCachedScript");
         let mut map = ScriptTypeMap::new();
         register(
             &mut map,
             ScriptTypeId(1),
-            first_component,
             CallbackMask(CallbackMask::CB_UPDATE),
         );
         world.insert_resource(map);
 
         assert!(ensure_dispatch_index(&mut world));
         assert_eq!(
-            world
-                .resource::<ScriptDispatchHooks>()
-                .registration_scan_count,
+            world.resource::<ScriptDispatchHooks>().installation_count,
             1
         );
 
@@ -849,108 +845,81 @@ mod tests {
             assert!(ensure_dispatch_index(&mut world));
         }
         assert_eq!(
-            world
-                .resource::<ScriptDispatchHooks>()
-                .registration_scan_count,
+            world.resource::<ScriptDispatchHooks>().installation_count,
             1
         );
 
-        let second_component = register_slot_component(&mut world, "SecondCachedScript");
         register(
             world.resource_mut::<ScriptTypeMap>(),
             ScriptTypeId(2),
-            second_component,
             CallbackMask(CallbackMask::CB_FIXED),
         );
         assert!(ensure_dispatch_index(&mut world));
 
         let hooks = world.resource::<ScriptDispatchHooks>();
-        assert_eq!(hooks.registration_scan_count, 2);
-        assert!(hooks.script_components.contains(&first_component));
-        assert!(hooks.script_components.contains(&second_component));
+        assert_eq!(hooks.installation_count, 1);
     }
 
     #[test]
-    fn replacing_or_removing_type_map_invalidates_dispatch_hook_cache() {
+    fn replacing_or_removing_type_map_preserves_installed_activity_hooks() {
         let mut world = World::new();
         world.register_component::<Disabled>("Disabled");
         world.register_component::<DisabledByParent>("DisabledByParent");
 
-        let first_component = register_slot_component(&mut world, "OriginalMapScript");
         let mut original_map = ScriptTypeMap::new();
-        register(
-            &mut original_map,
-            ScriptTypeId(10),
-            first_component,
-            CallbackMask::ALL,
-        );
+        register(&mut original_map, ScriptTypeId(10), CallbackMask::ALL);
         world.insert_resource(original_map);
         assert!(ensure_dispatch_index(&mut world));
 
-        let replacement_component = register_slot_component(&mut world, "ReplacementMapScript");
         let mut replacement_map = ScriptTypeMap::new();
-        register(
-            &mut replacement_map,
-            ScriptTypeId(20),
-            replacement_component,
-            CallbackMask::ALL,
-        );
+        register(&mut replacement_map, ScriptTypeId(20), CallbackMask::ALL);
         world.insert_resource(replacement_map);
         assert!(ensure_dispatch_index(&mut world));
 
         let hooks = world.resource::<ScriptDispatchHooks>();
-        assert_eq!(hooks.registration_scan_count, 2);
-        assert!(hooks.script_components.contains(&replacement_component));
+        assert_eq!(hooks.installation_count, 1);
 
         world.remove_resource::<ScriptTypeMap>();
         assert!(!ensure_dispatch_index(&mut world));
+        assert!(world.get_resource::<ScriptDispatchIndex>().is_none());
         assert_eq!(
-            world
-                .resource::<ScriptDispatchHooks>()
-                .observed_type_revision,
-            0
+            world.resource::<ScriptDispatchHooks>().installation_count,
+            1
         );
 
-        let restored_component = register_slot_component(&mut world, "RestoredMapScript");
         let mut restored_map = ScriptTypeMap::new();
-        register(
-            &mut restored_map,
-            ScriptTypeId(30),
-            restored_component,
-            CallbackMask::ALL,
-        );
+        register(&mut restored_map, ScriptTypeId(30), CallbackMask::ALL);
         world.insert_resource(restored_map);
         assert!(ensure_dispatch_index(&mut world));
 
         let hooks = world.resource::<ScriptDispatchHooks>();
-        assert_eq!(hooks.registration_scan_count, 3);
-        assert!(hooks.script_components.contains(&restored_component));
+        assert_eq!(hooks.installation_count, 1);
     }
 
     #[test]
     fn metadata_revision_reorders_without_rebuilding() {
         let type_a = ScriptTypeId(1);
         let type_b = ScriptTypeId(2);
-        let component_a = ComponentTypeId(100);
-        let component_b = ComponentTypeId(200);
         let mut map = ScriptTypeMap::new();
-        register(&mut map, type_a, component_a, CallbackMask::ALL);
-        register(&mut map, type_b, component_b, CallbackMask::ALL);
+        register(&mut map, type_a, CallbackMask::ALL);
+        register(&mut map, type_b, CallbackMask::ALL);
         let entity_a = Entity::new(1, 1);
         let entity_b = Entity::new(2, 1);
         let mut index = ScriptDispatchIndex::empty(map.dispatch_revision());
         index.upsert(
             entity_b,
-            component_b,
             type_b,
+            20,
+            20,
             &slot(entity_b, 20, CallbackMask::ALL),
             &map,
             true,
         );
         index.upsert(
             entity_a,
-            component_a,
             type_a,
+            10,
+            10,
             &slot(entity_a, 10, CallbackMask::ALL),
             &map,
             true,
@@ -967,13 +936,16 @@ mod tests {
         map.set_execution_order(type_b, -10);
         index.upsert(
             entity_a,
-            component_a,
             type_a,
+            10,
+            10,
             &slot(entity_a, 10, CallbackMask::ALL),
             &map,
             true,
         );
-        index.synchronize_metadata(&map);
+        let mut world = World::new();
+        world.insert_resource(map);
+        index.synchronize_metadata(&world);
         index.prepare_dispatch();
 
         assert_eq!(
@@ -988,63 +960,205 @@ mod tests {
     }
 
     #[test]
+    fn metadata_sync_readds_live_storage_when_type_is_reregistered() {
+        let script_type = ScriptTypeId(21);
+        let mut world = World::new();
+        world.register_component::<Disabled>("Disabled");
+        world.register_component::<DisabledByParent>("DisabledByParent");
+        let mut map = ScriptTypeMap::new();
+        register(&mut map, script_type, CallbackMask(CallbackMask::CB_UPDATE));
+        world.insert_resource(map);
+        let entity = world.spawn();
+        let script_slot = slot(entity, 21, CallbackMask(CallbackMask::CB_UPDATE));
+        let mut store = ManagedScriptStore::new();
+        store
+            .insert(
+                entity,
+                script_type,
+                ManagedScriptEntry::new(script_slot, Vec::new()),
+                0,
+            )
+            .unwrap();
+        world.insert_resource(store);
+
+        assert!(ensure_dispatch_index(&mut world));
+        assert_eq!(world.resource::<ScriptDispatchIndex>().len(), 1);
+
+        let map = world.resource_mut::<ScriptTypeMap>();
+        map.begin_registration_set();
+        map.commit_registration_set();
+        assert!(ensure_dispatch_index(&mut world));
+        assert!(world.resource::<ScriptDispatchIndex>().is_empty());
+        assert!(world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, script_type));
+
+        let map = world.resource_mut::<ScriptTypeMap>();
+        map.begin_registration_set();
+        register(map, script_type, CallbackMask(CallbackMask::CB_FIXED));
+        map.commit_registration_set();
+        assert!(ensure_dispatch_index(&mut world));
+
+        let index = world.resource::<ScriptDispatchIndex>();
+        assert_eq!(index.len(), 1);
+        assert_eq!(
+            index
+                .tick_phase(CallbackMask::CB_FIXED)
+                .map(|entry| entry.gc_handle)
+                .collect::<Vec<_>>(),
+            vec![21]
+        );
+        assert_eq!(
+            index
+                .update_phase()
+                .map(|entry| entry.gc_handle)
+                .collect::<Vec<_>>(),
+            Vec::<u64>::new()
+        );
+    }
+
+    #[test]
+    fn full_rebuild_uses_registered_callback_mask_instead_of_stale_slot_mask() {
+        let script_type = ScriptTypeId(22);
+        let mut world = World::new();
+        world.register_component::<Disabled>("Disabled");
+        world.register_component::<DisabledByParent>("DisabledByParent");
+        let mut map = ScriptTypeMap::new();
+        register(&mut map, script_type, CallbackMask(CallbackMask::CB_FIXED));
+        world.insert_resource(map);
+        let entity = world.spawn();
+        let stale_slot = slot(entity, 22, CallbackMask(CallbackMask::CB_LATE));
+        let mut store = ManagedScriptStore::new();
+        store
+            .insert(
+                entity,
+                script_type,
+                ManagedScriptEntry::new(stale_slot, Vec::new()),
+                0,
+            )
+            .unwrap();
+        world.insert_resource(store);
+
+        assert!(ensure_dispatch_index(&mut world));
+
+        let index = world.resource::<ScriptDispatchIndex>();
+        let entry = index.ordered().next().expect("rebuilt script entry");
+        assert_eq!(entry.callback_mask, CallbackMask::CB_FIXED);
+        assert_eq!(index.tick_phase(CallbackMask::CB_FIXED).count(), 1);
+        assert_eq!(index.tick_phase(CallbackMask::CB_LATE).count(), 0);
+    }
+
+    #[test]
+    fn delayed_placeholder_adoption_keeps_store_order_after_rebuild() {
+        let script_type = ScriptTypeId(22);
+        let mask = CallbackMask(CallbackMask::CB_UPDATE);
+        let mut world = World::new();
+        world.register_component::<Disabled>("Disabled");
+        world.register_component::<DisabledByParent>("DisabledByParent");
+        let early = world.spawn();
+        let late = world.spawn();
+
+        let mut map = ScriptTypeMap::new();
+        register(&mut map, script_type, mask);
+        world.insert_resource(map);
+
+        let placeholder = slot(early, 0, mask);
+        let late_slot = slot(late, 20, mask);
+        let mut store = ManagedScriptStore::new();
+        store
+            .insert(
+                early,
+                script_type,
+                ManagedScriptEntry::new(placeholder, Vec::new()),
+                0,
+            )
+            .unwrap();
+        store
+            .insert(
+                late,
+                script_type,
+                ManagedScriptEntry::new(late_slot, Vec::new()),
+                0,
+            )
+            .unwrap();
+        world.insert_resource(store);
+
+        assert!(ensure_dispatch_index(&mut world));
+        let adopted = slot(early, 10, mask);
+        assert!(world
+            .resource_mut::<ManagedScriptStore>()
+            .adopt_neutralized(early, script_type, adopted, 0)
+            .unwrap());
+        index_attached_script(&mut world, early, script_type, &adopted);
+        assert!(ensure_dispatch_index(&mut world));
+        let hot_order = world
+            .resource::<ScriptDispatchIndex>()
+            .ordered()
+            .map(|entry| entry.gc_handle)
+            .collect::<Vec<_>>();
+        assert_eq!(hot_order, vec![10, 20]);
+
+        world.remove_resource::<ScriptDispatchIndex>();
+        assert!(ensure_dispatch_index(&mut world));
+        let rebuilt_order = world
+            .resource::<ScriptDispatchIndex>()
+            .ordered()
+            .map(|entry| entry.gc_handle)
+            .collect::<Vec<_>>();
+        assert_eq!(rebuilt_order, hot_order);
+    }
+
+    #[test]
     fn enable_remove_and_entity_lookup_are_incremental() {
         let script_type = ScriptTypeId(3);
-        let component = ComponentTypeId(300);
         let mut map = ScriptTypeMap::new();
-        register(&mut map, script_type, component, CallbackMask::ALL);
+        register(&mut map, script_type, CallbackMask::ALL);
         let mut world = World::new();
-        world.component_registry_mut().register_by_id(
-            component,
-            Layout::new::<ScriptSlot>(),
-            None,
-            None,
-            "IndexedLookupScript",
-        );
         let entity = world.spawn();
         let script_slot = slot(entity, 30, CallbackMask::ALL);
-        unsafe {
-            world
-                .add_component_by_id(
-                    entity,
-                    component,
-                    (&script_slot as *const ScriptSlot).cast::<u8>(),
-                    std::mem::size_of::<ScriptSlot>(),
-                )
-                .expect("script slot");
-        }
+        let mut store = ManagedScriptStore::new();
+        store
+            .insert(
+                entity,
+                script_type,
+                ManagedScriptEntry::new(script_slot, Vec::new()),
+                0,
+            )
+            .unwrap();
+        world.insert_resource(store);
         let mut index = ScriptDispatchIndex::empty(map.dispatch_revision());
-        index.upsert(entity, component, script_type, &script_slot, &map, true);
+        index.upsert(entity, script_type, 30, 30, &script_slot, &map, true);
 
         assert_eq!(
-            index.handles_for_entity(&world, entity, true),
+            index.handles_for_entity(world.resource::<ManagedScriptStore>(), entity, true),
             Some(vec![30])
         );
-        unsafe {
-            let slot = world
-                .get_component_ptr_mut_by_id(entity, component)
-                .expect("script slot")
-                .cast::<ScriptSlot>();
-            (*slot).enabled = 0;
-        }
+        world
+            .resource_mut::<ManagedScriptStore>()
+            .get_mut(entity, script_type)
+            .unwrap()
+            .set_enabled(false);
         index.set_enabled(
             DispatchIndexKey {
                 entity,
-                component_id: component,
+                script_type_id: script_type,
             },
             false,
         );
         assert_eq!(
-            index.handles_for_entity(&world, entity, true),
+            index.handles_for_entity(world.resource::<ManagedScriptStore>(), entity, true),
             Some(Vec::new())
         );
         assert_eq!(
-            index.handles_for_entity(&world, entity, false),
+            index.handles_for_entity(world.resource::<ManagedScriptStore>(), entity, false),
             Some(vec![30])
         );
         index.remove_entity(entity);
         assert!(index.is_empty());
-        assert_eq!(index.handles_for_entity(&world, entity, false), None);
+        assert_eq!(
+            index.handles_for_entity(world.resource::<ManagedScriptStore>(), entity, false),
+            None
+        );
     }
 
     #[test]
@@ -1054,56 +1168,23 @@ mod tests {
         let fixed_type = ScriptTypeId(11);
         let late_type = ScriptTypeId(12);
         let idle_type = ScriptTypeId(13);
-        let update_component = ComponentTypeId(410);
-        let fixed_component = ComponentTypeId(411);
-        let late_component = ComponentTypeId(412);
-        let idle_component = ComponentTypeId(413);
-        register(
-            &mut map,
-            update_type,
-            update_component,
-            CallbackMask(CallbackMask::CB_UPDATE),
-        );
-        register(
-            &mut map,
-            fixed_type,
-            fixed_component,
-            CallbackMask(CallbackMask::CB_FIXED),
-        );
-        register(
-            &mut map,
-            late_type,
-            late_component,
-            CallbackMask(CallbackMask::CB_LATE),
-        );
-        register(&mut map, idle_type, idle_component, CallbackMask(0));
+        register(&mut map, update_type, CallbackMask(CallbackMask::CB_UPDATE));
+        register(&mut map, fixed_type, CallbackMask(CallbackMask::CB_FIXED));
+        register(&mut map, late_type, CallbackMask(CallbackMask::CB_LATE));
+        register(&mut map, idle_type, CallbackMask(0));
         let entity = Entity::new(4, 1);
         let mut index = ScriptDispatchIndex::empty(map.dispatch_revision());
-        for (component_id, script_type_id, handle, mask) in [
-            (
-                update_component,
-                update_type,
-                10,
-                CallbackMask(CallbackMask::CB_UPDATE),
-            ),
-            (
-                fixed_component,
-                fixed_type,
-                11,
-                CallbackMask(CallbackMask::CB_FIXED),
-            ),
-            (
-                late_component,
-                late_type,
-                12,
-                CallbackMask(CallbackMask::CB_LATE),
-            ),
-            (idle_component, idle_type, 13, CallbackMask(0)),
+        for (script_type_id, handle, mask) in [
+            (update_type, 10, CallbackMask(CallbackMask::CB_UPDATE)),
+            (fixed_type, 11, CallbackMask(CallbackMask::CB_FIXED)),
+            (late_type, 12, CallbackMask(CallbackMask::CB_LATE)),
+            (idle_type, 13, CallbackMask(0)),
         ] {
             index.upsert(
                 entity,
-                component_id,
                 script_type_id,
+                handle,
+                handle,
                 &slot(entity, handle, mask),
                 &map,
                 true,
@@ -1137,24 +1218,26 @@ mod tests {
     #[test]
     fn started_start_only_script_leaves_update_phase_index() {
         let script_type = ScriptTypeId(14);
-        let component = ComponentTypeId(414);
         let mask = CallbackMask(CallbackMask::CB_START);
         let mut map = ScriptTypeMap::new();
-        register(&mut map, script_type, component, mask);
+        register(&mut map, script_type, mask);
         let entity = Entity::new(14, 1);
         let mut script_slot = slot(entity, 14, mask);
         script_slot.started = 0;
         let key = DispatchIndexKey {
             entity,
-            component_id: component,
+            script_type_id: script_type,
         };
         let mut index = ScriptDispatchIndex::empty(map.dispatch_revision());
-        index.upsert(entity, component, script_type, &script_slot, &map, true);
+        index.upsert(entity, script_type, 14, 14, &script_slot, &map, true);
         index.prepare_dispatch();
 
         assert_eq!(index.update_phase().count(), 1);
 
-        index.mark_started(&[key]);
+        index.mark_started(&[DispatchAttachmentKey {
+            key,
+            attachment_identity: 14,
+        }]);
         index.prepare_dispatch();
 
         assert_eq!(index.update_phase().count(), 0);
@@ -1168,44 +1251,31 @@ mod tests {
         world.register_component::<Disabled>("Disabled");
         world.register_component::<DisabledByParent>("DisabledByParent");
         world.insert_resource(ScriptTypeMap::new());
+        world.insert_resource(ManagedScriptStore::new());
         assert!(ensure_dispatch_index(&mut world));
         let initial_rebuilds = world
             .resource::<ScriptDispatchIndex>()
             .derived_rebuild_count;
 
         let script_type = ScriptTypeId(15);
-        let component = ComponentTypeId::next_dynamic();
         let mask = CallbackMask(CallbackMask::CB_UPDATE);
-        world.component_registry_mut().register_by_id(
-            component,
-            Layout::new::<ScriptSlot>(),
-            None,
-            None,
-            "HotAttachedScript",
-        );
-        register(
-            world.resource_mut::<ScriptTypeMap>(),
-            script_type,
-            component,
-            mask,
-        );
+        register(world.resource_mut::<ScriptTypeMap>(), script_type, mask);
 
         let mut entities = Vec::with_capacity(SCRIPT_COUNT);
         for index in 0..SCRIPT_COUNT {
             let entity = world.spawn();
             let handle = u64::try_from(index).expect("stress handle") + 1;
             let script_slot = slot(entity, handle, mask);
-            unsafe {
-                world
-                    .add_component_by_id(
-                        entity,
-                        component,
-                        (&script_slot as *const ScriptSlot).cast::<u8>(),
-                        std::mem::size_of::<ScriptSlot>(),
-                    )
-                    .expect("hot-attached script slot");
-            }
-            index_attached_script(&mut world, entity, component, script_type, &script_slot);
+            world
+                .resource_mut::<ManagedScriptStore>()
+                .insert(
+                    entity,
+                    script_type,
+                    ManagedScriptEntry::new(script_slot, Vec::new()),
+                    0,
+                )
+                .unwrap();
+            index_attached_script(&mut world, entity, script_type, &script_slot);
             entities.push(entity);
         }
 
@@ -1226,7 +1296,11 @@ mod tests {
 
         let prepared_rebuilds = index.derived_rebuild_count;
         for entity in entities {
-            assert_eq!(world.remove_component_by_id(entity, component), Ok(true));
+            assert!(world
+                .resource_mut::<ManagedScriptStore>()
+                .remove(entity, script_type)
+                .is_some());
+            remove_indexed_script(&mut world, entity, script_type);
         }
         let index = world.resource::<ScriptDispatchIndex>();
         assert!(index.is_empty());
@@ -1244,42 +1318,38 @@ mod tests {
     #[test]
     fn activity_and_slot_hooks_update_only_the_affected_entity() {
         let script_type = ScriptTypeId(20);
-        let component = ComponentTypeId(420);
         let mut map = ScriptTypeMap::new();
         register(
             &mut map,
             script_type,
-            component,
             CallbackMask(CallbackMask::CB_UPDATE | CallbackMask::CB_ON_DISABLE),
         );
         let mut world = World::new();
         world.register_component::<Disabled>("Disabled");
         world.register_component::<DisabledByParent>("DisabledByParent");
-        world.component_registry_mut().register_by_id(
-            component,
-            Layout::new::<ScriptSlot>(),
-            None,
-            None,
-            "HookedScript",
-        );
         let entity = world.spawn();
         let script_slot = slot(
             entity,
             20,
             CallbackMask(CallbackMask::CB_UPDATE | CallbackMask::CB_ON_DISABLE),
         );
-        unsafe {
-            world
-                .add_component_by_id(
-                    entity,
-                    component,
-                    (&script_slot as *const ScriptSlot).cast::<u8>(),
-                    std::mem::size_of::<ScriptSlot>(),
-                )
-                .expect("script slot");
-        }
+        let mut store = ManagedScriptStore::new();
+        store
+            .insert(
+                entity,
+                script_type,
+                ManagedScriptEntry::new(script_slot, Vec::new()),
+                0,
+            )
+            .unwrap();
+        world.insert_resource(store);
         world.insert_resource(map);
         assert!(ensure_dispatch_index(&mut world));
+        let attachment_identity = world
+            .resource::<ManagedScriptStore>()
+            .get(entity, script_type)
+            .unwrap()
+            .attachment_identity();
 
         world.set_active(entity, false);
         assert!(refresh_indexed_phase_activity(&mut world));
@@ -1298,6 +1368,13 @@ mod tests {
         assert_eq!(
             transitions,
             vec![(
+                DispatchAttachmentKey {
+                    key: DispatchIndexKey {
+                        entity,
+                        script_type_id: script_type,
+                    },
+                    attachment_identity,
+                },
                 20,
                 script_slot.entity_bits,
                 20,
@@ -1335,7 +1412,11 @@ mod tests {
                 .phase_active_in_hierarchy
         );
 
-        assert!(world.remove_component_by_id(entity, component).is_ok());
+        assert!(world
+            .resource_mut::<ManagedScriptStore>()
+            .remove(entity, script_type)
+            .is_some());
+        remove_indexed_script(&mut world, entity, script_type);
         assert!(world.resource::<ScriptDispatchIndex>().is_empty());
     }
 }

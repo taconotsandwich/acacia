@@ -17,10 +17,9 @@ use acacia_scripting_core::field_map::{
 #[cfg(feature = "scripting")]
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 #[cfg(feature = "scripting")]
-use acacia_scripting_core::DynamicScriptFields;
-#[cfg(feature = "scripting")]
 use acacia_scripting_core::{
-    PendingScriptFieldOrigin, PendingScriptFields, ReferencePayload, ScriptReferenceTable,
+    ManagedScriptStore, PendingScriptFieldOrigin, PendingScriptFields, ReferencePayload,
+    ScriptReferenceTable,
 };
 use uuid::Uuid;
 
@@ -29,6 +28,8 @@ use crate::file::{
     component_storage_key, encode_component_payload, NodeData, NodeFile, NodeHeader, NodeSettings,
     SerializedReferenceTable, Transform2DData, Transform3DData,
 };
+#[cfg(feature = "scripting")]
+use crate::file::{set_script_table_enabled, SCRIPT_METADATA_TABLE};
 use crate::instance::NodeInstance;
 use crate::plugin::{node_dimension, NodeDimension};
 use crate::registry::NodeComponentRegistry;
@@ -322,6 +323,24 @@ fn collect_reference_table(
 }
 
 #[cfg(feature = "scripting")]
+fn pending_script_storage_error(
+    node: Uuid,
+    script: &str,
+    strict_reference_graph: bool,
+    message: String,
+) -> NodeError {
+    if strict_reference_graph {
+        NodeError::ReferenceTable { node, message }
+    } else {
+        NodeError::ScriptStorage {
+            node,
+            script: script.to_string(),
+            message,
+        }
+    }
+}
+
+#[cfg(feature = "scripting")]
 pub(crate) fn collect_script_tables(
     world: &World,
     entity: Entity,
@@ -332,58 +351,135 @@ pub(crate) fn collect_script_tables(
         .get_component::<ScriptReferenceTable>(entity)
         .is_some_and(|table| !table.is_empty());
 
-    if let Some(stm) = world.get_resource::<ScriptTypeMap>() {
-        let field_map = world.get_resource::<FieldMapResource>();
-
-        for (script_component_id, script_type_id) in stm.iter_script_components() {
-            if !world.has_component_by_id(entity, *script_component_id) {
-                continue;
+    if let Some(store) = world.get_resource::<ManagedScriptStore>() {
+        for (script_type_id, script) in store.scripts_for_entity(entity) {
+            let script_label = format!("{:#018x}", script_type_id.0);
+            let stm =
+                world
+                    .get_resource::<ScriptTypeMap>()
+                    .ok_or_else(|| NodeError::ScriptStorage {
+                        node: node_id,
+                        script: script_label.clone(),
+                        message: "the managed script type registry is absent".to_string(),
+                    })?;
+            let script_name =
+                stm.type_name(script_type_id)
+                    .ok_or_else(|| NodeError::ScriptStorage {
+                        node: node_id,
+                        script: script_label.clone(),
+                        message: "the live store entry is not registered".to_string(),
+                    })?;
+            let field_map = world.get_resource::<FieldMapResource>().ok_or_else(|| {
+                NodeError::ScriptStorage {
+                    node: node_id,
+                    script: script_name.to_string(),
+                    message: "the authoritative field map is absent".to_string(),
+                }
+            })?;
+            let entry =
+                field_map
+                    .get_by_id(script_type_id.0)
+                    .ok_or_else(|| NodeError::ScriptStorage {
+                        node: node_id,
+                        script: script_name.to_string(),
+                        message: "the authoritative field-map layout is absent".to_string(),
+                    })?;
+            let info = stm
+                .get(script_type_id)
+                .expect("registered script type has metadata");
+            let packet_layout = field_map
+                .script_packet_layout_id(script_type_id.0)
+                .map_err(|message| NodeError::ScriptStorage {
+                    node: node_id,
+                    script: script_name.to_string(),
+                    message: format!("the authoritative packet metadata is invalid: {message}"),
+                })?;
+            let field_map_name_matches = field_map
+                .get_by_name(script_name)
+                .is_some_and(|named| named.type_id == script_type_id.0);
+            let layout_matches = packet_layout == info.layout_fingerprint
+                && info.layout_fingerprint == entry.layout_fingerprint
+                && info.user_field_size == entry.blob_size as usize
+                && info.field_blob_alignment == entry.blob_alignment as usize
+                && info.field_blob_size == script.fixed_fields().len()
+                && field_map_name_matches;
+            if !layout_matches {
+                return Err(NodeError::ScriptStorage {
+                    node: node_id,
+                    script: script_name.to_string(),
+                    message: "the live fixed-field storage does not match the registered field-map layout"
+                        .to_string(),
+                });
             }
 
-            let Some(script_name) = stm.type_name(*script_type_id) else {
-                continue;
-            };
-
-            let mut fields = toml::Table::new();
-            if let Some(field_map) = field_map {
-                if let (Some(blob_component_id), Some(entry)) = (
-                    stm.field_blob_component_id(*script_type_id),
-                    field_map.get_by_id(script_type_id.0),
-                ) {
-                    let blob_size = stm.field_blob_size(*script_type_id);
-                    let mut blob = vec![0u8; blob_size];
-                    let copied = unsafe {
-                        world.get_component_bytes_by_id(
-                            entity,
-                            blob_component_id,
-                            blob.as_mut_ptr(),
-                            blob.len(),
-                        )
-                    };
-                    if copied.is_some() {
-                        fields = blob_to_toml(&blob, &entry.fields);
-                    }
-                }
-
-                if let (Some(dynamic), Some(entry)) = (
-                    world.get_component::<DynamicScriptFields>(entity),
-                    field_map.get_by_id(script_type_id.0),
-                ) {
-                    for field in &entry.dynamic_fields {
-                        let Some(value) = dynamic.get(script_type_id.0, &field.name) else {
-                            continue;
-                        };
-
-                        let toml_value = dynamic_binary_to_toml(&value.bytes, field);
-
-                        if let Some(toml_value) = toml_value {
-                            fields.insert(field.name.clone(), toml_value);
-                        }
-                    }
-                }
+            let mut fields = blob_to_toml(script.fixed_fields(), &entry.fields);
+            let omitted_fixed = entry
+                .fields
+                .iter()
+                .find(|field| !fields.contains_key(&field.name));
+            if let Some(field) = omitted_fixed {
+                return Err(NodeError::ScriptStorage {
+                    node: node_id,
+                    script: script_name.to_string(),
+                    message: format!(
+                        "fixed field {:?} could not be encoded from live storage",
+                        field.name
+                    ),
+                });
+            }
+            if fields.len() != entry.fields.len() {
+                return Err(NodeError::ScriptStorage {
+                    node: node_id,
+                    script: script_name.to_string(),
+                    message: "the authoritative fixed-field layout contains duplicate field names"
+                        .to_string(),
+                });
+            }
+            let dynamic = store
+                .dynamic_fields(entity)
+                .expect("managed script entity owns dynamic field storage");
+            if let Some((unknown, _)) = dynamic
+                .iter_script(script_type_id.0)
+                .find(|(name, _)| !entry.dynamic_fields.iter().any(|field| field.name == *name))
+            {
+                return Err(NodeError::ScriptStorage {
+                    node: node_id,
+                    script: script_name.to_string(),
+                    message: format!(
+                        "stored dynamic field {unknown:?} has no authoritative field-map layout"
+                    ),
+                });
             }
 
-            scripts.insert(script_name.to_string(), toml::Value::Table(fields));
+            for field in &entry.dynamic_fields {
+                let Some(value) = dynamic.get(script_type_id.0, &field.name) else {
+                    continue;
+                };
+                let toml_value = dynamic_binary_to_toml(&value.bytes, field).ok_or_else(|| {
+                    NodeError::ScriptStorage {
+                        node: node_id,
+                        script: script_name.to_string(),
+                        message: format!(
+                            "stored dynamic field {:?} does not match its authoritative layout",
+                            field.name
+                        ),
+                    }
+                })?;
+                fields.insert(field.name.clone(), toml_value);
+            }
+            set_script_table_enabled(&mut fields, script.slot().is_enabled());
+            if scripts
+                .insert(script_name.to_string(), toml::Value::Table(fields))
+                .is_some()
+            {
+                return Err(NodeError::ScriptStorage {
+                    node: node_id,
+                    script: script_name.to_string(),
+                    message:
+                        "multiple live store entries resolve to the same canonical script name"
+                            .to_string(),
+                });
+            }
         }
     }
 
@@ -393,6 +489,7 @@ pub(crate) fn collect_script_tables(
         pending_entries.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
         let mut canonical_sources = HashMap::<String, String>::new();
         for (authored_name, blob) in pending_entries {
+            let pending_enabled = pending.is_enabled(authored_name).unwrap_or(true);
             let script_name = field_map
                 .and_then(|map| map.canonical_name_for_authored(authored_name))
                 .unwrap_or(authored_name);
@@ -420,56 +517,106 @@ pub(crate) fn collect_script_tables(
                 let Some(entry) =
                     field_map.and_then(|field_map| field_map.get_by_name(script_name))
                 else {
-                    if strict_reference_graph {
-                        return Err(NodeError::ReferenceTable {
-                            node: node_id,
-                            message: format!(
-                                "pending script owner {script_name:?} has no authoritative field-map layout; reference reachability is unknown"
-                            ),
-                        });
-                    }
-                    continue;
+                    return Err(pending_script_storage_error(
+                        node_id,
+                        script_name,
+                        strict_reference_graph,
+                        format!(
+                            "pending script owner {script_name:?} has no authoritative field-map layout; reference reachability is unknown"
+                        ),
+                    ));
                 };
                 if blob.len() != entry.blob_size as usize {
-                    if strict_reference_graph {
-                        return Err(NodeError::ReferenceTable {
-                            node: node_id,
-                            message: format!(
-                                "pending script owner {script_name:?} has {} fixed bytes; authoritative layout requires {}",
-                                blob.len(), entry.blob_size
-                            ),
-                        });
-                    }
-                    continue;
+                    return Err(pending_script_storage_error(
+                        node_id,
+                        script_name,
+                        strict_reference_graph,
+                        format!(
+                            "pending script owner {script_name:?} has {} fixed bytes; authoritative layout requires {}",
+                            blob.len(), entry.blob_size
+                        ),
+                    ));
                 }
                 let mut fields = blob_to_toml(blob, &entry.fields);
-                if let Some(dynamic) = world.get_component::<DynamicScriptFields>(entity) {
+                if let Some(field) = entry
+                    .fields
+                    .iter()
+                    .find(|field| !fields.contains_key(&field.name))
+                {
+                    return Err(pending_script_storage_error(
+                        node_id,
+                        script_name,
+                        strict_reference_graph,
+                        format!(
+                            "fixed field {:?} could not be encoded from pending storage",
+                            field.name
+                        ),
+                    ));
+                }
+                if fields.len() != entry.fields.len() {
+                    return Err(pending_script_storage_error(
+                        node_id,
+                        script_name,
+                        strict_reference_graph,
+                        "the authoritative fixed-field layout contains duplicate field names"
+                            .to_string(),
+                    ));
+                }
+                if let Some(dynamic) = world
+                    .get_resource::<ManagedScriptStore>()
+                    .and_then(|store| store.dynamic_fields(entity))
+                {
+                    if let Some((unknown, _)) =
+                        dynamic.iter_script(entry.type_id).find(|(name, _)| {
+                            !entry.dynamic_fields.iter().any(|field| field.name == *name)
+                        })
+                    {
+                        return Err(pending_script_storage_error(
+                            node_id,
+                            script_name,
+                            strict_reference_graph,
+                            format!(
+                                "stored dynamic field {unknown:?} has no authoritative field-map layout"
+                            ),
+                        ));
+                    }
                     for field in &entry.dynamic_fields {
                         let Some(value) = dynamic.get(entry.type_id, &field.name) else {
                             continue;
                         };
-                        if let Some(value) = dynamic_binary_to_toml(&value.bytes, field) {
-                            fields.insert(field.name.clone(), value);
-                        }
+                        let value = dynamic_binary_to_toml(&value.bytes, field).ok_or_else(|| {
+                            pending_script_storage_error(
+                                node_id,
+                                script_name,
+                                strict_reference_graph,
+                                format!(
+                                    "stored dynamic field {:?} does not match its authoritative layout",
+                                    field.name
+                                ),
+                            )
+                        })?;
+                        fields.insert(field.name.clone(), value);
                     }
                 }
+                set_script_table_enabled(&mut fields, pending_enabled);
                 scripts.insert(script_name.to_owned(), toml::Value::Table(fields));
                 continue;
             }
-            let toml_str = match std::str::from_utf8(blob) {
-                Ok(value) => std::borrow::Cow::Borrowed(value),
-                Err(error) if strict_reference_graph => {
-                    return Err(NodeError::ReferenceTable {
-                        node: node_id,
-                        message: format!(
-                            "pending script owner {script_name:?} is not valid UTF-8: {error}"
-                        ),
-                    });
-                }
-                Err(_) => String::from_utf8_lossy(blob),
-            };
+            let toml_str = std::str::from_utf8(blob).map_err(|error| {
+                pending_script_storage_error(
+                    node_id,
+                    script_name,
+                    strict_reference_graph,
+                    format!("pending script owner {script_name:?} is not valid UTF-8: {error}"),
+                )
+            })?;
             match toml::from_str::<toml::Value>(&toml_str) {
                 Ok(mut value) => {
+                    let enabled = pending_enabled
+                        && value
+                            .as_table()
+                            .map(crate::file::script_table_enabled)
+                            .unwrap_or(true);
                     let entry = field_map.and_then(|field_map| field_map.get_by_name(script_name));
                     if let (Some(entry), Some(table)) = (entry, value.as_table()) {
                         let normalized = canonicalize_authored_script_table(table, entry).map_err(
@@ -493,17 +640,19 @@ pub(crate) fn collect_script_tables(
                         }
                         continue;
                     }
+                    if let Some(table) = value.as_table_mut() {
+                        set_script_table_enabled(table, enabled);
+                    }
                     scripts.insert(script_name.to_owned(), value);
                 }
-                Err(error) if strict_reference_graph => {
-                    return Err(NodeError::ReferenceTable {
-                        node: node_id,
-                        message: format!(
-                            "pending script owner {script_name:?} has invalid TOML: {error}"
-                        ),
-                    });
+                Err(error) => {
+                    return Err(pending_script_storage_error(
+                        node_id,
+                        script_name,
+                        strict_reference_graph,
+                        format!("pending script owner {script_name:?} has invalid TOML: {error}"),
+                    ));
                 }
-                Err(_) => {}
             }
         }
     }
@@ -527,6 +676,9 @@ fn merge_active_authored_script_table(
     }
 
     for (name, value) in authored {
+        if name == SCRIPT_METADATA_TABLE {
+            continue;
+        }
         let recognized = entry.fields.iter().any(|field| field.name == name.as_str())
             || entry
                 .dynamic_fields
@@ -541,6 +693,9 @@ fn merge_active_authored_script_table(
 #[cfg(feature = "scripting")]
 fn merge_unknown_table_entries(live: &mut toml::Table, authored: &toml::Table) {
     for (name, value) in authored {
+        if name == SCRIPT_METADATA_TABLE {
+            continue;
+        }
         live.entry(name.clone()).or_insert_with(|| value.clone());
     }
 }
@@ -1051,8 +1206,6 @@ mod tests {
     use super::*;
     use crate::registry::NodeComponentRegistry;
     use acacia_api_desc::{FieldDescriptor, FieldType};
-    #[cfg(feature = "scripting")]
-    use acacia_core::ComponentTypeId;
     use acacia_ecs::hierarchy::{Children, Parent};
     use acacia_ecs::transform2d::LocalTransform2D;
     use acacia_ecs::transform3d::LocalTransform3D;
@@ -1061,15 +1214,17 @@ mod tests {
     use acacia_scripting_core::field_map::{
         dynamic_toml_to_binary, AggregateLeaf, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
         FieldEntry, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING,
+        FIELD_TAG_REFERENCE_RID,
     };
     #[cfg(feature = "scripting")]
     use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
     #[cfg(feature = "scripting")]
-    use acacia_scripting_core::DynamicFieldValue;
+    use acacia_scripting_core::{
+        DynamicFieldValue, DynamicScriptFields, FfiEntity, GCHandle, ManagedScriptEntry,
+        ManagedScriptStore, ScriptSlot,
+    };
     use glam::{Quat, Vec2, Vec3};
     use serde::{Deserialize, Serialize};
-    #[cfg(feature = "scripting")]
-    use std::alloc::Layout;
     use uuid::Uuid;
 
     #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -1090,6 +1245,31 @@ mod tests {
     #[cfg(feature = "scripting")]
     fn canonical_field_blob(entry: FieldBlobEntry) -> FieldBlobEntry {
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(entry).unwrap()
+    }
+
+    #[cfg(feature = "scripting")]
+    fn insert_managed_script(
+        world: &mut World,
+        entity: Entity,
+        script_type_id: ScriptTypeId,
+        fixed_fields: Vec<u8>,
+        dynamic_fields: DynamicScriptFields,
+    ) {
+        if world.get_resource::<ManagedScriptStore>().is_none() {
+            world.insert_resource(ManagedScriptStore::new());
+        }
+        let fixed_size = fixed_fields.len();
+        let slot = ScriptSlot::new(GCHandle(1), FfiEntity::from(entity).0, CallbackMask::ALL);
+        let store = world.resource_mut::<ManagedScriptStore>();
+        store
+            .insert(
+                entity,
+                script_type_id,
+                ManagedScriptEntry::new(slot, fixed_fields),
+                fixed_size,
+            )
+            .unwrap();
+        *store.dynamic_fields_mut(entity).unwrap() = dynamic_fields;
     }
 
     /// Spawn a 3D node: stamps the authoritative `NodeDimension::D3` marker and
@@ -1173,15 +1353,6 @@ mod tests {
         world.assign_id(entity);
 
         let script_type_id = ScriptTypeId(0xD1A0_0001);
-        let script_component_id = ComponentTypeId::next_dynamic();
-        world.component_registry_mut().register_by_id(
-            script_component_id,
-            Layout::new::<u8>(),
-            None,
-            None,
-            "ScriptSlot",
-        );
-
         let field_entry = canonical_field_blob(FieldBlobEntry {
             type_id: script_type_id.0,
             layout_fingerprint: 0,
@@ -1199,7 +1370,6 @@ mod tests {
             "DynamicScript".to_string(),
             field_entry.layout_fingerprint,
             CallbackMask::ALL,
-            script_component_id,
         );
         world.insert_resource(script_types);
 
@@ -1215,19 +1385,10 @@ mod tests {
                 DynamicFieldValue::binary(bytes),
             );
         }
-        world.register_component::<DynamicScriptFields>("DynamicScriptFields");
-        world.add_component(entity, dynamic);
-
         let mut field_map = FieldMapResource::from_entries(vec![field_entry]);
         field_map.register_name("DynamicScript".to_string(), script_type_id.0);
         world.insert_resource(field_map);
-
-        let script_marker = 1u8;
-        unsafe {
-            world
-                .add_component_by_id(entity, script_component_id, &script_marker as *const u8, 1)
-                .unwrap();
-        }
+        insert_managed_script(&mut world, entity, script_type_id, Vec::new(), dynamic);
 
         let mut pending = PendingScriptFields::default();
         pending.insert_authored(
@@ -1428,7 +1589,7 @@ mod tests {
 
     #[cfg(feature = "scripting")]
     #[test]
-    fn save_scripts_from_active_ecs_field_blob() {
+    fn save_scripts_from_active_managed_script_store() {
         let mut world = setup_world();
         let registry = NodeComponentRegistry::new();
 
@@ -1436,24 +1597,6 @@ mod tests {
         world.assign_id(entity);
 
         let script_type_id = ScriptTypeId(0xA11CE);
-        let script_component_id = ComponentTypeId::next_dynamic();
-        world.component_registry_mut().register_by_id(
-            script_component_id,
-            Layout::new::<u8>(),
-            None,
-            None,
-            "ScriptSlot",
-        );
-
-        let blob_component_id = ComponentTypeId::next_dynamic();
-        world.component_registry_mut().register_by_id(
-            blob_component_id,
-            Layout::from_size_align(4, 4).unwrap(),
-            None,
-            None,
-            "ScriptFieldBlob",
-        );
-
         let field_entry = canonical_field_blob(FieldBlobEntry {
             type_id: script_type_id.0,
             layout_fingerprint: 0,
@@ -1486,16 +1629,14 @@ mod tests {
             "EnemyAI".to_string(),
             field_entry.layout_fingerprint,
             CallbackMask::ALL,
-            script_component_id,
         );
-        script_types.register_field_blob(script_type_id, blob_component_id, 4, 4);
+        script_types.register_field_blob(script_type_id, 4, 4, 4);
         world.insert_resource(script_types);
 
         let mut field_map = FieldMapResource::from_entries(vec![field_entry]);
         field_map.register_name("EnemyAI".to_string(), script_type_id.0);
         world.insert_resource(field_map);
 
-        let script_marker = 1u8;
         let speed = 2.5f32.to_le_bytes();
         let mut dynamic_fields = DynamicScriptFields::default();
         let mut label = Vec::new();
@@ -1506,16 +1647,18 @@ mod tests {
             "label".to_string(),
             DynamicFieldValue::binary(label),
         );
-        unsafe {
-            world
-                .add_component_by_id(entity, script_component_id, &script_marker as *const u8, 1)
-                .unwrap();
-            world
-                .add_component_by_id(entity, blob_component_id, speed.as_ptr(), speed.len())
-                .unwrap();
-        }
-        world.register_component::<DynamicScriptFields>("DynamicScriptFields");
-        world.add_component(entity, dynamic_fields);
+        insert_managed_script(
+            &mut world,
+            entity,
+            script_type_id,
+            speed.to_vec(),
+            dynamic_fields,
+        );
+        world
+            .resource_mut::<ManagedScriptStore>()
+            .get_mut(entity, script_type_id)
+            .unwrap()
+            .set_enabled(false);
         let mut pending = PendingScriptFields::default();
         pending.insert_authored(
             "EnemyAI".to_string(),
@@ -1544,6 +1687,266 @@ mod tests {
             script.get("label").and_then(toml::Value::as_str),
             Some("brute")
         );
+        assert!(!crate::file::script_table_enabled(script));
+    }
+
+    #[cfg(feature = "scripting")]
+    #[test]
+    fn save_rejects_live_store_entries_without_authoritative_metadata() {
+        let mut world = setup_world();
+        let registry = NodeComponentRegistry::new();
+        let entity = spawn_3d(&mut world, LocalTransform3D::default());
+        world.assign_id(entity);
+        let script_type_id = ScriptTypeId(0xBAD5_7000);
+        insert_managed_script(
+            &mut world,
+            entity,
+            script_type_id,
+            vec![1, 2, 3, 4],
+            DynamicScriptFields::default(),
+        );
+
+        let error = save_node(
+            &world,
+            &registry,
+            Uuid::new_v4(),
+            "Missing metadata",
+            &[entity],
+        )
+        .unwrap_err();
+        assert!(matches!(error, NodeError::ScriptStorage { .. }));
+        assert!(error.to_string().contains("type registry is absent"));
+
+        let mut script_types = ScriptTypeMap::new();
+        script_types.register(
+            script_type_id,
+            "MissingMap".to_string(),
+            1,
+            CallbackMask::ALL,
+        );
+        script_types.register_field_blob(script_type_id, 4, 4, 4);
+        world.insert_resource(script_types);
+        let error = save_node(
+            &world,
+            &registry,
+            Uuid::new_v4(),
+            "Missing field map",
+            &[entity],
+        )
+        .unwrap_err();
+        assert!(matches!(error, NodeError::ScriptStorage { .. }));
+        assert!(error.to_string().contains("field map is absent"));
+    }
+
+    #[cfg(feature = "scripting")]
+    #[test]
+    fn save_rejects_unencodable_pending_scripts_without_reference_tables() {
+        for case in [
+            "missing-layout",
+            "mismatched-size",
+            "invalid-utf8",
+            "invalid-toml",
+        ] {
+            let mut world = setup_world();
+            let registry = NodeComponentRegistry::new();
+            let entity = spawn_3d(&mut world, LocalTransform3D::default());
+            world.assign_id(entity);
+            let mut pending = PendingScriptFields::default();
+
+            match case {
+                "missing-layout" => {
+                    pending.insert_materialized("Game.Pending".to_string(), Vec::new());
+                }
+                "mismatched-size" => {
+                    let type_id = 0xBAD5_7100;
+                    let entry = canonical_field_blob(FieldBlobEntry {
+                        type_id,
+                        layout_fingerprint: 0,
+                        type_aliases: vec![],
+                        blob_size: 4,
+                        blob_alignment: 4,
+                        fields: vec![FieldEntry {
+                            type_tag: 0,
+                            ecs_offset: 0,
+                            name: "Value".to_string(),
+                            aliases: vec![],
+                        }],
+                        dynamic_fields: vec![],
+                        default_blob: vec![0; 4],
+                        dynamic_defaults: vec![],
+                    });
+                    let mut field_map = FieldMapResource::from_entries(vec![entry]);
+                    field_map.register_name("Game.Pending".to_string(), type_id);
+                    world.insert_resource(field_map);
+                    pending.insert_materialized("Game.Pending".to_string(), vec![1, 2, 3]);
+                }
+                "invalid-utf8" => {
+                    pending.insert_authored("Game.Pending".to_string(), vec![0xff]);
+                }
+                "invalid-toml" => {
+                    pending.insert_authored(
+                        "Game.Pending".to_string(),
+                        b"Value = [not valid".to_vec(),
+                    );
+                }
+                _ => unreachable!(),
+            }
+            PendingScriptFields::register(&mut world);
+            world.add_component(entity, pending);
+
+            let error = save_node(
+                &world,
+                &registry,
+                Uuid::new_v4(),
+                "Pending failure",
+                &[entity],
+            )
+            .unwrap_err();
+            assert!(
+                matches!(error, NodeError::ScriptStorage { .. }),
+                "{case}: {error}"
+            );
+        }
+    }
+
+    #[cfg(feature = "scripting")]
+    #[test]
+    fn save_rejects_invalid_pending_dynamic_payload_without_reference_table() {
+        let mut world = setup_world();
+        let registry = NodeComponentRegistry::new();
+        let entity = spawn_3d(&mut world, LocalTransform3D::default());
+        world.assign_id(entity);
+        let pending_type_id = 0xBAD5_7200;
+        let carrier_type_id = ScriptTypeId(0xBAD5_7201);
+        let pending_entry = canonical_field_blob(FieldBlobEntry {
+            type_id: pending_type_id,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 0,
+            blob_alignment: 1,
+            fields: vec![],
+            dynamic_fields: vec![DynamicFieldEntry {
+                kind: DynamicFieldKind::Scalar,
+                element_tag: 0,
+                key_tag: 0,
+                value_tag: DYNAMIC_TAG_STRING,
+                name: "Label".to_string(),
+                aliases: vec![],
+                element_layout: vec![],
+                key_layout: vec![],
+                value_layout: vec![],
+            }],
+            default_blob: vec![],
+            dynamic_defaults: vec![],
+        });
+        let carrier_entry = canonical_field_blob(FieldBlobEntry {
+            type_id: carrier_type_id.0,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 0,
+            blob_alignment: 1,
+            fields: vec![],
+            dynamic_fields: vec![],
+            default_blob: vec![],
+            dynamic_defaults: vec![],
+        });
+        let carrier_fingerprint = carrier_entry.layout_fingerprint;
+        let mut field_map = FieldMapResource::from_entries(vec![pending_entry, carrier_entry]);
+        field_map.register_name("Game.Pending".to_string(), pending_type_id);
+        field_map.register_name("Game.Carrier".to_string(), carrier_type_id.0);
+        world.insert_resource(field_map);
+        let mut script_types = ScriptTypeMap::new();
+        script_types.register(
+            carrier_type_id,
+            "Game.Carrier".to_string(),
+            carrier_fingerprint,
+            CallbackMask::ALL,
+        );
+        script_types.register_field_blob(carrier_type_id, 0, 1, 0);
+        world.insert_resource(script_types);
+
+        let mut dynamic = DynamicScriptFields::default();
+        dynamic.set(
+            pending_type_id,
+            "Label".to_string(),
+            DynamicFieldValue::binary(vec![1, 2, 3]),
+        );
+        insert_managed_script(&mut world, entity, carrier_type_id, Vec::new(), dynamic);
+        let mut pending = PendingScriptFields::default();
+        pending.insert_materialized("Game.Pending".to_string(), Vec::new());
+        PendingScriptFields::register(&mut world);
+        world.add_component(entity, pending);
+
+        let error = save_node(
+            &world,
+            &registry,
+            Uuid::new_v4(),
+            "Pending dynamic failure",
+            &[entity],
+        )
+        .unwrap_err();
+        assert!(matches!(error, NodeError::ScriptStorage { .. }));
+        assert!(error
+            .to_string()
+            .contains("does not match its authoritative layout"));
+    }
+
+    #[cfg(feature = "scripting")]
+    #[test]
+    fn save_rejects_fixed_fields_that_cannot_be_encoded() {
+        let mut world = setup_world();
+        let registry = NodeComponentRegistry::new();
+        let entity = spawn_3d(&mut world, LocalTransform3D::default());
+        world.assign_id(entity);
+        let script_type_id = ScriptTypeId(0xBAD5_7001);
+        let field_entry = canonical_field_blob(FieldBlobEntry {
+            type_id: script_type_id.0,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 8,
+            blob_alignment: 8,
+            fields: vec![FieldEntry {
+                type_tag: FIELD_TAG_REFERENCE_RID,
+                ecs_offset: 0,
+                name: "Target".to_string(),
+                aliases: vec![],
+            }],
+            dynamic_fields: vec![],
+            default_blob: vec![0; 8],
+            dynamic_defaults: vec![],
+        });
+        let mut script_types = ScriptTypeMap::new();
+        script_types.register(
+            script_type_id,
+            "InvalidReferenceOwner".to_string(),
+            field_entry.layout_fingerprint,
+            CallbackMask::ALL,
+        );
+        script_types.register_field_blob(script_type_id, 8, 8, 8);
+        world.insert_resource(script_types);
+        let mut field_map = FieldMapResource::from_entries(vec![field_entry]);
+        field_map.register_name("InvalidReferenceOwner".to_string(), script_type_id.0);
+        world.insert_resource(field_map);
+        insert_managed_script(
+            &mut world,
+            entity,
+            script_type_id,
+            u64::MAX.to_le_bytes().to_vec(),
+            DynamicScriptFields::default(),
+        );
+
+        let error = save_node(
+            &world,
+            &registry,
+            Uuid::new_v4(),
+            "Invalid fixed field",
+            &[entity],
+        )
+        .unwrap_err();
+        assert!(matches!(error, NodeError::ScriptStorage { .. }));
+        assert!(error
+            .to_string()
+            .contains("fixed field \"Target\" could not be encoded"));
     }
 
     #[cfg(feature = "scripting")]
@@ -1726,33 +2129,42 @@ mod tests {
         world.assign_id(entity);
 
         let type_id = 0xC10E_u64;
-        let mut field_map =
-            FieldMapResource::from_entries(vec![canonical_field_blob(FieldBlobEntry {
-                type_id,
-                layout_fingerprint: 0,
-                type_aliases: vec![],
-                blob_size: 4,
-                blob_alignment: 4,
-                fields: vec![FieldEntry {
-                    type_tag: 0,
-                    ecs_offset: 0,
-                    name: "speed".to_string(),
-                    aliases: vec![],
-                }],
-                dynamic_fields: vec![DynamicFieldEntry {
-                    kind: DynamicFieldKind::Scalar,
-                    element_tag: 0,
-                    key_tag: 0,
-                    value_tag: DYNAMIC_TAG_STRING,
-                    name: "label".to_string(),
-                    aliases: vec![],
-                    element_layout: Vec::new(),
-                    key_layout: Vec::new(),
-                    value_layout: Vec::new(),
-                }],
-                default_blob: vec![0; 4],
-                dynamic_defaults: Vec::new(),
-            })]);
+        let field_entry = canonical_field_blob(FieldBlobEntry {
+            type_id,
+            layout_fingerprint: 0,
+            type_aliases: vec![],
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                type_tag: 0,
+                ecs_offset: 0,
+                name: "speed".to_string(),
+                aliases: vec![],
+            }],
+            dynamic_fields: vec![DynamicFieldEntry {
+                kind: DynamicFieldKind::Scalar,
+                element_tag: 0,
+                key_tag: 0,
+                value_tag: DYNAMIC_TAG_STRING,
+                name: "label".to_string(),
+                aliases: vec![],
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            }],
+            default_blob: vec![0; 4],
+            dynamic_defaults: Vec::new(),
+        });
+        let mut script_types = ScriptTypeMap::new();
+        script_types.register(
+            ScriptTypeId(type_id),
+            "EnemyAI".to_string(),
+            field_entry.layout_fingerprint,
+            CallbackMask::ALL,
+        );
+        script_types.register_field_blob(ScriptTypeId(type_id), 4, 4, 4);
+        world.insert_resource(script_types);
+        let mut field_map = FieldMapResource::from_entries(vec![field_entry]);
         field_map.register_name("EnemyAI".to_string(), type_id);
         world.insert_resource(field_map);
 
@@ -1769,13 +2181,25 @@ mod tests {
             "label".to_string(),
             DynamicFieldValue::binary(label),
         );
-        world.register_component::<DynamicScriptFields>("DynamicScriptFields");
-        world.add_component(entity, dynamic);
+        insert_managed_script(
+            &mut world,
+            entity,
+            ScriptTypeId(type_id),
+            2.5f32.to_le_bytes().to_vec(),
+            dynamic,
+        );
+        let store = world.resource_mut::<ManagedScriptStore>();
+        store
+            .get_mut(entity, ScriptTypeId(type_id))
+            .unwrap()
+            .set_enabled(false);
+        store.neutralize(entity, ScriptTypeId(type_id));
 
         let tree = save_node(&world, &registry, Uuid::new_v4(), "Clone", &[entity]).unwrap();
         let script = tree.nodes[0].scripts["EnemyAI"].as_table().unwrap();
         assert_eq!(script["speed"].as_float(), Some(2.5));
         assert_eq!(script["label"].as_str(), Some("brute"));
+        assert!(!crate::file::script_table_enabled(script));
     }
 
     #[cfg(feature = "scripting")]

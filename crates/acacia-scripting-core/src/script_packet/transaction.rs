@@ -379,6 +379,35 @@ impl PreparedReferenceTransaction {
         Ok(())
     }
 
+    pub fn validated_commit(
+        &self,
+        plan_digest: PlanDigest,
+        retirement_digest: PlanDigest,
+        validated_retirement_count: u32,
+        handles: &[PreparedCommitHandle],
+    ) -> Result<Self, PreparedTransactionError> {
+        let mut validated = Self {
+            base_owner: self.base_owner,
+            base_revision: self.base_revision,
+            staged_table: self.staged_table.staged_snapshot(),
+            source: self.source,
+            source_payload: self.source_payload.clone(),
+            adoptions: self.adoptions.clone(),
+            retirements: self.retirements.clone(),
+            state: self.state,
+            sweep_staged: self.sweep_staged,
+            digest: self.digest,
+            retirement_digest: self.retirement_digest,
+        };
+        validated.validate_commit(
+            plan_digest,
+            retirement_digest,
+            validated_retirement_count,
+            handles,
+        )?;
+        Ok(validated)
+    }
+
     pub fn commit_existing(
         self,
         live: &mut ScriptReferenceTable,
@@ -963,6 +992,39 @@ mod tests {
             transaction.validate_commit(PlanDigest::new(1, 2), retirement_digest, 0, &[]),
             Err(PreparedTransactionError::PlanNotFetched)
         ));
+    }
+
+    #[test]
+    fn validated_commit_leaves_the_retryable_transaction_fetched() {
+        let table = ScriptReferenceTable::new(Arc::new(ReferenceSchema::empty()));
+        let owner = table.owner();
+        let retirements = Vec::new();
+        let digest = PlanDigest::new(1, 2);
+        let retirement_digest = digest_retirements(digest, &retirements).unwrap();
+        let mut transaction = PreparedReferenceTransaction {
+            base_owner: owner,
+            base_revision: 0,
+            staged_table: table,
+            source: ReferenceMutationSource::script(5),
+            source_payload: ReferencePayload::default(),
+            adoptions: Vec::new(),
+            retirements,
+            state: PreparedTransactionState::Prepared,
+            sweep_staged: true,
+            digest,
+            retirement_digest,
+        };
+        transaction.mark_fetched().unwrap();
+
+        let validated = transaction
+            .validated_commit(digest, retirement_digest, 0, &[])
+            .unwrap();
+
+        assert_eq!(transaction.state(), PreparedTransactionState::Fetched);
+        assert_eq!(validated.state(), PreparedTransactionState::Ready);
+        assert!(transaction
+            .validated_commit(digest, retirement_digest, 0, &[])
+            .is_ok());
     }
 
     #[test]

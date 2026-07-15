@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use acacia_core::{ComponentTypeId, Entity};
+use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::ffi::world_ptr::enter_world_ptr;
@@ -35,9 +35,12 @@ use acacia_scripting_core::script_packet::wire::{
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{
-    DynamicScriptFields, FfiEntity, ReferenceId, ReferencePayload, ScriptReferenceTable, StatusCode,
+    DynamicFieldValue, FfiEntity, FfiGCHandle, FfiScriptTypeId, ManagedScriptEntry,
+    ManagedScriptStore, PendingScriptFields, ReferenceId, ReferencePayload, ScriptReferenceTable,
+    ScriptSlot, StatusCode,
 };
 
+use super::install::live_handles;
 use super::owner::entity_from_bits;
 use super::transaction::PreparedTransactionRegistry;
 use super::{abort_expired_transactions, acacia_script_exchange};
@@ -214,18 +217,11 @@ unsafe extern "C" fn capture_retirement_dispatch(packet_ptr: *mut u8, packet_len
     u32::from(PacketStatus::Ok)
 }
 
-#[derive(Clone, Copy)]
-struct ScriptA;
-
-#[derive(Clone, Copy)]
-struct ScriptB;
-
 struct Fixture {
     world: World,
     entity: Entity,
     owner_a: OwnerKey,
     owner_b: Option<OwnerKey>,
-    fixed_a: ComponentTypeId,
 }
 
 impl Fixture {
@@ -245,10 +241,6 @@ impl Fixture {
                 .layout_fingerprint
         };
         let mut world = World::new();
-        let component_a = world.register_clonable_component::<ScriptA>("PacketTestScriptA");
-        let component_b =
-            two_scripts.then(|| world.register_clonable_component::<ScriptB>("PacketTestScriptB"));
-        world.register_clonable_component::<DynamicScriptFields>("DynamicScriptFields");
         ScriptReferenceTable::register(&mut world);
 
         let mut types = ScriptTypeMap::new();
@@ -257,15 +249,13 @@ impl Fixture {
             "Packet.TestA".to_owned(),
             layout_fingerprint(TYPE_A),
             CallbackMask::NONE,
-            component_a,
         );
-        if let Some(component_b) = component_b {
+        if two_scripts {
             types.register(
                 ScriptTypeId(TYPE_B),
                 "Packet.TestB".to_owned(),
                 layout_fingerprint(TYPE_B),
                 CallbackMask::NONE,
-                component_b,
             );
         }
         world.insert_resource(types);
@@ -279,72 +269,108 @@ impl Fixture {
                 StatusCode::Ok
             );
         }
-        let fixed_a = world
-            .resource::<ScriptTypeMap>()
-            .field_blob_component_id(ScriptTypeId(TYPE_A))
-            .unwrap();
-        let fixed_b = two_scripts.then(|| {
-            world
-                .resource::<ScriptTypeMap>()
-                .field_blob_component_id(ScriptTypeId(TYPE_B))
-                .unwrap()
-        });
         let fields = FieldMapResource::from_metadata(metadata);
         let layout_a = fields.script_packet_layout_id(TYPE_A).unwrap();
         let layout_b = two_scripts.then(|| fields.script_packet_layout_id(TYPE_B).unwrap());
         world.insert_resource(fields);
         world.insert_resource(ScriptStorageEpoch::default());
         world.insert_resource(ActiveManagedDispatchSerial::new(DISPATCH_SERIAL).unwrap());
+        world.insert_resource(ManagedScriptStore::new());
 
         let entity = world.spawn();
-        world.add_component(entity, ScriptA);
-        world.add_component(entity, DynamicScriptFields::default());
-        if two_scripts {
-            world.add_component(entity, ScriptB);
-        }
-        add_fixed(&mut world, entity, fixed_a, &[0; 8]);
-        if let Some(fixed_b) = fixed_b {
-            add_fixed(&mut world, entity, fixed_b, &[0; 8]);
-        }
         let entity_bits = FfiEntity::from(entity).0;
+        world
+            .resource_mut::<ManagedScriptStore>()
+            .insert(
+                entity,
+                ScriptTypeId(TYPE_A),
+                ManagedScriptEntry::new(
+                    ScriptSlot::new(GCHandle(1), entity_bits, CallbackMask::NONE),
+                    vec![0; 8],
+                ),
+                8,
+            )
+            .unwrap();
+        if two_scripts {
+            world
+                .resource_mut::<ManagedScriptStore>()
+                .insert(
+                    entity,
+                    ScriptTypeId(TYPE_B),
+                    ManagedScriptEntry::new(
+                        ScriptSlot::new(GCHandle(2), entity_bits, CallbackMask::NONE),
+                        vec![0; 8],
+                    ),
+                    8,
+                )
+                .unwrap();
+        }
+        let attachment_a = world
+            .resource::<ManagedScriptStore>()
+            .get(entity, ScriptTypeId(TYPE_A))
+            .unwrap()
+            .attachment_identity();
+        let attachment_b = two_scripts.then(|| {
+            world
+                .resource::<ManagedScriptStore>()
+                .get(entity, ScriptTypeId(TYPE_B))
+                .unwrap()
+                .attachment_identity()
+        });
         Self {
             world,
             entity,
-            owner_a: OwnerKey::script(entity_bits, TYPE_A, layout_a).unwrap(),
-            owner_b: layout_b.map(|layout| OwnerKey::script(entity_bits, TYPE_B, layout).unwrap()),
-            fixed_a,
+            owner_a: OwnerKey::script(entity_bits, TYPE_A, layout_a, attachment_a).unwrap(),
+            owner_b: layout_b.zip(attachment_b).map(|(layout, attachment)| {
+                OwnerKey::script(entity_bits, TYPE_B, layout, attachment).unwrap()
+            }),
         }
     }
 
     fn add_script_a_entity(&mut self) -> OwnerKey {
         let entity = self.world.spawn();
-        self.world.add_component(entity, ScriptA);
+        let entity_bits = FfiEntity::from(entity).0;
         self.world
-            .add_component(entity, DynamicScriptFields::default());
-        add_fixed(&mut self.world, entity, self.fixed_a, &[0; 8]);
+            .resource_mut::<ManagedScriptStore>()
+            .insert(
+                entity,
+                ScriptTypeId(TYPE_A),
+                ManagedScriptEntry::new(
+                    ScriptSlot::new(GCHandle(3), entity_bits, CallbackMask::NONE),
+                    vec![0; 8],
+                ),
+                8,
+            )
+            .unwrap();
         OwnerKey::script(
-            FfiEntity::from(entity).0,
+            entity_bits,
             TYPE_A,
             self.world
                 .resource::<FieldMapResource>()
                 .script_packet_layout_id(TYPE_A)
                 .unwrap(),
+            self.world
+                .resource::<ManagedScriptStore>()
+                .get(entity, ScriptTypeId(TYPE_A))
+                .unwrap()
+                .attachment_identity(),
         )
         .unwrap()
     }
 
-    fn fixed_a(&mut self) -> Vec<u8> {
-        let pointer = unsafe {
-            self.world
-                .get_component_ptr_mut_by_id(self.entity, self.fixed_a)
-                .unwrap()
-        };
-        unsafe { std::slice::from_raw_parts(pointer.cast_const(), 8) }.to_vec()
+    fn fixed_a(&self) -> Vec<u8> {
+        self.world
+            .resource::<ManagedScriptStore>()
+            .get(self.entity, ScriptTypeId(TYPE_A))
+            .unwrap()
+            .fixed_fields()
+            .to_vec()
     }
 
     fn dynamic_a(&self) -> Option<Vec<u8>> {
         self.world
-            .get_component::<DynamicScriptFields>(self.entity)
+            .resource::<ManagedScriptStore>()
+            .dynamic_fields(self.entity)
             .and_then(|fields| fields.get(TYPE_A, "DynamicTarget"))
             .map(|value| value.bytes.clone())
     }
@@ -670,6 +696,366 @@ fn canonical_no_table_transaction_retries_fetch_and_commits_atomically() {
         .world
         .get_component::<ScriptReferenceTable>(fixture.entity)
         .is_none());
+}
+
+#[test]
+fn active_reference_transaction_blocks_non_reference_patches_until_abort() {
+    let mut fixture = Fixture::new(false);
+    let reference_owner = fixture.insert_reference();
+    let table = fixture
+        .world
+        .get_component::<ScriptReferenceTable>(fixture.entity)
+        .unwrap();
+    let graph_revision = table.graph_revision();
+    let table_owner_id = table.owner().get();
+    let world_ptr = &mut fixture.world as *mut World;
+    let _guard = enter_world_ptr(world_ptr).unwrap();
+
+    let prepared = exchange(prepare_patch_packet(
+        fixture.owner_a,
+        1,
+        graph_revision,
+        table_owner_id,
+        2,
+        1,
+        0u64.to_le_bytes().to_vec(),
+        14,
+        512,
+    ));
+    assert_eq!(prepared.header().status, PacketStatus::Ok);
+    let transaction_id = prepared.header().transaction_id;
+    let storage_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
+
+    let script_patch = exchange(patch_packet(
+        fixture.owner_a,
+        1,
+        3,
+        1,
+        &[1, 0, 0, 0, b'x'],
+        15,
+    ));
+    assert_eq!(script_patch.header().status, PacketStatus::TransactionState);
+    assert!(fixture.dynamic_a().is_none());
+    assert_eq!(
+        fixture.world.resource::<ScriptStorageEpoch>().get(),
+        storage_epoch
+    );
+
+    let reference_patch = exchange(patch_packet(
+        reference_owner,
+        1,
+        1,
+        1,
+        &42i32.to_le_bytes(),
+        16,
+    ));
+    assert_eq!(
+        reference_patch.header().status,
+        PacketStatus::TransactionState
+    );
+    assert_eq!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(fixture.entity)
+            .unwrap()
+            .get(ReferenceId::new(reference_owner.reference_id).unwrap())
+            .unwrap()
+            .fixed(),
+        &[0; 16]
+    );
+    assert_eq!(
+        fixture.world.resource::<ScriptStorageEpoch>().get(),
+        storage_epoch
+    );
+
+    let aborted = exchange(transaction_header(Opcode::Abort, 17, transaction_id, 64));
+    assert_eq!(aborted.header().status, PacketStatus::Ok);
+
+    let retry = exchange(patch_packet(
+        fixture.owner_a,
+        1,
+        3,
+        1,
+        &[1, 0, 0, 0, b'x'],
+        18,
+    ));
+    assert_eq!(retry.header().status, PacketStatus::Ok);
+}
+
+#[test]
+fn commit_rejects_a_replaced_managed_attachment_with_unchanged_payload() {
+    let mut fixture = Fixture::new(false);
+    let initial_fixed = fixture.fixed_a();
+    let world_ptr = &mut fixture.world as *mut World;
+    let _guard = enter_world_ptr(world_ptr).unwrap();
+
+    let prepare = exchange(prepare_packet(fixture.owner_a, 1, 14, 512));
+    assert_eq!(prepare.header().status, PacketStatus::Ok);
+    let transaction_id = prepare.header().transaction_id;
+    let receipt = prepare
+        .records::<PrepareReceipt>(64, 1, "prepare receipt")
+        .unwrap()[0];
+    let fetched = exchange(transaction_header(
+        Opcode::FetchPrepared,
+        15,
+        transaction_id,
+        receipt.fetch_prepared_required_bytes as usize,
+    ));
+    assert_eq!(fetched.header().status, PacketStatus::Ok);
+
+    let original_attachment = fixture
+        .world
+        .resource::<ManagedScriptStore>()
+        .get(fixture.entity, ScriptTypeId(TYPE_A))
+        .unwrap()
+        .attachment_identity();
+    fixture
+        .world
+        .resource_mut::<ManagedScriptStore>()
+        .neutralize(fixture.entity, ScriptTypeId(TYPE_A))
+        .unwrap();
+    fixture
+        .world
+        .resource_mut::<ManagedScriptStore>()
+        .adopt_neutralized(
+            fixture.entity,
+            ScriptTypeId(TYPE_A),
+            ScriptSlot::new(
+                GCHandle(99),
+                FfiEntity::from(fixture.entity).0,
+                CallbackMask::NONE,
+            ),
+            8,
+        )
+        .unwrap();
+    let replacement = fixture
+        .world
+        .resource::<ManagedScriptStore>()
+        .get(fixture.entity, ScriptTypeId(TYPE_A))
+        .unwrap();
+    assert_ne!(replacement.attachment_identity(), original_attachment);
+    assert_eq!(replacement.fixed_fields(), initial_fixed);
+
+    let retirement_digest = fixture
+        .world
+        .resource::<PreparedTransactionRegistry>()
+        .get(transaction_id)
+        .unwrap()
+        .transaction
+        .retirement_digest();
+    let rejected = exchange(commit_packet(
+        receipt.plan_digest,
+        Digest128 {
+            low: retirement_digest.low(),
+            high: retirement_digest.high(),
+        },
+        transaction_id,
+        16,
+        0,
+        &[],
+    ));
+    assert_eq!(rejected.header().status, PacketStatus::RevisionConflict);
+    assert_eq!(fixture.fixed_a(), initial_fixed);
+    assert_eq!(
+        fixture
+            .world
+            .resource::<ManagedScriptStore>()
+            .get(fixture.entity, ScriptTypeId(TYPE_A))
+            .unwrap()
+            .slot()
+            .gc_handle,
+        99
+    );
+    assert!(fixture
+        .world
+        .resource::<PreparedTransactionRegistry>()
+        .get(transaction_id)
+        .is_ok());
+}
+
+#[test]
+fn commit_rejects_sibling_attachment_topology_changes_after_prepare() {
+    let mut fixture = Fixture::new(true);
+    fixture
+        .world
+        .resource_mut::<ManagedScriptStore>()
+        .neutralize(fixture.entity, ScriptTypeId(TYPE_B))
+        .unwrap();
+    let world_ptr = &mut fixture.world as *mut World;
+    let _guard = enter_world_ptr(world_ptr).unwrap();
+
+    let prepare = exchange(prepare_packet(fixture.owner_a, 1, 17, 512));
+    assert_eq!(prepare.header().status, PacketStatus::Ok);
+    let transaction_id = prepare.header().transaction_id;
+    let receipt = prepare
+        .records::<PrepareReceipt>(64, 1, "prepare receipt")
+        .unwrap()[0];
+    let fetched = exchange(transaction_header(
+        Opcode::FetchPrepared,
+        18,
+        transaction_id,
+        receipt.fetch_prepared_required_bytes as usize,
+    ));
+    assert_eq!(fetched.header().status, PacketStatus::Ok);
+
+    fixture
+        .world
+        .resource_mut::<ManagedScriptStore>()
+        .adopt_neutralized(
+            fixture.entity,
+            ScriptTypeId(TYPE_B),
+            ScriptSlot::new(
+                GCHandle(22),
+                FfiEntity::from(fixture.entity).0,
+                CallbackMask::NONE,
+            ),
+            8,
+        )
+        .unwrap();
+
+    let retirement_digest = fixture
+        .world
+        .resource::<PreparedTransactionRegistry>()
+        .get(transaction_id)
+        .unwrap()
+        .transaction
+        .retirement_digest();
+    let rejected = exchange(commit_packet(
+        receipt.plan_digest,
+        Digest128 {
+            low: retirement_digest.low(),
+            high: retirement_digest.high(),
+        },
+        transaction_id,
+        19,
+        0,
+        &[],
+    ));
+    assert_eq!(rejected.header().status, PacketStatus::RevisionConflict);
+    assert!(fixture
+        .world
+        .resource::<PreparedTransactionRegistry>()
+        .get(transaction_id)
+        .is_ok());
+}
+
+#[test]
+fn prepare_preserves_reference_entries_while_a_sibling_script_is_pending() {
+    let mut fixture = Fixture::new(true);
+    let retained = fixture.insert_reference();
+    fixture
+        .world
+        .resource_mut::<ManagedScriptStore>()
+        .remove(fixture.entity, ScriptTypeId(TYPE_B))
+        .unwrap();
+    PendingScriptFields::register(&mut fixture.world);
+    let mut pending = PendingScriptFields::default();
+    pending.insert_existing_native("Packet.TestB".to_owned());
+    fixture.world.add_component(fixture.entity, pending);
+
+    let graph_revision = fixture
+        .world
+        .get_component::<ScriptReferenceTable>(fixture.entity)
+        .unwrap()
+        .graph_revision();
+    let reference_layout = fixture
+        .world
+        .resource::<FieldMapResource>()
+        .reference_schema()
+        .reference_layout_id(REFERENCE_TYPE)
+        .unwrap()
+        .get();
+    let world_ptr = &mut fixture.world as *mut World;
+    let _guard = enter_world_ptr(world_ptr).unwrap();
+
+    let prepared = exchange(prepare_adoption_packet(
+        fixture.owner_a,
+        1,
+        graph_revision,
+        1,
+        reference_layout,
+        20,
+    ));
+    assert_eq!(prepared.header().status, PacketStatus::Ok);
+    let transaction_id = prepared.header().transaction_id;
+    let receipt = prepared
+        .records::<PrepareReceipt>(64, 1, "pending sibling receipt")
+        .unwrap()[0];
+    assert_eq!(receipt.retirement_count, 0);
+    let staged = fixture
+        .world
+        .resource::<PreparedTransactionRegistry>()
+        .get(transaction_id)
+        .unwrap()
+        .transaction
+        .staged_table();
+    assert!(staged
+        .get(ReferenceId::new(retained.reference_id).unwrap())
+        .is_some());
+
+    let aborted = exchange(transaction_header(Opcode::Abort, 21, transaction_id, 64));
+    assert_eq!(aborted.header().status, PacketStatus::Ok);
+}
+
+#[test]
+fn prepare_preserves_roots_from_a_neutral_managed_script_entry() {
+    let mut fixture = Fixture::new(true);
+    let retained = fixture.insert_reference();
+    fixture
+        .world
+        .resource_mut::<ManagedScriptStore>()
+        .get_mut(fixture.entity, ScriptTypeId(TYPE_B))
+        .unwrap()
+        .fixed_fields_mut()
+        .copy_from_slice(&retained.reference_id.to_le_bytes());
+    fixture
+        .world
+        .resource_mut::<ManagedScriptStore>()
+        .neutralize(fixture.entity, ScriptTypeId(TYPE_B))
+        .unwrap();
+
+    let graph_revision = fixture
+        .world
+        .get_component::<ScriptReferenceTable>(fixture.entity)
+        .unwrap()
+        .graph_revision();
+    let reference_layout = fixture
+        .world
+        .resource::<FieldMapResource>()
+        .reference_schema()
+        .reference_layout_id(REFERENCE_TYPE)
+        .unwrap()
+        .get();
+    let world_ptr = &mut fixture.world as *mut World;
+    let _guard = enter_world_ptr(world_ptr).unwrap();
+
+    let prepared = exchange(prepare_adoption_packet(
+        fixture.owner_a,
+        1,
+        graph_revision,
+        1,
+        reference_layout,
+        22,
+    ));
+    assert_eq!(prepared.header().status, PacketStatus::Ok);
+    let transaction_id = prepared.header().transaction_id;
+    let receipt = prepared
+        .records::<PrepareReceipt>(64, 1, "neutral sibling receipt")
+        .unwrap()[0];
+    assert_eq!(receipt.retirement_count, 0);
+    let staged = fixture
+        .world
+        .resource::<PreparedTransactionRegistry>()
+        .get(transaction_id)
+        .unwrap()
+        .transaction
+        .staged_table();
+    assert!(staged
+        .get(ReferenceId::new(retained.reference_id).unwrap())
+        .is_some());
+
+    let aborted = exchange(transaction_header(Opcode::Abort, 23, transaction_id, 64));
+    assert_eq!(aborted.header().status, PacketStatus::Ok);
 }
 
 #[test]
@@ -1326,6 +1712,114 @@ fn created_table_commit_writes_fixed_and_dynamic_sources_before_archetype_move()
 }
 
 #[test]
+fn commit_preserves_sibling_dynamic_writes_after_prepare() {
+    let mut fixture = Fixture::new(true);
+    let encode_string = |value: &str| {
+        let mut encoded = (value.len() as i32).to_le_bytes().to_vec();
+        encoded.extend_from_slice(value.as_bytes());
+        encoded
+    };
+    fixture
+        .world
+        .resource_mut::<ManagedScriptStore>()
+        .dynamic_fields_mut(fixture.entity)
+        .unwrap()
+        .set(
+            TYPE_B,
+            "Label".to_owned(),
+            DynamicFieldValue::binary(encode_string("before")),
+        );
+    let reference_layout = fixture
+        .world
+        .resource::<FieldMapResource>()
+        .reference_schema()
+        .reference_layout_id(REFERENCE_TYPE)
+        .unwrap()
+        .get();
+    let world_ptr = &mut fixture.world as *mut World;
+    let _guard = enter_world_ptr(world_ptr).unwrap();
+
+    let prepared = exchange(prepare_fixed_and_dynamic_adoption_packet(
+        fixture.owner_a,
+        reference_layout,
+        473,
+    ));
+    assert_eq!(prepared.header().status, PacketStatus::Ok);
+    let transaction_id = prepared.header().transaction_id;
+    let receipt = prepared
+        .records::<PrepareReceipt>(64, 1, "sibling prepare receipt")
+        .unwrap()[0];
+    let fetched = exchange(transaction_header(
+        Opcode::FetchPrepared,
+        474,
+        transaction_id,
+        receipt.fetch_prepared_required_bytes as usize,
+    ));
+    assert_eq!(fetched.header().status, PacketStatus::Ok);
+    let plan = fetched
+        .records::<PreparedPlanHeader>(64, 1, "sibling prepared plan")
+        .unwrap()[0];
+    let adoption = fetched
+        .records::<AdoptionIdentity>(
+            plan.adoptions_offset,
+            plan.adoption_count,
+            "sibling adoption",
+        )
+        .unwrap()[0];
+
+    let sibling_write = encode_string("after");
+    fixture
+        .world
+        .resource_mut::<ManagedScriptStore>()
+        .dynamic_fields_mut(fixture.entity)
+        .unwrap()
+        .set(
+            TYPE_B,
+            "Label".to_owned(),
+            DynamicFieldValue::binary(sibling_write.clone()),
+        );
+
+    let retirement_digest = fixture
+        .world
+        .resource::<PreparedTransactionRegistry>()
+        .get(transaction_id)
+        .unwrap()
+        .transaction
+        .retirement_digest();
+    let committed = exchange(commit_packet(
+        receipt.plan_digest,
+        Digest128 {
+            low: retirement_digest.low(),
+            high: retirement_digest.high(),
+        },
+        transaction_id,
+        475,
+        0,
+        &[CommitHandleRecord {
+            local_reference_id: adoption.local_reference_id,
+            flags: 0,
+            gc_handle: 0xcaff,
+            table_owner_id: adoption.table_owner_id,
+            final_reference_id: adoption.final_reference_id,
+            concrete_type_id: adoption.concrete_type_id,
+            layout_id: adoption.layout_id,
+        }],
+    ));
+    assert_eq!(committed.header().status, PacketStatus::Ok);
+    assert_eq!(
+        fixture
+            .world
+            .resource::<ManagedScriptStore>()
+            .dynamic_fields(fixture.entity)
+            .unwrap()
+            .get(TYPE_B, "Label")
+            .unwrap()
+            .bytes,
+        sibling_write
+    );
+}
+
+#[test]
 fn fetch_script_and_reference_responses_have_exact_canonical_tails() {
     let mut fixture = Fixture::new(false);
     let reference_owner = fixture.insert_reference();
@@ -1559,6 +2053,246 @@ fn install_handles_distinguishes_candidate_existing_winner_and_alias_rejection()
 }
 
 #[test]
+fn install_handles_rejects_a_live_script_gc_handle_candidate() {
+    let mut fixture = Fixture::new(false);
+    let reference_owner = fixture.insert_reference();
+    let graph_revision = fixture
+        .world
+        .get_component::<ScriptReferenceTable>(fixture.entity)
+        .unwrap()
+        .graph_revision();
+    let world_ptr = &mut fixture.world as *mut World;
+    let _guard = enter_world_ptr(world_ptr).unwrap();
+
+    let rejected = exchange(install_packet(
+        &[InstallHandleRecord {
+            owner: reference_owner,
+            expected_graph_revision: graph_revision,
+            candidate_gc_handle: 1,
+        }],
+        523,
+    ));
+    assert_eq!(rejected.header().status, PacketStatus::HandleRejected);
+    let table = fixture
+        .world
+        .get_component::<ScriptReferenceTable>(fixture.entity)
+        .unwrap();
+    assert_eq!(table.graph_revision(), graph_revision);
+    assert_eq!(
+        table
+            .get(ReferenceId::new(reference_owner.reference_id).unwrap())
+            .unwrap()
+            .gc_handle()
+            .0,
+        0
+    );
+}
+
+#[test]
+fn live_handles_rejects_an_existing_script_reference_alias() {
+    let mut fixture = Fixture::new(false);
+    let reference_owner = fixture.insert_reference();
+    fixture
+        .world
+        .get_component_mut::<ScriptReferenceTable>(fixture.entity)
+        .unwrap()
+        .try_install_gc_handle(
+            ReferenceId::new(reference_owner.reference_id).unwrap(),
+            GCHandle(1),
+        )
+        .unwrap();
+
+    let failure = live_handles(&fixture.world).unwrap_err();
+    assert_eq!(failure.status, PacketStatus::Internal);
+}
+
+#[test]
+fn live_handles_rejects_duplicate_script_slot_handles() {
+    let mut fixture = Fixture::new(false);
+    let alias_entity = fixture.world.spawn();
+    fixture
+        .world
+        .resource_mut::<ManagedScriptStore>()
+        .insert(
+            alias_entity,
+            ScriptTypeId(TYPE_A),
+            ManagedScriptEntry::new(
+                ScriptSlot::new(
+                    GCHandle(1),
+                    FfiEntity::from(alias_entity).0,
+                    CallbackMask::NONE,
+                ),
+                vec![0; 8],
+            ),
+            8,
+        )
+        .unwrap();
+
+    let failure = live_handles(&fixture.world).unwrap_err();
+    assert_eq!(failure.status, PacketStatus::Internal);
+}
+
+#[test]
+fn attach_rejects_a_gc_handle_owned_by_another_script_atomically() {
+    let mut fixture = Fixture::new(false);
+    let target = fixture.world.spawn();
+    let dispatch_revision = fixture
+        .world
+        .resource::<ScriptTypeMap>()
+        .dispatch_revision();
+    fixture
+        .world
+        .insert_resource(crate::systems::ScriptDispatchIndex::empty(
+            dispatch_revision,
+        ));
+    fixture
+        .world
+        .register_component::<PendingScriptFields>("PendingScriptFields");
+    let mut pending = PendingScriptFields::default();
+    pending
+        .scripts
+        .insert("Packet.TestA".to_owned(), b"sentinel = true".to_vec());
+    fixture.world.add_component(target, pending);
+
+    let status = unsafe {
+        crate::ffi::script::acacia_script_attach_to_world(
+            &mut fixture.world,
+            FfiEntity::from(target),
+            FfiScriptTypeId(TYPE_A),
+            FfiGCHandle(1),
+        )
+    };
+
+    assert_eq!(status, StatusCode::InvalidHandle);
+    assert!(fixture
+        .world
+        .resource::<ManagedScriptStore>()
+        .get(target, ScriptTypeId(TYPE_A))
+        .is_none());
+    assert!(fixture
+        .world
+        .resource::<crate::systems::ScriptDispatchIndex>()
+        .is_empty());
+    assert_eq!(
+        fixture
+            .world
+            .get_component::<PendingScriptFields>(target)
+            .unwrap()
+            .scripts
+            .get("Packet.TestA")
+            .map(Vec::as_slice),
+        Some(b"sentinel = true".as_slice())
+    );
+}
+
+#[test]
+fn attach_rejects_a_gc_handle_owned_by_a_live_reference_atomically() {
+    let mut fixture = Fixture::new(false);
+    let reference_id = install_reference_handle(&mut fixture);
+    let target = fixture.world.spawn();
+    let dispatch_revision = fixture
+        .world
+        .resource::<ScriptTypeMap>()
+        .dispatch_revision();
+    fixture
+        .world
+        .insert_resource(crate::systems::ScriptDispatchIndex::empty(
+            dispatch_revision,
+        ));
+    let graph_revision = fixture
+        .world
+        .get_component::<ScriptReferenceTable>(fixture.entity)
+        .unwrap()
+        .graph_revision();
+
+    let status = unsafe {
+        crate::ffi::script::acacia_script_attach_to_world(
+            &mut fixture.world,
+            FfiEntity::from(target),
+            FfiScriptTypeId(TYPE_A),
+            FfiGCHandle(0xfeed),
+        )
+    };
+
+    assert_eq!(status, StatusCode::InvalidHandle);
+    assert!(fixture
+        .world
+        .resource::<ManagedScriptStore>()
+        .get(target, ScriptTypeId(TYPE_A))
+        .is_none());
+    assert!(fixture
+        .world
+        .resource::<crate::systems::ScriptDispatchIndex>()
+        .is_empty());
+    let table = fixture
+        .world
+        .get_component::<ScriptReferenceTable>(fixture.entity)
+        .unwrap();
+    assert_eq!(table.graph_revision(), graph_revision);
+    assert_eq!(
+        table.get(reference_id).unwrap().gc_handle(),
+        GCHandle(0xfeed)
+    );
+}
+
+#[test]
+fn stale_script_attachment_owner_is_rejected_by_fetch_patch_and_prepare() {
+    let mut fixture = Fixture::new(false);
+    let stale_owner = fixture.owner_a;
+    let replacement_fixed = vec![0x5a; 8];
+    let entity_bits = FfiEntity::from(fixture.entity).0;
+    {
+        let store = fixture.world.resource_mut::<ManagedScriptStore>();
+        store.remove(fixture.entity, ScriptTypeId(TYPE_A)).unwrap();
+        store
+            .insert(
+                fixture.entity,
+                ScriptTypeId(TYPE_A),
+                ManagedScriptEntry::new(
+                    ScriptSlot::new(GCHandle(0xbeef), entity_bits, CallbackMask::NONE),
+                    replacement_fixed.clone(),
+                ),
+                8,
+            )
+            .unwrap();
+    }
+    let replacement_identity = fixture
+        .world
+        .resource::<ManagedScriptStore>()
+        .get(fixture.entity, ScriptTypeId(TYPE_A))
+        .unwrap()
+        .attachment_identity();
+    assert_ne!(replacement_identity, stale_owner.table_owner_id);
+
+    let world_ptr = &mut fixture.world as *mut World;
+    let _guard = enter_world_ptr(world_ptr).unwrap();
+    let fetched = exchange(fetch_packet(
+        stale_owner,
+        0,
+        FETCH_FLAG_METADATA_ONLY,
+        &[],
+        524,
+        512,
+    ));
+    assert_eq!(fetched.header().status, PacketStatus::IdentityMismatch);
+
+    let patched = exchange(patch_packet(stale_owner, 1, 1, 1, &[1, 0, 0, 0], 525));
+    assert_eq!(patched.header().status, PacketStatus::IdentityMismatch);
+
+    let prepared = exchange(prepare_packet(stale_owner, 1, 526, 512));
+    assert_eq!(prepared.header().status, PacketStatus::IdentityMismatch);
+
+    let replacement = fixture
+        .world
+        .resource::<ManagedScriptStore>()
+        .get(fixture.entity, ScriptTypeId(TYPE_A))
+        .unwrap();
+    assert_eq!(replacement.attachment_identity(), replacement_identity);
+    assert_eq!(replacement.fixed_fields(), replacement_fixed);
+    assert_eq!(replacement.slot().gc_handle, 0xbeef);
+}
+
+#[test]
 fn patch_script_and_reference_responses_are_exact_and_failures_are_atomic() {
     let mut fixture = Fixture::new(false);
     let reference_owner = fixture.insert_reference();
@@ -1590,7 +2324,8 @@ fn patch_script_and_reference_responses_are_exact_and_failures_are_atomic() {
     assert_eq!(
         fixture
             .world
-            .get_component::<DynamicScriptFields>(fixture.entity)
+            .resource::<ManagedScriptStore>()
+            .dynamic_fields(fixture.entity)
             .unwrap()
             .get(TYPE_A, "Label")
             .unwrap()
@@ -1620,7 +2355,8 @@ fn patch_script_and_reference_responses_are_exact_and_failures_are_atomic() {
     assert_eq!(
         fixture
             .world
-            .get_component::<DynamicScriptFields>(fixture.entity)
+            .resource::<ManagedScriptStore>()
+            .dynamic_fields(fixture.entity)
             .unwrap()
             .get(TYPE_A, "Label")
             .unwrap()
@@ -1680,7 +2416,8 @@ fn patch_script_and_reference_responses_are_exact_and_failures_are_atomic() {
     let before_limit_fixed = fixture.fixed_a();
     let before_limit_dynamic = fixture
         .world
-        .get_component::<DynamicScriptFields>(fixture.entity)
+        .resource::<ManagedScriptStore>()
+        .dynamic_fields(fixture.entity)
         .unwrap()
         .get(TYPE_A, "Label")
         .unwrap()
@@ -1692,7 +2429,8 @@ fn patch_script_and_reference_responses_are_exact_and_failures_are_atomic() {
     assert_eq!(
         fixture
             .world
-            .get_component::<DynamicScriptFields>(fixture.entity)
+            .resource::<ManagedScriptStore>()
+            .dynamic_fields(fixture.entity)
             .unwrap()
             .get(TYPE_A, "Label")
             .unwrap()
@@ -1831,14 +2569,6 @@ fn field_map_metadata(script_types: &[u64]) -> FieldMapMetadata {
         },
     )
     .expect("seal packet reference metadata")
-}
-
-fn add_fixed(world: &mut World, entity: Entity, component: ComponentTypeId, bytes: &[u8]) {
-    unsafe {
-        world
-            .add_component_by_id(entity, component, bytes.as_ptr(), bytes.len())
-            .unwrap();
-    }
 }
 
 fn fetch_packet(

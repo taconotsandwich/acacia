@@ -5,9 +5,10 @@ mod native_plugins;
 mod nativeaot;
 pub(crate) use native_plugins::{load_native_plugins, register_static_native_plugins};
 mod play;
+mod retry;
 pub use play::{
-    reload_managed_play, setup_managed_play, teardown_managed_play, ManagedPlayScriptReloadMode,
-    ManagedPlayScriptReloadReport,
+    abort_managed_play, managed_play_is_loaded, reload_managed_play, setup_managed_play,
+    teardown_managed_play, ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport,
 };
 
 pub(crate) fn load_managed_scripts(app: &mut App, data_dir: &std::path::Path) {

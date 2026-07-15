@@ -15800,18 +15800,18 @@ internal static partial class NativeMethods
     /// <summary>Enable or disable a script on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_set_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_script_set_enabled_native(Entity entity, ScriptTypeId type_id, byte enabled);
+    private static partial StatusCode acacia_script_set_enabled_native(Entity entity, ScriptTypeId type_id, ulong attachment_identity, byte enabled);
 
-    internal static StatusCode acacia_script_set_enabled(Entity entity, ScriptTypeId type_id, byte enabled)
+    internal static StatusCode acacia_script_set_enabled(Entity entity, ScriptTypeId type_id, ulong attachment_identity, byte enabled)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_script_set_enabled_native(entity, type_id, enabled);
+            return acacia_script_set_enabled_native(entity, type_id, attachment_identity, enabled);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_script_set_enabled_native(entity, type_id, enabled);
+            return acacia_script_set_enabled_native(entity, type_id, attachment_identity, enabled);
         }
         finally
         {

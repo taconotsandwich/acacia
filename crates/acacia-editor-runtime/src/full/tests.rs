@@ -13,6 +13,12 @@ use acacia_physics3d::{Collider3D, Rigidbody3D};
 use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
 use uuid::Uuid;
 
+#[test]
+fn scripting_app_installs_recurring_pending_script_attach_pass() {
+    let source = include_str!("app_stack.rs");
+    assert!(source.contains("acacia_runtime::install_pending_managed_script_attach_pass(&mut app)"));
+}
+
 /// Build a valid one-node world with a dynamic body dropped from `start_y`,
 /// by spawning into a temp world and serializing it. Going through
 /// `save_world_node` guarantees the `NodeFile` uses the exact on-disk schema

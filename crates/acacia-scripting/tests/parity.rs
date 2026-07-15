@@ -145,6 +145,7 @@ fn mock_dispatcher_parity() {
         world.insert_resource(dispatcher);
         world.insert_resource(ScriptStorageEpoch::default());
         world.insert_resource(acacia_scripting_core::ScriptTypeMap::new());
+        world.insert_resource(acacia_scripting_core::ManagedScriptStore::new());
 
         let entity = world.spawn();
         let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
@@ -154,14 +155,6 @@ fn mock_dispatcher_parity() {
             let gc_handle = acacia_scripting_core::script_host::GCHandle(200 + i as u64);
             let mask = acacia_scripting_core::script_host::CallbackMask::ALL;
 
-            let comp_id = acacia_core::ComponentTypeId::next_dynamic();
-            world.component_registry_mut().register_by_id(
-                comp_id,
-                std::alloc::Layout::new::<acacia_scripting_core::ScriptSlot>(),
-                None,
-                None,
-                "ScriptSlot",
-            );
             world
                 .resource_mut::<acacia_scripting_core::ScriptTypeMap>()
                 .register(
@@ -169,18 +162,18 @@ fn mock_dispatcher_parity() {
                     format!("Script{i}"),
                     0xA11C_E000_0000_0000 | script_type_id.0,
                     mask,
-                    comp_id,
                 );
 
             let slot = acacia_scripting_core::ScriptSlot::new(gc_handle, entity_bits, mask);
-            unsafe {
-                let _ = world.add_component_by_id(
+            world
+                .resource_mut::<acacia_scripting_core::ManagedScriptStore>()
+                .insert(
                     entity,
-                    comp_id,
-                    &slot as *const acacia_scripting_core::ScriptSlot as *const u8,
-                    std::mem::size_of::<acacia_scripting_core::ScriptSlot>(),
-                );
-            }
+                    script_type_id,
+                    acacia_scripting_core::ManagedScriptEntry::new(slot, Vec::new()),
+                    0,
+                )
+                .expect("parity script insertion");
         }
 
         for _ in 0..scenario.frames {

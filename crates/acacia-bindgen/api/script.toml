@@ -50,6 +50,7 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "type_id", type = "ScriptTypeId" },
+    { name = "attachment_identity", type = "u64" },
     { name = "enabled", type = "bool" },
 ]
 doc = "Enable or disable a script on an entity."

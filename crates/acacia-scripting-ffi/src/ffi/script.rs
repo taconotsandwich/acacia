@@ -1,6 +1,7 @@
 mod attach;
 mod fatal;
 mod fields;
+mod handles;
 mod lookup;
 mod overlay;
 mod packet;
@@ -9,7 +10,8 @@ mod registry;
 
 pub use attach::{
     acacia_script_attach, acacia_script_attach_to_world, acacia_script_detach,
-    acacia_script_detach_for_reload_from_world, acacia_script_set_enabled,
+    acacia_script_detach_for_reload_from_world, acacia_script_remove_placeholder_from_world,
+    acacia_script_set_enabled,
 };
 pub use fatal::acacia_script_report_engine_access_fatal;
 pub use fields::acacia_field_map_load;

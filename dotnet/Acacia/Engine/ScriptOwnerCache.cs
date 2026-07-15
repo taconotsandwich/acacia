@@ -57,6 +57,8 @@ internal sealed class ScriptCachedDynamicField
 
     internal ulong ManagedVersion => _managedVersion;
 
+    internal bool HasPending => _pendingBytes is not null;
+
     internal T GetOrCreateParsed<T>(object identity, Func<ReadOnlyMemory<byte>, T> parser)
     {
         ArgumentNullException.ThrowIfNull(identity);
@@ -128,8 +130,11 @@ internal sealed class ScriptCachedDynamicField
         ulong revision)
     {
         Encoding = encoding;
-        Flags = flags;
         Revision = revision;
+        if (_pendingBytes is null)
+            Flags = flags;
+        else
+            _pendingFlagsBefore = flags;
         if (_managedVersion < revision)
             _managedVersion = revision;
     }
@@ -343,6 +348,69 @@ internal sealed class ScriptOwnerCache
         }
     }
 
+    internal static void ObserveReferenceHandleInstallation(
+        ScriptOwnerCache source,
+        ulong storageEpoch,
+        ulong expectedGraphRevision,
+        ulong graphRevision)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (storageEpoch == 0 || expectedGraphRevision == 0 ||
+            expectedGraphRevision == ulong.MaxValue ||
+            graphRevision != expectedGraphRevision + 1)
+        {
+            EvictAll();
+            throw new ScriptDispatchFatalException(
+                "A successful reference-handle installation returned non-canonical revisions.");
+        }
+        lock (RegistryGate)
+        {
+            source.RequireActive();
+            if (!Registry.TryGetValue(source.Owner, out ScriptOwnerCache? registered) ||
+                !ReferenceEquals(source, registered))
+            {
+                EvictAllLocked(resetStorageEpoch: true);
+                throw new ScriptDispatchFatalException(
+                    "The reference-handle source cache is no longer authoritative.");
+            }
+            if (source.GraphRevision != expectedGraphRevision ||
+                Registry.Values.Any(cache =>
+                    cache.Owner.EntityBits == source.Owner.EntityBits &&
+                    cache.GraphRevision != 0 &&
+                    cache.GraphRevision != expectedGraphRevision))
+            {
+                EvictAllLocked(resetStorageEpoch: true);
+                throw new ScriptDispatchFatalException(
+                    "Reference-handle installation observed divergent entity graph revisions.");
+            }
+            if (s_storageEpoch != 0)
+            {
+                if (storageEpoch <= s_storageEpoch)
+                {
+                    EvictAllLocked(resetStorageEpoch: true);
+                    throw new ScriptDispatchFatalException(
+                        "A reference-handle installation did not advance the storage epoch.");
+                }
+                if (storageEpoch - s_storageEpoch != 1)
+                {
+                    EvictAllLocked(resetStorageEpoch: false);
+                    s_storageEpoch = storageEpoch;
+                    return;
+                }
+            }
+
+            foreach (ScriptOwnerCache cache in Registry.Values)
+            {
+                cache.StorageEpoch = storageEpoch;
+                if (cache.Owner.EntityBits != source.Owner.EntityBits)
+                    continue;
+                cache.GraphRevision = graphRevision;
+                cache.InvalidateResolvedReferences();
+            }
+            s_storageEpoch = storageEpoch;
+        }
+    }
+
     internal ReadOnlyMemory<byte> FixedBytes()
         => EnsureFixed().RequireFixedBytes();
 
@@ -395,12 +463,14 @@ internal sealed class ScriptOwnerCache
         {
             cache._pendingFixedBytes ??= fixedBytes.ToArray();
             encoded.CopyTo(cache._pendingFixedBytes, offset);
+            cache.InvalidateResolvedFixedReferences();
             ImplicitBatchForWrite().Stage(cache, fieldId, isFixed: true, encoded);
             return;
         }
         byte[] staged = fixedBytes.ToArray();
         encoded.CopyTo(staged, offset);
         cache._pendingFixedBytes = staged;
+        cache.InvalidateResolvedFixedReferences();
         try
         {
             cache.CommitPatches(
@@ -436,6 +506,7 @@ internal sealed class ScriptOwnerCache
         ScriptCachedDynamicField field = cache._dynamicFields[fieldId];
         byte[] staged = value.ToArray();
         field.StagePending(staged);
+        cache.InvalidateResolvedDynamicReferences(fieldId);
         if (t_implicitWriteDepth > 0)
         {
             ImplicitBatchForWrite().Stage(cache, fieldId, isFixed: false, staged);
@@ -520,9 +591,18 @@ internal sealed class ScriptOwnerCache
         }
 
         if (stagedFixed is not null)
+        {
             cache._pendingFixedBytes = stagedFixed;
+            cache.InvalidateResolvedFixedReferences();
+        }
         for (int index = 0; index < dynamicFields.Length; index++)
-            dynamicFields[index]?.StagePending(values[index]);
+        {
+            ScriptCachedDynamicField? field = dynamicFields[index];
+            if (field is null)
+                continue;
+            field.StagePending(values[index]);
+            cache.InvalidateResolvedDynamicReferences(ordered[index].FieldId);
+        }
 
         if (t_implicitWriteDepth > 0)
         {
@@ -584,16 +664,15 @@ internal sealed class ScriptOwnerCache
     private ScriptOwnerCache EnsureFixed(bool resolveReferences = false)
     {
         RequireActive();
-        if (resolveReferences && t_implicitWriteBatch?.HasPendingFixed(this) == true)
-        {
-            throw new InvalidOperationException(
-                "Resolved fixed references cannot be fetched while the callback has uncommitted fixed-field writes.");
-        }
         if (_fixedFetched && (!resolveReferences || _resolvedFixedFetched))
             return this;
         ScriptFetchFlags flags = ScriptFetchFlags.Fixed;
         if (resolveReferences)
+        {
             flags |= ScriptFetchFlags.ResolveReferences;
+            if (_pendingFixedBytes is not null)
+                flags |= ScriptFetchFlags.MetadataOnly;
+        }
         return Fetch(ReadOnlySpan<uint>.Empty, flags, requireFixed: true);
     }
 
@@ -601,11 +680,6 @@ internal sealed class ScriptOwnerCache
     {
         RequireActive();
         bool hasField = _dynamicFields.ContainsKey(fieldId);
-        if (resolveReferences && t_implicitWriteBatch?.HasPending(this, fieldId) == true)
-        {
-            throw new InvalidOperationException(
-                $"Resolved references for field {fieldId} cannot be fetched while the callback has an uncommitted write to that field.");
-        }
         if (hasField && (!resolveReferences || _resolvedDynamicFields.Contains(fieldId)))
             return this;
         Span<uint> fields = stackalloc uint[1];
@@ -613,6 +687,8 @@ internal sealed class ScriptOwnerCache
         ScriptFetchFlags flags = resolveReferences
             ? ScriptFetchFlags.ResolveReferences
             : ScriptFetchFlags.None;
+        if (resolveReferences && hasField && _dynamicFields[fieldId].HasPending)
+            flags |= ScriptFetchFlags.MetadataOnly;
         return Fetch(fields, flags, requireFixed: false);
     }
 
@@ -857,6 +933,11 @@ internal sealed class ScriptOwnerCache
             ownMutation: false,
             ownMutationChanged: false,
             out bool reset);
+        if (metadataOnly && !ReferenceEquals(target, this))
+        {
+            throw new ScriptDispatchFatalException(
+                "A metadata-only reference FETCH could not preserve staged managed field bytes after a cache reset.");
+        }
         if (!reset && target.StorageEpoch != 0 &&
             target.StorageEpoch == response.Header.StorageEpoch)
         {
@@ -1206,20 +1287,6 @@ internal sealed class ScriptOwnerCache
             writes[fieldId] = new ImplicitFieldWrite(fieldId, isFixed, value);
         }
 
-        internal bool HasPending(ScriptOwnerCache cache, uint fieldId)
-        {
-            return _writes is not null &&
-                _writes.TryGetValue(cache, out Dictionary<uint, ImplicitFieldWrite>? writes) &&
-                writes.ContainsKey(fieldId);
-        }
-
-        internal bool HasPendingFixed(ScriptOwnerCache cache)
-        {
-            return _writes is not null &&
-                _writes.TryGetValue(cache, out Dictionary<uint, ImplicitFieldWrite>? writes) &&
-                writes.Values.Any(static write => write.Fixed);
-        }
-
         internal void CommitAll()
         {
             if (_owners is null || _writes is null)
@@ -1399,6 +1466,25 @@ internal sealed class ScriptOwnerCache
             .ToArray();
         foreach (ScriptResolvedReferenceKey key in keys)
             _resolvedReferences.Remove(key);
+    }
+
+    private void InvalidateResolvedReferences()
+    {
+        _resolvedReferences.Clear();
+        _resolvedDynamicFields.Clear();
+        _resolvedFixedFetched = false;
+    }
+
+    private void InvalidateResolvedFixedReferences()
+    {
+        RemoveResolvedReferencesForRole(ScriptResolvedReferenceRole.Fixed);
+        _resolvedFixedFetched = false;
+    }
+
+    private void InvalidateResolvedDynamicReferences(uint fieldId)
+    {
+        RemoveResolvedReferencesForField(fieldId);
+        _resolvedDynamicFields.Remove(fieldId);
     }
 
     private void RemoveResolvedReferencesForField(uint fieldId)

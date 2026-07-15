@@ -1,5 +1,9 @@
 use acacia_ecs::world::World;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
+use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
+use acacia_scripting_core::script_slot::ScriptSlot;
+use acacia_scripting_core::script_type_map::ScriptTypeMap;
+use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
 
 use super::*;
 
@@ -89,6 +93,81 @@ fn world_with_dispatcher() -> World {
         dispatch_packet: Some(unexpected_dispatch),
     });
     world
+}
+
+fn insert_stored_script(
+    world: &mut World,
+    entity: acacia_core::Entity,
+    script_type_id: ScriptTypeId,
+    gc_handle: u64,
+    enabled: bool,
+) {
+    let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
+    let mut slot = ScriptSlot::new(GCHandle(gc_handle), entity_bits, CallbackMask::ALL);
+    slot.enabled = u8::from(enabled);
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .insert(
+            entity,
+            script_type_id,
+            ManagedScriptEntry::new(slot, Vec::new()),
+            0,
+        )
+        .expect("test script insertion");
+}
+
+#[test]
+fn collision_fallback_matches_execution_and_registration_order() {
+    const FINGERPRINT: u64 = 0x901f_0538_a749_8c62;
+
+    let mut world = World::new();
+    let entity = world.spawn();
+    let first = ScriptTypeId(1);
+    let second = ScriptTypeId(2);
+    let third = ScriptTypeId(3);
+    let disabled = ScriptTypeId(4);
+    let neutralized = ScriptTypeId(5);
+    let orphan = ScriptTypeId(99);
+    let mut type_map = ScriptTypeMap::new();
+    for (script_type_id, name, execution_order) in [
+        (first, "First", 10),
+        (second, "Second", -5),
+        (third, "Third", -5),
+        (disabled, "Disabled", -10),
+        (neutralized, "Neutralized", -20),
+    ] {
+        type_map.register(
+            script_type_id,
+            name.to_owned(),
+            FINGERPRINT,
+            CallbackMask::ALL,
+        );
+        type_map.set_execution_order(script_type_id, execution_order);
+    }
+    world.insert_resource(type_map);
+    world.insert_resource(ManagedScriptStore::new());
+
+    insert_stored_script(&mut world, entity, first, 11, true);
+    insert_stored_script(&mut world, entity, orphan, 99, true);
+    insert_stored_script(&mut world, entity, third, 33, true);
+    insert_stored_script(&mut world, entity, second, 22, true);
+    insert_stored_script(&mut world, entity, disabled, 44, false);
+    insert_stored_script(&mut world, entity, neutralized, 0, true);
+
+    assert_eq!(
+        super::dispatch::enabled_script_handles(&mut world, entity),
+        vec![22, 33, 11]
+    );
+}
+
+#[test]
+fn collision_fallback_requires_registered_type_metadata() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    world.insert_resource(ManagedScriptStore::new());
+    insert_stored_script(&mut world, entity, ScriptTypeId(1), 11, true);
+
+    assert!(super::dispatch::enabled_script_handles(&mut world, entity).is_empty());
 }
 
 #[test]

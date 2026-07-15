@@ -247,13 +247,25 @@ internal static class ScriptDispatchPacket
             "DISPATCH_CONTROL");
         ScriptOwnerCache.ObserveStorageEpoch(header.StorageEpoch, reset: false);
 
+        Exception? firstFatal = null;
         for (int index = 0; index < controls.Length; index++)
         {
+            if (firstFatal is not null &&
+                controls[index].Kind != ScriptDispatchControlKind.Destroy)
+            {
+                continue;
+            }
             Exception? fatal = DispatchControl(packet, controls[index]);
-            if (fatal is not null)
+            if (fatal is null)
+                continue;
+            if (controls[index].Kind is not (
+                ScriptDispatchControlKind.Disable or ScriptDispatchControlKind.Destroy))
+            {
                 return fatal;
+            }
+            firstFatal ??= fatal;
         }
-        return null;
+        return firstFatal;
     }
 
     private static void ValidateControlAvailability(ScriptDispatchControlKind kind)
@@ -270,6 +282,7 @@ internal static class ScriptDispatchPacket
 
     private static int DispatchControlEntrySize(ScriptDispatchControlKind kind) => kind switch
     {
+        ScriptDispatchControlKind.BindAttachment => ScriptPacketWire.DispatchAttachmentEntrySize,
         ScriptDispatchControlKind.Awake or
         ScriptDispatchControlKind.Enable or
         ScriptDispatchControlKind.Disable or
@@ -296,6 +309,13 @@ internal static class ScriptDispatchPacket
         int entryCount = checked((int)control.EntryCount);
         switch (control.Kind)
         {
+            case ScriptDispatchControlKind.BindAttachment:
+                for (int index = 0; index < entryCount; index++)
+                {
+                    ScriptPacketWire.ReadDispatchAttachmentEntry(
+                        entries[(index * ScriptPacketWire.DispatchAttachmentEntrySize)..]);
+                }
+                return;
             case ScriptDispatchControlKind.Awake:
             case ScriptDispatchControlKind.Enable:
             case ScriptDispatchControlKind.Disable:
@@ -448,6 +468,8 @@ internal static class ScriptDispatchPacket
             case ScriptDispatchControlKind.EntityDestroyed:
                 ScriptBridge.InvokeEntityDestroyed(control.ContextEntityBits);
                 return null;
+            case ScriptDispatchControlKind.BindAttachment:
+                return DispatchAttachments(packet, control);
             case ScriptDispatchControlKind.RetireReferences:
                 DrainRetirements(packet, control);
                 return null;
@@ -484,6 +506,7 @@ internal static class ScriptDispatchPacket
             ScriptPacketWire.DispatchLifecycleEntrySize,
             "dispatch lifecycle entries");
         int entryCount = checked((int)control.EntryCount);
+        Exception? firstFatal = null;
         for (int index = 0; index < entryCount; index++)
         {
             ScriptDispatchLifecycleEntry entry = ScriptPacketWire.ReadDispatchLifecycleEntry(
@@ -508,6 +531,39 @@ internal static class ScriptDispatchPacket
                     () => ScriptBridge.InvokeDestroy(entry.GcHandle, entry.EntityBits)),
                 _ => throw new InvalidDataException("Lifecycle entry belongs to a non-lifecycle control."),
             };
+            if (fatal is null)
+                continue;
+            if (control.Kind != ScriptDispatchControlKind.Destroy)
+                return fatal;
+            firstFatal ??= fatal;
+        }
+        return firstFatal;
+    }
+
+    private static Exception? DispatchAttachments(
+        ReadOnlySpan<byte> packet,
+        ScriptDispatchControlRecord control)
+    {
+        ReadOnlySpan<byte> entryBytes = ScriptPacketWire.SliceRecords(
+            packet,
+            control.EntriesOffset,
+            control.EntryCount,
+            ScriptPacketWire.DispatchAttachmentEntrySize,
+            "dispatch attachment entries");
+        int entryCount = checked((int)control.EntryCount);
+        for (int index = 0; index < entryCount; index++)
+        {
+            ScriptDispatchAttachmentEntry entry = ScriptPacketWire.ReadDispatchAttachmentEntry(
+                entryBytes[(index * ScriptPacketWire.DispatchAttachmentEntrySize)..]);
+            Exception? fatal = InvokeManagedEntry(
+                nameof(ScriptBridge.InvokeBindAttachment),
+                entry.GcHandle,
+                () => ScriptBridge.InvokeBindAttachment(
+                    entry.GcHandle,
+                    entry.EntityBits,
+                    entry.TypeId,
+                    entry.AttachmentIdentity,
+                    entry.Enabled));
             if (fatal is not null)
                 return fatal;
         }

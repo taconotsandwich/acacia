@@ -63,8 +63,8 @@ pub(super) fn validate_web_script_registrations(app: &App) -> Result<(), Runtime
         .get_resource::<acacia_scripting_core::script_type_map::ScriptTypeMap>()
         .map(|script_types| {
             script_types
-                .iter_script_components()
-                .map(|(_, type_id)| {
+                .iter_script_types()
+                .map(|type_id| {
                     let name = script_types
                         .type_name(*type_id)
                         .map(str::to_owned)

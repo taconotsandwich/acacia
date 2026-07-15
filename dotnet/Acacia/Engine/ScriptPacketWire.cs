@@ -156,6 +156,7 @@ internal enum ScriptDispatchControlKind : ushort
     Collision2D = 10,
     Trigger2D = 11,
     EntityDestroyed = 12,
+    BindAttachment = 13,
 }
 
 internal readonly record struct ScriptDispatchPhaseRecord(
@@ -182,6 +183,13 @@ internal readonly record struct ScriptDispatchLifecycleEntry(
     ulong GcHandle,
     ulong EntityBits,
     ulong TypeId);
+
+internal readonly record struct ScriptDispatchAttachmentEntry(
+    ulong GcHandle,
+    ulong EntityBits,
+    ulong TypeId,
+    ulong AttachmentIdentity,
+    byte Enabled);
 
 internal readonly record struct ScriptDispatchCollisionEntry(
     ulong GcHandle,
@@ -228,7 +236,8 @@ internal readonly record struct ScriptOwnerKey(
     internal static ScriptOwnerKey ForScript(
         ulong entityBits,
         ulong scriptTypeId,
-        ulong layoutId)
+        ulong layoutId,
+        ulong attachmentIdentity)
     {
         if (entityBits == 0)
             throw new ArgumentOutOfRangeException(nameof(entityBits));
@@ -236,12 +245,14 @@ internal readonly record struct ScriptOwnerKey(
             throw new ArgumentOutOfRangeException(nameof(scriptTypeId));
         if (layoutId == 0)
             throw new ArgumentOutOfRangeException(nameof(layoutId));
+        if (attachmentIdentity == 0)
+            throw new ArgumentOutOfRangeException(nameof(attachmentIdentity));
         return new ScriptOwnerKey(
             ScriptOwnerKind.Script,
             entityBits,
             scriptTypeId,
             layoutId,
-            0,
+            attachmentIdentity,
             0);
     }
 
@@ -264,7 +275,7 @@ internal readonly record struct ScriptOwnerKey(
             throw new InvalidDataException("Script packet owner identity contains a reserved zero value.");
         if (Kind == ScriptOwnerKind.Script)
         {
-            if (TableOwnerId != 0 || ReferenceId != 0)
+            if (TableOwnerId == 0 || ReferenceId != 0)
                 throw new InvalidDataException("Script packet script-owner identity is not canonical.");
             return;
         }
@@ -474,7 +485,7 @@ internal readonly record struct ScriptCommitReceiptRecord(
 internal static class ScriptPacketWire
 {
     internal const uint Magic = 0x50534341;
-    internal const ushort AbiVersion = 1;
+    internal const ushort AbiVersion = 2;
     internal const ushort HeaderSize = 64;
     internal const int OwnerKeySize = 48;
     internal const int FetchQuerySize = 64;
@@ -501,6 +512,7 @@ internal static class ScriptPacketWire
     internal const int DispatchPhaseEntrySize = 32;
     internal const int DispatchControlSize = 32;
     internal const int DispatchLifecycleEntrySize = 24;
+    internal const int DispatchAttachmentEntrySize = 40;
     internal const int DispatchCollisionEntrySize = 48;
     internal const int DispatchTriggerEntrySize = 32;
     internal const int DispatchContactPoint3DSize = 32;
@@ -1330,7 +1342,7 @@ internal static class ScriptPacketWire
     {
         RequireSource(source, DispatchControlSize, nameof(source));
         ushort kindValue = BinaryPrimitives.ReadUInt16LittleEndian(source);
-        if (kindValue > (ushort)ScriptDispatchControlKind.EntityDestroyed ||
+        if (kindValue > (ushort)ScriptDispatchControlKind.BindAttachment ||
             BinaryPrimitives.ReadUInt16LittleEndian(source[2..]) != 0 ||
             BinaryPrimitives.ReadUInt32LittleEndian(source[4..]) != 0)
         {
@@ -1367,6 +1379,40 @@ internal static class ScriptPacketWire
             BinaryPrimitives.ReadUInt64LittleEndian(source[8..]),
             BinaryPrimitives.ReadUInt64LittleEndian(source[16..]));
         ValidateLifecycleEntry(entry);
+        return entry;
+    }
+
+    internal static void WriteDispatchAttachmentEntry(
+        Span<byte> destination,
+        ScriptDispatchAttachmentEntry entry)
+    {
+        RequireDestination(destination, DispatchAttachmentEntrySize, nameof(destination));
+        ValidateAttachmentEntry(entry);
+        destination[..DispatchAttachmentEntrySize].Clear();
+        BinaryPrimitives.WriteUInt64LittleEndian(destination, entry.GcHandle);
+        BinaryPrimitives.WriteUInt64LittleEndian(destination[8..], entry.EntityBits);
+        BinaryPrimitives.WriteUInt64LittleEndian(destination[16..], entry.TypeId);
+        BinaryPrimitives.WriteUInt64LittleEndian(destination[24..], entry.AttachmentIdentity);
+        destination[32] = entry.Enabled;
+    }
+
+    internal static ScriptDispatchAttachmentEntry ReadDispatchAttachmentEntry(
+        ReadOnlySpan<byte> source)
+    {
+        RequireSource(source, DispatchAttachmentEntrySize, nameof(source));
+        var entry = new ScriptDispatchAttachmentEntry(
+            BinaryPrimitives.ReadUInt64LittleEndian(source),
+            BinaryPrimitives.ReadUInt64LittleEndian(source[8..]),
+            BinaryPrimitives.ReadUInt64LittleEndian(source[16..]),
+            BinaryPrimitives.ReadUInt64LittleEndian(source[24..]),
+            source[32]);
+        for (int offset = 33; offset < DispatchAttachmentEntrySize; offset++)
+        {
+            if (source[offset] != 0)
+                throw new InvalidDataException(
+                    "Dispatch attachment entry reserved padding is nonzero.");
+        }
+        ValidateAttachmentEntry(entry);
         return entry;
     }
 
@@ -1689,7 +1735,8 @@ internal static class ScriptPacketWire
         bool emptyKind = record.Kind is ScriptDispatchControlKind.BeginFrame or
             ScriptDispatchControlKind.EndFrame or ScriptDispatchControlKind.PumpEvents;
         bool entityDestroyedKind = record.Kind == ScriptDispatchControlKind.EntityDestroyed;
-        bool lifecycleKind = record.Kind is ScriptDispatchControlKind.Awake or
+        bool lifecycleKind = record.Kind is ScriptDispatchControlKind.BindAttachment or
+            ScriptDispatchControlKind.Awake or
             ScriptDispatchControlKind.Enable or ScriptDispatchControlKind.Disable or
             ScriptDispatchControlKind.Destroy;
         bool physicsKind = record.Kind is ScriptDispatchControlKind.Collision3D or
@@ -1737,6 +1784,15 @@ internal static class ScriptPacketWire
     {
         if (entry.GcHandle == 0 || entry.EntityBits == 0 || entry.TypeId == 0)
             throw new InvalidDataException("Dispatch lifecycle entry contains a reserved zero identity.");
+    }
+
+    private static void ValidateAttachmentEntry(ScriptDispatchAttachmentEntry entry)
+    {
+        if (entry.GcHandle == 0 || entry.EntityBits == 0 || entry.TypeId == 0 ||
+            entry.AttachmentIdentity == 0 || entry.Enabled > 1)
+        {
+            throw new InvalidDataException("Dispatch attachment entry contains a reserved zero identity.");
+        }
     }
 
     private static void ValidateCollisionEntry(ScriptDispatchCollisionEntry entry)

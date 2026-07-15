@@ -6,7 +6,7 @@ namespace Acacia.Engine;
 /// <summary>
 /// Play mode lifecycle manager. Creates managed script instances
 /// from an entity-script buffer and returns GCHandle + metadata so that Rust
-/// can create ScriptSlot ECS components and drive dispatch through systems.rs.
+/// can create ManagedScriptStore entries and drive dispatch through systems.rs.
 ///
 /// Unlike the old ScriptBridge.EnterPlay/EditorTick/ExitPlay path, this does
 /// NOT drive lifecycle callbacks directly -- Rust's ScriptDispatcher does that
@@ -16,21 +16,165 @@ namespace Acacia.Engine;
 public static class PlayModeRuntime
 {
     /// <summary>
-    /// Tracks all instances created during play mode so they can be torn down.
+    /// Tracks all instances owned by play mode so they can be torn down.
     /// </summary>
-    private static readonly List<ulong> ActiveGCHandles = new();
+    private static readonly HashSet<ulong> ActiveGCHandles = new();
+    private static readonly object ActiveGCHandlesGate = new();
+    private static readonly Dictionary<nint, EnterResponseOwnership> EnterResponses = new();
+    private static readonly Dictionary<ulong, EnterResponseRecordOwner> EnterResponseRecords = new();
+    internal static Action<ulong>? FreeGCHandleForTests;
+
+    private sealed class EnterResponseOwnership
+    {
+        internal EnterResponseOwnership(ulong[] handles)
+        {
+            Handles = handles;
+            Pending = new bool[handles.Length];
+            Array.Fill(Pending, true);
+        }
+
+        internal ulong[] Handles { get; }
+        internal bool[] Pending { get; }
+    }
+
+    private readonly record struct EnterResponseRecordOwner(
+        EnterResponseOwnership Response,
+        int Index);
+
+    internal static void TrackGCHandle(ulong gcHandle)
+    {
+        if (gcHandle == 0)
+            throw new ArgumentOutOfRangeException(nameof(gcHandle));
+
+        lock (ActiveGCHandlesGate)
+        {
+            ActiveGCHandles.Add(gcHandle);
+        }
+    }
+
+    internal static void UntrackGCHandle(ulong gcHandle)
+    {
+        lock (ActiveGCHandlesGate)
+        {
+            ActiveGCHandles.Remove(gcHandle);
+            MarkResponseRecordReleased(gcHandle);
+        }
+    }
+
+    internal static void ReleaseOwnedGCHandle(ulong gcHandle)
+    {
+        if (!TryTakeGCHandleOwnership(gcHandle))
+            return;
+
+        ReleaseTakenGCHandle(gcHandle, null);
+    }
+
+    internal static void ReleaseDispatchedGCHandle(
+        ulong gcHandle,
+        AcaciaScript? behaviour)
+    {
+        if (!TryTakeGCHandleOwnership(gcHandle))
+            return;
+
+        ReleaseTakenGCHandle(gcHandle, behaviour);
+    }
+
+    private static bool TryTakeGCHandleOwnership(ulong gcHandle)
+    {
+        if (gcHandle == 0)
+            return false;
+
+        lock (ActiveGCHandlesGate)
+        {
+            bool removed = ActiveGCHandles.Remove(gcHandle);
+            MarkResponseRecordReleased(gcHandle);
+            return removed;
+        }
+    }
+
+    private static void MarkResponseRecordReleased(ulong gcHandle)
+    {
+        if (!EnterResponseRecords.Remove(
+                gcHandle,
+                out EnterResponseRecordOwner owner))
+        {
+            return;
+        }
+
+        owner.Response.Pending[owner.Index] = false;
+    }
+
+    private static void ReleaseTakenGCHandle(
+        ulong gcHandle,
+        AcaciaScript? knownBehaviour)
+    {
+        AcaciaScript? behaviour = knownBehaviour;
+        if (behaviour is null)
+        {
+            TryBestEffort(() => behaviour = MarshalHelper.GetBehaviour(gcHandle));
+        }
+
+        if (behaviour is not null)
+        {
+            TryBestEffort(behaviour.DeactivateLifecycleForRelease);
+            TryBestEffort(behaviour.UnbindAttachment);
+        }
+
+        TryBestEffort(() =>
+            (FreeGCHandleForTests ?? MarshalHelper.Free)(gcHandle));
+    }
+
+    private static void TryBestEffort(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch
+        {
+        }
+    }
+
+    private static void RegisterEnterResponse(nint response, IReadOnlyList<ulong> handles)
+    {
+        if (response == 0)
+            return;
+
+        var ownership = new EnterResponseOwnership(handles.ToArray());
+        lock (ActiveGCHandlesGate)
+        {
+            EnterResponses.Add(response, ownership);
+            for (int index = 0; index < ownership.Handles.Length; index++)
+            {
+                EnterResponseRecords.Add(
+                    ownership.Handles[index],
+                    new EnterResponseRecordOwner(ownership, index));
+            }
+        }
+    }
+
+    internal static int ActiveGCHandleCount
+    {
+        get
+        {
+            lock (ActiveGCHandlesGate)
+            {
+                return ActiveGCHandles.Count;
+            }
+        }
+    }
 
     /// <summary>
     /// Enter play mode. Reads a packed buffer of entity-script pairs, creates
     /// managed AcaciaScript instances via ScriptFactory, allocates GCHandles,
-    /// and writes a response buffer that Rust uses to create ScriptSlot components.
+    /// and writes a response buffer that Rust uses to create ManagedScriptStore entries.
     ///
     /// Input buffer format (per entry):
     ///   entity_bits: u64 LE
     ///   name_len: u16 LE
     ///   name: utf8[name_len]
     ///   field_toml_len: u32 LE
-    ///   field_toml: utf8[field_toml_len] (native side consumes this into the ECS field blob)
+    ///   field_toml: utf8[field_toml_len] (native side resolves this into managed-script field storage)
     ///
     /// Output buffer format (per entry, 32 bytes each):
     ///   entity_bits: u64 LE
@@ -51,9 +195,10 @@ public static class PlayModeRuntime
 
     public static int InvokeEnter(nint bufPtr, int bufLen, nint outBufPtrPtr, nint outBufLenPtr)
     {
+        var ownedHandles = new List<ulong>();
+        nint responseBuf = 0;
         try
         {
-            ActiveGCHandles.Clear();
             ScriptRuntime.TryLoadFieldMap();
 
             var entries = new List<(ulong entityBits, ulong typeId, ulong gcHandle, byte callbackMask)>();
@@ -105,7 +250,8 @@ public static class PlayModeRuntime
 
                     // Allocate GCHandle.
                     ulong gcHandle = MarshalHelper.Alloc(behaviour);
-                    ActiveGCHandles.Add(gcHandle);
+                    TrackGCHandle(gcHandle);
+                    ownedHandles.Add(gcHandle);
 
                     entries.Add((entityBits, typeId, gcHandle, mask));
                 }
@@ -113,7 +259,7 @@ public static class PlayModeRuntime
 
             // Write response buffer: 32 bytes per entry.
             int responseSize = entries.Count * 32;
-            nint responseBuf = Marshal.AllocHGlobal(responseSize);
+            responseBuf = Marshal.AllocHGlobal(responseSize);
 
             unsafe
             {
@@ -130,7 +276,12 @@ public static class PlayModeRuntime
                     for (int j = 25; j < 32; j++)
                         *(rp + off + j) = 0;
                 }
+            }
 
+            RegisterEnterResponse(responseBuf, ownedHandles);
+
+            unsafe
+            {
                 *(nint*)outBufPtrPtr = responseBuf;
                 *(int*)outBufLenPtr = responseSize;
             }
@@ -140,6 +291,13 @@ public static class PlayModeRuntime
         catch (Exception ex)
         {
             Console.Error.WriteLine($"[Acacia] PlayModeRuntime.Enter failed: {ex}");
+            if (responseBuf != 0)
+            {
+                InvokeFree(responseBuf);
+                responseBuf = 0;
+            }
+            foreach (ulong gcHandle in ownedHandles)
+                ReleaseOwnedGCHandle(gcHandle);
             unsafe
             {
                 *(nint*)outBufPtrPtr = 0;
@@ -173,6 +331,7 @@ public static class PlayModeRuntime
         }
         catch (Exception ex)
         {
+            TryBestEffort(behaviour.UnbindAttachment);
             Console.Error.WriteLine(
                 $"[Acacia] Skipping script '{scriptName}' on entity {entity.Bits:X}: failed to bind during play enter: {ex}");
             return false;
@@ -180,7 +339,7 @@ public static class PlayModeRuntime
     }
 
     /// <summary>
-    /// Exit play mode. Frees all GCHandles allocated during Enter.
+    /// Exit play mode. Frees all GCHandles still owned by play mode.
     /// Lifecycle teardown (OnDisable, OnDestroy) is handled by Rust through
     /// the ScriptDispatcher before calling this.
     /// </summary>
@@ -192,21 +351,14 @@ public static class PlayModeRuntime
 
     public static void InvokeExit()
     {
-        try
+        ulong[] handles;
+        lock (ActiveGCHandlesGate)
         {
-            foreach (var handle in ActiveGCHandles)
-            {
-                MarshalHelper.Free(handle);
-            }
+            handles = ActiveGCHandles.ToArray();
         }
-        catch
-        {
-            // Best-effort teardown.
-        }
-        finally
-        {
-            ActiveGCHandles.Clear();
-        }
+
+        foreach (ulong handle in handles)
+            ReleaseOwnedGCHandle(handle);
     }
 
     /// <summary>
@@ -220,8 +372,49 @@ public static class PlayModeRuntime
 
     public static void InvokeFree(nint ptr)
     {
-        if (ptr != 0)
+        if (ptr == 0)
+            return;
+
+        var handlesToRelease = new List<ulong>();
+        try
+        {
+            lock (ActiveGCHandlesGate)
+            {
+                if (EnterResponses.Remove(ptr, out EnterResponseOwnership? ownership))
+                {
+                    for (int index = 0; index < ownership.Handles.Length; index++)
+                    {
+                        ulong expectedHandle = ownership.Handles[index];
+                        if (EnterResponseRecords.TryGetValue(
+                                expectedHandle,
+                                out EnterResponseRecordOwner owner) &&
+                            ReferenceEquals(owner.Response, ownership) &&
+                            owner.Index == index)
+                        {
+                            EnterResponseRecords.Remove(expectedHandle);
+                        }
+
+                        ulong recordHandle = unchecked((ulong)Marshal.ReadInt64(
+                            ptr,
+                            checked(index * 32 + 16)));
+                        if (ownership.Pending[index] &&
+                            recordHandle == expectedHandle &&
+                            ActiveGCHandles.Remove(expectedHandle))
+                        {
+                            ownership.Pending[index] = false;
+                            handlesToRelease.Add(expectedHandle);
+                        }
+                    }
+                }
+            }
+
+            foreach (ulong handle in handlesToRelease)
+                ReleaseTakenGCHandle(handle, null);
+        }
+        finally
+        {
             Marshal.FreeHGlobal(ptr);
+        }
     }
 
     /// <summary>

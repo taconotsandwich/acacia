@@ -399,7 +399,7 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
         using (var ms = new MemoryStream())
         using (var writer = new BinaryWriter(ms))
         {
-            Invoke(tSerializer.GetMethod("Serialize", BindingFlags.NonPublic | BindingFlags.Static)!, script, writer);
+            Invoke(tSerializer.GetMethod("SerializePayload", BindingFlags.NonPublic | BindingFlags.Static)!, script, writer);
             writer.Flush();
             bytes = ms.ToArray();
         }
@@ -417,7 +417,6 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
         using (var ms = new MemoryStream(bytes))
         using (var reader = new BinaryReader(ms))
         {
-            reader.ReadString(); // type name
             int fieldCount = reader.ReadInt32();
             Invoke(tSerializer.GetMethod("DeserializeFields", BindingFlags.NonPublic | BindingFlags.Static)!, fresh, reader, fieldCount);
         }
@@ -449,7 +448,7 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
         using (var ms = new MemoryStream())
         using (var writer = new BinaryWriter(ms))
         {
-            Invoke(tSerializer.GetMethod("Serialize", BindingFlags.NonPublic | BindingFlags.Static)!, script, writer);
+            Invoke(tSerializer.GetMethod("SerializePayload", BindingFlags.NonPublic | BindingFlags.Static)!, script, writer);
             writer.Flush();
             bytes = ms.ToArray();
         }
@@ -458,7 +457,6 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
         using (var ms = new MemoryStream(bytes))
         using (var reader = new BinaryReader(ms))
         {
-            reader.ReadString();
             int fieldCount = reader.ReadInt32();
             Invoke(tSerializer.GetMethod("DeserializeFields", BindingFlags.NonPublic | BindingFlags.Static)!, fresh, reader, fieldCount);
         }
@@ -497,7 +495,7 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
         using (var ms = new MemoryStream())
         using (var writer = new BinaryWriter(ms))
         {
-            Invoke(tSerializer.GetMethod("Serialize", BindingFlags.NonPublic | BindingFlags.Static)!, script, writer);
+            Invoke(tSerializer.GetMethod("SerializePayload", BindingFlags.NonPublic | BindingFlags.Static)!, script, writer);
             writer.Flush();
             bytes = ms.ToArray();
         }
@@ -506,7 +504,6 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
         using (var ms = new MemoryStream(bytes))
         using (var reader = new BinaryReader(ms))
         {
-            reader.ReadString();
             int fieldCount = reader.ReadInt32();
             Invoke(tSerializer.GetMethod("DeserializeFields", BindingFlags.NonPublic | BindingFlags.Static)!, fresh, reader, fieldCount);
         }

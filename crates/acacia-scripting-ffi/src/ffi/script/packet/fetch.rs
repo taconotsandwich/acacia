@@ -18,10 +18,12 @@ use acacia_scripting_core::script_packet::wire::{
     RESOLVED_REFERENCE_FLAG_NAME_PRESENT, RESOLVED_REFERENCE_FLAG_NULL,
 };
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{DynamicScriptFields, ScriptReferenceTable};
+use acacia_scripting_core::{ManagedScriptStore, ScriptReferenceTable};
 
 use super::decode::{validate_top_level, PacketFailure, PacketResult, ResponseEncoder};
-use super::owner::{entity_from_bits, ScriptOwnerIdentity, ScriptPacketRevisionStore};
+use super::owner::{
+    entity_from_bits, validate_script_attachment, ScriptOwnerIdentity, ScriptPacketRevisionStore,
+};
 
 struct DynamicValue {
     field_id: u32,
@@ -57,6 +59,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
     let query = queries[0];
     let field_ids = decode_field_ids(view, query)?;
     validate_selection(query, &field_ids)?;
+    validate_script_attachment(world, query.owner)?;
 
     let mut data = match query.owner.owner_kind {
         OwnerKind::Script => collect_script(world, query, &field_ids)?,
@@ -167,7 +170,7 @@ fn collect_script(
         ));
     }
 
-    let (script_component, blob_component, blob_bytes, canonical_name) = {
+    let (blob_bytes, canonical_name) = {
         let types = world.get_resource::<ScriptTypeMap>().ok_or_else(|| {
             PacketFailure::new(PacketStatus::Internal, "script type map is absent")
         })?;
@@ -176,14 +179,14 @@ fn collect_script(
             .ok_or_else(|| {
                 PacketFailure::new(PacketStatus::NotFound, "script type is not registered")
             })?;
-        (
-            info.component_id,
-            info.field_blob_component_id,
-            info.field_blob_size,
-            info.name.clone(),
-        )
+        (info.field_blob_size, info.name.clone())
     };
-    if !world.has_component_by_id(entity, script_component) {
+    let script_type_id = ScriptTypeId(query.owner.concrete_type_id);
+    let attached = world
+        .get_resource::<ManagedScriptStore>()
+        .and_then(|store| store.get(entity, script_type_id))
+        .is_some_and(|entry| entry.slot().gc_handle != 0);
+    if !attached {
         return Err(PacketFailure::new(
             PacketStatus::NotFound,
             "script is not attached to its owner entity",
@@ -196,9 +199,11 @@ fn collect_script(
         ));
     }
 
-    let fixed = copy_fixed(world, entity, blob_component, blob_bytes)?;
+    let fixed = copy_fixed(world, entity, script_type_id, blob_bytes)?;
     let selected = selected_dynamic_fields(&blob, &field_ids, requested_ids, query.flags)?;
-    let dynamic_component = world.get_component::<DynamicScriptFields>(entity);
+    let dynamic_component = world
+        .get_resource::<ManagedScriptStore>()
+        .and_then(|store| store.dynamic_fields(entity));
     let mut dynamic = Vec::with_capacity(selected.len());
     let mut observed_versions = Vec::with_capacity(blob.dynamic_fields.len());
     for metadata in &blob.dynamic_fields {
@@ -459,23 +464,23 @@ fn selected_dynamic_fields<'a>(
 }
 
 pub(super) fn copy_fixed(
-    world: &mut World,
+    world: &World,
     entity: acacia_core::Entity,
-    component: Option<acacia_core::ComponentTypeId>,
+    script_type_id: ScriptTypeId,
     length: usize,
 ) -> PacketResult<Vec<u8>> {
-    if length == 0 {
-        return Ok(Vec::new());
-    }
-    let component = component.ok_or_else(|| {
-        PacketFailure::new(
+    let fields = world
+        .get_resource::<ManagedScriptStore>()
+        .and_then(|store| store.get(entity, script_type_id))
+        .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "script storage is absent"))?
+        .fixed_fields();
+    if fields.len() != length {
+        return Err(PacketFailure::new(
             PacketStatus::Internal,
-            "nonempty script blob has no component",
-        )
-    })?;
-    let pointer = unsafe { world.get_component_ptr_mut_by_id(entity, component) }
-        .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "script fixed blob is absent"))?;
-    Ok(unsafe { std::slice::from_raw_parts(pointer.cast_const(), length) }.to_vec())
+            "script fixed storage length disagrees with metadata",
+        ));
+    }
+    Ok(fields.to_vec())
 }
 
 pub(super) fn script_payload(
@@ -484,7 +489,9 @@ pub(super) fn script_payload(
     blob: &FieldBlobEntry,
     fixed: Vec<u8>,
 ) -> PacketResult<ReferencePayload> {
-    let fields = world.get_component::<DynamicScriptFields>(entity);
+    let fields = world
+        .get_resource::<ManagedScriptStore>()
+        .and_then(|store| store.dynamic_fields(entity));
     let mut dynamic = BTreeMap::new();
     for metadata in &blob.dynamic_fields {
         let bytes = fields

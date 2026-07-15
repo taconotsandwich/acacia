@@ -10,11 +10,11 @@ use acacia_scripting_core::script_packet::wire::{
     WireRange, WireRecord,
 };
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{DynamicScriptFields, ScriptReferenceTable};
+use acacia_scripting_core::{ManagedScriptStore, ScriptReferenceTable};
 
+use super::super::handles::collect_live_gc_handles;
 use super::decode::{validate_top_level, PacketFailure, PacketResult, ResponseEncoder};
 use super::fetch::{copy_fixed, script_payload};
-use super::install::live_handles;
 use super::owner::{entity_from_bits, ScriptPacketRevisionStore};
 use super::transaction::{
     digest_from_wire, map_transaction_error, require_active_serial, require_entry_serial,
@@ -25,8 +25,6 @@ const _: () = assert!(CommitReceipt::SIZE <= CommitBody::SIZE);
 
 struct CommitTargets {
     table: Option<*mut ScriptReferenceTable>,
-    fixed: Option<*mut u8>,
-    dynamic: Option<*mut DynamicScriptFields>,
 }
 
 enum TableCommit {
@@ -60,7 +58,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
             )
         })
         .collect::<Vec<_>>();
-    let mut entry = world
+    let entry = world
         .resource_mut::<PreparedTransactionRegistry>()
         .remove(transaction_id)?;
     let targets = match (|| {
@@ -77,143 +75,157 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
             return Err(failure);
         }
     };
-    if let Err(error) = entry.transaction.validate_commit(
-        digest_from_wire(body.plan_digest),
-        digest_from_wire(body.retirement_ack_digest),
-        body.validated_retirement_count,
-        &commit_handles,
-    ) {
-        world
-            .resource_mut::<PreparedTransactionRegistry>()
-            .restore(transaction_id, entry);
-        return Err(map_transaction_error(error));
-    }
-
-    let adopted_count = entry.transaction.adoptions().len();
-    let retired_count = entry.transaction.retirements().len();
-    let plan_digest = entry.transaction.digest();
-    let expected_owner_revision = entry.predicted_owner_revision;
-    let expected_fixed_revision = entry.predicted_fixed_revision;
-    let created_table = entry.created_table;
-    let no_table = entry.no_table;
     let entity = entity_from_bits(entry.owner.entity_bits);
-    let PreparedEntry {
-        transaction,
-        source,
-        predicted_owner_revision,
-        predicted_fixed_revision,
-        ..
-    } = entry;
-    let (table_commit, source_payload) = if no_table {
-        let (_, payload) = transaction
-            .into_new_table()
+    let prepared = (|| {
+        let transaction = entry
+            .transaction
+            .validated_commit(
+                digest_from_wire(body.plan_digest),
+                digest_from_wire(body.retirement_ack_digest),
+                body.validated_retirement_count,
+                &commit_handles,
+            )
             .map_err(map_transaction_error)?;
-        (TableCommit::None, payload)
-    } else if created_table {
-        let (table, payload) = transaction
-            .into_new_table()
-            .map_err(map_transaction_error)?;
-        (TableCommit::Created(table), payload)
-    } else {
-        let live = world
-            .get_component::<ScriptReferenceTable>(entity)
-            .ok_or_else(|| {
-                PacketFailure::new(
-                    PacketStatus::RevisionConflict,
-                    "reference table vanished before COMMIT",
-                )
-            })?;
-        let (table, payload) = transaction
-            .into_committed_existing(live)
-            .map_err(map_transaction_error)?;
-        (TableCommit::Existing(table), payload)
-    };
-    let (owner_revision, fixed_revision) = match &source {
-        PreparedSource::Script { .. } => (predicted_owner_revision, predicted_fixed_revision),
-        PreparedSource::Reference { reference_id } => {
-            let table = match &table_commit {
-                TableCommit::Existing(table) | TableCommit::Created(table) => table,
-                TableCommit::None => {
-                    return Err(PacketFailure::new(
-                        PacketStatus::Internal,
-                        "reference source commit omitted its table",
-                    ));
-                }
-            };
-            let source = table.get(*reference_id).ok_or_else(|| {
-                PacketFailure::new(
-                    PacketStatus::Internal,
-                    "reference source is absent from committed table",
-                )
-            })?;
-            (source.owner_revision(), source.fixed_revision())
-        }
-    };
-    if owner_revision != expected_owner_revision || fixed_revision != expected_fixed_revision {
-        return Err(PacketFailure::new(
-            PacketStatus::Internal,
-            "committed source revisions disagree with PREPARE",
-        ));
-    }
-    let (graph_revision, table_owner_id) = match &table_commit {
-        TableCommit::Existing(table) | TableCommit::Created(table) => {
-            (table.graph_revision(), table.owner().get())
-        }
-        TableCommit::None => (1, 0),
-    };
-    let source_changed = match &source {
-        PreparedSource::Script {
-            previous_payload, ..
-        } => previous_payload != &source_payload,
-        PreparedSource::Reference { .. } => false,
-    };
-    let table_changed = match &table_commit {
-        TableCommit::Created(_) => true,
-        TableCommit::Existing(table) => {
+        let adopted_count = u32::try_from(entry.transaction.adoptions().len()).map_err(|_| {
+            PacketFailure::new(PacketStatus::LimitExceeded, "adoption count exceeds u32")
+        })?;
+        let retired_count = u32::try_from(entry.transaction.retirements().len()).map_err(|_| {
+            PacketFailure::new(PacketStatus::LimitExceeded, "retirement count exceeds u32")
+        })?;
+        let (table_commit, source_payload) = if entry.no_table {
+            let (_, payload) = transaction
+                .into_new_table()
+                .map_err(map_transaction_error)?;
+            (TableCommit::None, payload)
+        } else if entry.created_table {
+            let (table, payload) = transaction
+                .into_new_table()
+                .map_err(map_transaction_error)?;
+            (TableCommit::Created(table), payload)
+        } else {
             let live = world
                 .get_component::<ScriptReferenceTable>(entity)
-                .expect("existing commit target was preflighted");
-            table.revision() != live.revision() || table.graph_revision() != live.graph_revision()
+                .ok_or_else(|| {
+                    PacketFailure::new(
+                        PacketStatus::RevisionConflict,
+                        "reference table vanished before COMMIT",
+                    )
+                })?;
+            let (table, payload) = transaction
+                .into_committed_existing(live)
+                .map_err(map_transaction_error)?;
+            (TableCommit::Existing(table), payload)
+        };
+        let (owner_revision, fixed_revision) = match &entry.source {
+            PreparedSource::Script { .. } => (
+                entry.predicted_owner_revision,
+                entry.predicted_fixed_revision,
+            ),
+            PreparedSource::Reference { reference_id } => {
+                let table = match &table_commit {
+                    TableCommit::Existing(table) | TableCommit::Created(table) => table,
+                    TableCommit::None => {
+                        return Err(PacketFailure::new(
+                            PacketStatus::Internal,
+                            "reference source commit omitted its table",
+                        ));
+                    }
+                };
+                let source = table.get(*reference_id).ok_or_else(|| {
+                    PacketFailure::new(
+                        PacketStatus::Internal,
+                        "reference source is absent from committed table",
+                    )
+                })?;
+                (source.owner_revision(), source.fixed_revision())
+            }
+        };
+        if owner_revision != entry.predicted_owner_revision
+            || fixed_revision != entry.predicted_fixed_revision
+        {
+            return Err(PacketFailure::new(
+                PacketStatus::Internal,
+                "committed source revisions disagree with PREPARE",
+            ));
         }
-        TableCommit::None => false,
-    };
-    let changed = source_changed || table_changed;
-    let response_epoch = world.resource::<ScriptStorageEpoch>().get();
-    let receipt = CommitReceipt {
-        owner_revision,
-        fixed_revision,
-        graph_revision,
-        table_owner_id,
-        adopted_count: u32::try_from(adopted_count).map_err(|_| {
-            PacketFailure::new(PacketStatus::LimitExceeded, "adoption count exceeds u32")
-        })?,
-        retired_count: u32::try_from(retired_count).map_err(|_| {
-            PacketFailure::new(PacketStatus::LimitExceeded, "retirement count exceeds u32")
-        })?,
-        terminal_digest: terminal_digest(
-            plan_digest,
+        let (graph_revision, table_owner_id) = match &table_commit {
+            TableCommit::Existing(table) | TableCommit::Created(table) => {
+                (table.graph_revision(), table.owner().get())
+            }
+            TableCommit::None => (1, 0),
+        };
+        let source_changed = match &entry.source {
+            PreparedSource::Script {
+                previous_payload, ..
+            } => previous_payload != &source_payload,
+            PreparedSource::Reference { .. } => false,
+        };
+        let table_changed = match &table_commit {
+            TableCommit::Created(_) => true,
+            TableCommit::Existing(table) => {
+                let live = world
+                    .get_component::<ScriptReferenceTable>(entity)
+                    .expect("existing commit target was preflighted");
+                table.revision() != live.revision()
+                    || table.graph_revision() != live.graph_revision()
+            }
+            TableCommit::None => false,
+        };
+        let receipt = CommitReceipt {
             owner_revision,
             fixed_revision,
             graph_revision,
             table_owner_id,
-            u32::try_from(adopted_count).map_err(|_| {
-                PacketFailure::new(PacketStatus::LimitExceeded, "adoption count exceeds u32")
-            })?,
-            u32::try_from(retired_count).map_err(|_| {
-                PacketFailure::new(PacketStatus::LimitExceeded, "retirement count exceeds u32")
-            })?,
-        ),
+            adopted_count,
+            retired_count,
+            terminal_digest: terminal_digest(
+                entry.transaction.digest(),
+                owner_revision,
+                fixed_revision,
+                graph_revision,
+                table_owner_id,
+                adopted_count,
+                retired_count,
+            ),
+        };
+        let response_epoch = world.resource::<ScriptStorageEpoch>().get();
+        let mut response = ResponseEncoder::new::<CommitReceipt>(
+            view.header(),
+            transaction_id,
+            response_epoch,
+            1,
+        )?;
+        response.set_top_record(0, &receipt)?;
+        Ok((
+            table_commit,
+            source_payload,
+            response.finish()?,
+            source_changed || table_changed,
+        ))
+    })();
+    let (table_commit, source_payload, mut response, changed) = match prepared {
+        Ok(prepared) => prepared,
+        Err(failure) => {
+            world
+                .resource_mut::<PreparedTransactionRegistry>()
+                .restore(transaction_id, entry);
+            return Err(failure);
+        }
     };
-    let mut response =
-        ResponseEncoder::new::<CommitReceipt>(view.header(), transaction_id, response_epoch, 1)?;
-    response.set_top_record(0, &receipt)?;
-    let mut response = response.finish()?;
 
     if changed {
-        let advanced = world
-            .resource_mut::<ScriptStorageEpoch>()
-            .advance()
-            .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
+        let advanced = match world.resource_mut::<ScriptStorageEpoch>().advance() {
+            Ok(advanced) => advanced,
+            Err(error) => {
+                world
+                    .resource_mut::<PreparedTransactionRegistry>()
+                    .restore(transaction_id, entry);
+                return Err(PacketFailure::new(
+                    PacketStatus::Internal,
+                    error.to_string(),
+                ));
+            }
+        };
         let mut header = PacketHeader::decode(&response)
             .expect("freshly encoded COMMIT response header is invalid");
         header.storage_epoch = advanced.get();
@@ -221,7 +233,9 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
             .encode(&mut response)
             .expect("claimed storage epoch invalidated COMMIT response header");
     }
+    let PreparedEntry { source, .. } = entry;
     if let PreparedSource::Script {
+        identity,
         staged_dynamic,
         revisions,
         ..
@@ -230,12 +244,21 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
         world
             .resource_mut::<ScriptPacketRevisionStore>()
             .apply_prepared(revisions);
-        if let Some(pointer) = targets.fixed {
-            unsafe { std::slice::from_raw_parts_mut(pointer, source_payload.fixed().len()) }
+        let script_type_id = ScriptTypeId(identity.type_id);
+        let store = world.resource_mut::<ManagedScriptStore>();
+        let script = store
+            .get_mut(entity, script_type_id)
+            .expect("script storage was preflighted immediately before COMMIT");
+        if script.fixed_fields() != source_payload.fixed() {
+            script
+                .fixed_fields_mut()
                 .copy_from_slice(source_payload.fixed());
         }
-        if let (Some(pointer), Some(staged)) = (targets.dynamic, staged_dynamic) {
-            unsafe { pointer.replace(staged) };
+        if let Some(staged) = staged_dynamic {
+            store
+                .dynamic_fields_mut(entity)
+                .expect("script dynamic storage was preflighted immediately before COMMIT")
+                .replace_script_from(identity.type_id, staged);
         }
     }
     match table_commit {
@@ -287,7 +310,8 @@ fn decode_handles(
 }
 
 fn validate_global_handles(world: &World, handles: &[CommitHandleRecord]) -> PacketResult<()> {
-    let live = live_handles(world)?;
+    let live = collect_live_gc_handles(world)
+        .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     let mut claimed = HashSet::new();
     if let Some(handle) = handles
         .iter()
@@ -330,18 +354,26 @@ fn preflight_live(world: &mut World, entry: &PreparedEntry) -> PacketResult<()> 
     match &entry.source {
         PreparedSource::Script {
             identity,
-            fixed_component,
+            attachment_identity,
+            topology_revision,
             previous_payload,
             ..
         } => {
-            let (script_component, fixed_length) = {
+            let fixed_length = {
                 let types = world.resource::<ScriptTypeMap>();
                 let info = types
                     .get(ScriptTypeId(identity.type_id))
                     .ok_or_else(|| revision_conflict("script source registration vanished"))?;
-                (info.component_id, info.field_blob_size)
+                info.field_blob_size
             };
-            if !world.has_component_by_id(entity, script_component) {
+            let script_type_id = ScriptTypeId(identity.type_id);
+            let store = world.resource::<ManagedScriptStore>();
+            let attached = store.topology_revision() == *topology_revision
+                && store.get(entity, script_type_id).is_some_and(|entry| {
+                    entry.slot().gc_handle != 0
+                        && entry.attachment_identity() == *attachment_identity
+                });
+            if !attached {
                 return Err(revision_conflict("script source detached after PREPARE"));
             }
             let blob = world
@@ -349,7 +381,7 @@ fn preflight_live(world: &mut World, entry: &PreparedEntry) -> PacketResult<()> 
                 .get_by_id(identity.type_id)
                 .cloned()
                 .ok_or_else(|| revision_conflict("script source metadata vanished"))?;
-            let fixed = copy_fixed(world, entity, *fixed_component, fixed_length)?;
+            let fixed = copy_fixed(world, entity, script_type_id, fixed_length)?;
             let current = script_payload(world, entity, &blob, fixed)?;
             if &current != previous_payload {
                 return Err(revision_conflict(
@@ -387,50 +419,32 @@ fn preflight_targets(world: &mut World, entry: &PreparedEntry) -> PacketResult<C
                 .ok_or_else(|| revision_conflict("reference table vanished before COMMIT"))?,
         )
     };
-    let (fixed, dynamic) = match &entry.source {
-        PreparedSource::Script {
-            fixed_component,
-            previous_payload,
-            staged_dynamic,
-            ..
-        } => {
-            let next = entry.transaction.source_payload();
-            let fixed = if next.fixed() != previous_payload.fixed() && !next.fixed().is_empty() {
-                let component = fixed_component.ok_or_else(|| {
-                    PacketFailure::new(
-                        PacketStatus::Internal,
-                        "script fixed commit target is absent",
-                    )
-                })?;
-                Some(
-                    unsafe { world.get_component_ptr_mut_by_id(entity, component) }.ok_or_else(
-                        || revision_conflict("script fixed storage vanished before COMMIT"),
-                    )?,
-                )
-            } else {
-                None
-            };
-            let dynamic = if staged_dynamic.is_some() {
-                Some(
-                    world
-                        .get_component_mut::<DynamicScriptFields>(entity)
-                        .map(std::ptr::from_mut)
-                        .ok_or_else(|| {
-                            revision_conflict("script dynamic storage vanished before COMMIT")
-                        })?,
-                )
-            } else {
-                None
-            };
-            (fixed, dynamic)
+    if let PreparedSource::Script {
+        identity,
+        attachment_identity,
+        topology_revision,
+        staged_dynamic,
+        ..
+    } = &entry.source
+    {
+        let store = world.resource::<ManagedScriptStore>();
+        let attached = store.topology_revision() == *topology_revision
+            && store
+                .get(entity, ScriptTypeId(identity.type_id))
+                .is_some_and(|entry| {
+                    entry.slot().gc_handle != 0
+                        && entry.attachment_identity() == *attachment_identity
+                });
+        if !attached {
+            return Err(revision_conflict("script storage vanished before COMMIT"));
         }
-        PreparedSource::Reference { .. } => (None, None),
-    };
-    Ok(CommitTargets {
-        table,
-        fixed,
-        dynamic,
-    })
+        if staged_dynamic.is_some() && store.dynamic_fields(entity).is_none() {
+            return Err(revision_conflict(
+                "script dynamic storage vanished before COMMIT",
+            ));
+        }
+    }
+    Ok(CommitTargets { table })
 }
 
 fn revision_conflict(message: &'static str) -> PacketFailure {

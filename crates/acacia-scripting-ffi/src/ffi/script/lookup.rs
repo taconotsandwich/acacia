@@ -1,25 +1,15 @@
-use acacia_core::ComponentTypeId;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world;
-use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, ManagedScriptStore, StatusCode};
 
 /// Collect the managed GC handles of every live script instance attached to
 /// `entity`, in dispatch order.
 ///
-/// This is the authoritative "which scripts are on this entity" query that
-/// replaces the managed `ManagedComponentStore`: the `ScriptSlot` stored in each
-/// script type's ECS column is the single source of truth for a script's managed
-/// handle, so a handle read here is exactly the one dispatch, teardown, and the
-/// field-blob accessor already use. There is no parallel managed map that could
-/// go stale relative to it.
-///
-/// The result set matches the dispatch set walked by
-/// `collect_script_slots_into`: one entry per registered script *type* present
-/// on the entity (its base `ScriptSlot`), with neutralized placeholders
-/// (`gc_handle == 0`, e.g. a freshly cloned slot awaiting its managed shell)
-/// skipped. Ordering is deterministic: script types are ordered by
+/// `ManagedScriptStore` is the single source of truth shared by lookup,
+/// dispatch, teardown, and field access. The result contains one live entry per
+/// registered script type on the entity. Neutralized placeholders
+/// (`gc_handle == 0`) are skipped. Ordering is deterministic: script types use
 /// `(execution_order, registration index)`, the same key dispatch sorts by, so
 /// plural lookups observe scripts in the order they run.
 ///
@@ -70,37 +60,24 @@ pub unsafe extern "C" fn acacia_script_collect_handles(
             return Ok(handles);
         }
 
-        let Some(stm) = world.get_resource::<ScriptTypeMap>() else {
+        let (Some(stm), Some(store)) = (
+            world.get_resource::<ScriptTypeMap>(),
+            world.get_resource::<ManagedScriptStore>(),
+        ) else {
             // No managed script runtime on this world: no scripts to find. This
             // is a success with an empty result, not an error.
             return Ok(Vec::new());
         };
 
         // Gather (execution_order, registration_index, gc_handle) for each live
-        // base script slot on the entity, then order by the dispatch sort key so
+        // script entry on the entity, then order by the dispatch sort key so
         // callers observe scripts in run order.
         let mut collected: Vec<(i32, usize, u64)> = Vec::new();
-        for (reg_index, (comp_id, script_type_id)) in stm.iter_script_components().enumerate() {
-            let comp_id: ComponentTypeId = *comp_id;
-            if !world.has_component_by_id(e, comp_id) {
+        for (reg_index, script_type_id) in stm.iter_script_types().enumerate() {
+            let Some(entry) = store.get(e, *script_type_id) else {
                 continue;
-            }
-            // Read the fixed-size base `ScriptSlot` out of its archetype column.
-            let mut slot = std::mem::MaybeUninit::<ScriptSlot>::uninit();
-            let copied = unsafe {
-                world.get_component_bytes_by_id(
-                    e,
-                    comp_id,
-                    slot.as_mut_ptr().cast::<u8>(),
-                    std::mem::size_of::<ScriptSlot>(),
-                )
             };
-            if copied != Some(std::mem::size_of::<ScriptSlot>()) {
-                continue;
-            }
-            // SAFETY: `get_component_bytes_by_id` returned the full `ScriptSlot`
-            // size, so every byte was copied and the value is initialized.
-            let slot = unsafe { slot.assume_init() };
+            let slot = entry.slot();
             // A zero handle is a pending/neutralized placeholder, never a live
             // managed instance — skip it exactly as dispatch and teardown do.
             if slot.gc_handle == 0 {

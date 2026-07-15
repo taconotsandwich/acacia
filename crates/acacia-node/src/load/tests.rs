@@ -1419,42 +1419,12 @@ fn add_orphan_self_cycle(table: &mut acacia_scripting_core::ScriptReferenceTable
 
 #[cfg(feature = "scripting")]
 fn install_live_existing_native_reference_owner(world: &mut World, entity: acacia_core::Entity) {
-    use std::alloc::Layout;
+    use acacia_scripting_core::{
+        CallbackMask, FfiEntity, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptSlot,
+        ScriptTypeId, ScriptTypeMap,
+    };
 
-    use acacia_core::ComponentTypeId;
-    use acacia_scripting_core::{CallbackMask, ScriptTypeId, ScriptTypeMap};
-
-    let script_component_id = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        script_component_id,
-        Layout::new::<u8>(),
-        None,
-        None,
-        "ReferenceScriptSlot",
-    );
-    let field_blob_component_id = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        field_blob_component_id,
-        Layout::from_size_align(8, 8).unwrap(),
-        None,
-        None,
-        "ReferenceScriptFields",
-    );
-    let marker = 1u8;
     let root = 4u64.to_le_bytes();
-    unsafe {
-        world
-            .add_component_by_id(
-                entity,
-                script_component_id,
-                &marker as *const u8,
-                std::mem::size_of_val(&marker),
-            )
-            .unwrap();
-        world
-            .add_component_by_id(entity, field_blob_component_id, root.as_ptr(), root.len())
-            .unwrap();
-    }
     let mut script_types = ScriptTypeMap::new();
     let script_type_id = ScriptTypeId(REFERENCE_SCRIPT_TYPE);
     let layout_fingerprint = world
@@ -1467,10 +1437,21 @@ fn install_live_existing_native_reference_owner(world: &mut World, entity: acaci
         REFERENCE_SCRIPT_NAME.to_string(),
         layout_fingerprint,
         CallbackMask::ALL,
-        script_component_id,
     );
-    script_types.register_field_blob(script_type_id, field_blob_component_id, 8, 8);
+    script_types.register_field_blob(script_type_id, 8, 8, 8);
     world.insert_resource(script_types);
+
+    let slot = ScriptSlot::new(GCHandle(1), FfiEntity::from(entity).0, CallbackMask::ALL);
+    let mut store = ManagedScriptStore::new();
+    store
+        .insert(
+            entity,
+            script_type_id,
+            ManagedScriptEntry::new(slot, root.to_vec()),
+            root.len(),
+        )
+        .unwrap();
+    world.insert_resource(store);
 }
 
 #[cfg(feature = "scripting")]
@@ -3019,7 +3000,7 @@ Target = [10.0, 0.0, 0.0]
 
 #[cfg(feature = "scripting")]
 #[test]
-fn load_skips_disabled_pending_script_fields() {
+fn load_stages_disabled_pending_script_fields_without_losing_attachment_state() {
     let registry = setup_registry();
     let toml_str = r#"
 [node_file]
@@ -3055,12 +3036,18 @@ enabled = false
     let entity = result.all_entities[0];
     let pending = world
         .get_component::<PendingScriptFields>(entity)
-        .expect("enabled script should still create PendingScriptFields");
+        .expect("script tables should create PendingScriptFields");
 
     assert!(pending.scripts.contains_key("EnabledAI"));
-    assert!(!pending.scripts.contains_key("DisabledAI"));
+    assert!(pending.scripts.contains_key("DisabledAI"));
+    assert_eq!(pending.is_enabled("EnabledAI"), Some(true));
+    assert_eq!(pending.is_enabled("DisabledAI"), Some(false));
     let enabled_toml = std::str::from_utf8(&pending.scripts["EnabledAI"]).unwrap();
     let parsed: toml::Table = toml::from_str(enabled_toml).unwrap();
+    assert!(!parsed.contains_key(crate::file::SCRIPT_METADATA_TABLE));
+    let disabled_toml = std::str::from_utf8(&pending.scripts["DisabledAI"]).unwrap();
+    let parsed: toml::Table = toml::from_str(disabled_toml).unwrap();
+    assert_eq!(parsed["Speed"], toml::Value::Float(7.0));
     assert!(!parsed.contains_key(crate::file::SCRIPT_METADATA_TABLE));
 }
 

@@ -151,7 +151,7 @@ public sealed class ScriptReferenceTransactionPacketTests : IDisposable
         var transport = new ScriptPacketTransport(exchange);
         TestReference[] nodes = CreateNodes(1);
         ScriptOwnerCache sibling = ScriptOwnerCache.For(
-            ScriptOwnerKey.ForScript(0x991, 0x992, 0x993),
+            ScriptOwnerKey.ForScript(0x991, 0x992, 0x993, 0x994),
             transport);
         sibling.UpdateGraphRevision(1);
 
@@ -362,7 +362,7 @@ public sealed class ScriptReferenceTransactionPacketTests : IDisposable
         };
         var transport = new ScriptPacketTransport(exchange);
         ScriptOwnerCache sibling = ScriptOwnerCache.For(
-            ScriptOwnerKey.ForScript(0x994, 0x995, 0x996),
+            ScriptOwnerKey.ForScript(0x994, 0x995, 0x996, 0x997),
             transport);
         sibling.UpdateGraphRevision(1);
 
@@ -424,7 +424,7 @@ public sealed class ScriptReferenceTransactionPacketTests : IDisposable
         };
         var transport = new ScriptPacketTransport(exchange);
         ScriptOwnerCache sibling = ScriptOwnerCache.For(
-            ScriptOwnerKey.ForScript(0x99a, 0x99b, 0x99c),
+            ScriptOwnerKey.ForScript(0x99a, 0x99b, 0x99c, 0x99d),
             transport);
         sibling.UpdateGraphRevision(1);
 
@@ -486,7 +486,7 @@ public sealed class ScriptReferenceTransactionPacketTests : IDisposable
         entityBits,
         OwnerTypeId,
         OwnerLayoutId,
-        0,
+        1,
         0);
 
     private static TestReference[] CreateNodes(int count) => Enumerable.Range(0, count)

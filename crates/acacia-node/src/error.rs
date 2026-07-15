@@ -20,6 +20,13 @@ pub enum NodeError {
     #[error("script field alias normalization error for {script}: {message}")]
     ScriptFieldAlias { script: String, message: String },
 
+    #[error("node {node} managed script {script} cannot be serialized: {message}")]
+    ScriptStorage {
+        node: uuid::Uuid,
+        script: String,
+        message: String,
+    },
+
     #[error("scripted node-instance expansion requires a loaded field map")]
     ScriptFieldMapRequired,
 

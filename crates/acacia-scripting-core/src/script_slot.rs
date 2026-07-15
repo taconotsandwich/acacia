@@ -1,10 +1,6 @@
 use crate::script_host::{CallbackMask, GCHandle};
 
-/// Fixed-size data stored in an ECS archetype column for each script instance.
-///
-/// Each script TYPE gets its own `ComponentTypeId`, so the archetype column
-/// holds `ScriptSlot` values for that specific script type. `ScriptSlot` is
-/// `#[repr(C)]` and `Copy` so it can live in a `BlobVec`.
+/// Fixed-size managed handle and lifecycle state for one script instance.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct ScriptSlot {
@@ -72,20 +68,6 @@ impl ScriptSlot {
             ..*self
         }
     }
-
-    /// Bare `clone_fn` for `ScriptSlot` archetype columns, registered with the
-    /// ECS `ComponentRegistry` so that entity cloning neutralizes the handle
-    /// instead of aliasing it (see [`neutralized_clone`](Self::neutralized_clone)).
-    ///
-    /// # Safety
-    ///
-    /// `src` must point to an initialized `ScriptSlot` and `dst` must be valid
-    /// for a `ScriptSlot` write. `ScriptSlot` is `Copy` with no `Drop`, so no
-    /// prior value at `dst` is dropped.
-    pub unsafe fn clone_into_ptr(src: *const u8, dst: *mut u8) {
-        let neutralized = unsafe { (*src.cast::<ScriptSlot>()).neutralized_clone() };
-        unsafe { dst.cast::<ScriptSlot>().write(neutralized) };
-    }
 }
 
 #[cfg(test)]
@@ -135,22 +117,6 @@ mod tests {
         // Disabled source clones as disabled.
         slot.enabled = 0;
         assert!(!slot.neutralized_clone().is_enabled());
-    }
-
-    #[test]
-    fn clone_into_ptr_neutralizes() {
-        let src = ScriptSlot::new(GCHandle(0xBEEF), 0x99, CallbackMask(0x03));
-        let mut dst = ScriptSlot::new(GCHandle(0x1111), 0x1, CallbackMask(0));
-        unsafe {
-            ScriptSlot::clone_into_ptr(
-                &src as *const ScriptSlot as *const u8,
-                &mut dst as *mut ScriptSlot as *mut u8,
-            );
-        }
-        assert_eq!(dst.gc_handle, 0);
-        assert_eq!(dst.callback_mask, 0x03);
-        assert_eq!(dst.entity_bits, 0x99);
-        assert!(dst.is_enabled());
     }
 
     #[test]

@@ -3,9 +3,9 @@ use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_packet::{
     DispatchPhaseEntry, PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START,
 };
-use acacia_scripting_core::script_slot::ScriptSlot;
+use acacia_scripting_core::ManagedScriptStore;
 
-use super::index::{DispatchIndexKey, ScriptDispatchIndex};
+use super::index::{DispatchAttachmentKey, ScriptDispatchIndex};
 
 // ---------------------------------------------------------------------------
 // Batch-entry construction for the single managed crossing per dispatch phase.
@@ -21,7 +21,7 @@ use super::index::{DispatchIndexKey, ScriptDispatchIndex};
 pub(super) fn build_update_batch(
     index: &ScriptDispatchIndex,
     entries: &mut Vec<DispatchPhaseEntry>,
-    started: &mut Vec<DispatchIndexKey>,
+    started: &mut Vec<DispatchAttachmentKey>,
 ) {
     entries.clear();
     started.clear();
@@ -36,7 +36,10 @@ pub(super) fn build_update_batch(
             flags |= PHASE_ENTRY_FLAG_START;
         }
         if s.started == 0 {
-            started.push(s.key);
+            started.push(DispatchAttachmentKey {
+                key: s.key,
+                attachment_identity: s.attachment_identity,
+            });
         }
         // Unstarted scripts are marked started between the start pass and the
         // update pass, so every enabled script is started by the update pass.
@@ -85,22 +88,109 @@ pub(super) fn build_tick_batch(
     }
 }
 
-/// Mark every enabled, unstarted slot as started, in ECS and in the snapshot.
+/// Mark every enabled, unstarted slot in managed storage and the dispatch index.
 ///
 /// Runs after the Update-phase crossing and after the fatal check, preserving
 /// the per-script path's semantics: a fatal reported during the phase panics
 /// out before any script is marked started, while contained (ordinary) script
 /// exceptions still leave every enabled script marked.
-pub(super) fn mark_started(world: &mut World, started: &[DispatchIndexKey]) {
-    for key in started {
-        unsafe {
-            if let Some(ptr) = world.get_component_ptr_mut_by_id(key.entity, key.component_id) {
-                let slot = &mut *(ptr as *mut ScriptSlot);
-                slot.started = 1;
+pub(super) fn mark_started(world: &mut World, started: &[DispatchAttachmentKey]) {
+    for attachment in started {
+        if let Some(entry) = world
+            .get_resource_mut::<ManagedScriptStore>()
+            .and_then(|store| store.get_mut(attachment.key.entity, attachment.key.script_type_id))
+        {
+            if entry.attachment_identity() != attachment.attachment_identity {
+                continue;
             }
+            entry.mark_started();
         }
     }
     if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
         index.mark_started(started);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use acacia_ecs::{Disabled, DisabledByParent};
+    use acacia_scripting_core::script_host::{GCHandle, ScriptTypeId};
+    use acacia_scripting_core::script_slot::ScriptSlot;
+    use acacia_scripting_core::{ManagedScriptEntry, ScriptTypeMap};
+
+    use super::*;
+    use crate::systems::index::{ensure_dispatch_index, index_attached_script};
+
+    #[test]
+    fn marking_started_skips_same_key_replacement_attachment() {
+        let mut world = World::new();
+        world.register_component::<Disabled>("Disabled");
+        world.register_component::<DisabledByParent>("DisabledByParent");
+        let entity = world.spawn();
+        let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
+        let script_type_id = ScriptTypeId(1);
+        let mask = CallbackMask(CallbackMask::CB_START);
+        let mut script_types = ScriptTypeMap::new();
+        script_types.register(
+            script_type_id,
+            "Game.Script".to_string(),
+            0x7259_7cc5_c88d_4883,
+            mask,
+        );
+        world.insert_resource(script_types);
+
+        let original_slot = ScriptSlot::new(GCHandle(11), entity_bits, mask);
+        let mut store = ManagedScriptStore::new();
+        store
+            .insert(
+                entity,
+                script_type_id,
+                ManagedScriptEntry::new(original_slot, Vec::new()),
+                0,
+            )
+            .unwrap();
+        world.insert_resource(store);
+        assert!(ensure_dispatch_index(&mut world));
+
+        let mut phase_entries = Vec::new();
+        let mut started = Vec::new();
+        build_update_batch(
+            world.resource::<ScriptDispatchIndex>(),
+            &mut phase_entries,
+            &mut started,
+        );
+        assert_eq!(started.len(), 1);
+
+        let replacement_slot = ScriptSlot::new(GCHandle(22), entity_bits, mask);
+        let store = world.resource_mut::<ManagedScriptStore>();
+        store.remove(entity, script_type_id).unwrap();
+        store
+            .insert(
+                entity,
+                script_type_id,
+                ManagedScriptEntry::new(replacement_slot, Vec::new()),
+                0,
+            )
+            .unwrap();
+        index_attached_script(&mut world, entity, script_type_id, &replacement_slot);
+
+        mark_started(&mut world, &started);
+        assert!(ensure_dispatch_index(&mut world));
+
+        assert!(!world
+            .resource::<ManagedScriptStore>()
+            .get(entity, script_type_id)
+            .unwrap()
+            .slot()
+            .is_started());
+        assert_eq!(
+            world
+                .resource::<ScriptDispatchIndex>()
+                .ordered()
+                .next()
+                .unwrap()
+                .started,
+            0
+        );
     }
 }

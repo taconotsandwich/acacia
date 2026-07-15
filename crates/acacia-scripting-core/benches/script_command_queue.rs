@@ -1,16 +1,17 @@
-use acacia_core::{ComponentTypeId, Entity};
+use acacia_core::Entity;
 use acacia_ecs::command::{CommandQueue, Commands};
 use acacia_ecs::component::Component;
 use acacia_ecs::{UnsafeWorldCell, World};
 use acacia_scripting_core::script_commands::{push_command, take_commands, CoreCommand};
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::types::{FfiQuat, FfiTransform3D, FfiVec3};
-use acacia_scripting_core::{CallbackMask, GCHandle};
+use acacia_scripting_core::{
+    CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptTypeId,
+};
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::hint::black_box;
-use std::mem;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -141,8 +142,7 @@ struct StructuralFixture {
     world: World,
     entities: Vec<Entity>,
     commands: CommandQueue,
-    script_slot: ComponentTypeId,
-    field_blob: ComponentTypeId,
+    scripts: ManagedScriptStore,
 }
 
 impl StructuralFixture {
@@ -157,29 +157,11 @@ impl StructuralFixture {
             )
         }));
 
-        let script_slot = ComponentTypeId::next_dynamic();
-        world.component_registry_mut().register_by_id(
-            script_slot,
-            Layout::new::<ScriptSlot>(),
-            None,
-            Some(ScriptSlot::clone_into_ptr),
-            "StructuralBenchScriptSlot",
-        );
-        let field_blob = ComponentTypeId::next_dynamic();
-        world.component_registry_mut().register_by_id(
-            field_blob,
-            Layout::new::<[u64; 2]>(),
-            None,
-            None,
-            "StructuralBenchFieldBlob",
-        );
-
         let fixture = Self {
             world,
             entities,
             commands: CommandQueue::new(),
-            script_slot,
-            field_blob,
+            scripts: ManagedScriptStore::new(),
         };
         fixture.assert_base_state();
         fixture
@@ -205,10 +187,9 @@ impl StructuralFixture {
                 Some(&RetainedTeam((index % 4) as u32))
             );
             assert!(self.world.get::<StructuralMarker>(entity).is_none());
-            assert!(!self.world.has_component_by_id(entity, self.script_slot));
-            assert!(!self.world.has_component_by_id(entity, self.field_blob));
         }
         assert!(self.commands.is_empty());
+        assert!(self.scripts.is_empty());
     }
 }
 
@@ -218,6 +199,13 @@ type StructuralCycle = fn(&mut StructuralFixture);
 struct StructuralCase {
     name: &'static str,
     transitions_per_entity: u64,
+    cycle: StructuralCycle,
+}
+
+#[derive(Clone, Copy)]
+struct ManagedScriptCase {
+    name: &'static str,
+    operations_per_entity: u64,
     cycle: StructuralCycle,
 }
 
@@ -285,119 +273,93 @@ fn marker_commands_batch(fixture: &mut StructuralFixture) {
     assert!(fixture.commands.apply(&mut fixture.world));
 }
 
-fn script_slot(entity: Entity) -> ScriptSlot {
+fn script_slot(entity: Entity, handle_offset: u64) -> ScriptSlot {
     let entity_bits = ((entity.generation() as u64) << 32) | entity.index() as u64;
     ScriptSlot::new(
-        GCHandle(entity.index() as u64 + 1),
+        GCHandle(entity.index() as u64 + handle_offset),
         entity_bits,
         CallbackMask::NONE,
     )
 }
 
-fn script_field_blob(entity: Entity) -> [u64; 2] {
-    [entity.index() as u64, 0x424c_4f42]
+fn fixed_fields(entity: Entity) -> Vec<u8> {
+    let mut fields = Vec::with_capacity(16);
+    fields.extend_from_slice(&u64::from(entity.index()).to_le_bytes());
+    let tag = 0x424c_4f42_u64 | (u64::from(entity.generation()) << 32);
+    fields.extend_from_slice(&tag.to_le_bytes());
+    fields
 }
 
-fn detach_script_components(
-    world: &mut World,
-    script_slot: ComponentTypeId,
-    field_blob: ComponentTypeId,
-    entity: Entity,
-) {
-    assert_eq!(world.remove_component_by_id(entity, script_slot), Ok(true));
-    assert_eq!(world.remove_component_by_id(entity, field_blob), Ok(true));
-}
-
-fn script_attach_scalar(fixture: &mut StructuralFixture) {
+fn managed_attach_remove_empty(fixture: &mut StructuralFixture) {
+    let script_type_id = ScriptTypeId(1);
     for entity in fixture.entities.iter().copied() {
-        let slot = script_slot(entity);
-        let blob = script_field_blob(entity);
-        unsafe {
-            fixture
-                .world
-                .add_component_by_id(
-                    entity,
-                    fixture.script_slot,
-                    (&slot as *const ScriptSlot).cast(),
-                    mem::size_of::<ScriptSlot>(),
-                )
-                .expect("script slot registration");
-            fixture
-                .world
-                .add_component_by_id(
-                    entity,
-                    fixture.field_blob,
-                    (&blob as *const [u64; 2]).cast(),
-                    mem::size_of::<[u64; 2]>(),
-                )
-                .expect("field blob registration");
-        }
+        fixture
+            .scripts
+            .insert(
+                entity,
+                script_type_id,
+                ManagedScriptEntry::new(script_slot(entity, 1), Vec::new()),
+                0,
+            )
+            .expect("managed script insert");
     }
     for entity in fixture.entities.iter().copied() {
-        detach_script_components(
-            &mut fixture.world,
-            fixture.script_slot,
-            fixture.field_blob,
-            entity,
-        );
+        let removed = fixture
+            .scripts
+            .remove(entity, script_type_id)
+            .expect("managed script removal");
+        assert!(removed.fixed_fields().is_empty());
     }
 }
 
-fn script_slot_only(fixture: &mut StructuralFixture) {
+fn managed_attach_remove_fixed(fixture: &mut StructuralFixture) {
+    let script_type_id = ScriptTypeId(1);
     for entity in fixture.entities.iter().copied() {
-        let slot = script_slot(entity);
-        unsafe {
-            fixture
-                .world
-                .add_component_by_id(
-                    entity,
-                    fixture.script_slot,
-                    (&slot as *const ScriptSlot).cast(),
-                    mem::size_of::<ScriptSlot>(),
-                )
-                .expect("script slot registration");
-        }
+        fixture
+            .scripts
+            .insert(
+                entity,
+                script_type_id,
+                ManagedScriptEntry::new(script_slot(entity, 1), fixed_fields(entity)),
+                16,
+            )
+            .expect("managed script insert");
     }
     for entity in fixture.entities.iter().copied() {
-        assert_eq!(
-            fixture
-                .world
-                .remove_component_by_id(entity, fixture.script_slot),
-            Ok(true)
-        );
+        let removed = fixture
+            .scripts
+            .remove(entity, script_type_id)
+            .expect("managed script removal");
+        assert_eq!(removed.fixed_fields().len(), 16);
     }
 }
 
-fn script_attach_component_batch(fixture: &mut StructuralFixture) {
+fn managed_attach_two_remove_two(fixture: &mut StructuralFixture) {
+    let first_type_id = ScriptTypeId(1);
+    let second_type_id = ScriptTypeId(2);
     for entity in fixture.entities.iter().copied() {
-        let slot = script_slot(entity);
-        let blob = script_field_blob(entity);
-        let components = [
-            (
-                fixture.script_slot,
-                (&slot as *const ScriptSlot).cast::<u8>(),
-                mem::size_of::<ScriptSlot>(),
-            ),
-            (
-                fixture.field_blob,
-                (&blob as *const [u64; 2]).cast::<u8>(),
-                mem::size_of::<[u64; 2]>(),
-            ),
-        ];
-        unsafe {
-            fixture
-                .world
-                .add_components_by_id(entity, &components)
-                .expect("script component batch");
-        }
+        fixture
+            .scripts
+            .insert(
+                entity,
+                first_type_id,
+                ManagedScriptEntry::new(script_slot(entity, 1), fixed_fields(entity)),
+                16,
+            )
+            .expect("first managed script insert");
+        fixture
+            .scripts
+            .insert(
+                entity,
+                second_type_id,
+                ManagedScriptEntry::new(script_slot(entity, 2), fixed_fields(entity)),
+                16,
+            )
+            .expect("second managed script insert");
     }
     for entity in fixture.entities.iter().copied() {
-        detach_script_components(
-            &mut fixture.world,
-            fixture.script_slot,
-            fixture.field_blob,
-            entity,
-        );
+        assert!(fixture.scripts.remove(entity, first_type_id).is_some());
+        assert!(fixture.scripts.remove(entity, second_type_id).is_some());
     }
 }
 
@@ -424,21 +386,21 @@ const MARKER_CASES: [StructuralCase; 4] = [
     },
 ];
 
-const SCRIPT_CASES: [StructuralCase; 3] = [
-    StructuralCase {
-        name: "dynamic_slot_only",
-        transitions_per_entity: 2,
-        cycle: script_slot_only,
+const SCRIPT_CASES: [ManagedScriptCase; 3] = [
+    ManagedScriptCase {
+        name: "managed_empty_fields",
+        operations_per_entity: 2,
+        cycle: managed_attach_remove_empty,
     },
-    StructuralCase {
-        name: "dynamic_slot_blob_scalar",
-        transitions_per_entity: 4,
-        cycle: script_attach_scalar,
+    ManagedScriptCase {
+        name: "managed_fixed_16",
+        operations_per_entity: 2,
+        cycle: managed_attach_remove_fixed,
     },
-    StructuralCase {
-        name: "dynamic_slot_blob_batch",
-        transitions_per_entity: 3,
-        cycle: script_attach_component_batch,
+    ManagedScriptCase {
+        name: "managed_two_fixed_16",
+        operations_per_entity: 4,
+        cycle: managed_attach_two_remove_two,
     },
 ];
 
@@ -512,6 +474,72 @@ fn bench_structural_cases(c: &mut Criterion, group_name: &str, cases: &[Structur
     group.finish();
 }
 
+fn expected_managed_operations(case: ManagedScriptCase, entity_count: usize) -> u64 {
+    case.operations_per_entity * entity_count as u64
+}
+
+fn run_checked_managed_cycle(fixture: &mut StructuralFixture, case: ManagedScriptCase) {
+    let epoch = fixture.world.structural_epoch();
+    (case.cycle)(fixture);
+    assert_eq!(fixture.world.structural_epoch(), epoch);
+    fixture.assert_base_state();
+}
+
+fn warmed_managed_fixture(entity_count: usize, case: ManagedScriptCase) -> StructuralFixture {
+    let mut fixture = StructuralFixture::new(entity_count);
+    run_checked_managed_cycle(&mut fixture, case);
+    for _ in 0..3 {
+        (case.cycle)(&mut fixture);
+    }
+    fixture.assert_base_state();
+    fixture
+}
+
+fn print_managed_allocation_sample(entity_count: usize, case: ManagedScriptCase) {
+    let mut fixture = warmed_managed_fixture(entity_count, case);
+    let epoch = fixture.world.structural_epoch();
+    let sample = measure_allocations(|| (case.cycle)(&mut fixture));
+    let operations = expected_managed_operations(case, entity_count);
+    assert_eq!(fixture.world.structural_epoch(), epoch);
+    fixture.assert_base_state();
+    println!(
+        "managed_script_allocations case={} entities={} allocations={} bytes={} allocations_per_operation={:.6} bytes_per_operation={:.3}",
+        case.name,
+        entity_count,
+        sample.count,
+        sample.bytes,
+        sample.count as f64 / operations as f64,
+        sample.bytes as f64 / operations as f64,
+    );
+}
+
+fn bench_managed_script_cases(c: &mut Criterion) {
+    for entity_count in ENTITY_COUNTS {
+        for case in SCRIPT_CASES {
+            print_managed_allocation_sample(entity_count, case);
+        }
+    }
+
+    let mut group = c.benchmark_group("managed_script_attach_detach");
+    group.sample_size(20);
+    group.warm_up_time(Duration::from_millis(300));
+    group.measurement_time(Duration::from_millis(900));
+    for entity_count in ENTITY_COUNTS {
+        for case in SCRIPT_CASES {
+            let mut fixture = warmed_managed_fixture(entity_count, case);
+            let operations = expected_managed_operations(case, entity_count);
+            let epoch = fixture.world.structural_epoch();
+            group.throughput(Throughput::Elements(operations));
+            group.bench_function(BenchmarkId::new(case.name, entity_count), |b| {
+                b.iter(|| (case.cycle)(black_box(&mut fixture)));
+            });
+            assert_eq!(fixture.world.structural_epoch(), epoch);
+            fixture.assert_base_state();
+        }
+    }
+    group.finish();
+}
+
 fn bench_transform_command_queue(c: &mut Criterion) {
     let transform = FfiTransform3D {
         position: FfiVec3 {
@@ -549,14 +577,14 @@ fn bench_marker_structural_transitions(c: &mut Criterion) {
     bench_structural_cases(c, "structural_marker_toggle", &MARKER_CASES);
 }
 
-fn bench_script_structural_transitions(c: &mut Criterion) {
-    bench_structural_cases(c, "structural_script_attach_detach", &SCRIPT_CASES);
+fn bench_managed_script_store(c: &mut Criterion) {
+    bench_managed_script_cases(c);
 }
 
 criterion_group!(
     benches,
     bench_transform_command_queue,
     bench_marker_structural_transitions,
-    bench_script_structural_transitions
+    bench_managed_script_store
 );
 criterion_main!(benches);

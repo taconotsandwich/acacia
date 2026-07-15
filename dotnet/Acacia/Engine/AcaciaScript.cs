@@ -16,7 +16,9 @@ public abstract class AcaciaScript : Component
     [ThreadStatic]
     private static int s_hashReferenceScopeDepth;
     private ulong _scriptTypeId;
+    private ulong _attachmentIdentity;
     private ScriptOwnerCache? _ownerCache;
+    private bool? _lifecycleActive;
 
     internal static TResult WithHashReferenceScope<TResult>(Func<TResult> action)
     {
@@ -68,10 +70,52 @@ public abstract class AcaciaScript : Component
         }
     }
 
-    internal ScriptOwnerKey PacketOwnerKey => ScriptOwnerKey.ForScript(
-        Entity.Inner.Bits,
-        ScriptTypeId,
-        ScriptLayoutId);
+    internal ScriptOwnerKey PacketOwnerKey
+    {
+        get
+        {
+            if (_attachmentIdentity == 0)
+            {
+                throw new InvalidOperationException(
+                    "Script attachment identity is not bound. Attach the managed script instance before accessing ECS-backed fields.");
+            }
+            return ScriptOwnerKey.ForScript(
+                Entity.Inner.Bits,
+                ScriptTypeId,
+                ScriptLayoutId,
+                _attachmentIdentity);
+        }
+    }
+
+    internal void BindAttachment(Entity entity, ulong attachmentIdentity, bool enabled)
+    {
+        if (entity.Bits == 0)
+            throw new ArgumentOutOfRangeException(nameof(entity));
+        if (attachmentIdentity == 0)
+            throw new ArgumentOutOfRangeException(nameof(attachmentIdentity));
+
+        bool changed = Entity.Inner.Bits != entity.Bits ||
+            _attachmentIdentity != attachmentIdentity;
+        Entity = new EntityRef(entity);
+        BindDimensionalTransform(entity);
+        if (changed)
+        {
+            _ownerCache = null;
+            _lifecycleActive = null;
+        }
+        _attachmentIdentity = attachmentIdentity;
+        SetManagedEnabled(enabled);
+        ScriptSerializer.Track(this);
+    }
+
+    internal void UnbindAttachment()
+    {
+        _ownerCache = null;
+        _attachmentIdentity = 0;
+        _lifecycleActive = false;
+        Entity = default;
+        ScriptSerializer.Untrack(this);
+    }
 
     internal ScriptOwnerCache OwnerCache
     {
@@ -90,17 +134,25 @@ public abstract class AcaciaScript : Component
         get => base.Enabled;
         set
         {
-            base.Enabled = value;
             if (Entity.Inner.Bits == 0)
+            {
+                base.Enabled = value;
                 return;
+            }
 
+            bool previous = base.Enabled;
+            SetManagedEnabled(value);
             var status = NativeMethods.acacia_script_set_enabled(
                 Entity.Inner,
                 new ScriptTypeId { Id = ScriptTypeId },
+                _attachmentIdentity,
                 (byte)(value ? 1 : 0));
             if (status != StatusCode.Ok)
+            {
+                SetManagedEnabled(previous);
                 throw new InvalidOperationException(
                     NativeErrors.Describe("Script enabled-state change failed", status));
+            }
         }
     }
 
@@ -3354,6 +3406,54 @@ public abstract class AcaciaScript : Component
     {
         _disableCts?.Dispose();
         _disableCts = new CancellationTokenSource();
+    }
+
+    internal bool TryActivateLifecycle()
+    {
+        if (_lifecycleActive == true)
+            return false;
+
+        ResetDisableToken();
+        SetManagedEnabled(true);
+        _lifecycleActive = true;
+        return true;
+    }
+
+    internal bool TryDeactivateLifecycle()
+    {
+        if (_lifecycleActive == false)
+            return false;
+
+        _lifecycleActive = false;
+        try
+        {
+            CancelDisable();
+        }
+        finally
+        {
+            SetManagedEnabled(false);
+        }
+        return true;
+    }
+
+    internal void DeactivateLifecycleForRelease()
+    {
+        _lifecycleActive = false;
+        try
+        {
+            CancelDestroy();
+        }
+        finally
+        {
+            try
+            {
+                CancelDisable();
+            }
+            finally
+            {
+                SetManagedEnabled(false);
+            }
+        }
     }
 
     internal void BindDimensionalTransform(Entity entity)

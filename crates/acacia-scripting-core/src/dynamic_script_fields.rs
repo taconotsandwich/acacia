@@ -73,11 +73,11 @@ impl DynamicFieldValue {
     }
 }
 
-/// ECS component storing variable-size serialized fields for attached scripts.
+/// Variable-size serialized fields for an entity's attached scripts.
 ///
-/// Fixed-size fields stay in the generated field blob component. This component
-/// holds fields that cannot live in a fixed-layout struct, such as strings,
-/// lists, arrays, dictionaries, and sets.
+/// `ManagedScriptStore` owns one value per scripted entity. Fixed-size fields
+/// stay in each managed script entry's fixed buffer; this holds strings, lists,
+/// arrays, dictionaries, sets, and other variable-size values.
 #[derive(Debug, Clone, Default)]
 pub struct DynamicScriptFields {
     scripts: HashMap<u64, HashMap<String, DynamicFieldValue>>,
@@ -91,6 +91,14 @@ impl DynamicScriptFields {
 
     pub fn get(&self, type_id: u64, field_name: &str) -> Option<&DynamicFieldValue> {
         self.scripts.get(&type_id)?.get(field_name)
+    }
+
+    pub fn iter_script(&self, type_id: u64) -> impl Iterator<Item = (&str, &DynamicFieldValue)> {
+        self.scripts
+            .get(&type_id)
+            .into_iter()
+            .flat_map(|fields| fields.iter())
+            .map(|(name, value)| (name.as_str(), value))
     }
 
     /// The current change stamp of one dynamic field, or `None` when the script
@@ -158,6 +166,36 @@ impl DynamicScriptFields {
     pub fn remove_script(&mut self, type_id: u64) {
         self.scripts.remove(&type_id);
         self.collection_indexes.remove(&type_id);
+    }
+
+    pub fn clone_script(&self, type_id: u64) -> Self {
+        let mut cloned = Self::default();
+        if let Some(fields) = self.scripts.get(&type_id) {
+            cloned.scripts.insert(type_id, fields.clone());
+        }
+        if let Some(indexes) = self.collection_indexes.get(&type_id) {
+            cloned.collection_indexes.insert(type_id, indexes.clone());
+        }
+        cloned
+    }
+
+    pub fn replace_script_from(&mut self, type_id: u64, mut staged: Self) {
+        match staged.scripts.remove(&type_id) {
+            Some(fields) => {
+                self.scripts.insert(type_id, fields);
+            }
+            None => {
+                self.scripts.remove(&type_id);
+            }
+        }
+        match staged.collection_indexes.remove(&type_id) {
+            Some(indexes) => {
+                self.collection_indexes.insert(type_id, indexes);
+            }
+            None => {
+                self.collection_indexes.remove(&type_id);
+            }
+        }
     }
 
     /// Number of unique entries in a non-null dictionary field.
@@ -1276,6 +1314,39 @@ mod tests {
         original.remove_script(7);
         assert!(original.collection_indexes.is_empty());
         assert_eq!(cloned.hash_set_count(7, "Tags", DYNAMIC_TAG_F32), Ok(2));
+    }
+
+    #[test]
+    fn replacing_one_staged_script_preserves_sibling_writes() {
+        let mut live = DynamicScriptFields::default();
+        live.set(7, "Tags".into(), DynamicFieldValue::binary(set_f32(&[1.0])));
+        live.set(
+            8,
+            "Tags".into(),
+            DynamicFieldValue::binary(set_f32(&[10.0])),
+        );
+        live.hash_set_count(7, "Tags", DYNAMIC_TAG_F32).unwrap();
+        live.hash_set_count(8, "Tags", DYNAMIC_TAG_F32).unwrap();
+
+        let mut staged = live.clone_script(7);
+        assert!(staged.get(8, "Tags").is_none());
+        assert!(staged
+            .hash_set_add(7, "Tags", DYNAMIC_TAG_F32, &2.0f32.to_le_bytes())
+            .unwrap());
+        assert!(live
+            .hash_set_add(8, "Tags", DYNAMIC_TAG_F32, &20.0f32.to_le_bytes())
+            .unwrap());
+
+        live.replace_script_from(7, staged);
+
+        assert_eq!(live.hash_set_count(7, "Tags", DYNAMIC_TAG_F32), Ok(2));
+        assert!(live
+            .hash_set_contains(7, "Tags", DYNAMIC_TAG_F32, &2.0f32.to_le_bytes())
+            .unwrap());
+        assert_eq!(live.hash_set_count(8, "Tags", DYNAMIC_TAG_F32), Ok(2));
+        assert!(live
+            .hash_set_contains(8, "Tags", DYNAMIC_TAG_F32, &20.0f32.to_le_bytes())
+            .unwrap());
     }
 
     #[test]

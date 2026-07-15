@@ -254,12 +254,24 @@ internal static class ScriptReferenceHandleRegistry
                             "Existing handle winner changed graph revision.");
                     }
 
-                    sourceCache.UpdateGraphRevision(result.GraphRevision);
-                    ScriptOwnerCache.ObserveStorageEpoch(
-                        response.Header.StorageEpoch,
-                        reset: installedCandidate ||
-                            (response.Header.Flags & ScriptPacketFlags.ResetCaches) != 0,
-                        requireAdvance: installedCandidate);
+                    bool resetCaches =
+                        (response.Header.Flags & ScriptPacketFlags.ResetCaches) != 0;
+                    if (installedCandidate && !resetCaches)
+                    {
+                        ScriptOwnerCache.ObserveReferenceHandleInstallation(
+                            sourceCache,
+                            response.Header.StorageEpoch,
+                            expectedGraphRevision,
+                            result.GraphRevision);
+                    }
+                    else
+                    {
+                        sourceCache.UpdateGraphRevision(result.GraphRevision);
+                        ScriptOwnerCache.ObserveStorageEpoch(
+                            response.Header.StorageEpoch,
+                            reset: installedCandidate || resetCaches,
+                            requireAdvance: installedCandidate);
+                    }
                     if (installedCandidate)
                     {
                         s_registerFault?.Invoke();

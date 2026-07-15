@@ -1,6 +1,5 @@
 use acacia_ecs::world::World;
 use acacia_scripting_core::managed_dispatch::{dispatch_controls, DispatchControlBatch};
-use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl};
 
 use super::index::{ensure_dispatch_index, ScriptDispatchIndex};
@@ -27,19 +26,25 @@ pub fn dispatch_active_transitions(world: &mut World) {
     controls.push(DispatchControlBatch::Empty(
         ScriptDispatchControl::BeginFrame,
     ));
-    for (gc_handle, entity_bits, script_type_id, callback_mask, active) in
+    for (attachment, gc_handle, entity_bits, script_type_id, _callback_mask, active) in
         scratch.transitions.drain(..)
     {
-        let mask = CallbackMask(callback_mask);
-        let control = if active && mask.has(CallbackMask::CB_ON_ENABLE) {
-            Some(ScriptDispatchControl::Enable)
-        } else if !active && mask.has(CallbackMask::CB_ON_DISABLE) {
-            Some(ScriptDispatchControl::Disable)
-        } else {
-            None
-        };
-        let Some(control) = control else {
+        let current_attachment = world
+            .get_resource_mut::<acacia_scripting_core::ManagedScriptStore>()
+            .and_then(|store| store.get_mut(attachment.key.entity, attachment.key.script_type_id))
+            .filter(|entry| {
+                entry.attachment_identity() == attachment.attachment_identity
+                    && entry.slot().gc_handle == gc_handle
+            });
+        let Some(entry) = current_attachment else {
             continue;
+        };
+        entry.set_lifecycle_active(active);
+
+        let control = if active {
+            ScriptDispatchControl::Enable
+        } else {
+            ScriptDispatchControl::Disable
         };
         let entry = DispatchLifecycleEntry {
             gc_handle,

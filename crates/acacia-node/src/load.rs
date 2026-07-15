@@ -78,6 +78,42 @@ struct PreparedReferenceTables {
 }
 
 #[cfg(feature = "scripting")]
+pub fn materialize_node_reference_table(
+    node: &NodeData,
+    field_map: &acacia_scripting_core::field_map::FieldMapResource,
+    registry: &NodeComponentRegistry,
+) -> Result<Option<ScriptReferenceTable>, NodeError> {
+    let mut node = node.clone();
+    let (table, dropped) = node
+        .refs
+        .materialize(field_map.reference_schema())
+        .map_err(|error| NodeError::ReferenceTable {
+            node: node.id,
+            message: error.to_string(),
+        })?;
+    if let Some((rid, type_id)) = dropped.first() {
+        return Err(NodeError::ReferenceTable {
+            node: node.id,
+            message: format!(
+                "serialized reference RID {rid} uses unknown concrete type ID {type_id:#018x}"
+            ),
+        });
+    }
+    let table = crate::reference_persistence::repair_and_sweep_node_references(
+        &mut node,
+        field_map,
+        registry,
+        table,
+        &BTreeSet::new(),
+    )
+    .map_err(|message| NodeError::ReferenceTable {
+        node: node.id,
+        message,
+    })?;
+    Ok((!table.is_empty()).then_some(table))
+}
+
+#[cfg(feature = "scripting")]
 fn prepare_reference_tables(
     world: &World,
     registry: &NodeComponentRegistry,
@@ -927,12 +963,14 @@ fn load_parsed(
                     }
                     continue;
                 };
-                if !script_table_enabled(script_table) {
-                    continue;
-                }
+                let enabled = script_table_enabled(script_table);
                 match toml::to_string(&script_fields_without_metadata(script_table)) {
                     Ok(s) => {
-                        pending.insert_authored(script_name.clone(), s.into_bytes());
+                        pending.insert_authored_with_enabled(
+                            script_name.clone(),
+                            s.into_bytes(),
+                            enabled,
+                        );
                     }
                     Err(e) => {
                         warnings.push(format!(
@@ -1382,14 +1420,16 @@ fn instantiate_node_file_internal(
                     }
                     continue;
                 };
-                if !script_table_enabled(script_table) {
-                    continue;
-                }
+                let enabled = script_table_enabled(script_table);
                 let mut value = toml::Value::Table(script_fields_without_metadata(script_table));
                 remap_node_ref_fields(world, script_name, &mut value, &authoring_to_new);
                 match toml::to_string(&value) {
                     Ok(s) => {
-                        pending.insert_authored(script_name.clone(), s.into_bytes());
+                        pending.insert_authored_with_enabled(
+                            script_name.clone(),
+                            s.into_bytes(),
+                            enabled,
+                        );
                     }
                     Err(e) => {
                         warnings.push(format!(

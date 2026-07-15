@@ -5,24 +5,25 @@ namespace Acacia.Engine;
 
 /// <summary>
 /// Resolves the managed script instances attached to an entity by reading their
-/// GC handles straight out of native ECS storage.
+/// GC handles straight out of the native ManagedScriptStore.
 ///
 /// This replaces the old <c>ManagedComponentStore</c> weak-reference map. The
 /// authoritative binding between an entity and a script instance is the
-/// <c>gc_handle</c> stored in that script type's <c>ScriptSlot</c> ECS column,
-/// which native dispatch, teardown, and the field-blob accessor already read.
+/// <c>gc_handle</c> stored in the ManagedScriptStore entry keyed by entity and
+/// script type, which native dispatch, teardown, and field access already read.
 /// Looking a script up here therefore hits the exact same handle the engine
-/// itself dispatches to — a script is findable the instant its slot exists
-/// (i.e. immediately after attach), and it disappears the instant the slot is
-/// removed (detach/despawn), with no separate managed table that could drift out
-/// of sync or hold a stale/hot-reloaded instance alive.
+/// itself dispatches to — a script is findable the instant its store entry exists
+/// (i.e. immediately after attach), and it disappears the instant the entry is
+/// removed (detach/despawn), with no second managed table that could drift out of
+/// sync or hold a stale/hot-reloaded instance alive.
 ///
 /// Ordering and violation semantics:
 /// <list type="bullet">
 /// <item>Results are in dispatch order — <c>(execution_order, registration
 /// index)</c> — so plural lookups observe scripts in the order they run. Each
-/// registered script type contributes at most one instance (scripts overwrite
-/// by type in their ECS column), so an "exact type" match is unique.</item>
+/// registered script type contributes at most one instance per entity because
+/// that pair is a unique ManagedScriptStore key, so an "exact type" match is
+/// unique.</item>
 /// <item>The <c>GetComponent</c>/<c>TryGet</c> contract is preserved: absent,
 /// dead-entity, and off-thread lookups return <c>null</c>/<c>false</c> rather
 /// than throwing. Off the engine's script thread there is no bound world, so no
@@ -50,9 +51,9 @@ internal static class ScriptLookup
         var scripts = new List<AcaciaScript>(handles.Length);
         foreach (var handle in handles)
         {
-            // A handle read from a live slot always resolves: the managed GC
+            // A handle read from a live store entry always resolves: the managed GC
             // handle is freed inside the same single-threaded teardown that
-            // removes the slot, so slot presence implies a live target. The null
+            // removes the entry, so entry presence implies a live target. The null
             // guard is belt-and-suspenders.
             var script = MarshalHelper.GetBehaviour(handle);
             if (script != null)

@@ -243,6 +243,49 @@ public static class ScriptBridge
         }
     }
 
+    public static void InvokeBindAttachment(
+        ulong gcHandle,
+        ulong entityBits,
+        ulong scriptTypeId,
+        ulong attachmentIdentity,
+        byte enabled)
+    {
+        if (gcHandle == 0 || entityBits == 0 || scriptTypeId == 0 || attachmentIdentity == 0)
+        {
+            throw new ScriptDispatchFatalException(
+                "Script attachment binding contains a reserved zero identity.");
+        }
+        if (enabled > 1)
+            throw new ScriptDispatchFatalException("Script attachment enabled state is not canonical.");
+
+        AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeBindAttachment));
+        PlayModeRuntime.TrackGCHandle(gcHandle);
+        ulong actualTypeId = behaviour.ScriptTypeId;
+        if (actualTypeId != scriptTypeId)
+        {
+            throw new ScriptDispatchFatalException(
+                $"Script attachment type mismatch: dispatch type 0x{scriptTypeId:X}, managed type 0x{actualTypeId:X}.");
+        }
+
+        try
+        {
+            behaviour.BindAttachment(
+                new Entity { Bits = entityBits },
+                attachmentIdentity,
+                enabled != 0);
+        }
+        catch (ScriptDispatchFatalException)
+        {
+            throw;
+        }
+        catch (Exception error)
+        {
+            throw new ScriptDispatchFatalException(
+                "Script attachment binding failed before lifecycle dispatch.",
+                error);
+        }
+    }
+
     public static void InvokeAwake(ulong gcHandle, ulong entityBits)
     {
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeAwake));
@@ -256,9 +299,8 @@ public static class ScriptBridge
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeEnable));
 
         BindScript(behaviour, entityBits);
-        behaviour.ResetDisableToken();
-        behaviour.SetManagedEnabled(true);
-        InvokeAsCurrent(behaviour, () => ((IOnEnable)behaviour).OnEnable());
+        if (behaviour.TryActivateLifecycle() && behaviour is IOnEnable enable)
+            InvokeAsCurrent(behaviour, enable.OnEnable);
     }
 
     public static void InvokeDisable(ulong gcHandle, ulong entityBits)
@@ -266,9 +308,8 @@ public static class ScriptBridge
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeDisable));
 
         BindScript(behaviour, entityBits);
-        behaviour.CancelDisable();
-        behaviour.SetManagedEnabled(false);
-        InvokeAsCurrent(behaviour, () => ((IOnDisable)behaviour).OnDisable());
+        if (behaviour.TryDeactivateLifecycle() && behaviour is IOnDisable disable)
+            InvokeAsCurrent(behaviour, disable.OnDisable);
     }
 
     public static void InvokeStart(ulong gcHandle, ulong entityBits)
@@ -315,18 +356,22 @@ public static class ScriptBridge
         try
         {
             behaviour = RequireBehaviour(gcHandle, nameof(InvokeDestroy));
-            BindScript(behaviour, entityBits);
-            InvokeAsCurrent(behaviour, () =>
+            try
             {
-                behaviour.CancelDestroy();
-                behaviour.SetManagedEnabled(false);
-                ((IOnDestroy)behaviour).OnDestroy();
-            });
+                BindScript(behaviour, entityBits);
+            }
+            finally
+            {
+                behaviour.DeactivateLifecycleForRelease();
+            }
+            if (behaviour is IOnDestroy destroy)
+            {
+                InvokeAsCurrent(behaviour, destroy.OnDestroy);
+            }
         }
         finally
         {
-            if (behaviour is not null)
-                MarshalHelper.Free(gcHandle);
+            PlayModeRuntime.ReleaseDispatchedGCHandle(gcHandle, behaviour);
         }
     }
 

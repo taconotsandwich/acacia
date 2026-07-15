@@ -9,6 +9,8 @@ public sealed class ScriptImplicitWriteBatchTests : IDisposable
 {
     private const uint FieldA = 1;
     private const uint FieldB = 2;
+    private const uint FieldC = 3;
+    private const uint FixedField = 4;
 
     public ScriptImplicitWriteBatchTests()
     {
@@ -140,21 +142,66 @@ public sealed class ScriptImplicitWriteBatchTests : IDisposable
     }
 
     [Fact]
-    public void PreviouslyResolvedFieldRejectsPendingResolutionAndRollsBack()
+    public void PendingDynamicBytesAndMetadataSurviveResolvedReferenceFetchThenRollBack()
     {
         (ScriptOwnerCache owner, ImplicitBatchExchange exchange) = CreateOwner();
-        _ = owner.DynamicReferenceField(FieldA);
+        ScriptCachedDynamicField initial = owner.DynamicReferenceField(FieldC);
+        ulong initialVersion = initial.ManagedVersion;
+        ulong initialRevision = initial.Revision;
         exchange.Operations.Clear();
 
         Assert.Null(ScriptBridge.GuardForDispatchPacket("pending-resolve", 1, () =>
         {
-            owner.WriteDynamic(FieldA, [0x16]);
-            _ = owner.DynamicReferenceField(FieldA);
+            owner.WriteDynamic(FieldC, [0xff, 0xff, 0xff, 0xff]);
+            ScriptCachedDynamicField staged = owner.DynamicField(FieldC);
+            ulong stagedVersion = staged.ManagedVersion;
+            Assert.Equal(ScriptDynamicFieldFlags.IsNull, staged.Flags);
+
+            ScriptCachedDynamicField resolved = owner.DynamicReferenceField(FieldC);
+
+            Assert.Same(staged, resolved);
+            Assert.Equal([0xff, 0xff, 0xff, 0xff], resolved.Bytes);
+            Assert.Equal(ScriptDynamicFieldFlags.IsNull, resolved.Flags);
+            Assert.Equal(initialRevision, resolved.Revision);
+            Assert.Equal(stagedVersion, resolved.ManagedVersion);
+            throw new InvalidOperationException("roll back after metadata-only fetch");
         }));
 
-        Assert.Empty(exchange.Operations);
+        Assert.Equal(["FETCH-METADATA:3"], exchange.Operations);
         Assert.Equal(0, exchange.PatchCount);
-        Assert.Equal([0x10], owner.DynamicField(FieldA).Bytes);
+        ScriptCachedDynamicField rolledBack = owner.DynamicField(FieldC);
+        Assert.Equal([0, 0, 0, 0], rolledBack.Bytes);
+        Assert.Equal(ScriptDynamicFieldFlags.None, rolledBack.Flags);
+        Assert.Equal(initialRevision, rolledBack.Revision);
+        Assert.Equal(initialVersion, rolledBack.ManagedVersion);
+    }
+
+    [Fact]
+    public void PendingFixedBytesSurviveMetadataOnlyResolvedReferenceFetchThenRollBack()
+    {
+        (ScriptOwnerCache owner, ImplicitBatchExchange exchange) = CreateOwner();
+        Assert.Equal(0x10, owner.ReadFixed<int>(FixedField, 0, sizeof(int)));
+        exchange.Operations.Clear();
+
+        Assert.Null(ScriptBridge.GuardForDispatchPacket("pending-fixed-resolve", 1, () =>
+        {
+            owner.WriteFixed(FixedField, 0, sizeof(int), 0x20);
+            Assert.Equal(0x20, owner.ReadFixed<int>(FixedField, 0, sizeof(int)));
+
+            Assert.True(owner.TryGetResolvedReference(
+                FixedField,
+                ScriptResolvedReferenceRole.Fixed,
+                0,
+                out ScriptResolvedReferenceValue? resolved));
+            Assert.NotNull(resolved);
+            Assert.Equal(ScriptResolvedReferenceFlags.Null, resolved.Record.Flags);
+            Assert.Equal(0x20, owner.ReadFixed<int>(FixedField, 0, sizeof(int)));
+            throw new InvalidOperationException("roll back after fixed metadata-only fetch");
+        }));
+
+        Assert.Equal(["FETCH-METADATA:FIXED"], exchange.Operations);
+        Assert.Equal(0, exchange.PatchCount);
+        Assert.Equal(0x10, owner.ReadFixed<int>(FixedField, 0, sizeof(int)));
     }
 
     [Fact]
@@ -187,13 +234,27 @@ public sealed class ScriptImplicitWriteBatchTests : IDisposable
     private sealed class ImplicitBatchExchange : IScriptPacketExchange
     {
         internal static readonly ScriptOwnerKey Owner =
-            ScriptOwnerKey.ForScript(0xc01, 0xc02, 0xc03);
+            ScriptOwnerKey.ForScript(0xc01, 0xc02, 0xc03, 0xc04);
 
         private readonly Dictionary<uint, FieldState> _fields = new()
         {
-            [FieldA] = new FieldState([0x10], 10),
-            [FieldB] = new FieldState([0x20], 20),
+            [FieldA] = new FieldState(
+                [0x10],
+                10,
+                ScriptDynamicEncoding.Opaque,
+                ScriptDynamicFieldFlags.None),
+            [FieldB] = new FieldState(
+                [0x20],
+                20,
+                ScriptDynamicEncoding.Opaque,
+                ScriptDynamicFieldFlags.None),
+            [FieldC] = new FieldState(
+                [0, 0, 0, 0],
+                30,
+                ScriptDynamicEncoding.Scalar,
+                ScriptDynamicFieldFlags.None),
         };
+        private readonly byte[] _fixedBytes = [0x10, 0, 0, 0];
         private ulong _ownerRevision = 30;
         private ulong _storageEpoch = 40;
 
@@ -220,24 +281,36 @@ public sealed class ScriptImplicitWriteBatchTests : IDisposable
         {
             ScriptFetchQuery query = ScriptPacketWire.ReadFetchQuery(
                 packet.Slice(ScriptPacketWire.HeaderSize));
-            if (query.Owner != Owner || query.FieldCount == 0)
+            if (query.Owner != Owner)
                 throw new InvalidOperationException("Unexpected implicit-batch FETCH request.");
+            if (query.FieldCount == 0)
+                return WriteFixedFetch(packet, request, query);
+            if ((query.Flags & ScriptFetchFlags.Fixed) != 0)
+                throw new InvalidOperationException("Dynamic FETCH unexpectedly requested fixed bytes.");
+            bool metadataOnly = (query.Flags & ScriptFetchFlags.MetadataOnly) != 0;
             var fieldIds = new uint[query.FieldCount];
             for (int index = 0; index < fieldIds.Length; index++)
             {
                 fieldIds[index] = BinaryPrimitives.ReadUInt32LittleEndian(
                     packet.Slice(checked((int)query.FieldIdsOffset) + index * sizeof(uint)));
             }
-            Operations.Add($"FETCH:{string.Join(',', fieldIds)}");
+            Operations.Add(
+                metadataOnly
+                    ? $"FETCH-METADATA:{string.Join(',', fieldIds)}"
+                    : $"FETCH:{string.Join(',', fieldIds)}");
 
             int dynamicOffset = ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerSnapshotSize;
             int dataCursor = ScriptPacketWire.Align8(
                 dynamicOffset + fieldIds.Length * ScriptPacketWire.DynamicFieldSize);
             var dataOffsets = new int[fieldIds.Length];
-            for (int index = 0; index < fieldIds.Length; index++)
+            if (!metadataOnly)
             {
-                dataOffsets[index] = dataCursor;
-                dataCursor = ScriptPacketWire.Align8(dataCursor + _fields[fieldIds[index]].Bytes.Length);
+                for (int index = 0; index < fieldIds.Length; index++)
+                {
+                    dataOffsets[index] = dataCursor;
+                    dataCursor = ScriptPacketWire.Align8(
+                        dataCursor + _fields[fieldIds[index]].Bytes.Length);
+                }
             }
             int nameOffset = dataCursor;
             ReadOnlySpan<byte> name = "ImplicitBatch"u8;
@@ -266,12 +339,13 @@ public sealed class ScriptImplicitWriteBatchTests : IDisposable
                     packet.Slice(dynamicOffset + index * ScriptPacketWire.DynamicFieldSize),
                     new ScriptDynamicFieldRecord(
                         fieldId,
-                        ScriptDynamicEncoding.Opaque,
-                        ScriptDynamicFieldFlags.None,
+                        field.Encoding,
+                        field.Flags,
                         field.Revision,
-                        checked((uint)dataOffsets[index]),
-                        checked((uint)field.Bytes.Length)));
-                field.Bytes.CopyTo(packet[dataOffsets[index]..]);
+                        metadataOnly ? 0 : checked((uint)dataOffsets[index]),
+                        metadataOnly ? 0 : checked((uint)field.Bytes.Length)));
+                if (!metadataOnly)
+                    field.Bytes.CopyTo(packet[dataOffsets[index]..]);
             }
             name.CopyTo(packet[nameOffset..]);
             return WriteHeader(
@@ -284,6 +358,80 @@ public sealed class ScriptImplicitWriteBatchTests : IDisposable
                 ScriptPacketWire.HeaderSize,
                 dynamicOffset,
                 usedBytes - dynamicOffset);
+        }
+
+        private uint WriteFixedFetch(
+            Span<byte> packet,
+            ScriptPacketHeader request,
+            ScriptFetchQuery query)
+        {
+            if ((query.Flags & ScriptFetchFlags.Fixed) == 0)
+                throw new InvalidOperationException("Empty FETCH did not request fixed bytes.");
+            bool metadataOnly = (query.Flags & ScriptFetchFlags.MetadataOnly) != 0;
+            bool resolveReferences =
+                (query.Flags & ScriptFetchFlags.ResolveReferences) != 0;
+            Operations.Add(metadataOnly ? "FETCH-METADATA:FIXED" : "FETCH:FIXED");
+
+            int payloadOffset = ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerSnapshotSize;
+            int referencesOffset = resolveReferences ? payloadOffset : 0;
+            int cursor = resolveReferences
+                ? referencesOffset + ScriptPacketWire.ResolvedReferenceSize
+                : payloadOffset;
+            int fixedOffset = metadataOnly
+                ? 0
+                : ScriptPacketWire.Align8(cursor);
+            if (!metadataOnly)
+                cursor = fixedOffset + _fixedBytes.Length;
+            int nameOffset = ScriptPacketWire.Align8(cursor);
+            ReadOnlySpan<byte> name = "ImplicitBatch"u8;
+            int usedBytes = nameOffset + name.Length;
+            packet[..usedBytes].Clear();
+            ScriptPacketWire.WriteOwnerSnapshot(
+                packet.Slice(ScriptPacketWire.HeaderSize),
+                new ScriptOwnerSnapshot(
+                    Owner,
+                    _ownerRevision,
+                    31,
+                    32,
+                    metadataOnly ? 0 : checked((uint)fixedOffset),
+                    metadataOnly ? 0 : checked((uint)_fixedBytes.Length),
+                    0,
+                    0,
+                    resolveReferences ? checked((uint)referencesOffset) : 0,
+                    resolveReferences ? 1U : 0,
+                    checked((uint)nameOffset),
+                    checked((uint)name.Length)));
+            if (resolveReferences)
+            {
+                ScriptPacketWire.WriteResolvedReference(
+                    packet.Slice(referencesOffset),
+                    new ScriptResolvedReferenceRecord(
+                        1,
+                        FixedField,
+                        0,
+                        ScriptResolvedReferenceRole.Fixed,
+                        ScriptResolvedReferenceFlags.Null,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0));
+            }
+            if (!metadataOnly)
+                _fixedBytes.CopyTo(packet[fixedOffset..]);
+            name.CopyTo(packet[nameOffset..]);
+            return WriteHeader(
+                packet,
+                request,
+                ScriptPacketStatus.Ok,
+                ScriptPacketFlags.Response,
+                usedBytes,
+                1,
+                ScriptPacketWire.HeaderSize,
+                payloadOffset,
+                usedBytes - payloadOffset);
         }
 
         private uint WritePatch(Span<byte> packet, ScriptPacketHeader request)
@@ -316,7 +464,17 @@ public sealed class ScriptImplicitWriteBatchTests : IDisposable
                     checked((int)mutation.ValueLength)).ToArray();
                 if (!field.Bytes.AsSpan().SequenceEqual(value))
                 {
-                    field = new FieldState(value, field.Revision + 1);
+                    ScriptDynamicFieldFlags flags = field.Encoding == ScriptDynamicEncoding.Opaque
+                        ? field.Flags
+                        : value.Length >= sizeof(int) &&
+                            BinaryPrimitives.ReadInt32LittleEndian(value) == -1
+                            ? field.Flags | ScriptDynamicFieldFlags.IsNull
+                            : field.Flags & ~ScriptDynamicFieldFlags.IsNull;
+                    field = new FieldState(
+                        value,
+                        field.Revision + 1,
+                        field.Encoding,
+                        flags);
                     _fields[mutation.FieldId] = field;
                     changed = true;
                 }
@@ -412,6 +570,10 @@ public sealed class ScriptImplicitWriteBatchTests : IDisposable
             return (uint)status;
         }
 
-        private sealed record FieldState(byte[] Bytes, ulong Revision);
+        private sealed record FieldState(
+            byte[] Bytes,
+            ulong Revision,
+            ScriptDynamicEncoding Encoding,
+            ScriptDynamicFieldFlags Flags);
     }
 }

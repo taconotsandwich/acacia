@@ -23,6 +23,8 @@ pub use file::{
 };
 pub use instance::{NodeAsset, NodeAssetLoader};
 pub use lazy::{LazyNodeFile, NodeSkeleton};
+#[cfg(feature = "scripting")]
+pub use load::materialize_node_reference_table;
 pub use load::{
     instantiate_node_asset, instantiate_node_asset_with_sources, instantiate_node_file,
     instantiate_node_file_with_sources, load_node, node_file_root_dimension, parse_node_file,

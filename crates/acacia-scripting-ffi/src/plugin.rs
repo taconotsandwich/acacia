@@ -14,7 +14,7 @@ use acacia_scripting_core::managed_dispatch::{
 };
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::time::TimeResource;
-use acacia_scripting_core::ScriptReferenceTable;
+use acacia_scripting_core::{ManagedScriptStore, ScriptReferenceTable};
 
 /// The scripting plugin. Registers the `ScriptDispatcher` resource and wires
 /// dispatch systems into the scheduler for each lifecycle phase.
@@ -41,16 +41,16 @@ impl Plugin for ScriptingPlugin {
             crate::ffi::script::abort_expired_script_transactions,
         ));
         app.add_resource(ScriptStorageEpoch::default());
+        app.add_resource(ManagedScriptStore::new());
         ScriptReferenceTable::register(&mut app.world);
         // Register the single despawn observer that fires managed script
         // teardown (OnDisable/OnDestroy) for every despawned entity, on every
         // despawn path -- including timer-delayed destroys ticked by the ECS
         // schedule, which no FFI teardown call site can reach.
         crate::systems::install_script_teardown_observer(&mut app.world);
-        // Register the single clone observer that re-shells managed scripts on
-        // cloned entities: it neutralizes the copied handle into a fresh
-        // pending-attach entry so the runtime attach pass gives each clone its
-        // own managed instance, instead of aliasing the source's.
+        // Register the single clone observer that copies managed script storage
+        // with neutralized handles, then stages fresh managed instances through
+        // the normal pending-attach path.
         crate::systems::install_script_clone_observer(&mut app.world);
         if app.world.get_resource::<TimeResource>().is_none() {
             app.add_resource(TimeResource::default());
@@ -80,6 +80,7 @@ mod tests {
             .world
             .get_resource::<ManagedDispatchTransactionCleanup>()
             .is_some());
+        assert!(app.world.get_resource::<ManagedScriptStore>().is_some());
     }
 
     #[test]

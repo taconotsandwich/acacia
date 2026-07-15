@@ -21,14 +21,14 @@ public static class ScriptSerializer
         string moduleName,
         IReadOnlyList<string> ownedTypeNames,
         IReadOnlyDictionary<string, string> acceptedTypeAliases,
-        Action<AcaciaScript, BinaryWriter> serialize,
+        Action<AcaciaScript, BinaryWriter> serializePayload,
         Action<AcaciaScript, BinaryReader, int> deserialize,
         Func<AcaciaScript, string?> typeName)
     {
         RuntimeReferenceGuards.RequireName(moduleName, nameof(moduleName));
         ArgumentNullException.ThrowIfNull(ownedTypeNames);
         ArgumentNullException.ThrowIfNull(acceptedTypeAliases);
-        ArgumentNullException.ThrowIfNull(serialize);
+        ArgumentNullException.ThrowIfNull(serializePayload);
         ArgumentNullException.ThrowIfNull(deserialize);
         ArgumentNullException.ThrowIfNull(typeName);
 
@@ -96,7 +96,7 @@ public static class ScriptSerializer
             if (existing.Matches(
                     normalizedTypeNames,
                     normalizedAliases,
-                    serialize,
+                    serializePayload,
                     deserialize,
                     typeName))
                 return;
@@ -131,7 +131,7 @@ public static class ScriptSerializer
             moduleName,
             normalizedTypeNames,
             normalizedAliases,
-            serialize,
+            serializePayload,
             deserialize,
             typeName);
         GeneratedBindings.Add(binding);
@@ -153,7 +153,24 @@ public static class ScriptSerializer
     /// <summary>Register an instance for reload tracking.</summary>
     public static void Track(AcaciaScript instance)
     {
+        ArgumentNullException.ThrowIfNull(instance);
+        foreach (WeakReference<AcaciaScript> weakReference in TrackedInstances)
+        {
+            if (weakReference.TryGetTarget(out AcaciaScript? tracked) &&
+                ReferenceEquals(tracked, instance))
+            {
+                return;
+            }
+        }
         TrackedInstances.Add(new WeakReference<AcaciaScript>(instance));
+    }
+
+    internal static void Untrack(AcaciaScript instance)
+    {
+        ArgumentNullException.ThrowIfNull(instance);
+        TrackedInstances.RemoveAll(weakReference =>
+            !weakReference.TryGetTarget(out AcaciaScript? tracked) ||
+            ReferenceEquals(tracked, instance));
     }
 
     /// <summary>Prepare for reload by removing dead references.</summary>
@@ -165,31 +182,41 @@ public static class ScriptSerializer
     /// <summary>Serialize all tracked instances to a byte array.</summary>
     public static byte[] SerializeAll()
     {
-        using var ms = new MemoryStream();
-        using var writer = new BinaryWriter(ms, RuntimeReferenceGuards.StrictUtf8);
-
         var snapshot = TrackedInstances.ToArray();
-
-        int liveCount = 0;
+        var liveInstances = new List<AcaciaScript>(snapshot.Length);
         foreach (var wr in snapshot)
         {
-            if (wr.TryGetTarget(out _))
-                liveCount++;
+            if (wr.TryGetTarget(out AcaciaScript? instance))
+                liveInstances.Add(instance);
         }
 
-        writer.Write(liveCount);
-        if (liveCount == 0)
+        using var ms = new MemoryStream();
+        using var writer = new BinaryWriter(ms, RuntimeReferenceGuards.StrictUtf8);
+        writer.Write(liveInstances.Count);
+        if (liveInstances.Count == 0)
             return ms.ToArray();
 
         EnsureGeneratedSerializerRegistered();
 
-        foreach (var wr in snapshot)
+        var serializationTargets = new List<SerializationTarget>(liveInstances.Count);
+        var keys = new HashSet<InstanceKey>();
+        foreach (AcaciaScript instance in liveInstances)
         {
-            if (!wr.TryGetTarget(out var instance))
-                continue;
+            GeneratedBinding binding = ResolveBinding(instance, out string typeName);
+            InstanceKey key = CreateTrackedInstanceKey(instance, typeName);
+            if (!keys.Add(key))
+            {
+                throw new InvalidOperationException(
+                    $"Tracked scripts contain an ambiguous reload key {FormatKey(key)}.");
+            }
+            serializationTargets.Add(new SerializationTarget(instance, binding, key));
+        }
 
-            GeneratedBinding binding = ResolveBinding(instance, out _);
-            binding.Serialize(instance, writer);
+        foreach (SerializationTarget target in serializationTargets)
+        {
+            writer.Write(target.Key.EntityBits);
+            writer.Write(target.Key.CanonicalTypeName);
+            target.Binding.SerializePayload(target.Instance, writer);
         }
 
         return ms.ToArray();
@@ -201,26 +228,127 @@ public static class ScriptSerializer
         if (data.Length == 0)
             return;
 
-        using var ms = new MemoryStream(data.ToArray());
-        using var reader = new BinaryReader(ms, RuntimeReferenceGuards.StrictUtf8);
-
-        int count = reader.ReadInt32();
-        if (count < 0)
-            throw new InvalidDataException("Script reload snapshot has a negative instance count.");
-        if (count == 0)
+        byte[] snapshotBytes = data.ToArray();
+        try
         {
+            using var ms = new MemoryStream(snapshotBytes, writable: false);
+            using var reader = new BinaryReader(ms, RuntimeReferenceGuards.StrictUtf8);
+
+            int count = reader.ReadInt32();
+            if (count < 0)
+                throw new InvalidDataException("Script reload snapshot has a negative instance count.");
+            if (count == 0)
+            {
+                if (ms.Position != ms.Length)
+                    throw new InvalidDataException("Script reload snapshot contains trailing bytes.");
+                if (!HasLiveTrackedInstances())
+                    return;
+            }
+
+            EnsureGeneratedSerializerRegistered();
+
+            var records = new List<SnapshotRecord>();
+            var snapshotKeys = new HashSet<InstanceKey>();
+            for (int i = 0; i < count; i++)
+            {
+                SnapshotRecord record = ReadSnapshotRecord(reader, snapshotBytes);
+                if (!snapshotKeys.Add(record.Key))
+                {
+                    throw new InvalidDataException(
+                        $"Script reload snapshot contains duplicate key {FormatKey(record.Key)}.");
+                }
+                records.Add(record);
+            }
+
             if (ms.Position != ms.Length)
                 throw new InvalidDataException("Script reload snapshot contains trailing bytes.");
-            return;
+
+            Dictionary<InstanceKey, TrackedTarget> targets = BuildTrackedTargetMap();
+            var applications = new List<(SnapshotRecord Record, AcaciaScript Target)>(records.Count);
+            foreach (SnapshotRecord record in records)
+            {
+                if (!targets.TryGetValue(record.Key, out TrackedTarget? target))
+                {
+                    throw new InvalidDataException(
+                        $"Script reload snapshot key {FormatKey(record.Key)} has no tracked target.");
+                }
+                if (!ReferenceEquals(record.Binding, target.Binding))
+                {
+                    throw new InvalidDataException(
+                        $"Script reload snapshot key {FormatKey(record.Key)} resolves to a different serializer module.");
+                }
+                applications.Add((record, target.Instance));
+            }
+
+            foreach (InstanceKey targetKey in targets.Keys)
+            {
+                if (!snapshotKeys.Contains(targetKey))
+                {
+                    throw new InvalidDataException(
+                        $"Tracked reload target {FormatKey(targetKey)} is missing from the script reload snapshot.");
+                }
+            }
+
+            var rollbackPayloads = new List<byte[]>(applications.Count);
+            foreach ((SnapshotRecord record, AcaciaScript target) in applications)
+            {
+                rollbackPayloads.Add(CaptureRollbackPayload(
+                    record.Binding,
+                    target,
+                    record.Key));
+            }
+
+            try
+            {
+                foreach ((SnapshotRecord record, AcaciaScript target) in applications)
+                {
+                    ApplyPayload(
+                        record.Binding,
+                        target,
+                        record.FieldCount,
+                        record.FieldPayload,
+                        record.Key);
+                }
+            }
+            catch (Exception applyError)
+            {
+                var rollbackErrors = new List<Exception>();
+                for (int i = applications.Count - 1; i >= 0; i--)
+                {
+                    (SnapshotRecord record, AcaciaScript target) = applications[i];
+                    try
+                    {
+                        RestoreRollbackPayload(
+                            record.Binding,
+                            target,
+                            rollbackPayloads[i],
+                            record.Key);
+                    }
+                    catch (Exception rollbackError)
+                    {
+                        rollbackErrors.Add(rollbackError);
+                    }
+                }
+                if (rollbackErrors.Count != 0)
+                {
+                    rollbackErrors.Insert(0, applyError);
+                    throw new InvalidOperationException(
+                        "Script reload deserialization failed and its field rollback was incomplete.",
+                        new AggregateException(rollbackErrors));
+                }
+                throw;
+            }
         }
-
-        EnsureGeneratedSerializerRegistered();
-
-        for (int i = 0; i < count; i++)
-            DeserializeInstance(reader);
-
-        if (ms.Position != ms.Length)
-            throw new InvalidDataException("Script reload snapshot contains trailing bytes.");
+        catch (EndOfStreamException error)
+        {
+            throw new InvalidDataException(
+                "Script reload snapshot ended before its declared contents were complete.",
+                error);
+        }
+        catch (DecoderFallbackException error)
+        {
+            throw new InvalidDataException("Script reload snapshot contains invalid UTF-8.", error);
+        }
     }
 
     /// <summary>Complete the reload cycle by clearing tracked instances.</summary>
@@ -253,64 +381,184 @@ public static class ScriptSerializer
         return false;
     }
 
-    private static void DeserializeInstance(BinaryReader reader)
+    private static SnapshotRecord ReadSnapshotRecord(
+        BinaryReader reader,
+        byte[] snapshotBytes)
     {
-        var typeName = reader.ReadString();
-        RuntimeReferenceGuards.RequireName(typeName, nameof(typeName));
+        ulong entityBits = reader.ReadUInt64();
+        if (entityBits == 0)
+            throw new InvalidDataException("Script reload snapshot contains an empty entity identity.");
+
+        string typeName = reader.ReadString();
+        if (string.IsNullOrWhiteSpace(typeName))
+            throw new InvalidDataException("Script reload snapshot contains an empty script type name.");
         int fieldCount = reader.ReadInt32();
         if (fieldCount < 0)
             throw new InvalidDataException($"Script reload snapshot for '{typeName}' has a negative field count.");
 
         if (!GeneratedTypeOwnership.TryGetValue(typeName, out TypeOwnership? ownership))
         {
-            SkipFields(reader, fieldCount);
-            return;
+            throw new InvalidDataException(
+                $"Script reload snapshot type '{typeName}' is not owned by a generated serializer module.");
         }
-        GeneratedBinding binding = ownership.Binding;
 
-        AcaciaScript? target = null;
-        foreach (var wr in TrackedInstances)
+        long fieldsStart = reader.BaseStream.Position;
+        ValidateFieldPayload(reader, fieldCount);
+        long fieldsEnd = reader.BaseStream.Position;
+        int payloadLength = checked((int)(fieldsEnd - fieldsStart));
+        byte[] fieldPayload = snapshotBytes
+            .AsSpan(checked((int)fieldsStart), payloadLength)
+            .ToArray();
+
+        return new SnapshotRecord(
+            new InstanceKey(ownership.CanonicalTypeName, entityBits),
+            ownership.Binding,
+            fieldCount,
+            fieldPayload);
+    }
+
+    private static Dictionary<InstanceKey, TrackedTarget> BuildTrackedTargetMap()
+    {
+        var targets = new Dictionary<InstanceKey, TrackedTarget>();
+        foreach (WeakReference<AcaciaScript> weakReference in TrackedInstances)
         {
-            if (!wr.TryGetTarget(out var instance))
+            if (!weakReference.TryGetTarget(out AcaciaScript? instance))
                 continue;
 
-            string? candidate = binding.TypeName(instance);
-            if (candidate == null)
-                continue;
-            ValidateBindingTypeName(binding, candidate);
-            if (string.Equals(
-                    candidate,
-                    ownership.CanonicalTypeName,
-                    StringComparison.Ordinal))
+            GeneratedBinding binding = ResolveBinding(instance, out string typeName);
+            InstanceKey key = CreateTrackedInstanceKey(instance, typeName);
+            if (!targets.TryAdd(key, new TrackedTarget(instance, binding)))
             {
-                target = instance;
-                break;
+                throw new InvalidOperationException(
+                    $"Tracked scripts contain an ambiguous reload key {FormatKey(key)}.");
             }
         }
 
-        if (target != null)
-            binding.Deserialize(target, reader, fieldCount);
-        else
-            SkipFields(reader, fieldCount);
+        return targets;
     }
 
-    private static void SkipFields(BinaryReader reader, int fieldCount)
+    private static void ValidateFieldPayload(BinaryReader reader, int fieldCount)
     {
         for (int i = 0; i < fieldCount; i++)
         {
-            var fieldName = reader.ReadString();
-            RuntimeReferenceGuards.RequireName(fieldName, nameof(fieldName));
-            int len = reader.ReadInt32();
-            if (len < 0)
+            string fieldName = reader.ReadString();
+            if (string.IsNullOrWhiteSpace(fieldName))
+                throw new InvalidDataException("Script reload snapshot contains an empty field name.");
+            int payloadLength = reader.ReadInt32();
+            if (payloadLength < 0)
                 throw new InvalidDataException($"Script reload field '{fieldName}' has a negative payload length.");
-            if (len == 0)
+            if (payloadLength == 0)
                 continue;
 
-            byte[] bytes = reader.ReadBytes(len);
-            if (bytes.Length != len)
+            long remaining = reader.BaseStream.Length - reader.BaseStream.Position;
+            if (payloadLength > remaining)
                 throw new InvalidDataException($"Script reload field '{fieldName}' ended before its payload was complete.");
+            reader.BaseStream.Position += payloadLength;
         }
     }
+
+    private static byte[] CaptureRollbackPayload(
+        GeneratedBinding binding,
+        AcaciaScript target,
+        InstanceKey key)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(
+            stream,
+            RuntimeReferenceGuards.StrictUtf8,
+            leaveOpen: true))
+        {
+            binding.SerializePayload(target, writer);
+        }
+
+        byte[] payload = stream.ToArray();
+        using var validationStream = new MemoryStream(payload, writable: false);
+        using var reader = new BinaryReader(
+            validationStream,
+            RuntimeReferenceGuards.StrictUtf8);
+        int fieldCount = reader.ReadInt32();
+        if (fieldCount < 0)
+        {
+            throw new InvalidDataException(
+                $"Generated serializer module '{binding.ModuleName}' produced a negative field count " +
+                $"for {FormatKey(key)}.");
+        }
+        ValidateFieldPayload(reader, fieldCount);
+        if (validationStream.Position != validationStream.Length)
+        {
+            throw new InvalidDataException(
+                $"Generated serializer module '{binding.ModuleName}' produced trailing rollback bytes " +
+                $"for {FormatKey(key)}.");
+        }
+        return payload;
+    }
+
+    private static void RestoreRollbackPayload(
+        GeneratedBinding binding,
+        AcaciaScript target,
+        byte[] payload,
+        InstanceKey key)
+    {
+        using var stream = new MemoryStream(payload, writable: false);
+        using var reader = new BinaryReader(stream, RuntimeReferenceGuards.StrictUtf8);
+        int fieldCount = reader.ReadInt32();
+        ApplyPayload(binding, target, fieldCount, reader, stream, key);
+    }
+
+    private static void ApplyPayload(
+        GeneratedBinding binding,
+        AcaciaScript target,
+        int fieldCount,
+        byte[] payload,
+        InstanceKey key)
+    {
+        using var stream = new MemoryStream(payload, writable: false);
+        using var reader = new BinaryReader(stream, RuntimeReferenceGuards.StrictUtf8);
+        ApplyPayload(binding, target, fieldCount, reader, stream, key);
+    }
+
+    private static void ApplyPayload(
+        GeneratedBinding binding,
+        AcaciaScript target,
+        int fieldCount,
+        BinaryReader reader,
+        Stream stream,
+        InstanceKey key)
+    {
+        binding.Deserialize(target, reader, fieldCount);
+        if (stream.Position != stream.Length)
+        {
+            throw new InvalidDataException(
+                $"Generated serializer module '{binding.ModuleName}' did not consume the full " +
+                $"field payload for {FormatKey(key)}.");
+        }
+    }
+
+    private static bool HasLiveTrackedInstances()
+    {
+        foreach (WeakReference<AcaciaScript> weakReference in TrackedInstances)
+        {
+            if (weakReference.TryGetTarget(out _))
+                return true;
+        }
+        return false;
+    }
+
+    private static InstanceKey CreateTrackedInstanceKey(
+        AcaciaScript instance,
+        string canonicalTypeName)
+    {
+        ulong entityBits = instance.Entity.Inner.Bits;
+        if (entityBits == 0)
+        {
+            throw new InvalidOperationException(
+                $"Tracked script '{canonicalTypeName}' has no entity identity for reload.");
+        }
+        return new InstanceKey(canonicalTypeName, entityBits);
+    }
+
+    private static string FormatKey(InstanceKey key) =>
+        $"('{key.CanonicalTypeName}', 0x{key.EntityBits:x16})";
 
     private static void EnsureGeneratedSerializerRegistered()
     {
@@ -389,20 +637,75 @@ public static class ScriptSerializer
         }
     }
 
+    private readonly record struct InstanceKey(
+        string CanonicalTypeName,
+        ulong EntityBits);
+
+    private sealed class SerializationTarget
+    {
+        internal SerializationTarget(
+            AcaciaScript instance,
+            GeneratedBinding binding,
+            InstanceKey key)
+        {
+            Instance = instance;
+            Binding = binding;
+            Key = key;
+        }
+
+        internal AcaciaScript Instance { get; }
+        internal GeneratedBinding Binding { get; }
+        internal InstanceKey Key { get; }
+    }
+
+    private sealed class SnapshotRecord
+    {
+        internal SnapshotRecord(
+            InstanceKey key,
+            GeneratedBinding binding,
+            int fieldCount,
+            byte[] fieldPayload)
+        {
+            Key = key;
+            Binding = binding;
+            FieldCount = fieldCount;
+            FieldPayload = fieldPayload;
+        }
+
+        internal InstanceKey Key { get; }
+        internal GeneratedBinding Binding { get; }
+        internal int FieldCount { get; }
+        internal byte[] FieldPayload { get; }
+    }
+
+    private sealed class TrackedTarget
+    {
+        internal TrackedTarget(
+            AcaciaScript instance,
+            GeneratedBinding binding)
+        {
+            Instance = instance;
+            Binding = binding;
+        }
+
+        internal AcaciaScript Instance { get; }
+        internal GeneratedBinding Binding { get; }
+    }
+
     private sealed class GeneratedBinding
     {
         internal GeneratedBinding(
             string moduleName,
             string[] ownedTypeNames,
             KeyValuePair<string, string>[] acceptedTypeAliases,
-            Action<AcaciaScript, BinaryWriter> serialize,
+            Action<AcaciaScript, BinaryWriter> serializePayload,
             Action<AcaciaScript, BinaryReader, int> deserialize,
             Func<AcaciaScript, string?> typeName)
         {
             ModuleName = moduleName;
             OwnedTypeNames = ownedTypeNames;
             AcceptedTypeAliases = acceptedTypeAliases;
-            Serialize = serialize;
+            SerializePayload = serializePayload;
             Deserialize = deserialize;
             TypeName = typeName;
         }
@@ -410,20 +713,20 @@ public static class ScriptSerializer
         internal string ModuleName { get; }
         internal string[] OwnedTypeNames { get; }
         internal KeyValuePair<string, string>[] AcceptedTypeAliases { get; }
-        internal Action<AcaciaScript, BinaryWriter> Serialize { get; }
+        internal Action<AcaciaScript, BinaryWriter> SerializePayload { get; }
         internal Action<AcaciaScript, BinaryReader, int> Deserialize { get; }
         internal Func<AcaciaScript, string?> TypeName { get; }
 
         internal bool Matches(
             IReadOnlyList<string> ownedTypeNames,
             IReadOnlyList<KeyValuePair<string, string>> acceptedTypeAliases,
-            Action<AcaciaScript, BinaryWriter> serialize,
+            Action<AcaciaScript, BinaryWriter> serializePayload,
             Action<AcaciaScript, BinaryReader, int> deserialize,
             Func<AcaciaScript, string?> typeName)
         {
             return OwnedTypeNames.SequenceEqual(ownedTypeNames, StringComparer.Ordinal) &&
                 AcceptedTypeAliases.SequenceEqual(acceptedTypeAliases) &&
-                Serialize == serialize &&
+                SerializePayload == serializePayload &&
                 Deserialize == deserialize &&
                 TypeName == typeName;
         }

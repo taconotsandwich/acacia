@@ -1,25 +1,29 @@
-use std::mem::ManuallyDrop;
-
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::managed_dispatch::{dispatch_controls, DispatchControlBatch};
+use acacia_scripting_core::managed_dispatch::{
+    dispatch_controls, dispatch_or_defer_controls, DispatchControlBatch,
+};
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
-use acacia_scripting_core::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl};
+use acacia_scripting_core::script_packet::{
+    DispatchAttachmentEntry, DispatchLifecycleEntry, ScriptDispatchControl,
+};
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::DynamicScriptFields;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiGCHandle, FfiScriptTypeId, StatusCode};
+use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore, ManagedScriptStoreError};
 
 use super::fields::{
-    hydrate_resolved_dynamic_fields, hydrate_resolved_dynamic_fields_value,
-    resolve_pending_script_fields, script_has_dynamic_fields,
-    validate_existing_native_script_storage,
+    hydrate_resolved_dynamic_fields_value, pending_script_enabled, resolve_pending_script_fields,
+    script_has_dynamic_fields, validate_existing_native_script_storage,
 };
+use super::handles::collect_live_gc_handles;
 
 struct AttachDispatch {
     bits: u64,
     gc: u64,
     script_type_id: u64,
+    attachment_identity: u64,
+    enabled: bool,
     call_awake: bool,
     call_enable: bool,
 }
@@ -35,9 +39,13 @@ fn attach_script_storage(
         set_last_error("entity is not alive");
         return Err(StatusCode::EntityDead);
     }
+    if gc_handle.0 == 0 {
+        set_last_error("script GC handle must be nonzero");
+        return Err(StatusCode::InvalidArgument);
+    }
     let tid = ScriptTypeId::from(type_id);
 
-    let (comp_id, field_blob_comp_id, field_blob_size, mask, disallow_multiple, required_comp_ids) = {
+    let (type_name, field_blob_size, mask, disallow_multiple, required_types) = {
         let stm = match world.get_resource::<ScriptTypeMap>() {
             Some(m) => m,
             None => {
@@ -45,36 +53,41 @@ fn attach_script_storage(
                 return Err(StatusCode::ScriptNotFound);
             }
         };
-        match stm.component_id(tid) {
-            Some(cid) => (
-                cid,
-                stm.field_blob_component_id(tid),
+        if stm.is_registered(tid) {
+            (
+                stm.type_name(tid)
+                    .expect("registered script type has a canonical name")
+                    .to_owned(),
                 stm.field_blob_size(tid),
                 stm.callback_mask(tid).unwrap_or(CallbackMask::ALL),
                 stm.disallow_multiple(tid),
-                stm.required_components(tid)
-                    .iter()
-                    .filter_map(|req_tid| stm.component_id(*req_tid))
-                    .collect::<Vec<_>>(),
-            ),
-            None => {
-                set_last_error("script type not registered");
-                return Err(StatusCode::ScriptNotFound);
-            }
+                stm.required_components(tid).to_vec(),
+            )
+        } else {
+            set_last_error("script type not registered");
+            return Err(StatusCode::ScriptNotFound);
         }
     };
 
-    // Check disallow_multiple: if entity already has this component, reject.
-    if disallow_multiple && world.has_component_by_id(e, comp_id) {
-        set_last_error(
-            "entity already has a script of this type and DisallowMultipleComponent is set",
-        );
+    let already_attached = world
+        .get_resource::<ManagedScriptStore>()
+        .and_then(|store| store.get(e, tid))
+        .is_some_and(|entry| entry.slot().gc_handle != 0);
+    if already_attached {
+        set_last_error(if disallow_multiple {
+            "entity already has a script of this type and DisallowMultipleComponent is set"
+        } else {
+            "entity already has a script of this type"
+        });
         return Err(StatusCode::AlreadyExists);
     }
 
-    // Validate RequireComponent: all required scripts must already be attached.
-    for req_comp_id in &required_comp_ids {
-        if !world.has_component_by_id(e, *req_comp_id) {
+    for required_type in &required_types {
+        let present = world
+            .get_resource::<ManagedScriptStore>()
+            .and_then(|store| store.get(e, *required_type))
+            .is_some_and(|entry| entry.slot().gc_handle != 0);
+        if !present {
             set_last_error(
                 "a required component is missing; attach all required \
                  components before this script",
@@ -83,14 +96,25 @@ fn attach_script_storage(
         }
     }
 
+    let live_handles = collect_live_gc_handles(world).map_err(|error| {
+        set_last_error(&format!("invalid live GC-handle ownership: {error}"));
+        StatusCode::InvalidHandle
+    })?;
+    if live_handles.contains(&gc_handle.0) {
+        set_last_error("script GC handle is already owned by another live managed object");
+        return Err(StatusCode::InvalidHandle);
+    }
+
     let bits = (e.generation() as u64) << 32 | e.index() as u64;
     let gc = gc_handle.0;
 
     validate_existing_native_script_storage(world, e, tid)?;
 
-    let fixed_blob_size = field_blob_comp_id
-        .filter(|blob_cid| !world.has_component_by_id(e, *blob_cid))
-        .map(|_| field_blob_size);
+    if world.get_resource::<ManagedScriptStore>().is_none() {
+        world.insert_resource(ManagedScriptStore::new());
+    }
+
+    let fixed_blob_size = (field_blob_size != 0).then_some(field_blob_size);
     let has_dynamic_fields = script_has_dynamic_fields(world, tid);
     let has_field_map_entry = world
         .get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
@@ -113,68 +137,97 @@ fn attach_script_storage(
         None => (None, None),
     };
 
-    let slot = ScriptSlot::new(GCHandle::from(gc_handle), bits, mask);
-    let needs_dynamic_component =
-        resolved_dynamic.is_some() && world.get_component::<DynamicScriptFields>(e).is_none();
-    let mut new_dynamic = if needs_dynamic_component {
-        world.register_clonable_component::<DynamicScriptFields>("DynamicScriptFields");
-        let mut fields = DynamicScriptFields::default();
-        hydrate_resolved_dynamic_fields_value(
-            &mut fields,
-            tid,
-            resolved_dynamic.take().expect("resolved dynamic fields"),
-        );
-        Some(ManuallyDrop::new(fields))
-    } else {
-        None
-    };
-    let mut components = Vec::with_capacity(3);
-    components.push((
-        comp_id,
-        (&slot as *const ScriptSlot).cast::<u8>(),
-        std::mem::size_of::<ScriptSlot>(),
-    ));
-    if let (Some(blob_cid), Some(blob)) = (field_blob_comp_id, resolved_blob.as_ref()) {
-        components.push((blob_cid, blob.as_ptr(), field_blob_size));
-    }
-    if let Some(fields) = new_dynamic.as_ref() {
-        components.push((
-            acacia_core::ComponentTypeId::of::<DynamicScriptFields>(),
-            (&**fields as *const DynamicScriptFields).cast::<u8>(),
-            std::mem::size_of::<DynamicScriptFields>(),
-        ));
-    }
-    if let Err(error) = unsafe { world.add_components_by_id(e, &components) } {
-        if let Some(fields) = new_dynamic.take() {
-            drop(ManuallyDrop::into_inner(fields));
+    let mut slot = ScriptSlot::new(GCHandle::from(gc_handle), bits, mask);
+    slot.enabled = u8::from(pending_script_enabled(world, e, &type_name));
+    let fixed = resolved_blob.unwrap_or_default();
+    let inserted = {
+        let store = world.resource_mut::<ManagedScriptStore>();
+        match store.adopt_neutralized(e, tid, slot, field_blob_size) {
+            Ok(true) => false,
+            Ok(false) => {
+                store
+                    .insert(
+                        e,
+                        tid,
+                        ManagedScriptEntry::new(slot, fixed),
+                        field_blob_size,
+                    )
+                    .map_err(|error| {
+                        set_last_error(&format!(
+                            "could not attach managed script storage: {error:?}"
+                        ));
+                        StatusCode::InternalError
+                    })?;
+                true
+            }
+            Err(ManagedScriptStoreError::AlreadyAttached) => {
+                set_last_error("entity already has a script of this type");
+                return Err(StatusCode::AlreadyExists);
+            }
+            Err(error) => {
+                set_last_error(&format!(
+                    "could not adopt managed script storage: {error:?}"
+                ));
+                return Err(StatusCode::InternalError);
+            }
         }
-        set_last_error(&format!(
-            "could not attach script storage atomically: {error}"
-        ));
-        return Err(StatusCode::InternalError);
+    };
+    if inserted {
+        if let Some(resolved) = resolved_dynamic.take() {
+            let fields = world
+                .resource_mut::<ManagedScriptStore>()
+                .dynamic_fields_mut(e)
+                .expect("new script entry owns dynamic storage");
+            hydrate_resolved_dynamic_fields_value(fields, tid, resolved);
+        }
     }
-    crate::systems::index_attached_script(world, e, comp_id, tid, &slot);
-
-    if let Some(resolved) = resolved_dynamic {
-        hydrate_resolved_dynamic_fields(world, e, tid, resolved);
-    }
+    let authoritative_slot = *world
+        .resource::<ManagedScriptStore>()
+        .get(e, tid)
+        .expect("attached script storage is present")
+        .slot();
+    let lifecycle_active = authoritative_slot.is_enabled() && world.is_active_in_hierarchy(e);
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .get_mut(e, tid)
+        .expect("attached script storage is present")
+        .set_lifecycle_active(lifecycle_active);
+    crate::systems::index_attached_script(world, e, tid, &authoritative_slot);
+    let attachment_identity = world
+        .resource::<ManagedScriptStore>()
+        .get(e, tid)
+        .expect("attached script storage is present")
+        .attachment_identity();
+    assert_ne!(attachment_identity, 0);
 
     Ok(AttachDispatch {
         bits,
         gc,
         script_type_id: tid.0,
+        attachment_identity,
+        enabled: authoritative_slot.is_enabled(),
         call_awake: mask.has(CallbackMask::CB_AWAKE),
-        call_enable: mask.has(CallbackMask::CB_ON_ENABLE),
+        call_enable: lifecycle_active,
     })
 }
 
 fn dispatch_attached_script(world: &mut acacia_ecs::World, dispatch: AttachDispatch) -> StatusCode {
+    let attachment = DispatchAttachmentEntry {
+        gc_handle: dispatch.gc,
+        entity_bits: dispatch.bits,
+        script_type_id: dispatch.script_type_id,
+        attachment_identity: dispatch.attachment_identity,
+        enabled: u8::from(dispatch.enabled),
+    };
     let entry = DispatchLifecycleEntry {
         gc_handle: dispatch.gc,
         entity_bits: dispatch.bits,
         script_type_id: dispatch.script_type_id,
     };
-    let mut controls = Vec::with_capacity(2);
+    let mut controls = Vec::with_capacity(3);
+    controls.push(DispatchControlBatch::Attachments {
+        entries: vec![attachment],
+    });
     if dispatch.call_awake {
         controls.push(DispatchControlBatch::Lifecycle {
             control: ScriptDispatchControl::Awake,
@@ -286,6 +339,47 @@ pub unsafe fn acacia_script_detach_for_reload_from_world(
     detach_script_storage(unsafe { &mut *world }, entity, type_id, false)
 }
 
+pub unsafe fn acacia_script_remove_placeholder_from_world(
+    world: *mut acacia_ecs::World,
+    entity: FfiEntity,
+    type_id: FfiScriptTypeId,
+) -> StatusCode {
+    if world.is_null() {
+        set_last_error("no world pointer set");
+        return StatusCode::InternalError;
+    }
+    let world = unsafe { &mut *world };
+    let entity = acacia_core::Entity::from(entity);
+    if !world.is_alive(entity) {
+        set_last_error("entity is not alive");
+        return StatusCode::EntityDead;
+    }
+    let script_type_id = ScriptTypeId::from(type_id);
+    let Some(entry) = world
+        .get_resource::<ManagedScriptStore>()
+        .and_then(|store| store.get(entity, script_type_id))
+    else {
+        set_last_error("script placeholder not found on entity");
+        return StatusCode::ScriptNotFound;
+    };
+    if entry.slot().gc_handle != 0 {
+        set_last_error("live managed script must use the detach path");
+        return StatusCode::InvalidHandle;
+    }
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .remove(entity, script_type_id);
+    crate::systems::remove_indexed_script(world, entity, script_type_id);
+    let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
+    if let Err(error) = super::packet::script_owner_removed(world, entity_bits, script_type_id.0) {
+        set_last_error(&format!(
+            "script storage epoch exhausted while removing placeholder: {error}"
+        ));
+        return StatusCode::InternalError;
+    }
+    StatusCode::Ok
+}
+
 fn detach_script_storage(
     world: &mut acacia_ecs::World,
     entity: FfiEntity,
@@ -299,34 +393,20 @@ fn detach_script_storage(
     }
     let tid = ScriptTypeId::from(type_id);
 
-    let (comp_id, mask) = {
-        let stm = match world.get_resource::<ScriptTypeMap>() {
-            Some(m) => m,
-            None => {
-                set_last_error("script not found on entity");
-                return StatusCode::ScriptNotFound;
-            }
+    let (gc, was_lifecycle_active) = {
+        let Some(entry) = world
+            .get_resource::<ManagedScriptStore>()
+            .and_then(|store| store.get(e, tid))
+        else {
+            set_last_error("script not found on entity");
+            return StatusCode::ScriptNotFound;
         };
-        match stm.component_id(tid) {
-            Some(cid) => (cid, stm.callback_mask(tid).unwrap_or(CallbackMask::ALL)),
-            None => {
-                set_last_error("script not found on entity");
-                return StatusCode::ScriptNotFound;
-            }
+        let slot = entry.slot();
+        if slot.gc_handle == 0 {
+            set_last_error("script not found on entity");
+            return StatusCode::ScriptNotFound;
         }
-    };
-
-    let (gc, was_enabled) = unsafe {
-        match world.get_component_ptr_mut_by_id(e, comp_id) {
-            Some(ptr) => {
-                let slot = &*(ptr as *const ScriptSlot);
-                (slot.gc_handle, slot.enabled != 0)
-            }
-            None => {
-                set_last_error("script not found on entity");
-                return StatusCode::ScriptNotFound;
-            }
-        }
+        (slot.gc_handle, entry.is_lifecycle_active())
     };
     let bits = (e.generation() as u64) << 32 | e.index() as u64;
     let entry = DispatchLifecycleEntry {
@@ -335,41 +415,26 @@ fn detach_script_storage(
         script_type_id: tid.0,
     };
     let mut controls = Vec::with_capacity(2);
-    if was_enabled && mask.has(CallbackMask::CB_ON_DISABLE) {
+    if was_lifecycle_active {
         controls.push(DispatchControlBatch::Lifecycle {
             control: ScriptDispatchControl::Disable,
             entries: vec![entry],
         });
     }
-    if mask.has(CallbackMask::CB_DESTROY) {
-        controls.push(DispatchControlBatch::Lifecycle {
-            control: ScriptDispatchControl::Destroy,
-            entries: vec![entry],
-        });
-    }
+    controls.push(DispatchControlBatch::Lifecycle {
+        control: ScriptDispatchControl::Destroy,
+        entries: vec![entry],
+    });
     dispatch_controls(world, &controls);
 
-    let field_blob_comp_id = world
-        .get_resource::<ScriptTypeMap>()
-        .and_then(|m| m.field_blob_component_id(tid));
-
-    let _ = world.remove_component_by_id(e, comp_id);
-    crate::systems::remove_indexed_script(world, e, comp_id);
     if remove_native_fields {
-        if let Some(blob_cid) = field_blob_comp_id {
-            let _ = world.remove_component_by_id(e, blob_cid);
-        }
-        let remove_dynamic_component =
-            if let Some(dynamic) = world.get_component_mut::<DynamicScriptFields>(e) {
-                dynamic.remove_script(tid.0);
-                dynamic.is_empty()
-            } else {
-                false
-            };
-        if remove_dynamic_component {
-            let _ = world.remove_component::<DynamicScriptFields>(e);
-        }
+        world.resource_mut::<ManagedScriptStore>().remove(e, tid);
+    } else {
+        world
+            .resource_mut::<ManagedScriptStore>()
+            .neutralize(e, tid);
     }
+    crate::systems::remove_indexed_script(world, e, tid);
 
     if let Err(error) = super::packet::script_owner_removed(world, bits, tid.0) {
         let message = format!("script storage epoch exhausted during detach: {error}");
@@ -395,15 +460,21 @@ fn detach_script_storage(
 pub extern "C" fn acacia_script_set_enabled(
     entity: FfiEntity,
     type_id: FfiScriptTypeId,
+    attachment_identity: u64,
     enabled: FfiBool,
 ) -> StatusCode {
     tracing::trace!(
-        "acacia_script_set_enabled called entity={:?} type_id={:?} enabled={:?}",
+        "acacia_script_set_enabled called entity={:?} type_id={:?} attachment_identity={:?} enabled={:?}",
         entity,
         type_id,
+        attachment_identity,
         enabled
     );
     match with_world_mut(|world| {
+        if attachment_identity == 0 {
+            set_last_error("script attachment identity must be nonzero");
+            return StatusCode::InvalidArgument;
+        }
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
@@ -411,7 +482,7 @@ pub extern "C" fn acacia_script_set_enabled(
         }
         let tid = ScriptTypeId::from(type_id);
 
-        let (comp_id, mask) = {
+        {
             let stm = match world.get_resource::<ScriptTypeMap>() {
                 Some(m) => m,
                 None => {
@@ -419,58 +490,71 @@ pub extern "C" fn acacia_script_set_enabled(
                     return StatusCode::ScriptNotFound;
                 }
             };
-            match stm.component_id(tid) {
-                Some(cid) => (cid, stm.callback_mask(tid).unwrap_or(CallbackMask::ALL)),
-                None => {
-                    set_last_error("script type not found on entity");
-                    return StatusCode::ScriptNotFound;
-                }
+            if !stm.is_registered(tid) {
+                set_last_error("script type not found on entity");
+                return StatusCode::ScriptNotFound;
             }
-        };
+        }
 
         let new_enabled = bool::from(enabled);
-        let (gc, old_enabled) = unsafe {
-            match world.get_component_ptr_mut_by_id(e, comp_id) {
-                Some(ptr) => {
-                    let slot = &mut *(ptr as *mut ScriptSlot);
-                    let old = slot.enabled != 0;
-                    slot.enabled = if new_enabled { 1 } else { 0 };
-                    (slot.gc_handle, old)
-                }
-                None => {
-                    set_last_error("script not found on entity");
-                    return StatusCode::ScriptNotFound;
-                }
+        let new_lifecycle_active = new_enabled && world.is_active_in_hierarchy(e);
+        let (gc, old_enabled, old_lifecycle_active) = {
+            let Some(entry) = world
+                .get_resource_mut::<ManagedScriptStore>()
+                .and_then(|store| store.get_mut(e, tid))
+            else {
+                set_last_error("script not found on entity");
+                return StatusCode::ScriptNotFound;
+            };
+            let slot = entry.slot();
+            if slot.gc_handle == 0 {
+                set_last_error("script not found on entity");
+                return StatusCode::ScriptNotFound;
             }
+            if entry.attachment_identity() != attachment_identity {
+                set_last_error("script attachment identity is stale");
+                return StatusCode::InvalidHandle;
+            }
+            let gc_handle = slot.gc_handle;
+            let old_lifecycle_active = entry.is_lifecycle_active();
+            let old_enabled = entry.set_enabled(new_enabled);
+            if old_enabled != new_enabled {
+                entry.set_lifecycle_active(new_lifecycle_active);
+            }
+            (gc_handle, old_enabled, old_lifecycle_active)
         };
 
         if old_enabled == new_enabled {
             return StatusCode::Ok;
         }
-        crate::systems::set_indexed_enabled(world, e, comp_id, new_enabled);
+        crate::systems::set_indexed_enabled(world, e, tid, new_enabled);
         let bits = (e.generation() as u64) << 32 | e.index() as u64;
         let entry = DispatchLifecycleEntry {
             gc_handle: gc,
             entity_bits: bits,
             script_type_id: tid.0,
         };
-        if old_enabled && !new_enabled && mask.has(CallbackMask::CB_ON_DISABLE) {
-            dispatch_controls(
-                world,
-                &[DispatchControlBatch::Lifecycle {
-                    control: ScriptDispatchControl::Disable,
-                    entries: vec![entry],
-                }],
-            );
-        } else if !old_enabled && new_enabled && mask.has(CallbackMask::CB_ON_ENABLE) {
-            dispatch_controls(
-                world,
-                &[DispatchControlBatch::Lifecycle {
-                    control: ScriptDispatchControl::Enable,
-                    entries: vec![entry],
-                }],
-            );
+        let mut controls = vec![DispatchControlBatch::Attachments {
+            entries: vec![DispatchAttachmentEntry {
+                gc_handle: gc,
+                entity_bits: bits,
+                script_type_id: tid.0,
+                attachment_identity,
+                enabled: u8::from(new_enabled),
+            }],
+        }];
+        if old_lifecycle_active && !new_lifecycle_active {
+            controls.push(DispatchControlBatch::Lifecycle {
+                control: ScriptDispatchControl::Disable,
+                entries: vec![entry],
+            });
+        } else if !old_lifecycle_active && new_lifecycle_active {
+            controls.push(DispatchControlBatch::Lifecycle {
+                control: ScriptDispatchControl::Enable,
+                entries: vec![entry],
+            });
         }
+        dispatch_or_defer_controls(world, controls);
 
         StatusCode::Ok
     }) {

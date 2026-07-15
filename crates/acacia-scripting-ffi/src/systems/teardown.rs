@@ -106,6 +106,9 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
 fn run_entity_teardown_payload(world: &mut World, entity: Entity, entity_bits: u64) {
     let teardown = catch_unwind(AssertUnwindSafe(|| {
         fire_entity_script_teardown(world, entity);
+        if let Some(store) = world.get_resource_mut::<acacia_scripting_core::ManagedScriptStore>() {
+            store.remove_entity(entity);
+        }
         if let Err(error) = fire_entity_reference_teardown(world, entity) {
             panic!("script reference teardown failed: {error}");
         }

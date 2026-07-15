@@ -17,7 +17,7 @@ public sealed class ScriptReferenceHandleInstallTests : IDisposable
         TestReference? candidate = null;
         ScriptOwnerCache cache = SourceCache(0x901, exchange);
         ScriptOwnerCache sibling = ScriptOwnerCache.For(
-            ScriptOwnerKey.ForScript(0x991, 0x992, 0x993),
+            ScriptOwnerKey.ForScript(0x991, 0x992, 0x993, 0x994),
             new ScriptPacketTransport(new RejectingExchange()));
         sibling.UpdateGraphRevision(1);
 
@@ -267,6 +267,57 @@ public sealed class ScriptReferenceHandleInstallTests : IDisposable
     }
 
     [Fact]
+    public void Installed_candidate_preserves_owner_caches_on_exact_epoch_advance()
+    {
+        ScriptOwnerCache.EvictAll();
+        ScriptOwnerCache.ObserveStorageEpoch(1, reset: false);
+        var exchange = new InstallExchange(InstallMode.Installed);
+        TestReference? candidate = null;
+        ScriptOwnerCache source = SourceCache(0x912, exchange);
+        ScriptOwnerCache sibling = ScriptOwnerCache.For(
+            ScriptOwnerKey.ForScript(0x912, 0x301, 0x401, 0x501),
+            new ScriptPacketTransport(new RejectingExchange()));
+        sibling.UpdateGraphRevision(1);
+
+        IAcaciaReferenceObject? installed = ScriptReferenceHandleRegistry.Resolve(
+            source,
+            Resolved(0x912, 25),
+            (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference()));
+
+        Assert.Same(candidate, installed);
+        Assert.Equal(2UL, source.GraphRevision);
+        Assert.Equal(2UL, sibling.GraphRevision);
+        Assert.Equal(2UL, source.StorageEpoch);
+        Assert.Equal(2UL, sibling.StorageEpoch);
+        RetireRegisteredCandidate(exchange, candidate!);
+    }
+
+    [Fact]
+    public void Installed_candidate_with_intervening_epochs_keeps_handle_but_evicts_caches()
+    {
+        ScriptOwnerCache.EvictAll();
+        ScriptOwnerCache.ObserveStorageEpoch(1, reset: false);
+        var exchange = new InstallExchange(InstallMode.Installed, storageEpoch: 3);
+        TestReference? candidate = null;
+        ScriptOwnerCache source = SourceCache(0x913, exchange);
+        ScriptOwnerCache sibling = ScriptOwnerCache.For(
+            ScriptOwnerKey.ForScript(0x913, 0x301, 0x401, 0x501),
+            new ScriptPacketTransport(new RejectingExchange()));
+        sibling.UpdateGraphRevision(1);
+
+        IAcaciaReferenceObject? installed = ScriptReferenceHandleRegistry.Resolve(
+            source,
+            Resolved(0x913, 26),
+            (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference()));
+
+        Assert.Same(candidate, installed);
+        Assert.Throws<InvalidOperationException>(() => source.UpdateGraphRevision(3));
+        Assert.Throws<InvalidOperationException>(() => sibling.UpdateGraphRevision(3));
+        AssertCandidateHandleLive(exchange, candidate!);
+        RetireRegisteredCandidate(exchange, candidate!);
+    }
+
+    [Fact]
     public void Invalid_utf8_rejection_is_fatal_but_frees_candidate_and_evicts_caches()
     {
         ScriptOwnerCache.EvictAll();
@@ -274,7 +325,7 @@ public sealed class ScriptReferenceHandleInstallTests : IDisposable
         TestReference? candidate = null;
         ScriptOwnerCache cache = SourceCache(0x90f, exchange);
         ScriptOwnerCache sibling = ScriptOwnerCache.For(
-            ScriptOwnerKey.ForScript(0x997, 0x998, 0x999),
+            ScriptOwnerKey.ForScript(0x997, 0x998, 0x999, 0x99a),
             new ScriptPacketTransport(new RejectingExchange()));
         sibling.UpdateGraphRevision(1);
 
@@ -321,9 +372,14 @@ public sealed class ScriptReferenceHandleInstallTests : IDisposable
     public void Registry_failure_after_ok_retains_candidate_handle_and_is_fatal()
     {
         ScriptOwnerCache.EvictAll();
+        ScriptOwnerCache.ObserveStorageEpoch(1, reset: false);
         var exchange = new InstallExchange(InstallMode.Installed);
         TestReference? candidate = null;
         ScriptOwnerCache cache = SourceCache(0x903, exchange);
+        ScriptOwnerCache sibling = ScriptOwnerCache.For(
+            ScriptOwnerKey.ForScript(0x903, 0x301, 0x401, 0x501),
+            new ScriptPacketTransport(new RejectingExchange()));
+        sibling.UpdateGraphRevision(1);
         using IDisposable fault = ScriptReferenceHandleRegistry.PushRegisterFaultForTests(
             () => throw new InvalidOperationException("injected install registry failure"));
 
@@ -334,18 +390,20 @@ public sealed class ScriptReferenceHandleInstallTests : IDisposable
                 (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference())));
 
         AssertCandidateHandleLive(exchange, candidate!);
+        Assert.Throws<InvalidOperationException>(() => cache.UpdateGraphRevision(3));
+        Assert.Throws<InvalidOperationException>(() => sibling.UpdateGraphRevision(3));
         FreeUnregisteredCandidate(exchange, candidate!);
     }
 
     [Fact]
-    public void Installed_candidate_invalidates_all_owner_caches_without_freeing_registry_handle()
+    public void Installed_candidate_preserves_unrelated_owner_cache_and_registry_handle()
     {
         ScriptOwnerCache.EvictAll();
         var exchange = new InstallExchange(InstallMode.Installed);
         TestReference? candidate = null;
         ScriptOwnerCache source = SourceCache(0x904, exchange);
         ScriptOwnerCache other = ScriptOwnerCache.For(
-            ScriptOwnerKey.ForScript(0x905, 0x301, 0x401),
+            ScriptOwnerKey.ForScript(0x905, 0x301, 0x401, 0x501),
             new ScriptPacketTransport(new RejectingExchange()));
         other.UpdateGraphRevision(1);
 
@@ -355,7 +413,7 @@ public sealed class ScriptReferenceHandleInstallTests : IDisposable
             (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference()));
 
         Assert.Same(candidate, resolved);
-        Assert.Throws<InvalidOperationException>(() => other.UpdateGraphRevision(2));
+        other.UpdateGraphRevision(2);
         AssertCandidateHandleLive(exchange, candidate!);
         RetireRegisteredCandidate(exchange, candidate!);
     }
@@ -514,7 +572,7 @@ public sealed class ScriptReferenceHandleInstallTests : IDisposable
     private static ScriptOwnerCache SourceCache(ulong entityBits, InstallExchange exchange)
     {
         ScriptOwnerCache cache = ScriptOwnerCache.For(
-            ScriptOwnerKey.ForScript(entityBits, 0x300, 0x400),
+            ScriptOwnerKey.ForScript(entityBits, 0x300, 0x400, 0x500),
             new ScriptPacketTransport(exchange));
         cache.UpdateGraphRevision(1);
         return cache;
@@ -635,11 +693,16 @@ public sealed class ScriptReferenceHandleInstallTests : IDisposable
     private sealed class InstallExchange : IScriptPacketExchange
     {
         private readonly ulong _winnerHandle;
+        private readonly ulong _storageEpoch;
 
-        internal InstallExchange(InstallMode mode, ulong winnerHandle = 0)
+        internal InstallExchange(
+            InstallMode mode,
+            ulong winnerHandle = 0,
+            ulong storageEpoch = 2)
         {
             Mode = mode;
             _winnerHandle = winnerHandle;
+            _storageEpoch = storageEpoch;
         }
 
         internal InstallMode Mode { get; set; }
@@ -715,7 +778,7 @@ public sealed class ScriptReferenceHandleInstallTests : IDisposable
                     0,
                     request.RequestId,
                     0,
-                    2));
+                    _storageEpoch));
             return (uint)ScriptPacketStatus.Ok;
         }
     }

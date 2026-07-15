@@ -10,6 +10,7 @@ use acacia_scripting_core::script_packet::wire::{
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::ScriptReferenceTable;
 
+use super::super::handles::collect_live_gc_handles;
 use super::decode::{validate_top_level, PacketFailure, PacketResult, ResponseEncoder};
 use super::owner::entity_from_bits;
 
@@ -222,21 +223,8 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
 }
 
 pub(super) fn live_handles(world: &World) -> PacketResult<HashSet<u64>> {
-    let mut handles = HashSet::new();
-    for (_, pointer) in
-        world.iter_component_by_id(acacia_core::ComponentTypeId::of::<ScriptReferenceTable>())
-    {
-        let table = unsafe { &*pointer.cast::<ScriptReferenceTable>() };
-        for (_, entry) in table.iter() {
-            if entry.gc_handle().0 != 0 && !handles.insert(entry.gc_handle().0) {
-                return Err(PacketFailure::new(
-                    PacketStatus::Internal,
-                    "two live reference objects alias one GC handle",
-                ));
-            }
-        }
-    }
-    Ok(handles)
+    collect_live_gc_handles(world)
+        .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))
 }
 
 fn compare_owner(left: OwnerKey, right: OwnerKey) -> std::cmp::Ordering {

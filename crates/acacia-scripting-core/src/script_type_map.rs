@@ -1,8 +1,6 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use acacia_core::ComponentTypeId;
-
 use crate::script_host::{CallbackMask, ScriptTypeId};
 
 static NEXT_DISPATCH_REVISION: AtomicU64 = AtomicU64::new(1);
@@ -27,14 +25,10 @@ pub struct ScriptTypeInfo {
     pub callback_mask: CallbackMask,
     /// Execution order (lower runs first).
     pub execution_order: i32,
-    /// The ECS `ComponentTypeId` allocated for this script type's `ScriptSlot`.
-    pub component_id: ComponentTypeId,
-    /// Optional ECS `ComponentTypeId` for authoritative fixed serialized fields.
-    /// `None` if the script type has no fixed fields.
-    pub field_blob_component_id: Option<ComponentTypeId>,
-    /// Total size in bytes of the field blob (user serialized fields, aligned).
-    /// Zero when `field_blob_component_id` is `None`.
+    /// Total size in bytes of the authoritative fixed field blob.
     pub field_blob_size: usize,
+    /// Required alignment of the generated fixed field layout.
+    pub field_blob_alignment: usize,
     /// Size in bytes of the user-defined fields only (before alignment padding).
     pub user_field_size: usize,
     /// Script types that must be present on an entity when this script is attached.
@@ -44,17 +38,12 @@ pub struct ScriptTypeInfo {
     pub disallow_multiple: bool,
 }
 
-/// Maps C# script type identifiers to ECS component type IDs and metadata.
-///
-/// Replaces the type registry portion of `ScriptHost`. Each script type is
-/// assigned a unique `ComponentTypeId` so its `ScriptSlot` can be stored as
-/// a real ECS component in archetype columns.
+/// Maps C# script type identifiers to their runtime metadata.
 pub struct ScriptTypeMap {
-    /// ScriptTypeId -> metadata (including the allocated ComponentTypeId).
+    /// ScriptTypeId -> metadata.
     type_map: HashMap<ScriptTypeId, ScriptTypeInfo>,
-    /// Flat list of (ComponentTypeId, ScriptTypeId) pairs for dispatch iteration.
-    /// Kept in sync with `type_map` insertions.
-    script_component_ids: Vec<(ComponentTypeId, ScriptTypeId)>,
+    /// Registration-ordered script types used as the deterministic dispatch tie-breaker.
+    script_types: Vec<ScriptTypeId>,
     registration_indices: HashMap<ScriptTypeId, u32>,
     /// Fresh registration set being assembled by one managed initial-load or
     /// reload pass. It is invisible to runtime lookups until paired metadata
@@ -65,7 +54,7 @@ pub struct ScriptTypeMap {
 
 struct StagedScriptRegistrations {
     type_map: HashMap<ScriptTypeId, ScriptTypeInfo>,
-    script_component_ids: Vec<(ComponentTypeId, ScriptTypeId)>,
+    script_types: Vec<ScriptTypeId>,
     registration_indices: HashMap<ScriptTypeId, u32>,
 }
 
@@ -73,7 +62,7 @@ impl ScriptTypeMap {
     pub fn new() -> Self {
         Self {
             type_map: HashMap::new(),
-            script_component_ids: Vec::new(),
+            script_types: Vec::new(),
             registration_indices: HashMap::new(),
             staged: None,
             dispatch_revision: next_dispatch_revision(),
@@ -84,7 +73,7 @@ impl ScriptTypeMap {
     pub fn begin_registration_set(&mut self) {
         self.staged = Some(StagedScriptRegistrations {
             type_map: HashMap::new(),
-            script_component_ids: Vec::new(),
+            script_types: Vec::new(),
             registration_indices: HashMap::new(),
         });
     }
@@ -105,7 +94,7 @@ impl ScriptTypeMap {
             return;
         };
         self.type_map = staged.type_map;
-        self.script_component_ids = staged.script_component_ids;
+        self.script_types = staged.script_types;
         self.registration_indices = staged.registration_indices;
         self.bump_dispatch_revision();
     }
@@ -144,42 +133,34 @@ impl ScriptTypeMap {
             .collect()
     }
 
-    /// Register a script type, allocating a `ComponentTypeId` for it.
-    ///
-    /// If the type is already registered, this overwrites name/mask but
-    /// keeps the same `ComponentTypeId`.
+    /// Register a script type.
     pub fn register(
         &mut self,
         script_type_id: ScriptTypeId,
         name: String,
         layout_fingerprint: u64,
         callback_mask: CallbackMask,
-        component_id: ComponentTypeId,
     ) {
         debug_assert_ne!(layout_fingerprint, 0);
         if let Some(staged) = self.staged.as_mut() {
             if let Some(existing) = staged.type_map.get_mut(&script_type_id) {
-                debug_assert_eq!(
-                    existing.component_id, component_id,
-                    "re-registering a staged script type must preserve its component id"
-                );
                 existing.name = name;
                 existing.layout_fingerprint = layout_fingerprint;
                 existing.callback_mask = callback_mask;
                 return;
             }
 
-            let (field_blob_component_id, field_blob_size, user_field_size) = self
+            let (field_blob_size, field_blob_alignment, user_field_size) = self
                 .type_map
                 .get(&script_type_id)
-                .map_or((None, 0, 0), |existing| {
+                .map_or((0, 1, 0), |existing| {
                     (
-                        existing.field_blob_component_id,
                         existing.field_blob_size,
+                        existing.field_blob_alignment,
                         existing.user_field_size,
                     )
                 });
-            let registration_index = staged.script_component_ids.len() as u32;
+            let registration_index = staged.script_types.len() as u32;
             staged.type_map.insert(
                 script_type_id,
                 ScriptTypeInfo {
@@ -187,31 +168,24 @@ impl ScriptTypeMap {
                     layout_fingerprint,
                     callback_mask,
                     execution_order: 0,
-                    component_id,
-                    field_blob_component_id,
                     field_blob_size,
+                    field_blob_alignment,
                     user_field_size,
                     required_components: Vec::new(),
                     disallow_multiple: false,
                 },
             );
-            staged
-                .script_component_ids
-                .push((component_id, script_type_id));
+            staged.script_types.push(script_type_id);
             staged
                 .registration_indices
                 .insert(script_type_id, registration_index);
         } else if let Some(existing) = self.type_map.get_mut(&script_type_id) {
-            debug_assert_eq!(
-                existing.component_id, component_id,
-                "re-registering a script type must preserve its component id"
-            );
             existing.name = name;
             existing.layout_fingerprint = layout_fingerprint;
             existing.callback_mask = callback_mask;
             self.bump_dispatch_revision();
         } else {
-            let registration_index = self.script_component_ids.len() as u32;
+            let registration_index = self.script_types.len() as u32;
             self.type_map.insert(
                 script_type_id,
                 ScriptTypeInfo {
@@ -219,39 +193,23 @@ impl ScriptTypeMap {
                     layout_fingerprint,
                     callback_mask,
                     execution_order: 0,
-                    component_id,
-                    field_blob_component_id: None,
                     field_blob_size: 0,
+                    field_blob_alignment: 1,
                     user_field_size: 0,
                     required_components: Vec::new(),
                     disallow_multiple: false,
                 },
             );
-            self.script_component_ids
-                .push((component_id, script_type_id));
+            self.script_types.push(script_type_id);
             self.registration_indices
                 .insert(script_type_id, registration_index);
             self.bump_dispatch_revision();
         }
     }
 
-    /// Look up the `ComponentTypeId` for a script type.
-    pub fn component_id(&self, script_type_id: ScriptTypeId) -> Option<ComponentTypeId> {
-        self.type_map
-            .get(&script_type_id)
-            .map(|info| info.component_id)
-    }
-
     /// Return the committed deterministic dispatch position for a script type.
-    pub fn dispatch_registration_index(
-        &self,
-        script_type_id: ScriptTypeId,
-        component_id: ComponentTypeId,
-    ) -> Option<u32> {
-        let info = self.type_map.get(&script_type_id)?;
-        if info.component_id != component_id {
-            return None;
-        }
+    pub fn dispatch_registration_index(&self, script_type_id: ScriptTypeId) -> Option<u32> {
+        self.type_map.get(&script_type_id)?;
         self.registration_indices.get(&script_type_id).copied()
     }
 
@@ -349,28 +307,28 @@ impl ScriptTypeMap {
             .is_some_and(|i| i.disallow_multiple)
     }
 
-    /// Register a field blob `ComponentTypeId` for a script type's fields.
+    /// Register fixed-field storage metadata for a script type.
     ///
     /// `blob_size` is the total (aligned) blob size holding the user serialized
     /// fields. `user_field_size` is the user-defined field size before padding.
     pub fn register_field_blob(
         &mut self,
         script_type_id: ScriptTypeId,
-        blob_component_id: ComponentTypeId,
         blob_size: usize,
+        blob_alignment: usize,
         user_field_size: usize,
     ) {
         if let Some(staged) = self.staged.as_mut() {
             if let Some(info) = staged.type_map.get_mut(&script_type_id) {
-                info.field_blob_component_id = Some(blob_component_id);
                 info.field_blob_size = blob_size;
+                info.field_blob_alignment = blob_alignment;
                 info.user_field_size = user_field_size;
             }
             return;
         }
         if let Some(info) = self.type_map.get_mut(&script_type_id) {
-            info.field_blob_component_id = Some(blob_component_id);
             info.field_blob_size = blob_size;
+            info.field_blob_alignment = blob_alignment;
             info.user_field_size = user_field_size;
         }
     }
@@ -379,24 +337,17 @@ impl ScriptTypeMap {
     pub fn clear_field_blob(&mut self, script_type_id: ScriptTypeId) {
         if let Some(staged) = self.staged.as_mut() {
             if let Some(info) = staged.type_map.get_mut(&script_type_id) {
-                info.field_blob_component_id = None;
                 info.field_blob_size = 0;
+                info.field_blob_alignment = 1;
                 info.user_field_size = 0;
             }
             return;
         }
         if let Some(info) = self.type_map.get_mut(&script_type_id) {
-            info.field_blob_component_id = None;
             info.field_blob_size = 0;
+            info.field_blob_alignment = 1;
             info.user_field_size = 0;
         }
-    }
-
-    /// Get the fixed-field blob `ComponentTypeId` for a script type, if present.
-    pub fn field_blob_component_id(&self, script_type_id: ScriptTypeId) -> Option<ComponentTypeId> {
-        self.type_map
-            .get(&script_type_id)
-            .and_then(|info| info.field_blob_component_id)
     }
 
     /// Get the total field blob size for a script type. Returns 0 if no blob is registered.
@@ -413,10 +364,15 @@ impl ScriptTypeMap {
             .map_or(0, |info| info.user_field_size)
     }
 
-    /// Iterate over all registered script type (ComponentTypeId, ScriptTypeId) pairs.
-    /// Used by the dispatch system to find all script columns across archetypes.
-    pub fn iter_script_components(&self) -> impl Iterator<Item = &(ComponentTypeId, ScriptTypeId)> {
-        self.script_component_ids.iter()
+    pub fn field_blob_alignment(&self, script_type_id: ScriptTypeId) -> usize {
+        self.type_map
+            .get(&script_type_id)
+            .map_or(1, |info| info.field_blob_alignment)
+    }
+
+    /// Iterate over registered script types in registration order.
+    pub fn iter_script_types(&self) -> impl Iterator<Item = &ScriptTypeId> {
+        self.script_types.iter()
     }
 
     pub fn dispatch_revision(&self) -> u64 {
@@ -456,126 +412,99 @@ mod tests {
         ScriptTypeId(n)
     }
 
-    #[test]
-    fn register_and_lookup() {
-        let mut map = ScriptTypeMap::new();
-        let comp_id = ComponentTypeId(100);
+    fn register(map: &mut ScriptTypeMap, id: u64, name: &str) {
         map.register(
-            make_id(1),
-            "Player".to_owned(),
+            make_id(id),
+            name.to_owned(),
             LAYOUT_FINGERPRINT,
             CallbackMask::ALL,
-            comp_id,
         );
-
-        assert!(map.is_registered(make_id(1)));
-        assert!(!map.is_registered(make_id(2)));
-        assert_eq!(map.component_id(make_id(1)), Some(comp_id));
-        assert_eq!(map.type_name(make_id(1)), Some("Player"));
-        assert_eq!(map.callback_mask(make_id(1)), Some(CallbackMask::ALL));
     }
 
     #[test]
-    fn register_overwrites_dispatch_metadata_and_preserves_native_metadata() {
+    fn register_and_lookup() {
         let mut map = ScriptTypeMap::new();
-        let comp_id = ComponentTypeId(100);
-        let blob_id = ComponentTypeId(200);
-        map.register(
-            make_id(1),
-            "Old".to_owned(),
-            LAYOUT_FINGERPRINT,
-            CallbackMask::ALL,
-            comp_id,
+        register(&mut map, 1, "Player");
+
+        assert!(map.is_registered(make_id(1)));
+        assert!(!map.is_registered(make_id(2)));
+        assert_eq!(map.type_name(make_id(1)), Some("Player"));
+        assert_eq!(map.callback_mask(make_id(1)), Some(CallbackMask::ALL));
+        assert_eq!(map.layout_fingerprint(make_id(1)), Some(LAYOUT_FINGERPRINT));
+        assert_eq!(
+            map.iter_script_types().copied().collect::<Vec<_>>(),
+            vec![make_id(1)]
         );
+    }
+
+    #[test]
+    fn register_overwrites_dispatch_metadata_and_preserves_storage_metadata() {
+        let mut map = ScriptTypeMap::new();
+        register(&mut map, 1, "Old");
         map.set_execution_order(make_id(1), 17);
         map.set_required_components(make_id(1), vec![make_id(2)]);
         map.set_disallow_multiple(make_id(1), true);
-        map.register_field_blob(make_id(1), blob_id, 24, 20);
+        map.register_field_blob(make_id(1), 24, 16, 20);
         map.register(
             make_id(1),
             "New".to_owned(),
             LAYOUT_FINGERPRINT,
             CallbackMask::NONE,
-            comp_id,
         );
 
         assert_eq!(map.type_name(make_id(1)), Some("New"));
         assert_eq!(map.callback_mask(make_id(1)), Some(CallbackMask::NONE));
-        assert_eq!(map.component_id(make_id(1)), Some(comp_id));
         assert_eq!(map.execution_order(make_id(1)), 17);
         assert_eq!(map.required_components(make_id(1)), &[make_id(2)]);
         assert!(map.disallow_multiple(make_id(1)));
-        assert_eq!(map.field_blob_component_id(make_id(1)), Some(blob_id));
         assert_eq!(map.field_blob_size(make_id(1)), 24);
+        assert_eq!(map.field_blob_alignment(make_id(1)), 16);
         assert_eq!(map.user_field_size(make_id(1)), 20);
-        assert_eq!(map.script_component_ids.len(), 1);
+        assert_eq!(map.iter_script_types().count(), 1);
     }
 
     #[test]
-    fn unregistered_returns_none() {
+    fn unregistered_returns_defaults() {
         let map = ScriptTypeMap::new();
-        assert_eq!(map.component_id(make_id(99)), None);
         assert_eq!(map.type_name(make_id(99)), None);
         assert_eq!(map.callback_mask(make_id(99)), None);
         assert_eq!(map.get(make_id(99)), None);
+        assert_eq!(map.execution_order(make_id(99)), 0);
+        assert_eq!(map.field_blob_size(make_id(99)), 0);
+        assert_eq!(map.field_blob_alignment(make_id(99)), 1);
+        assert_eq!(map.user_field_size(make_id(99)), 0);
+        assert!(map.required_components(make_id(99)).is_empty());
+        assert!(!map.disallow_multiple(make_id(99)));
     }
 
     #[test]
-    fn execution_order_defaults_to_zero() {
+    fn runtime_metadata_mutators_store_values() {
         let mut map = ScriptTypeMap::new();
-        map.register(
-            make_id(1),
-            "Test".to_owned(),
-            LAYOUT_FINGERPRINT,
-            CallbackMask::ALL,
-            ComponentTypeId(1),
-        );
-        assert_eq!(map.execution_order(make_id(1)), 0);
-    }
-
-    #[test]
-    fn set_execution_order_stores_value() {
-        let mut map = ScriptTypeMap::new();
-        map.register(
-            make_id(1),
-            "Test".to_owned(),
-            LAYOUT_FINGERPRINT,
-            CallbackMask::ALL,
-            ComponentTypeId(1),
-        );
+        register(&mut map, 1, "Test");
         map.set_execution_order(make_id(1), -50);
+        map.set_required_components(make_id(1), vec![make_id(10), make_id(20)]);
+        map.set_disallow_multiple(make_id(1), true);
+
         assert_eq!(map.execution_order(make_id(1)), -50);
+        assert_eq!(
+            map.required_components(make_id(1)),
+            &[make_id(10), make_id(20)]
+        );
+        assert!(map.disallow_multiple(make_id(1)));
     }
 
     #[test]
-    fn set_execution_order_ignores_unregistered() {
+    fn mutators_ignore_unregistered_types() {
         let mut map = ScriptTypeMap::new();
         map.set_execution_order(make_id(99), 42);
+        map.set_required_components(make_id(99), vec![make_id(10)]);
+        map.set_disallow_multiple(make_id(99), true);
+        map.register_field_blob(make_id(99), 20, 16, 12);
+
         assert_eq!(map.execution_order(make_id(99)), 0);
-    }
-
-    #[test]
-    fn iter_script_components() {
-        let mut map = ScriptTypeMap::new();
-        map.register(
-            make_id(1),
-            "A".to_owned(),
-            LAYOUT_FINGERPRINT,
-            CallbackMask::ALL,
-            ComponentTypeId(10),
-        );
-        map.register(
-            make_id(2),
-            "B".to_owned(),
-            LAYOUT_FINGERPRINT,
-            CallbackMask::ALL,
-            ComponentTypeId(20),
-        );
-
-        let pairs: Vec<_> = map.iter_script_components().collect();
-        assert_eq!(pairs.len(), 2);
-        assert!(pairs.contains(&&(ComponentTypeId(10), make_id(1))));
-        assert!(pairs.contains(&&(ComponentTypeId(20), make_id(2))));
+        assert!(map.required_components(make_id(99)).is_empty());
+        assert!(!map.disallow_multiple(make_id(99)));
+        assert_eq!(map.field_blob_size(make_id(99)), 0);
     }
 
     #[test]
@@ -584,219 +513,95 @@ mod tests {
 
         let mut map = ScriptTypeMap::new();
         for index in 0..TYPE_COUNT {
-            let script_type = make_id(index as u64 + 1);
-            let component = ComponentTypeId(10_000 + index);
-            map.register(
-                script_type,
-                format!("Script{index}"),
-                LAYOUT_FINGERPRINT,
-                CallbackMask::ALL,
-                component,
-            );
+            register(&mut map, index as u64 + 1, &format!("Script{index}"));
         }
         for index in 0..TYPE_COUNT {
             assert_eq!(
-                map.dispatch_registration_index(
-                    make_id(index as u64 + 1),
-                    ComponentTypeId(10_000 + index),
-                ),
+                map.dispatch_registration_index(make_id(index as u64 + 1)),
                 Some(index as u32)
             );
         }
-        assert_eq!(
-            map.dispatch_registration_index(make_id(1), ComponentTypeId(99)),
-            None
-        );
 
         map.begin_registration_set();
         for index in (0..TYPE_COUNT).rev() {
-            let script_type = make_id(index as u64 + 1);
-            let component = ComponentTypeId(10_000 + index);
-            map.register(
-                script_type,
-                format!("ReloadedScript{index}"),
-                LAYOUT_FINGERPRINT,
-                CallbackMask::ALL,
-                component,
+            register(
+                &mut map,
+                index as u64 + 1,
+                &format!("ReloadedScript{index}"),
             );
         }
-        assert_eq!(
-            map.dispatch_registration_index(make_id(1), ComponentTypeId(10_000)),
-            Some(0)
-        );
+        assert_eq!(map.dispatch_registration_index(make_id(1)), Some(0));
 
         map.commit_registration_set();
         for index in 0..TYPE_COUNT {
             assert_eq!(
-                map.dispatch_registration_index(
-                    make_id(index as u64 + 1),
-                    ComponentTypeId(10_000 + index),
-                ),
+                map.dispatch_registration_index(make_id(index as u64 + 1)),
                 Some((TYPE_COUNT - index - 1) as u32)
             );
         }
     }
 
     #[test]
-    fn field_blob_none_by_default() {
+    fn field_blob_metadata_registers_and_clears() {
         let mut map = ScriptTypeMap::new();
-        map.register(
-            make_id(1),
-            "Test".to_owned(),
-            LAYOUT_FINGERPRINT,
-            CallbackMask::ALL,
-            ComponentTypeId(1),
-        );
-        assert_eq!(map.field_blob_component_id(make_id(1)), None);
+        register(&mut map, 1, "Test");
         assert_eq!(map.field_blob_size(make_id(1)), 0);
-    }
+        assert_eq!(map.field_blob_alignment(make_id(1)), 1);
 
-    #[test]
-    fn register_field_blob_stores_values() {
-        let mut map = ScriptTypeMap::new();
-        map.register(
-            make_id(1),
-            "Test".to_owned(),
-            LAYOUT_FINGERPRINT,
-            CallbackMask::ALL,
-            ComponentTypeId(1),
-        );
-        map.register_field_blob(make_id(1), ComponentTypeId(200), 20, 16);
-
-        assert_eq!(
-            map.field_blob_component_id(make_id(1)),
-            Some(ComponentTypeId(200))
-        );
+        map.register_field_blob(make_id(1), 20, 16, 12);
         assert_eq!(map.field_blob_size(make_id(1)), 20);
-        assert_eq!(map.user_field_size(make_id(1)), 16);
+        assert_eq!(map.field_blob_alignment(make_id(1)), 16);
+        assert_eq!(map.user_field_size(make_id(1)), 12);
+
+        map.clear_field_blob(make_id(1));
+        assert_eq!(map.field_blob_size(make_id(1)), 0);
+        assert_eq!(map.field_blob_alignment(make_id(1)), 1);
+        assert_eq!(map.user_field_size(make_id(1)), 0);
     }
 
     #[test]
-    fn register_field_blob_ignores_unregistered() {
+    fn staged_registration_is_atomic_and_abortable() {
         let mut map = ScriptTypeMap::new();
-        map.register_field_blob(make_id(99), ComponentTypeId(200), 20, 16);
-        assert_eq!(map.field_blob_component_id(make_id(99)), None);
-        assert_eq!(map.field_blob_size(make_id(99)), 0);
-    }
+        register(&mut map, 1, "Active");
+        let initial_revision = map.dispatch_revision();
 
-    #[test]
-    fn field_blob_preserved_across_register_overwrite() {
-        let mut map = ScriptTypeMap::new();
-        let comp_id = ComponentTypeId(1);
-        map.register(
-            make_id(1),
-            "Old".to_owned(),
-            LAYOUT_FINGERPRINT,
-            CallbackMask::ALL,
-            comp_id,
-        );
-        map.register_field_blob(make_id(1), ComponentTypeId(200), 20, 16);
+        map.begin_registration_set();
+        register(&mut map, 2, "Staged");
+        assert!(map.registration_set_active());
+        assert!(map.is_registered(make_id(1)));
+        assert!(!map.is_registered(make_id(2)));
+        assert!(map.is_registration_registered(make_id(2)));
+        map.abort_registration_set();
+        assert!(!map.registration_set_active());
+        assert_eq!(map.dispatch_revision(), initial_revision);
 
-        map.register(
-            make_id(1),
-            "New".to_owned(),
-            LAYOUT_FINGERPRINT,
-            CallbackMask::NONE,
-            comp_id,
-        );
+        map.begin_registration_set();
+        register(&mut map, 2, "Committed");
+        map.set_execution_order(make_id(2), 7);
+        map.set_required_components(make_id(2), vec![make_id(3)]);
+        map.set_disallow_multiple(make_id(2), true);
+        map.register_field_blob(make_id(2), 32, 8, 28);
         assert_eq!(
-            map.field_blob_component_id(make_id(1)),
-            Some(ComponentTypeId(200))
+            map.registration_info(make_id(2)).unwrap().execution_order,
+            7
         );
-        assert_eq!(map.field_blob_size(make_id(1)), 20);
-        assert_eq!(map.user_field_size(make_id(1)), 16);
-    }
+        map.commit_registration_set();
 
-    #[test]
-    fn required_components_empty_by_default() {
-        let mut map = ScriptTypeMap::new();
-        map.register(
-            make_id(1),
-            "Test".to_owned(),
-            LAYOUT_FINGERPRINT,
-            CallbackMask::ALL,
-            ComponentTypeId(1),
-        );
-        assert!(map.required_components(make_id(1)).is_empty());
-    }
-
-    #[test]
-    fn set_required_components_stores_values() {
-        let mut map = ScriptTypeMap::new();
-        map.register(
-            make_id(1),
-            "Test".to_owned(),
-            LAYOUT_FINGERPRINT,
-            CallbackMask::ALL,
-            ComponentTypeId(1),
-        );
-        map.set_required_components(make_id(1), vec![make_id(10), make_id(20)]);
-        assert_eq!(
-            map.required_components(make_id(1)),
-            &[make_id(10), make_id(20)]
-        );
-    }
-
-    #[test]
-    fn set_required_components_ignores_unregistered() {
-        let mut map = ScriptTypeMap::new();
-        map.set_required_components(make_id(99), vec![make_id(10)]);
-        assert!(map.required_components(make_id(99)).is_empty());
-    }
-
-    #[test]
-    fn disallow_multiple_false_by_default() {
-        let mut map = ScriptTypeMap::new();
-        map.register(
-            make_id(1),
-            "Test".to_owned(),
-            LAYOUT_FINGERPRINT,
-            CallbackMask::ALL,
-            ComponentTypeId(1),
-        );
-        assert!(!map.disallow_multiple(make_id(1)));
-    }
-
-    #[test]
-    fn set_disallow_multiple_stores_value() {
-        let mut map = ScriptTypeMap::new();
-        map.register(
-            make_id(1),
-            "Test".to_owned(),
-            LAYOUT_FINGERPRINT,
-            CallbackMask::ALL,
-            ComponentTypeId(1),
-        );
-        map.set_disallow_multiple(make_id(1), true);
-        assert!(map.disallow_multiple(make_id(1)));
-    }
-
-    #[test]
-    fn set_disallow_multiple_ignores_unregistered() {
-        let mut map = ScriptTypeMap::new();
-        map.set_disallow_multiple(make_id(99), true);
-        assert!(!map.disallow_multiple(make_id(99)));
-    }
-
-    #[test]
-    fn disallow_multiple_unregistered_returns_false() {
-        let map = ScriptTypeMap::new();
-        assert!(!map.disallow_multiple(make_id(99)));
+        assert!(!map.is_registered(make_id(1)));
+        assert!(map.is_registered(make_id(2)));
+        assert_eq!(map.execution_order(make_id(2)), 7);
+        assert_eq!(map.required_components(make_id(2)), &[make_id(3)]);
+        assert!(map.disallow_multiple(make_id(2)));
+        assert_eq!(map.field_blob_size(make_id(2)), 32);
+        assert_ne!(map.dispatch_revision(), initial_revision);
     }
 
     #[test]
     fn len_and_is_empty() {
         let mut map = ScriptTypeMap::new();
         assert!(map.is_empty());
-        assert_eq!(map.len(), 0);
 
-        map.register(
-            make_id(1),
-            "A".to_owned(),
-            LAYOUT_FINGERPRINT,
-            CallbackMask::ALL,
-            ComponentTypeId(1),
-        );
+        register(&mut map, 1, "A");
         assert!(!map.is_empty());
         assert_eq!(map.len(), 1);
     }
