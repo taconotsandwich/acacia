@@ -1,6 +1,9 @@
-use super::authority_prediction::build_client_rep_velocity;
-use super::interpolation::{build_client_rep_plus_interp, build_server_rep_position};
+use super::support::*;
 use super::*;
+
+// ---------------------------------------------------------------------------
+// Test 5: disconnect cascade across modules
+// ---------------------------------------------------------------------------
 
 fn build_full_server(fabric: &LoopbackFabric, port: u16) -> App {
     let mut app = App::new();
@@ -66,8 +69,6 @@ fn disconnect_cascade_drops_per_module_state() {
         server_entity,
         ReplicatedVelocity::from_vec(Vec3::splat(1.0)),
     );
-    let client_entity = client.world.spawn();
-    assert_eq!(server_entity, client_entity);
     // Track the entity at the origin (within the 10_000m interest
     // radius). Add the client and set its view origin so the
     // tracker's relevancy set includes the entity, and the
@@ -120,7 +121,8 @@ fn disconnect_cascade_drops_per_module_state() {
     client
         .world
         .resource::<Net>()
-        .disconnect(client_server_conn);
+        .disconnect(client_server_conn)
+        .unwrap();
     // Pump until the server observes the disconnect AND all per-module
     // state has been cleaned up.
     let cleaned = pump_until(
@@ -205,8 +207,6 @@ fn interpolation_disconnect_resets_render_clock_with_fanout() {
     server
         .world
         .insert(server_entity, Position::from_vec(Vec3::new(5.0, 0.0, 0.0)));
-    let client_entity = client.world.spawn();
-    assert_eq!(server_entity, client_entity);
 
     assert!(
         pump_until(

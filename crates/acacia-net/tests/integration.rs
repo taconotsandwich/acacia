@@ -58,48 +58,6 @@ use acacia_net::{
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-fn addr(port: u16) -> SocketAddr {
-    format!("127.0.0.1:{port}").parse().unwrap()
-}
-
-/// Tick both apps until a condition holds.
-fn pump_until(
-    a: &mut App,
-    b: &mut App,
-    mut cond: impl FnMut(&App, &App) -> bool,
-    max_iters: usize,
-) -> bool {
-    for _ in 0..max_iters {
-        a.update();
-        b.update();
-        if cond(a, b) {
-            return true;
-        }
-    }
-    false
-}
-
-fn mapped_client_entity(server: &App, client: &App, server_entity: Entity) -> Option<Entity> {
-    let network_id = server
-        .world
-        .resource::<NetworkEntityRegistry>()
-        .id_for(server_entity)?;
-    let peer = client
-        .world
-        .resource::<Net>()
-        .connections()
-        .into_iter()
-        .next()?;
-    client
-        .world
-        .resource::<NetworkEntityMappings>()
-        .resolve(peer, network_id)
-}
-
 // Shared test components
 #[derive(Debug, Clone, Copy, PartialEq, Component, Replicated, Serialize, Deserialize)]
 struct Health {
@@ -182,6 +140,7 @@ impl NetworkValidator for ReplicatedVelocity {
     }
 }
 
+/// Predicted state derived from the entity's `Position`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct PlayerState {
     x: i32,
@@ -191,7 +150,6 @@ impl acacia_net::NetMessage for PlayerState {
     fn type_id() -> acacia_net::MessageTypeId {
         acacia_net::MessageTypeId::from_path("test::w6", "PlayerState", 0)
     }
-
     fn type_name() -> &'static str {
         "PlayerState"
     }
@@ -206,7 +164,6 @@ impl acacia_net::NetMessage for PlayerInput {
     fn type_id() -> acacia_net::MessageTypeId {
         acacia_net::MessageTypeId::from_path("test::w6", "PlayerInput", 0)
     }
-
     fn type_name() -> &'static str {
         "PlayerInput"
     }
@@ -214,17 +171,12 @@ impl acacia_net::NetMessage for PlayerInput {
 
 impl Predicted for PlayerState {
     type Input = PlayerInput;
-
     fn apply_input(state: &mut Self, input: &Self::Input, _dt: f32) {
         state.x = state.x.wrapping_add(input.dx);
     }
 }
 
-#[path = "integration/authority_prediction.rs"]
-mod authority_prediction;
-#[path = "integration/disconnect.rs"]
+mod composition;
 mod disconnect;
-#[path = "integration/interest.rs"]
 mod interest;
-#[path = "integration/interpolation.rs"]
-mod interpolation;
+mod support;
