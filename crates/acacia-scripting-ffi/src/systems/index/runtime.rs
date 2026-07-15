@@ -133,9 +133,9 @@ pub(crate) fn index_attached_script(
     if let (Some((attachment_identity, insertion_sequence, slot)), Some(type_map)) =
         (attachment_metadata, world.get_resource::<ScriptTypeMap>())
     {
-        let incremental = index.observed_type_revision == type_map.dispatch_revision()
-            && index.accept_topology_change(revisions_before, revisions_after);
-        if !incremental {
+        // Metadata reconciliation may still be pending, but the current type map
+        // already provides valid metadata for this new entry.
+        if !index.accept_attachment_change(revisions_before, revisions_after) {
             world.insert_resource(index);
             return;
         }

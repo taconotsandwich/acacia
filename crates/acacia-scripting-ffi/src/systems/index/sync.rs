@@ -53,6 +53,25 @@ impl ScriptDispatchIndex {
         true
     }
 
+    pub(crate) fn accept_attachment_change(
+        &mut self,
+        before: ManagedScriptStoreRevisions,
+        after: ManagedScriptStoreRevisions,
+    ) -> bool {
+        let adopts_fresh_store = self.entries.is_empty()
+            && self.observed_store_revisions == ManagedScriptStoreRevisions::default()
+            && before.topology() == 0
+            && before.dispatch_state() == 0;
+        if (self.observed_store_revisions != before && !adopts_fresh_store)
+            || before.instance() != after.instance()
+            || before.topology() == after.topology()
+        {
+            return false;
+        }
+        self.observed_store_revisions = after;
+        true
+    }
+
     pub(crate) fn accept_state_change(
         &mut self,
         before: ManagedScriptStoreRevisions,

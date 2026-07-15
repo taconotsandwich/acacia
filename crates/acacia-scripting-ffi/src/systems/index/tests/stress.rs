@@ -38,7 +38,7 @@ fn hot_attach_and_remove_thousands_rebuilds_dense_order_once_per_wave() {
     }
 
     let index = world.resource::<ScriptDispatchIndex>();
-    assert_eq!(index.len(), 0);
+    assert_eq!(index.len(), SCRIPT_COUNT);
     assert_eq!(index.derived_rebuild_count, initial_rebuilds);
 
     assert!(ensure_dispatch_index(&mut world));
