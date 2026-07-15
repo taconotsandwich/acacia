@@ -17,7 +17,7 @@ public static class Weaver
     /// an engine that loads a stale-woven assembly can detect the mismatch via the
     /// <see cref="MarkerPass.MarkerFullName"/> marker.
     /// </summary>
-    public const int Version = 10;
+    public const int Version = 11;
 
     /// <summary>
     /// The ordered pass list for a compile-time weave of an assembly the source
@@ -29,6 +29,7 @@ public static class Weaver
     private static IReadOnlyList<IWeaverPass> Passes { get; } = new IWeaverPass[]
     {
         new Tier1FieldWeavePass(),
+        new LifecycleDescriptorPass(),
         new MarkerPass(),
     };
 
@@ -41,6 +42,7 @@ public static class Weaver
     private static IReadOnlyList<IWeaverPass> ImportPasses { get; } = new IWeaverPass[]
     {
         new ImportFacadePass(),
+        new LifecycleDescriptorPass(),
         new MarkerPass(),
     };
 
