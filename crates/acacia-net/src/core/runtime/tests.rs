@@ -1,0 +1,357 @@
+use super::*;
+use crate::core::error::DisconnectReason;
+use serde::{Deserialize, Deserializer, Serialize};
+use std::sync::atomic::AtomicUsize;
+
+static DECODE_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+#[derive(Serialize)]
+struct DecodeProbe(u8);
+
+impl<'de> Deserialize<'de> for DecodeProbe {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        DECODE_CALLS.fetch_add(1, Ordering::Relaxed);
+        u8::deserialize(deserializer).map(Self)
+    }
+}
+
+impl NetMessage for DecodeProbe {
+    fn type_id() -> MessageTypeId {
+        MessageTypeId(0xDEC0_DE01)
+    }
+
+    fn type_name() -> &'static str {
+        "DecodeProbe"
+    }
+}
+
+#[test]
+fn lifecycle_detail_is_bounded_on_utf8_boundary_before_queueing() {
+    let original = "transport-é".repeat(256);
+    let error = bound_event_detail(NetEvent::Error {
+        conn: None,
+        error: original.clone(),
+    });
+    let NetEvent::Error { error, .. } = error else {
+        unreachable!()
+    };
+    assert_eq!(error.len(), crate::core::net::NET_EVENT_DETAIL_CAPACITY);
+    assert!(original.starts_with(&error));
+
+    let lost = bound_event_detail(NetEvent::Disconnected {
+        conn: ConnectionId(1),
+        reason: DisconnectReason::Lost(original.clone()),
+    });
+    let NetEvent::Disconnected {
+        reason: DisconnectReason::Lost(lost),
+        ..
+    } = lost
+    else {
+        unreachable!()
+    };
+    assert_eq!(lost.len(), crate::core::net::NET_EVENT_DETAIL_CAPACITY);
+    assert!(original.starts_with(&lost));
+}
+
+#[test]
+fn byte_reservation_rejects_over_budget_without_changing_counter() {
+    let counter = AtomicUsize::new(0);
+    assert!(try_reserve_bytes(&counter, 48, 64));
+    assert!(!try_reserve_bytes(&counter, 17, 64));
+    assert_eq!(counter.load(Ordering::Relaxed), 48);
+    release_bytes(&counter, 48);
+    assert_eq!(counter.load(Ordering::Relaxed), 0);
+}
+
+#[test]
+fn runtime_shutdown_reports_join_failure_and_caches_result() {
+    let (shared, _cmd_rx) = create_shared();
+    let join = std::thread::spawn(|| panic!("driver exploded"));
+    let owner = RuntimeOwner {
+        shared,
+        execution: RuntimeExecution::Background(Mutex::new(Some(join))),
+        shutdown_result: OnceLock::new(),
+        shutdown_failure_observed: AtomicBool::new(false),
+    };
+
+    let failure = owner
+        .shutdown()
+        .expect_err("shutdown must aggregate failures");
+
+    assert!(
+        failure.contains("network driver thread panicked: driver exploded"),
+        "{failure}"
+    );
+    assert_eq!(owner.shutdown(), Err(failure));
+}
+
+#[test]
+fn shutdown_preserves_in_flight_command_byte_reservation_until_sender_releases_it() {
+    let (shared, _cmd_rx) = create_shared();
+    assert!(try_reserve_bytes(
+        &shared.command_bytes,
+        4096,
+        COMMAND_QUEUE_BYTE_CAPACITY,
+    ));
+    let owner = RuntimeOwner {
+        shared: shared.clone(),
+        execution: RuntimeExecution::Local(Mutex::new(Some(Box::new(|| false)))),
+        shutdown_result: OnceLock::new(),
+        shutdown_failure_observed: AtomicBool::new(false),
+    };
+
+    owner.shutdown().expect("inert runtime shutdown");
+
+    assert_eq!(shared.command_bytes.load(Ordering::Acquire), 4096);
+    release_bytes(&shared.command_bytes, 4096);
+    assert_eq!(shared.command_bytes.load(Ordering::Acquire), 0);
+}
+
+#[test]
+fn saturated_background_queue_is_discarded_before_driver_join() {
+    let (shared, cmd_rx) = create_shared();
+    let handle = NetRuntimeHandle {
+        inner: shared.clone(),
+    };
+    for index in 0..4096 {
+        handle
+            .send(NetCommand::Broadcast {
+                channel: ChannelKind::ReliableOrdered,
+                bytes: Bytes::from(vec![index as u8]),
+            })
+            .expect("command queue must accept its full bounded capacity");
+    }
+    assert_eq!(shared.command_bytes.load(Ordering::Acquire), 4096);
+
+    let driver_shared = shared.clone();
+    let exited = Arc::new(AtomicBool::new(false));
+    let exited_from_driver = exited.clone();
+    let join = std::thread::spawn(move || {
+        while !driver_shared.shutdown_requested.load(Ordering::Acquire) {
+            std::thread::yield_now();
+        }
+        let mut driver = NetDriver::new(EndpointFactory::new(None, None), cmd_rx, driver_shared);
+        while driver.pump() {}
+        exited_from_driver.store(true, Ordering::Release);
+    });
+    let owner = RuntimeOwner {
+        shared: shared.clone(),
+        execution: RuntimeExecution::Background(Mutex::new(Some(join))),
+        shutdown_result: OnceLock::new(),
+        shutdown_failure_observed: AtomicBool::new(false),
+    };
+
+    owner.shutdown().expect("terminal driver join must succeed");
+
+    assert!(exited.load(Ordering::Acquire));
+    assert_eq!(shared.command_bytes.load(Ordering::Acquire), 0);
+    assert!(matches!(
+        handle.send(NetCommand::Disconnect(ConnectionId(1))),
+        Err(NetError::Transport(message)) if message == "network thread is gone"
+    ));
+}
+
+#[test]
+fn outbound_command_byte_pressure_returns_backpressure_and_is_counted() {
+    let factory = EndpointFactory::new(None, None);
+    let (handle, _owner) = create(factory, true);
+    handle
+        .inner
+        .command_bytes
+        .store(COMMAND_QUEUE_BYTE_CAPACITY, Ordering::Relaxed);
+    let result = handle.send(NetCommand::Broadcast {
+        channel: ChannelKind::ReliableOrdered,
+        bytes: Bytes::from_static(b"x"),
+    });
+    assert!(matches!(result, Err(NetError::Backpressure)));
+    let stats = handle.stats();
+    assert_eq!(stats.command_backpressure, 1);
+    assert_eq!(stats.command_byte_backpressure, 1);
+    handle.inner.command_bytes.store(0, Ordering::Relaxed);
+}
+
+#[test]
+fn engine_event_overflow_is_observable_without_ffi() {
+    let factory = EndpointFactory::new(None, None);
+    let (handle, owner) = create(factory, true);
+    let session = crate::core::net::NetworkSession::new(handle.clone(), owner);
+    handle
+        .inner
+        .engine_events_dropped
+        .store(3, Ordering::Relaxed);
+    assert_eq!(session.engine_events_dropped(), 3);
+}
+
+#[cfg(feature = "ffi")]
+#[test]
+fn raw_inbox_releases_bytes_on_drain_and_rejects_global_pressure() {
+    let budget = Arc::new(RawInboxBudget::default());
+    let mut inbox = RawInboxBuffer::new(budget.clone());
+    let stored = inbox.push(ConnectionId(1), ChannelKind::ReliableOrdered, &[1, 2, 3, 4]);
+    assert!(stored.stored);
+    assert_eq!(budget.total_bytes(), 4);
+    assert!(inbox.pop_front().is_some());
+    assert_eq!(budget.total_bytes(), 0);
+
+    budget
+        .total_bytes
+        .store(RAW_INBOX_GLOBAL_BYTE_CAPACITY - 1, Ordering::Relaxed);
+    let dropped = inbox.push(ConnectionId(2), ChannelKind::ReliableOrdered, &[5, 6]);
+    assert!(!dropped.stored);
+    assert_eq!(dropped.messages_dropped, 1);
+    assert_eq!(dropped.bytes_dropped, 2);
+}
+
+#[cfg(feature = "ffi")]
+#[test]
+fn raw_inbox_flood_evicts_only_the_offender_and_drains_fairly() {
+    let budget = Arc::new(RawInboxBudget::default());
+    let mut inbox = RawInboxBuffer::new(budget);
+    let offender = ConnectionId(1);
+    let healthy = ConnectionId(2);
+    for value in 0..RAW_INBOX_QUEUE_CAPACITY_PER_PEER {
+        assert!(
+            inbox
+                .push(offender, ChannelKind::ReliableOrdered, &[value as u8])
+                .stored
+        );
+    }
+    assert!(
+        inbox
+            .push(healthy, ChannelKind::ReliableOrdered, b"healthy")
+            .stored
+    );
+
+    let overflow = inbox.push(offender, ChannelKind::ReliableOrdered, b"newest");
+
+    assert!(overflow.stored);
+    assert_eq!(overflow.messages_dropped, 1);
+    assert_eq!(inbox.len(), RAW_INBOX_QUEUE_CAPACITY_PER_PEER + 1);
+    let first = inbox.pop_front().unwrap();
+    let second = inbox.pop_front().unwrap();
+    assert_eq!(first.0, offender);
+    assert_eq!(second.0, healthy);
+    assert_eq!(second.2, b"healthy");
+}
+
+#[cfg(feature = "ffi")]
+#[test]
+fn raw_inbox_peer_byte_limit_is_shared_across_message_types() {
+    let budget = Arc::new(RawInboxBudget::default());
+    let mut first_type = RawInboxBuffer::new(budget.clone());
+    let mut second_type = RawInboxBuffer::new(budget.clone());
+    let mut third_type = RawInboxBuffer::new(budget.clone());
+    let offender = ConnectionId(1);
+    let healthy = ConnectionId(2);
+    let half_capacity = vec![0; RAW_INBOX_BYTE_CAPACITY_PER_PEER / 2];
+
+    assert!(
+        first_type
+            .push(offender, ChannelKind::ReliableOrdered, &half_capacity)
+            .stored
+    );
+    assert!(
+        second_type
+            .push(offender, ChannelKind::ReliableOrdered, &half_capacity)
+            .stored
+    );
+
+    let offender_overflow = third_type.push(offender, ChannelKind::ReliableOrdered, b"overflow");
+    assert!(!offender_overflow.stored);
+    assert_eq!(offender_overflow.messages_dropped, 1);
+    assert!(
+        third_type
+            .push(healthy, ChannelKind::ReliableOrdered, b"healthy")
+            .stored
+    );
+
+    assert!(first_type.pop_front().is_some());
+    assert!(
+        third_type
+            .push(offender, ChannelKind::ReliableOrdered, b"recovered")
+            .stored
+    );
+
+    drop(first_type);
+    drop(second_type);
+    drop(third_type);
+    assert_eq!(budget.total_bytes(), 0);
+}
+
+#[test]
+fn typed_decode_is_skipped_when_global_wire_budget_is_full() {
+    assert_eq!(
+        TYPED_INBOX_BYTE_CAPACITY,
+        crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES
+    );
+    let factory = EndpointFactory::new(None, None);
+    let (handle, _owner) = create(factory, true);
+    let queue = Arc::new(Mutex::new(VecDeque::new()));
+    handle.attach_inbox::<DecodeProbe>(queue);
+    handle
+        .inner
+        .typed_inbox_bytes
+        .store(TYPED_INBOX_GLOBAL_BYTE_CAPACITY, Ordering::Relaxed);
+
+    DECODE_CALLS.store(0, Ordering::Relaxed);
+    let payload = bincode::serialize(&DecodeProbe(9)).unwrap();
+    let header = FrameHeader {
+        flags: 0,
+        channel: ChannelKind::ReliableOrdered,
+        type_id: DecodeProbe::type_id(),
+        payload_len: payload.len() as u32,
+    };
+    let decoder = handle
+        .inner
+        .decoders
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&DecodeProbe::type_id())
+        .cloned()
+        .unwrap();
+    assert!(matches!(
+        decoder(
+            ConnectionId(1),
+            ChannelKind::ReliableOrdered,
+            &header,
+            &payload,
+        ),
+        DecodeOutcome::Dropped
+    ));
+    assert_eq!(DECODE_CALLS.load(Ordering::Relaxed), 0);
+    let stats = handle.stats();
+    assert_eq!(stats.typed_inbox_messages_dropped, 1);
+    assert_eq!(stats.typed_inbox_bytes_dropped, payload.len() as u64);
+}
+
+#[cfg(feature = "tap")]
+#[test]
+fn tap_byte_budget_drops_oldest_and_reports_encoded_bytes() {
+    let factory = EndpointFactory::new(None, None);
+    let (handle, _owner) = create(factory, true);
+    let queue = Arc::new(Mutex::new(VecDeque::new()));
+    let full = RawInbound {
+        from: ConnectionId(1),
+        type_id: MessageTypeId(1),
+        channel: ChannelKind::ReliableOrdered,
+        bytes: Bytes::from(vec![0u8; TAP_QUEUE_BYTE_CAPACITY]),
+    };
+    assert_eq!(push_bounded_tap(&handle.inner, &queue, full), (0, 0));
+
+    let newest = RawInbound {
+        from: ConnectionId(2),
+        type_id: MessageTypeId(2),
+        channel: ChannelKind::ReliableOrdered,
+        bytes: Bytes::from_static(b"x"),
+    };
+    assert_eq!(
+        push_bounded_tap(&handle.inner, &queue, newest),
+        (1, TAP_QUEUE_BYTE_CAPACITY as u64)
+    );
+    let queue = queue.lock().unwrap_or_else(|e| e.into_inner());
+    assert_eq!(queue.len(), 1);
+    assert_eq!(queue.front().unwrap().from, ConnectionId(2));
+}
