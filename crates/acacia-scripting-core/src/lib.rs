@@ -10,6 +10,7 @@ pub mod generated;
 pub mod host_marker;
 pub mod managed_dispatch;
 pub mod managed_lifecycle;
+pub mod managed_phase_dispatch;
 pub mod managed_script_store;
 pub mod node_guard;
 pub mod pending_script_fields;

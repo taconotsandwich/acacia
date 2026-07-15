@@ -1,0 +1,91 @@
+use std::any::TypeId;
+
+use crate::query::access::Access;
+use crate::system::function_system::System;
+use crate::world_cell::UnsafeWorldCell;
+
+use super::*;
+
+struct DynamicCounterSystem {
+    access: Access,
+}
+
+impl DynamicCounterSystem {
+    fn new() -> Self {
+        let mut access = Access::new();
+        access.add_resource_write(TypeId::of::<Counter>());
+        Self { access }
+    }
+}
+
+impl System for DynamicCounterSystem {
+    fn name(&self) -> &str {
+        "dynamic-counter"
+    }
+
+    fn access(&self) -> &Access {
+        &self.access
+    }
+
+    unsafe fn run_unsafe(&mut self, world: UnsafeWorldCell<'_>) {
+        unsafe {
+            world
+                .get_resource_mut::<Counter>()
+                .expect("counter resource")
+                .value += 1;
+        }
+    }
+
+    fn initialize(&mut self, _world: &mut World) {}
+}
+
+#[test]
+fn boxed_system_can_be_upserted_by_key() {
+    let mut schedule = Schedule::new();
+    let key = ScheduleNodeKey::new(7, 11);
+    schedule.upsert_boxed_system(
+        Phase::Update,
+        key,
+        "dynamic",
+        ExecutionPlacement::AnyWorker,
+        Box::new(DynamicCounterSystem::new()),
+    );
+    schedule.upsert_boxed_system(
+        Phase::Update,
+        key,
+        "dynamic",
+        ExecutionPlacement::AnyWorker,
+        Box::new(DynamicCounterSystem::new()),
+    );
+
+    let mut world = World::new();
+    world.insert_resource(Counter { value: 0 });
+    schedule.run_once(&mut world);
+
+    assert_eq!(world.resource::<Counter>().value, 1);
+}
+
+#[test]
+fn managed_constraint_prefix_can_be_rebuilt_without_stale_edges() {
+    let mut schedule = Schedule::new();
+    schedule.add_exclusive_system_to_set(Phase::Update, "managed::first", |world| {
+        world.resource_mut::<Log>().entries.push("first".to_owned());
+    });
+    schedule.add_exclusive_system_to_set(Phase::Update, "managed::second", |world| {
+        world
+            .resource_mut::<Log>()
+            .entries
+            .push("second".to_owned());
+    });
+    schedule.configure_set_order(Phase::Update, "managed::first", "managed::second");
+    schedule.clear_set_ordering_with_prefix(Phase::Update, "managed::");
+    schedule.configure_set_order(Phase::Update, "managed::second", "managed::first");
+
+    let mut world = World::new();
+    world.insert_resource(Log {
+        entries: Vec::new(),
+    });
+    schedule.run_once(&mut world);
+
+    assert_eq!(world.resource::<Log>().entries, ["second", "first"]);
+}

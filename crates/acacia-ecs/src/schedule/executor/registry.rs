@@ -79,8 +79,20 @@ impl PhaseExecutor {
     }
 
     pub fn configure_set_order(&mut self, before: &str, after: &str) {
+        let constraint = (before.to_string(), after.to_string());
+        if !self.ordering_constraints.contains(&constraint) {
+            self.ordering_constraints.push(constraint);
+            self.graph = None;
+        }
+    }
+
+    pub fn clear_set_ordering_with_prefix(&mut self, prefix: &str) {
+        let original_len = self.ordering_constraints.len();
         self.ordering_constraints
-            .push((before.to_string(), after.to_string()));
+            .retain(|(before, after)| !before.starts_with(prefix) && !after.starts_with(prefix));
+        if self.ordering_constraints.len() != original_len {
+            self.graph = None;
+        }
     }
 
     pub fn add_system_in_set<S: SystemSet>(&mut self, system: Box<dyn System>) {

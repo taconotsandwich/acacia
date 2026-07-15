@@ -14,5 +14,6 @@ struct Log {
 }
 impl Resource for Log {}
 
+mod dynamic;
 mod fixed;
 mod general;

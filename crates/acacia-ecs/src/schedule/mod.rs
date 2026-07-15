@@ -13,6 +13,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::resource::Resource;
 use crate::system::function_system::IntoSystem;
+use crate::system::function_system::System;
 use crate::world::World;
 
 // ---------------------------------------------------------------------------
@@ -193,6 +194,20 @@ impl Schedule {
         self
     }
 
+    pub fn upsert_boxed_system(
+        &mut self,
+        phase: Phase,
+        key: ScheduleNodeKey,
+        set: &str,
+        placement: ExecutionPlacement,
+        system: Box<dyn System>,
+    ) -> &mut Self {
+        let executor = self.phases.entry(phase).or_default();
+        executor.upsert_system(key, set, placement, system);
+        self.initialized = false;
+        self
+    }
+
     pub fn upsert_exclusive_system(
         &mut self,
         phase: Phase,
@@ -249,6 +264,14 @@ impl Schedule {
         let executor = self.phases.entry(phase).or_default();
         executor.configure_set_order(before, after);
         self.initialized = false;
+        self
+    }
+
+    pub fn clear_set_ordering_with_prefix(&mut self, phase: Phase, prefix: &str) -> &mut Self {
+        if let Some(executor) = self.phases.get_mut(&phase) {
+            executor.clear_set_ordering_with_prefix(prefix);
+            self.initialized = false;
+        }
         self
     }
 
