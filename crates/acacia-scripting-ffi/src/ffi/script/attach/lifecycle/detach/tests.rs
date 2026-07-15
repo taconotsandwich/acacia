@@ -165,6 +165,37 @@ fn bound_world_detach_releases_borrow_before_teardown_callbacks() {
 }
 
 #[test]
+fn managed_play_reservation_fences_bound_detach_and_authorizes_administrative_detach() {
+    let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    reset_callback(false);
+    let (mut world, entity) = test_world();
+    crate::systems::begin_managed_play_teardown(&mut world, &[(entity, TYPE_ID)])
+        .expect("reserve managed play teardown target");
+    assert!(set_world_ptr(&mut world));
+
+    assert_eq!(
+        detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true),
+        StatusCode::ScriptNotFound
+    );
+    assert!(clear_world_ptr());
+    assert_eq!(
+        detach_from_world(
+            &mut world,
+            FfiEntity::from(entity),
+            FfiScriptTypeId(TYPE_ID.0),
+            true,
+        ),
+        StatusCode::Ok
+    );
+    crate::systems::end_managed_play_teardown(&mut world);
+
+    assert!(!world
+        .resource::<ManagedScriptStore>()
+        .contains(entity, TYPE_ID));
+    assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 1);
+}
+
+#[test]
 fn detach_flushes_destroy_commands_after_native_cleanup() {
     let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_callback(false);
