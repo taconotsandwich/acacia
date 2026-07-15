@@ -1,0 +1,298 @@
+use std::ptr;
+
+use acacia_core::{ArchetypeId, ComponentInfo, ComponentTypeId, Entity};
+
+use super::{ArchetypeTable, Archetypes};
+use crate::change_detection::RowChange;
+
+fn test_info<T: 'static>(name: &'static str) -> (ComponentTypeId, ComponentInfo) {
+    let info = ComponentInfo::of::<T>(name);
+    (info.type_id, info)
+}
+
+fn unchanged(ids: &[ComponentTypeId]) -> Vec<(ComponentTypeId, RowChange)> {
+    ids.iter()
+        .copied()
+        .map(|id| (id, RowChange::default()))
+        .collect()
+}
+
+unsafe fn read_val<T: Copy>(ptr: *const u8) -> T {
+    ptr::read(ptr.cast::<T>())
+}
+
+// --- empty_archetype_is_valid ---
+
+#[test]
+fn empty_archetype_is_valid() {
+    let archetypes = Archetypes::new();
+    let empty = archetypes.get(ArchetypeId::EMPTY);
+
+    assert_eq!(empty.id(), ArchetypeId::EMPTY);
+    assert_eq!(empty.component_types(), &[]);
+    assert_eq!(empty.len(), 0);
+    assert!(empty.is_empty());
+}
+
+// --- push_and_read_row ---
+
+#[test]
+fn push_and_read_row() {
+    let (u32_tid, u32_info) = test_info::<u32>("u32");
+    let (f32_tid, f32_info) = test_info::<f32>("f32");
+
+    let mut table = ArchetypeTable::new(
+        ArchetypeId(1),
+        &[(u32_tid, &u32_info), (f32_tid, &f32_info)],
+    );
+
+    let entity = Entity::new(0, 1);
+    let u32_val: u32 = 42;
+    let f32_val: f32 = 2.72;
+
+    let row = unsafe {
+        table.push_row(
+            entity,
+            &[
+                (u32_tid, &u32_val as *const u32 as *const u8),
+                (f32_tid, &f32_val as *const f32 as *const u8),
+            ],
+            &unchanged(&[u32_tid, f32_tid]),
+        )
+    };
+
+    assert_eq!(row, 0);
+    assert_eq!(table.len(), 1);
+    assert_eq!(table.entity_at(0), entity);
+
+    let u32_col = table.get_column(u32_tid).expect("u32 column missing");
+    let f32_col = table.get_column(f32_tid).expect("f32 column missing");
+
+    let got_u32 = unsafe { read_val::<u32>(u32_col.get(0)) };
+    let got_f32 = unsafe { read_val::<f32>(f32_col.get(0)) };
+
+    assert_eq!(got_u32, 42);
+    assert!((got_f32 - 2.72f32).abs() < f32::EPSILON);
+}
+
+// --- swap_remove_preserves_data ---
+
+#[test]
+fn swap_remove_preserves_data() {
+    let (u32_tid, u32_info) = test_info::<u32>("u32");
+
+    let mut table = ArchetypeTable::new(ArchetypeId(1), &[(u32_tid, &u32_info)]);
+
+    let e0 = Entity::new(0, 1);
+    let e1 = Entity::new(1, 1);
+    let e2 = Entity::new(2, 1);
+
+    let vals: [(Entity, u32); 3] = [(e0, 10), (e1, 20), (e2, 30)];
+    for (entity, val) in &vals {
+        unsafe {
+            table.push_row(
+                *entity,
+                &[(u32_tid, val as *const u32 as *const u8)],
+                &unchanged(&[u32_tid]),
+            );
+        }
+    }
+
+    // Remove middle row (index 1, entity e1, value 20).
+    // e2 (value 30) should be swapped into index 1.
+    let swapped = table.swap_remove_row(1);
+    assert_eq!(swapped, Some(e2), "e2 should have been swapped into slot 1");
+
+    assert_eq!(table.len(), 2);
+    assert_eq!(table.entity_at(0), e0);
+    assert_eq!(table.entity_at(1), e2);
+
+    let col = table.get_column(u32_tid).expect("column missing");
+    let v0 = unsafe { read_val::<u32>(col.get(0)) };
+    let v1 = unsafe { read_val::<u32>(col.get(1)) };
+    assert_eq!(v0, 10);
+    assert_eq!(v1, 30);
+}
+
+// --- swap_remove_last_no_swap ---
+
+#[test]
+fn swap_remove_last_no_swap() {
+    let (u32_tid, u32_info) = test_info::<u32>("u32");
+
+    let mut table = ArchetypeTable::new(ArchetypeId(1), &[(u32_tid, &u32_info)]);
+
+    let e0 = Entity::new(0, 1);
+    let e1 = Entity::new(1, 1);
+
+    let v0: u32 = 1;
+    let v1: u32 = 2;
+
+    unsafe {
+        table.push_row(
+            e0,
+            &[(u32_tid, &v0 as *const u32 as *const u8)],
+            &unchanged(&[u32_tid]),
+        );
+        table.push_row(
+            e1,
+            &[(u32_tid, &v1 as *const u32 as *const u8)],
+            &unchanged(&[u32_tid]),
+        );
+    }
+
+    // Remove the last row (index 1); no entity should be swapped.
+    let swapped = table.swap_remove_row(1);
+    assert_eq!(swapped, None);
+    assert_eq!(table.len(), 1);
+    assert_eq!(table.entity_at(0), e0);
+}
+
+// --- all_columns_same_length ---
+
+#[test]
+fn all_columns_same_length() {
+    let (u32_tid, u32_info) = test_info::<u32>("u32");
+    let (f32_tid, f32_info) = test_info::<f32>("f32");
+
+    let mut table = ArchetypeTable::new(
+        ArchetypeId(1),
+        &[(u32_tid, &u32_info), (f32_tid, &f32_info)],
+    );
+
+    for i in 0..5u32 {
+        let entity = Entity::new(i, 1);
+        let f = i as f32;
+        unsafe {
+            table.push_row(
+                entity,
+                &[
+                    (u32_tid, &i as *const u32 as *const u8),
+                    (f32_tid, &f as *const f32 as *const u8),
+                ],
+                &unchanged(&[u32_tid, f32_tid]),
+            );
+        }
+    }
+
+    let n = table.len();
+    assert_eq!(n, 5);
+    assert_eq!(table.get_column(u32_tid).unwrap().len(), n);
+    assert_eq!(table.get_column(f32_tid).unwrap().len(), n);
+}
+
+#[test]
+fn change_trackers_follow_live_rows_after_high_water_churn() {
+    let (u32_tid, u32_info) = test_info::<u32>("u32");
+    let mut table = ArchetypeTable::new(ArchetypeId(1), &[(u32_tid, &u32_info)]);
+
+    for index in 0..1024u32 {
+        let value = index;
+        unsafe {
+            table.push_row(
+                Entity::new(index, 1),
+                &[(u32_tid, &value as *const u32 as *const u8)],
+                &unchanged(&[u32_tid]),
+            );
+        }
+    }
+    assert_eq!(table.change_tracker_len(u32_tid), Some(1024));
+
+    while !table.is_empty() {
+        table.swap_remove_row(0);
+    }
+    assert_eq!(table.change_tracker_len(u32_tid), Some(0));
+
+    let value = 7u32;
+    unsafe {
+        table.push_row(
+            Entity::new(2048, 1),
+            &[(u32_tid, &value as *const u32 as *const u8)],
+            &unchanged(&[u32_tid]),
+        );
+    }
+    assert_eq!(table.change_tracker_len(u32_tid), Some(1));
+}
+
+// --- archetype_identity_order_independent ---
+
+#[test]
+fn archetype_identity_order_independent() {
+    let (u32_tid, u32_info) = test_info::<u32>("u32");
+    let (f32_tid, f32_info) = test_info::<f32>("f32");
+
+    let mut archetypes = Archetypes::new();
+
+    let id_a = archetypes.get_or_insert(&[(u32_tid, &u32_info), (f32_tid, &f32_info)]);
+    let id_b = archetypes.get_or_insert(&[(f32_tid, &f32_info), (u32_tid, &u32_info)]);
+
+    assert_eq!(
+        id_a, id_b,
+        "same component set must yield the same archetype id regardless of input order"
+    );
+    // Only one new archetype should have been created (plus the empty one).
+    assert_eq!(archetypes.len(), 2);
+}
+
+// --- graph_edge_caching ---
+
+#[test]
+fn graph_edge_caching() {
+    let (u32_tid, _) = test_info::<u32>("u32");
+
+    let mut archetypes = Archetypes::new();
+    let target = ArchetypeId(1);
+
+    archetypes.cache_add_edge(ArchetypeId::EMPTY, u32_tid, target);
+
+    assert_eq!(
+        archetypes.find_add_target(ArchetypeId::EMPTY, u32_tid),
+        Some(target),
+    );
+    assert_eq!(
+        archetypes.find_remove_target(ArchetypeId::EMPTY, u32_tid),
+        None,
+        "add edge must not appear as remove edge",
+    );
+}
+
+// --- get_or_insert_creates_once ---
+
+#[test]
+fn get_or_insert_creates_once() {
+    let (u32_tid, u32_info) = test_info::<u32>("u32");
+
+    let mut archetypes = Archetypes::new();
+
+    let id1 = archetypes.get_or_insert(&[(u32_tid, &u32_info)]);
+    let id2 = archetypes.get_or_insert(&[(u32_tid, &u32_info)]);
+
+    assert_eq!(id1, id2);
+    // Empty archetype + one new archetype = 2 total.
+    assert_eq!(archetypes.len(), 2);
+}
+
+// --- push_row_wrong_component_count (panic test) ---
+
+#[test]
+#[should_panic]
+fn push_row_wrong_component_count() {
+    let (u32_tid, u32_info) = test_info::<u32>("u32");
+    let (f32_tid, f32_info) = test_info::<f32>("f32");
+
+    let mut table = ArchetypeTable::new(
+        ArchetypeId(1),
+        &[(u32_tid, &u32_info), (f32_tid, &f32_info)],
+    );
+
+    let entity = Entity::new(0, 1);
+    let u32_val: u32 = 99;
+
+    unsafe {
+        table.push_row(
+            entity,
+            &[(u32_tid, &u32_val as *const u32 as *const u8)],
+            &unchanged(&[u32_tid]),
+        );
+    }
+}
