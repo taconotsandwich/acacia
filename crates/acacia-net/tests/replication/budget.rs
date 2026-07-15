@@ -194,10 +194,12 @@ fn injected_frame_budget_splits_cold_start_without_duplicate_entries() {
     let mut server = make_server(&fabric, 7166);
     let mut client = make_client(&fabric, 7167);
     instrument_replication_traffic(&mut client);
+    let single_spawn_frame_bytes = ReplicationMessage::single_entry_frame_len(8)
+        .saturating_add(acacia_net::replication::wire::NETWORK_ENTITY_ID_ENCODED_BYTES);
     server
         .world
         .resource_mut::<ReplicationBudgets>()
-        .max_frame_bytes_per_message = ReplicationMessage::single_entry_frame_len(8);
+        .max_frame_bytes_per_message = single_spawn_frame_bytes;
     client.world.resource::<Net>().connect(addr(7166)).unwrap();
 
     assert!(pump_until(
