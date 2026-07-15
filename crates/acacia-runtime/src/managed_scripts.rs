@@ -12,6 +12,8 @@ pub(crate) use native_plugins::{load_native_plugins, register_static_native_plug
 mod play;
 #[cfg(not(target_arch = "wasm32"))]
 mod retry;
+#[cfg(test)]
+pub(crate) mod test_support;
 pub use play::teardown_managed_play;
 #[cfg(not(target_arch = "wasm32"))]
 pub use play::{

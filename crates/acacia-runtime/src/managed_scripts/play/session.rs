@@ -109,6 +109,17 @@ pub(super) fn finish_managed_play_shutdown(world: &mut acacia_ecs::World) -> Res
     Ok(())
 }
 
+#[cfg(test)]
+pub(super) fn reset_managed_play_for_tests() {
+    ACTIVE_MANAGED_PLAY_OWNER.store(0, Ordering::SeqCst);
+    MANAGED_PLAY_STARTS_PREVIOUSLY_BLOCKED.store(false, Ordering::SeqCst);
+    #[cfg(feature = "acacia-net")]
+    acacia_net::ffi::finish_managed_play_session();
+    #[cfg(not(feature = "acacia-net"))]
+    acacia_scripting_core::dispatch::finish_managed_play();
+    acacia_scripting_core::dispatch::allow_managed_play_service_starts();
+}
+
 pub(super) fn begin_managed_play_shutdown(world: &mut acacia_ecs::World) -> Result<(), String> {
     validate_managed_play_owner(world, "begin managed play shutdown")?;
     acacia_scripting_core::dispatch::block_managed_play_service_starts();

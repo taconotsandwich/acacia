@@ -201,5 +201,10 @@ pub fn abort_managed_play(world: &mut acacia_ecs::World) -> Result<bool, String>
     Ok(true)
 }
 
+#[cfg(test)]
+pub(super) fn reset_managed_play_for_tests() {
+    session::reset_managed_play_for_tests();
+}
+
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;

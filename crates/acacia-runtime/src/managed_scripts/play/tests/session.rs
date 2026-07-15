@@ -12,7 +12,7 @@ use crate::managed_scripts::play::{
     cleanup_loaded_managed_play_setup, teardown_managed_play, ManagedScriptRetrySnapshot,
 };
 
-use super::{entity_bits, install_test_dispatch, GENERATION_TEST_SERIAL};
+use super::{entity_bits, install_test_dispatch};
 
 thread_local! {
     static GENERATION_BEGIN_CALLS: Cell<usize> = const { Cell::new(0) };
@@ -167,9 +167,7 @@ fn managed_play_administration_rejects_reentrant_world_context() {
 
 #[test]
 fn failed_exit_retries_then_allows_a_second_managed_generation() {
-    let _serial = GENERATION_TEST_SERIAL
-        .lock()
-        .unwrap_or_else(|poison| poison.into_inner());
+    let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
     reset_generation_test_callbacks();
     GENERATION_EXIT_STATUS.with(|status| status.set(37));
 
@@ -231,9 +229,7 @@ fn failed_exit_retries_then_allows_a_second_managed_generation() {
 
 #[test]
 fn failed_begin_exit_preserves_the_generation_for_retry() {
-    let _serial = GENERATION_TEST_SERIAL
-        .lock()
-        .unwrap_or_else(|poison| poison.into_inner());
+    let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
     reset_generation_test_callbacks();
 
     let mut world = acacia_ecs::World::new();
@@ -268,9 +264,7 @@ fn failed_begin_exit_preserves_the_generation_for_retry() {
 
 #[test]
 fn failed_begin_generation_uses_loader_cleanup_and_allows_retry() {
-    let _serial = GENERATION_TEST_SERIAL
-        .lock()
-        .unwrap_or_else(|poison| poison.into_inner());
+    let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
     reset_generation_test_callbacks();
 
     let mut world = acacia_ecs::World::new();

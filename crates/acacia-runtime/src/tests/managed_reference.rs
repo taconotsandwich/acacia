@@ -283,8 +283,5 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
     })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-static MANAGED_PLAY_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
 mod metadata;
 mod state;
