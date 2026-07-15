@@ -278,7 +278,6 @@ pub fn discover_script_replication_catalog(
             layout_id,
             network_schema_id,
             info.execution_order,
-            info.disallow_multiple,
             info.required_components
                 .iter()
                 .map(|required| required.0)
