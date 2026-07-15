@@ -11,6 +11,7 @@ use acacia_scripting_core::{
     ScriptTypeId, ScriptTypeMap,
 };
 
+use super::super::response::MANAGED_PLAY_RESPONSE_RECORD_SIZE;
 use super::super::*;
 
 static TEST_LOCK: Mutex<()> = Mutex::new(());

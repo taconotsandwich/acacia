@@ -5,6 +5,11 @@ use acacia_scripting_core::field_map::{
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::{PendingScriptFields, ScriptTypeMap};
 
+use super::response::{
+    validate_managed_play_response_records, validate_managed_play_response_shape,
+    PendingScriptAttachKey, MANAGED_PLAY_RESPONSE_RECORD_SIZE,
+};
+
 mod batch;
 mod ordering;
 
@@ -34,7 +39,7 @@ fn managed_play_response_shape_rejects_count_mismatches() {
 fn managed_play_response_records_reject_mask_and_reserved_byte_changes() {
     let script_name = "Game.Script";
     let type_id = script_type_id_from_name(script_name);
-    let entity_bits = 0x1000_0002a;
+    let entity_bits: u64 = 0x1000_0002a;
     let callback_mask = CallbackMask(CallbackMask::CB_AWAKE | CallbackMask::CB_UPDATE);
     let mut script_types = ScriptTypeMap::new();
     script_types.register(

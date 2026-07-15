@@ -345,6 +345,7 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
         free: fake_free,
         apply_project_renderer: None,
     });
+    install_test_script_dispatch_scope(&mut world);
     install_test_managed_lifecycle_dispatcher(&mut world);
 
     let entity = world.spawn();
