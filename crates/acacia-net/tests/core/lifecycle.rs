@@ -98,7 +98,10 @@ fn runtime_survives_panic_in_lock_holder() {
 
     // disconnect() does not lock state directly, but it routes through
     // the runtime; we still call it to make sure nothing further wedges.
-    app.world.resource::<Net>().disconnect(conn);
+    app.world
+        .resource::<Net>()
+        .disconnect(conn)
+        .expect("disconnect after poisoned state");
 
     // Pump a few ticks so the drain/flush systems exercise the
     // `pumper.lock()` site (which was also converted). If any of them
