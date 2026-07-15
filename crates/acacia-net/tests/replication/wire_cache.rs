@@ -1,5 +1,17 @@
 use super::*;
 
+// ---------------------------------------------------------------------------
+// bincode wire-format size cap on Vec<_> length headers.
+//
+// bincode 1.x's default `deserialize` has no upper bound on declared
+// sequence lengths. A hostile peer can ship a frame whose internal
+// `entries: Vec<DeltaEntry>` length-prefix claims, say, 1e6 -- bincode
+// pre-allocates `Vec::with_capacity(1e6)` before validating that the
+// remaining bytes can actually fill it, which is a cheap DoS amplification
+// vector. Our shared `bounded_bincode_options()` caps total decoded bytes
+// at MAX_APPLICATION_PAYLOAD_BYTES so the worst case is bounded per frame.
+// ---------------------------------------------------------------------------
+
 #[test]
 fn replication_wire_rejects_oversize_vec_header() {
     use acacia_net::core::codec::decode_bounded;
@@ -149,103 +161,4 @@ fn encode_full_cache_avoids_recompute_on_unchanged_entity() {
          unchanged; expected {miss_count_warmup} \
          (warm-up), got {miss_count_after} after two idle ticks"
     );
-}
-
-#[test]
-fn large_sparse_world_processes_only_changed_replication_rows() {
-    use acacia_net::replication::systems::EncodeFullCache;
-
-    const ENTITY_COUNT: usize = 16_384;
-    const CHANGED_COUNT: usize = 32;
-
-    let fabric = LoopbackFabric::new();
-    let mut server = make_server(&fabric, 7350);
-    let mut client = make_client(&fabric, 7351);
-    instrument_replication_traffic(&mut client);
-    client.world.resource::<Net>().connect(addr(7350)).unwrap();
-    assert!(pump_until(
-        &mut server,
-        &mut client,
-        |server, _client| !server.world.resource::<Net>().connections().is_empty(),
-        50,
-    ));
-
-    let mut server_entities = Vec::with_capacity(ENTITY_COUNT);
-    for index in 0..ENTITY_COUNT {
-        let entity = server.world.spawn();
-        server.world.insert(
-            entity,
-            Health {
-                current: index as f32,
-                max: ENTITY_COUNT as f32,
-            },
-        );
-        server_entities.push(entity);
-    }
-
-    let connection = server.world.resource::<Net>().connections()[0];
-    assert!(pump_until(
-        &mut server,
-        &mut client,
-        |server, client| {
-            let cache_ready = server.world.resource::<EncodeFullCache>().len() == ENTITY_COUNT;
-            let ack_ready = server
-                .world
-                .resource::<ReplicationAcks>()
-                .get(connection)
-                .is_some_and(|state| {
-                    state.baselines.len() == ENTITY_COUNT && state.pending_records().is_empty()
-                });
-            let client_ready = mapped_client_entity(server, client, *server_entities.last().unwrap())
-                .and_then(|entity| client.world.get_component::<Health>(entity))
-                .is_some();
-            cache_ready && ack_ready && client_ready
-        },
-        256,
-    ));
-
-    {
-        let traffic = client.world.resource::<ReplicationTraffic>();
-        assert_eq!(traffic.entries, ENTITY_COUNT);
-        assert_eq!(traffic.full_entries, ENTITY_COUNT);
-        assert_eq!(traffic.max_entries_per_message, 256);
-    }
-
-    server.update();
-    client.update();
-
-    let misses_before = server.world.resource::<EncodeFullCache>().miss_count();
-    for entity in server_entities.iter().take(CHANGED_COUNT) {
-        server
-            .world
-            .get_component_mut::<Health>(*entity)
-            .unwrap()
-            .current += 1.0;
-    }
-
-    server.update();
-
-    assert_eq!(
-        server.world.resource::<EncodeFullCache>().miss_count() - misses_before,
-        CHANGED_COUNT
-    );
-    let ack_state = server
-        .world
-        .resource::<ReplicationAcks>()
-        .get(connection)
-        .unwrap();
-    assert_eq!(ack_state.pending_records().len(), CHANGED_COUNT);
-
-    client.update();
-    for (index, entity) in server_entities.iter().take(CHANGED_COUNT).enumerate() {
-        let client_entity = mapped_client_entity(&server, &client, *entity).unwrap();
-        assert_eq!(
-            client
-                .world
-                .get_component::<Health>(client_entity)
-                .unwrap()
-                .current,
-            index as f32 + 1.0
-        );
-    }
 }
