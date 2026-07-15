@@ -1,0 +1,406 @@
+
+fn write_settings_file(project_dir: &std::path::Path, relative: &str, content: &str) {
+    let path = project_dir.join(relative);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, content).unwrap();
+}
+
+#[test]
+fn runtime_manifest_points_to_packed_startup_node() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::create_dir_all(project_dir.join("assets/worlds/levels")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+[build]
+startup_world = "assets/worlds/levels/start.acacia"
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/worlds/levels/start.acacia"),
+        r#"[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "start"
+format_version = 1
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::MacOS).unwrap();
+    step_pack_nodes(&ctx).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    assert!(ctx.build_dir.join("data/worlds/levels/start.bin").exists());
+    let manifest_text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml"))
+        .expect("runtime manifest should exist");
+    let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
+    assert_eq!(
+        manifest.startup_node_bin.as_deref(),
+        Some("worlds/levels/start.bin")
+    );
+    assert_eq!(manifest.max_save_slots, 10);
+    assert_eq!(manifest.persistence_encryption, "none");
+    assert_eq!(manifest.persistence_integrity, "none");
+    assert_eq!(manifest.persistence_secret_key_env, None);
+    assert_eq!(manifest.engine_packages, vec!["acacia-core".to_string()]);
+}
+
+#[test]
+fn runtime_manifest_uses_assets_relative_startup_node_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::create_dir_all(project_dir.join("assets/scenes")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "scene-startup-test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+[build]
+startup_world = "assets/scenes/main.runtime.acacia"
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/scenes/main.runtime.acacia"),
+        r#"[node_file]
+id = "00000000-0000-0000-0000-000000000011"
+name = "main-runtime"
+format_version = 1
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Web).unwrap();
+    step_pack_nodes(&ctx).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    assert!(ctx.build_dir.join("data/scenes/main.runtime.bin").exists());
+    let manifest_text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml"))
+        .expect("runtime manifest should exist");
+    let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
+    assert_eq!(
+        manifest.startup_node_bin.as_deref(),
+        Some("scenes/main.runtime.bin")
+    );
+}
+
+#[test]
+fn runtime_manifest_omits_platform_build_and_tooling_packages() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "web-runtime-platform-filter-test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-render2d", "acacia-import-gltf", "acacia-platform-macos"]
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Web).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    let manifest_text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml"))
+        .expect("runtime manifest should exist");
+    let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
+    assert!(manifest
+        .engine_packages
+        .contains(&"acacia-core".to_string()));
+    assert!(manifest
+        .engine_packages
+        .contains(&"acacia-render2d".to_string()));
+    assert!(!manifest
+        .engine_packages
+        .contains(&"acacia-platform-build".to_string()));
+    assert!(!manifest
+        .engine_packages
+        .contains(&"acacia-platform-macos".to_string()));
+    assert!(!manifest
+        .engine_packages
+        .contains(&"acacia-import-gltf".to_string()));
+}
+
+#[test]
+fn runtime_manifest_serialises_isometric_angle_when_set() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "iso-game"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/project/rendering_2d.acaciadata",
+        "isometric_angle = 30.0\ny_sort_scale = 100.0\n",
+    );
+    write_settings_file(
+        project_dir,
+        "settings/player/persistence.acaciadata",
+        "max_save_slots = 7\n",
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    let manifest_text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml"))
+        .expect("runtime manifest should exist");
+    assert!(
+        manifest_text.contains("isometric_angle"),
+        "runtime.toml should contain isometric_angle when set"
+    );
+    let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
+    assert_eq!(manifest.isometric_angle, Some(30.0));
+    assert_eq!(manifest.y_sort_scale, Some(100.0));
+    assert_eq!(manifest.max_save_slots, 7);
+    assert_eq!(manifest.persistence_encryption, "none");
+    assert_eq!(manifest.persistence_integrity, "none");
+}
+
+#[test]
+fn runtime_manifest_omits_isometric_angle_when_not_set() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "plain-game"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    let manifest_text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml"))
+        .expect("runtime manifest should exist");
+    assert!(
+        !manifest_text.contains("isometric_angle"),
+        "runtime.toml should NOT contain isometric_angle when not set"
+    );
+    assert!(
+        !manifest_text.contains("y_sort_scale"),
+        "runtime.toml should NOT contain y_sort_scale when not set"
+    );
+    let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
+    assert_eq!(manifest.isometric_angle, None);
+    assert_eq!(manifest.y_sort_scale, None);
+}
+
+#[test]
+fn runtime_settings_stage_project_and_player_but_not_user_scope() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[project]\nname = \"scoped\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/project/layers.acaciadata",
+        "layer_names = \"Default\"\n",
+    );
+    write_settings_file(
+        project_dir,
+        "settings/player/player.acaciadata",
+        "default_width = 1280\n",
+    );
+    write_settings_file(
+        project_dir,
+        "settings/user/editor.acaciadata",
+        "grid_size = 32\n",
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_copy_project_settings(&ctx).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    assert!(ctx
+        .build_dir
+        .join("data/settings/project/layers.acaciadata")
+        .is_file());
+    assert!(ctx
+        .build_dir
+        .join("data/settings/player/player.acaciadata")
+        .is_file());
+    assert!(!ctx.build_dir.join("data/settings/user").exists());
+
+    let runtime = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml")).unwrap();
+    assert!(runtime.contains("settings/project/layers.acaciadata"));
+    assert!(runtime.contains("settings/player/player.acaciadata"));
+    assert!(!runtime.contains("settings/user/editor.acaciadata"));
+}
+
+#[test]
+fn runtime_manifest_serialises_persistence_protection() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "protected-game"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/player/persistence.acaciadata",
+        "max_save_slots = 5\nencryption = \"aes_256_gcm\"\nintegrity = \"hmac_sha256\"\nsecret_key_env = \"ACACIA_SAVE_KEY\"\n",
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    let manifest_text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml"))
+        .expect("runtime manifest should exist");
+    let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
+    assert_eq!(manifest.max_save_slots, 5);
+    assert_eq!(manifest.persistence_encryption, "aes-256-gcm");
+    assert_eq!(manifest.persistence_integrity, "hmac-sha256");
+    assert_eq!(
+        manifest.persistence_secret_key_env.as_deref(),
+        Some("ACACIA_SAVE_KEY")
+    );
+}
+
+#[test]
+fn runtime_manifest_rejects_unknown_persistence_protection() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "bad-protection-game"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/player/persistence.acaciadata",
+        "encryption = \"rot13\"\n",
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let err = step_write_runtime_manifest(&ctx).unwrap_err();
+    assert!(err.to_string().contains("unknown persistence encryption"));
+}
+
+#[test]
+fn runtime_manifest_rejects_protection_without_secret_env() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "missing-secret-game"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/player/persistence.acaciadata",
+        "integrity = \"hmac-sha256\"\n",
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let err = step_write_runtime_manifest(&ctx).unwrap_err();
+    assert!(err.to_string().contains("requires secret_key_env"));
+}
+
+#[test]
+fn missing_csharp_project_still_creates_scripts_dir() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let stale_dir = ctx.build_dir.join("scripts-native");
+    std::fs::create_dir_all(&stale_dir).unwrap();
+    std::fs::write(stale_dir.join("field_map.bin"), b"stale").unwrap();
+    let scripts_dir = step_compile_csharp(&ctx).unwrap();
+    assert!(scripts_dir.exists());
+    assert!(
+        !scripts_dir.join("field_map.bin").exists(),
+        "a project with no C# entry must not reuse stale script metadata"
+    );
+}
+
+#[test]
+fn missing_manifest_fails() {
+    let dir = tempfile::tempdir().unwrap();
+    let result = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux);
+    assert!(result.is_err());
+}

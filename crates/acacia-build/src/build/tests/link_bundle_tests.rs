@@ -1,0 +1,423 @@
+
+#[test]
+fn step5_link_android_stages_native_library() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let ctx =
+        BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Android).unwrap();
+    let runtime_dir = ctx.build_dir.join("runtime");
+    let scripts_dir = ctx.build_dir.join("scripts-native");
+    std::fs::create_dir_all(&runtime_dir).unwrap();
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    std::fs::create_dir_all(ctx.build_dir.join("data")).unwrap();
+    std::fs::write(runtime_dir.join("libacacia_runtime.so"), "fake-runtime").unwrap();
+    std::fs::write(ctx.build_dir.join("data/catalog.bin"), "fake-catalog").unwrap();
+    std::fs::write(scripts_dir.join("field_map.bin"), "fake-field-map").unwrap();
+    std::fs::write(
+        scripts_dir.join("behavior_manifest.json"),
+        "fake-behavior-manifest",
+    )
+    .unwrap();
+
+    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
+    assert!(linked_dir.join("libacacia_runtime.so").exists());
+    assert!(linked_dir.join("data/catalog.bin").exists());
+    assert!(linked_dir.join("scripts/field_map.bin").exists());
+    assert!(linked_dir.join("scripts/behavior_manifest.json").exists());
+    assert!(!linked_dir.join("field_map.bin").exists());
+    assert!(!linked_dir.join("behavior_manifest.json").exists());
+}
+
+#[test]
+fn step5_link_server_stages_distinct_executable() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new_server(project_dir, BuildProfile::Release, TargetPlatform::Linux)
+        .unwrap();
+    let runtime_dir = ctx.build_dir.join("runtime");
+    let scripts_dir = ctx.build_dir.join("scripts-native");
+    std::fs::create_dir_all(&runtime_dir).unwrap();
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    std::fs::write(runtime_dir.join("acacia-runtime"), "fake-runtime").unwrap();
+
+    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
+    assert!(linked_dir.join("testServer").exists());
+    assert!(!linked_dir.join("test").exists());
+    assert_eq!(
+        ctx.linked_executable_path().unwrap(),
+        linked_dir.join("testServer")
+    );
+}
+
+#[test]
+fn step5_link_failure_preserves_the_last_runnable_server() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    let ctx = BuildContext::new_server(project_dir, BuildProfile::Release, TargetPlatform::Linux)
+        .unwrap();
+    let runtime_dir = ctx.build_dir.join("runtime");
+    let scripts_dir = ctx.build_dir.join("scripts-native");
+    std::fs::create_dir_all(&runtime_dir).unwrap();
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    let runtime = runtime_dir.join("acacia-runtime");
+    std::fs::write(&runtime, "last-good-runtime").unwrap();
+    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
+    std::fs::remove_file(runtime).unwrap();
+
+    assert!(step_link(&ctx, &runtime_dir, &scripts_dir).is_err());
+
+    assert_eq!(
+        std::fs::read_to_string(linked_dir.join("testServer")).unwrap(),
+        "last-good-runtime"
+    );
+}
+
+#[test]
+fn step5_link_ios_stages_static_library() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Ios).unwrap();
+    let runtime_dir = ctx.build_dir.join("runtime");
+    let scripts_dir = ctx.build_dir.join("scripts-native");
+    std::fs::create_dir_all(&runtime_dir).unwrap();
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    std::fs::write(runtime_dir.join("libacacia_runtime.a"), "fake-runtime").unwrap();
+
+    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
+    assert!(linked_dir.join("libacacia_runtime.a").exists());
+}
+
+#[test]
+fn prune_drops_source_generator_artifacts_and_keeps_entry_assembly() {
+    let dir = tempfile::tempdir().unwrap();
+    let scripts_dir = dir.path();
+
+    // Files the source generator emits as part of its netstandard2.0
+    // build (analyzer payload + a stray runtimeconfig from its
+    // host project) — these must all be pruned.
+    std::fs::write(scripts_dir.join("Acacia.SourceGenerator.dll"), "fake").unwrap();
+    std::fs::write(scripts_dir.join("Acacia.SourceGenerator.pdb"), "fake").unwrap();
+    std::fs::write(scripts_dir.join("Acacia.SourceGenerator.deps.json"), "fake").unwrap();
+    std::fs::write(
+        scripts_dir.join("Acacia.SourceGenerator.runtimeconfig.json"),
+        "fake",
+    )
+    .unwrap();
+    std::fs::write(
+        scripts_dir.join("Acacia.SourceGenerator.runtimeconfig.dev.json"),
+        "fake",
+    )
+    .unwrap();
+
+    // Engine + game-assembly payload — kept.
+    std::fs::write(scripts_dir.join("Acacia.Engine.dll"), "fake").unwrap();
+    std::fs::write(scripts_dir.join("GameAssembly.dll"), "fake").unwrap();
+    std::fs::write(scripts_dir.join("GameAssembly.runtimeconfig.json"), "fake").unwrap();
+    std::fs::write(scripts_dir.join("field_map.bin"), "field-map").unwrap();
+    std::fs::write(
+        scripts_dir.join("behavior_manifest.json"),
+        "behavior-manifest",
+    )
+    .unwrap();
+    for artifact in [
+        "script_fields.rs",
+        "data_manifest.json",
+        "descriptor_manifest.json",
+    ] {
+        std::fs::write(scripts_dir.join(artifact), "build-only").unwrap();
+    }
+    // Unrelated assembly that happens to share the SourceGenerator
+    // prefix without a trailing dot — must NOT be pruned.
+    std::fs::write(
+        scripts_dir.join("Acacia.SourceGeneratorRuntime.dll"),
+        "fake",
+    )
+    .unwrap();
+
+    prune_non_runtime_script_artifacts(scripts_dir).unwrap();
+
+    assert!(!scripts_dir.join("Acacia.SourceGenerator.dll").exists());
+    assert!(!scripts_dir.join("Acacia.SourceGenerator.pdb").exists());
+    assert!(!scripts_dir
+        .join("Acacia.SourceGenerator.deps.json")
+        .exists());
+    assert!(!scripts_dir
+        .join("Acacia.SourceGenerator.runtimeconfig.json")
+        .exists());
+    assert!(!scripts_dir
+        .join("Acacia.SourceGenerator.runtimeconfig.dev.json")
+        .exists());
+
+    assert!(scripts_dir.join("Acacia.Engine.dll").exists());
+    assert!(scripts_dir.join("GameAssembly.dll").exists());
+    assert!(scripts_dir.join("GameAssembly.runtimeconfig.json").exists());
+    assert!(scripts_dir.join("field_map.bin").exists());
+    assert!(scripts_dir.join("behavior_manifest.json").exists());
+    assert!(!scripts_dir.join("script_fields.rs").exists());
+    assert!(!scripts_dir.join("data_manifest.json").exists());
+    assert!(!scripts_dir.join("descriptor_manifest.json").exists());
+    assert!(scripts_dir
+        .join("Acacia.SourceGeneratorRuntime.dll")
+        .exists());
+}
+
+#[test]
+fn prune_rejects_an_unpaired_runtime_metadata_artifact() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("field_map.bin"), "field-map").unwrap();
+
+    let error = prune_non_runtime_script_artifacts(dir.path()).unwrap_err();
+    assert!(error
+        .to_string()
+        .contains("field_map.bin and behavior_manifest.json together"));
+    assert!(dir.path().join("field_map.bin").exists());
+}
+
+#[test]
+fn step6_bundle_macos_creates_app_bundle() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "my-game"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::MacOS).unwrap();
+    let linked_dir = ctx.build_dir.join("linked");
+    std::fs::create_dir_all(&linked_dir).unwrap();
+    std::fs::write(linked_dir.join("my-game"), "fake-executable").unwrap();
+
+    let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
+    assert!(bundle_dir.exists());
+    assert!(bundle_dir
+        .join("my-game.app/Contents/MacOS/my-game")
+        .exists());
+    assert!(bundle_dir.join("my-game.app/Contents/Info.plist").exists());
+}
+
+#[test]
+fn step6_bundle_linux_creates_launch_script() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "my-game"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Linux).unwrap();
+    let linked_dir = ctx.build_dir.join("linked");
+    std::fs::create_dir_all(&linked_dir).unwrap();
+    std::fs::write(linked_dir.join("my-game"), "fake-executable").unwrap();
+
+    let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
+    assert!(bundle_dir.join("my-game/my-game").exists());
+    assert!(bundle_dir.join("my-game/launch.sh").exists());
+}
+
+#[test]
+fn step6_bundle_linux_server_uses_distinct_product_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "my-game"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new_server(project_dir, BuildProfile::Release, TargetPlatform::Linux)
+        .unwrap();
+    let linked_dir = ctx.build_dir.join("linked");
+    std::fs::create_dir_all(&linked_dir).unwrap();
+    std::fs::write(linked_dir.join("my-gameServer"), "fake-executable").unwrap();
+
+    let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
+    assert!(bundle_dir.join("my-gameServer/my-gameServer").exists());
+    assert!(bundle_dir.join("my-gameServer/launch.sh").exists());
+    assert!(!bundle_dir.join("my-game").exists());
+}
+
+#[test]
+fn step6_bundle_android_creates_gradle_project() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "my-game"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let ctx =
+        BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Android).unwrap();
+    let linked_dir = ctx.build_dir.join("linked");
+    std::fs::create_dir_all(&linked_dir).unwrap();
+    std::fs::write(linked_dir.join("libacacia_runtime.so"), "fake-runtime").unwrap();
+
+    let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
+    assert!(bundle_dir.join("my-game-android/settings.gradle").exists());
+    assert!(bundle_dir
+        .join("my-game-android/app/src/main/AndroidManifest.xml")
+        .exists());
+    assert!(bundle_dir
+        .join("my-game-android/app/src/main/jniLibs/arm64-v8a/libacacia_runtime.so")
+        .exists());
+}
+
+#[test]
+fn step6_bundle_ios_creates_xcode_ready_project() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "my-game"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Ios).unwrap();
+    let linked_dir = ctx.build_dir.join("linked");
+    std::fs::create_dir_all(&linked_dir).unwrap();
+    std::fs::write(linked_dir.join("libacacia_runtime.a"), "fake-runtime").unwrap();
+
+    let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
+    assert!(bundle_dir
+        .join("my-game-ios/Libraries/libacacia_runtime.a")
+        .exists());
+    assert!(bundle_dir.join("my-game-ios/Sources/main.m").exists());
+    assert!(bundle_dir.join("my-game-ios/App/Info.plist").exists());
+    assert!(bundle_dir
+        .join("my-game-ios/my-game.xcodeproj/project.pbxproj")
+        .exists());
+}
+
+#[test]
+fn ios_bundle_xcode_project_generation_is_split_from_staging() {
+    let ios_src = include_str!("../../bundle/ios.rs");
+    let xcode_src = include_str!("../../bundle/ios/xcode.rs");
+
+    assert!(
+        ios_src.contains("#[path = \"ios/xcode.rs\"]\nmod xcode;"),
+        "iOS bundle staging must load Xcode project generation through a focused module"
+    );
+    assert!(
+        ios_src.contains("xcode::ios_pbxproj("),
+        "iOS bundle staging must delegate pbxproj generation"
+    );
+    assert!(
+        !ios_src.contains("fn ios_pbxproj("),
+        "iOS bundle staging must not own the pbxproj template"
+    );
+    assert!(
+        xcode_src.contains("pub(super) fn ios_pbxproj("),
+        "Xcode project module must own pbxproj generation"
+    );
+    for marker in ["PBXProject", "OTHER_LDFLAGS", "PRODUCT_BUNDLE_IDENTIFIER"] {
+        assert!(
+            xcode_src.contains(marker),
+            "Xcode project module must own pbxproj marker `{marker}`"
+        );
+    }
+}
