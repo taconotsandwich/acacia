@@ -1030,21 +1030,10 @@ impl World {
                 target
             };
 
-        // Drop the component being removed before the move.
-        {
-            let col = self
-                .archetypes
-                .get_mut(archetype_id)
-                .get_column_mut(type_id)
-                .expect("column must exist");
-            let ptr = col.get_mut(row);
-            // SAFETY: ptr points to a valid, initialised T.
-            unsafe {
-                ptr::drop_in_place(ptr as *mut T);
-            }
-        }
+        let removed_values = self.stage_removed_component_values(archetype_id, row, &[type_id]);
 
         self.move_entity_to_archetype(entity, archetype_id, row as u32, target_id, &[], None);
+        drop(removed_values);
 
         // If the base component had multi-instance extras, drop them all.
         // The base is being removed so extras must go too.
@@ -1245,6 +1234,14 @@ impl World {
             return Err("data size mismatch");
         }
 
+        // This scalar API does not forbid a source pointer into world storage.
+        // Copy it before an overwrite drop or target-column growth can
+        // invalidate the caller's pointer. Staging has no drop glue because
+        // ownership transfers onward to the destination slot.
+        let mut staged_data = BlobVec::new(info.layout, None, None);
+        unsafe { staged_data.push(data) };
+        let data = staged_data.data_ptr();
+
         let meta = self.entities[entity.index() as usize];
         let archetype_id = meta.archetype_id;
         let row = meta.row as usize;
@@ -1441,22 +1438,11 @@ impl World {
         }
 
         let target = self.find_or_create_batch_remove_target(meta.archetype_id, &removed_types);
-        let mut removed_values: SmallVec<[BlobVec; 8]> = SmallVec::new();
-        for &type_id in &removed_types {
-            let info = self
-                .component_registry
-                .get(type_id)
-                .expect("registered component");
-            let pointer = self
-                .archetypes
-                .get_mut(meta.archetype_id)
-                .get_column_mut(type_id)
-                .expect("component column must exist")
-                .get_mut(meta.row as usize);
-            let mut staged = BlobVec::new(info.layout, info.drop_fn, None);
-            unsafe { staged.push(pointer) };
-            removed_values.push(staged);
-        }
+        let removed_values = self.stage_removed_component_values(
+            meta.archetype_id,
+            meta.row as usize,
+            &removed_types,
+        );
 
         self.move_entity_to_archetype(entity, meta.archetype_id, meta.row, target, &[], None);
         drop(removed_values);
@@ -1542,24 +1528,10 @@ impl World {
                 target
             };
 
-        {
-            let drop_fn = self
-                .component_registry
-                .get(type_id)
-                .expect("registered")
-                .drop_fn;
-            let col = self
-                .archetypes
-                .get_mut(archetype_id)
-                .get_column_mut(type_id)
-                .expect("column must exist");
-            let ptr = col.get_mut(row);
-            if let Some(f) = drop_fn {
-                unsafe { f(ptr) };
-            }
-        }
+        let removed_values = self.stage_removed_component_values(archetype_id, row, &[type_id]);
 
         self.move_entity_to_archetype(entity, archetype_id, row as u32, target_id, &[], None);
+        drop(removed_values);
 
         // Fire on_remove hook.
         self.fire_on_remove_hooks(entity, &[type_id]);
@@ -1853,92 +1825,19 @@ impl World {
             return;
         }
 
-        // Collect the target archetype's component types.
-        let target_types: Vec<ComponentTypeId> = self
-            .archetypes
-            .get(new_archetype_id)
-            .component_types()
-            .to_vec();
-
-        // Buffer component data: for each component in the target archetype,
-        // copy the raw bytes into a temporary Vec<u8>.
-        let mut buffered: Vec<(ComponentTypeId, Vec<u8>, RowChange)> =
-            Vec::with_capacity(target_types.len());
-
-        for &tid in &target_types {
-            // Check if this component is provided as an extra.
-            if let Some((_, extra_ptr)) = extra_components.iter().find(|(etid, _)| *etid == tid) {
-                let info = self.component_registry.get(tid).expect("registered");
-                let size = info.layout.size();
-                let mut buf = vec![0u8; size];
-                // SAFETY: extra_ptr is a valid pointer to a T provided by
-                // the caller; we copy its bytes into the temp buffer.
-                unsafe {
-                    ptr::copy_nonoverlapping(*extra_ptr, buf.as_mut_ptr(), size);
-                }
-                buffered.push((
-                    tid,
-                    buf,
-                    RowChange {
-                        added: added_cursor.expect("new components require an addition cursor"),
-                        changed: ChangeCursor::START,
-                    },
-                ));
-                continue;
-            }
-
-            // Copy from old archetype column.
-            let info = self.component_registry.get(tid).expect("registered");
-            let size = info.layout.size();
-            let mut buf = vec![0u8; size];
-            let col = self
-                .archetypes
-                .get(old_archetype_id)
-                .get_column(tid)
-                .expect("old archetype must have this column");
-            let src = col.get(old_row as usize);
-            // SAFETY: src points to a valid, initialised value in the old
-            // column. We copy the bytes into the temp buffer.
-            unsafe {
-                ptr::copy_nonoverlapping(src, buf.as_mut_ptr(), size);
-            }
-            let change = self
-                .archetypes
-                .get(old_archetype_id)
-                .row_change(tid, old_row as usize)
-                .expect("old archetype must have change state for this column");
-            buffered.push((tid, buf, change));
-        }
-
-        // Use swap_remove_row_forget: the bytes have already been copied to
-        // `buffered` (or were dropped by the caller in the skip case), so we
-        // must not run drop_fn again.
-        let swapped = self
-            .archetypes
-            .get_mut(old_archetype_id)
-            .swap_remove_row_forget(old_row as usize);
+        let (new_row, swapped) = unsafe {
+            self.archetypes.transfer_row(
+                old_archetype_id,
+                old_row as usize,
+                new_archetype_id,
+                entity,
+                extra_components,
+                added_cursor,
+            )
+        };
         if let Some(moved_entity) = swapped {
             self.entities[moved_entity.index() as usize].row = old_row;
         }
-
-        // Push to new archetype.
-        let component_data: Vec<(ComponentTypeId, *const u8)> = buffered
-            .iter()
-            .map(|(tid, buf, _)| (*tid, buf.as_ptr()))
-            .collect();
-        let change_data: Vec<(ComponentTypeId, RowChange)> = buffered
-            .iter()
-            .map(|(tid, _, change)| (*tid, *change))
-            .collect();
-        let new_row = unsafe {
-            // SAFETY: each pointer in component_data points to a valid
-            // buffer of the correct size for the corresponding column.
-            self.archetypes.get_mut(new_archetype_id).push_row(
-                entity,
-                &component_data,
-                &change_data,
-            )
-        };
 
         // Update entity metadata.
         let meta = &mut self.entities[entity.index() as usize];
@@ -1951,6 +1850,34 @@ impl World {
         // the old column and into the new one, and the swap-remove also shifted
         // another entity's row -- both invalidate outstanding raw pointers.
         self.bump_structural_epoch();
+    }
+
+    fn stage_removed_component_values(
+        &self,
+        archetype: ArchetypeId,
+        row: usize,
+        removed_types: &[ComponentTypeId],
+    ) -> SmallVec<[BlobVec; 8]> {
+        let mut staged = SmallVec::new();
+        for &type_id in removed_types {
+            let info = self
+                .component_registry
+                .get(type_id)
+                .expect("removed component must be registered");
+            let Some(drop_fn) = info.drop_fn else {
+                continue;
+            };
+            let source = self
+                .archetypes
+                .get(archetype)
+                .get_column(type_id)
+                .expect("removed component must have a source column")
+                .get(row);
+            let mut value = BlobVec::new(info.layout, Some(drop_fn), None);
+            unsafe { value.push(source) };
+            staged.push(value);
+        }
+        staged
     }
 
     /// Walk the requirement graph starting from `primary_type_id` and return

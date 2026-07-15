@@ -32,6 +32,14 @@ struct Multi(u32);
 
 struct PanicDrop(Arc<AtomicUsize>);
 
+struct CountDrop(Arc<AtomicUsize>);
+
+impl Drop for CountDrop {
+    fn drop(&mut self) {
+        self.0.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
 impl Drop for PanicDrop {
     fn drop(&mut self) {
         if self.0.fetch_add(1, Ordering::SeqCst) == 0 {
@@ -283,6 +291,88 @@ fn batch_removal_leaves_world_consistent_when_removed_value_drop_panics() {
     assert_eq!(
         world.get_component::<Multi>(entity).expect("retained").0,
         41
+    );
+    assert!(world.despawn(entity));
+    assert_eq!(drops.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn scalar_dynamic_add_stages_pointer_that_aliases_growing_target_table() {
+    let mut world = World::new();
+    world.register_component::<Required>("Required");
+    world.register_component::<Multi>("Multi");
+    let multi_id = ComponentTypeId::of::<Multi>();
+    let mut target_entities = Vec::new();
+    for value in 10..14 {
+        let entity = world.spawn();
+        world.add_component(entity, Required);
+        world.add_component(entity, Multi(value));
+        target_entities.push(entity);
+    }
+    let source = world.spawn();
+    world.add_component(source, Required);
+    let aliased = world
+        .get_component_ptr_by_id(target_entities[0], multi_id)
+        .expect("target value exists");
+
+    unsafe {
+        world
+            .add_component_by_id(source, multi_id, aliased, std::mem::size_of::<Multi>())
+            .expect("aliased add succeeds");
+    }
+
+    assert_eq!(world.get_component::<Multi>(source).expect("added").0, 10);
+    for (offset, entity) in target_entities.into_iter().enumerate() {
+        assert_eq!(
+            world.get_component::<Multi>(entity).expect("retained").0,
+            10 + offset as u32
+        );
+    }
+}
+
+#[test]
+fn direct_transfer_preserves_retained_ownership() {
+    let mut world = World::new();
+    world.register_component::<CountDrop>("CountDrop");
+    world.register_component::<Required>("Required");
+    world.register_component::<Dependent>("Dependent");
+    let drops = Arc::new(AtomicUsize::new(0));
+    let entity = world.spawn();
+    world.add_component(entity, CountDrop(Arc::clone(&drops)));
+    world.add_component(entity, Required);
+    world.add_component(entity, Dependent);
+
+    assert!(world.remove_component::<Required>(entity));
+    assert_eq!(drops.load(Ordering::SeqCst), 0);
+    assert!(world.remove_component::<Dependent>(entity));
+    assert_eq!(drops.load(Ordering::SeqCst), 0);
+    assert!(world.despawn(entity));
+    assert_eq!(drops.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn scalar_removal_leaves_world_consistent_when_drop_panics() {
+    let mut world = World::new();
+    world.register_component::<PanicDrop>("PanicDrop");
+    world.register_component::<Multi>("Multi");
+    let drops = Arc::new(AtomicUsize::new(0));
+    let entity = world.spawn();
+    world.add_component(entity, PanicDrop(Arc::clone(&drops)));
+    world.add_component(entity, Multi(51));
+    let epoch = world.structural_epoch();
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        world.remove_component::<PanicDrop>(entity);
+    }));
+
+    assert!(result.is_err());
+    assert_eq!(drops.load(Ordering::SeqCst), 1);
+    assert_eq!(world.structural_epoch(), epoch + 1);
+    assert!(world.is_alive(entity));
+    assert!(world.get_component::<PanicDrop>(entity).is_none());
+    assert_eq!(
+        world.get_component::<Multi>(entity).expect("retained").0,
+        51
     );
     assert!(world.despawn(entity));
     assert_eq!(drops.load(Ordering::SeqCst), 1);
