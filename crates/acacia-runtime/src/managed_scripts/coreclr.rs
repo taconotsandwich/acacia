@@ -53,6 +53,7 @@ pub(super) fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path)
             engine_dll,
             play_lease: None,
         });
+        acacia_scripting::reconcile_managed_lifecycle_graph(app);
         Ok(())
     })();
 

@@ -1,0 +1,309 @@
+use acacia_core::ComponentTypeId;
+use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
+use acacia_scripting_core::script_slot::ScriptSlot;
+use acacia_scripting_core::{
+    ManagedScriptEntry, ManagedScriptStore, PendingScriptFieldOrigin, PendingScriptFields,
+    ScriptTypeMap,
+};
+
+use crate::managed_scripts::play::reload::{
+    collect_managed_reload_intents, detach_managed_scripts_for_reload,
+    install_reload_pending_fields, stage_managed_scripts_for_reload, ManagedReloadIntent,
+};
+
+use super::{entity_bits, exit_calls, install_exit_dispatcher, reset_exit_calls};
+
+#[test]
+fn reload_staging_is_empty_without_live_scripts() {
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(ScriptTypeMap::new());
+    world.insert_resource(ManagedScriptStore::new());
+
+    assert!(stage_managed_scripts_for_reload(&mut world)
+        .expect("empty reload staging")
+        .is_empty());
+    assert_eq!(
+        world
+            .iter_component_by_id(ComponentTypeId::of::<PendingScriptFields>())
+            .count(),
+        0
+    );
+}
+
+#[test]
+fn reload_staging_rejects_live_storage_without_type_registry() {
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let script_type_id = ScriptTypeId(77);
+    let mut store = ManagedScriptStore::new();
+    store
+        .insert(
+            entity,
+            script_type_id,
+            ManagedScriptEntry::new(
+                ScriptSlot::new(GCHandle(11), entity_bits(entity), CallbackMask::NONE),
+                Vec::new(),
+            ),
+            0,
+        )
+        .unwrap();
+    world.insert_resource(store);
+
+    let error = match stage_managed_scripts_for_reload(&mut world) {
+        Ok(_) => panic!("live storage without a type registry must reject reload staging"),
+        Err(error) => error,
+    };
+
+    assert_eq!(error, "no managed script type registry is loaded");
+    assert!(world.get_component::<PendingScriptFields>(entity).is_none());
+    assert_eq!(
+        world
+            .resource::<ManagedScriptStore>()
+            .get(entity, script_type_id)
+            .unwrap()
+            .slot()
+            .gc_handle,
+        11
+    );
+}
+
+#[test]
+fn reload_intent_collection_is_read_only_until_staging_is_committed() {
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let script_type_id = ScriptTypeId(1);
+    let mut script_types = ScriptTypeMap::new();
+    script_types.register(
+        script_type_id,
+        "Game.Script".to_string(),
+        0x889b_f4eb_3dbf_c7f3,
+        CallbackMask::NONE,
+    );
+    let mut store = ManagedScriptStore::new();
+    let mut slot = ScriptSlot::new(GCHandle(11), entity_bits(entity), CallbackMask::NONE);
+    slot.enabled = 0;
+    store
+        .insert(
+            entity,
+            script_type_id,
+            ManagedScriptEntry::new(slot, Vec::new()),
+            0,
+        )
+        .unwrap();
+    world.insert_resource(script_types);
+    world.insert_resource(store);
+
+    let intents = collect_managed_reload_intents(&world).expect("reload intent collection");
+    assert_eq!(intents.len(), 1);
+    assert!(!intents[0].enabled);
+    assert!(world.get_component::<PendingScriptFields>(entity).is_none());
+
+    install_reload_pending_fields(&mut world, &intents);
+    let pending = world
+        .get_component::<PendingScriptFields>(entity)
+        .expect("reload pending fields");
+    assert!(pending.scripts.contains_key("Game.Script"));
+    assert_eq!(pending.is_enabled("Game.Script"), Some(false));
+}
+
+#[test]
+fn reload_staging_rejects_live_unregistered_storage() {
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let script_type_id = ScriptTypeId(77);
+    let mut store = ManagedScriptStore::new();
+    store
+        .insert(
+            entity,
+            script_type_id,
+            ManagedScriptEntry::new(
+                ScriptSlot::new(GCHandle(11), entity_bits(entity), CallbackMask::NONE),
+                Vec::new(),
+            ),
+            0,
+        )
+        .unwrap();
+    world.insert_resource(ScriptTypeMap::new());
+    world.insert_resource(store);
+
+    let error = match stage_managed_scripts_for_reload(&mut world) {
+        Ok(_) => panic!("live unregistered storage must reject reload staging"),
+        Err(error) => error,
+    };
+    assert!(error.contains("is not registered"));
+    assert!(world
+        .resource::<ManagedScriptStore>()
+        .contains(entity, script_type_id));
+}
+
+#[test]
+fn reload_staging_preserves_multiple_scripts_on_one_entity() {
+    const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let mut script_types = ScriptTypeMap::new();
+    let mut store = ManagedScriptStore::new();
+    for (type_id, name, handle) in [(2, "Game.Beta", 22), (1, "Game.Alpha", 11)] {
+        let script_type_id = ScriptTypeId(type_id);
+        script_types.register(
+            script_type_id,
+            name.to_string(),
+            TEST_LAYOUT_FINGERPRINT,
+            CallbackMask::NONE,
+        );
+        let slot = ScriptSlot::new(GCHandle(handle), entity_bits(entity), CallbackMask::NONE);
+        store
+            .insert(
+                entity,
+                script_type_id,
+                ManagedScriptEntry::new(slot, Vec::new()),
+                0,
+            )
+            .unwrap();
+    }
+    world.insert_resource(script_types);
+    world.insert_resource(store);
+
+    let intents = stage_managed_scripts_for_reload(&mut world).expect("reload staging");
+    assert_eq!(
+        intents
+            .iter()
+            .map(|intent| intent.script_type_name.as_str())
+            .collect::<Vec<_>>(),
+        ["Game.Alpha", "Game.Beta"]
+    );
+    let pending = world
+        .get_component::<PendingScriptFields>(entity)
+        .expect("pending reload intents");
+    assert_eq!(pending.scripts.len(), 2);
+    assert_eq!(
+        pending.origin("Game.Alpha"),
+        Some(PendingScriptFieldOrigin::ExistingNativeStorage)
+    );
+    assert_eq!(
+        pending.origin("Game.Beta"),
+        Some(PendingScriptFieldOrigin::ExistingNativeStorage)
+    );
+}
+
+#[test]
+fn reload_staging_orders_entities_then_canonical_script_names() {
+    const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
+    let mut world = acacia_ecs::World::new();
+    let first_entity = world.spawn();
+    let second_entity = world.spawn();
+    let alpha = ScriptTypeId(1);
+    let beta = ScriptTypeId(2);
+    let mut script_types = ScriptTypeMap::new();
+    script_types.register(
+        beta,
+        "Game.Beta".to_string(),
+        TEST_LAYOUT_FINGERPRINT,
+        CallbackMask::NONE,
+    );
+    script_types.register(
+        alpha,
+        "Game.Alpha".to_string(),
+        TEST_LAYOUT_FINGERPRINT,
+        CallbackMask::NONE,
+    );
+    let mut store = ManagedScriptStore::new();
+    for (entity, script_type_id, handle) in [
+        (second_entity, beta, 22),
+        (first_entity, beta, 12),
+        (second_entity, alpha, 21),
+        (first_entity, alpha, 11),
+    ] {
+        store
+            .insert(
+                entity,
+                script_type_id,
+                ManagedScriptEntry::new(
+                    ScriptSlot::new(GCHandle(handle), entity_bits(entity), CallbackMask::NONE),
+                    Vec::new(),
+                ),
+                0,
+            )
+            .unwrap();
+    }
+    world.insert_resource(script_types);
+    world.insert_resource(store);
+
+    let intents = stage_managed_scripts_for_reload(&mut world).expect("reload staging");
+    assert_eq!(
+        intents
+            .iter()
+            .map(|intent| (intent.entity, intent.script_type_name.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            (first_entity, "Game.Alpha"),
+            (first_entity, "Game.Beta"),
+            (second_entity, "Game.Alpha"),
+            (second_entity, "Game.Beta"),
+        ]
+    );
+}
+
+#[test]
+fn reload_detach_preflight_rejects_stale_intent_before_mutation() {
+    const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
+    reset_exit_calls();
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let attached = ScriptTypeId(1);
+    let missing = ScriptTypeId(2);
+    let mut script_types = ScriptTypeMap::new();
+    for (script_type_id, name) in [(attached, "Game.Attached"), (missing, "Game.Missing")] {
+        script_types.register(
+            script_type_id,
+            name.to_string(),
+            TEST_LAYOUT_FINGERPRINT,
+            CallbackMask::NONE,
+        );
+    }
+    let mut store = ManagedScriptStore::new();
+    store
+        .insert(
+            entity,
+            attached,
+            ManagedScriptEntry::new(
+                ScriptSlot::new(GCHandle(11), entity_bits(entity), CallbackMask::NONE),
+                Vec::new(),
+            ),
+            0,
+        )
+        .unwrap();
+    world.insert_resource(script_types);
+    world.insert_resource(store);
+    install_exit_dispatcher(&mut world);
+    let intents = [
+        ManagedReloadIntent {
+            entity,
+            entity_bits: entity_bits(entity),
+            script_type_id: attached.0,
+            script_type_name: "Game.Attached".to_string(),
+            enabled: true,
+        },
+        ManagedReloadIntent {
+            entity,
+            entity_bits: entity_bits(entity),
+            script_type_id: missing.0,
+            script_type_name: "Game.Missing".to_string(),
+            enabled: true,
+        },
+    ];
+
+    let error = detach_managed_scripts_for_reload(&mut world, &intents)
+        .expect_err("stale reload intent must fail preflight");
+    assert!(error.contains("disappeared before detach"));
+    assert_eq!(
+        world
+            .resource::<ManagedScriptStore>()
+            .get(entity, attached)
+            .unwrap()
+            .slot()
+            .gc_handle,
+        11
+    );
+    assert_eq!(exit_calls(), 0);
+}

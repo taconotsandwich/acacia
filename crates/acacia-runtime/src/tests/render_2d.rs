@@ -1,0 +1,234 @@
+#[cfg(feature = "acacia-render2d")]
+use super::*;
+
+#[cfg(feature = "acacia-render2d")]
+#[test]
+fn isometric_angle_from_config_is_installed_before_sprite_plugin() {
+    let config = RuntimeConfig {
+        isometric_angle: Some(30.0),
+        ..runtime_2d_config()
+    };
+
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(acacia_node::NodePlugin);
+    app.add_plugin(acacia_loader::AssetLoaderPlugin);
+    plugins::packages::apply_runtime_config(&mut app, &config);
+
+    let proj = app
+        .world
+        .get_resource::<acacia_render2d::IsometricProjection>()
+        .expect("IsometricProjection resource should be present");
+    let expected_cos = 30_f32.to_radians().cos();
+    let expected_sin = 30_f32.to_radians().sin();
+    assert!(
+        (proj.axis.x - expected_cos).abs() < 1e-6,
+        "axis.x mismatch: {} vs {expected_cos}",
+        proj.axis.x
+    );
+    assert!(
+        (proj.axis.y - expected_sin).abs() < 1e-6,
+        "axis.y mismatch: {} vs {expected_sin}",
+        proj.axis.y
+    );
+}
+
+#[cfg(feature = "acacia-render2d")]
+#[test]
+fn y_sort_scale_from_config_is_installed_before_sprite_plugin() {
+    let config = RuntimeConfig {
+        y_sort_scale: Some(100.0),
+        ..runtime_2d_config()
+    };
+
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(acacia_node::NodePlugin);
+    app.add_plugin(acacia_loader::AssetLoaderPlugin);
+    plugins::packages::apply_runtime_config(&mut app, &config);
+
+    let scale = app
+        .world
+        .get_resource::<acacia_render2d::YSortScale>()
+        .expect("YSortScale resource should be present");
+    assert_eq!(scale.0, 100.0);
+}
+
+#[cfg(feature = "acacia-render2d")]
+#[test]
+fn y_sort_scale_defaults_to_one_when_unconfigured() {
+    let config = runtime_2d_config();
+
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(acacia_node::NodePlugin);
+    app.add_plugin(acacia_loader::AssetLoaderPlugin);
+    plugins::packages::apply_runtime_config(&mut app, &config);
+
+    let scale = app
+        .world
+        .get_resource::<acacia_render2d::YSortScale>()
+        .expect("SpritePlugin should default the YSortScale resource");
+    assert_eq!(scale.0, 1.0);
+}
+
+#[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
+#[test]
+fn runtime_2d_group_registers_unified_render2d_feature() {
+    let config = runtime_2d_config();
+
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_resource(acacia_render::RenderPipeline::new());
+    plugins::packages::apply_runtime_config(&mut app, &config);
+
+    let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
+    let features: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
+    let render2d_count = features
+        .iter()
+        .filter(|id| **id == "acacia::render2d")
+        .count();
+
+    assert_eq!(
+        render2d_count, 1,
+        "runtime 2D group must register one unified 2D feature; features: {features:?}"
+    );
+    assert!(
+        !features.contains(&"acacia::tilemap"),
+        "runtime 2D group should not register a separate tilemap render feature; features: {features:?}"
+    );
+}
+
+#[cfg(all(
+    feature = "acacia-render2d",
+    feature = "acacia-ui",
+    feature = "acacia-video",
+    not(feature = "server")
+))]
+#[test]
+fn runtime_2d_only_tail_targets_graph_output() {
+    let config = runtime_2d_config();
+
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    plugins::base::add_platform_plugins_before_render_core(&mut app, &config);
+    app.add_plugin(acacia_render::RenderCorePlugin);
+    plugins::render::add_2d_render_pipeline(&mut app);
+    plugins::packages::apply_runtime_config(&mut app, &config);
+    plugins::tail::add_2d_tail_plugins(&mut app, &config);
+
+    let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
+    let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
+    assert!(
+        ids.iter().any(|id| *id == "acacia::video_cutscene"),
+        "2D-only runtime tail must install video cutscene pass, got {ids:?}"
+    );
+    assert!(
+        ids.iter().any(|id| *id == "acacia::ui_overlay"),
+        "2D-only runtime tail must install UI overlay pass, got {ids:?}"
+    );
+    pipeline
+        .validate()
+        .unwrap_or_else(|errors| panic!("2D-only runtime pipeline must validate: {errors:?}"));
+}
+
+#[test]
+fn runtime_plugin_composition_is_split_from_plugins_root() {
+    let plugins_root = include_str!("../plugins.rs");
+    let pipeline_src = include_str!("../plugins/pipeline.rs");
+
+    assert!(
+        plugins_root.contains("mod pipeline;"),
+        "runtime plugins root must register a focused pipeline module"
+    );
+    assert!(
+        plugins_root.contains("pub(crate) use pipeline::add_platform_plugins_for_config;"),
+        "runtime plugins root must re-export the pipeline entry point"
+    );
+    assert!(
+        !plugins_root.contains("fn add_standard_platform_plugins("),
+        "runtime plugins root must not own standard pipeline composition"
+    );
+    assert!(
+        !plugins_root.contains("fn add_2d_only_platform_plugins("),
+        "runtime plugins root must not own 2D-only pipeline composition"
+    );
+    assert!(
+        pipeline_src.contains("fn add_standard_platform_plugins("),
+        "pipeline module must own standard runtime plugin composition"
+    );
+    assert!(
+        pipeline_src.contains("fn add_2d_only_platform_plugins("),
+        "pipeline module must own 2D-only runtime plugin composition"
+    );
+}
+
+#[test]
+fn runtime_render_package_plugins_are_split_from_render_pipeline() {
+    let render_src = include_str!("../plugins/render.rs");
+    let render_packages_src = include_str!("../plugins/render/packages.rs");
+
+    assert!(
+        render_src.contains("#[path = \"render/packages.rs\"]\nmod packages;"),
+        "runtime render entrypoint must load package render composition through a focused module"
+    );
+    assert!(
+        render_src.contains("packages::add_platform_render_plugins_after_gpu(app, config);"),
+        "runtime render entrypoint must delegate package render composition"
+    );
+    assert!(
+        render_src.contains("add_2d_render_pipeline"),
+        "runtime render entrypoint must still own the shared 2D render pipeline helper"
+    );
+    for marker in [
+        "UnlitPlugin",
+        "TerrainRenderPlugin",
+        "AnimationPlugin",
+        "VfxRenderPlugin",
+    ] {
+        assert!(
+            !render_src.contains(marker),
+            "runtime render entrypoint must not own package render plugin `{marker}`"
+        );
+        assert!(
+            render_packages_src.contains(marker),
+            "runtime render package module must own package render plugin `{marker}`"
+        );
+    }
+}
+
+#[test]
+fn legacy_ffi_export_retention_is_split_from_runtime_entrypoint() {
+    let ffi_exports_src = include_str!("../ffi_exports.rs");
+    let legacy_src = include_str!("../ffi_exports/legacy.rs");
+
+    assert!(
+        ffi_exports_src.contains("#[path = \"ffi_exports/legacy.rs\"]\nmod legacy;"),
+        "runtime FFI exports entrypoint must load legacy retainers through a focused module"
+    );
+    assert!(
+        ffi_exports_src.contains("legacy::retain_legacy_ffi_exports();"),
+        "runtime FFI exports entrypoint must delegate hand-retained exports"
+    );
+    assert!(
+        ffi_exports_src.contains("retain_generated_ffi_exports();"),
+        "runtime FFI exports entrypoint must still retain generated API-described exports"
+    );
+    for symbol in [
+        "acacia_audio_play",
+        "acacia_render2d_sprite_renderer2d_set_flip_x",
+        "acacia_collision_matrix_2d_get",
+        "acacia_particle_death_events_read",
+        "acacia_terrain_create_tile",
+        "acacia_net_listen",
+    ] {
+        assert!(
+            !ffi_exports_src.contains(symbol),
+            "runtime FFI exports entrypoint must not own legacy symbol `{symbol}`"
+        );
+        assert!(
+            legacy_src.contains(symbol),
+            "legacy FFI export module must own legacy symbol `{symbol}`"
+        );
+    }
+}

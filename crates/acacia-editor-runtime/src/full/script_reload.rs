@@ -31,7 +31,7 @@ pub(super) fn reload_scripts(session: &mut PlaySession) -> Result<ScriptReloadRe
         ));
     }
 
-    let report = match acacia_runtime::reload_managed_play(&mut session.app.world) {
+    let report = match acacia_runtime::reload_managed_play(&mut session.app) {
         Ok(report) => report,
         Err(error) => {
             if !acacia_runtime::managed_play_is_loaded(&session.app.world) {

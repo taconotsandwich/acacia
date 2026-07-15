@@ -1,0 +1,215 @@
+use super::*;
+
+#[test]
+fn canonicalize_file_expands_imported_model_fragment_instance() {
+    let project = tempfile::tempdir().unwrap();
+    let subasset_id = AssetId::new();
+    let cache_path = profile_cache_path(
+        &project_import_cache_dir(project.path()),
+        "desktop",
+        subasset_id,
+    );
+    std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
+    std::fs::write(
+        &cache_path,
+        toml::to_string_pretty(&single_root_node_file("Hero")).unwrap(),
+    )
+    .unwrap();
+    std::fs::write(
+        project.path().join("assets.registry"),
+        format!(
+            "[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
+        ),
+    )
+    .unwrap();
+
+    let mut world = single_root_node_file("PlacedHero");
+    world.header.name = "World".to_string();
+    world.nodes[0].instance = Some("assets/hero.glb#node.acacia".to_string());
+
+    let registry = NodeComponentRegistry::new();
+    let (out, _logs) = canonicalize_file(&world, &registry, None, false, project.path())
+        .expect("imported-model fragment instance must expand in play");
+    assert!(
+        out.nodes
+            .iter()
+            .any(|node| node.name == "PlacedHero" && node.instance.is_none()),
+        "the expanded instance root is present with its instance reference cleared"
+    );
+}
+
+#[test]
+fn live_apply_restores_native_state_after_late_component_failure() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    let node_id = world.assign_id(entity);
+    world.register_component::<acacia_ecs::Disabled>("Disabled");
+    world.register_component::<acacia_ecs::DisabledByParent>("DisabledByParent");
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<LocalTransform2D>("LocalTransform2D");
+    world.register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<AtomicFirstComponent>("AtomicFirstComponent");
+    world.register_component::<AtomicLateFailureComponent>("AtomicLateFailureComponent");
+    let original_3d = LocalTransform3D {
+        position: Vec3::new(1.0, 2.0, 3.0),
+        rotation: Quat::from_rotation_y(0.25),
+        scale: Vec3::splat(2.0),
+    };
+    let original_2d = LocalTransform2D {
+        position: Vec2::new(4.0, 5.0),
+        rotation: 0.5,
+        scale: Vec2::splat(3.0),
+    };
+    world.add_component(entity, original_3d);
+    world.add_component(entity, original_2d);
+    world.add_component(entity, AtomicLateFailureComponent { value: 3 });
+    world.set_active(entity, false);
+
+    let mut registry = NodeComponentRegistry::new();
+    registry.register_custom(first_component_descriptor());
+    registry.register_custom(late_failure_descriptor());
+    world.insert_resource(registry);
+
+    let mut node = live_node(node_id, toml::Table::new());
+    node.transform_3d = Some(Transform3DData {
+        position: [10.0, 20.0, 30.0],
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        scale: [4.0, 4.0, 4.0],
+    });
+    node.transform_2d = Some(Transform2DData {
+        position: [40.0, 50.0],
+        rotation: 1.5,
+        scale: [5.0, 5.0],
+    });
+    node.components
+        .insert("AtomicFirst".to_string(), toml::Value::Integer(2));
+    node.components
+        .insert("AtomicLateFailure".to_string(), toml::Value::Integer(99));
+
+    let error = apply_to_live_world(&mut world, &node).unwrap_err();
+
+    assert!(error.to_string().contains("injected late failure"));
+    assert!(!world.is_active_in_hierarchy(entity));
+    assert_eq!(
+        world.get_component::<LocalTransform3D>(entity),
+        Some(&original_3d)
+    );
+    assert_eq!(
+        world.get_component::<LocalTransform2D>(entity),
+        Some(&original_2d)
+    );
+    assert!(world
+        .get_component::<AtomicFirstComponent>(entity)
+        .is_none());
+    assert_eq!(
+        world.get_component::<AtomicLateFailureComponent>(entity),
+        Some(&AtomicLateFailureComponent { value: 3 })
+    );
+}
+
+#[test]
+fn live_apply_replaces_fixed_dynamic_and_enabled_script_state() {
+    let (mut world, entity, node_id, type_id, entry) = setup_live_script_world(true);
+    let node = live_node(node_id, desired_live_script(7.5, "updated", false));
+
+    apply_to_live_world(&mut world, &node).unwrap();
+
+    let store = world.resource::<ManagedScriptStore>();
+    let script = store.get(entity, type_id).unwrap();
+    assert_eq!(
+        f32::from_le_bytes(script.fixed_fields().try_into().unwrap()),
+        7.5
+    );
+    assert!(!script.slot().is_enabled());
+    let dynamic = store
+        .dynamic_fields(entity)
+        .and_then(|fields| fields.get(type_id.0, "Label"))
+        .unwrap();
+    assert_eq!(
+        dynamic_binary_to_toml(&dynamic.bytes, &entry.dynamic_fields[0])
+            .and_then(|value| value.as_str().map(str::to_owned)),
+        Some("updated".to_string())
+    );
+    assert!(world.get_component::<PendingScriptFields>(entity).is_none());
+}
+
+#[test]
+fn live_apply_invalidates_storage_before_enabled_lifecycle_dispatch() {
+    LIVE_APPLY_DISPATCH_EPOCHS.with(|captured| captured.borrow_mut().clear());
+    let (mut world, _, node_id, type_id, entry) = setup_live_script_world(true);
+    world.insert_resource(ScriptStorageEpoch::default());
+    let initial_epoch = world.resource::<ScriptStorageEpoch>().get();
+    world.resource_mut::<ScriptTypeMap>().register(
+        type_id,
+        "Game.LiveScript".to_string(),
+        entry.layout_fingerprint,
+        CallbackMask(CallbackMask::CB_ON_DISABLE),
+    );
+    let mut dispatcher = ScriptDispatcher::new();
+    dispatcher.dispatch_packet = Some(capture_live_apply_dispatch_epoch);
+    world.insert_resource(dispatcher);
+    let node = live_node(node_id, desired_live_script(8.0, "epoch", false));
+
+    apply_to_live_world(&mut world, &node).unwrap();
+
+    let final_epoch = world.resource::<ScriptStorageEpoch>().get();
+    let captured = LIVE_APPLY_DISPATCH_EPOCHS.with(|captured| captured.borrow().clone());
+    assert!(captured
+        .iter()
+        .any(|(control, _)| *control == ScriptDispatchControl::Disable));
+    assert!(captured
+        .iter()
+        .all(|(_, epoch)| *epoch > initial_epoch && *epoch <= final_epoch));
+    assert!(captured.windows(2).all(|pair| pair[0].1 <= pair[1].1));
+}
+
+#[test]
+fn live_apply_stages_missing_disabled_script_attachment() {
+    let (mut world, entity, node_id, _, _) = setup_live_script_world(false);
+    let node = live_node(node_id, desired_live_script(3.0, "pending", false));
+
+    apply_to_live_world(&mut world, &node).unwrap();
+
+    let pending = world.get_component::<PendingScriptFields>(entity).unwrap();
+    assert_eq!(pending.is_enabled("Game.LiveScript"), Some(false));
+    assert!(pending.scripts.contains_key("Game.LiveScript"));
+}
+
+#[test]
+fn live_apply_removes_script_after_registration_disappears() {
+    let (mut world, entity, node_id, type_id, _) = setup_live_script_world(true);
+    world.insert_resource(ScriptTypeMap::new());
+    let node = live_node(node_id, toml::Table::new());
+
+    apply_to_live_world(&mut world, &node).unwrap();
+
+    assert!(!world
+        .resource::<ManagedScriptStore>()
+        .contains(entity, type_id));
+}
+
+#[test]
+fn live_apply_rejects_invalid_references_before_mutating_script_storage() {
+    let (mut world, entity, node_id, type_id, _) = setup_live_script_world(true);
+    let mut node = live_node(node_id, desired_live_script(99.0, "rejected", false));
+    node.refs
+        .insert(
+            1,
+            SerializedReferenceEntry::new(0xDEAD_BEEF, vec![], BTreeMap::new()).unwrap(),
+        )
+        .unwrap();
+
+    let error = apply_to_live_world(&mut world, &node).unwrap_err();
+
+    assert!(error.to_string().contains("unknown concrete type ID"));
+    let script = world
+        .resource::<ManagedScriptStore>()
+        .get(entity, type_id)
+        .unwrap();
+    assert_eq!(
+        f32::from_le_bytes(script.fixed_fields().try_into().unwrap()),
+        2.0
+    );
+    assert!(script.slot().is_enabled());
+}

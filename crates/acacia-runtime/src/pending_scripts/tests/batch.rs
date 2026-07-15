@@ -1,0 +1,316 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+
+use acacia_scripting_core::managed_dispatch::ManagedDispatchState;
+use acacia_scripting_core::script_packet::{
+    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, Opcode, PacketHeader,
+    PacketStatus, PacketView, ScriptDispatchControl, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+};
+use acacia_scripting_core::{
+    CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptDispatcher, ScriptSlot,
+    ScriptTypeId, ScriptTypeMap,
+};
+
+use super::super::*;
+
+static TEST_LOCK: Mutex<()> = Mutex::new(());
+static OBSERVED: Mutex<Vec<(ScriptDispatchControl, u64)>> = Mutex::new(Vec::new());
+static FREED_HANDLES: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+static FAIL_ON_AWAKE: AtomicBool = AtomicBool::new(false);
+static FAIL_ON_BIND: AtomicBool = AtomicBool::new(false);
+
+const TYPE_A: &str = "Game.A";
+const TYPE_B: &str = "Game.B";
+
+unsafe extern "C" fn create_two_scripts(
+    buf_ptr: *const u8,
+    buf_len: i32,
+    out_buf_ptr: *mut *mut u8,
+    out_buf_len: *mut i32,
+) -> i32 {
+    let request = unsafe { std::slice::from_raw_parts(buf_ptr, buf_len as usize) };
+    let mut response = Vec::new();
+    let mut offset = 0usize;
+    let mut next_handle = 1000u64;
+    while offset < request.len() {
+        let entity_bits = u64::from_le_bytes(request[offset..offset + 8].try_into().unwrap());
+        offset += 8;
+        let name_len = u16::from_le_bytes(request[offset..offset + 2].try_into().unwrap()) as usize;
+        offset += 2;
+        let name = std::str::from_utf8(&request[offset..offset + name_len]).unwrap();
+        offset += name_len;
+        let fields_len =
+            u32::from_le_bytes(request[offset..offset + 4].try_into().unwrap()) as usize;
+        offset += 4 + fields_len;
+
+        response.extend_from_slice(&entity_bits.to_le_bytes());
+        response.extend_from_slice(&script_type_id_from_name(name).to_le_bytes());
+        response.extend_from_slice(&next_handle.to_le_bytes());
+        response.push(CallbackMask::CB_AWAKE | CallbackMask::CB_ON_ENABLE);
+        response.extend_from_slice(&[0; 7]);
+        next_handle += 1;
+    }
+    let count = response.len() / MANAGED_PLAY_RESPONSE_RECORD_SIZE;
+    let ptr = response.as_mut_ptr();
+    let len = response.len();
+    std::mem::forget(response);
+    unsafe {
+        *out_buf_ptr = ptr;
+        *out_buf_len = len as i32;
+    }
+    count as i32
+}
+
+unsafe extern "C" fn free_two_script_response(ptr: *mut u8) {
+    if ptr.is_null() {
+        return;
+    }
+    let response = unsafe { Vec::from_raw_parts(ptr, 64, 64) };
+    let handles = response
+        .chunks_exact(MANAGED_PLAY_RESPONSE_RECORD_SIZE)
+        .map(|record| u64::from_le_bytes(record[16..24].try_into().unwrap()))
+        .collect();
+    *FREED_HANDLES.lock().unwrap() = handles;
+}
+
+unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
+    let request = PacketView::decode_request(packet).unwrap();
+    assert_eq!(request.header().opcode, Opcode::DispatchControl);
+    let request_header = request.header();
+    let controls = request
+        .records::<DispatchControlRecord>(
+            request_header.records_offset,
+            request_header.record_count,
+            "batch test controls",
+        )
+        .unwrap();
+    let fail = controls.iter().any(|control| {
+        (control.control == ScriptDispatchControl::Awake
+            && FAIL_ON_AWAKE.swap(false, Ordering::AcqRel))
+            || (control.control == ScriptDispatchControl::BindAttachment
+                && FAIL_ON_BIND.swap(false, Ordering::AcqRel))
+    });
+    let mut observed = OBSERVED.lock().unwrap();
+    for control in controls {
+        if control.control == ScriptDispatchControl::BindAttachment {
+            let entries = request
+                .records::<DispatchAttachmentEntry>(
+                    control.entries_offset,
+                    control.entry_count,
+                    "batch test attachments",
+                )
+                .unwrap();
+            observed.extend(
+                entries
+                    .iter()
+                    .map(|entry| (control.control, entry.script_type_id)),
+            );
+        } else {
+            let entries = request
+                .records::<DispatchLifecycleEntry>(
+                    control.entries_offset,
+                    control.entry_count,
+                    "batch test lifecycle entries",
+                )
+                .unwrap();
+            observed.extend(
+                entries
+                    .iter()
+                    .map(|entry| (control.control, entry.script_type_id)),
+            );
+        }
+    }
+    drop(observed);
+
+    packet.fill(0);
+    PacketHeader {
+        opcode: request_header.opcode,
+        flags: PACKET_FLAG_RESPONSE,
+        status: if fail {
+            PacketStatus::FatalManaged
+        } else {
+            PacketStatus::Ok
+        },
+        used_bytes: PACKET_HEADER_BYTES as u32,
+        required_bytes: PACKET_HEADER_BYTES as u32,
+        record_count: 0,
+        records_offset: 0,
+        payload_offset: 0,
+        payload_length: 0,
+        request_id: request_header.request_id,
+        transaction_id: 0,
+        storage_epoch: request_header.storage_epoch,
+    }
+    .encode(packet)
+    .unwrap();
+    u32::from(if fail {
+        PacketStatus::FatalManaged
+    } else {
+        PacketStatus::Ok
+    })
+}
+
+fn test_world() -> acacia_ecs::World {
+    OBSERVED.lock().unwrap().clear();
+    FREED_HANDLES.lock().unwrap().clear();
+    FAIL_ON_AWAKE.store(false, Ordering::Release);
+    FAIL_ON_BIND.store(false, Ordering::Release);
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+        enter: create_two_scripts,
+        exit: None,
+        free: free_two_script_response,
+        apply_project_renderer: None,
+    });
+    let mut dispatcher = ScriptDispatcher::new();
+    dispatcher.dispatch_packet = Some(capture_dispatch);
+    world.insert_resource(dispatcher);
+    world.insert_resource(ManagedDispatchState::default());
+    world.insert_resource(ManagedScriptStore::new());
+    world.insert_resource(acacia_scripting_core::script_packet::ScriptStorageEpoch::default());
+
+    let mask = CallbackMask(CallbackMask::CB_AWAKE | CallbackMask::CB_ON_ENABLE);
+    let mut types = ScriptTypeMap::new();
+    types.register(
+        ScriptTypeId(script_type_id_from_name(TYPE_A)),
+        TYPE_A.to_owned(),
+        41,
+        mask,
+    );
+    types.register(
+        ScriptTypeId(script_type_id_from_name(TYPE_B)),
+        TYPE_B.to_owned(),
+        42,
+        mask,
+    );
+    types.set_execution_order(ScriptTypeId(script_type_id_from_name(TYPE_A)), 100);
+    types.set_execution_order(ScriptTypeId(script_type_id_from_name(TYPE_B)), -100);
+    world.insert_resource(types);
+    acacia_scripting_core::PendingScriptFields::register(&mut world);
+    world
+}
+
+fn add_pending(world: &mut acacia_ecs::World, entity: acacia_core::Entity, script_name: &str) {
+    if let Some(pending) =
+        world.get_component_mut::<acacia_scripting_core::PendingScriptFields>(entity)
+    {
+        pending.insert_authored(script_name.to_owned(), Vec::new());
+        return;
+    }
+    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    pending.insert_authored(script_name.to_owned(), Vec::new());
+    world.add_component(entity, pending);
+}
+
+#[test]
+fn pending_batch_runs_all_awake_before_enable_with_type_order() {
+    let _guard = TEST_LOCK.lock().unwrap();
+    let mut world = test_world();
+    let entity = world.spawn();
+    add_pending(&mut world, entity, TYPE_A);
+    add_pending(&mut world, entity, TYPE_B);
+
+    let report = attach_pending_managed_scripts_report(&mut world);
+
+    assert_eq!((report.attached, report.failed), (2, 0));
+    let a = script_type_id_from_name(TYPE_A);
+    let b = script_type_id_from_name(TYPE_B);
+    assert_eq!(
+        *OBSERVED.lock().unwrap(),
+        vec![
+            (ScriptDispatchControl::BindAttachment, a),
+            (ScriptDispatchControl::BindAttachment, b),
+            (ScriptDispatchControl::Awake, b),
+            (ScriptDispatchControl::Awake, a),
+            (ScriptDispatchControl::Enable, b),
+            (ScriptDispatchControl::Enable, a),
+        ]
+    );
+    assert_eq!(*FREED_HANDLES.lock().unwrap(), vec![0, 0]);
+}
+
+#[test]
+fn pending_batch_rolls_back_storage_and_keeps_response_handles_owned_on_failure() {
+    let _guard = TEST_LOCK.lock().unwrap();
+    let mut world = test_world();
+    let first = world.spawn();
+    let second = world.spawn();
+    add_pending(&mut world, first, TYPE_A);
+    add_pending(&mut world, second, TYPE_B);
+    let second_bits = (u64::from(second.generation()) << 32) | u64::from(second.index());
+    let type_b = ScriptTypeId(script_type_id_from_name(TYPE_B));
+    world
+        .resource_mut::<ManagedScriptStore>()
+        .insert(
+            second,
+            type_b,
+            ManagedScriptEntry::new(
+                ScriptSlot::new(GCHandle(999), second_bits, CallbackMask::NONE),
+                Vec::new(),
+            ),
+            0,
+        )
+        .unwrap();
+
+    let report = attach_pending_managed_scripts_report(&mut world);
+
+    assert_eq!((report.attached, report.failed), (0, 2));
+    let store = world.resource::<ManagedScriptStore>();
+    assert!(!store.contains(first, ScriptTypeId(script_type_id_from_name(TYPE_A))));
+    assert_eq!(store.get(second, type_b).unwrap().slot().gc_handle, 999);
+    assert_eq!(*FREED_HANDLES.lock().unwrap(), vec![1000, 1001]);
+    assert!(OBSERVED.lock().unwrap().is_empty());
+    assert!(world
+        .get_component::<acacia_scripting_core::PendingScriptFields>(first)
+        .is_some());
+    assert!(world
+        .get_component::<acacia_scripting_core::PendingScriptFields>(second)
+        .is_some());
+}
+
+#[test]
+fn pending_batch_rolls_back_storage_and_handles_after_lifecycle_panic() {
+    let _guard = TEST_LOCK.lock().unwrap();
+    let mut world = test_world();
+    let entity = world.spawn();
+    add_pending(&mut world, entity, TYPE_A);
+    add_pending(&mut world, entity, TYPE_B);
+    FAIL_ON_AWAKE.store(true, Ordering::Release);
+
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        attach_pending_managed_scripts_report(&mut world)
+    }));
+
+    assert!(result.is_err());
+    let store = world.resource::<ManagedScriptStore>();
+    assert!(!store.contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A))));
+    assert!(!store.contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_B))));
+    assert_eq!(*FREED_HANDLES.lock().unwrap(), vec![1000, 1001]);
+    assert!(world
+        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+        .is_some());
+}
+
+#[test]
+fn pending_batch_response_releases_every_handle_after_partial_bind_fatal() {
+    let _guard = TEST_LOCK.lock().unwrap();
+    let mut world = test_world();
+    let entity = world.spawn();
+    add_pending(&mut world, entity, TYPE_A);
+    add_pending(&mut world, entity, TYPE_B);
+    FAIL_ON_BIND.store(true, Ordering::Release);
+
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        attach_pending_managed_scripts_report(&mut world)
+    }));
+
+    assert!(result.is_err());
+    let store = world.resource::<ManagedScriptStore>();
+    assert!(!store.contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A))));
+    assert!(!store.contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_B))));
+    assert_eq!(*FREED_HANDLES.lock().unwrap(), vec![1000, 1001]);
+    assert!(world
+        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+        .is_some());
+}
