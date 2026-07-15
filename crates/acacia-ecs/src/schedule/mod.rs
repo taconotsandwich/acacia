@@ -3,7 +3,7 @@ pub mod graph;
 pub mod phase;
 pub mod set;
 
-pub use executor::PhaseExecutor;
+pub use executor::{ExecutionPlacement, PhaseExecutor};
 pub use phase::Phase;
 pub use set::{IntoSystemConfig, SystemConfig, SystemSet};
 
@@ -156,8 +156,32 @@ impl Schedule {
         self
     }
 
+    pub fn add_schedule_thread_system<Params>(
+        &mut self,
+        phase: Phase,
+        system: impl IntoSystem<Params, System: 'static>,
+    ) -> &mut Self {
+        let executor = self.phases.entry(phase).or_default();
+        executor.add_schedule_thread_system(Box::new(system.into_system()));
+        self.initialized = false;
+        self
+    }
+
+    pub fn add_schedule_thread_system_to_set<Params>(
+        &mut self,
+        phase: Phase,
+        set: &str,
+        system: impl IntoSystem<Params, System: 'static>,
+    ) -> &mut Self {
+        let executor = self.phases.entry(phase).or_default();
+        executor.add_schedule_thread_system_to_set(set, Box::new(system.into_system()));
+        self.initialized = false;
+        self
+    }
+
     /// Add an exclusive system to the given phase. Exclusive systems receive
-    /// `&mut World` directly and run after all command flushes.
+    /// `&mut World` directly and default to the phase tail. Commands from all
+    /// ordered predecessors are applied before the callback runs.
     pub fn add_exclusive_system(
         &mut self,
         phase: Phase,
@@ -170,9 +194,8 @@ impl Schedule {
     }
 
     /// Add an exclusive system to a named set within a phase. Exclusive
-    /// systems receive `&mut World` directly, run after command flushes, and
-    /// honor `configure_set_order` relative to other exclusive systems in the
-    /// same phase.
+    /// systems receive `&mut World` directly and honor `configure_set_order`
+    /// relative to every node in the same phase.
     pub fn add_exclusive_system_to_set(
         &mut self,
         phase: Phase,
@@ -270,8 +293,15 @@ impl Schedule {
                 let phase_name = phase.as_str();
                 if *phase == Phase::FixedUpdate {
                     let start = std::time::Instant::now();
-                    self.run_fixed_update(world);
+                    let per_system = self.run_fixed_update(world, true);
                     timings[i] = start.elapsed().as_secs_f64() * 1_000_000.0;
+                    for (name, dur) in per_system {
+                        system_timings.push(SystemTimingEntry {
+                            name,
+                            phase: phase_name.to_string(),
+                            duration_us: dur,
+                        });
+                    }
                 } else if let Some(executor) = self.phases.get_mut(phase) {
                     let start = std::time::Instant::now();
                     let per_system = executor.run_profiled(world);
@@ -300,7 +330,7 @@ impl Schedule {
                     world.tick_delayed_destroys(frame_delta);
                 }
                 if *phase == Phase::FixedUpdate {
-                    self.run_fixed_update(world);
+                    let _ = self.run_fixed_update(world, false);
                 } else if let Some(executor) = self.phases.get_mut(phase) {
                     executor.run(world);
                 }
@@ -311,11 +341,12 @@ impl Schedule {
     /// Run the FixedUpdate phase 0..N times based on the [`FixedTimestep`]
     /// accumulator. Falls back to a single run if no `FixedTimestep` resource
     /// is present.
-    fn run_fixed_update(&mut self, world: &mut World) {
+    fn run_fixed_update(&mut self, world: &mut World, profiled: bool) -> Vec<(String, f64)> {
         let executor = match self.phases.get_mut(&Phase::FixedUpdate) {
             Some(e) => e as *mut PhaseExecutor,
-            None => return,
+            None => return Vec::new(),
         };
+        let mut timings = Vec::new();
 
         // Read timestep parameters from the resource.
         let (fixed_dt, max_iter) = if let Some(fs) = world.get_resource::<FixedTimestep>() {
@@ -323,8 +354,12 @@ impl Schedule {
         } else {
             // No FixedTimestep resource -- run once (legacy behavior).
             // SAFETY: executor pointer is valid; we hold &mut self.
-            unsafe { &mut *executor }.run(world);
-            return;
+            if profiled {
+                timings.extend(unsafe { &mut *executor }.run_profiled(world));
+            } else {
+                unsafe { &mut *executor }.run(world);
+            }
+            return timings;
         };
 
         // Feed the frame's variable delta into the accumulator.
@@ -337,7 +372,11 @@ impl Schedule {
 
             // SAFETY: executor pointer is valid; we hold &mut self and the
             // borrow to the FixedTimestep resource is not active here.
-            unsafe { &mut *executor }.run(world);
+            if profiled {
+                timings.extend(unsafe { &mut *executor }.run_profiled(world));
+            } else {
+                unsafe { &mut *executor }.run(world);
+            }
 
             world.resource_mut::<FixedTimestep>().accumulator -= fixed_dt;
             iterations += 1;
@@ -349,6 +388,8 @@ impl Schedule {
         if world.resource::<FixedTimestep>().accumulator > fixed_dt {
             world.resource_mut::<FixedTimestep>().accumulator = fixed_dt;
         }
+
+        timings
     }
 }
 
@@ -363,747 +404,4 @@ impl Default for Schedule {
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::command::Commands;
-    use crate::component::{Health, Position};
-    use crate::resource::Resource;
-    use crate::system::param::{Res, ResMut};
-
-    struct Counter {
-        value: u32,
-    }
-    impl Resource for Counter {}
-
-    struct Log {
-        entries: Vec<String>,
-    }
-    impl Resource for Log {}
-
-    #[test]
-    fn single_system_runs() {
-        fn increment(mut counter: ResMut<Counter>) {
-            counter.value += 1;
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Counter { value: 0 });
-
-        let mut schedule = Schedule::new();
-        schedule.add_system(Phase::Update, increment);
-        schedule.run_once(&mut world);
-
-        assert_eq!(world.resource::<Counter>().value, 1);
-    }
-
-    #[test]
-    fn multiple_systems_same_phase() {
-        fn add_one(mut counter: ResMut<Counter>) {
-            counter.value += 1;
-        }
-        fn add_ten(mut counter: ResMut<Counter>) {
-            counter.value += 10;
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Counter { value: 0 });
-
-        let mut schedule = Schedule::new();
-        schedule.add_system(Phase::Update, add_one);
-        schedule.add_system(Phase::Update, add_ten);
-        schedule.run_once(&mut world);
-
-        assert_eq!(world.resource::<Counter>().value, 11);
-    }
-
-    #[test]
-    fn systems_in_different_phases_run_in_order() {
-        fn early(mut log: ResMut<Log>) {
-            log.entries.push("early".to_string());
-        }
-        fn update(mut log: ResMut<Log>) {
-            log.entries.push("update".to_string());
-        }
-        fn late(mut log: ResMut<Log>) {
-            log.entries.push("late".to_string());
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Log {
-            entries: Vec::new(),
-        });
-
-        let mut schedule = Schedule::new();
-        schedule.add_system(Phase::LateUpdate, late);
-        schedule.add_system(Phase::EarlyUpdate, early);
-        schedule.add_system(Phase::Update, update);
-        schedule.run_once(&mut world);
-
-        let log = world.resource::<Log>();
-        assert_eq!(log.entries, vec!["early", "update", "late"]);
-    }
-
-    #[test]
-    fn commands_flush_after_phase() {
-        fn spawn_entity(mut cmds: Commands) {
-            cmds.spawn_empty();
-        }
-
-        let mut world = World::new();
-        let mut schedule = Schedule::new();
-        schedule.add_system(Phase::Update, spawn_entity);
-        schedule.run_once(&mut world);
-
-        assert_eq!(world.alive_count(), 1);
-    }
-
-    #[test]
-    fn commands_only_spawners_are_serialized_by_allocator_access() {
-        fn spawn_a(mut cmds: Commands) {
-            for _ in 0..128 {
-                cmds.spawn_empty();
-            }
-        }
-        fn spawn_b(mut cmds: Commands) {
-            for _ in 0..128 {
-                cmds.spawn_empty();
-            }
-        }
-
-        let mut world = World::new();
-        let mut schedule = Schedule::new();
-        schedule.add_system(Phase::Update, spawn_a);
-        schedule.add_system(Phase::Update, spawn_b);
-
-        schedule.run_once(&mut world);
-
-        assert_eq!(world.alive_count(), 256);
-    }
-
-    #[test]
-    fn schedule_run_once_full_frame() {
-        fn sys(mut counter: ResMut<Counter>) {
-            counter.value += 1;
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Counter { value: 0 });
-
-        let mut schedule = Schedule::new();
-        schedule.add_system(Phase::Update, sys);
-
-        schedule.run_once(&mut world);
-        assert_eq!(world.resource::<Counter>().value, 1);
-
-        schedule.run_once(&mut world);
-        assert_eq!(world.resource::<Counter>().value, 2);
-    }
-
-    #[test]
-    fn system_with_commands_insert() {
-        fn spawn_with_health(mut cmds: Commands) {
-            let e = cmds.spawn_empty();
-            cmds.insert(e, Health { hp: 42 });
-        }
-
-        let mut world = World::new();
-        let mut schedule = Schedule::new();
-        schedule.add_system(Phase::Update, spawn_with_health);
-        schedule.run_once(&mut world);
-
-        assert_eq!(world.alive_count(), 1);
-        let mut found = false;
-        world.query_each::<&Health, ()>(|h| {
-            assert_eq!(h.hp, 42);
-            found = true;
-        });
-        assert!(found);
-    }
-
-    #[test]
-    fn event_swap_at_frame_start() {
-        use crate::event::Event;
-
-        struct MyEvent(u32);
-        impl Event for MyEvent {}
-
-        fn send_event_system(mut counter: ResMut<Counter>) {
-            counter.value += 1;
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Counter { value: 0 });
-        world.register_event::<MyEvent>();
-        world.send_event(MyEvent(42));
-
-        let mut schedule = Schedule::new();
-        schedule.add_system(Phase::Update, send_event_system);
-
-        schedule.run_once(&mut world);
-        let events = world.read_events::<MyEvent>().unwrap();
-        assert_eq!(events.len(), 1);
-        assert_eq!(events[0].0, 42);
-    }
-
-    #[test]
-    fn three_set_ordering() {
-        fn sys_a(mut log: ResMut<Log>) {
-            log.entries.push("A".to_string());
-        }
-        fn sys_b(mut log: ResMut<Log>) {
-            log.entries.push("B".to_string());
-        }
-        fn sys_c(mut log: ResMut<Log>) {
-            log.entries.push("C".to_string());
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Log {
-            entries: Vec::new(),
-        });
-
-        let mut schedule = Schedule::new();
-        schedule.add_system_to_set(Phase::Update, "C", sys_c);
-        schedule.add_system_to_set(Phase::Update, "A", sys_a);
-        schedule.add_system_to_set(Phase::Update, "B", sys_b);
-        schedule.configure_set_order(Phase::Update, "A", "B");
-        schedule.configure_set_order(Phase::Update, "B", "C");
-        schedule.run_once(&mut world);
-
-        let log = world.resource::<Log>();
-        assert_eq!(log.entries, vec!["A", "B", "C"]);
-    }
-
-    #[test]
-    fn add_system_after_run_once_works() {
-        fn add_one(mut counter: ResMut<Counter>) {
-            counter.value += 1;
-        }
-        fn add_ten(mut counter: ResMut<Counter>) {
-            counter.value += 10;
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Counter { value: 0 });
-
-        let mut schedule = Schedule::new();
-        schedule.add_system(Phase::Update, add_one);
-        schedule.run_once(&mut world);
-        assert_eq!(world.resource::<Counter>().value, 1);
-
-        schedule.add_system(Phase::Update, add_ten);
-        schedule.run_once(&mut world);
-        assert_eq!(world.resource::<Counter>().value, 12);
-    }
-
-    #[test]
-    fn adding_new_set_after_run_once_preserves_existing_set_order() {
-        fn sys_a(mut log: ResMut<Log>) {
-            log.entries.push("A".to_string());
-        }
-        fn sys_b(mut log: ResMut<Log>) {
-            log.entries.push("B".to_string());
-        }
-        fn sys_c(mut log: ResMut<Log>) {
-            log.entries.push("C".to_string());
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Log {
-            entries: Vec::new(),
-        });
-
-        let mut schedule = Schedule::new();
-        schedule.add_system_to_set(Phase::Update, "A", sys_a);
-        schedule.add_system_to_set(Phase::Update, "B", sys_b);
-        schedule.run_once(&mut world);
-        assert_eq!(world.resource::<Log>().entries, vec!["A", "B"]);
-
-        world.resource_mut::<Log>().entries.clear();
-        schedule.add_system_to_set(Phase::Update, "C", sys_c);
-        schedule.run_once(&mut world);
-        assert_eq!(world.resource::<Log>().entries, vec!["A", "B", "C"]);
-    }
-
-    #[test]
-    fn configure_set_order_after_run_once_rebuilds_schedule() {
-        fn sys_a(mut log: ResMut<Log>) {
-            log.entries.push("A".to_string());
-        }
-        fn sys_b(mut log: ResMut<Log>) {
-            log.entries.push("B".to_string());
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Log {
-            entries: Vec::new(),
-        });
-
-        let mut schedule = Schedule::new();
-        schedule.add_system_to_set(Phase::Update, "B", sys_b);
-        schedule.add_system_to_set(Phase::Update, "A", sys_a);
-        schedule.run_once(&mut world);
-        assert_eq!(world.resource::<Log>().entries, vec!["B", "A"]);
-
-        world.resource_mut::<Log>().entries.clear();
-        schedule.configure_set_order(Phase::Update, "A", "B");
-        schedule.run_once(&mut world);
-        assert_eq!(world.resource::<Log>().entries, vec!["A", "B"]);
-    }
-
-    #[test]
-    fn set_ordering_is_enforced_for_disjoint_parallel_systems() {
-        fn log() -> &'static std::sync::Mutex<Vec<&'static str>> {
-            static LOG: std::sync::OnceLock<std::sync::Mutex<Vec<&'static str>>> =
-                std::sync::OnceLock::new();
-            LOG.get_or_init(|| std::sync::Mutex::new(Vec::new()))
-        }
-
-        fn sys_a() {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            log().lock().expect("log lock poisoned").push("A");
-        }
-        fn sys_b() {
-            log().lock().expect("log lock poisoned").push("B");
-        }
-
-        log().lock().expect("log lock poisoned").clear();
-
-        let mut world = World::new();
-        let mut schedule = Schedule::new();
-        schedule.add_system_to_set(Phase::Update, "A", sys_a);
-        schedule.add_system_to_set(Phase::Update, "B", sys_b);
-        schedule.configure_set_order(Phase::Update, "A", "B");
-        schedule.run_once(&mut world);
-
-        let entries = log().lock().expect("log lock poisoned").clone();
-        assert_eq!(entries, vec!["A", "B"]);
-    }
-
-    #[test]
-    fn default_set_ordering_participates_in_set_toposort() {
-        fn sys_default(mut log: ResMut<Log>) {
-            log.entries.push("default".to_string());
-        }
-        fn sys_named(mut log: ResMut<Log>) {
-            log.entries.push("named".to_string());
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Log {
-            entries: Vec::new(),
-        });
-
-        let mut schedule = Schedule::new();
-        schedule.add_system_to_set(Phase::Update, "Named", sys_named);
-        schedule.add_system(Phase::Update, sys_default);
-        schedule.configure_set_order(Phase::Update, "", "Named");
-        schedule.run_once(&mut world);
-
-        assert_eq!(world.resource::<Log>().entries, vec!["default", "named"]);
-    }
-
-    #[allow(dead_code)]
-    fn _assert_res_used(_r: Res<Counter>) {}
-    #[allow(dead_code)]
-    fn _assert_position_used(_p: &Position) {}
-
-    // -- Typed SystemSet tests ------------------------------------------------
-
-    struct SetA;
-    impl SystemSet for SetA {
-        fn label() -> &'static str {
-            "SetA"
-        }
-    }
-
-    struct SetB;
-    impl SystemSet for SetB {
-        fn label() -> &'static str {
-            "SetB"
-        }
-    }
-
-    struct SetC;
-    impl SystemSet for SetC {
-        fn label() -> &'static str {
-            "SetC"
-        }
-    }
-
-    #[test]
-    fn typed_set_add_system_in_set() {
-        fn sys_a(mut log: ResMut<Log>) {
-            log.entries.push("A".to_string());
-        }
-        fn sys_b(mut log: ResMut<Log>) {
-            log.entries.push("B".to_string());
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Log {
-            entries: Vec::new(),
-        });
-
-        let mut schedule = Schedule::new();
-        schedule.add_system_in_set::<SetB, _>(Phase::Update, sys_b);
-        schedule.add_system_in_set::<SetA, _>(Phase::Update, sys_a);
-        schedule.configure_set_order_typed::<SetA, SetB>(Phase::Update);
-        schedule.run_once(&mut world);
-
-        let log = world.resource::<Log>();
-        assert_eq!(log.entries, vec!["A", "B"]);
-    }
-
-    #[test]
-    fn typed_set_three_set_ordering() {
-        fn sys_a(mut log: ResMut<Log>) {
-            log.entries.push("A".to_string());
-        }
-        fn sys_b(mut log: ResMut<Log>) {
-            log.entries.push("B".to_string());
-        }
-        fn sys_c(mut log: ResMut<Log>) {
-            log.entries.push("C".to_string());
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Log {
-            entries: Vec::new(),
-        });
-
-        let mut schedule = Schedule::new();
-        schedule.add_system_in_set::<SetC, _>(Phase::Update, sys_c);
-        schedule.add_system_in_set::<SetA, _>(Phase::Update, sys_a);
-        schedule.add_system_in_set::<SetB, _>(Phase::Update, sys_b);
-        schedule.configure_set_order_typed::<SetA, SetB>(Phase::Update);
-        schedule.configure_set_order_typed::<SetB, SetC>(Phase::Update);
-        schedule.run_once(&mut world);
-
-        let log = world.resource::<Log>();
-        assert_eq!(log.entries, vec!["A", "B", "C"]);
-    }
-
-    #[test]
-    fn typed_set_in_set_builder() {
-        use crate::schedule::set::IntoSystemConfig;
-
-        fn sys_a(mut log: ResMut<Log>) {
-            log.entries.push("A".to_string());
-        }
-        fn sys_b(mut log: ResMut<Log>) {
-            log.entries.push("B".to_string());
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Log {
-            entries: Vec::new(),
-        });
-
-        let mut schedule = Schedule::new();
-        schedule.add_system_config(Phase::Update, sys_b.in_set::<SetB>());
-        schedule.add_system_config(Phase::Update, sys_a.in_set::<SetA>());
-        schedule.configure_set_order_typed::<SetA, SetB>(Phase::Update);
-        schedule.run_once(&mut world);
-
-        let log = world.resource::<Log>();
-        assert_eq!(log.entries, vec!["A", "B"]);
-    }
-
-    #[test]
-    fn typed_set_interop_with_string_sets() {
-        fn sys_typed(mut log: ResMut<Log>) {
-            log.entries.push("typed".to_string());
-        }
-        fn sys_string(mut log: ResMut<Log>) {
-            log.entries.push("string".to_string());
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Log {
-            entries: Vec::new(),
-        });
-
-        let mut schedule = Schedule::new();
-        schedule.add_system_in_set::<SetA, _>(Phase::Update, sys_typed);
-        schedule.add_system_to_set(Phase::Update, "SetB", sys_string);
-        schedule.configure_set_order(Phase::Update, SetA::label(), "SetB");
-        schedule.run_once(&mut world);
-
-        let log = world.resource::<Log>();
-        assert_eq!(log.entries, vec!["typed", "string"]);
-    }
-
-    #[test]
-    fn typed_set_mixed_ordering() {
-        fn sys_a(mut log: ResMut<Log>) {
-            log.entries.push("A".to_string());
-        }
-        fn sys_b(mut log: ResMut<Log>) {
-            log.entries.push("B".to_string());
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Log {
-            entries: Vec::new(),
-        });
-
-        let mut schedule = Schedule::new();
-        schedule.add_system_in_set::<SetB, _>(Phase::Update, sys_b);
-        schedule.add_system_to_set(Phase::Update, "SetA", sys_a);
-        schedule.configure_set_order(Phase::Update, "SetA", SetB::label());
-        schedule.run_once(&mut world);
-
-        let log = world.resource::<Log>();
-        assert_eq!(log.entries, vec!["A", "B"]);
-    }
-
-    // -- FixedUpdate multi-iteration tests -----------------------------------
-
-    #[test]
-    fn fixed_update_runs_zero_times_when_delta_too_small() {
-        fn fixed_sys(mut counter: ResMut<Counter>) {
-            counter.value += 1;
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Counter { value: 0 });
-        let mut fs = FixedTimestep::new();
-        fs.fixed_delta_secs = 0.02;
-        fs.delta_secs = 0.01; // less than one fixed step
-        world.insert_resource(fs);
-
-        let mut schedule = Schedule::new();
-        schedule.add_system(Phase::FixedUpdate, fixed_sys);
-        schedule.run_once(&mut world);
-
-        assert_eq!(world.resource::<Counter>().value, 0);
-    }
-
-    #[test]
-    fn fixed_update_runs_once_when_delta_equals_fixed() {
-        fn fixed_sys(mut counter: ResMut<Counter>) {
-            counter.value += 1;
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Counter { value: 0 });
-        let mut fs = FixedTimestep::new();
-        fs.fixed_delta_secs = 0.02;
-        fs.delta_secs = 0.02;
-        world.insert_resource(fs);
-
-        let mut schedule = Schedule::new();
-        schedule.add_system(Phase::FixedUpdate, fixed_sys);
-        schedule.run_once(&mut world);
-
-        assert_eq!(world.resource::<Counter>().value, 1);
-    }
-
-    #[test]
-    fn fixed_update_runs_multiple_times() {
-        fn fixed_sys(mut counter: ResMut<Counter>) {
-            counter.value += 1;
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Counter { value: 0 });
-        let mut fs = FixedTimestep::new();
-        fs.fixed_delta_secs = 0.02;
-        fs.delta_secs = 0.05; // enough for 2 iterations (0.04), remainder 0.01
-        world.insert_resource(fs);
-
-        let mut schedule = Schedule::new();
-        schedule.add_system(Phase::FixedUpdate, fixed_sys);
-        schedule.run_once(&mut world);
-
-        assert_eq!(world.resource::<Counter>().value, 2);
-        // Accumulator should have ~0.01 leftover
-        let acc = world.resource::<FixedTimestep>().accumulator;
-        assert!((acc - 0.01).abs() < 1e-6);
-    }
-
-    #[test]
-    fn fixed_update_accumulates_across_frames() {
-        fn fixed_sys(mut counter: ResMut<Counter>) {
-            counter.value += 1;
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Counter { value: 0 });
-        let mut fs = FixedTimestep::new();
-        fs.fixed_delta_secs = 0.02;
-        fs.delta_secs = 0.015; // not enough for one step
-        world.insert_resource(fs);
-
-        let mut schedule = Schedule::new();
-        schedule.add_system(Phase::FixedUpdate, fixed_sys);
-
-        // Frame 1: accumulator = 0.015, no iteration
-        schedule.run_once(&mut world);
-        assert_eq!(world.resource::<Counter>().value, 0);
-
-        // Frame 2: accumulator = 0.015 + 0.015 = 0.03, one iteration
-        world.resource_mut::<FixedTimestep>().delta_secs = 0.015;
-        schedule.run_once(&mut world);
-        assert_eq!(world.resource::<Counter>().value, 1);
-        let acc = world.resource::<FixedTimestep>().accumulator;
-        assert!((acc - 0.01).abs() < 1e-6);
-    }
-
-    #[test]
-    fn fixed_update_capped_at_max_iterations() {
-        fn fixed_sys(mut counter: ResMut<Counter>) {
-            counter.value += 1;
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Counter { value: 0 });
-        let mut fs = FixedTimestep::new();
-        fs.fixed_delta_secs = 0.02;
-        fs.max_iterations = 4;
-        fs.delta_secs = 1.0; // enough for 50 iterations, but capped at 4
-        world.insert_resource(fs);
-
-        let mut schedule = Schedule::new();
-        schedule.add_system(Phase::FixedUpdate, fixed_sys);
-        schedule.run_once(&mut world);
-
-        assert_eq!(world.resource::<Counter>().value, 4);
-        // Accumulator should be clamped to at most fixed_dt
-        let acc = world.resource::<FixedTimestep>().accumulator;
-        assert!(acc <= 0.02 + 1e-6);
-    }
-
-    #[test]
-    fn fixed_update_in_fixed_update_flag() {
-        fn check_flag(fs: Res<FixedTimestep>, mut log: ResMut<Log>) {
-            log.entries.push(format!("in_fixed={}", fs.in_fixed_update));
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Log {
-            entries: Vec::new(),
-        });
-        let mut fs = FixedTimestep::new();
-        fs.fixed_delta_secs = 0.02;
-        fs.delta_secs = 0.02;
-        world.insert_resource(fs);
-
-        let mut schedule = Schedule::new();
-        schedule.add_system(Phase::FixedUpdate, check_flag);
-        schedule.run_once(&mut world);
-
-        let log = world.resource::<Log>();
-        assert_eq!(log.entries, vec!["in_fixed=true"]);
-        // After run_once completes, flag should be cleared
-        assert!(!world.resource::<FixedTimestep>().in_fixed_update);
-    }
-
-    #[test]
-    fn fixed_update_without_resource_runs_once() {
-        fn fixed_sys(mut counter: ResMut<Counter>) {
-            counter.value += 1;
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Counter { value: 0 });
-        // No FixedTimestep resource inserted
-
-        let mut schedule = Schedule::new();
-        schedule.add_system(Phase::FixedUpdate, fixed_sys);
-        schedule.run_once(&mut world);
-
-        // Legacy behavior: runs exactly once
-        assert_eq!(world.resource::<Counter>().value, 1);
-    }
-
-    #[test]
-    fn fixed_update_commands_flush_between_iterations() {
-        fn spawn_entity(mut cmds: Commands) {
-            cmds.spawn_empty();
-        }
-
-        let mut world = World::new();
-        let mut fs = FixedTimestep::new();
-        fs.fixed_delta_secs = 0.02;
-        fs.delta_secs = 0.06; // 3 iterations
-        world.insert_resource(fs);
-
-        let mut schedule = Schedule::new();
-        schedule.add_system(Phase::FixedUpdate, spawn_entity);
-        schedule.run_once(&mut world);
-
-        // Each iteration spawns 1 entity, commands flush between iterations
-        assert_eq!(world.alive_count(), 3);
-    }
-
-    #[test]
-    fn fixed_update_interleaved_with_other_phases() {
-        fn early_sys(mut log: ResMut<Log>) {
-            log.entries.push("early".to_string());
-        }
-        fn fixed_sys(mut log: ResMut<Log>) {
-            log.entries.push("fixed".to_string());
-        }
-        fn update_sys(mut log: ResMut<Log>) {
-            log.entries.push("update".to_string());
-        }
-
-        let mut world = World::new();
-        world.insert_resource(Log {
-            entries: Vec::new(),
-        });
-        let mut fs = FixedTimestep::new();
-        fs.fixed_delta_secs = 0.02;
-        fs.delta_secs = 0.05; // 2 iterations
-        world.insert_resource(fs);
-
-        let mut schedule = Schedule::new();
-        schedule.add_system(Phase::EarlyUpdate, early_sys);
-        schedule.add_system(Phase::FixedUpdate, fixed_sys);
-        schedule.add_system(Phase::Update, update_sys);
-        schedule.run_once(&mut world);
-
-        let log = world.resource::<Log>();
-        assert_eq!(log.entries, vec!["early", "fixed", "fixed", "update"]);
-    }
-
-    // -- Delayed destroy integration tests -----------------------------------
-
-    #[test]
-    fn delayed_destroy_ticked_during_update_phase() {
-        use crate::command::{CommandQueue, Commands};
-        use crate::world_cell::UnsafeWorldCell;
-
-        let mut world = World::new();
-        let e = world.spawn();
-
-        // Queue a 0.05 s delayed destroy.
-        let mut queue = CommandQueue::new();
-        {
-            let cell = unsafe { UnsafeWorldCell::new(&mut world) };
-            let mut cmds = Commands::new(&mut queue, cell);
-            cmds.despawn_delayed(e, 0.05);
-        }
-        queue.apply(&mut world);
-        assert!(world.is_alive(e));
-
-        // Set up a FixedTimestep so delta_secs is readable by the scheduler.
-        let mut fs = FixedTimestep::new();
-        fs.fixed_delta_secs = 1.0; // large so FixedUpdate never fires
-        fs.delta_secs = 0.03;
-        world.insert_resource(fs);
-
-        let mut schedule = Schedule::new();
-
-        // Frame 1: delta 0.03 -- timer at 0.02, entity still alive.
-        schedule.run_once(&mut world);
-        assert!(world.is_alive(e));
-
-        // Frame 2: delta 0.03 -- timer at -0.01, entity despawned.
-        world.resource_mut::<FixedTimestep>().delta_secs = 0.03;
-        schedule.run_once(&mut world);
-        assert!(!world.is_alive(e));
-    }
-}
+mod tests;

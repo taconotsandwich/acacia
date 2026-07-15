@@ -37,8 +37,8 @@ pub use query::{
 };
 pub use resource::{Resource, Resources};
 pub use schedule::{
-    enable_profiling, take_frame_timings, FixedTimestep, FrameTimingData, IntoSystemConfig, Phase,
-    PhaseExecutor, Schedule, SystemConfig, SystemSet, SystemTimingEntry,
+    enable_profiling, take_frame_timings, ExecutionPlacement, FixedTimestep, FrameTimingData,
+    IntoSystemConfig, Phase, PhaseExecutor, Schedule, SystemConfig, SystemSet, SystemTimingEntry,
 };
 pub use system::param::{EventReader, EventWriter, Query, Res, ResMut};
 pub use system::{FunctionSystem, IntoSystem, System, SystemParam};
