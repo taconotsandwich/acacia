@@ -135,9 +135,10 @@ fn attach_script_storage(
     let mut slot = ScriptSlot::new(GCHandle::from(gc_handle), bits, mask);
     slot.enabled = u8::from(pending_script_enabled(world, e, &type_name));
     let fixed = resolved_blob.unwrap_or_default();
-    let inserted = {
+    let (inserted, revisions_before) = {
         let store = world.resource_mut::<ManagedScriptStore>();
-        match store.adopt_neutralized(e, tid, slot, field_blob_size) {
+        let revisions_before = store.revisions();
+        let inserted = match store.adopt_neutralized(e, tid, slot, field_blob_size) {
             Ok(true) => false,
             Ok(false) => {
                 store
@@ -165,7 +166,8 @@ fn attach_script_storage(
                 ));
                 return Err(StatusCode::InternalError);
             }
-        }
+        };
+        (inserted, revisions_before)
     };
     if inserted {
         if let Some(resolved) = resolved_dynamic.take() {
@@ -184,10 +186,9 @@ fn attach_script_storage(
     let lifecycle_active = authoritative_slot.is_enabled() && world.is_active_in_hierarchy(e);
     world
         .resource_mut::<ManagedScriptStore>()
-        .get_mut(e, tid)
-        .expect("attached script storage is present")
-        .set_lifecycle_active(lifecycle_active);
-    crate::systems::index_attached_script(world, e, tid, &authoritative_slot);
+        .set_lifecycle_active(e, tid, lifecycle_active)
+        .expect("attached script storage is present");
+    crate::systems::index_attached_script(world, e, tid, revisions_before);
     let attachment_identity = world
         .resource::<ManagedScriptStore>()
         .get(e, tid)
@@ -361,10 +362,11 @@ pub unsafe fn acacia_script_remove_placeholder_from_world(
         set_last_error("live managed script must use the detach path");
         return StatusCode::InvalidHandle;
     }
+    let revisions_before = world.resource::<ManagedScriptStore>().revisions();
     world
         .resource_mut::<ManagedScriptStore>()
         .remove(entity, script_type_id);
-    crate::systems::remove_indexed_script(world, entity, script_type_id);
+    crate::systems::remove_indexed_script(world, entity, script_type_id, revisions_before);
     let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
     if let Err(error) = super::packet::script_owner_removed(world, entity_bits, script_type_id.0) {
         set_last_error(&format!(
@@ -422,6 +424,7 @@ fn detach_script_storage(
     });
     dispatch_controls(world, &controls);
 
+    let revisions_before = world.resource::<ManagedScriptStore>().revisions();
     if remove_native_fields {
         world.resource_mut::<ManagedScriptStore>().remove(e, tid);
     } else {
@@ -429,7 +432,7 @@ fn detach_script_storage(
             .resource_mut::<ManagedScriptStore>()
             .neutralize(e, tid);
     }
-    crate::systems::remove_indexed_script(world, e, tid);
+    crate::systems::remove_indexed_script(world, e, tid, revisions_before);
 
     if let Err(error) = super::packet::script_owner_removed(world, bits, tid.0) {
         let message = format!("script storage epoch exhausted during detach: {error}");
@@ -493,11 +496,12 @@ pub extern "C" fn acacia_script_set_enabled(
 
         let new_enabled = bool::from(enabled);
         let new_lifecycle_active = new_enabled && world.is_active_in_hierarchy(e);
-        let (gc, old_enabled, old_lifecycle_active) = {
-            let Some(entry) = world
-                .get_resource_mut::<ManagedScriptStore>()
-                .and_then(|store| store.get_mut(e, tid))
-            else {
+        let (gc, old_enabled, old_lifecycle_active, revisions_before) = {
+            let Some(store) = world.get_resource_mut::<ManagedScriptStore>() else {
+                set_last_error("script not found on entity");
+                return StatusCode::ScriptNotFound;
+            };
+            let Some(entry) = store.get(e, tid) else {
                 set_last_error("script not found on entity");
                 return StatusCode::ScriptNotFound;
             };
@@ -512,17 +516,27 @@ pub extern "C" fn acacia_script_set_enabled(
             }
             let gc_handle = slot.gc_handle;
             let old_lifecycle_active = entry.is_lifecycle_active();
-            let old_enabled = entry.set_enabled(new_enabled);
+            let revisions_before = store.revisions();
+            let old_enabled = store
+                .set_enabled(e, tid, new_enabled)
+                .expect("script entry was checked above");
             if old_enabled != new_enabled {
-                entry.set_lifecycle_active(new_lifecycle_active);
+                store
+                    .set_lifecycle_active(e, tid, new_lifecycle_active)
+                    .expect("script entry was checked above");
             }
-            (gc_handle, old_enabled, old_lifecycle_active)
+            (
+                gc_handle,
+                old_enabled,
+                old_lifecycle_active,
+                revisions_before,
+            )
         };
 
         if old_enabled == new_enabled {
             return StatusCode::Ok;
         }
-        crate::systems::set_indexed_enabled(world, e, tid, new_enabled);
+        crate::systems::set_indexed_enabled(world, e, tid, new_enabled, revisions_before);
         let bits = (e.generation() as u64) << 32 | e.index() as u64;
         let entry = DispatchLifecycleEntry {
             gc_handle: gc,

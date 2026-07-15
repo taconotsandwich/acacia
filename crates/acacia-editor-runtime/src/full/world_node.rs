@@ -591,12 +591,10 @@ fn apply_script_application(
             let store = world
                 .get_resource_mut::<ManagedScriptStore>()
                 .expect("preflighted managed script store disappeared");
-            let entry = store
-                .get_mut(entity, desired.type_id)
+            let fixed_fields = store
+                .fixed_fields_mut(entity, desired.type_id)
                 .expect("preflighted managed script entry disappeared");
-            entry
-                .fixed_fields_mut()
-                .copy_from_slice(&desired.fixed_fields);
+            fixed_fields.copy_from_slice(&desired.fixed_fields);
             store
                 .dynamic_fields_mut(entity)
                 .expect("managed script entity owns dynamic fields")
@@ -613,9 +611,8 @@ fn apply_script_application(
             }
             if existing.gc_handle == 0 {
                 store
-                    .get_mut(entity, desired.type_id)
-                    .expect("managed script placeholder remains present")
-                    .set_enabled(desired.enabled);
+                    .set_enabled(entity, desired.type_id, desired.enabled)
+                    .expect("managed script placeholder remains present");
                 pending.insert_existing_native(desired.canonical_name.clone());
                 pending.set_enabled(&desired.canonical_name, desired.enabled);
             } else if existing.enabled != desired.enabled {

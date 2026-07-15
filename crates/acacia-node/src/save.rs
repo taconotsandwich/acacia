@@ -1656,9 +1656,8 @@ mod tests {
         );
         world
             .resource_mut::<ManagedScriptStore>()
-            .get_mut(entity, script_type_id)
-            .unwrap()
-            .set_enabled(false);
+            .set_enabled(entity, script_type_id, false)
+            .unwrap();
         let mut pending = PendingScriptFields::default();
         pending.insert_authored(
             "EnemyAI".to_string(),
@@ -2190,9 +2189,8 @@ mod tests {
         );
         let store = world.resource_mut::<ManagedScriptStore>();
         store
-            .get_mut(entity, ScriptTypeId(type_id))
-            .unwrap()
-            .set_enabled(false);
+            .set_enabled(entity, ScriptTypeId(type_id), false)
+            .unwrap();
         store.neutralize(entity, ScriptTypeId(type_id));
 
         let tree = save_node(&world, &registry, Uuid::new_v4(), "Clone", &[entity]).unwrap();

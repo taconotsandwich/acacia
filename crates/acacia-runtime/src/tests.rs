@@ -1380,9 +1380,8 @@ unsafe extern "C" fn attach_batch_awake(_gc_handle: u64, entity_bits: u64) {
             acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_A));
         world
             .resource_mut::<acacia_scripting_core::ManagedScriptStore>()
-            .get_mut(entity, script_type)
+            .fixed_fields_mut(entity, script_type)
             .unwrap()
-            .fixed_fields_mut()
             .fill(0);
         acacia_scripting::ffi::script::collect_deferred_script_references_from_world(world, entity)
     })
@@ -1721,9 +1720,8 @@ fn attach_batch_defers_awake_collection_until_all_script_roots_are_attached() {
         acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_B));
     world
         .resource_mut::<acacia_scripting_core::ManagedScriptStore>()
-        .get_mut(entity, script_b)
+        .fixed_fields_mut(entity, script_b)
         .unwrap()
-        .fixed_fields_mut()
         .fill(0);
     ATTACH_BATCH_COLLECTED.lock().unwrap().clear();
     let count = acacia_scripting::ffi::script::collect_deferred_script_references_from_world(

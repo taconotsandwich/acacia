@@ -403,6 +403,7 @@ fn attach_indexed_script(
     let mut slot = ScriptSlot::new(GCHandle(gc_handle), entity_bits(entity), mask);
     slot.started = 1;
 
+    let revisions_before = world.resource::<ManagedScriptStore>().revisions();
     world
         .resource_mut::<ManagedScriptStore>()
         .insert(
@@ -412,7 +413,7 @@ fn attach_indexed_script(
             0,
         )
         .expect("hot-attached script storage");
-    index_attached_script(world, entity, script_type_id, &slot);
+    index_attached_script(world, entity, script_type_id, revisions_before);
 }
 
 fn is_script_started(world: &World, entity: Entity, script_type_id: ScriptTypeId) -> bool {
@@ -1085,11 +1086,12 @@ fn practical_mixed_script_workloads_dispatch_deterministically_at_product_scale(
         assert_eq!(late_count() as usize, expected_late + wave_size);
 
         for entity in &wave_entities {
+            let revisions_before = world.resource::<ManagedScriptStore>().revisions();
             assert!(world
                 .resource_mut::<ManagedScriptStore>()
                 .remove(*entity, wave_type)
                 .is_some());
-            remove_indexed_script(&mut world, *entity, wave_type);
+            remove_indexed_script(&mut world, *entity, wave_type, revisions_before);
         }
         assert_eq!(
             world.resource::<ScriptDispatchIndex>().len(),
@@ -1407,9 +1409,8 @@ fn fixed_blob_storage_is_not_part_of_batch_dispatch() {
 
     world
         .resource_mut::<ManagedScriptStore>()
-        .get_mut(entity, tid)
+        .fixed_fields_mut(entity, tid)
         .unwrap()
-        .fixed_fields_mut()
         .fill(0xA5);
 
     script_update(&mut world, 0.016);
@@ -1554,11 +1555,12 @@ fn managed_script_removal_prunes_live_entity_from_dispatch_index() {
     assert_eq!(update_count(), 1);
     assert_eq!(world.resource::<ScriptDispatchIndex>().len(), 1);
 
+    let revisions_before = world.resource::<ManagedScriptStore>().revisions();
     assert!(world
         .resource_mut::<ManagedScriptStore>()
         .remove(entity, script_type)
         .is_some());
-    remove_indexed_script(&mut world, entity, script_type);
+    remove_indexed_script(&mut world, entity, script_type, revisions_before);
     reset_counts();
     script_late_update(&mut world, 0.016);
 

@@ -485,9 +485,8 @@ mod tests {
         insert_script(&mut world, entity, type_id, 100, mask);
         world
             .resource_mut::<ManagedScriptStore>()
-            .get_mut(entity, type_id)
-            .unwrap()
-            .set_lifecycle_active(false);
+            .set_lifecycle_active(entity, type_id, false)
+            .unwrap();
 
         fire_entity_script_teardown(&mut world, entity);
 

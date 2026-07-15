@@ -418,9 +418,8 @@ fn patch_script(
     if fixed_changed {
         world
             .resource_mut::<ManagedScriptStore>()
-            .get_mut(entity, script_type_id)
+            .fixed_fields_mut(entity, script_type_id)
             .expect("script storage was prevalidated")
-            .fixed_fields_mut()
             .copy_from_slice(&fixed);
     }
     if let Some(staged) = staged_dynamic {

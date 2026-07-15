@@ -246,13 +246,11 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
             .apply_prepared(revisions);
         let script_type_id = ScriptTypeId(identity.type_id);
         let store = world.resource_mut::<ManagedScriptStore>();
-        let script = store
-            .get_mut(entity, script_type_id)
+        let fixed_fields = store
+            .fixed_fields_mut(entity, script_type_id)
             .expect("script storage was preflighted immediately before COMMIT");
-        if script.fixed_fields() != source_payload.fixed() {
-            script
-                .fixed_fields_mut()
-                .copy_from_slice(source_payload.fixed());
+        if fixed_fields != source_payload.fixed() {
+            fixed_fields.copy_from_slice(source_payload.fixed());
         }
         if let Some(staged) = staged_dynamic {
             store

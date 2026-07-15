@@ -1004,9 +1004,8 @@ fn prepare_preserves_roots_from_a_neutral_managed_script_entry() {
     fixture
         .world
         .resource_mut::<ManagedScriptStore>()
-        .get_mut(fixture.entity, ScriptTypeId(TYPE_B))
+        .fixed_fields_mut(fixture.entity, ScriptTypeId(TYPE_B))
         .unwrap()
-        .fixed_fields_mut()
         .copy_from_slice(&retained.reference_id.to_le_bytes());
     fixture
         .world

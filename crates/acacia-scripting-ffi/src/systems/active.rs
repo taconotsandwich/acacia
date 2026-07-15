@@ -30,16 +30,18 @@ pub fn dispatch_active_transitions(world: &mut World) {
         scratch.transitions.drain(..)
     {
         let current_attachment = world
-            .get_resource_mut::<acacia_scripting_core::ManagedScriptStore>()
-            .and_then(|store| store.get_mut(attachment.key.entity, attachment.key.script_type_id))
-            .filter(|entry| {
+            .get_resource::<acacia_scripting_core::ManagedScriptStore>()
+            .and_then(|store| store.get(attachment.key.entity, attachment.key.script_type_id))
+            .is_some_and(|entry| {
                 entry.attachment_identity() == attachment.attachment_identity
                     && entry.slot().gc_handle == gc_handle
             });
-        let Some(entry) = current_attachment else {
+        if !current_attachment {
             continue;
-        };
-        entry.set_lifecycle_active(active);
+        }
+        world
+            .resource_mut::<acacia_scripting_core::ManagedScriptStore>()
+            .set_lifecycle_active(attachment.key.entity, attachment.key.script_type_id, active);
 
         let control = if active {
             ScriptDispatchControl::Enable

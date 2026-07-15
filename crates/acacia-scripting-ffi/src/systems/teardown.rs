@@ -77,6 +77,10 @@ pub fn install_script_teardown_observer(world: &mut World) {
 ///   further entities and re-enter this observer) runs in a clean context.
 fn run_despawn_teardown(world: &mut World, entity: Entity) {
     let entity_bits = ((entity.generation() as u64) << 32) | entity.index() as u64;
+    let revisions_before = world
+        .get_resource::<acacia_scripting_core::ManagedScriptStore>()
+        .map(acacia_scripting_core::ManagedScriptStore::revisions)
+        .unwrap_or_default();
     mark_entity_retiring(world, entity);
     match world_ptr::enter_world_ptr(world as *mut World) {
         Some(guard) => {
@@ -85,7 +89,7 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
             {
                 let _deferred = DeferredDispatchGuard::enter();
                 run_entity_teardown_payload(world, entity, entity_bits);
-                super::index::remove_indexed_entity(world, entity);
+                super::index::remove_indexed_entity(world, entity, revisions_before);
             }
             // Close the dispatch window (clear the world pointer, exit deferred)
             // before flushing so any despawns triggered by the flush re-enter
@@ -98,7 +102,7 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
             // pointer under an exclusive borrow. Fire directly; re-entrant world
             // access is blocked by that borrow, matching detach.
             run_entity_teardown_payload(world, entity, entity_bits);
-            super::index::remove_indexed_entity(world, entity);
+            super::index::remove_indexed_entity(world, entity, revisions_before);
         }
     }
 }

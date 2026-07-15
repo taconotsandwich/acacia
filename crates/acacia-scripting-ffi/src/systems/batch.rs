@@ -95,19 +95,22 @@ pub(super) fn build_tick_batch(
 /// out before any script is marked started, while contained (ordinary) script
 /// exceptions still leave every enabled script marked.
 pub(super) fn mark_started(world: &mut World, started: &[DispatchAttachmentKey]) {
+    let Some(store) = world.get_resource_mut::<ManagedScriptStore>() else {
+        return;
+    };
+    let revisions_before = store.revisions();
     for attachment in started {
-        if let Some(entry) = world
-            .get_resource_mut::<ManagedScriptStore>()
-            .and_then(|store| store.get_mut(attachment.key.entity, attachment.key.script_type_id))
-        {
-            if entry.attachment_identity() != attachment.attachment_identity {
-                continue;
-            }
-            entry.mark_started();
-        }
+        store.mark_started(
+            attachment.key.entity,
+            attachment.key.script_type_id,
+            attachment.attachment_identity,
+        );
     }
+    let revisions_after = store.revisions();
     if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
-        index.mark_started(started);
+        if index.accept_state_change(revisions_before, revisions_after) {
+            index.mark_started(started);
+        }
     }
 }
 
@@ -162,6 +165,7 @@ mod tests {
         assert_eq!(started.len(), 1);
 
         let replacement_slot = ScriptSlot::new(GCHandle(22), entity_bits, mask);
+        let revisions_before = world.resource::<ManagedScriptStore>().revisions();
         let store = world.resource_mut::<ManagedScriptStore>();
         store.remove(entity, script_type_id).unwrap();
         store
@@ -172,7 +176,7 @@ mod tests {
                 0,
             )
             .unwrap();
-        index_attached_script(&mut world, entity, script_type_id, &replacement_slot);
+        index_attached_script(&mut world, entity, script_type_id, revisions_before);
 
         mark_started(&mut world, &started);
         assert!(ensure_dispatch_index(&mut world));

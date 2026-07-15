@@ -31,6 +31,7 @@ pub use field_map::{DictionaryUpsertOutcome, HashCollectionError};
 pub use host_marker::acacia_ffi_main_program_marker;
 pub use managed_script_store::{
     ClonedManagedScript, ManagedScriptEntry, ManagedScriptStore, ManagedScriptStoreError,
+    ManagedScriptStoreRevisions,
 };
 pub use pending_script_fields::{PendingScriptFieldOrigin, PendingScriptFields};
 pub use reference_table::{

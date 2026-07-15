@@ -409,9 +409,8 @@ fn identical_type_reregistration_reuses_native_storage_metadata() {
     let fixed = 0x0123_4567_89ab_cdefu64.to_le_bytes();
     world
         .resource_mut::<ManagedScriptStore>()
-        .get_mut(entity, type_id)
+        .fixed_fields_mut(entity, type_id)
         .expect("managed script entry")
-        .fixed_fields_mut()
         .copy_from_slice(&fixed);
     let schema = world.resource::<FieldMapResource>().reference_schema();
     ScriptReferenceTable::register(&mut world);
@@ -456,9 +455,8 @@ fn mismatched_blob_reregistration_fails_without_mutating_native_storage() {
     let fixed = 0xfedc_ba98_7654_3210u64.to_le_bytes();
     world
         .resource_mut::<ManagedScriptStore>()
-        .get_mut(entity, type_id)
+        .fixed_fields_mut(entity, type_id)
         .expect("managed script entry")
-        .fixed_fields_mut()
         .copy_from_slice(&fixed);
     let registry_len = world.component_registry().iter().count();
 
@@ -1481,11 +1479,9 @@ fn disabled_neutralized_adoption_does_not_dispatch_enable() {
     if world.get_resource::<ManagedScriptStore>().is_none() {
         world.insert_resource(ManagedScriptStore::new());
     }
-    let mut placeholder = ManagedScriptEntry::new(
-        ScriptSlot::new(GCHandle(0), entity.0, CallbackMask::ALL),
-        Vec::new(),
-    );
-    placeholder.set_enabled(false);
+    let mut slot = ScriptSlot::new(GCHandle(0), entity.0, CallbackMask::ALL);
+    slot.enabled = 0;
+    let placeholder = ManagedScriptEntry::new(slot, Vec::new());
     world
         .resource_mut::<ManagedScriptStore>()
         .insert(native_entity, ScriptTypeId::from(TYPE_ID), placeholder, 0)
@@ -3360,12 +3356,11 @@ fn clone_field_values_are_independent_of_later_source_mutation() {
 
     world
         .resource_mut::<ManagedScriptStore>()
-        .get_mut(
+        .fixed_fields_mut(
             acacia_core::Entity::from(source),
             ScriptTypeId::from(TYPE_ID),
         )
         .expect("source managed script")
-        .fixed_fields_mut()
         .copy_from_slice(&9.0f32.to_le_bytes());
 
     // The clone's staged fields captured the value at clone time and are unaffected.
