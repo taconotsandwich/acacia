@@ -1,0 +1,299 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::num::NonZeroU64;
+
+use acacia_ecs::World;
+use acacia_scripting_core::field_map::FieldMapResource;
+use acacia_scripting_core::{
+    DynamicFieldEncoding, DynamicScriptFields, ManagedScriptStore, ReferenceId, ReferenceOwnerId,
+    ScriptReferenceTable, ScriptTypeId,
+};
+
+use super::super::ecs_ir_wire::EcsIrScriptKey;
+use super::super::entity::NetworkEntityId;
+use super::super::script::{
+    encode_script_snapshot, extract_script_snapshot, ScriptFieldRecord, ScriptFieldStorage,
+    ScriptRecordSchema, ScriptReplicationCatalog,
+};
+use super::super::script_reference::{
+    detach_script_reference_fields, NetworkReferenceId, MAX_NETWORK_REFERENCES_PER_ENTITY,
+    MAX_NETWORK_REFERENCE_ID,
+};
+use super::current::{CurrentScripts, RuntimeScriptStorage};
+use super::errors::EcsIrServerError;
+use super::MAX_ECS_IR_SERVER_REFERENCE_IDENTITIES;
+
+#[derive(Default)]
+pub(super) struct ServerReferenceIdentities {
+    pub(super) entities: BTreeMap<NetworkEntityId, EntityReferenceIdentities>,
+    pub(super) total_assignments: usize,
+}
+
+impl ServerReferenceIdentities {
+    pub(super) fn clear(&mut self) {
+        self.entities.clear();
+        self.total_assignments = 0;
+    }
+
+    pub(super) fn reconcile(&mut self, world: &World, current: &CurrentScripts) {
+        self.retain_entities(&current.entities);
+        for (network_entity, identities) in &mut self.entities {
+            let local_entity = current
+                .local_entities
+                .get(network_entity)
+                .expect("retained network entity has a local entity");
+            if let Some(table) = world.get_component::<ScriptReferenceTable>(*local_entity) {
+                let removed = identities.reconcile_table(table);
+                self.total_assignments -= removed;
+            } else {
+                let removed = identities.clear_owner();
+                self.total_assignments -= removed;
+            }
+        }
+    }
+
+    pub(super) fn retain_entities(&mut self, present: &BTreeSet<NetworkEntityId>) {
+        let mut removed = 0usize;
+        self.entities.retain(|network_entity, identities| {
+            let retained = present.contains(network_entity);
+            if !retained {
+                removed += identities.assignments.len();
+            }
+            retained
+        });
+        self.total_assignments -= removed;
+    }
+
+    pub(super) fn network_id_for(
+        &mut self,
+        network_entity: NetworkEntityId,
+        owner: ReferenceOwnerId,
+        source_id: ReferenceId,
+    ) -> Result<NetworkReferenceId, EcsIrServerError> {
+        let identities = self.entities.entry(network_entity).or_default();
+        let removed = identities.select_owner(owner);
+        self.total_assignments -= removed;
+        let key = (owner, source_id);
+        if let Some(network_id) = identities.assignments.get(&key) {
+            return Ok(*network_id);
+        }
+        if identities.assignments.len() >= MAX_NETWORK_REFERENCES_PER_ENTITY {
+            return Err(EcsIrServerError::ReferenceIdentityCapacity {
+                entity: network_entity,
+                limit: MAX_NETWORK_REFERENCES_PER_ENTITY,
+            });
+        }
+        if self.total_assignments >= MAX_ECS_IR_SERVER_REFERENCE_IDENTITIES {
+            return Err(EcsIrServerError::AggregateReferenceIdentityLimit {
+                limit: MAX_ECS_IR_SERVER_REFERENCE_IDENTITIES,
+            });
+        }
+        let network_id = identities.allocate_network_id(network_entity)?;
+        identities.assignments.insert(key, network_id);
+        self.total_assignments += 1;
+        Ok(network_id)
+    }
+}
+
+pub(super) struct EntityReferenceIdentities {
+    pub(super) active_owner: Option<ReferenceOwnerId>,
+    pub(super) next_network_id: Option<NonZeroU64>,
+    pub(super) assignments: BTreeMap<(ReferenceOwnerId, ReferenceId), NetworkReferenceId>,
+}
+
+impl Default for EntityReferenceIdentities {
+    fn default() -> Self {
+        Self {
+            active_owner: None,
+            next_network_id: Some(NonZeroU64::MIN),
+            assignments: BTreeMap::new(),
+        }
+    }
+}
+
+impl EntityReferenceIdentities {
+    fn allocate_network_id(
+        &mut self,
+        network_entity: NetworkEntityId,
+    ) -> Result<NetworkReferenceId, EcsIrServerError> {
+        let raw = self
+            .next_network_id
+            .ok_or(EcsIrServerError::ReferenceIdentityExhausted {
+                entity: network_entity,
+            })?;
+        let network_id = NetworkReferenceId::new(raw.get()).ok_or(
+            EcsIrServerError::ReferenceIdentityExhausted {
+                entity: network_entity,
+            },
+        )?;
+        self.next_network_id = raw
+            .get()
+            .checked_add(1)
+            .filter(|next| *next <= MAX_NETWORK_REFERENCE_ID)
+            .and_then(NonZeroU64::new);
+        Ok(network_id)
+    }
+
+    fn reconcile_table(&mut self, table: &ScriptReferenceTable) -> usize {
+        let owner = table.owner();
+        let mut removed = self.select_owner(owner);
+        let before = self.assignments.len();
+        self.assignments.retain(|(entry_owner, source_id), _| {
+            *entry_owner == owner && table.get(*source_id).is_some()
+        });
+        removed += before - self.assignments.len();
+        removed
+    }
+
+    fn select_owner(&mut self, owner: ReferenceOwnerId) -> usize {
+        if self.active_owner != Some(owner) {
+            let removed = self.assignments.len();
+            self.assignments.clear();
+            self.active_owner = Some(owner);
+            removed
+        } else {
+            0
+        }
+    }
+
+    fn clear_owner(&mut self) -> usize {
+        let removed = self.assignments.len();
+        self.assignments.clear();
+        self.active_owner = None;
+        removed
+    }
+}
+
+pub(super) fn materialize_script_snapshot(
+    world: &World,
+    catalog: &ScriptReplicationCatalog,
+    key: EcsIrScriptKey,
+    runtime: RuntimeScriptStorage,
+    reference_identities: &mut ServerReferenceIdentities,
+) -> Result<Vec<u8>, EcsIrServerError> {
+    let schema =
+        catalog
+            .record(key.script_type_id())
+            .ok_or(EcsIrServerError::MissingCatalogScript {
+                script_type_id: key.script_type_id(),
+            })?;
+    let scripts = world
+        .get_resource::<ManagedScriptStore>()
+        .ok_or(EcsIrServerError::MissingResource("ManagedScriptStore"))?;
+    let entry = scripts
+        .get(runtime.entity, ScriptTypeId(key.script_type_id()))
+        .ok_or(EcsIrServerError::MissingManagedScript {
+            entity: runtime.entity,
+            script_type_id: key.script_type_id(),
+        })?;
+    if entry.fixed_fields().len() != schema.fixed_blob_size() {
+        return Err(EcsIrServerError::RuntimeBlobSizeMismatch {
+            script_type_id: key.script_type_id(),
+            expected: schema.fixed_blob_size(),
+            actual: entry.fixed_fields().len(),
+        });
+    }
+    let needs_fixed = schema
+        .fields()
+        .iter()
+        .any(|field| field.storage() == ScriptFieldStorage::Fixed);
+    let fixed_blob = needs_fixed.then_some(entry.fixed_fields());
+    let dynamic_fields = scripts.dynamic_fields(runtime.entity);
+    let reference_fields =
+        collect_reference_field_records(schema, fixed_blob, dynamic_fields, key.script_type_id())?;
+    let detached = if reference_fields.is_empty() {
+        None
+    } else {
+        let reference_schema = world
+            .get_resource::<FieldMapResource>()
+            .ok_or(EcsIrServerError::MissingResource("FieldMapResource"))?
+            .reference_schema();
+        let empty_table;
+        let table = match world.get_component::<ScriptReferenceTable>(runtime.entity) {
+            Some(table) => table,
+            None => {
+                empty_table = ScriptReferenceTable::new(reference_schema.clone());
+                &empty_table
+            }
+        };
+        let mut identity_error = None;
+        let result = detach_script_reference_fields(
+            schema,
+            &reference_fields,
+            reference_schema.as_ref(),
+            table,
+            |source_id| match reference_identities.network_id_for(
+                key.entity(),
+                table.owner(),
+                source_id,
+            ) {
+                Ok(network_id) => Some(network_id),
+                Err(error) => {
+                    identity_error = Some(error);
+                    None
+                }
+            },
+        );
+        if let Some(error) = identity_error {
+            return Err(error);
+        }
+        Some(result?)
+    };
+    let snapshot = extract_script_snapshot(
+        catalog,
+        key.entity(),
+        key.script_type_id(),
+        fixed_blob,
+        dynamic_fields,
+        detached,
+    )?;
+    Ok(encode_script_snapshot(&snapshot)?)
+}
+
+fn collect_reference_field_records(
+    schema: &ScriptRecordSchema,
+    fixed_blob: Option<&[u8]>,
+    dynamic_fields: Option<&DynamicScriptFields>,
+    script_type_id: u64,
+) -> Result<Vec<ScriptFieldRecord>, EcsIrServerError> {
+    let mut records = Vec::new();
+    for field in schema
+        .fields()
+        .iter()
+        .filter(|field| field.contains_reference_ordinals())
+    {
+        let bytes = match field.storage() {
+            ScriptFieldStorage::Fixed => {
+                let blob =
+                    fixed_blob.ok_or(EcsIrServerError::MissingFixedStorage { script_type_id })?;
+                let offset = field.fixed_offset().expect("fixed field offset");
+                let size = field.fixed_size().expect("fixed field size");
+                blob[offset..offset + size].to_vec()
+            }
+            ScriptFieldStorage::Dynamic => {
+                let storage = dynamic_fields
+                    .ok_or(EcsIrServerError::MissingDynamicStorage { script_type_id })?;
+                let metadata = field.dynamic_entry().expect("dynamic field metadata");
+                let value = storage.get(script_type_id, &metadata.name).ok_or_else(|| {
+                    EcsIrServerError::MissingDynamicField {
+                        script_type_id,
+                        field_name: metadata.name.clone(),
+                    }
+                })?;
+                if value.encoding != DynamicFieldEncoding::Binary {
+                    return Err(EcsIrServerError::NonCanonicalDynamicEncoding {
+                        script_type_id,
+                        field_name: metadata.name.clone(),
+                    });
+                }
+                value.bytes.clone()
+            }
+        };
+        records.push(ScriptFieldRecord::try_new(
+            field.field_id().get(),
+            field.storage(),
+            field.predict(),
+            bytes,
+        )?);
+    }
+    Ok(records)
+}
