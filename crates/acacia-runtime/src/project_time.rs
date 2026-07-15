@@ -111,7 +111,7 @@ mod tests {
     #[test]
     fn authored_3d_physics_rate_configures_the_canonical_clock() {
         let dir = tempfile::tempdir().unwrap();
-        let settings_dir = dir.path().join("ProjectSettings");
+        let settings_dir = acacia_app::SettingsScope::Project.directory(dir.path());
         std::fs::create_dir_all(&settings_dir).unwrap();
         std::fs::write(
             settings_dir.join("physics.acaciadata"),
@@ -159,7 +159,7 @@ mod tests {
 
         assert_eq!(
             error,
-            "ProjectSettings/physics.acaciadata fixed_timestep must be finite and within 0.00001..=0.1 seconds"
+            "settings/project/physics.acaciadata fixed_timestep must be finite and within 0.00001..=0.1 seconds"
         );
     }
 
