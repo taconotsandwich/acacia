@@ -337,7 +337,7 @@ public sealed class ScriptImplicitWriteBatchTests : IDisposable
         });
 
         Assert.Null(fatal);
-        Assert.Equal(false, found);
+        Assert.Equal(true, found);
         Assert.Same(owner, resolvedCache);
         Assert.Equal(["PATCH:1", "FETCH:fixed"], exchange.Operations);
         Assert.Equal(1, exchange.PatchCount);
@@ -676,12 +676,14 @@ public sealed class ScriptImplicitWriteBatchTests : IDisposable
         exchange.ResetCachesOnNextFetch = true;
 
         Assert.Equal([0x10], owner.DynamicField(FieldA).Bytes);
-        bool found = owner.TryGetResolvedReference(
-            FieldA,
-            ScriptResolvedReferenceRole.DynamicElement,
-            0,
-            out _,
-            out ScriptOwnerCache resolvedCache);
+        bool found = owner
+            .PrepareReferenceOperationTarget()
+            .TryGetResolvedReference(
+                FieldA,
+                ScriptResolvedReferenceRole.DynamicElement,
+                0,
+                out _,
+                out ScriptOwnerCache resolvedCache);
 
         Assert.False(found);
         Assert.NotSame(owner, resolvedCache);

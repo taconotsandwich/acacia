@@ -413,21 +413,29 @@ public sealed class ScriptOwnerCacheEpochTests : IDisposable
         var target = new object();
         RuntimeGCHandle handle = RuntimeGCHandle.Alloc(target);
         ulong handleBits = unchecked((ulong)RuntimeGCHandle.ToIntPtr(handle).ToInt64());
-        PlayModeRuntime.TrackGCHandle(handleBits);
         bool released = false;
+        ulong releasedHandle = 0;
         try
         {
+            PlayModeRuntime.FreeGCHandleForTests = candidateHandle =>
+            {
+                releasedHandle = candidateHandle;
+                handle.Free();
+                released = true;
+            };
+            PlayModeRuntime.TrackGCHandle(handleBits);
             Assert.Throws<ScriptDispatchFatalException>(() =>
                 ScriptBridge.InvokeDestroy(handleBits, EpochExchange.OwnerB.EntityBits));
-            released = true;
             ScriptBridge.InvokeEntityDestroyed(EpochExchange.OwnerB.EntityBits);
 
             Assert.Throws<InvalidOperationException>(() => cache.DynamicField(FieldId));
-            Assert.Null(handle.Target);
+            Assert.True(released);
+            Assert.Equal(handleBits, releasedHandle);
             Assert.Null(AcaciaScript.Current);
         }
         finally
         {
+            PlayModeRuntime.FreeGCHandleForTests = null;
             if (!released)
                 handle.Free();
             ScriptOwnerCache.EvictAll();
