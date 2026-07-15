@@ -8,6 +8,7 @@ fn attach_preserves_disabled_pending_attachment_state() {
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
+            network_schema_id: 0,
             type_aliases: Vec::new(),
             blob_size: 0,
             blob_alignment: 1,
@@ -51,18 +52,21 @@ fn attach_seeds_fixed_defaults_before_partial_toml_overlay() {
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
+            network_schema_id: 0,
             type_aliases: vec![],
             blob_size: 8,
             blob_alignment: 4,
             fields: vec![
                 FieldEntry {
                     type_tag: 0,
+                    replication: Default::default(),
                     ecs_offset: 0,
                     name: "speed".to_string(),
                     aliases: vec![],
                 },
                 FieldEntry {
                     type_tag: 1,
+                    replication: Default::default(),
                     ecs_offset: 4,
                     name: "health".to_string(),
                     aliases: vec![],
@@ -106,11 +110,13 @@ fn attach_parses_authored_toml_even_when_its_length_matches_blob_size() {
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
+            network_schema_id: 0,
             type_aliases: vec![],
             blob_size: 12,
             blob_alignment: 4,
             fields: vec![FieldEntry {
                 type_tag: 0,
+                replication: Default::default(),
                 ecs_offset: 0,
                 name: "speed".to_string(),
                 aliases: vec![],
@@ -152,11 +158,13 @@ fn attach_uses_explicit_materialized_blob_origin_verbatim() {
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
+            network_schema_id: 0,
             type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
                 type_tag: 0,
+                replication: Default::default(),
                 ecs_offset: 0,
                 name: "speed".to_string(),
                 aliases: vec![],
@@ -195,11 +203,13 @@ fn failed_materialized_attach_is_atomic_and_retry_succeeds() {
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
+            network_schema_id: 0,
             type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
                 type_tag: 0,
+                replication: Default::default(),
                 ecs_offset: 0,
                 name: "speed".to_string(),
                 aliases: vec![],
@@ -251,11 +261,13 @@ fn invalid_authored_fixed_fields_fail_atomically_and_can_be_retried() {
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
+            network_schema_id: 0,
             type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
                 type_tag: 1,
+                replication: Default::default(),
                 ecs_offset: 0,
                 name: "count".to_string(),
                 aliases: vec![],

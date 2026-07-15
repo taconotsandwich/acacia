@@ -419,6 +419,7 @@ fn field_map_load_rejects_historical_alias_as_runtime_registration() {
     let entry = acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: canonical_type_id,
         layout_fingerprint: 0,
+        network_schema_id: 0,
         type_aliases: vec![stale_type_id.0],
         blob_size: 0,
         blob_alignment: 1,
@@ -449,6 +450,7 @@ fn sealed_field_map_accepts_exact_registration_and_rejects_alias_rewrite() {
     let entry = acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: canonical_type_id.0,
         layout_fingerprint: 0,
+        network_schema_id: 0,
         type_aliases: vec![alias_type_id.0],
         blob_size: 0,
         blob_alignment: 1,

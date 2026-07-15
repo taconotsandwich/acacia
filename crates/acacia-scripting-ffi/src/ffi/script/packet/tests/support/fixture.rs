@@ -163,9 +163,8 @@ impl Fixture {
         assert_eq!(bytes.len(), 8);
         self.world
             .resource_mut::<ManagedScriptStore>()
-            .get_mut(self.entity, ScriptTypeId(TYPE_A))
+            .fixed_fields_mut(self.entity, ScriptTypeId(TYPE_A))
             .unwrap()
-            .fixed_fields_mut()
             .copy_from_slice(bytes);
     }
 

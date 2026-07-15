@@ -201,6 +201,7 @@ fn clone_deep_copies_dynamic_script_fields() {
 
     let label_field = DynamicFieldEntry {
         kind: DynamicFieldKind::Scalar,
+        replication: Default::default(),
         element_tag: 0,
         key_tag: 0,
         value_tag: DYNAMIC_TAG_STRING,
@@ -216,6 +217,7 @@ fn clone_deep_copies_dynamic_script_fields() {
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
+            network_schema_id: 0,
             type_aliases: vec![],
             blob_size: 0,
             blob_alignment: 1,

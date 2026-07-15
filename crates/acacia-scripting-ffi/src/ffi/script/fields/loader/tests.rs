@@ -9,11 +9,13 @@ fn fixed_i32_entry(type_id: u64, field_name: &str) -> FieldBlobEntry {
     seal_script_layout_fingerprint(FieldBlobEntry {
         type_id,
         layout_fingerprint: 0,
+        network_schema_id: 0,
         type_aliases: Vec::new(),
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
             type_tag: DYNAMIC_TAG_I32,
+            replication: Default::default(),
             ecs_offset: 0,
             name: field_name.to_owned(),
             aliases: Vec::new(),

@@ -28,12 +28,14 @@ fn existing_native_intent_accepts_absent_nullable_dynamic_storage() {
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
+            network_schema_id: 0,
             type_aliases: Vec::new(),
             blob_size: 0,
             blob_alignment: 1,
             fields: Vec::new(),
             dynamic_fields: vec![DynamicFieldEntry {
                 kind: DynamicFieldKind::Scalar,
+                replication: Default::default(),
                 element_tag: 0,
                 key_tag: 0,
                 value_tag: DYNAMIC_TAG_STRING,

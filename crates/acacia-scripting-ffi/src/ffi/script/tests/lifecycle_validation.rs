@@ -6,6 +6,7 @@ fn alias_ambiguity_fails_attach_before_fixed_dynamic_or_slot_mutation() {
     set_world_ptr(&mut world as *mut World);
     let label_field = DynamicFieldEntry {
         kind: DynamicFieldKind::Scalar,
+        replication: Default::default(),
         element_tag: 0,
         key_tag: 0,
         value_tag: DYNAMIC_TAG_STRING,
@@ -21,11 +22,13 @@ fn alias_ambiguity_fails_attach_before_fixed_dynamic_or_slot_mutation() {
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
+            network_schema_id: 0,
             type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
                 type_tag: 1,
+                replication: Default::default(),
                 ecs_offset: 0,
                 name: "New.Count".into(),
                 aliases: vec!["Old.Count".into()],
@@ -120,11 +123,13 @@ fn attach_rejects_field_map_default_blob_layout_mismatch() {
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
+            network_schema_id: 0,
             type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
                 type_tag: 0,
+                replication: Default::default(),
                 ecs_offset: 0,
                 name: "speed".to_string(),
                 aliases: vec![],
@@ -157,6 +162,7 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
 
     let string_field = |name: &str| DynamicFieldEntry {
         kind: DynamicFieldKind::Scalar,
+        replication: Default::default(),
         element_tag: 0,
         key_tag: 0,
         value_tag: DYNAMIC_TAG_STRING,
@@ -168,6 +174,7 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
     };
     let list_field = |name: &str| DynamicFieldEntry {
         kind: DynamicFieldKind::List,
+        replication: Default::default(),
         element_tag: DYNAMIC_TAG_I32,
         key_tag: 0,
         value_tag: 0,
@@ -190,6 +197,7 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
+            network_schema_id: 0,
             type_aliases: vec![],
             blob_size: 0,
             blob_alignment: 1,
@@ -274,11 +282,13 @@ fn attach_seeds_fixed_default_without_seeding_absent_dynamic_defaults() {
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
+            network_schema_id: 0,
             type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
                 type_tag: 0,
+                replication: Default::default(),
                 ecs_offset: 0,
                 name: "speed".to_string(),
                 aliases: vec![],
@@ -286,6 +296,7 @@ fn attach_seeds_fixed_default_without_seeding_absent_dynamic_defaults() {
             dynamic_fields: vec![
                 DynamicFieldEntry {
                     kind: DynamicFieldKind::Dictionary,
+                    replication: Default::default(),
                     element_tag: 0,
                     key_tag: DYNAMIC_TAG_STRING,
                     value_tag: DYNAMIC_TAG_I32,
@@ -297,6 +308,7 @@ fn attach_seeds_fixed_default_without_seeding_absent_dynamic_defaults() {
                 },
                 DynamicFieldEntry {
                     kind: DynamicFieldKind::Scalar,
+                    replication: Default::default(),
                     element_tag: 0,
                     key_tag: 0,
                     value_tag: DYNAMIC_TAG_CHAR,

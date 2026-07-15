@@ -11,6 +11,7 @@ pub(crate) fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
         data.extend_from_slice(&entry.type_id.to_le_bytes());
         assert_ne!(entry.layout_fingerprint, 0);
         data.extend_from_slice(&entry.layout_fingerprint.to_le_bytes());
+        data.extend_from_slice(&entry.network_schema_id.to_le_bytes());
         data.extend_from_slice(&(entry.type_aliases.len() as u16).to_le_bytes());
         for alias in &entry.type_aliases {
             data.extend_from_slice(&alias.to_le_bytes());
@@ -21,6 +22,7 @@ pub(crate) fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
 
         for field in &entry.fields {
             data.push(field.type_tag);
+            data.push(field.replication.wire_bits());
             data.extend_from_slice(&u16::MAX.to_le_bytes());
             data.extend_from_slice(&field.ecs_offset.to_le_bytes());
             let name_bytes = field.name.as_bytes();
@@ -35,6 +37,7 @@ pub(crate) fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             data.push(field.element_tag);
             data.push(field.key_tag);
             data.push(field.value_tag);
+            data.push(field.replication.wire_bits());
             data.extend_from_slice(&u16::MAX.to_le_bytes());
             let name_bytes = field.name.as_bytes();
             data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
@@ -176,6 +179,7 @@ pub(crate) fn empty_blob_field_map(blob_size: u32, blob_alignment: u32) -> Field
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
+            network_schema_id: 0,
             type_aliases: vec![],
             blob_size,
             blob_alignment,
