@@ -67,12 +67,14 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
     {
         PlayModeRuntime.FreeGCHandleForTests = null;
         PlayModeRuntime.InvokeExit();
+        ManagedServiceStartGate.ResetForTests();
     }
 
     public void Dispose()
     {
         PlayModeRuntime.FreeGCHandleForTests = null;
         PlayModeRuntime.InvokeExit();
+        ManagedServiceStartGate.ResetForTests();
     }
 
     [Fact]
