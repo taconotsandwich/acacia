@@ -167,12 +167,22 @@ pub(super) fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorB
     target.set_graph_pan_x(source.get_graph_pan_x());
     target.set_graph_pan_y(source.get_graph_pan_y());
     target.set_graph_zoom(source.get_graph_zoom());
+    // Minimap content bounds are pushed on the main bridge during the graph sync
+    // (from graph_bounds); mirror them so a floating window's minimap fits the
+    // same region as the main window's.
+    target.set_graph_content_x(source.get_graph_content_x());
+    target.set_graph_content_y(source.get_graph_content_y());
+    target.set_graph_content_width(source.get_graph_content_width());
+    target.set_graph_content_height(source.get_graph_content_height());
     target.set_graph_pending_port_id(source.get_graph_pending_port_id());
     target.set_graph_html_text_focused(source.get_graph_html_text_focused());
     // The snap toggle is a persistent view setting, so mirror it. The transient
     // preview props (snap-authored x/y + guide rows) are per-drag and per-window,
     // like the hover props, so they are deliberately NOT mirrored.
     target.set_graph_snap_enabled(source.get_graph_snap_enabled());
+    // The minimap visibility toggle is a persistent view setting, so mirror it
+    // main->floating exactly like the snap toggle.
+    target.set_graph_minimap_visible(source.get_graph_minimap_visible());
     // Clipboard availability is service-owned (shared across windows), so mirror
     // it to keep Paste enablement correct in floated windows. The companion
     // graph-edit-context-active is per-window focus and is deliberately NOT

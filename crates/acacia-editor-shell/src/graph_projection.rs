@@ -1559,7 +1559,7 @@ fn point_segment_distance_sq(point: [f32; 2], start: [f32; 2], end: [f32; 2]) ->
     (point[0] - closest[0]).powi(2) + (point[1] - closest[1]).powi(2)
 }
 
-fn graph_bounds(graph: &GraphDocument) -> GraphRect {
+pub(crate) fn graph_bounds(graph: &GraphDocument) -> GraphRect {
     let mut min_x = 0.0f32;
     let mut min_y = 0.0f32;
     let mut max_x = 0.0f32;
@@ -1635,6 +1635,68 @@ fn include_rect(
     *min_y = min_y.min(rect.y);
     *max_x = max_x.max(rect.x + rect.width);
     *max_y = max_y.max(rect.y + rect.height);
+}
+
+/// The uniform, aspect-preserving projection of a surface-space region into the
+/// minimap box, centered within it. `scale` is minimap-pixels per surface unit,
+/// and `offset` is the top-left of the fitted region inside the box, so a surface
+/// point `p` lands at minimap-local
+/// `[offset[0] + (p.x - region.x) * scale, offset[1] + (p.y - region.y) * scale]`.
+///
+/// The Slint minimap mirrors this exact arithmetic *reactively*: during a pan or
+/// a minimap drag the viewport rect (and thus the fit) shifts every frame with no
+/// round-trip through Rust (the capture invariant keeps the gesture local), so the
+/// transform cannot be pushed pre-computed. This helper is the unit-tested oracle
+/// for that declarative mirror, the same way [`graph_wire_segment`] mirrors the
+/// wire overlay.
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) struct MinimapTransform {
+    pub(crate) region: GraphRect,
+    pub(crate) scale: f32,
+    pub(crate) offset: [f32; 2],
+}
+
+/// The surface-space region a minimap frames: the union of the graph's content
+/// bounds and the current viewport rect, so both the whole graph and where the
+/// user is currently looking stay visible. A zero-size `content` rect is the
+/// empty-graph sentinel and drops out, leaving the viewport rect to fill the box.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn minimap_fit_region(content: GraphRect, viewport: GraphRect) -> GraphRect {
+    if content.width <= 0.0 || content.height <= 0.0 {
+        return viewport;
+    }
+    let min_x = content.x.min(viewport.x);
+    let min_y = content.y.min(viewport.y);
+    let max_x = (content.x + content.width).max(viewport.x + viewport.width);
+    let max_y = (content.y + content.height).max(viewport.y + viewport.height);
+    GraphRect {
+        x: min_x,
+        y: min_y,
+        width: max_x - min_x,
+        height: max_y - min_y,
+    }
+}
+
+/// Fit `region` into a `box_size` (`[width, height]`) minimap. See
+/// [`MinimapTransform`]. A degenerate region yields a zero scale (the caller draws
+/// nothing meaningful) rather than a division by zero.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn minimap_transform(region: GraphRect, box_size: [f32; 2]) -> MinimapTransform {
+    let scale = if region.width <= 0.0 || region.height <= 0.0 {
+        0.0
+    } else {
+        (box_size[0] / region.width).min(box_size[1] / region.height)
+    };
+    let offset = [
+        (box_size[0] - region.width * scale) / 2.0,
+        (box_size[1] - region.height * scale) / 2.0,
+    ];
+    MinimapTransform {
+        region,
+        scale,
+        offset,
+    }
 }
 
 /// Curated muted hues (S 30-40%, L 55-60%, tuned against `#050505`). These are
@@ -2662,6 +2724,73 @@ mod tests {
             width,
             height,
         }
+    }
+
+    #[test]
+    fn minimap_fit_region_unions_content_and_viewport() {
+        // Content sits up-left of a viewport down-right of it; the framed region
+        // is the tight union of both, so the whole graph and where you're looking
+        // both stay on the map.
+        let content = rect(-100.0, -50.0, 200.0, 100.0);
+        let viewport = rect(0.0, 0.0, 400.0, 300.0);
+        // Union spans x [-100, 400] (width 500) and y [-50, 300] (height 350).
+        assert_eq!(
+            minimap_fit_region(content, viewport),
+            rect(-100.0, -50.0, 500.0, 350.0)
+        );
+    }
+
+    #[test]
+    fn minimap_fit_region_ignores_empty_content_sentinel() {
+        // The empty-graph sentinel (zero-size content) drops out entirely: the
+        // map frames the viewport rect alone.
+        let viewport = rect(10.0, 20.0, 300.0, 200.0);
+        assert_eq!(
+            minimap_fit_region(rect(0.0, 0.0, 0.0, 0.0), viewport),
+            viewport
+        );
+    }
+
+    #[test]
+    fn minimap_transform_fits_uniformly_and_preserves_aspect() {
+        // A 400x100 region in a 160x108 box is width-bound: scale = 160/400 =
+        // 0.4 on BOTH axes (aspect preserved), and the 40px-tall projection is
+        // centered vertically -> offset y = (108 - 40) / 2 = 34.
+        let t = minimap_transform(rect(0.0, 0.0, 400.0, 100.0), [160.0, 108.0]);
+        assert!((t.scale - 0.4).abs() < 1e-6);
+        assert!((t.offset[0] - 0.0).abs() < 1e-6);
+        assert!((t.offset[1] - 34.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn minimap_transform_maps_region_corners_into_the_box() {
+        // With the fit above, the region's far corner projects to its scaled
+        // extent inside the centered box: x hits the full 160 width, y lands at
+        // the centered bottom of the 40px projection.
+        let region = rect(0.0, 0.0, 400.0, 100.0);
+        let t = minimap_transform(region, [160.0, 108.0]);
+        let map = |p: [f32; 2]| {
+            [
+                t.offset[0] + (p[0] - region.x) * t.scale,
+                t.offset[1] + (p[1] - region.y) * t.scale,
+            ]
+        };
+        let top_left = map([region.x, region.y]);
+        assert!((top_left[0] - 0.0).abs() < 1e-6);
+        assert!((top_left[1] - 34.0).abs() < 1e-6);
+        let bottom_right = map([region.x + region.width, region.y + region.height]);
+        assert!((bottom_right[0] - 160.0).abs() < 1e-6);
+        assert!((bottom_right[1] - 74.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn minimap_transform_degenerate_region_has_zero_scale() {
+        // A zero-area region cannot be fitted; scale collapses to zero rather
+        // than dividing by zero, and the whole box is "offset" (nothing drawn).
+        let t = minimap_transform(rect(5.0, 5.0, 0.0, 0.0), [160.0, 108.0]);
+        assert_eq!(t.scale, 0.0);
+        assert!((t.offset[0] - 80.0).abs() < 1e-6);
+        assert!((t.offset[1] - 54.0).abs() < 1e-6);
     }
 
     #[test]

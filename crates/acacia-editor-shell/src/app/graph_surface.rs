@@ -24,7 +24,7 @@ use acacia_graph::{DescriptorKey, GraphElementId, PortDirection};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::graph_projection::{
-    graph_drag_snap, graph_elements_in_rect, graph_hit_at, graph_wire_at,
+    graph_bounds, graph_drag_snap, graph_elements_in_rect, graph_hit_at, graph_wire_at,
     rank_graph_create_options, AuthoredGraphViewProvider, GraphCreateCandidate, GraphGuide,
     GraphHit, GraphHtmlProjection, GraphHtmlProjector, GraphRect, GraphSnap, GraphWireProjection,
     GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID,
@@ -579,6 +579,26 @@ fn push_graph_projection(
     bridge.set_graph_pan_y(snapshot.view.pan[1]);
     bridge.set_graph_zoom(snapshot.view.zoom);
 
+    // Minimap content bounds: the graph's authored extent (graph_bounds) shifted
+    // into surface space by the projection origin, so it shares the coordinate
+    // space of the node rows below. An empty graph has no meaningful extent, so
+    // push the zero-size sentinel and let the minimap frame the viewport alone.
+    let has_content = !snapshot.document.nodes.is_empty()
+        || !snapshot.document.groups.is_empty()
+        || !snapshot.document.notes.is_empty();
+    if has_content {
+        let bounds = graph_bounds(&snapshot.document);
+        bridge.set_graph_content_x(bounds.x + projection.origin[0]);
+        bridge.set_graph_content_y(bounds.y + projection.origin[1]);
+        bridge.set_graph_content_width(bounds.width);
+        bridge.set_graph_content_height(bounds.height);
+    } else {
+        bridge.set_graph_content_x(0.0);
+        bridge.set_graph_content_y(0.0);
+        bridge.set_graph_content_width(0.0);
+        bridge.set_graph_content_height(0.0);
+    }
+
     bridge.set_graph_node_rows(vec_model(
         projection
             .nodes
@@ -679,6 +699,12 @@ fn clear_graph_surface(bridge: &EditorBridge) {
     bridge.set_graph_wire_rows(vec_model(Vec::<GraphWireRow>::new()));
     bridge.set_graph_group_rows(vec_model(Vec::<GraphGroupRow>::new()));
     bridge.set_graph_note_rows(vec_model(Vec::<GraphNoteRow>::new()));
+    // Reset the minimap content bounds to the empty sentinel so a stale extent
+    // never lingers on the next document open.
+    bridge.set_graph_content_x(0.0);
+    bridge.set_graph_content_y(0.0);
+    bridge.set_graph_content_width(0.0);
+    bridge.set_graph_content_height(0.0);
     bridge.set_graph_create_rows(vec_model(Vec::<GraphCreateRow>::new()));
     // The source cache and the popover search state belong to the (now closed)
     // document; drop them so a later document opens with a fresh, unfiltered palette.
