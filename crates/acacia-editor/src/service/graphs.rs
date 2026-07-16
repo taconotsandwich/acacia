@@ -630,6 +630,158 @@ impl EditorService {
         self.delete_graph_elements(elements)
     }
 
+    /// Copy the current Graph selection into the editor-internal clipboard.
+    ///
+    /// Pure capture: no document mutation and no transaction, so copy never
+    /// touches undo history. The selection is snapshotted into a domain-agnostic
+    /// [`GraphFragment`](acacia_graph::GraphFragment) -- nodes/variables/groups/
+    /// notes plus only the edges whose both endpoints are selected. An empty
+    /// selection, or one naming only ports/edges (which carry nothing on their
+    /// own), is a clean no-op that leaves any previously copied fragment intact.
+    pub fn copy_graph_selection(&mut self) -> EditorCommandResult {
+        let Some(session) = self.graph_session.as_ref() else {
+            return self.report_graph_error("Graph copy failed", GraphAuthoringError::NoOpenGraph);
+        };
+        let snapshot = session.snapshot();
+        let fragment = acacia_graph::GraphFragment::from_selection(
+            &snapshot.document,
+            snapshot.view.selection.iter().copied(),
+        );
+        if fragment_is_empty(&fragment) {
+            return EditorCommandResult::no_op(
+                "No Graph elements are selected to copy.",
+                "graph",
+                Vec::new(),
+            );
+        }
+        let count = fragment.nodes.len()
+            + fragment.variables.len()
+            + fragment.groups.len()
+            + fragment.notes.len();
+        self.graph_clipboard = Some(fragment);
+        EditorCommandResult::succeeded(
+            format!("Copied {count} Graph element(s)."),
+            "graph",
+            Vec::new(),
+        )
+    }
+
+    /// Whether the editor-internal Graph clipboard currently holds a fragment.
+    /// Pure query; drives the Paste command's enablement.
+    pub fn has_graph_clipboard(&self) -> bool {
+        self.graph_clipboard.is_some()
+    }
+
+    /// The authored bounding box `[min_x, min_y, max_x, max_y]` of the stored
+    /// clipboard fragment, or `None` when the clipboard is empty (or holds no
+    /// positioned geometry). The shell reads the min corner to translate a
+    /// surface-space paste target into the [`PasteFragment`](GraphCommand::PasteFragment)
+    /// offset so the fragment's top-left lands under the cursor.
+    pub fn graph_clipboard_bounds(&self) -> Option<[f32; 4]> {
+        self.graph_clipboard
+            .as_ref()
+            .and_then(graph_fragment_bounds)
+    }
+
+    /// Paste the stored clipboard fragment into the open Graph, offset by
+    /// `offset` (authored units, applied verbatim). Commits as a single
+    /// journaled transaction -- one undo step -- then replaces the selection with
+    /// the freshly-pasted elements. A missing session, empty clipboard, or
+    /// non-finite offset fails/no-ops cleanly without touching the document.
+    pub fn paste_graph_clipboard(
+        &mut self,
+        offset: [f32; 2],
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let fragment = self.graph_clipboard.clone();
+        self.paste_graph_fragment(
+            fragment,
+            offset,
+            "Paste Graph selection",
+            "The Graph clipboard is empty.",
+        )
+    }
+
+    /// Duplicate the current Graph selection, offset by `offset` (the shell fixes
+    /// this at `[40, 40]` so the copy sits visibly beside the original). Copy and
+    /// paste in ONE undo step, built from a LOCAL fragment so the stored
+    /// clipboard is left untouched -- a duplicate never overwrites what the user
+    /// last copied. The freshly-created elements become the new selection.
+    pub fn duplicate_graph_selection(
+        &mut self,
+        offset: [f32; 2],
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let Some(session) = self.graph_session.as_ref() else {
+            return (
+                self.report_graph_error("Graph duplicate failed", GraphAuthoringError::NoOpenGraph),
+                None,
+            );
+        };
+        let snapshot = session.snapshot();
+        let fragment = acacia_graph::GraphFragment::from_selection(
+            &snapshot.document,
+            snapshot.view.selection.iter().copied(),
+        );
+        self.paste_graph_fragment(
+            Some(fragment),
+            offset,
+            "Duplicate Graph selection",
+            "No Graph elements are selected to duplicate.",
+        )
+    }
+
+    /// Shared body for paste and duplicate: guard the offset and fragment, commit
+    /// one `PasteFragment` transaction, then select the created elements. Ports
+    /// are excluded from the post-paste selection -- they are node sub-elements,
+    /// never independently selectable -- matching every other selection path.
+    fn paste_graph_fragment(
+        &mut self,
+        fragment: Option<acacia_graph::GraphFragment>,
+        offset: [f32; 2],
+        label: &str,
+        empty_message: &str,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        if !offset[0].is_finite() || !offset[1].is_finite() {
+            return (
+                self.report_graph_error(
+                    "Graph paste failed",
+                    GraphAuthoringError::InvalidEdit(
+                        "paste offset must contain finite values".to_string(),
+                    ),
+                ),
+                None,
+            );
+        }
+        let fragment = match fragment {
+            Some(fragment) if !fragment_is_empty(&fragment) => fragment,
+            _ => {
+                return (
+                    EditorCommandResult::no_op(
+                        empty_message,
+                        "graph",
+                        GRAPH_REFRESH_HINTS.to_vec(),
+                    ),
+                    None,
+                )
+            }
+        };
+        let (result, outcome) = self.apply_graph_commands(
+            label,
+            vec![GraphCommand::PasteFragment { fragment, offset }],
+        );
+        if let Some(outcome) = &outcome {
+            let pasted: Vec<GraphElementId> = outcome
+                .created
+                .iter()
+                .copied()
+                .filter(|element| !matches!(element, GraphElementId::Port(_)))
+                .collect();
+            if !pasted.is_empty() {
+                let _ = self.select_graph_elements(pasted, false);
+            }
+        }
+        (result, outcome)
+    }
+
     pub fn create_graph_node(
         &mut self,
         kind: &str,
@@ -1663,6 +1815,59 @@ fn shader_port(
 #[cfg(feature = "editor-package-acacia-render")]
 fn graph_descriptor(key: &str) -> acacia_graph::DescriptorRef {
     descriptor(key).expect("static Shader Graph descriptor is valid")
+}
+
+/// Whether a fragment carries no positioned/authorable content. Ports are not
+/// counted -- they exist only embedded in nodes -- so a fragment with no nodes,
+/// variables, groups, or notes has nothing to paste.
+fn fragment_is_empty(fragment: &acacia_graph::GraphFragment) -> bool {
+    fragment.nodes.is_empty()
+        && fragment.variables.is_empty()
+        && fragment.groups.is_empty()
+        && fragment.notes.is_empty()
+}
+
+/// Authored bounding box `[min_x, min_y, max_x, max_y]` of a clipboard fragment,
+/// spanning its nodes, groups, and notes (variables carry no canvas geometry).
+/// Mirrors [`graph_selection_bounds`]'s rect maths so paste placement matches
+/// selection framing. `None` when the fragment has no positioned geometry.
+fn graph_fragment_bounds(fragment: &acacia_graph::GraphFragment) -> Option<[f32; 4]> {
+    let mut bounds: Option<[f32; 4]> = None;
+    let include = |bounds: &mut Option<[f32; 4]>, rect: [f32; 4]| {
+        let [x, y, width, height] = rect;
+        let candidate = [x, y, x + width.max(1.0), y + height.max(1.0)];
+        *bounds = Some(match *bounds {
+            Some(current) => [
+                current[0].min(candidate[0]),
+                current[1].min(candidate[1]),
+                current[2].max(candidate[2]),
+                current[3].max(candidate[3]),
+            ],
+            None => candidate,
+        });
+    };
+    for node in &fragment.nodes {
+        let size = node.authored_size.unwrap_or([220.0, 128.0]);
+        include(
+            &mut bounds,
+            [node.position[0], node.position[1], size[0], size[1]],
+        );
+    }
+    for group in &fragment.groups {
+        include(&mut bounds, group.bounds);
+    }
+    for note in &fragment.notes {
+        include(
+            &mut bounds,
+            [
+                note.position[0],
+                note.position[1],
+                note.size[0],
+                note.size[1],
+            ],
+        );
+    }
+    bounds
 }
 
 fn graph_selection_bounds(
@@ -2827,5 +3032,143 @@ mod tests {
         let bogus = GraphElementId::Node(NodeId::new());
         let rejected = service.select_graph_elements(vec![ids[0], bogus], false);
         assert_eq!(rejected.status, EditorCommandStatus::Failed);
+    }
+
+    #[test]
+    fn copy_stores_a_fragment_without_touching_history() {
+        let (_temp, mut service, ids) = graph_multi_node_fixture();
+        // Nothing has been copied yet.
+        assert!(!service.has_graph_clipboard());
+
+        // Select two nodes and copy them.
+        service.select_graph_elements(vec![ids[0], ids[1]], false);
+        let history_before = service.snapshot().undo_label.clone();
+        let copied = service.copy_graph_selection();
+        assert_eq!(copied.status, EditorCommandStatus::Succeeded);
+
+        // The clipboard now holds the fragment, and copy authored no document
+        // change -- undo history is untouched.
+        assert!(service.has_graph_clipboard());
+        assert_eq!(service.snapshot().undo_label, history_before);
+
+        // Its authored bounds span the two nodes: (0,0) and (200,0) -> min (0,0).
+        let bounds = service.graph_clipboard_bounds().unwrap();
+        assert_eq!(bounds[0], 0.0);
+        assert_eq!(bounds[1], 0.0);
+    }
+
+    #[test]
+    fn paste_commits_a_single_undo_step_and_selects_the_copies() {
+        let (_temp, mut service, ids) = graph_multi_node_fixture();
+        assert_eq!(service.graph_snapshot().unwrap().document.nodes.len(), 3);
+
+        service.select_graph_elements(vec![ids[0], ids[1]], false);
+        service.copy_graph_selection();
+        let (result, outcome) = service.paste_graph_clipboard([40.0, 40.0]);
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        let outcome = outcome.unwrap();
+
+        // Two unconnected nodes were pasted (no edge rides along).
+        let created: Vec<GraphElementId> = outcome
+            .created
+            .iter()
+            .copied()
+            .filter(|element| matches!(element, GraphElementId::Node(_)))
+            .collect();
+        assert_eq!(created.len(), 2);
+
+        let snapshot = service.graph_snapshot().unwrap();
+        assert_eq!(snapshot.document.nodes.len(), 5);
+        // The pasted nodes replaced the selection.
+        assert_eq!(snapshot.view.selection.len(), 2);
+        assert!(created
+            .iter()
+            .all(|element| snapshot.view.selection.contains(element)));
+
+        // ONE undo removes BOTH pasted nodes at once -- proving one transaction.
+        assert_eq!(service.undo().status, EditorCommandStatus::Succeeded);
+        assert_eq!(service.graph_snapshot().unwrap().document.nodes.len(), 3);
+    }
+
+    #[test]
+    fn duplicate_offsets_selects_copies_and_leaves_the_clipboard_untouched() {
+        let (_temp, mut service, ids) = graph_multi_node_fixture();
+
+        // Prime the clipboard with node C (at 400,0) so we can prove duplicate
+        // does not overwrite it.
+        service.select_graph_elements(vec![ids[2]], false);
+        service.copy_graph_selection();
+        let clipboard_before = service.graph_clipboard_bounds();
+        assert_eq!(clipboard_before.unwrap()[0], 400.0);
+
+        // Select node A (at 0,0) and duplicate it with the fixed [40,40] nudge.
+        service.select_graph_elements(vec![ids[0]], false);
+        let (result, outcome) = service.duplicate_graph_selection([40.0, 40.0]);
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        let outcome = outcome.unwrap();
+
+        let created: Vec<GraphElementId> = outcome
+            .created
+            .iter()
+            .copied()
+            .filter(|element| matches!(element, GraphElementId::Node(_)))
+            .collect();
+        assert_eq!(created.len(), 1);
+        let GraphElementId::Node(new_id) = created[0] else {
+            unreachable!("filtered to nodes")
+        };
+
+        let snapshot = service.graph_snapshot().unwrap();
+        // The original moved nowhere; the duplicate landed at (0,0)+[40,40].
+        assert_eq!(
+            snapshot.document.node(new_id).unwrap().position,
+            [40.0, 40.0]
+        );
+        // The duplicate became the selection.
+        assert_eq!(
+            snapshot.view.selection,
+            [created[0]]
+                .into_iter()
+                .collect::<std::collections::BTreeSet<_>>()
+        );
+
+        // The stored clipboard still holds node C -- duplicate used a LOCAL copy.
+        assert!(service.has_graph_clipboard());
+        assert_eq!(service.graph_clipboard_bounds(), clipboard_before);
+    }
+
+    #[test]
+    fn empty_copy_and_empty_paste_and_bad_offset_fail_cleanly() {
+        let (_temp, mut service, ids) = graph_multi_node_fixture();
+
+        // Copying with nothing selected is a clean no-op; the clipboard stays
+        // empty.
+        assert_eq!(
+            service.copy_graph_selection().status,
+            EditorCommandStatus::NoOp
+        );
+        assert!(!service.has_graph_clipboard());
+
+        // Pasting an empty clipboard is a no-op that authors no change.
+        let nodes_before = service.graph_snapshot().unwrap().document.nodes.len();
+        let (paste, outcome) = service.paste_graph_clipboard([40.0, 40.0]);
+        assert_eq!(paste.status, EditorCommandStatus::NoOp);
+        assert!(outcome.is_none());
+        assert_eq!(
+            service.graph_snapshot().unwrap().document.nodes.len(),
+            nodes_before
+        );
+
+        // Duplicating with nothing selected is likewise a no-op.
+        let (dup, dup_outcome) = service.duplicate_graph_selection([40.0, 40.0]);
+        assert_eq!(dup.status, EditorCommandStatus::NoOp);
+        assert!(dup_outcome.is_none());
+
+        // A non-finite offset is a validation failure, not a panic.
+        service.select_graph_elements(vec![ids[0]], false);
+        service.copy_graph_selection();
+        let (bad, bad_outcome) = service.paste_graph_clipboard([f32::NAN, 0.0]);
+        assert_eq!(bad.status, EditorCommandStatus::Failed);
+        assert!(bad_outcome.is_none());
     }
 }

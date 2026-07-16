@@ -105,13 +105,14 @@ thread_local! {
 }
 
 pub(super) fn sync_graph_surface(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
-    let (snapshot, panel_snapshot, create_source) = {
+    let (snapshot, panel_snapshot, create_source, clipboard_has_fragment) = {
         let host = host.borrow();
         let service = host.service();
         (
             service.graph_snapshot(),
             service.snapshot(),
             service.graph_node_create_options(),
+            service.has_graph_clipboard(),
         )
     };
     match push_graph_snapshot(window, snapshot.as_ref(), &panel_snapshot) {
@@ -140,6 +141,10 @@ pub(super) fn sync_graph_surface(window: &MainWindow, host: &Rc<RefCell<EditorHo
     refresh_graph_create_rows(&window.global::<EditorBridge>());
 
     let source = window.global::<EditorBridge>();
+    // Keep Paste enablement in step with service-owned clipboard state on every
+    // sync (a copy in another window, an undo, or a project switch). Set before
+    // the floating mirror so floated windows inherit the same value.
+    source.set_graph_clipboard_has_fragment(clipboard_has_fragment);
     for_each_floating_window(|floating| {
         copy_bridge_view_state(&source, &floating.global::<EditorBridge>());
     });

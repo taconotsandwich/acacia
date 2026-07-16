@@ -503,6 +503,13 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
         forward1!(on_graph_disconnect_edge, invoke_graph_disconnect_edge, id);
         forward3!(on_graph_set_viewport, invoke_graph_set_viewport, x, y, zoom);
         forward0!(on_graph_frame_selection, invoke_graph_frame_selection);
+        // Copy/paste/duplicate: a floating window's Edit menu or context menu
+        // fires these on its own bridge; forward them to MAIN, which owns the
+        // service and the clipboard. The paste target is a surface-space point in
+        // the graph's own coordinates (window-independent), so it forwards raw.
+        forward0!(on_graph_copy, invoke_graph_copy);
+        forward2!(on_graph_paste, invoke_graph_paste, x, y);
+        forward0!(on_graph_duplicate, invoke_graph_duplicate);
         forward4!(
             on_graph_html_pointer,
             invoke_graph_html_pointer,

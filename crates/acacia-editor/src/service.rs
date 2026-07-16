@@ -156,6 +156,13 @@ pub struct EditorService {
     state: EditorState,
     #[cfg(feature = "editor-package-acacia-graph")]
     graph_session: Option<crate::graph_authoring::GraphEditorSession>,
+    /// The editor-internal Graph clipboard: the last copied/cut selection, held
+    /// as a domain-agnostic fragment ready to be pasted back through a
+    /// `PasteFragment` command. Service-owned only; the OS clipboard sync is
+    /// deliberately deferred, so this is the single source of truth for
+    /// [`has_graph_clipboard`](Self::has_graph_clipboard) and paste.
+    #[cfg(feature = "editor-package-acacia-graph")]
+    graph_clipboard: Option<acacia_graph::GraphFragment>,
     jobs: Vec<EditorJobSnapshot>,
     job_operations: Vec<(EditorJobId, EditorJobOperation)>,
     asset_journal: AssetOperationJournal,
@@ -181,6 +188,8 @@ impl Default for EditorService {
             state: EditorState::default(),
             #[cfg(feature = "editor-package-acacia-graph")]
             graph_session: None,
+            #[cfg(feature = "editor-package-acacia-graph")]
+            graph_clipboard: None,
             jobs: Vec::new(),
             job_operations: Vec::new(),
             asset_journal: AssetOperationJournal::default(),

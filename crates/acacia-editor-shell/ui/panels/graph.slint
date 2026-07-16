@@ -377,6 +377,20 @@ export component GraphPanel inherits Rectangle {
                         EditorBridge.graph-frame-selection();
                     }
                 }
+                // Paste at the recorded right-click point: menu-anchor is captured
+                // in canvas-local (screen) space when the menu opens, so convert it
+                // to surface space -- the space graph-paste expects -- the same way
+                // create-node converts its anchor. Enabled only when the clipboard
+                // holds a fragment.
+                MenuItem {
+                    title: "Paste";
+                    enabled: EditorBridge.graph-clipboard-has-fragment;
+                    activated => {
+                        EditorBridge.graph-paste(
+                            (root.menu-anchor-x - root.pan-x) / root.zoom / 1px,
+                            (root.menu-anchor-y - root.pan-y) / root.zoom / 1px);
+                    }
+                }
                 // "Select All" is deferred to commit 10 (set-based selection);
                 // the shell has no select-all route yet, so the entry is omitted
                 // rather than half-wired.
@@ -385,6 +399,22 @@ export component GraphPanel inherits Rectangle {
         node-ctx := ContextMenuArea {
             enabled: false;
             Menu {
+                // Copy and Duplicate act on the current selection. The node was
+                // selected before the menu opened (open-context-menu selects the
+                // hit node), so both operate on exactly the right-clicked node.
+                MenuItem {
+                    title: "Copy";
+                    activated => {
+                        EditorBridge.graph-copy();
+                    }
+                }
+                MenuItem {
+                    title: "Duplicate";
+                    activated => {
+                        EditorBridge.graph-duplicate();
+                    }
+                }
+                MenuSeparator { }
                 MenuItem {
                     title: "Delete";
                     activated => {
@@ -587,6 +617,14 @@ export component GraphPanel inherits Rectangle {
             focus-scope := FocusScope {
                 width: 100%;
                 height: 100%;
+                // The canvas is the "active edit context" whenever its FocusScope
+                // holds focus -- the same signal that already gates the graph
+                // keyboard Delete/Frame handlers below. The shared Edit-menu
+                // Copy/Paste/Duplicate items read this to decide whether to route
+                // to the graph callbacks or keep their existing node behavior.
+                changed has-focus => {
+                    EditorBridge.graph-edit-context-active = self.has-focus;
+                }
                 key-pressed(event) => {
                     if (EditorBridge.graph-html-text-focused) {
                         EditorBridge.graph-html-key(

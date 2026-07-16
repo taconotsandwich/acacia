@@ -173,6 +173,11 @@ pub(super) fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorB
     // preview props (snap-authored x/y + guide rows) are per-drag and per-window,
     // like the hover props, so they are deliberately NOT mirrored.
     target.set_graph_snap_enabled(source.get_graph_snap_enabled());
+    // Clipboard availability is service-owned (shared across windows), so mirror
+    // it to keep Paste enablement correct in floated windows. The companion
+    // graph-edit-context-active is per-window focus and is deliberately NOT
+    // mirrored -- each window's FocusScope reports its own canvas focus.
+    target.set_graph_clipboard_has_fragment(source.get_graph_clipboard_has_fragment());
     target.set_can_create_shader_graph(source.get_can_create_shader_graph());
     // Panel-tab drag state. The drag handlers run on MAIN (floating tabs forward
     // their coordinates there), so mirror the active flag + dragged panel id back

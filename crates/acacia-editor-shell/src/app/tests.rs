@@ -6018,6 +6018,193 @@ fn graph_context_menus_wire_disconnect_actions_and_guard_the_pan_drag() {
     assert!(actions.contains("service.disconnect_graph_port_edges"));
 }
 
+/// Commit 15: the Graph context menus gain clipboard actions. The canvas menu
+/// gains Paste (enabled on stored clipboard state, pasting at the recorded
+/// right-click point converted to surface space), and the node menu gains Copy
+/// and Duplicate on the current selection. The canvas FocusScope publishes the
+/// active-edit-context signal the shared Edit menu reads.
+#[test]
+fn graph_context_menus_add_clipboard_actions_and_publish_edit_context() {
+    let panel = include_str!("../../ui/panels/graph.slint");
+
+    // The canvas menu's Paste sits inside `canvas-ctx`, enables on the mirrored
+    // clipboard flag, and pastes at the recorded menu anchor converted to surface
+    // space (the same pan/zoom maths the create anchor uses).
+    let canvas_pos = panel
+        .find("canvas-ctx := ContextMenuArea")
+        .expect("graph.slint must declare the canvas-ctx menu");
+    let node_pos = panel
+        .find("node-ctx := ContextMenuArea")
+        .expect("graph.slint must declare the node-ctx menu");
+    let canvas_menu = &panel[canvas_pos..node_pos];
+    assert!(
+        canvas_menu.contains("title: \"Paste\";")
+            && canvas_menu.contains("enabled: EditorBridge.graph-clipboard-has-fragment;")
+            && canvas_menu.contains("EditorBridge.graph-paste("),
+        "the canvas menu must offer a clipboard-gated Paste at the right-click point"
+    );
+    assert!(
+        canvas_menu.contains("(root.menu-anchor-x - root.pan-x) / root.zoom / 1px"),
+        "canvas Paste must convert the recorded menu anchor to surface space"
+    );
+
+    // The node menu's Copy and Duplicate act on the current selection.
+    let wire_pos = panel
+        .find("wire-ctx := ContextMenuArea")
+        .expect("graph.slint must declare the wire-ctx menu");
+    let node_menu = &panel[node_pos..wire_pos];
+    assert!(
+        node_menu.contains("title: \"Copy\";") && node_menu.contains("EditorBridge.graph-copy()"),
+        "the node menu must offer Copy on the current selection"
+    );
+    assert!(
+        node_menu.contains("title: \"Duplicate\";")
+            && node_menu.contains("EditorBridge.graph-duplicate()"),
+        "the node menu must offer Duplicate on the current selection"
+    );
+
+    // The canvas FocusScope publishes the active-edit-context signal so the
+    // shared Edit-menu items can route to the graph callbacks.
+    assert!(
+        panel.contains("changed has-focus =>")
+            && panel.contains("EditorBridge.graph-edit-context-active = self.has-focus;"),
+        "the canvas FocusScope must publish graph-edit-context-active from its focus"
+    );
+}
+
+/// Commit 15: the Graph clipboard actions must reach their service methods from
+/// exactly one hand-wired handler each, and copy/duplicate must re-publish the
+/// clipboard availability flag so Paste enablement never drifts.
+#[test]
+fn graph_clipboard_handlers_route_to_service_methods_once() {
+    let actions = include_str!("graph_actions.rs");
+
+    for handler in ["on_graph_copy", "on_graph_paste", "on_graph_duplicate"] {
+        assert_eq!(
+            actions.matches(&format!("bridge.{handler}(")).count(),
+            1,
+            "`{handler}` must be wired exactly once"
+        );
+    }
+
+    // Copy captures the selection and re-publishes the clipboard flag.
+    let copy = &actions[actions.find("bridge.on_graph_copy(").unwrap()
+        ..actions.find("bridge.on_graph_paste(").unwrap()];
+    assert!(copy.contains("service.copy_graph_selection()"));
+    assert!(copy.contains("set_graph_clipboard_has_fragment"));
+
+    // Paste derives the offset from the clipboard bounds, then commits the paste.
+    let paste = &actions[actions.find("bridge.on_graph_paste(").unwrap()
+        ..actions.find("bridge.on_graph_duplicate(").unwrap()];
+    let bounds_call = paste
+        .find("graph_clipboard_bounds()")
+        .expect("paste must read the clipboard bounds to place the fragment");
+    let paste_call = paste
+        .find("paste_graph_clipboard(offset)")
+        .expect("paste must commit through paste_graph_clipboard");
+    assert!(
+        bounds_call < paste_call,
+        "paste must resolve the offset before committing"
+    );
+
+    // Duplicate uses the fixed [40,40] nudge and re-publishes the clipboard flag.
+    let duplicate = &actions[actions.find("bridge.on_graph_duplicate(").unwrap()..];
+    assert!(duplicate.contains("service.duplicate_graph_selection([40.0, 40.0])"));
+    assert!(duplicate.contains("set_graph_clipboard_has_fragment"));
+}
+
+/// Commit 15: the Edit menu's Graph Copy/Paste/Duplicate must be wired
+/// IDENTICALLY in BOTH verbatim MenuBar copies (main.slint and the floating
+/// dock/region.slint). Copy/Paste appear only in the Graph edit context and
+/// route to the graph callbacks; Paste enables on stored clipboard state; the
+/// shared Duplicate branches to the graph route when the canvas is active while
+/// keeping its exact node behavior otherwise.
+#[test]
+fn graph_clipboard_edit_menu_items_are_wired_in_every_menu_bar() {
+    for (label, source) in [
+        ("main.slint", include_str!("../../ui/main.slint")),
+        (
+            "dock/region.slint",
+            include_str!("../../ui/dock/region.slint"),
+        ),
+    ] {
+        // Copy and Paste exist only while the Graph canvas is the active edit
+        // context (there is no node-tree copy/paste), each guarded by the same
+        // presence condition.
+        assert!(
+            item_has_presence_condition(source, "Copy", "EditorBridge.graph-edit-context-active"),
+            "{label}: Graph Copy must appear only in the Graph edit context"
+        );
+        assert!(
+            item_has_presence_condition(source, "Paste", "EditorBridge.graph-edit-context-active"),
+            "{label}: Graph Paste must appear only in the Graph edit context"
+        );
+
+        // Each clipboard callback fires from exactly one call site.
+        assert_eq!(
+            source.matches("EditorBridge.graph-copy()").count(),
+            1,
+            "{label}: Copy must route through exactly one graph-copy call site"
+        );
+        assert_eq!(
+            source.matches("EditorBridge.graph-paste(").count(),
+            1,
+            "{label}: Paste must route through exactly one graph-paste call site"
+        );
+        assert_eq!(
+            source.matches("EditorBridge.graph-duplicate()").count(),
+            1,
+            "{label}: Duplicate must route through exactly one graph-duplicate call site"
+        );
+
+        // Paste enablement reflects the mirrored clipboard state.
+        let paste_pos = source
+            .find("title: \"Paste\";")
+            .unwrap_or_else(|| panic!("{label}: Graph Paste MenuItem not found"));
+        assert!(
+            source[paste_pos..].contains("enabled: EditorBridge.graph-clipboard-has-fragment"),
+            "{label}: Graph Paste must enable on stored clipboard state"
+        );
+
+        // The shared Duplicate routes to the graph callback in the Graph edit
+        // context and keeps its exact node behavior otherwise.
+        let dup_pos = source
+            .find("title: \"Duplicate\";")
+            .unwrap_or_else(|| panic!("{label}: Duplicate MenuItem not found"));
+        let delete_pos = source[dup_pos..]
+            .find("title: \"Delete\";")
+            .map(|offset| dup_pos + offset)
+            .unwrap_or_else(|| panic!("{label}: Delete must follow Duplicate"));
+        let dup_body = &source[dup_pos..delete_pos];
+        assert!(
+            dup_body.contains("if (EditorBridge.graph-edit-context-active) {")
+                && dup_body.contains("EditorBridge.graph-duplicate();")
+                && dup_body.contains("EditorBridge.duplicate-node();"),
+            "{label}: Duplicate must branch to graph-duplicate in the Graph context \
+             and keep duplicate-node otherwise"
+        );
+    }
+}
+
+/// Commit 15: clipboard availability is service-owned (shared across windows), so
+/// it is mirrored main->floating; the companion active-edit-context signal is
+/// per-window focus and must NOT be mirrored (mirroring would clobber a floated
+/// window's own canvas focus).
+#[test]
+fn graph_clipboard_flag_is_mirrored_but_edit_context_is_not() {
+    let sync = include_str!("surface_sync.rs");
+    assert!(
+        sync.contains(
+            "set_graph_clipboard_has_fragment(source.get_graph_clipboard_has_fragment())"
+        ),
+        "clipboard availability must be mirrored to floating windows"
+    );
+    assert!(
+        !sync.contains("set_graph_edit_context_active("),
+        "graph-edit-context-active is per-window focus and must not be mirrored"
+    );
+}
+
 /// INVARIANT (finding E26): a floating window's TouchArea naturally reports
 /// points relative to ITS OWN window, but MAIN's drop-zone hit-test expects
 /// MAIN-window-relative coordinates. The panel-drag-moved/dropped forwarders

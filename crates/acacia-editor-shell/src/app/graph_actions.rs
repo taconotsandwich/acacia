@@ -237,6 +237,71 @@ pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
         }
     });
 
+    bridge.on_graph_copy({
+        let weak = window.as_weak();
+        let host = Rc::clone(host);
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            // Pure capture: no document change, no undo entry. Copy the selection,
+            // then publish the clipboard state so Paste enables immediately.
+            run_command(&host, &window, |service| service.copy_graph_selection());
+            let has = host.borrow().service().has_graph_clipboard();
+            window
+                .global::<EditorBridge>()
+                .set_graph_clipboard_has_fragment(has);
+        }
+    });
+
+    bridge.on_graph_paste({
+        let weak = window.as_weak();
+        let host = Rc::clone(host);
+        move |sx, sy| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let bridge = window.global::<EditorBridge>();
+            // The target is a SURFACE-space point; the document stores authored
+            // (pre-origin) positions, so convert, then derive the offset that lands
+            // the fragment's bounding-box top-left at that point (document rule).
+            let authored = [
+                sx - bridge.get_graph_origin_x(),
+                sy - bridge.get_graph_origin_y(),
+            ];
+            let offset = match host.borrow().service().graph_clipboard_bounds() {
+                Some(bounds) => [authored[0] - bounds[0], authored[1] - bounds[1]],
+                // A geometry-less fragment (e.g. variables only) has no anchor to
+                // align; paste it verbatim. An empty clipboard no-ops in-service.
+                None => [0.0, 0.0],
+            };
+            run_command(&host, &window, |service| {
+                service.paste_graph_clipboard(offset).0
+            });
+        }
+    });
+
+    bridge.on_graph_duplicate({
+        let weak = window.as_weak();
+        let host = Rc::clone(host);
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            // A duplicate is always a fixed [40,40] nudge and never disturbs the
+            // stored clipboard (the service builds a LOCAL fragment). Re-publish the
+            // clipboard state afterwards so the prop can never drift from service
+            // truth across an edit.
+            run_command(&host, &window, |service| {
+                service.duplicate_graph_selection([40.0, 40.0]).0
+            });
+            let has = host.borrow().service().has_graph_clipboard();
+            window
+                .global::<EditorBridge>()
+                .set_graph_clipboard_has_fragment(has);
+        }
+    });
+
     bridge.on_graph_html_pointer({
         let weak = window.as_weak();
         let host = Rc::clone(host);
