@@ -371,11 +371,13 @@ fn rebuild_mesh_uses_oldest_to_newest_gradient() {
 
 #[test]
 fn rebuild_mesh_includes_lifetime_boundary_point() {
-    let mut trail = TrailRendererData::default();
-    trail.partial_point = Some(TrailPoint {
-        position: Vec3::ZERO,
-        timestamp: 0.5,
-    });
+    let mut trail = TrailRendererData {
+        partial_point: Some(TrailPoint {
+            position: Vec3::ZERO,
+            timestamp: 0.5,
+        }),
+        ..Default::default()
+    };
     trail.ring_buffer.record(Vec3::X, 1.0, 0.0);
 
     assert!(trail.rebuild_mesh(Vec3::Z * 5.0, Vec3::Z));

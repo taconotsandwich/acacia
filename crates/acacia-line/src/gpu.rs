@@ -5,7 +5,7 @@ use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::{GlobalTransform3D, Resource, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::{
-    Camera3D, CurrentRenderCamera, FrameTarget, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT,
+    Camera3D, FrameTarget, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT,
 };
 use bytemuck::{Pod, Zeroable};
 
@@ -227,6 +227,20 @@ impl LineGpuResources {
         self.draws.len()
     }
 
+    pub fn upload_draw_lists(
+        &mut self,
+        gpu: &GpuDevice,
+        draw_lists: &LineDrawLists,
+        camera: &Camera3D,
+        transform: &GlobalTransform3D,
+    ) {
+        self.upload(
+            gpu,
+            build_gpu_upload(draw_lists),
+            LineViewUniform::from_camera(camera, transform),
+        );
+    }
+
     pub fn render(&self, pass: &mut wgpu::RenderPass<'_>) {
         if self.draws.is_empty() {
             return;
@@ -319,14 +333,17 @@ pub fn prepare_line_gpu_resources(world: &mut World) {
         .get_resource::<LineDrawLists>()
         .map(build_gpu_upload)
         .unwrap_or_default();
-    let view = LineViewUniform::from_camera(&camera, &transform);
     let mut resources = world
         .remove_resource::<LineGpuResources>()
         .expect("line GPU resources were initialized above");
     let gpu = world
         .get_resource::<GpuDevice>()
         .expect("GPU device was checked above");
-    resources.upload(gpu, upload, view);
+    resources.upload(
+        gpu,
+        upload,
+        LineViewUniform::from_camera(&camera, &transform),
+    );
     world.insert_resource(resources);
 }
 
@@ -374,20 +391,6 @@ fn build_gpu_upload(lists: &LineDrawLists) -> LineGpuUpload {
 }
 
 fn active_camera(world: &World) -> Option<(Camera3D, GlobalTransform3D)> {
-    if let Some(entity) = world
-        .get_resource::<CurrentRenderCamera>()
-        .and_then(|current| current.entity)
-    {
-        if let (Some(camera), Some(transform)) = (
-            world.get_component::<Camera3D>(entity),
-            world.get_component::<GlobalTransform3D>(entity),
-        ) {
-            if camera.enabled {
-                return Some((camera.clone(), *transform));
-            }
-        }
-    }
-
     let camera_id = ComponentTypeId::of::<Camera3D>();
     let transform_id = ComponentTypeId::of::<GlobalTransform3D>();
     let mut active: Option<(Camera3D, GlobalTransform3D)> = None;
