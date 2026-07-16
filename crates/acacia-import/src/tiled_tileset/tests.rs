@@ -10,6 +10,8 @@ fn tsj_preserves_tileset_metadata_properties_and_collision() {
             "tileheight": 24,
             "tilecount": 6,
             "columns": 3,
+            "spacing": 2,
+            "margin": 1,
             "image": "images/terrain.png",
             "imagewidth": 48,
             "imageheight": 48,
@@ -36,6 +38,7 @@ fn tsj_preserves_tileset_metadata_properties_and_collision() {
     assert_eq!(tileset.name, "Terrain");
     assert_eq!([tileset.tile_width, tileset.tile_height], [16, 24]);
     assert_eq!([tileset.columns, tileset.tile_count], [3, 6]);
+    assert_eq!([tileset.spacing, tileset.margin], [2, 1]);
     assert_eq!(tileset.image.source, "images/terrain.png");
     assert_eq!([tileset.image.width, tileset.image.height], [48, 48]);
     assert_eq!(
@@ -62,7 +65,7 @@ fn tsj_preserves_tileset_metadata_properties_and_collision() {
 fn tsx_preserves_tileset_metadata_properties_and_collision() {
     let tileset = from_tsx_str(
         r#"<?xml version="1.0" encoding="UTF-8"?>
-<tileset name="Dungeon" tilewidth="12" tileheight="18" tilecount="4" columns="2">
+<tileset name="Dungeon" tilewidth="12" tileheight="18" tilecount="4" columns="2" spacing="3" margin="2">
   <properties><property name="theme" value="crypt"/></properties>
   <image source="../images/dungeon.png" width="24" height="36"/>
   <tile id="1" class="door">
@@ -82,6 +85,7 @@ fn tsx_preserves_tileset_metadata_properties_and_collision() {
     assert_eq!(tileset.name, "Dungeon");
     assert_eq!([tileset.tile_width, tileset.tile_height], [12, 18]);
     assert_eq!([tileset.columns, tileset.tile_count], [2, 4]);
+    assert_eq!([tileset.spacing, tileset.margin], [3, 2]);
     assert_eq!(tileset.image.source, "../images/dungeon.png");
     assert_eq!([tileset.image.width, tileset.image.height], [24, 36]);
     assert_eq!(

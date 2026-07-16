@@ -5,6 +5,8 @@ use acacia_loader::{AssetLoader, LoadContext};
 use acacia_tilemap::loader::TilesetLoader;
 use image::ImageEncoder;
 
+mod tiled_metadata;
+
 fn make_temp_dir() -> PathBuf {
     let id = AssetId::new();
     let dir = std::env::temp_dir().join(format!("acacia-tileset-test-{}", id));
@@ -303,54 +305,6 @@ fn source_image_added_as_input_file_for_fingerprinting() {
     );
 
     fs::remove_dir_all(&dir).ok();
-}
-
-// -----------------------------------------------------------------------
-// Test (d): tiled_json mode returns not-implemented error
-// -----------------------------------------------------------------------
-
-#[test]
-fn tiled_json_mode_returns_not_implemented_error() {
-    let dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
-
-    write_solid_png(&dir.join("terrain.png"), 16, 16, [0, 0, 0, 255]);
-    fs::write(
-        &dir.join("terrain.tilesetimport"),
-        r#"
-[tileset]
-mode = "tiled_json"
-source = "terrain.tsj"
-"#,
-    )
-    .expect("write descriptor");
-
-    let asset_id = AssetId::new();
-    let mut ctx = ImportContext::new(
-        asset_id,
-        dir.join("terrain.tilesetimport")
-            .to_string_lossy()
-            .to_string(),
-        cache_dir.to_string_lossy().to_string(),
-    );
-    ctx.active_profile = PlatformProfile::default();
-
-    let err = TilesetImporter
-        .import(&mut ctx)
-        .err()
-        .expect("tiled_json should return error");
-    match err {
-        AssetRegistryError::Import(msg) => {
-            assert!(
-                msg.contains("not yet implemented"),
-                "error should mention 'not yet implemented', got: {msg}"
-            );
-        }
-        other => panic!("unexpected error kind: {other:?}"),
-    }
-
-    fs::remove_dir_all(&dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 // -----------------------------------------------------------------------

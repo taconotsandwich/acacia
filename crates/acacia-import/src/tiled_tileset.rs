@@ -14,6 +14,8 @@ pub struct TiledTileset {
     pub tile_height: u32,
     pub tile_count: u32,
     pub columns: u32,
+    pub spacing: u32,
+    pub margin: u32,
     pub image: TilesetImage,
     pub tiles: Vec<TileDef>,
     pub properties: BTreeMap<String, PropertyValue>,
@@ -80,10 +82,28 @@ pub(super) fn normalize_grid(tileset: &mut TiledTileset) -> Result<(), TiledPars
     }
 
     if tileset.columns == 0 && tileset.image.width > 0 {
-        tileset.columns = tileset.image.width / tileset.tile_width;
+        tileset.columns = cells_that_fit(
+            tileset.image.width,
+            tileset.tile_width,
+            tileset.spacing,
+            tileset.margin,
+        );
     }
     if tileset.tile_count == 0 && tileset.columns > 0 && tileset.image.height > 0 {
-        tileset.tile_count = tileset.columns * (tileset.image.height / tileset.tile_height);
+        let rows = cells_that_fit(
+            tileset.image.height,
+            tileset.tile_height,
+            tileset.spacing,
+            tileset.margin,
+        );
+        tileset.tile_count =
+            tileset
+                .columns
+                .checked_mul(rows)
+                .ok_or_else(|| TiledParseError::InvalidValue {
+                    field: "tileset.tilecount".to_string(),
+                    value: "grid dimensions overflow u32".to_string(),
+                })?;
     }
     if tileset.tile_count > 0 && tileset.columns == 0 {
         return Err(TiledParseError::InvalidValue {
@@ -92,6 +112,62 @@ pub(super) fn normalize_grid(tileset: &mut TiledTileset) -> Result<(), TiledPars
         });
     }
 
+    Ok(())
+}
+
+pub(crate) fn resolve_image_dimensions(
+    tileset: &TiledTileset,
+    decoded_width: u32,
+    decoded_height: u32,
+) -> Result<TiledTileset, TiledParseError> {
+    let mut resolved = tileset.clone();
+    if resolved.image.width == 0 {
+        resolved.image.width = decoded_width;
+    }
+    if resolved.image.height == 0 {
+        resolved.image.height = decoded_height;
+    }
+    normalize_grid(&mut resolved)?;
+    validate_rects_fit(&resolved, decoded_width, decoded_height)?;
+    Ok(resolved)
+}
+
+fn cells_that_fit(extent: u32, tile: u32, spacing: u32, margin: u32) -> u32 {
+    let extent = u64::from(extent);
+    let tile = u64::from(tile);
+    let spacing = u64::from(spacing);
+    let margins = u64::from(margin) * 2;
+    if extent < margins + tile {
+        return 0;
+    }
+    ((extent - margins + spacing) / (tile + spacing)) as u32
+}
+
+fn validate_rects_fit(
+    tileset: &TiledTileset,
+    image_width: u32,
+    image_height: u32,
+) -> Result<(), TiledParseError> {
+    if tileset.tile_count == 0 {
+        return Ok(());
+    }
+
+    let last_id = u64::from(tileset.tile_count - 1);
+    let columns = u64::from(tileset.columns);
+    let column = last_id.min(columns - 1);
+    let row = last_id / columns;
+    let pitch_x = u64::from(tileset.tile_width) + u64::from(tileset.spacing);
+    let pitch_y = u64::from(tileset.tile_height) + u64::from(tileset.spacing);
+    let right = u64::from(tileset.margin) + column * pitch_x + u64::from(tileset.tile_width);
+    let bottom = u64::from(tileset.margin) + row * pitch_y + u64::from(tileset.tile_height);
+    if right > u64::from(image_width) || bottom > u64::from(image_height) {
+        return Err(TiledParseError::InvalidValue {
+            field: "tileset image grid".to_string(),
+            value: format!(
+                "tile rect reaches ({right}, {bottom}) outside decoded image {image_width}x{image_height}"
+            ),
+        });
+    }
     Ok(())
 }
 

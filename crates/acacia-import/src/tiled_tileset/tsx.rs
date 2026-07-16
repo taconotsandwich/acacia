@@ -77,6 +77,8 @@ fn parse_attributes(start: &BytesStart<'_>) -> Result<TiledTileset, TiledParseEr
     let mut tile_height = 0;
     let mut tile_count = 0;
     let mut columns = 0;
+    let mut spacing = 0;
+    let mut margin = 0;
 
     for attribute in start.attributes() {
         let attribute = attribute?;
@@ -89,6 +91,8 @@ fn parse_attributes(start: &BytesStart<'_>) -> Result<TiledTileset, TiledParseEr
             b"tileheight" => tile_height = parse_u32("tileset.tileheight", &value)?,
             b"tilecount" => tile_count = parse_u32("tileset.tilecount", &value)?,
             b"columns" => columns = parse_u32("tileset.columns", &value)?,
+            b"spacing" => spacing = parse_u32("tileset.spacing", &value)?,
+            b"margin" => margin = parse_u32("tileset.margin", &value)?,
             _ => {}
         }
     }
@@ -99,6 +103,8 @@ fn parse_attributes(start: &BytesStart<'_>) -> Result<TiledTileset, TiledParseEr
         tile_height,
         tile_count,
         columns,
+        spacing,
+        margin,
         image: TilesetImage {
             source: String::new(),
             width: 0,

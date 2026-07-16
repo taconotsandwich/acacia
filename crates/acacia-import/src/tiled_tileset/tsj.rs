@@ -14,6 +14,8 @@ pub(super) fn parse_value(value: &Value) -> Result<TiledTileset, TiledParseError
     let tile_height = required_u32(value, "tileheight")?;
     let tile_count = optional_u32(value, "tilecount");
     let columns = optional_u32(value, "columns");
+    let spacing = optional_u32(value, "spacing");
+    let margin = optional_u32(value, "margin");
 
     let tile_values = value
         .get("tiles")
@@ -56,6 +58,8 @@ pub(super) fn parse_value(value: &Value) -> Result<TiledTileset, TiledParseError
         tile_height,
         tile_count,
         columns,
+        spacing,
+        margin,
         image,
         tiles,
         properties,
