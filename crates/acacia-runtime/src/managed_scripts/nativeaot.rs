@@ -7,6 +7,18 @@ pub(super) struct ManagedNativeRuntimeResource {
 impl acacia_ecs::Resource for ManagedNativeRuntimeResource {}
 
 pub(super) fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) -> bool {
+    // `acacia_managed_init` loads the paired ECS field map, but the managed
+    // probe list cannot see every staged layout: NativeAOT has no
+    // `Assembly.Location`, and the macOS .app bundle stages scripts in
+    // `Contents/Resources/scripts`, away from `AppContext.BaseDirectory`
+    // (`Contents/MacOS`). The host knows the staged directory exactly, so
+    // export the authoritative path before initialization -- the same
+    // mechanism editor play uses, and the same host-exports-path pattern as
+    // Android's `ACACIA_DATA_DIR`. An existing value stays authoritative.
+    let field_map = scripts_dir.join("field_map.bin");
+    if field_map.exists() && std::env::var_os("ACACIA_MANAGED_FIELD_MAP_PATH").is_none() {
+        std::env::set_var("ACACIA_MANAGED_FIELD_MAP_PATH", &field_map);
+    }
     let Some((runtime_result, source)) = open_native_runtime(scripts_dir) else {
         return false;
     };
