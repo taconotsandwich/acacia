@@ -11,7 +11,8 @@ use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
 
 use crate::viewport_contract::{
-    ImportedAssetRefresh, TransformValues, ViewportDebugStats, ViewportViewMode,
+    ImportedAssetRefresh, TransformValues, ViewportDebugStats, ViewportPresentation,
+    ViewportViewMode,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -183,6 +184,14 @@ impl ViewportRenderer {
 
     pub fn render_runtime(&mut self) -> Vec<u8> {
         self.frame.clone()
+    }
+
+    pub fn render_presented(&mut self) -> Option<ViewportPresentation> {
+        None
+    }
+
+    pub fn render_runtime_presented(&mut self) -> Option<ViewportPresentation> {
+        None
     }
 
     pub fn runtime_camera_status(&self) -> String {

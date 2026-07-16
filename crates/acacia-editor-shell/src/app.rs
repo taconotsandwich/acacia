@@ -150,10 +150,7 @@ use self::project_paths::{
 use self::project_settings::project_settings_categories;
 use self::recent_projects::refresh_recent_project_rows;
 use self::refresh::apply_refresh;
-use self::shared_state::{
-    editor_surface_can_poll_pending_readback, editor_surface_should_render,
-    request_viewport_frames, REFLECT, THUMBS,
-};
+use self::shared_state::{editor_surface_should_render, request_viewport_frames, REFLECT, THUMBS};
 use self::startup_context::create_startup_context;
 #[cfg(test)]
 use self::startup_packages::missing_editor_packages_for_project;

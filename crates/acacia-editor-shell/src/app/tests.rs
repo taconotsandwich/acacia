@@ -11,19 +11,18 @@ use super::selection_helpers::{
 };
 use super::{
     append_toast, build_target_for_project, default_new_project_template_id,
-    editor_package_capabilities_for_project, editor_surface_can_poll_pending_readback,
-    editor_surface_should_render, enabled_build_targets_for_project, encode_png, game_view_profile,
-    game_view_profile_labels, game_view_render_metrics, game_view_render_metrics_with_fallback,
-    host_target_index, host_target_token, managed_menu_entries,
-    missing_editor_packages_for_project, node_asset_stem, node_create_menu_entries,
-    note_settings_apply_on_next_play, panel_point_to_buffer_px, parse_labels, parse_live_route,
-    play_can_step_one_state, play_key_name, play_should_step_state, play_text_input,
-    project_path_matches_current, project_relative_path, project_settings_categories, remove_toast,
-    render_authoring_capabilities_for_project, save_world_as_filename_seed, template_preset_rows,
-    unique_asset_stem, unique_folder_name, viewport_should_consume_play_snapshot,
-    world_open_argument, AssetEntry, EditorCommandResult, EditorPackageCapabilities, EditorService,
-    LiveRoute, LiveSurface, PlayAction, PlaySessionState, RenderBufferMetrics, ToastKind,
-    ViewportSurfaceMetrics,
+    editor_package_capabilities_for_project, enabled_build_targets_for_project, encode_png,
+    game_view_profile, game_view_profile_labels, game_view_render_metrics,
+    game_view_render_metrics_with_fallback, host_target_index, host_target_token,
+    managed_menu_entries, missing_editor_packages_for_project, node_asset_stem,
+    node_create_menu_entries, note_settings_apply_on_next_play, panel_point_to_buffer_px,
+    parse_labels, parse_live_route, play_can_step_one_state, play_key_name, play_should_step_state,
+    play_text_input, project_path_matches_current, project_relative_path,
+    project_settings_categories, remove_toast, render_authoring_capabilities_for_project,
+    save_world_as_filename_seed, template_preset_rows, unique_asset_stem, unique_folder_name,
+    viewport_should_consume_play_snapshot, world_open_argument, AssetEntry, EditorCommandResult,
+    EditorPackageCapabilities, EditorService, LiveRoute, LiveSurface, PlayAction, PlaySessionState,
+    RenderBufferMetrics, ToastKind, ViewportSurfaceMetrics,
 };
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::{ui_document_preview_world, UiDocumentPreviewMode};
@@ -40,6 +39,10 @@ use std::path::{Path, PathBuf};
 
 #[path = "tests/build_targets.rs"]
 mod build_targets;
+#[path = "tests/render_scheduling.rs"]
+mod render_scheduling;
+#[path = "tests/viewport_presentation.rs"]
+mod viewport_presentation;
 
 fn asset_at(path: &str) -> AssetEntry {
     AssetEntry::new(format!("id-{path}"), "name", "TextAsset", path)
@@ -1392,77 +1395,6 @@ fn play_chrome_state_exposes_exact_transport_capabilities() {
     assert!(!failed.can_pause);
     assert!(!failed.can_step);
     assert_eq!(failed.label, "Failed");
-}
-
-#[test]
-fn editor_surface_render_predicate_redraws_visible_live_frames() {
-    assert!(
-        editor_surface_should_render(false, true, 0, false, true),
-        "a freshly stepped live frame must redraw a visible surface"
-    );
-    assert!(
-        !editor_surface_should_render(false, true, 0, false, false),
-        "an idle visible surface without requests should not redraw"
-    );
-    assert!(
-        editor_surface_should_render(false, true, 1, false, false),
-        "explicit frame requests still redraw"
-    );
-    assert!(
-        editor_surface_should_render(false, true, 0, true, false),
-        "resize redraws even without a live frame"
-    );
-    assert!(
-        !editor_surface_should_render(false, false, 1, true, true),
-        "hidden non-continuous surfaces stay idle"
-    );
-    assert!(
-        editor_surface_should_render(true, false, 0, false, false),
-        "continuous drivers such as profiler capture can render while hidden"
-    );
-    assert!(
-        editor_surface_can_poll_pending_readback(false, false),
-        "idle surfaces may reuse an already pending readback"
-    );
-    assert!(
-        !editor_surface_can_poll_pending_readback(false, true),
-        "a live frame must not be hidden behind stale pending readback"
-    );
-    assert!(
-        !editor_surface_can_poll_pending_readback(true, false),
-        "continuous drivers render fresh instead of polling stale readback"
-    );
-}
-
-#[test]
-fn app_shared_state_is_split_from_app_root() {
-    let app_root = include_str!("../app.rs")
-        .split("\n#[cfg(test)]\nmod tests;")
-        .next()
-        .expect("app root source prefix");
-    let shared_state = include_str!("shared_state.rs");
-
-    assert!(
-        app_root.contains("mod shared_state;"),
-        "app root must register a focused shared state module"
-    );
-    assert!(
-        app_root.contains("use self::shared_state::{"),
-        "app root must re-export the shared state surface for child modules"
-    );
-    for token in [
-        "static THUMBS",
-        "static REFLECT",
-        "fn request_viewport_frames(",
-        "fn editor_surface_should_render(",
-        "fn editor_surface_can_poll_pending_readback(",
-    ] {
-        assert!(
-            shared_state.contains(token),
-            "shared state module must own `{token}`"
-        );
-        assert!(!app_root.contains(token), "app root must not own `{token}`");
-    }
 }
 
 #[test]

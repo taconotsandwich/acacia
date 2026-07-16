@@ -51,14 +51,18 @@ pub(super) fn sync_viewport_context_from_dock(
     request_viewport_frames(viewport_frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
 }
 
-pub(super) fn sync_viewport_frame_surfaces(window: &MainWindow, frame: slint::Image) {
-    window
-        .global::<EditorBridge>()
-        .set_viewport_frame(frame.clone());
+pub(super) fn sync_viewport_frame_surfaces(
+    window: &MainWindow,
+    frame: slint::Image,
+    overlay: slint::Image,
+) {
+    let bridge = window.global::<EditorBridge>();
+    bridge.set_viewport_frame(frame.clone());
+    bridge.set_viewport_overlay_frame(overlay.clone());
     for_each_floating_window(|floating| {
-        floating
-            .global::<EditorBridge>()
-            .set_viewport_frame(frame.clone());
+        let bridge = floating.global::<EditorBridge>();
+        bridge.set_viewport_frame(frame.clone());
+        bridge.set_viewport_overlay_frame(overlay.clone());
     });
 }
 
@@ -73,7 +77,11 @@ pub(super) fn sync_viewport_view_mode(window: &MainWindow, mode: ViewportViewMod
     });
 }
 
-pub(super) fn sync_asset_preview_frame_surfaces(window: &MainWindow, frame: slint::Image) {
+pub(super) fn sync_asset_preview_frame_surfaces(
+    window: &MainWindow,
+    frame: slint::Image,
+    overlay: slint::Image,
+) {
     // The rendered texture's natural pixel size lets the panel undo the Image's
     // `contain` letterbox when it maps a preview click to a texture coordinate.
     let size = frame.size();
@@ -81,11 +89,13 @@ pub(super) fn sync_asset_preview_frame_surfaces(window: &MainWindow, frame: slin
     let render_height = size.height as f32;
     let bridge = window.global::<EditorBridge>();
     bridge.set_asset_preview_frame(frame.clone());
+    bridge.set_asset_preview_overlay_frame(overlay.clone());
     bridge.set_asset_preview_render_width(render_width);
     bridge.set_asset_preview_render_height(render_height);
     for_each_floating_window(|floating| {
         let bridge = floating.global::<EditorBridge>();
         bridge.set_asset_preview_frame(frame.clone());
+        bridge.set_asset_preview_overlay_frame(overlay.clone());
         bridge.set_asset_preview_render_width(render_width);
         bridge.set_asset_preview_render_height(render_height);
     });

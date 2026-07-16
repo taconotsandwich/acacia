@@ -147,6 +147,7 @@ pub(super) fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorB
     target.set_asset_preview_ui_document(source.get_asset_preview_ui_document());
     target.set_asset_preview_ui_mode(source.get_asset_preview_ui_mode());
     target.set_asset_preview_frame(source.get_asset_preview_frame());
+    target.set_asset_preview_overlay_frame(source.get_asset_preview_overlay_frame());
     // Panel-tab drag state. The drag handlers run on MAIN (floating tabs forward
     // their coordinates there), so mirror the active flag + dragged panel id back
     // to every floating bridge: a floating window's tab `moved`/release logic
@@ -219,6 +220,7 @@ pub(super) fn sync_all_surfaces_to_floating(
         copy_bridge_view_state(&source, &target);
         dock::sinks::sync_all(floating, snapshot, thumbs);
         target.set_viewport_frame(source.get_viewport_frame());
+        target.set_viewport_overlay_frame(source.get_viewport_overlay_frame());
         target.set_game_view_frame(source.get_game_view_frame());
     });
 }

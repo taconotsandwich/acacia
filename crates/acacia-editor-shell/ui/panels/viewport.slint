@@ -3,7 +3,7 @@ import { EditorBridge } from "../bridge.slint";
 import { Icons } from "../icons.slint";
 import { FlatButton, ToolButton } from "../widgets.slint";
 
-// Live engine viewport panel: the readback frame scaled to fit, with a thin
+// Live engine viewport panel: the rendered frame scaled to fit, with a thin
 // status line beneath it. The black background shows through letterboxing.
 //
 // Content only — the titled frame / tab header is supplied by whatever docks it.
@@ -40,6 +40,13 @@ export component ViewportPanel inherits Rectangle {
         Image {
             visible: root.has-preview;
             source: EditorBridge.viewport-frame;
+            image-fit: contain;
+            width: 100%;
+            height: 100%;
+        }
+        Image {
+            visible: root.world-context;
+            source: EditorBridge.viewport-overlay-frame;
             image-fit: contain;
             width: 100%;
             height: 100%;

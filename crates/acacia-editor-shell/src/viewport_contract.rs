@@ -4,6 +4,12 @@ pub enum ViewportViewMode {
     D2,
 }
 
+#[derive(Clone, Default)]
+pub struct ViewportPresentation {
+    pub image: slint::Image,
+    pub overlay: slint::Image,
+}
+
 impl ViewportViewMode {
     pub fn from_index(index: i32) -> Option<Self> {
         match index {
