@@ -2,7 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Commands, Component, Resource};
 use acacia_gpu::{BufferHandle, BufferStore, BufferUsages, GpuDevice};
-use acacia_mesh::Mesh;
+use acacia_mesh::{generate_normals, generate_tangents, Mesh, SurfaceVertex};
 use acacia_render::{MeshFilter, MeshVertexOverrideStore};
 use std::collections::{HashMap, HashSet};
 
@@ -274,28 +274,34 @@ fn build_cloth_vertex_bytes(positions: &[[f32; 3]], mesh: &Mesh) -> Option<Vec<u
         return None;
     }
 
-    let stride = 32;
-    let mut bytes = Vec::with_capacity(positions.len() * stride);
-    for (index, position) in positions.iter().enumerate() {
-        push_f32x3(&mut bytes, position);
-        let normal = mesh.normals.get(index).unwrap_or(&[0.0, 1.0, 0.0]);
-        push_f32x3(&mut bytes, normal);
-        let uv = mesh.uvs.get(index).unwrap_or(&[0.0, 0.0]);
-        push_f32x2(&mut bytes, uv);
+    let uvs = if mesh.uvs.len() == positions.len() {
+        mesh.uvs.clone()
+    } else {
+        vec![[0.0, 0.0]; positions.len()]
+    };
+    let normals = generate_normals(positions, &mesh.indices);
+    let tangents = generate_tangents(positions, &normals, &uvs, &mesh.indices);
+    if normals.len() != positions.len() || tangents.len() != positions.len() {
+        return None;
     }
-    Some(bytes)
-}
 
-fn push_f32x3(bytes: &mut Vec<u8>, values: &[f32; 3]) {
-    for value in values {
-        bytes.extend_from_slice(&value.to_le_bytes());
-    }
-}
-
-fn push_f32x2(bytes: &mut Vec<u8>, values: &[f32; 2]) {
-    for value in values {
-        bytes.extend_from_slice(&value.to_le_bytes());
-    }
+    let vertices = positions
+        .iter()
+        .copied()
+        .enumerate()
+        .map(|(index, position)| SurfaceVertex {
+            position,
+            normal: normals[index],
+            uv: uvs[index],
+            color: mesh
+                .colors
+                .get(index)
+                .copied()
+                .unwrap_or([1.0, 1.0, 1.0, 1.0]),
+            tangent: tangents[index],
+        })
+        .collect::<Vec<_>>();
+    Some(SurfaceVertex::encode(&vertices))
 }
 
 #[cfg(test)]
@@ -442,7 +448,40 @@ mod tests {
 
         let bytes = build_cloth_vertex_bytes(&[[1.0, 2.0, 3.0]], &mesh).unwrap();
 
-        assert_eq!(bytes.len(), 32);
+        assert_eq!(bytes.len(), 64);
+    }
+
+    #[test]
+    fn cloth_vertex_bytes_rebuild_deformed_normal_and_tangent_frames() {
+        let uvs = vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
+        let mesh = Mesh {
+            positions: vec![[0.0; 3]; 3],
+            normals: vec![[0.0, 0.0, 1.0]; 3],
+            uvs: uvs.clone(),
+            uv_sets: vec![uvs],
+            colors: vec![[0.25, 0.5, 0.75, 1.0]; 3],
+            tangents: vec![[0.0, 1.0, 0.0, -1.0]; 3],
+            indices: vec![0, 1, 2],
+            bounds: BoundingBox {
+                min: [0.0; 3],
+                max: [1.0; 3],
+            },
+            vertex_format: VertexFormat::PositionNormalUv,
+            lods: Vec::new(),
+        };
+        let positions = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
+
+        let bytes = build_cloth_vertex_bytes(&positions, &mesh).unwrap();
+
+        assert_eq!(bytes.len(), 3 * 64);
+        assert_eq!(read_f32(&bytes, 16), -1.0);
+        assert_eq!(read_f32(&bytes, 32), 0.25);
+        assert_eq!(read_f32(&bytes, 48), 1.0);
+        assert_eq!(read_f32(&bytes, 60), 1.0);
+    }
+
+    fn read_f32(bytes: &[u8], offset: usize) -> f32 {
+        f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap())
     }
 
     fn run_sync_system(world: &mut World) {
