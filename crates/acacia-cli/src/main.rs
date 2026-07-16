@@ -37,7 +37,7 @@ enum Commands {
         #[arg(long, default_value = ".")]
         project: PathBuf,
 
-        /// Build profile: dev or release.
+        /// Build profile: dev, release, or dist (size-tuned release).
         #[arg(long, default_value = "dev")]
         profile: String,
 
@@ -80,7 +80,7 @@ enum Commands {
         #[arg(long, default_value = ".")]
         project: PathBuf,
 
-        /// Build profile: dev or release.
+        /// Build profile: dev, release, or dist (size-tuned release).
         #[arg(long, default_value = "dev")]
         profile: String,
 

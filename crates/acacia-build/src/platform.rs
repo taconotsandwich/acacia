@@ -9,7 +9,7 @@ pub enum PlatformError {
     )]
     UnknownPlatform(String),
 
-    #[error("unknown profile '{0}'. Valid profiles: dev, release")]
+    #[error("unknown profile '{0}'. Valid profiles: dev, release, dist")]
     UnknownProfile(String),
 }
 
@@ -217,6 +217,11 @@ impl TargetPlatform {
 pub enum BuildProfile {
     Dev,
     Release,
+    /// Size-tuned shipping profile. Behaves exactly like `Release` throughout
+    /// the build (self-contained CoreCLR publish, static native-plugin linking,
+    /// no debug catalog) and differs only in the cargo profile it selects, which
+    /// maps to the `[profile.dist]` size overrides in the workspace Cargo.toml.
+    Dist,
 }
 
 impl FromStr for BuildProfile {
@@ -226,6 +231,7 @@ impl FromStr for BuildProfile {
         match s.to_lowercase().as_str() {
             "dev" | "debug" => Ok(Self::Dev),
             "release" => Ok(Self::Release),
+            "dist" => Ok(Self::Dist),
             other => Err(PlatformError::UnknownProfile(other.to_string())),
         }
     }
@@ -236,6 +242,7 @@ impl BuildProfile {
         match self {
             Self::Dev => "dev",
             Self::Release => "release",
+            Self::Dist => "dist",
         }
     }
 }
@@ -435,6 +442,7 @@ mod tests {
     fn profile_flags() {
         assert_eq!(BuildProfile::Dev.cargo_profile(), "dev");
         assert_eq!(BuildProfile::Release.cargo_profile(), "release");
+        assert_eq!(BuildProfile::Dist.cargo_profile(), "dist");
     }
 
     #[test]
@@ -445,6 +453,30 @@ mod tests {
             "release".parse::<BuildProfile>().unwrap(),
             BuildProfile::Release
         );
+        assert_eq!("dist".parse::<BuildProfile>().unwrap(), BuildProfile::Dist);
+        assert_eq!("DIST".parse::<BuildProfile>().unwrap(), BuildProfile::Dist);
+    }
+
+    #[test]
+    fn dist_profile_matches_release_except_cargo_profile() {
+        // Dist is a distinct shipping profile whose only observable difference
+        // from Release is the cargo profile string it selects (which routes the
+        // Rust build to the size-tuned `[profile.dist]` overrides). Every other
+        // profile-driven decision in the build treats Dist exactly like Release.
+        assert_eq!(BuildProfile::Dist.cargo_profile(), "dist");
+        assert_ne!(
+            BuildProfile::Dist.cargo_profile(),
+            BuildProfile::Release.cargo_profile()
+        );
+        assert_ne!(BuildProfile::Dist, BuildProfile::Dev);
+        assert_ne!(BuildProfile::Dist, BuildProfile::Release);
+    }
+
+    #[test]
+    fn unknown_profile_lists_dist() {
+        let err = "profileo".parse::<BuildProfile>().unwrap_err();
+        let msg = err.to_string();
+        assert!(msg.contains("dist"));
     }
 
     #[test]

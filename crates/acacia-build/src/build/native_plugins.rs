@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::platform::TargetPlatform;
+use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{runtime_toolchain::configure_runtime_build_env, BuildContext, CliError};
 
@@ -30,7 +30,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     // into the host executable by `step_compile_runtime` + the runtime build
     // script, rather than shipped as a dylib and loaded at boot. DEV builds keep
     // the cdylib + copy-to-`data/plugins/` + dynamic-load path unchanged.
-    let release = ctx.profile.cargo_profile() == "release";
+    let release = matches!(ctx.profile, BuildProfile::Release | BuildProfile::Dist);
     let target_triple = ctx.target.rust_target();
 
     // Static linking force-retains a single shared `_acacia_manifest` anchor, so

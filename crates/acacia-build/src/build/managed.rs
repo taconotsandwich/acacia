@@ -151,7 +151,9 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
                 )?;
                 eprintln!("  CoreCLR (framework-dependent) script build complete");
             }
-            BuildProfile::Release => {
+            // Dist ships like Release: a self-contained, ReadyToRun-precompiled
+            // CoreCLR publish.
+            BuildProfile::Release | BuildProfile::Dist => {
                 publish_coreclr_self_contained(
                     &csproj,
                     &output_dir,
