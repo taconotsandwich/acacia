@@ -4,6 +4,8 @@ use acacia_gpu::{GpuDevice, GpuPlugin};
 use acacia_node::NodePlugin;
 #[cfg(test)]
 use acacia_render::RenderPipeline;
+#[cfg(test)]
+use std::sync::OnceLock;
 
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::ui;
@@ -15,7 +17,13 @@ use super::{render2d, tilemap};
 
 #[cfg(test)]
 pub fn build_editor_viewport_app() -> App {
-    build_editor_viewport_app_with_gpu(None)
+    build_editor_viewport_app_with_gpu(shared_test_gpu())
+}
+
+#[cfg(test)]
+pub(crate) fn shared_test_gpu() -> Option<GpuDevice> {
+    static GPU: OnceLock<Option<GpuDevice>> = OnceLock::new();
+    GPU.get_or_init(|| GpuDevice::new(None).ok()).clone()
 }
 
 pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {

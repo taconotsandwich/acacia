@@ -24,6 +24,15 @@ impl ViewportRenderer {
     /// Returns a renderer even if no GPU adapter is available; in that case
     /// `render()` yields an opaque-black buffer and `gpu_ready()` is false.
     pub fn new(width: u32, height: u32) -> Self {
+        #[cfg(test)]
+        {
+            return Self::new_with_optional_gpu(
+                width,
+                height,
+                crate::viewport_world::shared_test_gpu(),
+            );
+        }
+        #[cfg(not(test))]
         Self::new_with_optional_gpu(width, height, None)
     }
 
