@@ -5,7 +5,8 @@
 //!   one child per tile layer (carrying a `Tilemap` component), and one child
 //!   per object in every object layer.
 //! - One `Texture` + `TextureAtlas` + N `Sprite` + one `Tileset` per embedded
-//!   or external tileset.
+//!   tileset. External tileset refs emit `AssetId::NIL` for the `Tileset` and
+//!   log a warning; full external-tileset parsing is a follow-on.
 //! - One `.bin` `TileData` blob per tile layer.
 //!
 //! # Multi-tileset layers
@@ -15,15 +16,18 @@
 //! terrain plus `Mobs` for creatures). For each tile layer, this importer
 //! partitions cells by which tileset their GID belongs to and emits one
 //! `TileData` + one child Tilemap node per (layer × tileset) pair that has
-//! at least one in-range cell. Every tileset slice uses the uniform
-//! `tile_data/{layer_id}/{first_gid}` subasset key and a `_ts{first_gid}` child
-//! suffix.
+//! at least one in-range cell. The first tileset keeps its existing
+//! `tiledata/{layer_id}` subasset key for backward compatibility with
+//! existing scenes; additional tilesets use `tiledata/{layer_id}/{first_gid}`.
+//! Child nodes for additional tilesets get a `_ts{first_gid}` suffix on the
+//! layer name. External (unresolved) tilesets still emit no per-tileset
+//! data; GIDs from such tilesets are treated as empty in every emitted layer.
 //!
 //! # Flip bits
 //!
 //! Tiled's top-4 GID bits (bits 28-31) encode flip/rotate flags. This importer
-//! rejects maps that use them because the runtime tile representation cannot
-//! preserve those transforms yet.
+//! masks them off (`gid & 0x0FFF_FFFF`) and treats the remainder as the actual
+//! GID. Full flip-bit rendering support is a follow-on.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -37,20 +41,25 @@ use acacia_node::file::{
     NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData, COMPONENT_FIELDS_FIELD,
 };
 use acacia_node::NodeDimension;
-use acacia_tilemap::tilemap::Projection;
 use uuid::Uuid;
 
-use crate::tiled_map::{Layer, ObjectShape, TiledMap};
+use crate::compression::{format_for_profile, resolve_texture_format, InputColorSpace};
+use crate::profile::TextureFormatOverride;
+use crate::sprite_settings::SpriteImportSettings;
+use crate::tiled_map::{Layer, ObjectShape, TiledMap, TilesetRef};
+use crate::tiled_tileset_emit::{
+    emit_tiled_tileset_assets, TiledTilesetAssetScope, TiledTilesetTextureSettings,
+};
 
 mod tile_layers;
-mod tilesets;
-mod validation;
 
-use tile_layers::{emit_tile_layer_data, projection_for_orientation};
-use validation::validate_supported_map;
+use tile_layers::{emit_tile_layer_data, TilesetInfo};
 
-/// V1 importer logic fingerprint for Tiled maps.
-pub const TILED_MAP_IMPORTER_V1: &str = "v1";
+/// Importer logic version for Tiled maps, participating in the input
+/// fingerprint. Bumped `1` -> `2` when the importer started writing the
+/// strict-v1 `dimension` key on generated nodes, so dimension-less cached
+/// node files reimport.
+pub const TILED_MAP_IMPORTER_VERSION: &str = "2";
 
 /// Half a pixel — well below sub-pixel rounding noise in Tiled's JSON/XML output,
 /// but tight enough to reject genuine non-circular ellipses.
@@ -64,7 +73,7 @@ impl Importer for TiledMapImporter {
     }
 
     fn version(&self) -> &'static str {
-        TILED_MAP_IMPORTER_V1
+        TILED_MAP_IMPORTER_VERSION
     }
 
     fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
@@ -77,7 +86,32 @@ impl Importer for TiledMapImporter {
             return Vec::new();
         };
 
-        tilesets::input_files(source, &map)
+        let mut inputs = Vec::new();
+        let source_dir = source.parent().unwrap_or(Path::new("."));
+
+        for ts_ref in &map.tilesets {
+            match ts_ref {
+                TilesetRef::External {
+                    source: ts_source, ..
+                } => {
+                    // Declare the external tileset file as an input dependency.
+                    let ts_path = source_dir.join(ts_source);
+                    inputs.push(ts_path.clone());
+                    // Try to read the external tileset to also record its image.
+                    if let Ok(ts_text) = fs::read_to_string(&ts_path) {
+                        let ts_dir = ts_path.parent().unwrap_or(Path::new("."));
+                        if let Some(img_path) = extract_tileset_image_path(&ts_text, ts_dir) {
+                            inputs.push(img_path);
+                        }
+                    }
+                }
+                TilesetRef::Embedded { tileset, .. } => {
+                    let img_path = source_dir.join(&tileset.image.source);
+                    inputs.push(img_path);
+                }
+            }
+        }
+        inputs
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -103,9 +137,8 @@ impl Importer for TiledMapImporter {
                 source_path.display()
             )));
         }
-        validate_supported_map(&map)?;
-        let projection = projection_for_orientation(map.orientation)?;
 
+        let source_dir = source_path.parent().unwrap_or(Path::new("."));
         let source_stem = source_path
             .file_stem()
             .and_then(|s| s.to_str())
@@ -119,16 +152,90 @@ impl Importer for TiledMapImporter {
         })?;
         fs::create_dir_all(cache_parent)?;
 
-        let (mut all_outputs, tileset_infos) = tilesets::emit(ctx, &source_path, &map)?;
+        // Step 2 & 3: resolve tilesets and emit Tileset+Atlas+Texture per tileset.
+        let mut all_outputs: Vec<ImportOutput> = Vec::new();
+        let mut tileset_infos: Vec<TilesetInfo> = Vec::new();
 
-        let tile_layer_node_infos = emit_tile_layer_data(
-            ctx,
-            cache_parent,
-            &map,
-            projection,
-            &tileset_infos,
-            &mut all_outputs,
-        )?;
+        for ts_ref in &map.tilesets {
+            match ts_ref {
+                TilesetRef::External {
+                    first_gid,
+                    source: ts_source,
+                } => {
+                    // External tileset: record the dependency path but emit AssetId::NIL for the
+                    // Tileset. Full external-tileset parsing is a follow-on.
+                    let ts_path = source_dir.join(ts_source);
+                    ctx.add_input_file(ts_path.clone());
+
+                    tracing::warn!(
+                        "External tileset '{}' in '{}': full parsing not yet supported; \
+                         Tileset will be AssetId::NIL. This is a known limitation — \
+                         embed the tileset or use the standalone .tilesetimport importer.",
+                        ts_source,
+                        source_path.display()
+                    );
+
+                    // Try to at least record the image dependency.
+                    if let Ok(ts_text) = fs::read_to_string(&ts_path) {
+                        let ts_dir = ts_path.parent().unwrap_or(Path::new("."));
+                        if let Some(img_path) = extract_tileset_image_path(&ts_text, ts_dir) {
+                            ctx.add_input_file(img_path);
+                        }
+                    }
+
+                    // Emit a placeholder tileset info with tile_count = 0 (meaning "any gid
+                    // from this tileset is out-of-range").
+                    tileset_infos.push(TilesetInfo {
+                        first_gid: *first_gid,
+                        tile_count: 0,
+                        tileset_id: AssetId::NIL,
+                    });
+                }
+                TilesetRef::Embedded { first_gid, tileset } => {
+                    let image_path = source_dir.join(&tileset.image.source);
+                    let profile_default = if matches!(
+                        ctx.active_profile.texture_format,
+                        TextureFormatOverride::Original
+                    ) {
+                        format_for_profile(&ctx.active_profile.name)
+                    } else {
+                        ctx.active_profile.texture_format
+                    };
+                    let sidecar_compression = SpriteImportSettings::load_for_source(&image_path)?
+                        .map(|settings| settings.resolve_for_profile(&ctx.active_profile.name))
+                        .and_then(|settings| settings.texture.compression);
+                    let texture_format = resolve_texture_format(
+                        profile_default,
+                        profile_default,
+                        sidecar_compression,
+                    );
+                    let emitted = emit_tiled_tileset_assets(
+                        ctx,
+                        tileset,
+                        &image_path,
+                        &TiledTilesetAssetScope::map(*first_gid),
+                        TiledTilesetTextureSettings {
+                            format: texture_format,
+                            input_color_space: InputColorSpace::Srgb,
+                            stored_color_space: acacia_render2d::sprite_asset::ColorSpace::Srgb,
+                            premultiplied: true,
+                            pixels_per_unit: 100.0,
+                            filter: acacia_render2d::sprite_asset::SpriteFilter::Nearest,
+                            wrap: acacia_render2d::sprite_asset::SpriteWrap::Clamp,
+                        },
+                    )?;
+                    all_outputs.extend(emitted.outputs);
+                    tileset_infos.push(TilesetInfo {
+                        first_gid: *first_gid,
+                        tile_count: tileset.tile_count,
+                        tileset_id: emitted.tileset_id,
+                    });
+                }
+            }
+        }
+
+        let tile_layer_node_infos =
+            emit_tile_layer_data(ctx, cache_parent, &map, &tileset_infos, &mut all_outputs)?;
         // Step 5: Build the .node file.
         let root_uuid = stable_node_uuid(ctx.asset_id, "root");
         let mut nodes: Vec<NodeData> = vec![NodeData {
@@ -166,16 +273,6 @@ impl Importer for TiledMapImporter {
                     ("SizeY", toml::Value::Integer(info.layer_height as i64)),
                     ("SortLayer", toml::Value::Integer(0)),
                     ("SortOrder", toml::Value::Integer(info.sort_order as i64)),
-                    (
-                        "Projection",
-                        toml::Value::String(
-                            match info.projection {
-                                Projection::Orthogonal => "Orthogonal",
-                                Projection::Isometric => "Isometric",
-                            }
-                            .to_string(),
-                        ),
-                    ),
                 ],
             )?;
 
@@ -377,7 +474,7 @@ impl Importer for TiledMapImporter {
             header: NodeHeader {
                 id: stable_node_uuid(ctx.asset_id, "file"),
                 name: source_stem.to_string(),
-                format_version: acacia_node::NODE_FILE_FORMAT_V1,
+                format_version: 1,
                 settings: NodeSettings::default(),
             },
             nodes,
@@ -449,6 +546,25 @@ fn stable_component_payload(
         toml::Value::Table(encoded_fields),
     );
     Ok((key.descriptor_id().to_string(), toml::Value::Table(payload)))
+}
+
+/// Attempt to extract the image path from a standalone `.tsj` or `.tsx`
+/// tileset file without fully parsing it.  Used by `input_files_for` so the
+/// pipeline fingerprint covers tileset images.
+fn extract_tileset_image_path(text: &str, tileset_dir: &Path) -> Option<PathBuf> {
+    let trimmed = text.trim_start();
+    if trimmed.starts_with('{') {
+        // TSJ: look for "image": "path"
+        let v: serde_json::Value = serde_json::from_str(text).ok()?;
+        let img = v.get("image")?.as_str()?;
+        Some(tileset_dir.join(img))
+    } else {
+        // TSX (XML): look for <image source="path"/>
+        let needle = "source=\"";
+        let start = text.find(needle)? + needle.len();
+        let end = text[start..].find('"')? + start;
+        Some(tileset_dir.join(&text[start..end]))
+    }
 }
 
 // ---------------------------------------------------------------------------

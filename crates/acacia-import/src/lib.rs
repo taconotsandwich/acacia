@@ -57,6 +57,8 @@ mod tiled_object;
 #[cfg(feature = "acacia-render2d")]
 pub mod tiled_tileset;
 #[cfg(feature = "acacia-render2d")]
+mod tiled_tileset_emit;
+#[cfg(feature = "acacia-render2d")]
 pub mod tileset_importer;
 #[cfg(feature = "acacia-render2d")]
 pub mod tileset_settings;
