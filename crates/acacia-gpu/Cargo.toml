@@ -17,8 +17,12 @@ bytemuck.workspace = true
 thiserror.workspace = true
 pollster.workspace = true
 
+# The engine only ever requests `wgpu::Backends::PRIMARY` (Vulkan/Metal/DX12),
+# so GLES/glow is never selectable and its backend code is dead weight in every
+# native binary. Drop the `gles` feature; a real GLES fallback (e.g. on older
+# Android) can be reintroduced under a target-specific block if one is ever wired.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-wgpu = { workspace = true, features = ["metal", "dx12", "vulkan", "gles"] }
+wgpu = { workspace = true, features = ["metal", "dx12", "vulkan"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wgpu = { workspace = true, features = ["webgpu"] }
