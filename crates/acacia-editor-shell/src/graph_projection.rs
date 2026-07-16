@@ -6,7 +6,7 @@
 //! or source-mutation surface.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use acacia_editor::ui_document::{
     embedded_style_blocks, parse_ui_document, render_ui_element, UiDocumentElement,
@@ -25,34 +25,71 @@ const MIN_SURFACE_WIDTH: f32 = 1024.0;
 const MIN_SURFACE_HEIGHT: f32 = 720.0;
 const MAX_SURFACE_EXTENT: f32 = 4096.0;
 
+/// Editor theme hexes mirrored into the projected HTML surface. Each constant is
+/// the exact value of the matching Slint `Theme` token in `ui/theme.slint`;
+/// `graph_css_tokens_match_editor_theme` pins the two sides together so neither
+/// can drift without the other.
+mod tok {
+    pub const WINDOW_BG: &str = "#050505";
+    pub const PANEL_BG: &str = "#0a0a0a";
+    pub const HEADER_BG: &str = "#111111";
+    pub const BORDER: &str = "#343434";
+    pub const SOFT_BORDER: &str = "#202020";
+    pub const LOUD_BORDER: &str = "#505050";
+    pub const FIELD_BG: &str = "#0c0c0c";
+    pub const TEXT: &str = "#eeeeee";
+    pub const DIM_TEXT: &str = "#9a9a9a";
+    pub const ACCENT: &str = "#ffffff";
+    pub const HOVER_BG: &str = "#181818";
+    // Group cards use the toolbar surface tint (`Theme.toolbar-bg`).
+    pub const GROUP_BG: &str = "#080808";
+}
+
 /// Exact editor theme values mirrored into the HTML surface. These are kept in
 /// one string so the rendered nodes and surrounding Slint dock use the same
 /// visual language: near-black flat surfaces, one-pixel neutral borders, 2px
-/// corners, compact spacing, and a monochrome accent.
-const GRAPH_EDITOR_CSS: &str = r#"
-html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background-color: #050505; color: #eeeeee; font-family: "JetBrains Mono"; font-size: 11px; }
-.graph-root { position: relative; width: 100%; height: 100%; background-color: #050505; }
-.graph-node { position: absolute; width: 216px; min-height: 74px; overflow: visible; background-color: #0a0a0a; border-width: 1px; border-color: #343434; border-radius: 2px; color: #eeeeee; }
-.graph-node:hover { border-color: #505050; }
-.graph-node.selected { border-color: #eeeeee; }
-.graph-node-header { position: absolute; left: 0; top: 0; width: 100%; height: 28px; padding-left: 8px; padding-right: 8px; background-color: #111111; border-bottom-width: 1px; border-bottom-color: #343434; color: #eeeeee; font-size: 11px; }
-.graph-node-kind { color: #9a9a9a; font-size: 10px; }
-.graph-port { position: absolute; width: 12px; height: 12px; padding: 0; background-color: #0c0c0c; border-width: 1px; border-color: #9a9a9a; border-radius: 2px; }
-.graph-port:hover { background-color: #181818; border-color: #eeeeee; }
-.graph-port.input { left: -7px; }
-.graph-port.output { right: -7px; }
-.graph-port-label { position: absolute; height: 20px; color: #9a9a9a; font-size: 10px; }
-.graph-port-label.input { left: 10px; text-align: left; }
-.graph-port-label.output { right: 10px; text-align: right; }
-.graph-properties { position: absolute; left: 8px; right: 8px; border-top-width: 1px; border-top-color: #202020; }
-.graph-property { position: relative; width: 100%; height: 30px; border-bottom-width: 1px; border-bottom-color: #202020; }
-.graph-property-label { position: absolute; left: 0; top: 0; width: 82px; height: 100%; color: #9a9a9a; font-size: 10px; }
-.graph-field { position: absolute; left: 86px; right: 0; top: 4px; height: 22px; background-color: #0c0c0c; border-width: 1px; border-color: #343434; border-radius: 2px; color: #eeeeee; font-family: "JetBrains Mono"; font-size: 10px; }
-.graph-field:hover { background-color: #181818; border-color: #505050; }
-.graph-note { position: absolute; overflow: hidden; padding: 8px; background-color: #111111; border-width: 1px; border-color: #505050; border-radius: 2px; color: #eeeeee; }
-.graph-group { position: absolute; background-color: #080808; border-width: 1px; border-color: #343434; border-radius: 2px; color: #9a9a9a; }
-.graph-empty { position: absolute; left: 24px; top: 24px; color: #9a9a9a; font-size: 11px; }
-"#;
+/// corners, compact spacing, and a monochrome accent. Every hex is assembled
+/// from `tok::*` so no color can diverge from the Slint theme unnoticed.
+static GRAPH_EDITOR_CSS: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        r#"
+html, body {{ width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background-color: {window_bg}; color: {text}; font-family: "JetBrains Mono"; font-size: 11px; }}
+.graph-root {{ position: relative; width: 100%; height: 100%; background-color: {window_bg}; }}
+.graph-node {{ position: absolute; width: 216px; min-height: 74px; overflow: visible; background-color: {panel_bg}; border-width: 1px; border-color: {border}; border-radius: 2px; color: {text}; }}
+.graph-node:hover {{ border-color: {loud_border}; }}
+.graph-node.selected {{ border-color: {accent}; }}
+.graph-node-header {{ position: absolute; left: 0; top: 0; width: 100%; height: 28px; padding-left: 8px; padding-right: 8px; background-color: {header_bg}; border-bottom-width: 1px; border-bottom-color: {border}; color: {text}; font-size: 11px; }}
+.graph-node-kind {{ color: {dim_text}; font-size: 10px; }}
+.graph-port {{ position: absolute; width: 12px; height: 12px; padding: 0; background-color: {field_bg}; border-width: 1px; border-color: {dim_text}; border-radius: 2px; }}
+.graph-port:hover {{ background-color: {hover_bg}; border-color: {text}; }}
+.graph-port.input {{ left: -7px; }}
+.graph-port.output {{ right: -7px; }}
+.graph-port-label {{ position: absolute; height: 20px; color: {dim_text}; font-size: 10px; }}
+.graph-port-label.input {{ left: 10px; text-align: left; }}
+.graph-port-label.output {{ right: 10px; text-align: right; }}
+.graph-properties {{ position: absolute; left: 8px; right: 8px; border-top-width: 1px; border-top-color: {soft_border}; }}
+.graph-property {{ position: relative; width: 100%; height: 30px; border-bottom-width: 1px; border-bottom-color: {soft_border}; }}
+.graph-property-label {{ position: absolute; left: 0; top: 0; width: 82px; height: 100%; color: {dim_text}; font-size: 10px; }}
+.graph-field {{ position: absolute; left: 86px; right: 0; top: 4px; height: 22px; background-color: {field_bg}; border-width: 1px; border-color: {border}; border-radius: 2px; color: {text}; font-family: "JetBrains Mono"; font-size: 10px; }}
+.graph-field:hover {{ background-color: {hover_bg}; border-color: {loud_border}; }}
+.graph-note {{ position: absolute; overflow: hidden; padding: 8px; background-color: {header_bg}; border-width: 1px; border-color: {loud_border}; border-radius: 2px; color: {text}; }}
+.graph-group {{ position: absolute; background-color: {group_bg}; border-width: 1px; border-color: {border}; border-radius: 2px; color: {dim_text}; }}
+.graph-empty {{ position: absolute; left: 24px; top: 24px; color: {dim_text}; font-size: 11px; }}
+"#,
+        window_bg = tok::WINDOW_BG,
+        panel_bg = tok::PANEL_BG,
+        header_bg = tok::HEADER_BG,
+        border = tok::BORDER,
+        soft_border = tok::SOFT_BORDER,
+        loud_border = tok::LOUD_BORDER,
+        field_bg = tok::FIELD_BG,
+        text = tok::TEXT,
+        dim_text = tok::DIM_TEXT,
+        accent = tok::ACCENT,
+        hover_bg = tok::HOVER_BG,
+        group_bg = tok::GROUP_BG,
+    )
+});
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct GraphRect {
@@ -433,7 +470,8 @@ impl GraphHtmlProjector {
             .collect::<Vec<_>>()
             .join("\n");
         let markup = format!(
-            "<!doctype html><html><head><style>{GRAPH_EDITOR_CSS}\n{view_css}</style></head><body><main class=\"graph-root\" data-acacia-id=\"graph-root\" data-graph-role=\"graph\" style=\"width:{surface_width}px;height:{surface_height}px\">{decoration_html}{node_html}{empty}</main></body></html>"
+            "<!doctype html><html><head><style>{editor_css}\n{view_css}</style></head><body><main class=\"graph-root\" data-acacia-id=\"graph-root\" data-graph-role=\"graph\" style=\"width:{surface_width}px;height:{surface_height}px\">{decoration_html}{node_html}{empty}</main></body></html>",
+            editor_css = &*GRAPH_EDITOR_CSS,
         );
         let (_, diagnostics) =
             acacia_ui::document_loader::parse_ui_document_with_diagnostics(&markup);
@@ -1162,6 +1200,39 @@ mod tests {
         assert!(projection.origin[0].is_finite() && projection.origin[1].is_finite());
     }
 
+    #[test]
+    fn graph_css_tokens_match_editor_theme() {
+        // Both ends of the token bridge: the Slint theme declares each color and
+        // the projected CSS is assembled from the mirrored `tok` constants. If a
+        // hex moves on one side without the other, one of these assertions fails.
+        let theme = include_str!("../ui/theme.slint");
+        let css: &str = &GRAPH_EDITOR_CSS;
+        for (slint_prop, hex) in [
+            ("window-bg", tok::WINDOW_BG),
+            ("panel-bg", tok::PANEL_BG),
+            ("header-bg", tok::HEADER_BG),
+            ("border", tok::BORDER),
+            ("soft-border", tok::SOFT_BORDER),
+            ("loud-border", tok::LOUD_BORDER),
+            ("field-bg", tok::FIELD_BG),
+            ("text", tok::TEXT),
+            ("dim-text", tok::DIM_TEXT),
+            ("accent", tok::ACCENT),
+            ("hover-bg", tok::HOVER_BG),
+            ("toolbar-bg", tok::GROUP_BG),
+        ] {
+            let declaration = format!("{slint_prop}: {hex};");
+            assert!(
+                theme.contains(&declaration),
+                "theme.slint no longer declares `{declaration}`"
+            );
+            assert!(
+                css.contains(hex),
+                "projected CSS never uses {slint_prop} ({hex})"
+            );
+        }
+    }
+
     struct ArbitraryHtmlProvider;
 
     impl GraphViewProvider for ArbitraryHtmlProvider {
@@ -1331,7 +1402,7 @@ mod tests {
         assert!(projection.markup.contains("graph-node selected"));
         assert!(projection
             .markup
-            .contains(".graph-node.selected { border-color: #eeeeee; }"));
+            .contains(".graph-node.selected { border-color: #ffffff; }"));
     }
 
     #[test]
