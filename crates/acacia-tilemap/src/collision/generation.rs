@@ -1,11 +1,8 @@
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
-
 use acacia_core::Entity;
 use acacia_ecs::transform2d::LocalTransform2D;
 use acacia_ecs::world::World;
 use acacia_physics2d::Collider2D;
-use glam::{UVec2, Vec2};
+use glam::Vec2;
 
 use crate::tilemap::{iso_grid_to_local, Projection, Tilemap};
 use crate::tileset::TileCollision;
@@ -14,43 +11,33 @@ use super::merge::{build_solid_mask, greedy_merge_solids};
 use super::{TilemapColliderChild, TilemapColliderState};
 
 pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32) {
-    let (tiles, size, projection, tile_world_size, tileset_arc) = {
-        let Some(tilemap) = world.get_component::<Tilemap>(tilemap_entity) else {
-            return;
-        };
-        if tilemap.is_empty() {
-            return;
-        }
-        let Some(tileset_arc) = tilemap.tileset().get() else {
-            return;
-        };
-        let tile_world_size = Vec2::new(
-            tileset_arc.tile_size.x as f32 / ppu,
-            tileset_arc.tile_size.y as f32 / ppu,
-        );
-        (
-            tilemap.tiles().to_vec(),
-            tilemap.size(),
-            tilemap.projection(),
-            tile_world_size,
-            tileset_arc,
-        )
+    let Some(tilemap) = world.get_component::<Tilemap>(tilemap_entity) else {
+        return;
     };
-
-    let tileset_id = {
-        let tilemap = world
-            .get_component::<Tilemap>(tilemap_entity)
-            .expect("tilemap exists per the candidate scan");
-        tilemap.tileset().id()
-    };
-
-    let hash = compute_hash(&tiles, tileset_id, tileset_arc.tile_size, projection, ppu);
-
-    if let Some(existing) = world.get_component::<TilemapColliderState>(tilemap_entity) {
-        if existing.tiles_hash == hash {
-            return;
-        }
+    if tilemap.is_empty() {
+        clear_if_generated(world, tilemap_entity);
+        return;
     }
+    let Some(tileset_arc) = tilemap.tileset().get() else {
+        clear_if_generated(world, tilemap_entity);
+        return;
+    };
+    if world
+        .get_component::<TilemapColliderState>(tilemap_entity)
+        .is_some_and(|state| state.is_current(tilemap, &tileset_arc, ppu))
+    {
+        return;
+    }
+
+    let tiles = tilemap.tiles().to_vec();
+    let size = tilemap.size();
+    let projection = tilemap.projection();
+    let tilemap_revision = tilemap.revision();
+    let tileset_id = tilemap.tileset().id();
+    let tile_world_size = Vec2::new(
+        tileset_arc.tile_size.x as f32 / ppu,
+        tileset_arc.tile_size.y as f32 / ppu,
+    );
 
     despawn_prior_children(world, tilemap_entity);
 
@@ -119,7 +106,17 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
         }
     }
 
-    world.add_component(tilemap_entity, TilemapColliderState { tiles_hash: hash });
+    world.add_component(
+        tilemap_entity,
+        TilemapColliderState::new(
+            tilemap_revision,
+            tileset_id,
+            tileset_arc,
+            size,
+            projection,
+            ppu,
+        ),
+    );
 }
 
 fn spawn_child(world: &mut World, tilemap_entity: Entity, position: Vec2, collider: Collider2D) {
@@ -141,6 +138,17 @@ fn spawn_child(world: &mut World, tilemap_entity: Entity, position: Vec2, collid
     world.set_parent(child, tilemap_entity);
 }
 
+fn clear_if_generated(world: &mut World, tilemap_entity: Entity) {
+    if world
+        .get_component::<TilemapColliderState>(tilemap_entity)
+        .is_none()
+    {
+        return;
+    }
+    despawn_prior_children(world, tilemap_entity);
+    world.remove_component::<TilemapColliderState>(tilemap_entity);
+}
+
 fn despawn_prior_children(world: &mut World, tilemap_entity: Entity) {
     let descendants = world.collect_descendants(tilemap_entity);
     let to_despawn: Vec<Entity> = descendants
@@ -155,21 +163,4 @@ fn despawn_prior_children(world: &mut World, tilemap_entity: Entity) {
     for child in to_despawn {
         world.despawn_recursive(child);
     }
-}
-
-fn compute_hash(
-    tiles: &[Option<u16>],
-    tileset_id: acacia_core::AssetId,
-    tile_size: UVec2,
-    projection: Projection,
-    ppu: f32,
-) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    tiles.hash(&mut hasher);
-    tileset_id.uuid().hash(&mut hasher);
-    tile_size.x.hash(&mut hasher);
-    tile_size.y.hash(&mut hasher);
-    (projection as u32).hash(&mut hasher);
-    ppu.to_bits().hash(&mut hasher);
-    hasher.finish()
 }

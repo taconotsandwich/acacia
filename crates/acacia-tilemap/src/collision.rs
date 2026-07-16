@@ -49,16 +49,18 @@
 //!
 //! ## Idempotence
 //!
-//! The system hashes `(tiles, tileset id, tile_size, pixels_per_unit)` and
-//! stores the hash on the tilemap entity as [`TilemapColliderState`]. On
-//! subsequent ticks the system skips entities whose stored hash still matches.
-//! On a mismatch it despawns the prior generated children (identified by the
+//! The system records the tilemap revision and cheap non-tile dependency
+//! signature on the tilemap entity as [`TilemapColliderState`]. On subsequent
+//! ticks it skips entities whose revision and dependencies still match. On a
+//! mismatch it despawns the prior generated children (identified by the
 //! [`TilemapColliderChild`] marker) before regenerating.
 
+mod dependencies;
 mod generation;
 mod merge;
 mod system;
 
+pub use dependencies::TilemapColliderState;
 pub use system::generate_tilemap_colliders_system;
 
 use acacia_core::Entity;
@@ -78,14 +80,6 @@ use crate::tileset::TileCollision;
 
 #[cfg(test)]
 use merge::greedy_merge_solids;
-
-/// Per-tilemap-entity marker recording the hash of the inputs that produced
-/// the current set of generated children. A missing component or hash
-/// mismatch triggers regeneration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
-pub struct TilemapColliderState {
-    pub tiles_hash: u64,
-}
 
 /// Marker attached to every child entity spawned by
 /// [`generate_tilemap_colliders_system`]. Identifies who to despawn when the
@@ -417,8 +411,8 @@ mod tests {
             Collider2D::Box { .. }
         ));
 
-        // Flip the projection in place: the input hash must change so the
-        // box child is replaced by the iso diamond.
+        // Flip the projection through the mutation API so the box child is
+        // replaced by the iso diamond.
         let tilemap = world.get_component::<Tilemap>(e).unwrap().clone();
         world.add_component(e, tilemap.with_projection(Projection::Isometric));
         generate_tilemap_colliders_system(&mut world);

@@ -14,7 +14,8 @@ const DEFAULT_PPU: f32 = 100.0;
 
 /// `PreRender` exclusive system. Walks every entity carrying both
 /// [`Tilemap`] and [`Rigidbody2D`], regenerates the child collider set when
-/// the tilemap's hashed inputs have changed since the last run.
+/// the tilemap revision or collider dependencies have changed since the last
+/// run.
 ///
 /// Tilemaps without a `Rigidbody2D` are skipped (opt-in contract). Tilemaps
 /// whose tile grid hasn't been hydrated (`Tilemap::is_empty()`) or whose

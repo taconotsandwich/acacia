@@ -88,12 +88,12 @@ fn fixture(side: u32) -> Fixture {
     }
 }
 
-fn generated_hash(fixture: &Fixture) -> u64 {
+fn generated_revision(fixture: &Fixture) -> u64 {
     fixture
         .world
         .get_component::<TilemapColliderState>(fixture.tilemap)
         .expect("collider generation records state")
-        .tiles_hash
+        .tilemap_revision()
 }
 
 fn bench_initial_generation(c: &mut Criterion) {
@@ -105,7 +105,7 @@ fn bench_initial_generation(c: &mut Criterion) {
                 || fixture(side),
                 |mut fixture| {
                     generate_tilemap_colliders_system(&mut fixture.world);
-                    black_box(generated_hash(&fixture));
+                    black_box(generated_revision(&fixture));
                 },
                 BatchSize::SmallInput,
             );
@@ -123,7 +123,7 @@ fn bench_unchanged_tick(c: &mut Criterion) {
         group.bench_with_input(BenchmarkId::from_parameter(side), &side, |b, _| {
             b.iter(|| {
                 generate_tilemap_colliders_system(&mut fixture.world);
-                black_box(generated_hash(&fixture));
+                black_box(generated_revision(&fixture));
             });
         });
     }
@@ -150,7 +150,7 @@ fn bench_single_cell_edit(c: &mut Criterion) {
                         .set_tile(side / 2, side / 2, Some(1))
                         .expect("benchmark edit stays in bounds");
                     generate_tilemap_colliders_system(&mut fixture.world);
-                    black_box(generated_hash(&fixture));
+                    black_box(generated_revision(&fixture));
                 },
                 BatchSize::SmallInput,
             );
@@ -179,7 +179,7 @@ fn bench_bulk_tile_data(c: &mut Criterion) {
                         .apply_tile_data(&fixture.replacement)
                         .expect("replacement keeps the same dimensions");
                     generate_tilemap_colliders_system(&mut fixture.world);
-                    black_box(generated_hash(&fixture));
+                    black_box(generated_revision(&fixture));
                 },
                 BatchSize::SmallInput,
             );
