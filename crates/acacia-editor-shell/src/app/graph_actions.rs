@@ -263,10 +263,20 @@ pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
                 interaction.property.as_deref(),
                 interaction.value.as_deref(),
             ) {
-                run_command(&host, &window, |service| {
-                    service
-                        .set_graph_node_property_by_text(node, property, value)
-                        .0
+                let component = interaction.component;
+                run_command(&host, &window, |service| match component {
+                    Some(component) => {
+                        service
+                            .set_graph_node_property_component_by_text(
+                                node, property, component, value,
+                            )
+                            .0
+                    }
+                    None => {
+                        service
+                            .set_graph_node_property_by_text(node, property, value)
+                            .0
+                    }
                 });
                 return;
             }
@@ -310,10 +320,20 @@ pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
                 interaction.property.as_deref(),
                 interaction.value.as_deref(),
             ) {
-                run_command(&host, &window, |service| {
-                    service
-                        .set_graph_node_property_by_text(node, property, value)
-                        .0
+                let component = interaction.component;
+                run_command(&host, &window, |service| match component {
+                    Some(component) => {
+                        service
+                            .set_graph_node_property_component_by_text(
+                                node, property, component, value,
+                            )
+                            .0
+                    }
+                    None => {
+                        service
+                            .set_graph_node_property_by_text(node, property, value)
+                            .0
+                    }
                 });
             }
         }

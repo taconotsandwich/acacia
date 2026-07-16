@@ -364,6 +364,86 @@ impl EditorService {
         self.set_graph_node_property(node, property, Some(parsed))
     }
 
+    /// Commit a single component of a multi-component property (vector/color/rect)
+    /// from a control's text. The current `GraphValue` supplies the other
+    /// components unchanged; only `component` is replaced with the parsed number,
+    /// and the whole updated value commits through the same `SetNodeProperty`
+    /// transaction as `set_graph_node_property_by_text` (so undo reverts the whole
+    /// set from the file-level journal). Bad node/property, an out-of-range
+    /// component, a scalar property, or unparseable text fail exactly as the
+    /// whole-value by-text setter fails.
+    pub fn set_graph_node_property_component_by_text(
+        &mut self,
+        node: &str,
+        property: &str,
+        component: usize,
+        value: &str,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let node = match node.parse::<NodeId>() {
+            Ok(node) => node,
+            Err(_) => {
+                return (
+                    self.report_graph_error(
+                        "Graph property edit failed",
+                        GraphAuthoringError::InvalidElementId(node.to_string()),
+                    ),
+                    None,
+                )
+            }
+        };
+        let property = match DescriptorKey::new(property) {
+            Ok(property) => property,
+            Err(error) => {
+                return (
+                    self.report_graph_error(
+                        "Graph property edit failed",
+                        GraphAuthoringError::InvalidEdit(error.to_string()),
+                    ),
+                    None,
+                )
+            }
+        };
+        let Some(session) = self.graph_session.as_ref() else {
+            return (
+                self.report_graph_error(
+                    "Graph property edit failed",
+                    GraphAuthoringError::NoOpenGraph,
+                ),
+                None,
+            );
+        };
+        let Some(node_model) = session.source().graph().node(node) else {
+            return (
+                self.report_graph_error(
+                    "Graph property edit failed",
+                    GraphAuthoringError::InvalidElementId(node.to_string()),
+                ),
+                None,
+            );
+        };
+        let Some(current) = node_model.properties.get(&property) else {
+            return (
+                self.report_graph_error(
+                    "Graph property edit failed",
+                    GraphAuthoringError::InvalidEdit(format!(
+                        "node {node} has no authored property '{property}'"
+                    )),
+                ),
+                None,
+            );
+        };
+        let parsed = match parse_graph_value_component_text(current, component, value) {
+            Ok(value) => value,
+            Err(error) => {
+                return (
+                    self.report_graph_error("Graph property edit failed", error),
+                    None,
+                )
+            }
+        };
+        self.set_graph_node_property(node, property, Some(parsed))
+    }
+
     pub fn connect_graph_edge(
         &mut self,
         edge: GraphEdge,
@@ -1206,6 +1286,54 @@ fn parse_graph_value_text(
     Ok(parsed)
 }
 
+/// Parse `text` as a single finite number and splice it into `component` of a
+/// multi-component `current` value, leaving the other components untouched. The
+/// number is parsed exactly like one token of `parse_number_array` (trimmed,
+/// `f64`). Scalar/string/bool properties (no editable components) and an
+/// out-of-range component index both fail with an `InvalidEdit`.
+fn parse_graph_value_component_text(
+    current: &GraphValue,
+    component: usize,
+    text: &str,
+) -> Result<GraphValue, GraphAuthoringError> {
+    let parsed = text.trim().parse::<f64>().map_err(|_| {
+        GraphAuthoringError::InvalidEdit(format!("'{text}' is not a valid finite number"))
+    })?;
+    let updated = match current {
+        GraphValue::Vec2(value) => GraphValue::Vec2(replace_component(value, component, parsed)?),
+        GraphValue::Vec3(value) => GraphValue::Vec3(replace_component(value, component, parsed)?),
+        GraphValue::Vec4(value) => GraphValue::Vec4(replace_component(value, component, parsed)?),
+        GraphValue::Color(value) => GraphValue::Color(replace_component(value, component, parsed)?),
+        GraphValue::Rect(value) => GraphValue::Rect(replace_component(value, component, parsed)?),
+        _ => {
+            return Err(GraphAuthoringError::InvalidEdit(
+                "property has no editable components".to_string(),
+            ))
+        }
+    };
+    if !updated.is_finite() {
+        return Err(GraphAuthoringError::InvalidEdit(format!(
+            "'{text}' is not a valid finite value"
+        )));
+    }
+    Ok(updated)
+}
+
+fn replace_component<const N: usize>(
+    current: &[f64; N],
+    component: usize,
+    value: f64,
+) -> Result<[f64; N], GraphAuthoringError> {
+    if component >= N {
+        return Err(GraphAuthoringError::InvalidEdit(format!(
+            "component index {component} is out of range for a {N}-component value"
+        )));
+    }
+    let mut updated = *current;
+    updated[component] = value;
+    Ok(updated)
+}
+
 fn parse_number_array<const N: usize>(text: &str) -> Result<[f64; N], GraphAuthoringError> {
     let trimmed = text.trim().trim_start_matches('[').trim_end_matches(']');
     let values = trimmed
@@ -1664,6 +1792,73 @@ mod tests {
         }
     }
 
+    /// A fixture whose single node carries one property of every multi-component
+    /// kind (plus a scalar), so the per-component setter can be exercised against
+    /// each shape and against a value that has no components.
+    fn graph_component_fixture() -> GraphFixture {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+        let source_file = project_dir.join("assets/graphs/components.acaciadata");
+        std::fs::create_dir_all(source_file.parent().unwrap()).unwrap();
+
+        let node_id = NodeId::new();
+        let mut document =
+            GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
+        let mut node = GraphNode {
+            id: node_id,
+            kind: descriptor("test.editor.node").unwrap(),
+            kind_version: 1,
+            position: [12.0, 24.0],
+            authored_size: None,
+            parent: None,
+            properties: Default::default(),
+            ports: Vec::new(),
+            extensions: Default::default(),
+        };
+        for (key, value) in [
+            ("test.editor.vec2", GraphValue::Vec2([1.0, 2.0])),
+            ("test.editor.vec3", GraphValue::Vec3([1.0, 2.0, 3.0])),
+            ("test.editor.vec4", GraphValue::Vec4([1.0, 2.0, 3.0, 4.0])),
+            ("test.editor.color", GraphValue::Color([0.1, 0.2, 0.3, 0.4])),
+            (
+                "test.editor.rect",
+                GraphValue::Rect([10.0, 20.0, 30.0, 40.0]),
+            ),
+            ("test.editor.scalar", GraphValue::F64(0.5)),
+        ] {
+            node.properties.insert(descriptor(key).unwrap().key, value);
+        }
+        document.nodes.push(node);
+        let canonical = GraphSourceDocument::from_graph(document).unwrap();
+        std::fs::write(&source_file, canonical.source_bytes()).unwrap();
+        let original_bytes = std::fs::read(&source_file).unwrap();
+        GraphSourceDocument::parse(&original_bytes).unwrap();
+
+        let refreshed = service.refresh_assets();
+        assert_eq!(refreshed.status, EditorCommandStatus::Succeeded);
+        let asset_id = service
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/graphs/components.acaciadata")
+            .unwrap()
+            .id
+            .clone();
+        let selected = service.select_asset(&asset_id);
+        assert_eq!(selected.status, EditorCommandStatus::Succeeded);
+        assert!(service.graph_snapshot().is_some());
+
+        GraphFixture {
+            _temp: temp,
+            service,
+            asset_id,
+            source_file,
+            node_id,
+            original_bytes,
+        }
+    }
+
     #[test]
     fn graph_frame_uses_projection_coordinates_without_authoring_a_change() {
         let mut fixture = graph_fixture();
@@ -1882,6 +2077,128 @@ mod tests {
                 .properties
                 .get(&DescriptorKey::new("test.editor.property").unwrap()),
             Some(&GraphValue::F64(0.75))
+        );
+    }
+
+    fn component_property(fixture: &mut GraphFixture, property: &str) -> Option<GraphValue> {
+        fixture
+            .service
+            .graph_snapshot()
+            .unwrap()
+            .document
+            .node(fixture.node_id)
+            .unwrap()
+            .properties
+            .get(&DescriptorKey::new(property).unwrap())
+            .cloned()
+    }
+
+    #[test]
+    fn component_edit_replaces_only_the_targeted_component() {
+        let mut fixture = graph_component_fixture();
+        let node = fixture.node_id.to_string();
+
+        // (property, component index, typed text, full value expected afterwards).
+        let cases = [
+            ("test.editor.vec2", 1, "9", GraphValue::Vec2([1.0, 9.0])),
+            (
+                "test.editor.vec3",
+                2,
+                "9",
+                GraphValue::Vec3([1.0, 2.0, 9.0]),
+            ),
+            (
+                "test.editor.vec4",
+                0,
+                "9",
+                GraphValue::Vec4([9.0, 2.0, 3.0, 4.0]),
+            ),
+            (
+                "test.editor.color",
+                3,
+                "0.75",
+                GraphValue::Color([0.1, 0.2, 0.3, 0.75]),
+            ),
+            (
+                "test.editor.rect",
+                2,
+                "99",
+                GraphValue::Rect([10.0, 20.0, 99.0, 40.0]),
+            ),
+        ];
+        for (property, component, text, expected) in cases {
+            let (result, outcome) = fixture
+                .service
+                .set_graph_node_property_component_by_text(&node, property, component, text);
+            assert_eq!(result.status, EditorCommandStatus::Succeeded, "{property}");
+            assert!(outcome.is_some(), "{property}");
+            assert_eq!(
+                component_property(&mut fixture, property),
+                Some(expected),
+                "{property}"
+            );
+        }
+    }
+
+    #[test]
+    fn component_edit_rejects_out_of_range_component() {
+        let mut fixture = graph_component_fixture();
+        let node = fixture.node_id.to_string();
+
+        let (result, outcome) = fixture.service.set_graph_node_property_component_by_text(
+            &node,
+            "test.editor.vec3",
+            3,
+            "9",
+        );
+
+        assert_eq!(result.status, EditorCommandStatus::Failed);
+        assert!(outcome.is_none());
+        assert_eq!(
+            component_property(&mut fixture, "test.editor.vec3"),
+            Some(GraphValue::Vec3([1.0, 2.0, 3.0]))
+        );
+    }
+
+    #[test]
+    fn component_edit_rejects_unparseable_and_non_finite_text() {
+        let mut fixture = graph_component_fixture();
+        let node = fixture.node_id.to_string();
+
+        for text in ["not-a-number", "NaN"] {
+            let (result, outcome) = fixture.service.set_graph_node_property_component_by_text(
+                &node,
+                "test.editor.vec2",
+                0,
+                text,
+            );
+            assert_eq!(result.status, EditorCommandStatus::Failed, "{text}");
+            assert!(outcome.is_none(), "{text}");
+            assert_eq!(
+                component_property(&mut fixture, "test.editor.vec2"),
+                Some(GraphValue::Vec2([1.0, 2.0])),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn component_edit_rejects_scalar_property() {
+        let mut fixture = graph_component_fixture();
+        let node = fixture.node_id.to_string();
+
+        let (result, outcome) = fixture.service.set_graph_node_property_component_by_text(
+            &node,
+            "test.editor.scalar",
+            0,
+            "9",
+        );
+
+        assert_eq!(result.status, EditorCommandStatus::Failed);
+        assert!(outcome.is_none());
+        assert_eq!(
+            component_property(&mut fixture, "test.editor.scalar"),
+            Some(GraphValue::F64(0.5))
         );
     }
 

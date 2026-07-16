@@ -15,6 +15,11 @@ pub struct UiDocumentInteraction {
     pub target_id: Option<String>,
     pub node_id: Option<String>,
     pub property: Option<String>,
+    /// 0-based sub-field index when the committed control is one component of a
+    /// multi-component property (vector/color/rect), or `None` for whole-value
+    /// controls. Read off the same `data-graph-property` node so the property and
+    /// its component always travel together.
+    pub component: Option<usize>,
     pub value: Option<String>,
     pub clicked: bool,
     pub text_focused: bool,
@@ -139,6 +144,9 @@ fn interaction_for_dom_node(
             if let Some(property) = node.attribute("data-graph-property") {
                 interaction.property = Some(property.to_string());
                 interaction.value = control_value(node);
+                interaction.component = node
+                    .attribute("data-graph-component")
+                    .and_then(|value| value.parse::<usize>().ok());
             }
         }
         if node.attribute("data-graph-role") == Some("node") && interaction.node_id.is_none() {

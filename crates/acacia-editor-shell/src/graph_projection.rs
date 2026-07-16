@@ -25,6 +25,19 @@ const MIN_SURFACE_WIDTH: f32 = 1024.0;
 const MIN_SURFACE_HEIGHT: f32 = 720.0;
 const MAX_SURFACE_EXTENT: f32 = 4096.0;
 
+// Multi-component property fields tile the same span a single `.graph-field`
+// occupies, side by side inside the one 30px property row. `LEFT`/`RIGHT` mirror
+// the single-field span for the default node (`.graph-field` left:86px; right:0
+// inside a `NODE_WIDTH - 16` properties panel), so a Vec/Color/Rect row keeps the
+// exact geometry of a scalar row. Fixed px (rather than the scalar's `right:0`)
+// keeps the sub-fields an even grid; an authored-size node still lays them out
+// against the default span.
+const COMPONENT_FIELD_LEFT: f32 = 86.0;
+const COMPONENT_FIELD_RIGHT: f32 = NODE_WIDTH - 16.0;
+const COMPONENT_FIELD_GAP: f32 = 2.0;
+const COMPONENT_SWATCH_WIDTH: f32 = 14.0;
+const COMPONENT_SWATCH_GAP: f32 = 4.0;
+
 /// Editor theme hexes mirrored into the projected HTML surface. Each constant is
 /// the exact value of the matching Slint `Theme` token in `ui/theme.slint`;
 /// `graph_css_tokens_match_editor_theme` pins the two sides together so neither
@@ -74,6 +87,9 @@ html, body {{ width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden
 .graph-property-label {{ position: absolute; left: 0; top: 0; width: 82px; height: 100%; color: {dim_text}; font-size: 10px; }}
 .graph-field {{ position: absolute; left: 86px; right: 0; top: 4px; height: 22px; background-color: {field_bg}; border-width: 1px; border-color: {border}; border-radius: 2px; color: {text}; font-family: "JetBrains Mono"; font-size: 10px; }}
 .graph-field:hover {{ background-color: {hover_bg}; border-color: {loud_border}; }}
+.graph-component-field {{ position: absolute; top: 4px; height: 22px; background-color: {field_bg}; border-width: 1px; border-color: {border}; border-radius: 2px; color: {text}; font-family: "JetBrains Mono"; font-size: 10px; text-align: center; }}
+.graph-component-field:hover {{ background-color: {hover_bg}; border-color: {loud_border}; }}
+.graph-swatch {{ position: absolute; top: 6px; width: 14px; height: 18px; background-color: {field_bg}; border-width: 1px; border-color: {loud_border}; border-radius: 2px; }}
 .graph-note {{ position: absolute; overflow: hidden; padding: 8px; background-color: {header_bg}; border-width: 1px; border-color: {loud_border}; border-radius: 2px; color: {text}; }}
 .graph-note-title {{ color: {text}; font-size: 11px; font-weight: 700; }}
 .graph-note-body {{ color: {dim_text}; font-size: 10px; line-height: 1.4; }}
@@ -875,6 +891,7 @@ fn property_row(node: NodeId, index: usize, key: &DescriptorKey, value: &GraphVa
             escape_attr(key.as_str()),
             value,
         ),
+        _ if component_layout(value).is_some() => component_fields_control(&id, key, value),
         _ => format!(
             "<input class=\"graph-field\" data-acacia-id=\"{}/control\" data-graph-property=\"{}\" value=\"{}\">{}</input>",
             escape_attr(&id),
@@ -889,6 +906,96 @@ fn property_row(node: NodeId, index: usize, key: &DescriptorKey, value: &GraphVa
         css_number(index as f32 * PROPERTY_ROW_HEIGHT),
         escape_attr(&id),
         escape_text(label),
+    )
+}
+
+/// Per-component tooltip labels for the multi-component value kinds, or `None`
+/// for scalar/string/bool values that keep the single-control rendering. The
+/// slice length is the sub-field count. Color also reports `true` so its row
+/// gains a display-only swatch before the fields.
+fn component_layout(value: &GraphValue) -> Option<(&'static [&'static str], bool)> {
+    match value {
+        GraphValue::Vec2(_) => Some((&["x", "y"], false)),
+        GraphValue::Vec3(_) => Some((&["x", "y", "z"], false)),
+        GraphValue::Vec4(_) => Some((&["x", "y", "z", "w"], false)),
+        GraphValue::Rect(_) => Some((&["x", "y", "w", "h"], false)),
+        GraphValue::Color(_) => Some((&["r", "g", "b", "a"], true)),
+        _ => None,
+    }
+}
+
+/// The current components of a multi-component value as a slice, or `None` for
+/// value kinds without editable components.
+fn component_values(value: &GraphValue) -> Option<&[f64]> {
+    match value {
+        GraphValue::Vec2(value) => Some(&value[..]),
+        GraphValue::Vec3(value) => Some(&value[..]),
+        GraphValue::Vec4(value) | GraphValue::Color(value) | GraphValue::Rect(value) => {
+            Some(&value[..])
+        }
+        _ => None,
+    }
+}
+
+/// One 30px row of side-by-side numeric sub-fields for a multi-component value.
+/// Each field carries `data-graph-component="i"` (0-based) so an input-commit
+/// routes to the single-component setter, and its per-axis name rides a `title`
+/// tooltip (the 114px field span is too narrow for an inline glyph). A Color row
+/// leads with a display-only swatch tinted by the current color (plain inline
+/// background-color, never a gradient; a real picker is a later commit).
+fn component_fields_control(id: &str, key: &DescriptorKey, value: &GraphValue) -> String {
+    let (labels, is_color) = match component_layout(value) {
+        Some(layout) => layout,
+        None => return String::new(),
+    };
+    let values = component_values(value).unwrap_or(&[]);
+    let mut html = String::new();
+    let mut fields_left = COMPONENT_FIELD_LEFT;
+    if is_color {
+        if let GraphValue::Color(color) = value {
+            html.push_str(&format!(
+                "<div class=\"graph-swatch\" data-acacia-id=\"{}/swatch\" style=\"left:{}px;background-color:{}\"></div>",
+                escape_attr(id),
+                css_number(COMPONENT_FIELD_LEFT),
+                color_swatch_hex(color),
+            ));
+        }
+        fields_left = COMPONENT_FIELD_LEFT + COMPONENT_SWATCH_WIDTH + COMPONENT_SWATCH_GAP;
+    }
+    let count = labels.len() as f32;
+    let field_width =
+        ((COMPONENT_FIELD_RIGHT - fields_left) - (count - 1.0) * COMPONENT_FIELD_GAP) / count;
+    for (component, (axis, item)) in labels.iter().zip(values.iter()).enumerate() {
+        let left = fields_left + component as f32 * (field_width + COMPONENT_FIELD_GAP);
+        // Full-precision f64 text, matching how `graph_value_text` renders each
+        // component of the joined single-field value, so an untouched field
+        // round-trips byte-for-byte.
+        let text = item.to_string();
+        html.push_str(&format!(
+            "<input class=\"graph-component-field\" data-acacia-id=\"{}/control/{component}\" data-graph-property=\"{}\" data-graph-component=\"{component}\" title=\"{}\" style=\"left:{}px;width:{}px\" value=\"{}\">{}</input>",
+            escape_attr(id),
+            escape_attr(key.as_str()),
+            escape_attr(axis),
+            css_number(left),
+            css_number(field_width),
+            escape_attr(&text),
+            escape_text(&text),
+        ));
+    }
+    html
+}
+
+/// Pack a `[f64; 4]` color (0..1 per channel) into an 8-digit `#rrggbbaa` hex for
+/// the display-only swatch. Out-of-range channels clamp; the alpha nibble keeps
+/// translucent colors readable without a separate opacity control.
+fn color_swatch_hex(color: &[f64; 4]) -> String {
+    let channel = |value: f64| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
+    format!(
+        "#{:02x}{:02x}{:02x}{:02x}",
+        channel(color[0]),
+        channel(color[1]),
+        channel(color[2]),
+        channel(color[3]),
     )
 }
 
@@ -1726,6 +1833,106 @@ mod tests {
         assert!(projection.surface_size[0] >= MIN_SURFACE_WIDTH as u32);
         assert!(projection.surface_size[1] >= MIN_SURFACE_HEIGHT as u32);
         assert!(projection.origin[0].is_finite() && projection.origin[1].is_finite());
+    }
+
+    #[test]
+    fn multi_component_property_rows_emit_tagged_numeric_fields() {
+        let node = NodeId::new();
+        let key = DescriptorKey::new("test.prop").unwrap();
+        // (value, sub-field count, whether a leading swatch precedes the fields).
+        let cases: [(GraphValue, usize, bool); 5] = [
+            (GraphValue::Vec2([1.0, 2.0]), 2, false),
+            (GraphValue::Vec3([1.0, 2.0, 3.0]), 3, false),
+            (GraphValue::Vec4([1.0, 2.0, 3.0, 4.0]), 4, false),
+            (GraphValue::Rect([1.0, 2.0, 3.0, 4.0]), 4, false),
+            (GraphValue::Color([0.1, 0.2, 0.3, 0.4]), 4, true),
+        ];
+        for (value, count, has_swatch) in cases {
+            let html = property_row(node, 0, &key, &value);
+            for component in 0..count {
+                assert!(
+                    html.contains(&format!("data-graph-component=\"{component}\"")),
+                    "{value:?} is missing component {component}"
+                );
+            }
+            assert!(
+                !html.contains(&format!("data-graph-component=\"{count}\"")),
+                "{value:?} emitted an extra component field"
+            );
+            assert_eq!(
+                html.matches("class=\"graph-component-field\"").count(),
+                count,
+                "{value:?} field count"
+            );
+            assert_eq!(
+                html.contains("class=\"graph-swatch\""),
+                has_swatch,
+                "{value:?} swatch presence"
+            );
+            // Every sub-field carries the property key so a commit routes back to
+            // the right property, and the row is still a single 30px property row.
+            assert!(html.contains("data-graph-property=\"test.prop\""));
+            assert!(html.contains("data-graph-role=\"property\""));
+            // The swatch tint is a plain inline color, never a gradient.
+            assert!(!html.contains("gradient"));
+        }
+    }
+
+    #[test]
+    fn color_property_row_swatch_uses_current_color_hex() {
+        let node = NodeId::new();
+        let key = DescriptorKey::new("tint").unwrap();
+        let html = property_row(node, 0, &key, &GraphValue::Color([1.0, 0.0, 0.5, 1.0]));
+        // 8-digit rgba hex of the current color as a plain inline background-color:
+        // r=255, g=0, b=128 (0.5 rounds up), a=255.
+        assert!(html.contains("background-color:#ff0080ff"), "{html}");
+        assert!(html.contains("class=\"graph-swatch\""));
+        // The four numeric fields still accompany the swatch.
+        assert_eq!(html.matches("class=\"graph-component-field\"").count(), 4);
+    }
+
+    #[test]
+    fn scalar_property_rows_keep_single_control_rendering() {
+        let node = NodeId::new();
+        let key = DescriptorKey::new("amount").unwrap();
+        // A plain float keeps the single graph-field input, no component tags.
+        let float = property_row(node, 0, &key, &GraphValue::F64(4.5));
+        assert!(float.contains("class=\"graph-field\""));
+        assert!(!float.contains("data-graph-component"));
+        assert!(!float.contains("graph-component-field"));
+        // A 0..1 float still renders the slider; a bool still the toggle.
+        let slider = property_row(node, 0, &key, &GraphValue::F64(0.5));
+        assert!(slider.contains("<slider"));
+        assert!(!slider.contains("data-graph-component"));
+        let toggle = property_row(node, 0, &key, &GraphValue::Bool(true));
+        assert!(toggle.contains("<toggle"));
+        assert!(!toggle.contains("data-graph-component"));
+        // A string keeps the single text input.
+        let string = property_row(node, 0, &key, &GraphValue::String("hi".to_string()));
+        assert!(string.contains("class=\"graph-field\""));
+        assert!(!string.contains("data-graph-component"));
+    }
+
+    #[test]
+    fn color_property_projection_has_swatch_without_gradient_or_transition() {
+        // Reuse a known-projectable document and add a color property so the whole
+        // surface (CSS + markup) is asserted, not just the row fragment.
+        let mut graph = rich_graph();
+        graph.nodes[0].properties.insert(
+            DescriptorKey::new("test.editor.tint").unwrap(),
+            GraphValue::Color([1.0, 0.0, 0.5, 1.0]),
+        );
+        let projection = GraphHtmlProjector::default()
+            .project(&graph, &HashSet::new())
+            .unwrap();
+
+        assert!(projection.markup.contains("class=\"graph-swatch\""));
+        assert!(projection.markup.contains("background-color:#ff0080ff"));
+        assert!(projection.markup.contains("data-graph-component=\"3\""));
+        // The inline swatch color is plain: the surface still bans gradients and
+        // CSS transitions.
+        assert!(!projection.markup.contains("gradient"));
+        assert!(!projection.markup.contains("transition"));
     }
 
     #[test]

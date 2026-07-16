@@ -59,6 +59,9 @@ pub(super) struct GraphHtmlInteraction {
     pub(super) target_id: Option<String>,
     pub(super) node_id: Option<String>,
     pub(super) property: Option<String>,
+    /// 0-based component index when the committed field is one sub-input of a
+    /// multi-component property; `None` for whole-value controls.
+    pub(super) component: Option<usize>,
     pub(super) value: Option<String>,
     pub(super) clicked: bool,
     pub(super) text_focused: bool,
@@ -318,6 +321,7 @@ pub(super) fn dispatch_graph_html_pointer(
             target_id: interaction.target_id,
             node_id: interaction.node_id,
             property: interaction.property,
+            component: interaction.component,
             value: interaction.value,
             clicked: interaction.clicked,
             text_focused: interaction.text_focused,
@@ -372,6 +376,7 @@ pub(super) fn dispatch_graph_html_key(key: &str) -> GraphHtmlInteraction {
                 target_id: interaction.target_id,
                 node_id: interaction.node_id,
                 property: interaction.property,
+                component: interaction.component,
                 value: interaction.value,
                 clicked: interaction.clicked,
                 text_focused: interaction.text_focused,
