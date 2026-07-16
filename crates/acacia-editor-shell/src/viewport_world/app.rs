@@ -169,6 +169,8 @@ mod tests {
         let camera_ui = pos("acacia::ui_screen_camera");
         let ui = pos("acacia::ui_overlay");
         let composite = pos("acacia::composite");
+        let immediate_depth = pos("acacia::immediate_depth");
+        let immediate_overlay = pos("acacia::immediate_overlay");
 
         assert!(
             tonemap < render2d,
@@ -193,6 +195,18 @@ mod tests {
         assert!(
             ui < composite,
             "composite must present after UI overlay, got {ids:?}"
+        );
+        assert!(
+            immediate_depth < tonemap,
+            "depth-tested immediate draws must run before tonemapping, got {ids:?}"
+        );
+        assert!(
+            composite < immediate_overlay,
+            "immediate overlays must run after composite, got {ids:?}"
+        );
+        assert!(
+            pipeline.validate().is_ok(),
+            "editor viewport pipeline must satisfy every feature dependency"
         );
     }
 
