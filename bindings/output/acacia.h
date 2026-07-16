@@ -716,6 +716,16 @@ typedef struct acacia_ffi_ui_canvas {
     uint8_t face_camera;
 } acacia_ffi_ui_canvas;
 
+typedef struct acacia_ffi_ui_action_event {
+    uint64_t action_id;
+    uint8_t event_type;
+    float x;
+    float y;
+    float dx;
+    float dy;
+    uint8_t button;
+} acacia_ffi_ui_action_event;
+
 typedef struct acacia_video_player {
     double time;
     double length;
@@ -1604,6 +1614,12 @@ acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canv
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_remove(acacia_entity entity);
+uint8_t acacia_ui_presentation_is_mounted(acacia_entity canvas_entity);
+acacia_status_code acacia_ui_presentation_set_text(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, const uint8_t* value_ptr, int32_t value_len);
+acacia_status_code acacia_ui_presentation_set_style(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, uint8_t property, const uint8_t* value_ptr, int32_t value_len);
+acacia_status_code acacia_ui_presentation_set_class(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, const uint8_t* class_ptr, int32_t class_len, uint8_t enabled);
+int32_t acacia_ui_presentation_actions_read(acacia_entity canvas_entity, acacia_ffi_ui_action_event* out_events, int32_t out_capacity);
+acacia_status_code acacia_ui_presentation_hit_test_window(acacia_entity canvas_entity, float x, float y, uint8_t* out_hit, uint64_t* out_action_id);
 acacia_status_code acacia_video_player_get(acacia_entity entity, acacia_video_player* out);
 acacia_status_code acacia_video_player_set(acacia_entity entity, const acacia_video_player* data);
 acacia_status_code acacia_video_player_set_clip(acacia_entity entity, uint64_t asset_handle);

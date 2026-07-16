@@ -1545,6 +1545,18 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_ui_canvas_remove();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_canvas_set();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_presentation_actions_read();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_presentation_hit_test_window();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_presentation_is_mounted();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_presentation_set_class();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_presentation_set_style();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_presentation_set_text();
         #[cfg(feature = "acacia-video")]
         fn acacia_video_events_read();
         #[cfg(feature = "acacia-video")]
@@ -3154,6 +3166,18 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_canvas_remove as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_canvas_set as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_presentation_actions_read as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_presentation_hit_test_window as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_presentation_is_mounted as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_presentation_set_class as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_presentation_set_style as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_presentation_set_text as *const () as usize);
     #[cfg(feature = "acacia-video")]
     black_box(acacia_video_events_read as *const () as usize);
     #[cfg(feature = "acacia-video")]
