@@ -53,11 +53,14 @@ impl RenderFeature for LineRenderFeature {
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Depth(LINE_DEPTH_TARGET.to_string())]
+        Vec::new()
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color(self.target.to_string())]
+        vec![
+            PipelineSlot::Color(self.target.to_string()),
+            PipelineSlot::Depth(LINE_DEPTH_TARGET.to_string()),
+        ]
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -135,13 +138,13 @@ mod tests {
 
         assert_eq!(feature.id(), LINE_RENDER_FEATURE_ID);
         assert_eq!(feature.target(), LINE_COLOR_TARGET);
-        assert_eq!(
-            feature.requires(),
-            vec![PipelineSlot::Depth(LINE_DEPTH_TARGET.to_string())]
-        );
+        assert!(feature.requires().is_empty());
         assert_eq!(
             feature.produces(),
-            vec![PipelineSlot::Color(LINE_COLOR_TARGET.to_string())]
+            vec![
+                PipelineSlot::Color(LINE_COLOR_TARGET.to_string()),
+                PipelineSlot::Depth(LINE_DEPTH_TARGET.to_string()),
+            ]
         );
     }
 
@@ -196,5 +199,13 @@ mod tests {
         ensure_line_render_feature(&mut world);
 
         assert_eq!(world.resource::<RenderPipeline>().feature_count(), 1);
+    }
+
+    #[test]
+    fn standalone_line_pipeline_validates() {
+        let mut pipeline = RenderPipeline::new();
+        pipeline.add_feature(Box::new(LineRenderFeature::new()));
+
+        assert!(pipeline.validate().is_ok());
     }
 }
