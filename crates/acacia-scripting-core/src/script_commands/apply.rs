@@ -63,6 +63,14 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                     world.set_active(entity, active);
                 }
             }
+            CoreCommand::CloneRecursiveInto { source, root } => {
+                // Both must still be alive at flush: the prototype may have been
+                // destroyed and the reserved root may have been destroyed by an
+                // earlier command in this same drain.
+                if world.is_alive(source) && world.is_alive(root) {
+                    world.clone_entity_recursive_into(source, root, None);
+                }
+            }
             CoreCommand::SetTransform { entity, transform } => {
                 if world.is_alive(entity) {
                     let lt: acacia_ecs::transform3d::LocalTransform3D = transform.into();

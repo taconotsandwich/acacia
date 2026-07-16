@@ -58,6 +58,14 @@ pub use crate::abi::{
 };
 pub use ::linkme;
 
+// The engine `Component` trait, re-exported so the `#[script]` expansion can emit
+// `impl Component for <Script>` naming only `acacia-script-rs`. A script struct
+// *is* its ECS component (its blob column stores the struct directly), so it
+// carries the same `name() -> &str` seam engine components use; `ScriptCtx`'s
+// typed component access resolves that name to the host-issued id without ever
+// running `ComponentTypeId::of` plugin-side. See [`crate::ctx`].
+pub use acacia_ecs::Component;
+
 /// The distributed slice of per-script record builders. `#[script]` appends one
 /// builder; [`scripts_manifest`] walks the whole slice at manifest time.
 ///

@@ -31,6 +31,17 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     quote! {
         #item
 
+        // A Rust script struct *is* its ECS component (the blob column stores the
+        // struct directly), so it carries the engine `Component` name seam. This
+        // is what lets `ScriptCtx::get::<ThisScript>()` resolve the script's
+        // host-issued component id by name - the same path engine components take.
+        // The name is identical to the one the host registers the column under.
+        impl ::acacia_script_rs::__private::Component for #ident {
+            fn name() -> &'static ::core::primitive::str {
+                #name
+            }
+        }
+
         // All registration lives in an anonymous const so nothing leaks into the
         // enclosing module namespace.
         const _: () = {

@@ -12,9 +12,9 @@
 use std::alloc::{alloc, dealloc, Layout};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use acacia_ecs::Entity;
+use acacia_ecs::{Entity, World};
 use acacia_script_rs::{
-    combine, export_scripts, script, Awake, Callback, FixedUpdate, LateUpdate,
+    combine, export_scripts, script, Awake, Callback, ComponentIds, FixedUpdate, LateUpdate,
     NativeScriptRegistry, OnDestroy, OnDisable, OnEnable, ScriptCtx, ScriptName, Start, Update,
 };
 
@@ -178,7 +178,11 @@ fn load() -> NativeScriptRegistry {
 }
 
 fn ctx() -> ScriptCtx {
-    ScriptCtx::new(Entity::new(7, 1), 0.016, 0.02, 1.0)
+    // These thunk-dispatch tests never touch the world; back the context with
+    // leaked storage so the raw pointers it holds stay valid for the test.
+    let world: &'static mut World = Box::leak(Box::new(World::new()));
+    let ids: &'static ComponentIds = Box::leak(Box::new(ComponentIds::new()));
+    ScriptCtx::new(Entity::new(7, 1), 0.016, 0.02, 1.0, world, ids)
 }
 
 // --- Tests -----------------------------------------------------------------

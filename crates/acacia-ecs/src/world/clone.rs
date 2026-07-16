@@ -8,10 +8,23 @@ impl World {
     /// Clone a single entity without its children. Copies authored component
     /// data while leaving hierarchy edges and inherited activity to the caller.
     pub(crate) fn clone_single_entity(&mut self, source: Entity) -> Entity {
+        let cloned = self.spawn();
+        self.clone_components_onto(source, cloned);
+        cloned
+    }
+
+    /// Copy `source`'s authored component data onto the already-alive `cloned`
+    /// entity: deep-copying heap-owning components via their `clone_fn`, skipping
+    /// hierarchy edges (rebuilt by the caller), then recording the recursive-clone
+    /// mapping and firing clone observers.
+    ///
+    /// `cloned` may be a reserved-but-unflushed entity (row sentinel): the
+    /// `add_component_by_id` calls below materialize it into its archetype, so a
+    /// caller that reserved an id up front (deferred instantiate) can have a
+    /// prototype cloned onto that exact id.
+    pub(crate) fn clone_components_onto(&mut self, source: Entity, cloned: Entity) {
         use crate::disable::DisabledByParent;
         use crate::hierarchy::{Children, Parent};
-
-        let cloned = self.spawn();
 
         let parent_type_id = ComponentTypeId::of::<Parent>();
         let children_type_id = ComponentTypeId::of::<Children>();
@@ -79,8 +92,6 @@ impl World {
         // a cloned script a fresh managed shell). Hierarchy components are still
         // unset at this point; the caller rebuilds them next.
         self.fire_clone_observers(source, cloned);
-
-        cloned
     }
 
     // ------------------------------------------------------------------

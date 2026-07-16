@@ -73,7 +73,17 @@ pub trait OnDestroy {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_ecs::Entity;
+    use crate::ComponentIds;
+    use acacia_ecs::{Entity, World};
+
+    /// A context for pure callback-dispatch tests, which never touch the world.
+    /// It is backed by leaked storage because `ScriptCtx` holds raw pointers, so
+    /// its `World`/`ComponentIds` must outlive it (a few bytes per test call).
+    fn dispatch_ctx(entity: Entity) -> ScriptCtx {
+        let world: &'static mut World = Box::leak(Box::new(World::new()));
+        let ids: &'static ComponentIds = Box::leak(Box::new(ComponentIds::new()));
+        ScriptCtx::new(entity, 0.0, 0.0, 0.0, world, ids)
+    }
 
     /// Implements all eight callbacks; records the order they fire in. Proves
     /// the full trait surface is implementable on one type with the exact
@@ -127,7 +137,7 @@ mod tests {
     #[test]
     fn full_lifecycle_surface_is_implementable_and_callable() {
         let mut s = FullScript::default();
-        let mut cx = ScriptCtx::new(Entity::new(0, 1), 0.0, 0.0, 0.0);
+        let mut cx = dispatch_ctx(Entity::new(0, 1));
         s.awake(&mut cx);
         s.on_enable(&mut cx);
         s.start(&mut cx);
@@ -157,7 +167,7 @@ mod tests {
     fn callback_traits_are_object_safe() {
         let mut s = FullScript::default();
         let obj: &mut dyn Update = &mut s;
-        let mut cx = ScriptCtx::new(Entity::new(1, 1), 0.0, 0.0, 0.0);
+        let mut cx = dispatch_ctx(Entity::new(1, 1));
         obj.update(&mut cx);
         assert_eq!(s.log, ["update"]);
     }

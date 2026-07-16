@@ -33,6 +33,15 @@ pub enum CoreCommand {
         entity: Entity,
         active: bool,
     },
+    /// Deep-clone the `source` prototype's subtree onto the pre-reserved `root`
+    /// entity at flush. `root` is reserved (and handed to the caller) before the
+    /// command is enqueued, so a script that instantiates a prototype gets a
+    /// stable, alive entity id immediately and the clone lands on that exact id
+    /// when the queue drains — in order with any sibling structural commands.
+    CloneRecursiveInto {
+        source: Entity,
+        root: Entity,
+    },
     SetTransform {
         entity: Entity,
         transform: FfiTransform3D,

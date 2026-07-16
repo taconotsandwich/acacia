@@ -1,0 +1,74 @@
+//! Component access on the context's own node and on other nodes.
+//!
+//! This surface is deliberately read/mutate only - there is **no** `insert` and
+//! **no** `remove`. Runtime component-attach is forbidden in this engine
+//! (components are authored on prototypes and cloned in via
+//! [`instantiate`](super::ScriptCtx::instantiate)); a script mutates existing
+//! component data, it never changes an entity's set of components.
+//!
+//! # SAFETY: the byte-reinterpretation invariant
+//!
+//! [`get`](super::ScriptCtx::get) and friends reinterpret a component column's
+//! raw bytes as `&T` / `&mut T`. This is sound because of a workspace-wide
+//! layout agreement:
+//!
+//! - the id used is the one the host registered the column under `T::name()`
+//!   (resolved by the name seam, never `ComponentTypeId::of`), and that column
+//!   stores values of the exact Rust type `T` with `T`'s own layout;
+//! - host and plugin are one Cargo workspace, built with one toolchain, profile
+//!   and target, so `T`'s in-memory layout is identical on both sides.
+//!
+//! The caller must therefore only name a `T` that is the unique type registered
+//! under `T::name()`. Engine components use their bare ident and script structs
+//! use `<crate>::<Ident>`, so the two spaces never collide and the resolved
+//! column always stores exactly `T`.
+
+use acacia_ecs::{Component, Entity};
+
+use super::ScriptCtx;
+
+impl ScriptCtx {
+    /// Shared access to a `T` component on this script's own node, or `None`.
+    pub fn get<T: Component>(&self) -> Option<&T> {
+        self.get_on::<T>(self.entity)
+    }
+
+    /// Exclusive access to a `T` component on this script's own node, or `None`.
+    pub fn get_mut<T: Component>(&mut self) -> Option<&mut T> {
+        let entity = self.entity;
+        self.get_on_mut::<T>(entity)
+    }
+
+    /// Whether this script's own node carries a `T` component.
+    pub fn has<T: Component>(&self) -> bool {
+        match self.resolve::<T>() {
+            Some(id) => self.world_ref().has_component_by_id(self.entity, id),
+            None => false,
+        }
+    }
+
+    /// Shared access to a `T` component on `node`, or `None` if the node is dead
+    /// or does not carry one.
+    pub fn get_on<T: Component>(&self, node: Entity) -> Option<&T> {
+        let id = self.resolve::<T>()?;
+        let ptr = self.world_ref().get_component_ptr_by_id(node, id)?;
+        // SAFETY: `id` is the column registered under `T::name()`, whose
+        // elements are `T` (module invariant); `ptr` addresses a live element of
+        // that column and stays valid while `&self` - hence the world borrow -
+        // is held and no structural mutation runs.
+        Some(unsafe { &*ptr.cast::<T>() })
+    }
+
+    /// Exclusive access to a `T` component on `node`, or `None` if the node is
+    /// dead or does not carry one.
+    pub fn get_on_mut<T: Component>(&mut self, node: Entity) -> Option<&mut T> {
+        let id = self.resolve::<T>()?;
+        // SAFETY (call): `get_component_ptr_mut_by_id` requires a registered id;
+        // it returns `None` for a dead node or absent component. `&mut self`
+        // grants the exclusive world access it demands.
+        // SAFETY (deref): `id`'s column stores `T` (module invariant); `ptr`
+        // addresses a live element, uniquely borrowed via `&mut self`.
+        let ptr = unsafe { self.world_mut().get_component_ptr_mut_by_id(node, id) }?;
+        Some(unsafe { &mut *ptr.cast::<T>() })
+    }
+}

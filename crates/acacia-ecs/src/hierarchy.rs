@@ -304,6 +304,83 @@ impl World {
         Some(cloned_root)
     }
 
+    /// Deep-clone `source`'s subtree onto a caller-supplied `root` entity,
+    /// instead of allocating a fresh root the way [`Self::clone_entity_recursive`]
+    /// does. Returns `Some(root)` on success, or `None` if `source` or `root` is
+    /// dead.
+    ///
+    /// `root` may be a **reserved-but-unflushed** entity (from
+    /// [`World::reserve_entity`]): it is materialized here, then the prototype's
+    /// components are cloned onto it. This is the primitive deferred `instantiate`
+    /// needs — it hands the caller a stable, alive entity id immediately and, at
+    /// flush, produces the deep clone (heap-owning fields deep-copied via each
+    /// column's `clone_fn`) rooted at that exact id. The clone fires the same
+    /// clone observers and records the same recursive-clone scope as
+    /// `clone_entity_recursive`; only the root allocation differs.
+    ///
+    /// The root's `Parent`/`Children` edges are not copied from `source`
+    /// (hierarchy is rebuilt); attach the clone under a parent with a separate
+    /// `set_parent`. Descendants are cloned as fresh entities.
+    pub fn clone_entity_recursive_into(
+        &mut self,
+        source: Entity,
+        root: Entity,
+        transform_override: Option<(Vec3, Quat)>,
+    ) -> Option<Entity> {
+        if !self.is_alive(source) || !self.is_alive(root) {
+            return None;
+        }
+
+        let _scope = RecursiveCloneScopeGuard::new(self);
+
+        // Materialize a reserved root into the empty archetype before copying
+        // components onto it; a no-op for an already-materialized entity.
+        self.flush_reserved_entity(root);
+        self.clone_components_onto(source, root);
+
+        // Apply transform override on the root clone.
+        if let Some((pos, rot)) = transform_override {
+            if let Some(lt) = self.get_component_mut::<LocalTransform3D>(root) {
+                lt.position = pos;
+                lt.rotation = rot;
+            }
+        }
+
+        let mut visited = HashSet::from([source]);
+        let mut stack: Vec<(Entity, Entity)> = self
+            .get_component::<Children>(source)
+            .map(|children| {
+                children
+                    .0
+                    .iter()
+                    .rev()
+                    .copied()
+                    .map(|child| (child, root))
+                    .collect()
+            })
+            .unwrap_or_default();
+        while let Some((source_child, cloned_parent)) = stack.pop() {
+            if !self.is_alive(source_child) || !visited.insert(source_child) {
+                continue;
+            }
+
+            let cloned_child = self.clone_single_entity(source_child);
+            self.set_parent(cloned_child, cloned_parent);
+            if let Some(children) = self.get_component::<Children>(source_child) {
+                stack.extend(
+                    children
+                        .0
+                        .iter()
+                        .rev()
+                        .copied()
+                        .map(|child| (child, cloned_child)),
+                );
+            }
+        }
+
+        Some(root)
+    }
+
     /// Despawn `entity` and all of its descendants recursively.
     ///
     /// The entity is first detached from its own parent (if any). Then every
@@ -980,5 +1057,43 @@ mod tests {
 
         world.despawn_recursive(cloned);
         assert_eq!(world.alive_count(), 0);
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    struct Tag(u32);
+
+    #[test]
+    fn clone_recursive_into_roots_at_reserved_entity() {
+        let mut world = setup_world();
+        world.register_component::<Tag>("Tag");
+
+        // A prototype: root plus one child, each carrying a Tag value.
+        let proto = world.spawn();
+        world.add_component(proto, Tag(7));
+        let proto_child = world.spawn();
+        world.add_component(proto_child, Tag(9));
+        world.set_parent(proto_child, proto);
+
+        // A reserved id is alive immediately but carries no components yet.
+        let reserved = world.reserve_entity();
+        assert!(world.is_alive(reserved));
+        assert!(world.get_component::<Tag>(reserved).is_none());
+
+        // Cloning the prototype subtree roots at the exact reserved id.
+        let rooted = world
+            .clone_entity_recursive_into(proto, reserved, None)
+            .expect("clone into reserved root");
+        assert_eq!(rooted, reserved);
+
+        // The reserved root now carries the prototype's component...
+        assert_eq!(world.get_component::<Tag>(reserved).unwrap().0, 7);
+        // ...and the child subtree was rebuilt beneath it as a fresh entity.
+        let kids = world.get_component::<Children>(reserved).unwrap().0.clone();
+        assert_eq!(kids.len(), 1);
+        assert_ne!(kids[0], proto_child, "the child clone is a fresh entity");
+        assert_eq!(world.get_component::<Tag>(kids[0]).unwrap().0, 9);
+
+        // The prototype is untouched (independent copy).
+        assert_eq!(world.get_component::<Tag>(proto).unwrap().0, 7);
     }
 }

@@ -80,7 +80,7 @@ pub use abi::{
 pub use callbacks::{
     Awake, FixedUpdate, LateUpdate, OnDestroy, OnDisable, OnEnable, Start, Update,
 };
-pub use ctx::ScriptCtx;
+pub use ctx::{ComponentIds, ScriptCtx};
 pub use identity::{ScriptName, ScriptNameError, CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR};
 pub use mask::{combine, Callback};
 pub use registry::{
@@ -137,7 +137,13 @@ mod tests {
     }
 
     fn ctx() -> ScriptCtx {
-        ScriptCtx::new(acacia_ecs::Entity::new(3, 1), 0.5, 0.02, 12.0)
+        // These callback-dispatch tests never touch the world, so back the
+        // context with leaked storage: the returned `ScriptCtx` holds raw
+        // pointers, so its `World`/`ComponentIds` must outlive it (a few bytes
+        // leaked per test call is fine in a test binary).
+        let world: &'static mut acacia_ecs::World = Box::leak(Box::new(acacia_ecs::World::new()));
+        let ids: &'static ComponentIds = Box::leak(Box::new(ComponentIds::new()));
+        ScriptCtx::new(acacia_ecs::Entity::new(3, 1), 0.5, 0.02, 12.0, world, ids)
     }
 
     #[test]
