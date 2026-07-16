@@ -1,5 +1,7 @@
 use acacia_app::App;
 
+#[cfg(feature = "scripting")]
+use crate::pending_scripts::attach_pending_managed_scripts_report;
 #[cfg(feature = "acacia-storage")]
 use crate::persistence::configure_persistence;
 #[cfg(feature = "acacia-render")]
@@ -9,7 +11,6 @@ use crate::{
     asset_data::{discover_data_dir, mount_asset_data},
     install_pending_managed_script_attach_pass,
     managed_scripts::{load_managed_scripts, load_native_plugins, register_static_native_plugins},
-    pending_scripts::attach_pending_managed_scripts_report,
     project_time::configure_fixed_timestep,
     world_boot::{ensure_visible_world, load_startup_node},
     RuntimeConfig,
@@ -122,12 +123,14 @@ fn boot_project_from_data_dir(app: &mut App, data_dir: &std::path::Path) {
     // DataBridge.GetCached and avoids the nested-FFI world-borrow path.
     // Ordering: must run after load_managed_scripts (DataBridge needs its
     // RegisterDataType calls) and before load_startup_node / script attach.
+    #[cfg(feature = "scripting")]
     acacia_script_cs::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
     // Cache C#-consumed project settings into the managed DataBridge under their
     // `settings://<stem>` stable ids. Native providers were already applied as
     // resources by `load_all_settings`; this mirror feeds `ProjectSettings.Get<T>()`.
     // Must run before the renderer merge below, which resolves the project's
     // configured renderer through that managed lookup.
+    #[cfg(feature = "scripting")]
     acacia_script_cs::ffi::data_asset::pre_cache_project_settings(&mut app.world, data_dir);
     // Additive startup merge: layer the project's authored camera renderer asset
     // onto the plugin-assembled pipeline. Runs after the asset cache is
@@ -149,19 +152,22 @@ fn boot_project_from_data_dir(app: &mut App, data_dir: &std::path::Path) {
             return;
         }
     }
-    let attach = attach_pending_managed_scripts_report(&mut app.world);
-    if attach.failed > 0 {
-        let details = if attach.failed_details.is_empty() {
-            attach.attempted_names.join(", ")
-        } else {
-            attach.failed_details.join("; ")
-        };
-        let message = format!(
-            "failed to attach {}/{} authored managed scripts: {details}",
-            attach.failed, attach.attempted
-        );
-        if handle_startup_error(app, message) {
-            return;
+    #[cfg(feature = "scripting")]
+    {
+        let attach = attach_pending_managed_scripts_report(&mut app.world);
+        if attach.failed > 0 {
+            let details = if attach.failed_details.is_empty() {
+                attach.attempted_names.join(", ")
+            } else {
+                attach.failed_details.join("; ")
+            };
+            let message = format!(
+                "failed to attach {}/{} authored managed scripts: {details}",
+                attach.failed, attach.attempted
+            );
+            if handle_startup_error(app, message) {
+                return;
+            }
         }
     }
     // Node assets spawned at runtime carry the same PendingScriptFields the

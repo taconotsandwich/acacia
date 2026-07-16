@@ -21,10 +21,12 @@ use std::fmt;
 // which references every API-described `#[no_mangle]` export so the linker
 // keeps it available for managed P/Invoke resolution. Regenerate with
 // acacia-bindgen (see emit_rust_ffi_retain).
+#[cfg(feature = "scripting")]
 include!("../../../bindings/output/ffi_retain.rs");
 
 mod asset_data;
 mod config;
+#[cfg(feature = "scripting")]
 mod coreclr_host;
 mod error;
 mod ffi_exports;
@@ -39,13 +41,16 @@ mod logging;
     )
 ))]
 mod managed_scripts;
-#[cfg(any(
-    not(target_arch = "wasm32"),
-    all(
-        target_arch = "wasm32",
-        feature = "acacia-render",
-        feature = "internal-window",
-        not(feature = "server")
+#[cfg(all(
+    feature = "scripting",
+    any(
+        not(target_arch = "wasm32"),
+        all(
+            target_arch = "wasm32",
+            feature = "acacia-render",
+            feature = "internal-window",
+            not(feature = "server")
+        )
     )
 ))]
 mod pending_scripts;
@@ -86,7 +91,7 @@ mod world_boot;
 #[cfg(not(target_arch = "wasm32"))]
 use asset_data::discover_data_dir;
 pub(crate) use config::RuntimeConfig;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub use coreclr_host::{shared_coreclr_engine_bridge_dll, shared_coreclr_host};
 pub(crate) use error::RuntimeError;
 pub use ffi_exports::retain_managed_pinvoke_exports;
@@ -211,7 +216,7 @@ impl std::error::Error for HeadlessRunError {
         }
     }
 }
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub use managed_scripts::{
     abort_managed_play, managed_play_is_loaded, reload_managed_play, setup_managed_play,
     teardown_managed_play, ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport,
@@ -224,13 +229,16 @@ pub use managed_scripts::{
 ))]
 pub use web::{acacia_runtime_run_web, acacia_web_bridge_alloc, acacia_web_bridge_free};
 
-#[cfg(any(
-    not(target_arch = "wasm32"),
-    all(
-        target_arch = "wasm32",
-        feature = "acacia-render",
-        feature = "internal-window",
-        not(feature = "server")
+#[cfg(all(
+    feature = "scripting",
+    any(
+        not(target_arch = "wasm32"),
+        all(
+            target_arch = "wasm32",
+            feature = "acacia-render",
+            feature = "internal-window",
+            not(feature = "server")
+        )
     )
 ))]
 struct PendingManagedScriptAttachPass;
@@ -245,6 +253,7 @@ struct PendingManagedScriptAttachPass;
     )
 ))]
 pub fn install_pending_managed_script_attach_pass(app: &mut App) {
+    #[cfg(feature = "scripting")]
     if app
         .schedule
         .insert_marker::<PendingManagedScriptAttachPass>()
@@ -254,6 +263,8 @@ pub fn install_pending_managed_script_attach_pass(app: &mut App) {
             pending_scripts::attach_pending_managed_scripts,
         );
     }
+    #[cfg(not(feature = "scripting"))]
+    let _ = app;
 }
 
 pub fn build_app() -> App {

@@ -247,6 +247,17 @@ fn server_node_load_policy() -> acacia_node::NodeLoadPolicy {
     policy
 }
 
+/// Scripting-stripped runtimes have no managed dispatcher to resolve the
+/// project's renderer asset through, so the additive merge is a clean no-op --
+/// exactly the behavior the merge already promises when no renderer resolves.
+#[cfg(all(not(target_arch = "wasm32"), not(feature = "scripting")))]
+#[cfg_attr(not(feature = "acacia-render"), allow(dead_code))]
+pub(crate) fn apply_project_renderer_merge(
+    _world: &mut acacia_ecs::World,
+    _config: &RuntimeConfig,
+) {
+}
+
 /// Run the additive startup merge once: invoke the managed
 /// `ApplyProjectRenderer` entry, which loads the project's authored camera renderer
 /// asset and merges its features onto the plugin-assembled `RenderPipeline`.
@@ -264,7 +275,7 @@ fn server_node_load_policy() -> acacia_node::NodeLoadPolicy {
 /// pipeline to merge onto, and the managed apply entry would call
 /// `acacia_render_pipeline_*` natives that were compiled out. The `dead_code`
 /// allowance covers those builds, where only the tests still exercise this.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 #[cfg_attr(not(feature = "acacia-render"), allow(dead_code))]
 pub(crate) fn apply_project_renderer_merge(world: &mut acacia_ecs::World, config: &RuntimeConfig) {
     let Some(apply) = world
