@@ -91,6 +91,16 @@ pub(super) fn build_coreclr_project(
 /// Like a CoreCLR build, the published `GameAssembly.dll` is still IL (ReadyToRun
 /// adds precompiled native code alongside it, it does not strip the IL), so its
 /// exact Release graph can be harvested without a second build.
+///
+/// This is the DEFAULT desktop shipping path (NativeAOT is opt-in), so it carries
+/// the size-focused publish knobs. They live in the injected
+/// `Directory.Build.targets` (see `inject_source_generator_targets`), gated on the
+/// `AcaciaSelfContainedPublish` global property this function sets, so each stays
+/// overridable from the game's script csproj: `InvariantGlobalization=true` drops
+/// the app-local ICU payload; `DebuggerSupport`/`UseSystemResourceKeys` and the
+/// standard shipping feature switches harden the emitted `runtimeconfig.json`; and
+/// `AcaciaPublishReadyToRun` (default true) lets a game opt out of ReadyToRun for a
+/// smaller-but-slower-startup payload.
 pub(super) fn publish_coreclr_self_contained(
     csproj: &Path,
     output_dir: &Path,
@@ -124,7 +134,15 @@ pub(super) fn publish_coreclr_self_contained(
         .arg(rid)
         .arg("--self-contained")
         .arg("true")
-        .arg("-p:PublishReadyToRun=true")
+        // Activate the size-focused knob block in the injected
+        // Directory.Build.targets (InvariantGlobalization, the Release/Dist
+        // feature switches, and the ReadyToRun opt-out). ReadyToRun is no longer
+        // forced with a `-p:PublishReadyToRun=true` global: the targets file drives
+        // it from AcaciaPublishReadyToRun (default true, so R2R stays on) precisely
+        // so a game can opt out with `<AcaciaPublishReadyToRun>false</...>` -- a
+        // command-line global would override any csproj value and make the opt-out
+        // impossible.
+        .arg("-p:AcaciaSelfContainedPublish=true")
         .arg("-p:GenerateRuntimeConfigurationFiles=true")
         .arg("-o")
         .arg(output_dir)
