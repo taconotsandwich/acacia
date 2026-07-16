@@ -53,6 +53,10 @@ pub mod tiled_map;
 #[cfg(feature = "acacia-render2d")]
 pub mod tiled_map_importer;
 #[cfg(feature = "acacia-render2d")]
+mod tiled_object;
+#[cfg(feature = "acacia-render2d")]
+pub mod tiled_tileset;
+#[cfg(feature = "acacia-render2d")]
 pub mod tileset_importer;
 #[cfg(feature = "acacia-render2d")]
 pub mod tileset_settings;
@@ -111,6 +115,10 @@ pub use tiled_map::{
 };
 #[cfg(feature = "acacia-render2d")]
 pub use tiled_map_importer::{TiledMapImporter, TILED_MAP_IMPORTER_VERSION};
+#[cfg(feature = "acacia-render2d")]
+pub use tiled_tileset::{
+    from_str as tiled_tileset_from_str, from_tsj_str, from_tsx_str, TiledTileset,
+};
 #[cfg(feature = "acacia-render2d")]
 pub use tileset_importer::{TilesetImporter, TILESET_IMPORTER_VERSION};
 #[cfg(feature = "acacia-render2d")]

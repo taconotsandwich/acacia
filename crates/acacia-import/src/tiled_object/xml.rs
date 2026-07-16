@@ -1,0 +1,386 @@
+use std::collections::BTreeMap;
+
+use quick_xml::events::Event;
+use quick_xml::Reader;
+
+use super::{ObjectShape, PropertyValue, TiledObject};
+use crate::tiled_map::TiledParseError;
+
+pub(crate) fn parse_object_group_objects(
+    reader: &mut Reader<&[u8]>,
+) -> Result<Vec<TiledObject>, TiledParseError> {
+    let mut objects = Vec::new();
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(ref e)) if e.name().as_ref() == b"object" => {
+                objects.push(parse_object(reader, e)?);
+            }
+            Ok(Event::Empty(ref e)) if e.name().as_ref() == b"object" => {
+                objects.push(parse_object_empty(e)?);
+            }
+            Ok(Event::End(ref e)) if e.name().as_ref() == b"objectgroup" => break,
+            Ok(Event::Eof) => break,
+            Err(err) => return Err(TiledParseError::Xml(err.to_string())),
+            _ => {}
+        }
+    }
+    Ok(objects)
+}
+
+pub(crate) fn parse_object_empty(
+    e: &quick_xml::events::BytesStart<'_>,
+) -> Result<TiledObject, TiledParseError> {
+    let mut id = 0u32;
+    let mut name = String::new();
+    let mut class = String::new();
+    let mut x = 0.0f64;
+    let mut y = 0.0f64;
+    let mut width = 0.0f64;
+    let mut height = 0.0f64;
+    let mut rotation = 0.0f64;
+    let mut visible = true;
+    let mut gid: Option<u32> = None;
+
+    for attr in e.attributes() {
+        let attr = attr?;
+        let val = attr
+            .unescape_value()
+            .map_err(|e| TiledParseError::Xml(e.to_string()))?;
+        match attr.key.as_ref() {
+            b"id" => id = val.parse().unwrap_or(0),
+            b"name" => name = val.into_owned(),
+            b"type" | b"class" => class = val.into_owned(),
+            b"x" => x = val.parse().unwrap_or(0.0),
+            b"y" => y = val.parse().unwrap_or(0.0),
+            b"width" => width = val.parse().unwrap_or(0.0),
+            b"height" => height = val.parse().unwrap_or(0.0),
+            b"rotation" => rotation = val.parse().unwrap_or(0.0),
+            b"visible" => visible = val != "0",
+            b"gid" => gid = val.parse().ok(),
+            _ => {}
+        }
+    }
+
+    let shape = if let Some(g) = gid {
+        ObjectShape::Tile { gid: g }
+    } else {
+        ObjectShape::Rectangle
+    };
+
+    Ok(TiledObject {
+        id,
+        name,
+        class,
+        x,
+        y,
+        width,
+        height,
+        rotation,
+        visible,
+        shape,
+        properties: BTreeMap::new(),
+    })
+}
+
+pub(crate) fn parse_object(
+    reader: &mut Reader<&[u8]>,
+    start: &quick_xml::events::BytesStart<'_>,
+) -> Result<TiledObject, TiledParseError> {
+    let mut id = 0u32;
+    let mut name = String::new();
+    let mut class = String::new();
+    let mut x = 0.0f64;
+    let mut y = 0.0f64;
+    let mut width = 0.0f64;
+    let mut height = 0.0f64;
+    let mut rotation = 0.0f64;
+    let mut visible = true;
+    let mut gid: Option<u32> = None;
+
+    for attr in start.attributes() {
+        let attr = attr?;
+        let val = attr
+            .unescape_value()
+            .map_err(|e| TiledParseError::Xml(e.to_string()))?;
+        match attr.key.as_ref() {
+            b"id" => id = val.parse().unwrap_or(0),
+            b"name" => name = val.into_owned(),
+            b"type" | b"class" => class = val.into_owned(),
+            b"x" => x = val.parse().unwrap_or(0.0),
+            b"y" => y = val.parse().unwrap_or(0.0),
+            b"width" => width = val.parse().unwrap_or(0.0),
+            b"height" => height = val.parse().unwrap_or(0.0),
+            b"rotation" => rotation = val.parse().unwrap_or(0.0),
+            b"visible" => visible = val != "0",
+            b"gid" => gid = val.parse().ok(),
+            _ => {}
+        }
+    }
+
+    // Detect shape from children
+    let mut shape_override: Option<ObjectShape> = if let Some(g) = gid {
+        Some(ObjectShape::Tile { gid: g })
+    } else {
+        None
+    };
+    let mut properties: BTreeMap<String, PropertyValue> = BTreeMap::new();
+
+    loop {
+        match reader.read_event() {
+            Ok(Event::Empty(ref e)) => match e.name().as_ref() {
+                b"ellipse" => {
+                    if shape_override.is_none() {
+                        shape_override = Some(ObjectShape::Ellipse);
+                    }
+                }
+                b"point" => {
+                    if shape_override.is_none() {
+                        shape_override = Some(ObjectShape::Point);
+                    }
+                }
+                b"polygon" => {
+                    if shape_override.is_none() {
+                        let pts = parse_point_attr(e)?;
+                        shape_override = Some(ObjectShape::Polygon { points: pts });
+                    }
+                }
+                b"polyline" => {
+                    if shape_override.is_none() {
+                        let pts = parse_point_attr(e)?;
+                        shape_override = Some(ObjectShape::Polyline { points: pts });
+                    }
+                }
+                _ => {}
+            },
+            Ok(Event::Start(ref e)) => match e.name().as_ref() {
+                b"ellipse" => {
+                    if shape_override.is_none() {
+                        shape_override = Some(ObjectShape::Ellipse);
+                    }
+                    skip_element(reader)?;
+                }
+                b"point" => {
+                    if shape_override.is_none() {
+                        shape_override = Some(ObjectShape::Point);
+                    }
+                    skip_element(reader)?;
+                }
+                b"polygon" => {
+                    if shape_override.is_none() {
+                        let pts = parse_point_attr(e)?;
+                        shape_override = Some(ObjectShape::Polygon { points: pts });
+                    }
+                    skip_element(reader)?;
+                }
+                b"polyline" => {
+                    if shape_override.is_none() {
+                        let pts = parse_point_attr(e)?;
+                        shape_override = Some(ObjectShape::Polyline { points: pts });
+                    }
+                    skip_element(reader)?;
+                }
+                b"properties" => {
+                    properties = parse_properties(reader)?;
+                }
+                _ => skip_element(reader)?,
+            },
+            Ok(Event::End(ref e)) if e.name().as_ref() == b"object" => break,
+            Ok(Event::Eof) => break,
+            Err(err) => return Err(TiledParseError::Xml(err.to_string())),
+            _ => {}
+        }
+    }
+
+    let shape = shape_override.unwrap_or(ObjectShape::Rectangle);
+
+    Ok(TiledObject {
+        id,
+        name,
+        class,
+        x,
+        y,
+        width,
+        height,
+        rotation,
+        visible,
+        shape,
+        properties,
+    })
+}
+
+/// Parse `points="x1,y1 x2,y2 ..."` attribute into a vec of `[f64; 2]`.
+fn parse_point_attr(
+    e: &quick_xml::events::BytesStart<'_>,
+) -> Result<Vec<[f64; 2]>, TiledParseError> {
+    for attr in e.attributes() {
+        let attr = attr?;
+        if attr.key.as_ref() == b"points" {
+            let val = attr
+                .unescape_value()
+                .map_err(|e| TiledParseError::Xml(e.to_string()))?;
+            return parse_points_str(&val);
+        }
+    }
+    Ok(Vec::new())
+}
+
+fn parse_points_str(s: &str) -> Result<Vec<[f64; 2]>, TiledParseError> {
+    let mut pts = Vec::new();
+    for pair in s.split_whitespace() {
+        let mut it = pair.splitn(2, ',');
+        let px: f64 =
+            it.next()
+                .unwrap_or("0")
+                .parse()
+                .map_err(|_| TiledParseError::InvalidValue {
+                    field: "point.x".to_string(),
+                    value: pair.to_string(),
+                })?;
+        let py: f64 =
+            it.next()
+                .unwrap_or("0")
+                .parse()
+                .map_err(|_| TiledParseError::InvalidValue {
+                    field: "point.y".to_string(),
+                    value: pair.to_string(),
+                })?;
+        pts.push([px, py]);
+    }
+    Ok(pts)
+}
+
+pub(crate) fn parse_properties(
+    reader: &mut Reader<&[u8]>,
+) -> Result<BTreeMap<String, PropertyValue>, TiledParseError> {
+    let mut map = BTreeMap::new();
+    loop {
+        match reader.read_event() {
+            Ok(Event::Empty(ref e)) if e.name().as_ref() == b"property" => {
+                let (k, v) = parse_property_attrs(e)?;
+                map.insert(k, v);
+            }
+            Ok(Event::Start(ref e)) if e.name().as_ref() == b"property" => {
+                // Multiline string value
+                let (k, mut v) = parse_property_attrs(e)?;
+                if let PropertyValue::String(_) = &v {
+                    let content = read_text_content(reader, b"property")?;
+                    v = PropertyValue::String(content.trim().to_string());
+                } else {
+                    skip_element(reader)?;
+                }
+                map.insert(k, v);
+            }
+            Ok(Event::End(ref e)) if e.name().as_ref() == b"properties" => break,
+            Ok(Event::Eof) => break,
+            Err(err) => return Err(TiledParseError::Xml(err.to_string())),
+            _ => {}
+        }
+    }
+    Ok(map)
+}
+
+fn parse_property_attrs(
+    e: &quick_xml::events::BytesStart<'_>,
+) -> Result<(String, PropertyValue), TiledParseError> {
+    let mut name = String::new();
+    let mut ptype = "string".to_string();
+    let mut value_str = String::new();
+
+    for attr in e.attributes() {
+        let attr = attr?;
+        let val = attr
+            .unescape_value()
+            .map_err(|e| TiledParseError::Xml(e.to_string()))?;
+        match attr.key.as_ref() {
+            b"name" => name = val.into_owned(),
+            b"type" => ptype = val.into_owned(),
+            b"value" => value_str = val.into_owned(),
+            _ => {}
+        }
+    }
+
+    let pval =
+        match ptype.as_str() {
+            "string" => PropertyValue::String(value_str),
+            "int" => PropertyValue::Int(value_str.parse().map_err(|_| {
+                TiledParseError::InvalidValue {
+                    field: "property int".to_string(),
+                    value: value_str.clone(),
+                }
+            })?),
+            "float" => PropertyValue::Float(value_str.parse().map_err(|_| {
+                TiledParseError::InvalidValue {
+                    field: "property float".to_string(),
+                    value: value_str.clone(),
+                }
+            })?),
+            "bool" => PropertyValue::Bool(value_str == "true"),
+            "file" => PropertyValue::File(value_str),
+            "color" => PropertyValue::Color(value_str),
+            "object" => PropertyValue::Object(value_str.parse().map_err(|_| {
+                TiledParseError::InvalidValue {
+                    field: "property object".to_string(),
+                    value: value_str.clone(),
+                }
+            })?),
+            other => {
+                return Err(TiledParseError::InvalidValue {
+                    field: "property.type".to_string(),
+                    value: other.to_string(),
+                })
+            }
+        };
+
+    Ok((name, pval))
+}
+
+/// Read all text content until the closing `end_tag`, consuming any nested
+/// elements (not expected in data/text nodes).
+pub(crate) fn read_text_content(
+    reader: &mut Reader<&[u8]>,
+    end_tag: &[u8],
+) -> Result<String, TiledParseError> {
+    let mut buf = String::new();
+    loop {
+        match reader.read_event() {
+            Ok(Event::Text(e)) => {
+                let text = e
+                    .decode()
+                    .map_err(|e| TiledParseError::Xml(e.to_string()))?;
+                buf.push_str(&text);
+            }
+            Ok(Event::CData(e)) => {
+                let text = e
+                    .decode()
+                    .map_err(|e| TiledParseError::Xml(e.to_string()))?;
+                buf.push_str(&text);
+            }
+            Ok(Event::End(ref e)) if e.name().as_ref() == end_tag => break,
+            Ok(Event::Eof) => break,
+            Err(err) => return Err(TiledParseError::Xml(err.to_string())),
+            _ => {}
+        }
+    }
+    Ok(buf)
+}
+
+/// Skip all events until the matching closing tag for the currently-open
+/// element. Call after reading a `Start` event you want to discard.
+pub(crate) fn skip_element(reader: &mut Reader<&[u8]>) -> Result<(), TiledParseError> {
+    let mut depth = 1usize;
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(_)) => depth += 1,
+            Ok(Event::End(_)) => {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            Ok(Event::Eof) => break,
+            Err(err) => return Err(TiledParseError::Xml(err.to_string())),
+            _ => {}
+        }
+    }
+    Ok(())
+}

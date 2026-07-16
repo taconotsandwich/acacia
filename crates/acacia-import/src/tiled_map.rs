@@ -8,6 +8,9 @@
 /// - Group layers: returns [`TiledParseError::Unsupported`] with `"group"`.
 use std::collections::BTreeMap;
 
+pub use crate::tiled_object::{ObjectShape, PropertyValue, TiledObject};
+pub use crate::tiled_tileset::{TileDef, TiledTileset as EmbeddedTileset, TilesetImage};
+
 // ─── Public AST types ────────────────────────────────────────────────────────
 
 /// The in-memory representation of a parsed Tiled map (`.tmx` or `.tmj`).
@@ -56,34 +59,6 @@ pub enum TilesetRef {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct EmbeddedTileset {
-    pub name: String,
-    pub tile_width: u32,
-    pub tile_height: u32,
-    pub tile_count: u32,
-    pub columns: u32,
-    pub image: TilesetImage,
-    pub tiles: Vec<TileDef>,
-    pub properties: BTreeMap<String, PropertyValue>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct TilesetImage {
-    pub source: String,
-    pub width: u32,
-    pub height: u32,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct TileDef {
-    pub id: u32,
-    pub class: Option<String>,
-    /// Per-tile collision shapes from Tiled's `<objectgroup>`.
-    pub collision: Vec<TiledObject>,
-    pub properties: BTreeMap<String, PropertyValue>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
 pub enum Layer {
     Tile(TileLayer),
     Object(ObjectLayer),
@@ -115,42 +90,6 @@ pub struct ObjectLayer {
     pub visible: bool,
     pub objects: Vec<TiledObject>,
     pub properties: BTreeMap<String, PropertyValue>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct TiledObject {
-    pub id: u32,
-    pub name: String,
-    pub class: String,
-    pub x: f64,
-    pub y: f64,
-    pub width: f64,
-    pub height: f64,
-    pub rotation: f64,
-    pub visible: bool,
-    pub shape: ObjectShape,
-    pub properties: BTreeMap<String, PropertyValue>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum ObjectShape {
-    Rectangle,
-    Ellipse,
-    Point,
-    Polygon { points: Vec<[f64; 2]> },
-    Polyline { points: Vec<[f64; 2]> },
-    Tile { gid: u32 },
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum PropertyValue {
-    String(String),
-    Int(i64),
-    Float(f64),
-    Bool(bool),
-    File(String),
-    Color(String),
-    Object(u32),
 }
 
 // ─── Error type ──────────────────────────────────────────────────────────────

@@ -3,40 +3,7 @@ use std::io::Read as IoRead;
 use base64::Engine as _;
 use serde_json::Value;
 
-use super::{Orientation, PropertyValue, RenderOrder, TiledParseError};
-
-pub(super) fn parse_property_value(
-    ptype: &str,
-    pval: Option<&Value>,
-) -> Result<PropertyValue, TiledParseError> {
-    match ptype {
-        "string" | "unset" => Ok(PropertyValue::String(
-            pval.and_then(|x| x.as_str()).unwrap_or("").to_string(),
-        )),
-        "int" => Ok(PropertyValue::Int(
-            pval.and_then(|x| x.as_i64()).unwrap_or(0),
-        )),
-        "float" => Ok(PropertyValue::Float(
-            pval.and_then(|x| x.as_f64()).unwrap_or(0.0),
-        )),
-        "bool" => Ok(PropertyValue::Bool(
-            pval.and_then(|x| x.as_bool()).unwrap_or(false),
-        )),
-        "file" => Ok(PropertyValue::File(
-            pval.and_then(|x| x.as_str()).unwrap_or("").to_string(),
-        )),
-        "color" => Ok(PropertyValue::Color(
-            pval.and_then(|x| x.as_str()).unwrap_or("").to_string(),
-        )),
-        "object" => Ok(PropertyValue::Object(
-            pval.and_then(|x| x.as_u64()).unwrap_or(0) as u32,
-        )),
-        other => Err(TiledParseError::InvalidValue {
-            field: "property.type".to_string(),
-            value: other.to_string(),
-        }),
-    }
-}
+use super::{Orientation, RenderOrder, TiledParseError};
 
 pub(super) fn parse_orientation(s: &str) -> Result<Orientation, TiledParseError> {
     match s {
