@@ -5644,6 +5644,61 @@ fn graph_node_drag_defers_refreshing_selection_until_release() {
     assert!(move_call < select_call);
 }
 
+/// The drag-to-connect gesture obeys the same capture invariant as the node
+/// drag: a press on a port arms only local state, the moved handler streams the
+/// preview without touching the bridge, and the connection is committed solely
+/// on release. Committing (or selecting) on pointer-down would refresh the port
+/// rows and destroy the source TouchArea's grab before the drag could resolve.
+#[test]
+fn graph_wire_drag_commits_connection_only_on_release() {
+    let panel = include_str!("../../ui/panels/graph.slint");
+
+    // Pointer-down region: from the wire-drag boundary comment to the release
+    // branch. It arms the source port but must not commit or reproject.
+    let down_start = panel
+        .find("// Keep the wire-drag pointer-down local.")
+        .expect("the wire drag must document its pointer-capture boundary");
+    let up_start = panel[down_start..]
+        .find("} else if (root.wire-drag-armed")
+        .map(|offset| down_start + offset)
+        .expect("the wire drag must have a release branch");
+    let pointer_down = &panel[down_start..up_start];
+    assert!(pointer_down.contains("root.wire-from-port = port.id;"));
+    assert!(
+        !pointer_down.contains("EditorBridge.graph-connect-ports("),
+        "pointer-down must not commit a connection (it would drop pointer capture)"
+    );
+    assert!(
+        !pointer_down.contains("EditorBridge.graph-select-element("),
+        "pointer-down selection refreshes the port rows and loses capture"
+    );
+
+    // The moved handler streams the cursor only; it never crosses the bridge.
+    let moved_start = panel[up_start..]
+        .find("// Wire-drag move:")
+        .map(|offset| up_start + offset)
+        .expect("the wire drag must have a moved handler");
+    let up_branch = &panel[up_start..moved_start];
+    assert!(
+        up_branch.contains("EditorBridge.graph-connect-ports("),
+        "the release branch must commit the drag-to-connect through the service gate"
+    );
+
+    let moved_end = panel[moved_start..]
+        .find("Timer {")
+        .map(|offset| moved_start + offset)
+        .expect("the port dwell Timer must follow the moved handler");
+    let moved = &panel[moved_start..moved_end];
+    assert!(
+        !moved.contains("EditorBridge.graph-connect-ports("),
+        "the moved handler must stay transient (no connection commit)"
+    );
+    assert!(
+        !moved.contains("EditorBridge.graph-select-element("),
+        "the moved handler must stay transient (no selection reprojection)"
+    );
+}
+
 /// INVARIANT: the graph-hit-test handler is a transient hover query. It must
 /// publish the hover props (kind/id + the hovered wire id) WITHOUT committing an
 /// editor command or reprojecting -- a `run_command` here would rebuild the row
