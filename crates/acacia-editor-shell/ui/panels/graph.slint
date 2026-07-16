@@ -3,6 +3,43 @@ import { EditorBridge } from "../bridge.slint";
 import { Icons } from "../icons.slint";
 import { FlatButton, FlatField, PanelEmptyState } from "../widgets.slint";
 
+// Infinite modulo-offset dot field for one grid octave. Panning only shifts the
+// fixed field by a sub-cell offset, so the dot count depends solely on the
+// canvas size and the on-screen spacing and always stays bounded. Major dots
+// (every 4th world cell on either axis, anchored in world space so they hold
+// still while panning) use a slightly lighter shade to read as coarse
+// gridlines. Both shades are grid-only, deliberately darker than
+// Theme.soft-border (#202020), so they are not part of the theme token set.
+component GridDots inherits Rectangle {
+    in property <length> pan-x;
+    in property <length> pan-y;
+    in property <length> spacing;
+
+    property <length> s: Math.max(1px, self.spacing);
+    property <float> col-origin: Math.floor(self.pan-x / self.s);
+    property <float> row-origin: Math.floor(self.pan-y / self.s);
+    property <length> ox: self.pan-x - self.col-origin * self.s;
+    property <length> oy: self.pan-y - self.row-origin * self.s;
+    property <int> cols: Math.ceil(self.width / self.s) + 2;
+    property <int> rows: Math.ceil(self.height / self.s) + 2;
+
+    for i in self.cols * self.rows: Rectangle {
+        property <float> cx: Math.mod(i, root.cols);
+        property <float> cy: Math.floor(i / root.cols);
+        // World cell index (screen index minus the panned-away whole cells);
+        // a multiple of 4 stays a multiple of 4 as the offset wraps, so majors
+        // are pinned to world space.
+        property <bool> major: Math.mod(self.cx - root.col-origin - 1, 4) == 0
+            || Math.mod(self.cy - root.row-origin - 1, 4) == 0;
+        x: root.ox - root.s + self.cx * root.s;
+        y: root.oy - root.s + self.cy * root.s;
+        width: 2px;
+        height: 2px;
+        border-radius: 1px;
+        background: self.major ? #1f1f1f : #141414;
+    }
+}
+
 // Editor-only Graph authoring surface. The image, when present, is produced by
 // the ordinary Acacia HTML renderer from the package-owned view template. Slint
 // only supplies dock chrome and stable-id manipulators around it; it never edits
@@ -14,6 +51,18 @@ export component GraphPanel inherits Rectangle {
     property <float> zoom: Math.clamp(EditorBridge.graph-zoom, 0.2, 4.0);
     property <length> pan-x: EditorBridge.graph-pan-x * 1px;
     property <length> pan-y: EditorBridge.graph-pan-y * 1px;
+
+    // Zoom-adaptive dot grid. `grid-level` is the smallest octave whose base
+    // 24px authored spacing stays >= 16px on screen (level caps at 2 across the
+    // 0.2x-4x zoom range). The fine octave fades out as its on-screen spacing
+    // compresses from 24px toward 16px, while the coarse octave (2x spacing)
+    // stays solid, so octave changes cross-fade instead of popping.
+    property <int> grid-level: root.zoom * 24 >= 16 ? 0
+        : root.zoom * 48 >= 16 ? 1
+        : root.zoom * 96 >= 16 ? 2
+        : 3;
+    property <length> grid-fine-spacing: 24px * Math.pow(2, root.grid-level) * root.zoom;
+    property <float> grid-fine-opacity: Math.clamp((root.grid-fine-spacing / 1px - 16) / 8, 0, 1);
 
     property <bool> pan-active: false;
     property <bool> pan-moved: false;
@@ -179,19 +228,31 @@ export component GraphPanel inherits Rectangle {
             width: 100%;
             height: 100%;
 
-            // Subtle axes make orientation readable without introducing a bright
-            // checkerboard that would fight the editor's near-black surfaces.
-            Rectangle {
-                x: root.pan-x;
-                width: 1px;
-                height: 100%;
-                background: Theme.soft-border;
-            }
-            Rectangle {
-                y: root.pan-y;
+            // Zoom-adaptive dot grid (beneath everything, clipped by the
+            // canvas). It carries spatial orientation as you pan and zoom, in
+            // place of the old origin hairlines. Two octaves are drawn: the
+            // coarse octave always solid, the fine octave fading over 120ms as
+            // it compresses so octave changes never pop. Bounded dot count
+            // (~3k on a large panel); panning is a cheap per-dot offset, not a
+            // repeater rebuild.
+            GridDots {
                 width: 100%;
-                height: 1px;
-                background: Theme.soft-border;
+                height: 100%;
+                pan-x: root.pan-x;
+                pan-y: root.pan-y;
+                spacing: root.grid-fine-spacing * 2;
+            }
+            GridDots {
+                width: 100%;
+                height: 100%;
+                pan-x: root.pan-x;
+                pan-y: root.pan-y;
+                spacing: root.grid-fine-spacing;
+                opacity: root.grid-fine-opacity;
+                animate opacity {
+                    duration: 120ms;
+                    easing: ease-out;
+                }
             }
 
             if EditorBridge.graph-frame-ready: Image {
