@@ -30,7 +30,7 @@ pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, Str
             |world| discard_managed_play_gameplay(world).map(|_| ()),
             |world| stop_native_play_services(world),
             |world| {
-                acacia_scripting::ffi::script::reset_script_packet_storage(world)?;
+                acacia_script_cs::ffi::script::reset_script_packet_storage(world)?;
                 reset_native_play_administrative_state()
             },
             |world| invoke_managed_play_exit(world),
@@ -203,10 +203,10 @@ fn finish_managed_play_shutdown_failure<T>(
 }
 
 fn discard_managed_play_gameplay(world: &mut acacia_ecs::World) -> Result<usize, String> {
-    acacia_scripting::systems::discard_script_commands();
-    let discarded = acacia_scripting::ffi::script::discard_all_managed_script_storage(world);
+    acacia_script_cs::systems::discard_script_commands();
+    let discarded = acacia_script_cs::ffi::script::discard_all_managed_script_storage(world);
     acacia_scripting_core::script_teardown::discard_all_reference_handles(world);
-    world.remove_resource::<acacia_scripting::systems::ScriptDispatchIndex>();
+    world.remove_resource::<acacia_script_cs::systems::ScriptDispatchIndex>();
     Ok(discarded)
 }
 
@@ -225,7 +225,7 @@ fn teardown_poisoned_managed_play(world: &mut acacia_ecs::World) -> Result<usize
         |world| discard_managed_play_gameplay(world).map(|_| ()),
         |world| stop_native_play_services(world),
         |world| {
-            acacia_scripting::ffi::script::reset_script_packet_storage(world)?;
+            acacia_script_cs::ffi::script::reset_script_packet_storage(world)?;
             reset_native_play_administrative_state()
         },
         |world| invoke_managed_play_exit(world),

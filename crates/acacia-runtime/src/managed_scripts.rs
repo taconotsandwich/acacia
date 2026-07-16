@@ -32,7 +32,7 @@ pub(crate) fn run_registered_script_dispatch_scope(
     operation: impl FnOnce(&mut acacia_ecs::World),
 ) -> Result<(), &'static str> {
     let Some(scope) = world
-        .get_resource::<acacia_scripting::dispatch::ScriptDispatchScope>()
+        .get_resource::<acacia_script_cs::dispatch::ScriptDispatchScope>()
         .copied()
     else {
         return Err("managed user callback requires ScriptDispatchScope");
@@ -180,7 +180,7 @@ mod tests {
     #[test]
     fn no_invocation_rejection_is_retryable() {
         let mut world = acacia_ecs::World::new();
-        world.insert_resource(acacia_scripting::dispatch::ScriptDispatchScope::new(
+        world.insert_resource(acacia_script_cs::dispatch::ScriptDispatchScope::new(
             reject_scope,
         ));
         let mutations = Cell::new(0usize);
@@ -197,7 +197,7 @@ mod tests {
     #[test]
     fn invoke_then_reject_is_fatal_after_one_mutation() {
         let mut world = acacia_ecs::World::new();
-        world.insert_resource(acacia_scripting::dispatch::ScriptDispatchScope::new(
+        world.insert_resource(acacia_script_cs::dispatch::ScriptDispatchScope::new(
             invoke_then_reject_scope,
         ));
         let mutations = Cell::new(0usize);
@@ -215,7 +215,7 @@ mod tests {
     #[test]
     fn double_invocation_is_fatal_after_one_mutation() {
         let mut world = acacia_ecs::World::new();
-        world.insert_resource(acacia_scripting::dispatch::ScriptDispatchScope::new(
+        world.insert_resource(acacia_script_cs::dispatch::ScriptDispatchScope::new(
             double_invoke_scope,
         ));
         let mutations = Cell::new(0usize);
@@ -233,7 +233,7 @@ mod tests {
     #[test]
     fn swallowed_mutation_panic_is_fatal() {
         let mut world = acacia_ecs::World::new();
-        world.insert_resource(acacia_scripting::dispatch::ScriptDispatchScope::new(
+        world.insert_resource(acacia_script_cs::dispatch::ScriptDispatchScope::new(
             swallow_panic_scope,
         ));
 

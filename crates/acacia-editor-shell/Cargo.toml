@@ -49,7 +49,7 @@ acacia-profiler = { path = "../acacia-profiler" }
 acacia-project = { path = "../acacia-project" }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-runtime = { path = "../acacia-runtime" }
-acacia-scripting = { path = "../acacia-scripting", features = ["dotnet"] }
+acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }

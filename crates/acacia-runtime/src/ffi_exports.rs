@@ -12,7 +12,7 @@ pub fn retain_managed_pinvoke_exports() {
     // current process image carries the live FFI surface. Must stay in the
     // dynamic symbol table; see crates/acacia-scripting-core/src/host_marker.rs.
     #[cfg(not(target_arch = "wasm32"))]
-    retain_ffi_symbol(acacia_scripting::acacia_ffi_main_program_marker as *const () as usize);
+    retain_ffi_symbol(acacia_script_cs::acacia_ffi_main_program_marker as *const () as usize);
 
     // The bulk of the FFI surface is described by the acacia-bindgen API
     // descriptors; retention for it is generated into

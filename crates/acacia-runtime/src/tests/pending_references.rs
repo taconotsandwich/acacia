@@ -105,7 +105,7 @@ fn cloned_reference_table_binds_before_save_without_managed_awake() {
     };
 
     let mut app = acacia_app::App::new();
-    app.add_plugin(acacia_scripting::ScriptingPlugin);
+    app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);
     let registry = acacia_node::NodeComponentRegistry::new();
     let loaded = acacia_node::load::load_node_file(&mut app.world, &registry, &file).unwrap();

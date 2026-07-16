@@ -62,7 +62,7 @@ fn prepare_test_generation(world: &mut acacia_ecs::World) -> u64 {
     let owner = begin_managed_play_session().expect("begin managed play test generation");
     world.insert_resource(ManagedPlaySessionOwner(owner));
     world.insert_resource(ManagedWebRuntimeResource);
-    world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+    world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
         enter: generation_test_enter,
         begin_generation: generation_test_begin,
         begin_exit: generation_test_begin_exit,
@@ -73,14 +73,14 @@ fn prepare_test_generation(world: &mut acacia_ecs::World) -> u64 {
     if world.get_resource::<ManagedScriptStore>().is_none() {
         world.insert_resource(ManagedScriptStore::new());
     }
-    world.insert_resource(acacia_scripting::systems::ScriptDispatchIndex::empty(0));
+    world.insert_resource(acacia_script_cs::systems::ScriptDispatchIndex::empty(0));
     install_test_dispatch(world);
     owner
 }
 
 fn activate_prepared_test_generation(world: &mut acacia_ecs::World) -> Result<(), String> {
     let world_ptr = world as *mut acacia_ecs::World;
-    let world_guard = acacia_scripting::ffi::world_ptr::enter_world_ptr(world_ptr)
+    let world_guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(world_ptr)
         .expect("enter test generation world context");
     let activation = activate_managed_play_generation(world);
     drop(world_guard);
@@ -111,15 +111,15 @@ fn attach_generation_test_script(
     gc_handle: u64,
 ) -> u64 {
     let world_ptr = world as *mut acacia_ecs::World;
-    let world_guard = acacia_scripting::ffi::world_ptr::enter_world_ptr(world_ptr)
+    let world_guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(world_ptr)
         .expect("enter generation attach world context");
-    let status = acacia_scripting::ffi::script::acacia_script_attach(
-        acacia_scripting::types::FfiEntity(entity_bits(entity)),
-        acacia_scripting::types::FfiScriptTypeId(script_type_id.0),
-        acacia_scripting::types::FfiGCHandle(gc_handle),
+    let status = acacia_script_cs::ffi::script::acacia_script_attach(
+        acacia_script_cs::types::FfiEntity(entity_bits(entity)),
+        acacia_script_cs::types::FfiScriptTypeId(script_type_id.0),
+        acacia_script_cs::types::FfiGCHandle(gc_handle),
     );
     drop(world_guard);
-    assert_eq!(status, acacia_scripting::StatusCode::Ok);
+    assert_eq!(status, acacia_script_cs::StatusCode::Ok);
     world
         .resource::<ManagedScriptStore>()
         .get(entity, script_type_id)
@@ -128,7 +128,7 @@ fn attach_generation_test_script(
 }
 
 unsafe extern "C" fn world_context_probe() -> i32 {
-    i32::from(acacia_scripting::ffi::world_ptr::has_active_world_ptr())
+    i32::from(acacia_script_cs::ffi::world_ptr::has_active_world_ptr())
 }
 
 #[test]
@@ -136,14 +136,14 @@ fn managed_play_administration_owns_world_context_for_the_operation() {
     let mut world = acacia_ecs::World::new();
     let world_ptr = &mut world as *mut acacia_ecs::World;
 
-    assert!(!acacia_scripting::ffi::world_ptr::has_active_world_ptr());
+    assert!(!acacia_script_cs::ffi::world_ptr::has_active_world_ptr());
     assert_eq!(
         invoke_managed_play_administration(&mut world, world_context_probe)
             .expect("invoke managed play administration"),
         1
     );
-    assert!(!acacia_scripting::ffi::world_ptr::has_active_world_ptr());
-    assert!(!acacia_scripting::ffi::world_ptr::is_active_world_ptr(
+    assert!(!acacia_script_cs::ffi::world_ptr::has_active_world_ptr());
+    assert!(!acacia_script_cs::ffi::world_ptr::is_active_world_ptr(
         world_ptr
     ));
 }
@@ -152,18 +152,18 @@ fn managed_play_administration_owns_world_context_for_the_operation() {
 fn managed_play_administration_rejects_reentrant_world_context() {
     let mut world = acacia_ecs::World::new();
     let world_ptr = &mut world as *mut acacia_ecs::World;
-    let ambient = acacia_scripting::ffi::world_ptr::enter_world_ptr(world_ptr)
+    let ambient = acacia_script_cs::ffi::world_ptr::enter_world_ptr(world_ptr)
         .expect("enter ambient world context");
 
     assert_eq!(
         invoke_managed_play_administration(&mut world, world_context_probe),
         Err("managed play administration could not enter the world context".to_string())
     );
-    assert!(acacia_scripting::ffi::world_ptr::is_active_world_ptr(
+    assert!(acacia_script_cs::ffi::world_ptr::is_active_world_ptr(
         world_ptr
     ));
     drop(ambient);
-    assert!(!acacia_scripting::ffi::world_ptr::has_active_world_ptr());
+    assert!(!acacia_script_cs::ffi::world_ptr::has_active_world_ptr());
 }
 
 #[test]
@@ -205,7 +205,7 @@ fn failed_exit_retries_then_allows_a_second_managed_generation() {
     assert!(world.get_resource::<ManagedWebRuntimeResource>().is_some());
     assert!(world.resource::<ManagedScriptStore>().is_empty());
     assert!(world
-        .get_resource::<acacia_scripting::systems::ScriptDispatchIndex>()
+        .get_resource::<acacia_script_cs::systems::ScriptDispatchIndex>()
         .is_none());
 
     GENERATION_EXIT_STATUS.with(|status| status.set(0));

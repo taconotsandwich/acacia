@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-scripting/tests/script_lifecycle.rs
+source: crates/acacia-script-cs/tests/script_lifecycle.rs
 assertion_line: 791
 expression: x_positions
 ---

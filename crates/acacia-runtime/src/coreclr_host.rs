@@ -1,7 +1,7 @@
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone)]
 struct SharedCoreClrHostState {
-    host: &'static acacia_scripting::hosting::bridge::CoreClrHost,
+    host: &'static acacia_script_cs::hosting::bridge::CoreClrHost,
     engine_dll: Option<std::path::PathBuf>,
 }
 
@@ -154,11 +154,11 @@ pub(crate) fn claim_coreclr_play_session() -> Result<CoreClrPlayLease, String> {
 pub fn shared_coreclr_host(
     runtime_config: &std::path::Path,
 ) -> Result<
-    &'static acacia_scripting::hosting::bridge::CoreClrHost,
-    acacia_scripting::hosting::runtime::ScriptingError,
+    &'static acacia_script_cs::hosting::bridge::CoreClrHost,
+    acacia_script_cs::hosting::runtime::ScriptingError,
 > {
     let mut state = SHARED_CORECLR_HOST.lock().map_err(|_| {
-        acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed(
+        acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(
             "CoreCLR host slot is poisoned".to_string(),
         )
     })?;
@@ -166,7 +166,7 @@ pub fn shared_coreclr_host(
         return Ok(state.host);
     }
 
-    let initialized = acacia_scripting::hosting::bridge::CoreClrHost::init(runtime_config)?;
+    let initialized = acacia_script_cs::hosting::bridge::CoreClrHost::init(runtime_config)?;
     let initialized = Box::leak(Box::new(initialized));
     *state = Some(SharedCoreClrHostState {
         host: initialized,
@@ -178,9 +178,9 @@ pub fn shared_coreclr_host(
 #[cfg(not(target_arch = "wasm32"))]
 pub fn shared_coreclr_engine_bridge_dll(
     requested_engine_dll: &std::path::Path,
-) -> Result<std::path::PathBuf, acacia_scripting::hosting::runtime::ScriptingError> {
+) -> Result<std::path::PathBuf, acacia_script_cs::hosting::runtime::ScriptingError> {
     let state = SHARED_CORECLR_HOST.lock().map_err(|_| {
-        acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed(
+        acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(
             "CoreCLR host slot is poisoned".to_string(),
         )
     })?;
@@ -200,11 +200,11 @@ fn coreclr_owner_engine_dll(runtime_config: &std::path::Path) -> Option<std::pat
 pub(crate) fn resolve_engine_bridge_dll(
     owner_engine_dll: Option<&std::path::Path>,
     requested_engine_dll: &std::path::Path,
-) -> Result<std::path::PathBuf, acacia_scripting::hosting::runtime::ScriptingError> {
+) -> Result<std::path::PathBuf, acacia_script_cs::hosting::runtime::ScriptingError> {
     match owner_engine_dll {
         Some(path) if path.is_file() => Ok(path.to_path_buf()),
         Some(path) => Err(
-            acacia_scripting::hosting::runtime::ScriptingError::AssemblyNotFound(
+            acacia_script_cs::hosting::runtime::ScriptingError::AssemblyNotFound(
                 path.display().to_string(),
             ),
         ),

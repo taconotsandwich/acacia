@@ -23,7 +23,7 @@ fn attach_pending_managed_scripts_rejects_missing_dispatch_scope_before_managed_
 
     ENTER_CALLS.store(0, Ordering::SeqCst);
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+    world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
         begin_generation: noop_managed_play_transition,
         begin_exit: noop_managed_play_transition,
@@ -146,7 +146,7 @@ fn attach_pending_managed_scripts_poison_on_malformed_managed_response() {
     acacia_scripting_core::script_fatal::clear();
 
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+    world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
         begin_generation: noop_managed_play_transition,
         begin_exit: noop_managed_play_transition,
@@ -216,7 +216,7 @@ fn attach_pending_managed_scripts_poison_on_zero_managed_handle() {
     acacia_scripting_core::script_fatal::clear();
 
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+    world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
         begin_generation: noop_managed_play_transition,
         begin_exit: noop_managed_play_transition,

@@ -462,7 +462,7 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-runtime",
- "acacia-scripting",
+ "acacia-script-cs",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-storage",
@@ -514,7 +514,7 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-runtime",
- "acacia-scripting",
+ "acacia-script-cs",
  "acacia-tilemap",
  "acacia-ui",
  "acacia-ui-paint",
@@ -1243,7 +1243,7 @@ dependencies = [
  "acacia-physics3d-rapier",
  "acacia-render",
  "acacia-render2d",
- "acacia-scripting",
+ "acacia-script-cs",
  "acacia-scripting-core",
  "acacia-storage",
  "acacia-terrain",
@@ -1271,7 +1271,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-scripting"
+name = "acacia-script-cs"
 version = "0.1.0"
 dependencies = [
  "acacia-core",

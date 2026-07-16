@@ -5,10 +5,10 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
-use acacia_scripting::dispatch::ScriptDispatcher;
-use acacia_scripting::hosting::bridge::CoreClrHost;
-use acacia_scripting::hosting::runtime::CoreClrRuntime;
-use acacia_scripting::systems::script_update;
+use acacia_script_cs::dispatch::ScriptDispatcher;
+use acacia_script_cs::hosting::bridge::CoreClrHost;
+use acacia_script_cs::hosting::runtime::CoreClrRuntime;
+use acacia_script_cs::systems::script_update;
 use acacia_scripting_core::field_map::{FieldBlobEntry, FieldMapResource};
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
@@ -283,7 +283,7 @@ fn proxy_dispatcher(runtime: &CoreClrRuntime, assembly_dll: &Path) -> ScriptDisp
             "ProxyDispatchPacket",
         )
         .expect("ProxyDispatchPacket must be resolvable");
-    let dispatch_packet: acacia_scripting::dispatch::ManagedScriptDispatchPacketFn =
+    let dispatch_packet: acacia_script_cs::dispatch::ManagedScriptDispatchPacketFn =
         unsafe { std::mem::transmute(pointer) };
     ScriptDispatcher {
         dispatch_packet: Some(dispatch_packet),
@@ -295,7 +295,7 @@ fn insert_dispatcher(world: &mut World, dispatcher: ScriptDispatcher) {
     world.insert_resource(dispatcher);
     world.insert_resource(ScriptStorageEpoch::default());
     world.insert_resource(ManagedScriptStore::new());
-    acacia_scripting::systems::install_script_teardown_observer(world);
+    acacia_script_cs::systems::install_script_teardown_observer(world);
 }
 
 fn setup_world_with_managed_dispatcher() -> (MutexGuard<'static, ()>, World) {
@@ -325,12 +325,12 @@ fn setup_world_with_fixture_dispatcher(assembly_dll: &Path) -> (MutexGuard<'stat
 }
 
 fn retain_managed_pinvoke_exports() {
-    type FfiEntity = acacia_scripting::types::FfiEntity;
-    type FfiBool = acacia_scripting::types::FfiBool;
-    type FfiScriptTypeId = acacia_scripting::types::FfiScriptTypeId;
-    type FfiTransform3D = acacia_scripting::types::FfiTransform3D;
-    type FfiVec3 = acacia_scripting::types::FfiVec3;
-    type StatusCode = acacia_scripting::StatusCode;
+    type FfiEntity = acacia_script_cs::types::FfiEntity;
+    type FfiBool = acacia_script_cs::types::FfiBool;
+    type FfiScriptTypeId = acacia_script_cs::types::FfiScriptTypeId;
+    type FfiTransform3D = acacia_script_cs::types::FfiTransform3D;
+    type FfiVec3 = acacia_script_cs::types::FfiVec3;
+    type StatusCode = acacia_script_cs::StatusCode;
 
     // Sentinel probed by the managed NativeLibraryResolver to confirm this
     // process image carries the live FFI surface (the one whose
@@ -339,42 +339,42 @@ fn retain_managed_pinvoke_exports() {
     // independent WORLD_CONTEXT is never set, and every FFI call that
     // needs the world returns "not alive."
     std::hint::black_box(
-        acacia_scripting::acacia_ffi_main_program_marker as extern "C" fn() -> u32,
+        acacia_script_cs::acacia_ffi_main_program_marker as extern "C" fn() -> u32,
     );
     std::hint::black_box(
-        acacia_scripting::acacia_get_last_error as unsafe extern "C" fn(*mut u8, i32) -> i32,
+        acacia_script_cs::acacia_get_last_error as unsafe extern "C" fn(*mut u8, i32) -> i32,
     );
-    std::hint::black_box(acacia_scripting::acacia_clear_error as extern "C" fn());
+    std::hint::black_box(acacia_script_cs::acacia_clear_error as extern "C" fn());
     std::hint::black_box(
-        acacia_scripting::ffi::entity::acacia_entity_is_alive
+        acacia_script_cs::ffi::entity::acacia_entity_is_alive
             as extern "C" fn(FfiEntity) -> FfiBool,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::component_probe::acacia_component_exists
+        acacia_script_cs::ffi::component_probe::acacia_component_exists
             as extern "C" fn(FfiEntity, u32) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::node::acacia_node_get_dimension
+        acacia_script_cs::ffi::node::acacia_node_get_dimension
             as unsafe extern "C" fn(FfiEntity, *mut u8) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::node::acacia_node_get_id
+        acacia_script_cs::ffi::node::acacia_node_get_id
             as unsafe extern "C" fn(FfiEntity, *mut u8) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::node::acacia_node_find_by_id
+        acacia_script_cs::ffi::node::acacia_node_find_by_id
             as unsafe extern "C" fn(*const u8, *mut FfiEntity) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::transform3d::acacia_entity_get_transform_3d
+        acacia_script_cs::ffi::transform3d::acacia_entity_get_transform_3d
             as unsafe extern "C" fn(FfiEntity, *mut FfiTransform3D) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::transform3d::acacia_entity_set_transform_3d
+        acacia_script_cs::ffi::transform3d::acacia_entity_set_transform_3d
             as unsafe extern "C" fn(FfiEntity, *const FfiTransform3D) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::transform3d::acacia_entity_set_transform_3d_batch
+        acacia_script_cs::ffi::transform3d::acacia_entity_set_transform_3d_batch
             as unsafe extern "C" fn(
                 *const FfiEntity,
                 *const FfiTransform3D,
@@ -383,92 +383,92 @@ fn retain_managed_pinvoke_exports() {
             ) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::transform3d::acacia_entity_get_position_3d
+        acacia_script_cs::ffi::transform3d::acacia_entity_get_position_3d
             as unsafe extern "C" fn(FfiEntity, *mut FfiVec3) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::transform3d::acacia_entity_set_position_3d
+        acacia_script_cs::ffi::transform3d::acacia_entity_set_position_3d
             as unsafe extern "C" fn(FfiEntity, *const FfiVec3) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::data_asset::acacia_data_load_ref
+        acacia_script_cs::ffi::data_asset::acacia_data_load_ref
             as unsafe extern "C" fn(*const u8) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::node_asset::acacia_node_asset_load_ref
+        acacia_script_cs::ffi::node_asset::acacia_node_asset_load_ref
             as unsafe extern "C" fn(*const u8) -> u64,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::node_asset::acacia_node_asset_unload
+        acacia_script_cs::ffi::node_asset::acacia_node_asset_unload
             as extern "C" fn(u64) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::node_asset::acacia_node_asset_root_dimension
+        acacia_script_cs::ffi::node_asset::acacia_node_asset_root_dimension
             as unsafe extern "C" fn(u64, *mut u8) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::node_asset::acacia_node_asset_instantiate
+        acacia_script_cs::ffi::node_asset::acacia_node_asset_instantiate
             as extern "C" fn(u64, FfiTransform3D, u8) -> FfiEntity,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::asset::acacia_handle_state as extern "C" fn(u64) -> u8,
+        acacia_script_cs::ffi::asset::acacia_handle_state as extern "C" fn(u64) -> u8,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::asset::acacia_handle_progress as extern "C" fn(u64) -> f32,
+        acacia_script_cs::ffi::asset::acacia_handle_progress as extern "C" fn(u64) -> f32,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::asset::acacia_handle_error
+        acacia_script_cs::ffi::asset::acacia_handle_error
             as unsafe extern "C" fn(u64, *mut u8, i32) -> i32,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_report_engine_access_fatal
+        acacia_script_cs::ffi::script::acacia_script_report_engine_access_fatal
             as unsafe extern "C" fn(u64, u64, u32, *const u8, i32),
     );
     std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_exchange
+        acacia_script_cs::ffi::script::acacia_script_exchange
             as unsafe extern "C" fn(*mut u8, u32) -> u32,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_registration_begin
+        acacia_script_cs::ffi::script::acacia_script_registration_begin
             as extern "C" fn() -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_register_type
+        acacia_script_cs::ffi::script::acacia_script_register_type
             as unsafe extern "C" fn(FfiScriptTypeId, u64, *const u8, i32, u8) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_set_execution_order
+        acacia_script_cs::ffi::script::acacia_script_set_execution_order
             as extern "C" fn(FfiScriptTypeId, i32) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_set_required_components
+        acacia_script_cs::ffi::script::acacia_script_set_required_components
             as unsafe extern "C" fn(FfiScriptTypeId, *const u64, i32) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_set_enabled
+        acacia_script_cs::ffi::script::acacia_script_set_enabled
             as extern "C" fn(FfiEntity, FfiScriptTypeId, u64, FfiBool) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_field_map_load
+        acacia_script_cs::ffi::script::acacia_field_map_load
             as unsafe extern "C" fn(*const u8, i32) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_scripting::ffi::data_asset::acacia_data_register_type
+        acacia_script_cs::ffi::data_asset::acacia_data_register_type
             as unsafe extern "C" fn(u64, *const u8, i32) -> StatusCode,
     );
     // The managed batch loop brackets every Start/Update/FixedUpdate/LateUpdate
     // callback with a per-script command overlay via these exports.
     std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_overlay_begin as extern "C" fn(),
+        acacia_script_cs::ffi::script::acacia_script_overlay_begin as extern "C" fn(),
     );
     std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_overlay_end as extern "C" fn(),
+        acacia_script_cs::ffi::script::acacia_script_overlay_end as extern "C" fn(),
     );
     // Managed `ScriptLookup` (Get/TryGet/Require<TScript>) resolves sibling
     // scripts by reading their GC handles out of native managed-script storage
     // through this export.
     std::hint::black_box(
-        acacia_scripting::ffi::script::acacia_script_collect_handles
+        acacia_script_cs::ffi::script::acacia_script_collect_handles
             as unsafe extern "C" fn(FfiEntity, *mut u64, i32, *mut i32) -> StatusCode,
     );
 }
@@ -594,7 +594,7 @@ fn bind_script_attachments(
     if entries.is_empty() {
         return;
     }
-    let _world_guard = acacia_scripting::ffi::world_ptr::enter_world_ptr(world as *mut World)
+    let _world_guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(world as *mut World)
         .expect("managed attachment binding must enter the world pointer");
     assert!(
         acacia_scripting_core::managed_dispatch::dispatch_controls(
@@ -664,11 +664,11 @@ fn managed_runtime_init_succeeds() {
 
 #[test]
 fn assets_load_data_ref_loads_acaciadata_from_asset_database() {
-    use acacia_scripting::data_dispatch::{DataDispatcher, DataLoadFn};
-    use acacia_scripting::ffi::asset_database::{
+    use acacia_script_cs::data_dispatch::{DataDispatcher, DataLoadFn};
+    use acacia_script_cs::ffi::asset_database::{
         clear_project_assets_path, set_project_assets_path, update_asset_database,
     };
-    use acacia_scripting::ffi::world_ptr::enter_world_ptr;
+    use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
 
     struct AssetDbGuard {
         root: std::path::PathBuf,
@@ -744,7 +744,7 @@ fn assets_load_data_ref_loads_acaciadata_from_asset_database() {
 #[test]
 fn serialized_asset_ref_nodeasset_loads_and_instantiates() {
     use acacia_loader::{AssetServer, HandleState};
-    use acacia_scripting::ffi::world_ptr::enter_world_ptr;
+    use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
 
     let (assembly_dll, _) = build_and_get_paths();
 
@@ -804,30 +804,30 @@ dimension = "general"
     let type_id = managed_script_type_id(type_name);
     let mask = CallbackMask(CallbackMask::CB_AWAKE | CallbackMask::CB_DESTROY);
     let register_status = unsafe {
-        acacia_scripting::ffi::script::acacia_script_register_type(
-            acacia_scripting::types::FfiScriptTypeId(type_id.0),
+        acacia_script_cs::ffi::script::acacia_script_register_type(
+            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
             script_layout_fingerprint(&world, type_id),
             type_name.as_ptr(),
             type_name.len() as i32,
             mask.0,
         )
     };
-    assert_eq!(register_status, acacia_scripting::StatusCode::Ok);
+    assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
     let entity = world.spawn();
     let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
     let gc_handle = create();
-    let attach_status = acacia_scripting::ffi::script::acacia_script_attach(
-        acacia_scripting::types::FfiEntity(entity_bits),
-        acacia_scripting::types::FfiScriptTypeId(type_id.0),
-        acacia_scripting::types::FfiGCHandle(gc_handle),
+    let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
+        acacia_script_cs::types::FfiEntity(entity_bits),
+        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+        acacia_script_cs::types::FfiGCHandle(gc_handle),
     );
-    assert_eq!(attach_status, acacia_scripting::StatusCode::Ok);
+    assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
     let result = unsafe { load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr()) };
-    let detach_status = acacia_scripting::ffi::script::acacia_script_detach(
-        acacia_scripting::types::FfiEntity(entity_bits),
-        acacia_scripting::types::FfiScriptTypeId(type_id.0),
+    let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
+        acacia_script_cs::types::FfiEntity(entity_bits),
+        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
     );
-    assert_eq!(detach_status, acacia_scripting::StatusCode::Ok);
+    assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
 
     assert_eq!(
         result, 0,
@@ -1180,38 +1180,38 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
     pending.insert_authored(type_name.to_string(), b"Speed = 7.25\n".to_vec());
     world.add_component(entity, pending);
 
-    let _world_scope = acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+    let _world_scope = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
         .expect("ambient world must install");
     let mask = CallbackMask(CallbackMask::CB_AWAKE | CallbackMask::CB_DESTROY);
     let register_status = unsafe {
-        acacia_scripting::ffi::script::acacia_script_register_type(
-            acacia_scripting::types::FfiScriptTypeId(type_id.0),
+        acacia_script_cs::ffi::script::acacia_script_register_type(
+            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
             script_layout_fingerprint(&world, type_id),
             type_name.as_ptr(),
             type_name.len() as i32,
             mask.0,
         )
     };
-    assert_eq!(register_status, acacia_scripting::StatusCode::Ok);
+    assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
 
     reset();
     let gc_handle = create();
     assert_ne!(gc_handle, 0);
     let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
-    let attach_status = acacia_scripting::ffi::script::acacia_script_attach(
-        acacia_scripting::types::FfiEntity(entity_bits),
-        acacia_scripting::types::FfiScriptTypeId(type_id.0),
-        acacia_scripting::types::FfiGCHandle(gc_handle),
+    let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
+        acacia_script_cs::types::FfiEntity(entity_bits),
+        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+        acacia_script_cs::types::FfiGCHandle(gc_handle),
     );
-    assert_eq!(attach_status, acacia_scripting::StatusCode::Ok);
+    assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
     assert_eq!(observed_speed(), 7.25);
     assert_eq!(observed_default_label(), 1);
 
-    let detach_status = acacia_scripting::ffi::script::acacia_script_detach(
-        acacia_scripting::types::FfiEntity(entity_bits),
-        acacia_scripting::types::FfiScriptTypeId(type_id.0),
+    let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
+        acacia_script_cs::types::FfiEntity(entity_bits),
+        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
     );
-    assert_eq!(detach_status, acacia_scripting::StatusCode::Ok);
+    assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
 }
 
 #[test]
@@ -1298,31 +1298,31 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
     ]));
 
     let entity = world.spawn();
-    let world_scope = acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+    let world_scope = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
         .expect("ambient world must install");
     let mask =
         CallbackMask(CallbackMask::CB_START | CallbackMask::CB_UPDATE | CallbackMask::CB_DESTROY);
     let register_status = unsafe {
-        acacia_scripting::ffi::script::acacia_script_register_type(
-            acacia_scripting::types::FfiScriptTypeId(type_id.0),
+        acacia_script_cs::ffi::script::acacia_script_register_type(
+            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
             script_layout_fingerprint(&world, type_id),
             type_name.as_ptr(),
             type_name.len() as i32,
             mask.0,
         )
     };
-    assert_eq!(register_status, acacia_scripting::StatusCode::Ok);
+    assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
 
     reset();
     let gc_handle = create();
     assert_ne!(gc_handle, 0);
     let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
-    let attach_status = acacia_scripting::ffi::script::acacia_script_attach(
-        acacia_scripting::types::FfiEntity(entity_bits),
-        acacia_scripting::types::FfiScriptTypeId(type_id.0),
-        acacia_scripting::types::FfiGCHandle(gc_handle),
+    let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
+        acacia_script_cs::types::FfiEntity(entity_bits),
+        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+        acacia_script_cs::types::FfiGCHandle(gc_handle),
     );
-    assert_eq!(attach_status, acacia_scripting::StatusCode::Ok);
+    assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
 
     drop(world_scope);
     script_update(&mut world, 0.016);
@@ -1332,13 +1332,13 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
         "RMW observation bits are X, Y, unchanged Z, array value, single index evaluation, and caught RHS throw",
     );
 
-    let _world_scope = acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+    let _world_scope = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
         .expect("ambient world must reinstall for detach");
-    let detach_status = acacia_scripting::ffi::script::acacia_script_detach(
-        acacia_scripting::types::FfiEntity(entity_bits),
-        acacia_scripting::types::FfiScriptTypeId(type_id.0),
+    let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
+        acacia_script_cs::types::FfiEntity(entity_bits),
+        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
     );
-    assert_eq!(detach_status, acacia_scripting::StatusCode::Ok);
+    assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
 }
 
 #[test]
@@ -1480,31 +1480,31 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
     ]));
 
     let entity = world.spawn();
-    let world_scope = acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+    let world_scope = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
         .expect("ambient world must install");
     let mask =
         CallbackMask(CallbackMask::CB_START | CallbackMask::CB_UPDATE | CallbackMask::CB_DESTROY);
     let register_status = unsafe {
-        acacia_scripting::ffi::script::acacia_script_register_type(
-            acacia_scripting::types::FfiScriptTypeId(type_id.0),
+        acacia_script_cs::ffi::script::acacia_script_register_type(
+            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
             script_layout_fingerprint(&world, type_id),
             type_name.as_ptr(),
             type_name.len() as i32,
             mask.0,
         )
     };
-    assert_eq!(register_status, acacia_scripting::StatusCode::Ok);
+    assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
 
     reset();
     let gc_handle = create();
     assert_ne!(gc_handle, 0);
     let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
-    let attach_status = acacia_scripting::ffi::script::acacia_script_attach(
-        acacia_scripting::types::FfiEntity(entity_bits),
-        acacia_scripting::types::FfiScriptTypeId(type_id.0),
-        acacia_scripting::types::FfiGCHandle(gc_handle),
+    let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
+        acacia_script_cs::types::FfiEntity(entity_bits),
+        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+        acacia_script_cs::types::FfiGCHandle(gc_handle),
     );
-    assert_eq!(attach_status, acacia_scripting::StatusCode::Ok);
+    assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
 
     drop(world_scope);
     script_update(&mut world, 0.016);
@@ -1527,13 +1527,13 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
         "math collection bits cover native defaults, signed-zero vector keys, direct replacement, persisted mutations, remove/add, and NaN set equality",
     );
 
-    let _world_scope = acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+    let _world_scope = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
         .expect("ambient world must reinstall for detach");
-    let detach_status = acacia_scripting::ffi::script::acacia_script_detach(
-        acacia_scripting::types::FfiEntity(entity_bits),
-        acacia_scripting::types::FfiScriptTypeId(type_id.0),
+    let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
+        acacia_script_cs::types::FfiEntity(entity_bits),
+        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
     );
-    assert_eq!(detach_status, acacia_scripting::StatusCode::Ok);
+    assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
 }
 
 #[test]
@@ -1639,7 +1639,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
     world.insert_resource(ScriptTypeMap::new());
     world.insert_resource(FieldMapResource::from_metadata(metadata.clone()));
-    acacia_scripting::systems::install_script_clone_observer(&mut world);
+    acacia_script_cs::systems::install_script_clone_observer(&mut world);
 
     let entity = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
     let source_node_id = world.assign_id(entity);
@@ -1647,27 +1647,27 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     let source_handle;
     {
         let _world_scope =
-            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+            acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
                 .expect("ambient source world must install");
         let register_status = unsafe {
-            acacia_scripting::ffi::script::acacia_script_register_type(
-                acacia_scripting::types::FfiScriptTypeId(type_id.0),
+            acacia_script_cs::ffi::script::acacia_script_register_type(
+                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
                 script_layout_fingerprint(&world, type_id),
                 type_name.as_ptr(),
                 type_name.len() as i32,
                 mask.0,
             )
         };
-        assert_eq!(register_status, acacia_scripting::StatusCode::Ok);
+        assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
         reset();
         source_handle = create();
         assert_ne!(source_handle, 0);
-        let attach_status = acacia_scripting::ffi::script::acacia_script_attach(
-            acacia_scripting::types::FfiEntity(entity_bits),
-            acacia_scripting::types::FfiScriptTypeId(type_id.0),
-            acacia_scripting::types::FfiGCHandle(source_handle),
+        let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
+            acacia_script_cs::types::FfiEntity(entity_bits),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+            acacia_script_cs::types::FfiGCHandle(source_handle),
         );
-        assert_eq!(attach_status, acacia_scripting::StatusCode::Ok);
+        assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
         assert_eq!(
             observed(),
             0,
@@ -1684,7 +1684,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
 
     {
         let _world_scope =
-            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+            acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
                 .expect("ambient source world must reinstall");
         let before = script_storage_snapshot(&world, entity, type_id, &field_entry);
         assert_eq!(try_subtype(source_handle), 1);
@@ -1755,16 +1755,16 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     let clone_handle;
     {
         let _world_scope =
-            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+            acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
                 .expect("ambient clone world must install");
         clone_handle = create();
         assert_ne!(clone_handle, 0);
-        let attach_status = acacia_scripting::ffi::script::acacia_script_attach(
-            acacia_scripting::types::FfiEntity(clone_bits),
-            acacia_scripting::types::FfiScriptTypeId(type_id.0),
-            acacia_scripting::types::FfiGCHandle(clone_handle),
+        let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
+            acacia_script_cs::types::FfiEntity(clone_bits),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+            acacia_script_cs::types::FfiGCHandle(clone_handle),
         );
-        assert_eq!(attach_status, acacia_scripting::StatusCode::Ok);
+        assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
         assert_eq!(mutate(clone_handle, 111), 1);
     }
     assert_eq!(
@@ -1776,7 +1776,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     assert_ne!(clone_after_mutation, source_before_clone);
     {
         let _world_scope =
-            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+            acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
                 .expect("ambient source world must reinstall for mutation");
         assert_eq!(mutate(source_handle, 222), 1);
     }
@@ -1788,14 +1788,14 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
 
     {
         let _world_scope =
-            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+            acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
                 .expect("ambient source world must reinstall for detach");
         for bits in [clone_bits, entity_bits] {
-            let detach_status = acacia_scripting::ffi::script::acacia_script_detach(
-                acacia_scripting::types::FfiEntity(bits),
-                acacia_scripting::types::FfiScriptTypeId(type_id.0),
+            let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
+                acacia_script_cs::types::FfiEntity(bits),
+                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
             );
-            assert_eq!(detach_status, acacia_scripting::StatusCode::Ok);
+            assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
         }
     }
     world.despawn(clone);
@@ -1807,18 +1807,18 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     acacia_node::register_node_runtime_components(&mut loaded_world);
     {
         let _world_scope =
-            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut loaded_world as *mut World)
+            acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut loaded_world as *mut World)
                 .expect("ambient instantiated world must install for type registration");
         let register_status = unsafe {
-            acacia_scripting::ffi::script::acacia_script_register_type(
-                acacia_scripting::types::FfiScriptTypeId(type_id.0),
+            acacia_script_cs::ffi::script::acacia_script_register_type(
+                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
                 script_layout_fingerprint(&loaded_world, type_id),
                 type_name.as_ptr(),
                 type_name.len() as i32,
                 mask.0,
             )
         };
-        assert_eq!(register_status, acacia_scripting::StatusCode::Ok);
+        assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
     }
     let loaded = acacia_node::instantiate_node_file(&mut loaded_world, &registry, &saved, None)
         .expect("saved aggregate lifecycle node must instantiate with fresh node IDs");
@@ -1833,17 +1833,17 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     let loaded_bits = (loaded_entity.generation() as u64) << 32 | loaded_entity.index() as u64;
     {
         let _world_scope =
-            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut loaded_world as *mut World)
+            acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut loaded_world as *mut World)
                 .expect("ambient instantiated world must install");
         reset();
         let loaded_handle = create();
         assert_ne!(loaded_handle, 0);
-        let attach_status = acacia_scripting::ffi::script::acacia_script_attach(
-            acacia_scripting::types::FfiEntity(loaded_bits),
-            acacia_scripting::types::FfiScriptTypeId(type_id.0),
-            acacia_scripting::types::FfiGCHandle(loaded_handle),
+        let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
+            acacia_script_cs::types::FfiEntity(loaded_bits),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+            acacia_script_cs::types::FfiGCHandle(loaded_handle),
         );
-        assert_eq!(attach_status, acacia_scripting::StatusCode::Ok);
+        assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
         assert_eq!(
             observed(),
             1u64 << 21,
@@ -1859,13 +1859,13 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     );
     {
         let _world_scope =
-            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut loaded_world as *mut World)
+            acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut loaded_world as *mut World)
                 .expect("ambient instantiated world must reinstall for detach");
-        let detach_status = acacia_scripting::ffi::script::acacia_script_detach(
-            acacia_scripting::types::FfiEntity(loaded_bits),
-            acacia_scripting::types::FfiScriptTypeId(type_id.0),
+        let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
+            acacia_script_cs::types::FfiEntity(loaded_bits),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
         );
-        assert_eq!(detach_status, acacia_scripting::StatusCode::Ok);
+        assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
     }
 }
 
@@ -2116,7 +2116,7 @@ fn enabled_setter_defers_reentrant_controls_and_preserves_hierarchy_enable_token
         true,
     );
     bind_script_attachments(&mut world, [(entity, type_id)]);
-    acacia_scripting::systems::script_active_transitions(&mut world);
+    acacia_script_cs::systems::script_active_transitions(&mut world);
 
     assert_eq!(disabled_cancelled(gc_handle), 0);
     script_update(&mut world, 0.016);
@@ -2133,10 +2133,10 @@ fn enabled_setter_defers_reentrant_controls_and_preserves_hierarchy_enable_token
     assert!(!entry.is_lifecycle_active());
 
     world.set_active(entity, false);
-    acacia_scripting::systems::script_active_transitions(&mut world);
+    acacia_script_cs::systems::script_active_transitions(&mut world);
     {
         let _world_guard =
-            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+            acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
                 .expect("managed setter must enter the world pointer");
         assert_eq!(set_enabled(gc_handle, 1), 0);
     }
@@ -2149,21 +2149,21 @@ fn enabled_setter_defers_reentrant_controls_and_preserves_hierarchy_enable_token
     assert!(!entry.is_lifecycle_active());
 
     world.set_active(entity, true);
-    acacia_scripting::systems::script_active_transitions(&mut world);
+    acacia_script_cs::systems::script_active_transitions(&mut world);
     assert_eq!(
         disabled_cancelled(gc_handle),
         0,
         "the real hierarchy Enable control must reset the disable token"
     );
 
-    let _world_guard = acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+    let _world_guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
         .expect("managed detach must enter the world pointer");
     assert_eq!(
-        acacia_scripting::ffi::script::acacia_script_detach(
-            acacia_scripting::types::FfiEntity::from(entity),
-            acacia_scripting::types::FfiScriptTypeId(type_id.0),
+        acacia_script_cs::ffi::script::acacia_script_detach(
+            acacia_script_cs::types::FfiEntity::from(entity),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
         ),
-        acacia_scripting::StatusCode::Ok
+        acacia_script_cs::StatusCode::Ok
     );
 }
 
@@ -2420,7 +2420,7 @@ fn managed_player_mover_stress_crosses_native_field_and_transform_boundaries() {
 /// error and that `re_resolve_callbacks` returns fresh function pointers.
 #[test]
 fn hot_reload_alc() {
-    use acacia_scripting::hosting::reload::{full_reload, re_resolve_callbacks, ReloadCallbacks};
+    use acacia_script_cs::hosting::reload::{full_reload, re_resolve_callbacks, ReloadCallbacks};
 
     let (assembly_dll, _) = build_and_get_paths();
     let engine_dll = engine_dll_path();
@@ -2450,7 +2450,7 @@ fn hot_reload_alc() {
 #[test]
 #[ignore]
 fn nativeaot_parity_scenario() {
-    use acacia_scripting::hosting::nativeaot::NativeAotRuntime;
+    use acacia_script_cs::hosting::nativeaot::NativeAotRuntime;
     use acacia_scripting_build::NativeAotBuilder;
 
     retain_managed_pinvoke_exports();
@@ -2481,7 +2481,7 @@ fn nativeaot_parity_scenario() {
     let nativeaot_runtime = NativeAotRuntime::load(&lib_path).expect("NativeAOT library must load");
     let mut world = World::new();
     world.insert_resource(ScriptTypeMap::new());
-    let world_guard = acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+    let world_guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
         .expect("NativeAOT initialization world context");
     let (dispatcher, data_dispatcher) = nativeaot_runtime
         .initialize()
@@ -2600,7 +2600,7 @@ fn position_trace_snapshot() {
 #[test]
 #[ignore] // Requires .NET SDK; run with: cargo test --features dotnet -- --ignored
 fn hot_reload_preserves_state_and_applies_new_speed() {
-    use acacia_scripting::ffi::world_ptr::enter_world_ptr;
+    use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
 
     let (assembly_dll, _) = build_and_get_paths();
 

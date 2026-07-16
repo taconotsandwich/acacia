@@ -60,7 +60,7 @@ pub const ENGINE_PACKAGE_FEATURE_CONTEXTS: &[EnginePackageFeatureContext] = &[
     EnginePackageFeatureContext {
         name: "scripting",
         context: CargoFeatureContext::Scripting,
-        manifest: "crates/acacia-scripting/Cargo.toml",
+        manifest: "crates/acacia-script-cs/Cargo.toml",
     },
     EnginePackageFeatureContext {
         name: "scripting-ffi",

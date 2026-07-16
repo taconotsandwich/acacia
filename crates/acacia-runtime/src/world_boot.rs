@@ -268,14 +268,14 @@ fn server_node_load_policy() -> acacia_node::NodeLoadPolicy {
 #[cfg_attr(not(feature = "acacia-render"), allow(dead_code))]
 pub(crate) fn apply_project_renderer_merge(world: &mut acacia_ecs::World, config: &RuntimeConfig) {
     let Some(apply) = world
-        .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
+        .get_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
         .and_then(|play| play.apply_project_renderer)
     else {
         return;
     };
 
     let Some(_world_guard) =
-        acacia_scripting::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
+        acacia_script_cs::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
     else {
         tracing::error!("failed to enter world pointer while applying the project renderer");
         return;

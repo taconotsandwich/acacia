@@ -1,5 +1,5 @@
 use acacia_editor_play::PlayError;
-use acacia_scripting::field_map::{dynamic_toml_to_binary, FieldMapResource};
+use acacia_script_cs::field_map::{dynamic_toml_to_binary, FieldMapResource};
 use acacia_scripting_core::{DynamicFieldValue, ManagedScriptStore, ScriptTypeId};
 
 use super::session::PlaySession;

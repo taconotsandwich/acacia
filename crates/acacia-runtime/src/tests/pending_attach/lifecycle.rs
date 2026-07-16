@@ -91,7 +91,7 @@ unsafe extern "C" fn pending_destroy_dispatch_packet(packet_ptr: *mut u8, packet
                 count.fetch_add(1, Ordering::SeqCst);
                 if PENDING_DESTROY_MODE.load(Ordering::SeqCst) == mode {
                     let entity = acacia_scripting_core::FfiEntity(entry.entity_bits);
-                    let status = acacia_scripting::ffi::node::acacia_node_destroy(entity);
+                    let status = acacia_script_cs::ffi::node::acacia_node_destroy(entity);
                     PENDING_DESTROY_STATUS.store(status as u32, Ordering::SeqCst);
                     PENDING_DESTROY_CALLBACK_SAW_ALIVE.store(
                         acacia_scripting_core::ffi::entity::acacia_entity_is_alive(entity)
@@ -127,7 +127,7 @@ fn run_pending_destroy_attach_case(mode: u8) {
     PENDING_DESTROY_CONTROL_ORDER.lock().unwrap().clear();
 
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+    world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
         enter: pending_destroy_enter,
         begin_generation: noop_managed_play_transition,
         begin_exit: noop_managed_play_transition,
@@ -142,7 +142,7 @@ fn run_pending_destroy_attach_case(mode: u8) {
     world.insert_resource(acacia_scripting_core::script_packet::ScriptStorageEpoch::default());
     world.insert_resource(acacia_scripting_core::managed_dispatch::ManagedDispatchState::default());
     world.insert_resource(acacia_scripting_core::ManagedScriptStore::new());
-    acacia_scripting::systems::install_script_teardown_observer(&mut world);
+    acacia_script_cs::systems::install_script_teardown_observer(&mut world);
 
     let mut script_types = acacia_scripting_core::ScriptTypeMap::new();
     script_types.register(

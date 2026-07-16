@@ -83,7 +83,7 @@ fn observe_managed_reference_retirements(
     MANAGED_REFERENCE_COLLECTION_ENTRIES.fetch_add(entries.len(), Ordering::SeqCst);
 
     let mode = MANAGED_REFERENCE_COLLECTION_MODE.load(Ordering::SeqCst);
-    let valid = acacia_scripting::ffi::access::read_world(|world| {
+    let valid = acacia_script_cs::ffi::access::read_world(|world| {
         let entity = acacia_core::Entity::from(entity);
         match mode {
             MANAGED_REFERENCE_PROBE_RELOAD => {
@@ -173,7 +173,7 @@ static MANAGED_REFERENCE_SCRIPTS: std::sync::OnceLock<tempfile::TempDir> =
 fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
     MANAGED_REFERENCE_SCRIPTS.get_or_init(|| {
         let fixture_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../acacia-scripting/tests/fixtures/ScriptTestAssembly");
+            .join("../acacia-script-cs/tests/fixtures/ScriptTestAssembly");
         let assembly_list = fixture_dir.join("obj/acacia-runtime-test-metadata-assemblies.txt");
         let _ = std::fs::remove_file(&assembly_list);
         let build = std::process::Command::new("dotnet")

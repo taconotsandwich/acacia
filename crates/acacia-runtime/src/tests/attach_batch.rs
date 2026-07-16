@@ -83,7 +83,7 @@ unsafe extern "C" fn attach_batch_free(ptr: *mut u8) {
 unsafe extern "C" fn attach_batch_awake(_gc_handle: u64, entity_bits: u64) {
     use std::sync::atomic::Ordering;
 
-    let collected = acacia_scripting::ffi::access::write_world(|world| {
+    let collected = acacia_script_cs::ffi::access::write_world(|world| {
         let entity = acacia_core::Entity::from(acacia_scripting_core::FfiEntity(entity_bits));
         let script_type =
             acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_A));
@@ -92,7 +92,7 @@ unsafe extern "C" fn attach_batch_awake(_gc_handle: u64, entity_bits: u64) {
             .fixed_fields_mut(entity, script_type)
             .unwrap()
             .fill(0);
-        acacia_scripting::ffi::script::collect_deferred_script_references_from_world(world, entity)
+        acacia_script_cs::ffi::script::collect_deferred_script_references_from_world(world, entity)
     })
     .unwrap();
     let (status, count) = match collected {

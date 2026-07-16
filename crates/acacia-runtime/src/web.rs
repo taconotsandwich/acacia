@@ -141,7 +141,7 @@ async fn build_web_app(
         }
         let managed_scripts = init_web_managed_scripts(app)?;
         if managed_scripts {
-            acacia_scripting::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
+            acacia_script_cs::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
         }
 
         if let Some((path, bytes)) = startup_node {

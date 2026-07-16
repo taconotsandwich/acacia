@@ -5,11 +5,11 @@ pub(super) const MANAGED_PLAY_RESPONSE_RECORD_SIZE: usize = 32;
 
 pub(super) struct ManagedPlayResponseGuard {
     ptr: *mut u8,
-    free: acacia_scripting::dispatch::ManagedPlayFreeFn,
+    free: acacia_script_cs::dispatch::ManagedPlayFreeFn,
 }
 
 impl ManagedPlayResponseGuard {
-    pub(super) fn new(ptr: *mut u8, free: acacia_scripting::dispatch::ManagedPlayFreeFn) -> Self {
+    pub(super) fn new(ptr: *mut u8, free: acacia_script_cs::dispatch::ManagedPlayFreeFn) -> Self {
         Self { ptr, free }
     }
 }
@@ -184,7 +184,7 @@ pub(super) fn take_pending_script_key(
 pub(super) fn acacia_last_error_detail() -> String {
     let mut buffer = vec![0u8; 1024];
     let len = unsafe {
-        acacia_scripting::acacia_get_last_error(buffer.as_mut_ptr(), buffer.len() as i32)
+        acacia_script_cs::acacia_get_last_error(buffer.as_mut_ptr(), buffer.len() as i32)
     };
     if len <= 1 {
         return String::new();

@@ -1,5 +1,5 @@
 [package]
-name = "acacia-scripting"
+name = "acacia-script-cs"
 version = "0.1.0"
 edition = "2021"
 

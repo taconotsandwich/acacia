@@ -16,7 +16,7 @@ use super::{entity_bits, rollback_test_reload};
 fn initialized_setup_panic_runs_cleanup_before_resuming() {
     let cleaned = Cell::new(false);
     let setup = catch_unwind(AssertUnwindSafe(
-        || -> Result<(), acacia_scripting::hosting::runtime::ScriptingError> {
+        || -> Result<(), acacia_script_cs::hosting::runtime::ScriptingError> {
             panic!("setup panic")
         },
     ));

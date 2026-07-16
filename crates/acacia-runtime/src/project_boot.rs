@@ -122,13 +122,13 @@ fn boot_project_from_data_dir(app: &mut App, data_dir: &std::path::Path) {
     // DataBridge.GetCached and avoids the nested-FFI world-borrow path.
     // Ordering: must run after load_managed_scripts (DataBridge needs its
     // RegisterDataType calls) and before load_startup_node / script attach.
-    acacia_scripting::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
+    acacia_script_cs::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
     // Cache C#-consumed project settings into the managed DataBridge under their
     // `settings://<stem>` stable ids. Native providers were already applied as
     // resources by `load_all_settings`; this mirror feeds `ProjectSettings.Get<T>()`.
     // Must run before the renderer merge below, which resolves the project's
     // configured renderer through that managed lookup.
-    acacia_scripting::ffi::data_asset::pre_cache_project_settings(&mut app.world, data_dir);
+    acacia_script_cs::ffi::data_asset::pre_cache_project_settings(&mut app.world, data_dir);
     // Additive startup merge: layer the project's authored camera renderer asset
     // onto the plugin-assembled pipeline. Runs after the asset cache is
     // populated (so the renderer + feature assets resolve out of

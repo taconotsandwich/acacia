@@ -79,10 +79,10 @@ pub fn load_startup_declarations(
 }
 
 pub(super) fn resolve_callback<T>(
-    runtime: &acacia_scripting::hosting::runtime::CoreClrRuntime,
+    runtime: &acacia_script_cs::hosting::runtime::CoreClrRuntime,
     editor_dll: &Path,
     method: &str,
-) -> Result<T, acacia_scripting::hosting::runtime::ScriptingError> {
+) -> Result<T, acacia_script_cs::hosting::runtime::ScriptingError> {
     assert!(
         std::mem::size_of::<T>() == std::mem::size_of::<*mut c_void>(),
         "managed editor callback type size must match pointer size"

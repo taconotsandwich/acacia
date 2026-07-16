@@ -44,7 +44,7 @@ use super::retry::ManagedScriptRetrySnapshot;
 ///
 /// Returns `Ok(true)` when a managed runtime was loaded, `Ok(false)` when the
 /// directory has no `*.runtimeconfig.json` (no managed code to run), and `Err`
-/// on a load failure. [`acacia_scripting::ScriptingPlugin`] must already be
+/// on a load failure. [`acacia_script_cs::ScriptingPlugin`] must already be
 /// added to `app` so the resolved dispatchers are wired into the scheduler, and
 /// the world must already be loaded so pending script fields exist to attach.
 ///
@@ -54,13 +54,13 @@ use super::retry::ManagedScriptRetrySnapshot;
 pub fn setup_managed_play(
     app: &mut App,
     scripts_dir: &std::path::Path,
-) -> Result<bool, acacia_scripting::hosting::runtime::ScriptingError> {
+) -> Result<bool, acacia_script_cs::hosting::runtime::ScriptingError> {
     let Some(runtime_config) = first_coreclr_runtime_config(scripts_dir) else {
         return Ok(false);
     };
     let Some(assembly_stem) = coreclr_runtime_config_stem(&runtime_config) else {
         return Err(
-            acacia_scripting::hosting::runtime::ScriptingError::AssemblyNotFound(
+            acacia_script_cs::hosting::runtime::ScriptingError::AssemblyNotFound(
                 runtime_config.display().to_string(),
             ),
         );
@@ -72,7 +72,7 @@ pub fn setup_managed_play(
     }
     if !engine_dll.is_file() {
         return Err(
-            acacia_scripting::hosting::runtime::ScriptingError::AssemblyNotFound(
+            acacia_script_cs::hosting::runtime::ScriptingError::AssemblyNotFound(
                 engine_dll.display().to_string(),
             ),
         );
@@ -83,16 +83,16 @@ pub fn setup_managed_play(
         .is_some()
     {
         return Err(
-            acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed(
+            acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(
                 "a CoreCLR managed runtime is already loaded in this world".to_string(),
             ),
         );
     }
 
     let play_lease = claim_coreclr_play_session()
-        .map_err(acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed)?;
+        .map_err(acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed)?;
     let owner = begin_managed_play_session()
-        .map_err(acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed)?;
+        .map_err(acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed)?;
     app.world.insert_resource(ManagedPlaySessionOwner(owner));
     let host = shared_coreclr_host(&runtime_config)
         .map_err(|error| abort_managed_play_session(&mut app.world, owner, error))?;
@@ -112,13 +112,13 @@ pub fn setup_managed_play(
 
     let retry_snapshot = ManagedScriptRetrySnapshot::capture(&app.world);
     let setup_result = catch_unwind(AssertUnwindSafe(|| {
-        let Some(world_guard) = acacia_scripting::ffi::world_ptr::enter_world_ptr(
+        let Some(world_guard) = acacia_script_cs::ffi::world_ptr::enter_world_ptr(
             &mut app.world as *mut acacia_ecs::World,
         ) else {
-            return Err(acacia_scripting::hosting::runtime::ScriptingError::LoadFailed(-1));
+            return Err(acacia_script_cs::hosting::runtime::ScriptingError::LoadFailed(-1));
         };
         activate_managed_play_generation(&app.world)
-            .map_err(acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed)?;
+            .map_err(acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed)?;
         if let Err(error) = host.initialize_gameplay_assembly(&engine_bridge_dll, &assembly) {
             return Err(managed_load_error(error));
         }
@@ -135,13 +135,13 @@ pub fn setup_managed_play(
                 attach.failed_details.join("; ")
             };
             return Err(
-                acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed(format!(
+                acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(format!(
                     "failed to attach {}/{} authored managed script(s): {}",
                     attach.failed, attach.attempted, detail
                 )),
             );
         }
-        acacia_scripting::reconcile_managed_lifecycle_graph(app);
+        acacia_script_cs::reconcile_managed_lifecycle_graph(app);
         Ok(())
     }));
     let result = finish_initialized_managed_setup(setup_result, || {
@@ -154,15 +154,15 @@ pub fn setup_managed_play(
 
 #[cfg(not(target_arch = "wasm32"))]
 fn managed_load_error(
-    fallback: acacia_scripting::hosting::runtime::ScriptingError,
-) -> acacia_scripting::hosting::runtime::ScriptingError {
+    fallback: acacia_script_cs::hosting::runtime::ScriptingError,
+) -> acacia_script_cs::hosting::runtime::ScriptingError {
     std::env::var("ACACIA_MANAGED_PLAY_LOAD_ERROR")
         .ok()
         .map(|detail| detail.trim().to_owned())
         .filter(|detail| !detail.is_empty())
         .map_or(
             fallback,
-            acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed,
+            acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed,
         )
 }
 
@@ -170,8 +170,8 @@ fn managed_load_error(
 fn abort_managed_play_session(
     world: &mut acacia_ecs::World,
     owner: u64,
-    error: acacia_scripting::hosting::runtime::ScriptingError,
-) -> acacia_scripting::hosting::runtime::ScriptingError {
+    error: acacia_script_cs::hosting::runtime::ScriptingError,
+) -> acacia_script_cs::hosting::runtime::ScriptingError {
     cancel_managed_play_session_start(world, owner);
     error
 }

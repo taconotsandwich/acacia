@@ -56,7 +56,7 @@ impl ManagedPlayTeardownGuard {
                 active.get()
             ));
         }
-        acacia_scripting::systems::begin_managed_play_teardown(world, targets)
+        acacia_script_cs::systems::begin_managed_play_teardown(world, targets)
             .map_err(str::to_owned)?;
         Ok(Self {
             world,
@@ -65,7 +65,7 @@ impl ManagedPlayTeardownGuard {
     }
 
     fn finish(mut self) {
-        acacia_scripting::systems::end_managed_play_teardown(unsafe { &mut *self.world });
+        acacia_script_cs::systems::end_managed_play_teardown(unsafe { &mut *self.world });
         self.active = false;
     }
 }
@@ -73,7 +73,7 @@ impl ManagedPlayTeardownGuard {
 impl Drop for ManagedPlayTeardownGuard {
     fn drop(&mut self) {
         if self.active {
-            acacia_scripting::systems::end_managed_play_teardown(unsafe { &mut *self.world });
+            acacia_script_cs::systems::end_managed_play_teardown(unsafe { &mut *self.world });
         }
     }
 }
@@ -266,20 +266,20 @@ pub(super) fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Resul
             validate_managed_script_topology(world, intent.topology(), false)?;
             let status = unsafe {
                 if intent.is_live {
-                    acacia_scripting::ffi::script::acacia_script_detach_from_world(
+                    acacia_script_cs::ffi::script::acacia_script_detach_from_world(
                         world as *mut acacia_ecs::World,
-                        acacia_scripting::types::FfiEntity(intent.entity_bits),
-                        acacia_scripting::types::FfiScriptTypeId(intent.script_type_id.0),
+                        acacia_script_cs::types::FfiEntity(intent.entity_bits),
+                        acacia_script_cs::types::FfiScriptTypeId(intent.script_type_id.0),
                     )
                 } else {
-                    acacia_scripting::ffi::script::acacia_script_remove_placeholder_from_world(
+                    acacia_script_cs::ffi::script::acacia_script_remove_placeholder_from_world(
                         world as *mut acacia_ecs::World,
-                        acacia_scripting::types::FfiEntity(intent.entity_bits),
-                        acacia_scripting::types::FfiScriptTypeId(intent.script_type_id.0),
+                        acacia_script_cs::types::FfiEntity(intent.entity_bits),
+                        acacia_script_cs::types::FfiScriptTypeId(intent.script_type_id.0),
                     )
                 }
             };
-            if status == acacia_scripting::StatusCode::Ok {
+            if status == acacia_script_cs::StatusCode::Ok {
                 Ok(())
             } else {
                 Err(format!(
@@ -311,7 +311,7 @@ pub(super) fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Resul
     detach_result.expect("script dispatch scope omitted managed script detach")?;
 
     teardown_guard.finish();
-    world.remove_resource::<acacia_scripting::systems::ScriptDispatchIndex>();
+    world.remove_resource::<acacia_script_cs::systems::ScriptDispatchIndex>();
     Ok(scripts.len())
 }
 
@@ -330,13 +330,13 @@ pub(super) fn detach_managed_script_topologies(
         let mut result = topologies.iter().try_for_each(|topology| {
             validate_managed_script_topology(world, *topology, true)?;
             let status = unsafe {
-                acacia_scripting::ffi::script::acacia_script_detach_for_reload_from_world(
+                acacia_script_cs::ffi::script::acacia_script_detach_for_reload_from_world(
                     world as *mut acacia_ecs::World,
-                    acacia_scripting::types::FfiEntity(topology.entity_bits),
-                    acacia_scripting::types::FfiScriptTypeId(topology.script_type_id.0),
+                    acacia_script_cs::types::FfiEntity(topology.entity_bits),
+                    acacia_script_cs::types::FfiScriptTypeId(topology.script_type_id.0),
                 )
             };
-            if status == acacia_scripting::StatusCode::Ok {
+            if status == acacia_script_cs::StatusCode::Ok {
                 Ok(())
             } else {
                 Err(format!(

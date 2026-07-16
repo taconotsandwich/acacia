@@ -29,7 +29,7 @@ fn report_managed_play_response_fatal(message: String) {
 
 pub(super) fn attach_pending_managed_scripts_in_scope(
     world: &mut acacia_ecs::World,
-    play: acacia_scripting::dispatch::ManagedPlayDispatcher,
+    play: acacia_script_cs::dispatch::ManagedPlayDispatcher,
     buffer: &[u8],
     entries: &[PendingManagedScriptEntry],
     skipped: &[PendingScriptRecordKey],
@@ -106,9 +106,9 @@ pub(super) fn attach_pending_managed_scripts_in_scope(
         returned.push((
             record_index,
             pending_key,
-            acacia_scripting::types::FfiEntity(entity_bits),
-            acacia_scripting::types::FfiScriptTypeId(type_id),
-            acacia_scripting::types::FfiGCHandle(gc_handle),
+            acacia_script_cs::types::FfiEntity(entity_bits),
+            acacia_script_cs::types::FfiScriptTypeId(type_id),
+            acacia_script_cs::types::FfiGCHandle(gc_handle),
         ));
     }
 
@@ -130,7 +130,7 @@ pub(super) fn attach_pending_managed_scripts_in_scope(
         .map(|(_, _, entity, type_id, gc_handle)| (*entity, *type_id, *gc_handle))
         .collect::<Vec<_>>();
     match unsafe {
-        acacia_scripting::ffi::script::acacia_script_attach_batch_to_world(
+        acacia_script_cs::ffi::script::acacia_script_attach_batch_to_world(
             world as *mut acacia_ecs::World,
             &requests,
         )

@@ -121,7 +121,7 @@ fn window_package_owns_continuous_hosting_without_ui() {
     );
     let window_entries = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "acacia-window");
     assert!(window_entries.contains(&"internal-window".to_string()));
-    assert!(window_entries.contains(&"acacia-scripting/acacia-window".to_string()));
+    assert!(window_entries.contains(&"acacia-script-cs/acacia-window".to_string()));
     assert!(!window_entries.contains(&"acacia-ui".to_string()));
 
     let ui_entries = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "acacia-ui");
@@ -255,7 +255,7 @@ fn catalog_runtime_features_are_declared_and_forwarded_to_scripting() {
         );
         assert!(
             scripting_features.contains(feature),
-            "acacia-scripting must declare catalog runtime feature {feature}"
+            "acacia-script-cs must declare catalog runtime feature {feature}"
         );
         assert!(
             scripting_ffi_features.contains(feature),
@@ -266,8 +266,8 @@ fn catalog_runtime_features_are_declared_and_forwarded_to_scripting() {
         assert!(
             runtime_entries
                 .iter()
-                .any(|entry| entry == &format!("acacia-scripting/{feature}")),
-            "acacia-runtime feature {feature} must forward to acacia-scripting"
+                .any(|entry| entry == &format!("acacia-script-cs/{feature}")),
+            "acacia-runtime feature {feature} must forward to acacia-script-cs"
         );
 
         let scripting_entries = cargo_feature_entries(ACACIA_SCRIPTING_CARGO_TOML, feature);
@@ -275,7 +275,7 @@ fn catalog_runtime_features_are_declared_and_forwarded_to_scripting() {
             scripting_entries
                 .iter()
                 .any(|entry| entry == &format!("acacia-scripting-ffi/{feature}")),
-            "acacia-scripting feature {feature} must forward to acacia-scripting-ffi"
+            "acacia-script-cs feature {feature} must forward to acacia-scripting-ffi"
         );
     }
 }
@@ -486,7 +486,7 @@ fn generated_package_features_match_committed_cargo_manifests() {
         (
             CargoFeatureContext::Scripting,
             ACACIA_SCRIPTING_CARGO_TOML,
-            "acacia-scripting",
+            "acacia-script-cs",
         ),
         (
             CargoFeatureContext::ScriptingFfi,

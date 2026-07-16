@@ -20,7 +20,7 @@ fn attach_pending_managed_scripts_retains_failed_pending_fields_for_retry() {
     unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
 
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+    world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
         begin_generation: noop_managed_play_transition,
         begin_exit: noop_managed_play_transition,
@@ -71,7 +71,7 @@ fn pending_managed_script_attach_pass_installs_once_and_recurs() {
     ENTER_CALLS.store(0, Ordering::SeqCst);
     let mut app = App::new();
     app.world
-        .insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+        .insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
             enter: fake_enter,
             begin_generation: noop_managed_play_transition,
             begin_exit: noop_managed_play_transition,
@@ -145,7 +145,7 @@ fn attach_pending_managed_scripts_uses_canonical_name_for_historical_type() {
 
     REQUEST_NAMES.lock().unwrap().clear();
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+    world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
         begin_generation: noop_managed_play_transition,
         begin_exit: noop_managed_play_transition,
@@ -167,7 +167,7 @@ fn attach_pending_managed_scripts_uses_canonical_name_for_historical_type() {
     );
     world.insert_resource(script_types);
 
-    let mut field_map = acacia_scripting::field_map::FieldMapResource::from_entries(vec![
+    let mut field_map = acacia_script_cs::field_map::FieldMapResource::from_entries(vec![
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(
             acacia_scripting_core::field_map::FieldBlobEntry {
                 network_schema_id: 0,
@@ -228,7 +228,7 @@ fn attach_pending_managed_scripts_rejects_historical_name_collision() {
 
     ENTER_CALLS.store(0, Ordering::SeqCst);
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+    world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
         begin_generation: noop_managed_play_transition,
         begin_exit: noop_managed_play_transition,
@@ -238,7 +238,7 @@ fn attach_pending_managed_scripts_rejects_historical_name_collision() {
     });
     install_test_script_dispatch_scope(&mut world);
     let current_id = script_type_id_from_name(CURRENT_NAME);
-    let mut field_map = acacia_scripting::field_map::FieldMapResource::from_entries(vec![
+    let mut field_map = acacia_script_cs::field_map::FieldMapResource::from_entries(vec![
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(
             acacia_scripting_core::field_map::FieldBlobEntry {
                 network_schema_id: 0,

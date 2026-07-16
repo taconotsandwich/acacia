@@ -229,7 +229,7 @@ fn validate_source_crate_dependencies_match_catalog(
 /// feature closure, unless the consumer declares the dependency with
 /// `default-features = false`. A `crate/feature` forward attributes only the
 /// forwarded feature's activations; consumer crates named in forwards (for
-/// example `acacia-scripting/acacia-physics2d`) carry large unconditional
+/// example `acacia-script-cs/acacia-physics2d`) carry large unconditional
 /// dependency sets that are compiled regardless of package selection, so
 /// attributing those to the forwarding package would only produce noise.
 pub(super) enum CrateActivation<'a> {

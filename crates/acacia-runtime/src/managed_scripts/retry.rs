@@ -357,7 +357,7 @@ mod tests {
         SUCCEED.store(false, Ordering::SeqCst);
         REQUEST_NAMES.lock().unwrap().clear();
         let mut world = acacia_ecs::World::new();
-        world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+        world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
             enter: fake_enter,
             begin_generation: fake_transition,
             begin_exit: fake_transition,
@@ -365,10 +365,10 @@ mod tests {
             free: fake_free,
             apply_project_renderer: None,
         });
-        world.insert_resource(acacia_scripting::dispatch::ScriptDispatchScope::new(
+        world.insert_resource(acacia_script_cs::dispatch::ScriptDispatchScope::new(
             dispatch_scope,
         ));
-        let mut dispatcher = acacia_scripting::dispatch::ScriptDispatcher::new();
+        let mut dispatcher = acacia_script_cs::dispatch::ScriptDispatcher::new();
         dispatcher.dispatch_packet = Some(accept_dispatch);
         world.insert_resource(dispatcher);
         world.insert_resource(acacia_scripting_core::script_packet::ScriptStorageEpoch::default());

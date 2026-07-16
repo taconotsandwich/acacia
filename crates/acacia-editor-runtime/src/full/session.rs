@@ -150,7 +150,7 @@ impl OwnedApp {
     fn has_managed_dispatcher(&self) -> bool {
         self.app()
             .world
-            .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
+            .get_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
             .is_some()
     }
 

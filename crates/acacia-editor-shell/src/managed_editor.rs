@@ -41,7 +41,7 @@ pub enum ManagedEditorLoadError {
     #[error("managed editor window '{id}' has unsupported dock area '{area}'")]
     UnsupportedDockArea { id: String, area: String },
     #[error(transparent)]
-    Scripting(#[from] acacia_scripting::hosting::runtime::ScriptingError),
+    Scripting(#[from] acacia_script_cs::hosting::runtime::ScriptingError),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -55,7 +55,7 @@ pub enum ManagedEditorInvokeError {
     #[error("managed editor bootstrap returned code {code}: {detail}")]
     BootstrapFailed { code: i32, detail: String },
     #[error(transparent)]
-    Scripting(#[from] acacia_scripting::hosting::runtime::ScriptingError),
+    Scripting(#[from] acacia_script_cs::hosting::runtime::ScriptingError),
 }
 
 pub fn execute_command(command_id: &str) -> Result<(), ManagedEditorInvokeError> {

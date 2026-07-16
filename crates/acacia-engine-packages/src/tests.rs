@@ -13,7 +13,7 @@ const ACACIA_EDITOR_RUNTIME_CARGO_TOML: &str =
 const ACACIA_EDITOR_SHELL_CARGO_TOML: &str = include_str!("../../acacia-editor-shell/Cargo.toml");
 const ACACIA_IMPORT_CARGO_TOML: &str = include_str!("../../acacia-import/Cargo.toml");
 const ACACIA_RUNTIME_CARGO_TOML: &str = include_str!("../../acacia-runtime/Cargo.toml");
-const ACACIA_SCRIPTING_CARGO_TOML: &str = include_str!("../../acacia-scripting/Cargo.toml");
+const ACACIA_SCRIPTING_CARGO_TOML: &str = include_str!("../../acacia-script-cs/Cargo.toml");
 const ACACIA_SCRIPTING_FFI_CARGO_TOML: &str = include_str!("../../acacia-scripting-ffi/Cargo.toml");
 
 fn cargo_feature_names(manifest: &str) -> BTreeSet<String> {

@@ -27,7 +27,7 @@ members = [
     "crates/acacia-physics3d-rapier",
     "crates/acacia-input",
     "crates/acacia-audio",
-    "crates/acacia-scripting",
+    "crates/acacia-script-cs",
     "crates/acacia-scripting-core",
     "crates/acacia-scripting-ffi",
     "crates/acacia-scripting-build",

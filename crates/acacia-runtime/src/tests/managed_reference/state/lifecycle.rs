@@ -26,7 +26,7 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     let file = managed_reference_node_file(&field_map);
 
     let mut app = acacia_app::App::new();
-    app.add_plugin(acacia_scripting::ScriptingPlugin);
+    app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);
     let registry = acacia_node::NodeComponentRegistry::new();
     let load = acacia_node::load::load_node_file(&mut app.world, &registry, &file)

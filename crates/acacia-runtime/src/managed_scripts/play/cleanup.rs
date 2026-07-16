@@ -1,15 +1,15 @@
 use std::panic::resume_unwind;
 
 pub(super) fn finish_initialized_managed_setup<T>(
-    setup: std::thread::Result<Result<T, acacia_scripting::hosting::runtime::ScriptingError>>,
+    setup: std::thread::Result<Result<T, acacia_script_cs::hosting::runtime::ScriptingError>>,
     cleanup: impl FnOnce() -> Result<(), String>,
-) -> Result<T, acacia_scripting::hosting::runtime::ScriptingError> {
+) -> Result<T, acacia_script_cs::hosting::runtime::ScriptingError> {
     match setup {
         Ok(Ok(value)) => Ok(value),
         Ok(Err(error)) => match cleanup() {
             Ok(()) => Err(error),
             Err(cleanup_error) => Err(
-                acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed(format!(
+                acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(format!(
                     "{error}; managed play cleanup also failed: {cleanup_error}"
                 )),
             ),
@@ -50,7 +50,7 @@ pub(super) fn finish_terminal_reload_stage<T>(
 }
 
 pub(super) fn clear_serialized_reload_snapshot(
-    callbacks: &acacia_scripting::hosting::reload::ReloadCallbacks,
+    callbacks: &acacia_script_cs::hosting::reload::ReloadCallbacks,
 ) {
     unsafe {
         (callbacks.deserialize_all)(std::ptr::null(), 0);
