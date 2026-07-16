@@ -61,8 +61,8 @@ impl Resource for AbsentResource {}
 // ---- Helpers ---------------------------------------------------------------
 
 fn record<T: Default + Clone>(name: &'static str) -> ScriptRecord {
-    use crate::__private::{make_record, EMPTY_ACCESS};
-    make_record::<T>(name, [None; 8], [EMPTY_ACCESS; 4])
+    use crate::__private::{deserialize_thunk, make_record, EMPTY_ACCESS};
+    make_record::<T>(name, deserialize_thunk::<T>, [None; 8], [EMPTY_ACCESS; 4])
 }
 
 /// Register `T` as a dynamic script column named `name` (matching `T::name()`),

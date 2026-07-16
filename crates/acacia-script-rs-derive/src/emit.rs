@@ -19,7 +19,13 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     let item = &input.item;
 
     let name = script_name(input);
-    let field_members = &input.field_members;
+
+    // The `#[field]` members, split into the three parallel lists the generated
+    // deserialize impl zips: the target idents, the authored keys (the field
+    // names), and the field types (whose `FieldValue` impl reads each value).
+    let field_idents: Vec<&syn::Ident> = input.fields.iter().map(|f| &f.ident).collect();
+    let field_keys: Vec<String> = input.fields.iter().map(|f| f.ident.to_string()).collect();
+    let field_types: Vec<&syn::Type> = input.fields.iter().map(|f| &f.ty).collect();
 
     let (cr_static, cr_expr) = access_axis("__ACACIA_CR", &input.access.component_reads);
     let (cw_static, cw_expr) = access_axis("__ACACIA_CW", &input.access.component_writes);
@@ -42,6 +48,29 @@ pub fn script(input: &ScriptInput) -> TokenStream {
             }
         }
 
+        // The authored-`#[field]` deserialize impl the attach router runs on a
+        // freshly default-constructed instance: read each `#[field]` from the
+        // authored table and assign it. Members without `#[field]` keep their
+        // `Default`; a script with no `#[field]`s gets a no-op body.
+        impl ::acacia_script_rs::__private::DeserializeFields for #ident {
+            fn acacia_deserialize_fields(
+                &mut self,
+                __acacia_fields: &::acacia_script_rs::__private::AuthoredScriptFields,
+            ) -> ::core::result::Result<(), ::acacia_script_rs::__private::AuthoredFieldError> {
+                #(
+                    if let ::core::option::Option::Some(__acacia_value) =
+                        <#field_types as ::acacia_script_rs::__private::FieldValue>::read_authored(
+                            __acacia_fields,
+                            #field_keys,
+                        )?
+                    {
+                        self.#field_idents = __acacia_value;
+                    }
+                )*
+                ::core::result::Result::Ok(())
+            }
+        }
+
         // All registration lives in an anonymous const so nothing leaks into the
         // enclosing module namespace.
         const _: () = {
@@ -52,17 +81,14 @@ pub fn script(input: &ScriptInput) -> TokenStream {
             const _: fn() = || {
                 fn __assert_default<T: ::core::default::Default>() {}
                 fn __assert_clone<T: ::core::clone::Clone>() {}
+                // Each `#[field]`'s type must be a supported authored-field type.
+                // This bound is the compile probe: an unsupported type fails here
+                // with the message from `FieldValue`'s `on_unimplemented`.
+                fn __assert_field<T: ::acacia_script_rs::__private::FieldValue>() {}
                 __assert_default::<#ident>();
                 __assert_clone::<#ident>();
+                #( __assert_field::<#field_types>(); )*
             };
-
-            // Authored `#[field]` members, recorded for the commit-6 attach
-            // router. Nothing is emitted from them yet beyond this existence
-            // check that each named member is real.
-            #[allow(dead_code)]
-            fn __acacia_fields(_v: &#ident) {
-                #( let _ = &_v.#field_members; )*
-            }
 
             const __ACACIA_SCRIPT_NAME: &::core::primitive::str = #name;
 
@@ -77,6 +103,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
                 use ::acacia_script_rs::__private::*;
                 ::acacia_script_rs::__private::make_record::<#ident>(
                     __ACACIA_SCRIPT_NAME,
+                    ::acacia_script_rs::__private::field_deserialize_thunk::<#ident>,
                     [ #slots ],
                     [ #cr_expr, #cw_expr, #rr_expr, #rw_expr ],
                 )

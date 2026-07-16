@@ -5,8 +5,7 @@ use proc_macro2::TokenStream;
 use quote::ToTokens;
 use syn::parse::Parser;
 use syn::punctuated::Punctuated;
-use syn::spanned::Spanned;
-use syn::{Data, DeriveInput, Expr, ExprLit, Field, Lit, LitStr, Member, Meta, Path, Token};
+use syn::{Data, DeriveInput, Expr, ExprLit, Field, Lit, LitStr, Meta, Path, Token, Type};
 
 /// The four declared-access axes, parsed from
 /// `access(read(..), write(..), resource_read(..), resource_write(..))`. Names
@@ -19,6 +18,15 @@ pub struct AccessLists {
     pub resource_writes: Vec<String>,
 }
 
+/// One authored `#[field]` member: the field name (the key its value is
+/// authored under) and its Rust type (the [`FieldValue`] impl to read it with).
+pub struct FieldSpec {
+    /// The field identifier - also the TOML key the value is authored under.
+    pub ident: syn::Ident,
+    /// The field's declared type.
+    pub ty: Type,
+}
+
 /// A fully parsed, validated `#[script]` application.
 pub struct ScriptInput {
     /// The struct identifier (source of the derived name).
@@ -29,8 +37,9 @@ pub struct ScriptInput {
     pub rename: Option<LitStr>,
     /// The declared-access lists (all empty => an exclusive script).
     pub access: AccessLists,
-    /// Members marked `#[field]`, recorded for the commit-6 attach router.
-    pub field_members: Vec<Member>,
+    /// Members marked `#[field]`: the authored fields the attach router reads
+    /// and assigns from node-file data at attach time.
+    pub fields: Vec<FieldSpec>,
 }
 
 impl ScriptInput {
@@ -48,7 +57,7 @@ impl ScriptInput {
         }
         reject_stray_field_attr(&input.attrs, &input.ident)?;
 
-        let field_members = match &mut input.data {
+        let fields = match &mut input.data {
             Data::Struct(data) => strip_field_markers(data.fields.iter_mut())?,
             Data::Enum(_) | Data::Union(_) => {
                 return Err(syn::Error::new_spanned(
@@ -63,7 +72,7 @@ impl ScriptInput {
             item: input.to_token_stream(),
             rename,
             access,
-            field_members,
+            fields,
         })
     }
 }
@@ -166,20 +175,20 @@ fn path_to_string(path: &Path) -> syn::Result<String> {
     Ok(out)
 }
 
-/// Strip `#[field]` markers off each field and return the marked members.
+/// Strip `#[field]` markers off each field and return the marked fields (name +
+/// type), for the derive to emit the authored-field deserialize impl from.
 fn strip_field_markers<'a>(
     fields: impl Iterator<Item = &'a mut Field>,
-) -> syn::Result<Vec<Member>> {
+) -> syn::Result<Vec<FieldSpec>> {
     let mut marked = Vec::new();
-    for (index, field) in fields.enumerate() {
+    for field in fields {
         let mut is_field = false;
         for attr in &field.attrs {
             if attr.path().is_ident("field") {
                 if !matches!(attr.meta, Meta::Path(_)) {
                     return Err(syn::Error::new_spanned(
                         &attr.meta,
-                        "#[field] takes no arguments yet (authored-field options land in a \
-                         later commit)",
+                        "#[field] takes no arguments",
                     ));
                 }
                 is_field = true;
@@ -187,12 +196,16 @@ fn strip_field_markers<'a>(
         }
         field.attrs.retain(|attr| !attr.path().is_ident("field"));
         if is_field {
-            marked.push(match &field.ident {
-                Some(ident) => Member::Named(ident.clone()),
-                None => Member::Unnamed(syn::Index {
-                    index: index as u32,
-                    span: field.ty.span(),
-                }),
+            // Authored field values are keyed by name, so a `#[field]` needs one.
+            let ident = field.ident.clone().ok_or_else(|| {
+                syn::Error::new_spanned(
+                    &field.ty,
+                    "#[field] requires a named field: authored values are keyed by field name",
+                )
+            })?;
+            marked.push(FieldSpec {
+                ident,
+                ty: field.ty.clone(),
             });
         }
     }

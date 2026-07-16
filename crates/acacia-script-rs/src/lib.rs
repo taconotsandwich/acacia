@@ -56,12 +56,19 @@
 //! ```
 
 pub mod abi;
+pub mod attach;
 pub mod callbacks;
 pub mod ctx;
 pub mod identity;
 pub mod mask;
 pub mod registry;
+pub mod schedule;
 pub mod storage;
+
+// The authored-`#[field]` deserialization support the `#[script]` derive emits
+// paths into. An implementation detail (surfaced only through `__private`), so
+// it carries no stability guarantee.
+mod fields;
 
 #[doc(hidden)]
 #[path = "export.rs"]
@@ -77,6 +84,9 @@ pub use abi::{
     DropThunk, OptCallbackThunk, ScriptManifest, ScriptRecord, ScriptsManifestFn,
     SCRIPTS_MANIFEST_SYMBOL, SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_VERSION,
 };
+pub use attach::{
+    attach_pending_native_scripts, NativeAttachError, NativeAttachFailure, NativeAttachReport,
+};
 pub use callbacks::{
     Awake, FixedUpdate, LateUpdate, OnDestroy, OnDisable, OnEnable, Start, Update,
 };
@@ -86,6 +96,10 @@ pub use mask::{combine, Callback};
 pub use registry::{
     ForeignClaim, ForeignClaimTable, ForeignClaims, NativeScriptRegistry, RegistryError,
     ScriptTypeEntry,
+};
+pub use schedule::{
+    native_script_attach_key, NATIVE_SCRIPT_ATTACH_NODE_VALUE, NATIVE_SCRIPT_ATTACH_PHASE,
+    NATIVE_SCRIPT_NODE_NAMESPACE,
 };
 pub use storage::{register_script_components, ScriptStorageError};
 

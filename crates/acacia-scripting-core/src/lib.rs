@@ -1,3 +1,4 @@
+pub mod authored_fields;
 pub mod conversions;
 pub mod data_dispatch;
 pub mod data_store;
@@ -29,10 +30,18 @@ pub mod status;
 pub mod time;
 pub mod types;
 
+pub use authored_fields::{AuthoredFieldError, AuthoredScriptFields};
 pub use dispatch::{ScriptDispatchScope, ScriptDispatchScopeFn, ScriptDispatcher};
+
+// Re-exported so leaf script crates (e.g. `acacia-script-rs`) can name the
+// vector/quat types that authored `#[field]` values deserialize into without
+// taking a second, direct `glam` dependency. Because `glam` is workspace-pinned
+// to one version, the type a downstream crate reaches through here is the very
+// same type its own `glam` dependency names.
 pub use dynamic_script_fields::{DynamicFieldEncoding, DynamicFieldValue, DynamicScriptFields};
 pub use error_buffer::{acacia_clear_error, acacia_get_last_error};
 pub use field_map::{DictionaryUpsertOutcome, HashCollectionError};
+pub use glam;
 pub use host_marker::acacia_ffi_main_program_marker;
 pub use managed_lifecycle::{
     ManagedLifecycleAccessMode, ManagedLifecycleDescriptor, ManagedLifecycleRegistry,
@@ -42,7 +51,9 @@ pub use managed_script_store::{
     ClonedManagedScript, ManagedScriptEntry, ManagedScriptStore, ManagedScriptStoreError,
     ManagedScriptStoreRevisions,
 };
-pub use pending_script_fields::{PendingScriptFieldOrigin, PendingScriptFields};
+pub use pending_script_fields::{
+    PendingScriptFieldOrigin, PendingScriptFields, PENDING_SCRIPT_FIELDS_COMPONENT_NAME,
+};
 pub use reference_table::{
     encode_owner_payload_from_toml, AdoptedReference, CollectedReference, DetachedReferenceNode,
     DrainedReferenceHandle, ReferenceEdgeSlot, ReferenceEdgeStorage, ReferenceEntry, ReferenceId,

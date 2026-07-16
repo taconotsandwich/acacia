@@ -58,6 +58,15 @@ pub use crate::abi::{
 };
 pub use ::linkme;
 
+// The authored-`#[field]` deserialization surface the derive emits paths into:
+// the per-type `DeserializeFields` impl it generates, the `FieldValue` bound it
+// requires of each `#[field]`'s type (the unsupported-type compile probe), the
+// thunk it registers, and the scripting-core parse view / error the two use.
+pub use crate::fields::{
+    field_deserialize_thunk, AuthoredFieldError, AuthoredScriptFields, DeserializeFields,
+    FieldValue,
+};
+
 // The engine `Component` trait, re-exported so the `#[script]` expansion can emit
 // `impl Component for <Script>` naming only `acacia-script-rs`. A script struct
 // *is* its ECS component (its blob column stores the struct directly), so it
@@ -111,8 +120,15 @@ pub fn scripts_manifest() -> *const ScriptManifest {
 /// `T: Clone` is required (alongside `Default`) because the record carries a
 /// deep-clone thunk: the blob column storing `T` is deep-copied, not
 /// bitwise-copied, when a prototype is instantiated (commit 4).
+///
+/// `deserialize` is passed in rather than derived from `T` so this function
+/// stays free of a `DeserializeFields` bound: the `#[script]` derive supplies
+/// the real [`field_deserialize_thunk::<T>`], while hand-built records (tests,
+/// and any script with no `#[field]` machinery) can pass the no-op
+/// [`deserialize_thunk::<T>`].
 pub fn make_record<T: Default + Clone>(
     name: &'static str,
+    deserialize: DeserializeThunk,
     slots: [OptCallbackThunk; 8],
     access: [AccessList; 4],
 ) -> ScriptRecord {
@@ -132,7 +148,7 @@ pub fn make_record<T: Default + Clone>(
         construct: construct_thunk::<T>,
         drop_in_place: drop_thunk::<T>,
         clone: clone_thunk::<T>,
-        deserialize: deserialize_thunk::<T>,
+        deserialize,
         awake: slots[0],
         on_enable: slots[1],
         start: slots[2],
@@ -197,13 +213,13 @@ pub unsafe extern "C" fn clone_thunk<T: Clone>(src: *const c_void, dst: *mut c_v
     }
 }
 
-/// Apply an authored-field payload onto an instance.
+/// The no-op authored-field deserialize thunk: applies nothing and reports
+/// success, leaving every field at its `Default`.
 ///
-/// A documented placeholder for `v1`: the payload byte format and `#[field]`
-/// reading land with the attach-router commit (commit 6). Today it applies
-/// nothing and reports success, so a script with authored fields still boots -
-/// its fields simply keep their `Default` values until commit 6 wires the
-/// decoder in. The ABI signature is already final, so commit 6 needs no change.
+/// Real `#[script]`-derived records carry [`field_deserialize_thunk`], which
+/// reads each `#[field]` from the authored payload. This no-op is for records
+/// that carry no field machinery - hand-built manifests in tests, and any
+/// callsite that has no `DeserializeFields` impl to name.
 pub unsafe extern "C" fn deserialize_thunk<T>(
     _inst: *mut c_void,
     _payload: *const u8,

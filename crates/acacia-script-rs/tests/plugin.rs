@@ -306,16 +306,46 @@ fn construct_and_drop_thunks_round_trip() {
 }
 
 #[test]
-fn deserialize_thunk_is_a_success_placeholder() {
+fn deserialize_thunk_applies_authored_fields() {
     let registry = load();
+
+    // A no-`#[field]` script: an empty payload is OK and changes nothing.
     let mover = registry.get(id_of(&derived("Mover"))).unwrap();
-    let mut inst = Mover::default();
-    // SAFETY: live instance; the placeholder reads no payload.
+    let mut mv = Mover::default();
+    // SAFETY: live instance; an empty (null, len 0) payload.
     let status =
-        unsafe { (mover.deserialize())((&mut inst as *mut Mover).cast(), std::ptr::null(), 0) };
+        unsafe { (mover.deserialize())((&mut mv as *mut Mover).cast(), std::ptr::null(), 0) };
     assert!(status.is_ok());
-    // The placeholder applies nothing: the instance keeps its Default values.
-    assert_eq!(inst.ticks, 0);
+    assert_eq!(mv.ticks, 0);
+
+    // A script with `#[field]`s: the authored values are read onto the instance,
+    // and the non-`#[field]` member is left at its Default.
+    let holder = registry.get(id_of(&derived("Holder"))).unwrap();
+    let payload = b"label = 7\nname = \"knob\"\n";
+    let mut h = Holder::default();
+    // SAFETY: live instance; `payload` is valid for its length.
+    let status = unsafe {
+        (holder.deserialize())(
+            (&mut h as *mut Holder).cast(),
+            payload.as_ptr(),
+            payload.len(),
+        )
+    };
+    assert!(status.is_ok());
+    assert_eq!(h.label, 7);
+    assert_eq!(h.name, "knob");
+    assert!(!h._internal, "a non-#[field] member stays Default");
+
+    // A wrong-typed authored value is a hard field-type mismatch.
+    let bad = b"label = \"not a number\"\n";
+    let mut h2 = Holder::default();
+    // SAFETY: live instance; `bad` is valid for its length.
+    let status =
+        unsafe { (holder.deserialize())((&mut h2 as *mut Holder).cast(), bad.as_ptr(), bad.len()) };
+    assert_eq!(
+        status,
+        acacia_script_rs::DeserializeStatus::FIELD_TYPE_MISMATCH
+    );
 }
 
 #[test]

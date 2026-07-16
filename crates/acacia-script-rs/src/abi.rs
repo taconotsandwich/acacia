@@ -112,15 +112,26 @@ pub type DeserializeThunk = unsafe extern "C" fn(
     payload_len: usize,
 ) -> DeserializeStatus;
 
-/// Result of a [`DeserializeThunk`] call. `0` is success; non-zero codes are
-/// reserved for commit 6 to define without changing the ABI.
+/// Result of a [`DeserializeThunk`] call. `0` is success; the non-zero codes
+/// classify a failure without changing the ABI (the struct stays `u32`-sized).
 #[repr(transparent)]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct DeserializeStatus(pub u32);
 
 impl DeserializeStatus {
-    /// The authored payload was applied successfully.
+    /// The authored payload was applied successfully (or there was nothing to
+    /// apply). The instance is fully initialized and ready to attach.
     pub const OK: Self = Self(0);
+
+    /// The payload was not a decodable authored-field table (not UTF-8, or not a
+    /// valid TOML table). No fields were applied; the instance keeps its
+    /// `Default` values and must not be attached.
+    pub const INVALID_PAYLOAD: Self = Self(1);
+
+    /// A specific authored field's value did not match its declared field type
+    /// (wrong kind, out of range, non-finite, or wrong arity). The instance is
+    /// in a partially-applied state and must not be attached.
+    pub const FIELD_TYPE_MISMATCH: Self = Self(2);
 
     /// Whether the status is success.
     pub fn is_ok(self) -> bool {
