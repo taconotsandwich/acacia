@@ -1,4 +1,3 @@
-
 use super::*;
 
 #[test]
@@ -302,4 +301,120 @@ fn tile_texture_mode_uses_distance() {
     assert!((u0 - 0.0).abs() < 1e-6);
     assert!((u1 - 3.0).abs() < 1e-6);
     assert!((u2 - 7.0).abs() < 1e-6);
+}
+
+#[test]
+fn rounded_corner_adds_interpolated_sections() {
+    let points = vec![Vec3::NEG_X, Vec3::ZERO, Vec3::Y];
+    let widths = vec![1.0; 3];
+    let colors = vec![[1.0; 4]; 3];
+
+    let (vertices, indices) = generate_ribbon_with_options(
+        &points,
+        &widths,
+        &colors,
+        Vec3::Z * 5.0,
+        Vec3::Z,
+        LineAlignment::View,
+        TextureMode::Stretch,
+        RibbonOptions {
+            corner_vertices: 2,
+            ..Default::default()
+        },
+    );
+
+    assert_eq!(vertices.len(), 12);
+    assert_eq!(indices.len(), 30);
+    let corner_left: Vec<Vec3> = vertices[2..10]
+        .chunks_exact(2)
+        .map(|pair| Vec3::from(pair[0].position))
+        .collect();
+    assert_eq!(corner_left.len(), 4);
+    assert!(corner_left
+        .iter()
+        .all(|position| (position.length() - 0.5).abs() < 1e-5));
+    assert!(corner_left.windows(2).all(|pair| pair[0] != pair[1]));
+}
+
+#[test]
+fn rounded_caps_add_fans_beyond_line_endpoints() {
+    let points = vec![Vec3::ZERO, Vec3::X];
+    let widths = vec![1.0; 2];
+    let colors = vec![[1.0; 4]; 2];
+
+    let (vertices, indices) = generate_ribbon_with_options(
+        &points,
+        &widths,
+        &colors,
+        Vec3::Z * 5.0,
+        Vec3::Z,
+        LineAlignment::View,
+        TextureMode::Stretch,
+        RibbonOptions {
+            end_cap_vertices: 2,
+            ..Default::default()
+        },
+    );
+
+    assert_eq!(vertices.len(), 14);
+    assert_eq!(indices.len(), 24);
+    let positions: Vec<Vec3> = vertices
+        .iter()
+        .map(|vertex| Vec3::from(vertex.position))
+        .collect();
+    assert!(positions.iter().any(|position| position.x < -0.42));
+    assert!(positions.iter().any(|position| position.x > 1.42));
+}
+
+#[test]
+fn closed_ribbon_connects_back_to_first_point_without_caps() {
+    let points = vec![Vec3::ZERO, Vec3::X, Vec3::Y];
+    let widths = vec![1.0; 3];
+    let colors = vec![[1.0; 4]; 3];
+
+    let (vertices, indices) = generate_ribbon_with_options(
+        &points,
+        &widths,
+        &colors,
+        Vec3::Z * 5.0,
+        Vec3::Z,
+        LineAlignment::View,
+        TextureMode::Stretch,
+        RibbonOptions {
+            end_cap_vertices: 4,
+            closed: true,
+            ..Default::default()
+        },
+    );
+
+    assert_eq!(vertices.len(), 8);
+    assert_eq!(indices.len(), 18);
+    assert_eq!(vertices[0].position, vertices[6].position);
+    assert_eq!(vertices[1].position, vertices[7].position);
+}
+
+#[test]
+fn rounded_subdivision_counts_are_bounded() {
+    let points = vec![Vec3::NEG_X, Vec3::ZERO, Vec3::Y];
+    let widths = vec![1.0; 3];
+    let colors = vec![[1.0; 4]; 3];
+
+    let (vertices, _) = generate_ribbon_with_options(
+        &points,
+        &widths,
+        &colors,
+        Vec3::Z * 5.0,
+        Vec3::Z,
+        LineAlignment::View,
+        TextureMode::Stretch,
+        RibbonOptions {
+            corner_vertices: u32::MAX,
+            end_cap_vertices: u32::MAX,
+            closed: false,
+        },
+    );
+
+    let corner_sections = MAX_ROUND_SUBDIVISIONS as usize + 2;
+    let cap_vertices = MAX_ROUND_SUBDIVISIONS as usize + 3;
+    assert_eq!(vertices.len(), (corner_sections + 2) * 2 + cap_vertices * 2);
 }
