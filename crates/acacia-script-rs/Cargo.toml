@@ -6,3 +6,5 @@ edition = "2021"
 [dependencies]
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-script-rs-derive = { path = "../acacia-script-rs-derive" }
+linkme = { workspace = true }

@@ -87,6 +87,7 @@ members = [
     "crates/acacia-http",
     "crates/acacia-net",
     "crates/acacia-net-derive",
+    "crates/acacia-script-rs-derive",
 ]
 
 [workspace.package]
@@ -104,6 +105,7 @@ toml = "=0.8.23"
 hashbrown = "=0.17.1"
 proptest = "=1.11.0"
 xxhash-rust = { version = "=0.8.16", features = ["xxh3", "xxh64"] }
+linkme = "=0.3.36"
 bytemuck = { version = "=1.25.0", features = ["derive"] }
 dashmap = "=6.2.1"
 parking_lot = "=0.12.5"

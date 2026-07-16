@@ -1,0 +1,148 @@
+//! Code generation for `#[script]` and `export_scripts!()`.
+//!
+//! All generated paths go through `::acacia_script_rs::__private::*`. The record
+//! is assembled by a runtime *builder* function (not a `const`) because the
+//! callback slots are resolved by autoref-specialization probes, which `const`
+//! evaluation cannot run; the builder is registered into a `linkme` distributed
+//! slice so registration is automatic and cannot be forgotten.
+
+use proc_macro2::TokenStream;
+use quote::{format_ident, quote};
+
+use crate::parse::ScriptInput;
+
+/// Expand a `#[script]` application: the struct (unchanged, `#[field]` stripped)
+/// plus a hidden `const _` block that records the type into the plugin's script
+/// registry.
+pub fn script(input: &ScriptInput) -> TokenStream {
+    let ident = &input.ident;
+    let item = &input.item;
+
+    let name = script_name(input);
+    let field_members = &input.field_members;
+
+    let (cr_static, cr_expr) = access_axis("__ACACIA_CR", &input.access.component_reads);
+    let (cw_static, cw_expr) = access_axis("__ACACIA_CW", &input.access.component_writes);
+    let (rr_static, rr_expr) = access_axis("__ACACIA_RR", &input.access.resource_reads);
+    let (rw_static, rw_expr) = access_axis("__ACACIA_RW", &input.access.resource_writes);
+
+    let slots = callback_slots(ident);
+
+    quote! {
+        #item
+
+        // All registration lives in an anonymous const so nothing leaks into the
+        // enclosing module namespace.
+        const _: () = {
+            // `#[script]` requires `Default` (the construct thunk writes
+            // `T::default()`); surface a clear error when it is missing.
+            const _: fn() = || {
+                fn __assert_default<T: ::core::default::Default>() {}
+                __assert_default::<#ident>();
+            };
+
+            // Authored `#[field]` members, recorded for the commit-6 attach
+            // router. Nothing is emitted from them yet beyond this existence
+            // check that each named member is real.
+            #[allow(dead_code)]
+            fn __acacia_fields(_v: &#ident) {
+                #( let _ = &_v.#field_members; )*
+            }
+
+            const __ACACIA_SCRIPT_NAME: &::core::primitive::str = #name;
+
+            #cr_static
+            #cw_static
+            #rr_static
+            #rw_static
+
+            // Assemble the record at runtime: the probes below only resolve at a
+            // concrete type, which `const` context cannot express.
+            fn __acacia_build() -> ::acacia_script_rs::__private::ScriptRecord {
+                use ::acacia_script_rs::__private::*;
+                ::acacia_script_rs::__private::make_record::<#ident>(
+                    __ACACIA_SCRIPT_NAME,
+                    [ #slots ],
+                    [ #cr_expr, #cw_expr, #rr_expr, #rw_expr ],
+                )
+            }
+
+            #[::acacia_script_rs::__private::linkme::distributed_slice(
+                ::acacia_script_rs::__private::SCRIPT_RECORD_BUILDERS
+            )]
+            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
+            static __ACACIA_REGISTER: fn() -> ::acacia_script_rs::__private::ScriptRecord =
+                __acacia_build;
+        };
+    }
+}
+
+/// Expand `export_scripts!()`: the plugin's `_acacia_scripts_v1` ABI symbol.
+pub fn export_scripts() -> TokenStream {
+    quote! {
+        /// Rust-script plugin manifest entry point (ABI `v1`). Walks the
+        /// registration slice and returns a pointer to a `'static` manifest.
+        #[no_mangle]
+        pub extern "C-unwind" fn _acacia_scripts_v1(
+        ) -> *const ::acacia_script_rs::__private::ScriptManifest {
+            ::acacia_script_rs::__private::scripts_manifest()
+        }
+    }
+}
+
+/// The script's identity name: the migration rename verbatim, or the derived
+/// `<crate>::<TypeIdent>` built from `CARGO_CRATE_NAME` and the struct ident.
+fn script_name(input: &ScriptInput) -> TokenStream {
+    match &input.rename {
+        Some(lit) => quote!(#lit),
+        None => {
+            let ident_str = input.ident.to_string();
+            quote!(::core::concat!(::core::env!("CARGO_CRATE_NAME"), "::", #ident_str))
+        }
+    }
+}
+
+/// The eight probe callsites, in `Callback::ALL` order, one per lifecycle trait.
+/// Each resolves to `Some(thunk)` or `None` by autoref specialization at the
+/// concrete type - the `None` arm never names the trait method.
+fn callback_slots(ident: &syn::Ident) -> TokenStream {
+    let methods = [
+        format_ident!("awake_slot"),
+        format_ident!("on_enable_slot"),
+        format_ident!("start_slot"),
+        format_ident!("update_slot"),
+        format_ident!("fixed_update_slot"),
+        format_ident!("late_update_slot"),
+        format_ident!("on_disable_slot"),
+        format_ident!("on_destroy_slot"),
+    ];
+    // The receiver is a `&Probe<_>`, not a value: the by-`&self` impl on
+    // `Probe<T>` (gated on the trait) is then one autoref away and the
+    // unconditional impl on `&Probe<T>` two, so method resolution prefers the
+    // gated one when the trait is implemented and silently discards it (rather
+    // than erroring on the unmet bound) when it is not - leaving the fallback.
+    quote! {
+        #( (&Probe::<#ident>(::core::marker::PhantomData)).#methods() ),*
+    }
+}
+
+/// Build one declared-access axis: a backing `static [AccessName; N]` (empty
+/// axes emit no static) and the `AccessList` expression the builder passes in.
+fn access_axis(name: &str, names: &[String]) -> (TokenStream, TokenStream) {
+    if names.is_empty() {
+        return (
+            quote!(),
+            quote!(::acacia_script_rs::__private::EMPTY_ACCESS),
+        );
+    }
+    let array = format_ident!("{name}");
+    let count = names.len();
+    let entries = names
+        .iter()
+        .map(|n| quote!(::acacia_script_rs::__private::access_name(#n)));
+    let decl = quote! {
+        static #array: [::acacia_script_rs::__private::AccessName; #count] = [ #(#entries),* ];
+    };
+    let expr = quote!(::acacia_script_rs::__private::access_list(&#array));
+    (decl, expr)
+}

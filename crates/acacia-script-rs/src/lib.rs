@@ -19,14 +19,38 @@
 //!   single, cross-language script-identity hash space shared with C# scripts;
 //!   see [`identity`].
 //!
-//! This crate is the runtime-side substrate only. It carries the versioned
-//! plugin ABI ([`abi`]) - the single `_acacia_scripts_v1` symbol, its
-//! `repr(C)` manifest, and the `extern "C"` thunk shapes - and the host-side
-//! type table that consumes it ([`registry`]). The derive macro (which probes
-//! trait impls and emits the manifest + thunks), the blob storage, and the boot
-//! wiring land in later commits. Nothing here depends on the managed lifecycle
-//! machinery in `acacia-scripting-ffi`; the only deps are [`acacia_ecs`] and
+//! This crate is the runtime-side substrate plus the author-facing macros. It
+//! carries the versioned plugin ABI ([`abi`]) - the single `_acacia_scripts_v1`
+//! symbol, its `repr(C)` manifest, and the `extern "C"` thunk shapes - the
+//! host-side type table that consumes it ([`registry`]), and the [`script`] /
+//! [`export_scripts`] macros game code actually writes (re-exported from
+//! `acacia-script-rs-derive`; their runtime support lives in the hidden
+//! `__private` module). The blob storage and boot wiring land in later commits.
+//! Nothing here depends on the managed lifecycle machinery in
+//! `acacia-scripting-ffi`; the only engine deps are [`acacia_ecs`] and
 //! [`acacia_scripting_core`], both strip-survivors.
+//!
+//! # Authoring a script
+//!
+//! ```ignore
+//! use acacia_script_rs::{script, export_scripts, ScriptCtx, Update};
+//!
+//! #[script]
+//! #[derive(Default)]
+//! struct Spinner {
+//!     #[field]
+//!     speed: f32,
+//! }
+//!
+//! impl Update for Spinner {
+//!     fn update(&mut self, cx: &mut ScriptCtx) {
+//!         self.speed += cx.delta_time();
+//!     }
+//! }
+//!
+//! // Once, in the plugin crate root:
+//! export_scripts!();
+//! ```
 
 pub mod abi;
 pub mod callbacks;
@@ -34,6 +58,15 @@ pub mod ctx;
 pub mod identity;
 pub mod mask;
 pub mod registry;
+
+#[doc(hidden)]
+#[path = "export.rs"]
+pub mod __private;
+
+// The author-facing macros. `#[script]` marks a struct as a Rust script and
+// auto-registers it; `export_scripts!()` emits the plugin's `_acacia_scripts_v1`
+// symbol. Both funnel their generated paths through `__private`.
+pub use acacia_script_rs_derive::{export_scripts, script};
 
 pub use abi::{
     AccessList, AccessName, CallbackThunk, ConstructThunk, DeserializeStatus, DeserializeThunk,
