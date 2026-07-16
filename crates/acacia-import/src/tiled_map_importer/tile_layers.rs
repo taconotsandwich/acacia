@@ -4,8 +4,9 @@ use std::path::Path;
 use acacia_asset::{hash_bytes, AssetRegistryError, ImportContext, ImportOutput};
 use acacia_core::AssetId;
 use acacia_tilemap::tile_data::TileData;
+use acacia_tilemap::tilemap::Projection;
 
-use crate::tiled_map::{Layer, TiledMap};
+use crate::tiled_map::{Layer, Orientation, TiledMap};
 
 pub(super) struct TilesetInfo {
     pub(super) first_gid: u32,
@@ -23,12 +24,14 @@ pub(super) struct TileLayerNodeInfo {
     pub(super) tile_data_id: AssetId,
     pub(super) tileset_id: AssetId,
     pub(super) sort_order: i16,
+    pub(super) projection: Projection,
 }
 
 pub(super) fn emit_tile_layer_data(
     ctx: &ImportContext,
     cache_parent: &Path,
     map: &TiledMap,
+    projection: Projection,
     tileset_infos: &[TilesetInfo],
     all_outputs: &mut Vec<ImportOutput>,
 ) -> Result<Vec<TileLayerNodeInfo>, AssetRegistryError> {
@@ -53,55 +56,52 @@ pub(super) fn emit_tile_layer_data(
                 let mut tiles: Vec<Option<u16>> = Vec::with_capacity(cell_count);
                 let mut hits = 0usize;
 
-                // Tiled tile data is row-major with the top row first
-                // (Tiled is +Y down). The engine's tilemap renderer is
-                // Y-up — cell row index grows +Y — so reverse the row
-                // order on import to keep maps upright. Entity sprite
-                // placement and the collision grid are authored in this
-                // same Y-up space, so this keeps tiles, sprites, and
-                // collision aligned.
+                // Orthogonal maps reverse Tiled's top-first rows for the
+                // engine's +Y-up grid. The runtime isometric projection
+                // already maps increasing grid rows down-screen, so those
+                // rows retain their authored order.
                 let layer_w = tile_layer.width as usize;
                 let layer_h = tile_layer.height as usize;
-                let row_reversed = (0..layer_h).rev().flat_map(|row| {
-                    let base = row * layer_w;
-                    tile_layer.data[base..base + layer_w].iter().copied()
-                });
-                for raw_gid in row_reversed {
-                    if raw_gid == 0 {
-                        tiles.push(None);
-                        continue;
-                    }
-                    // Mask off Tiled flip bits (bits 28–31). Full
-                    // flip-bit rendering support is a follow-on.
-                    let gid = raw_gid & 0x0FFF_FFFF;
+                for output_row in 0..layer_h {
+                    let source_row = source_row_for_output(map.orientation, layer_h, output_row);
+                    let base = source_row * layer_w;
+                    for &raw_gid in &tile_layer.data[base..base + layer_w] {
+                        if raw_gid == 0 {
+                            tiles.push(None);
+                            continue;
+                        }
+                        // Mask off Tiled flip bits (bits 28–31). Full
+                        // flip-bit rendering support is a follow-on.
+                        let gid = raw_gid & 0x0FFF_FFFF;
 
-                    // GIDs below this tileset's first_gid belong to a
-                    // different (earlier) tileset.
-                    if gid < ts.first_gid {
-                        tiles.push(None);
-                        continue;
-                    }
+                        // GIDs below this tileset's first_gid belong to a
+                        // different (earlier) tileset.
+                        if gid < ts.first_gid {
+                            tiles.push(None);
+                            continue;
+                        }
 
-                    let local = gid - ts.first_gid;
-                    if local >= ts.tile_count {
-                        // Belongs to a later tileset (or no tileset).
-                        tiles.push(None);
-                        continue;
-                    }
+                        let local = gid - ts.first_gid;
+                        if local >= ts.tile_count {
+                            // Belongs to a later tileset (or no tileset).
+                            tiles.push(None);
+                            continue;
+                        }
 
-                    let local_u16 = local as u16;
-                    if local_u16 == acacia_tilemap::tile_data::EMPTY_TILE {
-                        tracing::warn!(
-                            "Layer '{}': local tile id {local_u16:#x} collides with the EMPTY_TILE \
-                             sentinel; treating as empty",
-                            tile_layer.name
-                        );
-                        tiles.push(None);
-                        continue;
-                    }
+                        let local_u16 = local as u16;
+                        if local_u16 == acacia_tilemap::tile_data::EMPTY_TILE {
+                            tracing::warn!(
+                                "Layer '{}': local tile id {local_u16:#x} collides with the EMPTY_TILE \
+                                 sentinel; treating as empty",
+                                tile_layer.name
+                            );
+                            tiles.push(None);
+                            continue;
+                        }
 
-                    tiles.push(Some(local_u16));
-                    hits += 1;
+                        tiles.push(Some(local_u16));
+                        hits += 1;
+                    }
                 }
 
                 if hits == 0 {
@@ -163,6 +163,7 @@ pub(super) fn emit_tile_layer_data(
                     tile_data_id,
                     tileset_id: ts.tileset_id,
                     sort_order: layer_sort_idx,
+                    projection,
                 });
                 layer_sort_idx = layer_sort_idx.saturating_add(1);
                 emitted_for_layer += 1;
@@ -189,4 +190,62 @@ pub(super) fn emit_tile_layer_data(
     }
 
     Ok(tile_layer_node_infos)
+}
+
+pub(super) fn projection_for_orientation(
+    orientation: Orientation,
+) -> Result<Projection, AssetRegistryError> {
+    match orientation {
+        Orientation::Orthogonal => Ok(Projection::Orthogonal),
+        Orientation::Isometric => Ok(Projection::Isometric),
+        Orientation::Staggered => Err(AssetRegistryError::Import(
+            "staggered Tiled maps are not supported".to_string(),
+        )),
+        Orientation::Hexagonal => Err(AssetRegistryError::Import(
+            "hexagonal Tiled maps are not supported".to_string(),
+        )),
+    }
+}
+
+fn source_row_for_output(orientation: Orientation, height: usize, output_row: usize) -> usize {
+    match orientation {
+        Orientation::Orthogonal => height - 1 - output_row,
+        Orientation::Isometric | Orientation::Staggered | Orientation::Hexagonal => output_row,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn projection_matches_supported_tiled_orientations() {
+        assert_eq!(
+            projection_for_orientation(Orientation::Orthogonal).unwrap(),
+            Projection::Orthogonal
+        );
+        assert_eq!(
+            projection_for_orientation(Orientation::Isometric).unwrap(),
+            Projection::Isometric
+        );
+    }
+
+    #[test]
+    fn unsupported_tiled_orientations_fail() {
+        assert!(projection_for_orientation(Orientation::Staggered).is_err());
+        assert!(projection_for_orientation(Orientation::Hexagonal).is_err());
+    }
+
+    #[test]
+    fn orthogonal_rows_reverse_but_isometric_rows_do_not() {
+        let orthogonal: Vec<usize> = (0..3)
+            .map(|row| source_row_for_output(Orientation::Orthogonal, 3, row))
+            .collect();
+        let isometric: Vec<usize> = (0..3)
+            .map(|row| source_row_for_output(Orientation::Isometric, 3, row))
+            .collect();
+
+        assert_eq!(orthogonal, vec![2, 1, 0]);
+        assert_eq!(isometric, vec![0, 1, 2]);
+    }
 }
