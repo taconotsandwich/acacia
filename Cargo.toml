@@ -150,7 +150,7 @@ semver = { version = "=1.0.28", features = ["serde"] }
 toml_edit = "=0.22.27"
 dirs = "=6.0.0"
 tempfile = "=3.27.0"
-tracing = "=0.1.44"
+tracing = { version = "=0.1.44", features = ["release_max_level_info"] }
 tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }
 glob = "=0.3.3"
 gilrs = "=0.11.2"
