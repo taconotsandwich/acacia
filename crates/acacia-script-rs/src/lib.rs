@@ -63,6 +63,7 @@ pub mod ctx;
 pub mod identity;
 pub mod lifecycle;
 pub mod mask;
+pub mod parallel;
 pub mod reference;
 pub mod registry;
 pub mod runners;
@@ -109,6 +110,7 @@ pub use ctx::{ComponentIds, ScriptCtx};
 pub use identity::{ScriptName, ScriptNameError, CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR};
 pub use lifecycle::NativeScriptStates;
 pub use mask::{combine, Callback};
+pub use parallel::{install_declared_script_nodes, DeclaredScriptNode};
 pub use reference::NodeRef;
 pub use registry::{
     ForeignClaim, ForeignClaimTable, ForeignClaims, NativeScriptRegistry, RegistryError,

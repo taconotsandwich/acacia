@@ -1305,6 +1305,7 @@ dependencies = [
  "acacia-script-rs-derive",
  "acacia-scripting-core",
  "linkme",
+ "rayon",
  "toml 0.8.23",
  "uuid",
 ]

@@ -246,7 +246,12 @@ fn collect_update_plan<'a>(
 ) -> Vec<UpdateTypePlan<'a>> {
     let mut types: Vec<&ScriptTypeEntry> = registry
         .iter()
-        .filter(|e| has_tick_callback(e) && e.component_type_id().is_some())
+        // Exclusive types only: a *declared* type (resolved access present) is
+        // driven by its own access-carrying parallel node ([`crate::parallel`]),
+        // so this world-exclusive runner must skip it or it would run twice.
+        .filter(|e| {
+            has_tick_callback(e) && e.component_type_id().is_some() && e.resolved_access().is_none()
+        })
         .collect();
     types.sort_by_key(|e| e.type_id().0);
 
@@ -283,6 +288,9 @@ fn collect_tick_plan<'a>(
 ) -> Vec<TickTypePlan<'a>> {
     let mut types: Vec<(&ScriptTypeEntry, CallbackThunk, ComponentTypeId)> = registry
         .iter()
+        // Exclusive types only (see `collect_update_plan`): declared types tick
+        // through their own parallel nodes ([`crate::parallel`]).
+        .filter(|e| e.resolved_access().is_none())
         .filter_map(|e| Some((e, e.callback(cb)?, e.component_type_id()?)))
         .collect();
     types.sort_by_key(|(e, _, _)| e.type_id().0);

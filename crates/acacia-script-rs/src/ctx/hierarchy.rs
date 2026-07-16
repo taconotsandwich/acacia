@@ -27,7 +27,8 @@ impl ScriptCtx {
         if node_ref.is_unset() {
             return None;
         }
-        self.world_ref().lookup_by_id(node_ref.uuid())
+        self.whole_world_ref("resolve_node")
+            .lookup_by_id(node_ref.uuid())
     }
 
     /// The parent of `node`, or `None` if it is a root (or dead).
@@ -46,9 +47,11 @@ impl ScriptCtx {
     /// The first live entity named `name` (exact, case-sensitive), or `None`.
     ///
     /// Matches the engine's `find_by_name` semantics; there is no path form.
+    /// This scans every entity, which is world-global state a declared-access
+    /// script cannot soundly reach, so it panics crudely there.
     pub fn find_node(&self, name: &str) -> Option<Entity> {
         let id = self.resolve::<Name>()?;
-        let world = self.world_ref();
+        let world = self.whole_world_ref("find_node");
         world.all_entities().find(|&entity| {
             world
                 .get_component_ptr_by_id(entity, id)
@@ -61,6 +64,6 @@ impl ScriptCtx {
 
     /// Whether `node` refers to a currently-live entity.
     pub fn is_alive(&self, node: Entity) -> bool {
-        self.world_ref().is_alive(node)
+        self.node_is_alive(node)
     }
 }

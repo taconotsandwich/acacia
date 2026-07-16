@@ -13,6 +13,48 @@ impl World {
         unsafe { std::ptr::addr_of!((*world).archetypes) }
     }
 
+    /// Raw pointer to the component registry via field projection.
+    ///
+    /// # Safety
+    ///
+    /// `world` must point to a valid, initialized `World`, and the caller must
+    /// not hold a mutable reference to the `component_registry` field
+    /// concurrently. The registry is immutable during a parallel dispatch
+    /// window, so a shared projection is sound there.
+    pub(crate) unsafe fn component_registry_raw(world: *const World) -> *const ComponentRegistry {
+        unsafe { std::ptr::addr_of!((*world).component_registry) }
+    }
+
+    /// Locate an entity's `(archetype, row)` by reading only the `entities`
+    /// allocator field through a raw pointer, without forming `&World`.
+    ///
+    /// Returns `None` when the entity is dead (its generation does not match, or
+    /// its index was never allocated). A live-but-only-reserved entity (not yet
+    /// flushed into an archetype) resolves to `(ArchetypeId::EMPTY, u32::MAX)`,
+    /// exactly like [`World::is_alive`] would report it alive.
+    ///
+    /// # Safety
+    ///
+    /// `world` must point to a valid, initialized `World`. The caller must not
+    /// hold a mutable reference to the `entities` allocator field concurrently -
+    /// the declared-access runner guarantees this by declaring entity-allocator
+    /// read access, which the scheduler serializes against any allocator writer.
+    pub(crate) unsafe fn entity_location_raw(
+        world: *const World,
+        entity: Entity,
+    ) -> Option<(ArchetypeId, usize)> {
+        let entities = unsafe { &*std::ptr::addr_of!((*world).entities) };
+        let index = entity.index() as usize;
+        if index >= entities.len() {
+            return None;
+        }
+        let meta = entities[index];
+        if !meta.alive || meta.generation != entity.generation() {
+            return None;
+        }
+        Some((meta.archetype_id, meta.row as usize))
+    }
+
     /// Return the raw `EntityMeta` for an entity (archetype id + row).
     ///
     /// # Panics

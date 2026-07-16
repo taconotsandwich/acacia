@@ -50,12 +50,13 @@ mod wiring {
     use acacia_app::App;
     use acacia_ecs::Resource;
     use acacia_script_rs::{
-        attach_pending_native_scripts, install_native_script_teardown_observer,
-        native_script_attach_key, native_script_fixed_update_key, native_script_late_update_key,
-        native_script_update_key, register_script_components, resolve_script_access,
-        run_native_fixed_update, run_native_late_update, run_native_update, ForeignClaim,
-        ForeignClaimTable, NativeScriptRegistry, ResourceAccessRegistry, ScriptManifest,
-        ScriptsManifestFn, NATIVE_SCRIPT_ATTACH_PHASE, NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
+        attach_pending_native_scripts, install_declared_script_nodes,
+        install_native_script_teardown_observer, native_script_attach_key,
+        native_script_fixed_update_key, native_script_late_update_key, native_script_update_key,
+        register_script_components, resolve_script_access, run_native_fixed_update,
+        run_native_late_update, run_native_update, ForeignClaim, ForeignClaimTable,
+        NativeScriptRegistry, ResourceAccessRegistry, ScriptManifest, ScriptsManifestFn,
+        NATIVE_SCRIPT_ATTACH_PHASE, NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
         NATIVE_SCRIPT_LATE_UPDATE_PHASE, NATIVE_SCRIPT_UPDATE_PHASE, SCRIPTS_MANIFEST_SYMBOL,
     };
     use acacia_scripting_core::time::TimeResource;
@@ -200,6 +201,20 @@ mod wiring {
         resolve_script_access(&app.world, &mut registry, &resource_access).map_err(|err| {
             format!("failed to resolve native Rust-script declared access: {err}")
         })?;
+
+        // Install a per-stage, access-carrying parallel node for every *declared*
+        // script type (one that resolved an `Access`), so those scripts run
+        // concurrently over their declared views instead of in the world-exclusive
+        // runners. Undeclared scripts keep the exclusive runners installed below,
+        // which filter themselves to exclusive types, so nothing runs twice. This
+        // reads the finished registry before it is shared, extracting everything
+        // each node needs (thunks, ids, access), so the nodes are self-contained.
+        let declared_nodes = install_declared_script_nodes(&mut app.schedule, &registry);
+        if declared_nodes > 0 {
+            tracing::debug!(
+                "installed {declared_nodes} declared native Rust-script parallel node(s)"
+            );
+        }
 
         // Share the finished registry (Send + Sync via its fn-pointer thunks) into
         // the teardown observer and the four lifecycle runners.

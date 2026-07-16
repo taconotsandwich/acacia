@@ -11,3 +11,8 @@ acacia-script-rs-derive = { path = "../acacia-script-rs-derive" }
 linkme = { workspace = true }
 toml = { workspace = true }
 uuid = { workspace = true }
+
+[dev-dependencies]
+# The parallel-runner tests query the size of the same global rayon pool the
+# schedule executor dispatches on, to guard the real-overlap rendezvous assert.
+rayon = { workspace = true }

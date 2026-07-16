@@ -134,6 +134,44 @@ pub const fn native_script_late_update_key() -> ScheduleNodeKey {
     )
 }
 
+// --- Declared-access parallel nodes (commit 12) --------------------------
+//
+// A *declared* script (one that carries a resolved `Access`) runs as its own
+// per-type, per-stage `Access`-carrying node the scheduler can dispatch
+// concurrently with any non-conflicting system - unlike the exclusive runners
+// above, which are full world barriers. Each declared node needs a unique
+// `ScheduleNodeKey`. Because a script type id is globally unique, one namespace
+// per stage keyed by the raw type id is collision-free (two nodes collide only
+// if same stage *and* same type). The namespaces spell readable ASCII, disjoint
+// from the exclusive `ACRSATCH` namespace and the managed `ACMG*` ones.
+
+/// Namespace for declared-script **update** nodes ("ACacia Rust Scripts
+/// Declared UPdate").
+pub const NATIVE_SCRIPT_DECLARED_UPDATE_NAMESPACE: u64 = u64::from_be_bytes(*b"ACRSDCUP");
+
+/// Namespace for declared-script **fixed-update** nodes.
+pub const NATIVE_SCRIPT_DECLARED_FIXED_NAMESPACE: u64 = u64::from_be_bytes(*b"ACRSDCFX");
+
+/// Namespace for declared-script **late-update** nodes.
+pub const NATIVE_SCRIPT_DECLARED_LATE_NAMESPACE: u64 = u64::from_be_bytes(*b"ACRSDCLT");
+
+/// The update-stage node key for the declared script with raw type id `type_id`.
+pub const fn declared_script_update_key(type_id: u64) -> ScheduleNodeKey {
+    ScheduleNodeKey::new(NATIVE_SCRIPT_DECLARED_UPDATE_NAMESPACE, type_id)
+}
+
+/// The fixed-update-stage node key for the declared script with raw type id
+/// `type_id`.
+pub const fn declared_script_fixed_update_key(type_id: u64) -> ScheduleNodeKey {
+    ScheduleNodeKey::new(NATIVE_SCRIPT_DECLARED_FIXED_NAMESPACE, type_id)
+}
+
+/// The late-update-stage node key for the declared script with raw type id
+/// `type_id`.
+pub const fn declared_script_late_update_key(type_id: u64) -> ScheduleNodeKey {
+    ScheduleNodeKey::new(NATIVE_SCRIPT_DECLARED_LATE_NAMESPACE, type_id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

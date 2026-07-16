@@ -29,7 +29,7 @@ use std::any::TypeId;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
-use acacia_ecs::{Component, ComponentTypeId, World};
+use acacia_ecs::{Component, ComponentRegistry, ComponentTypeId};
 
 /// Resolves a Rust component type to its host-issued [`ComponentTypeId`] by
 /// component name, caching the result per Rust type.
@@ -61,10 +61,18 @@ impl ComponentIds {
         }
     }
 
-    /// Resolve `T`'s host component id, scanning `world`'s registry by name on a
-    /// cache miss and caching a success. Returns `None` if no column is
-    /// registered under `T::name()`.
-    pub(crate) fn resolve<T: Component>(&self, world: &World) -> Option<ComponentTypeId> {
+    /// Resolve `T`'s host component id against `registry` by name on a cache
+    /// miss, caching a success. Returns `None` if no column is registered under
+    /// `T::name()`.
+    ///
+    /// The registry is the only thing name resolution needs, so this takes it
+    /// directly rather than a `&World`: the declared-access context projects the
+    /// registry out of an `UnsafeWorldCell` (no `&World`), while the exclusive
+    /// context passes `world.component_registry()` - both hit the same seam.
+    pub(crate) fn resolve_in<T: Component>(
+        &self,
+        registry: &ComponentRegistry,
+    ) -> Option<ComponentTypeId> {
         let key = TypeId::of::<T>();
         // Release the borrow before the miss path (which takes a mutable one).
         let cached = self.cache.borrow().get(&key).copied();
@@ -76,8 +84,7 @@ impl ComponentIds {
         // it so tests can assert the seam is touched at most once per type.
         self.scans.set(self.scans.get().saturating_add(1));
         let name = T::name();
-        let id = world
-            .component_registry()
+        let id = registry
             .iter()
             .find(|info| info.name == name)
             .map(|info| info.type_id)?;

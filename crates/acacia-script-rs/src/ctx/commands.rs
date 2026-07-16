@@ -28,8 +28,11 @@ impl ScriptCtx {
     /// heap-owning script state through each column's clone thunk (the commit-4
     /// clone path). The returned entity is stable: the clone materializes onto
     /// that exact id.
+    /// (Declared-access scripts: this panics crudely - reserving an entity is an
+    /// immediate allocator write not expressible as declared access. A
+    /// deferred-instantiate path for declared scripts is future work.)
     pub fn instantiate(&mut self, prototype: Entity) -> Entity {
-        let root = self.world_mut().reserve_entity();
+        let root = self.whole_world_mut("instantiate").reserve_entity();
         self.enqueue(CoreCommand::CloneRecursiveInto {
             source: prototype,
             root,
@@ -70,11 +73,13 @@ impl ScriptCtx {
         // it destroys immediately - the managed `<= 0` branch.
         if seconds > 0.0 {
             // Mirror the managed early-out: a node already retiring is left
-            // alone.
-            if script_teardown::is_entity_retiring(self.world_ref(), node) {
+            // alone. (Declared-access scripts: this whole positive-delay path
+            // mutates the world immediately, so it panics crudely there; use the
+            // deferred `destroy`/`set_enabled` commands instead.)
+            if script_teardown::is_entity_retiring(self.whole_world_ref("destroy_delayed"), node) {
                 return;
             }
-            let world = self.world_mut();
+            let world = self.whole_world_mut("destroy_delayed");
             let mut targets = vec![node];
             targets.extend(world.collect_descendants(node));
             for target in targets {
@@ -100,7 +105,13 @@ impl ScriptCtx {
         if script_commands::is_deferred() {
             script_commands::push_command(command);
         } else {
-            apply_core_commands(self.world_mut(), vec![command]);
+            // Immediate apply happens only outside a deferred window; declared
+            // runners always dispatch deferred, so this arm is exclusive-only
+            // and panics crudely if ever reached in a declared script.
+            apply_core_commands(
+                self.whole_world_mut("apply command immediately"),
+                vec![command],
+            );
         }
     }
 }
