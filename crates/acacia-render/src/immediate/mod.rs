@@ -11,3 +11,6 @@ pub use gpu::ImmediateDrawGpu;
 pub use queue::{ImmediateDrawLayer, ImmediateDrawQueue};
 pub use systems::{clear_immediate_draw_queue, prepare_immediate_draw_gpu};
 pub use vertex::ImmediateVertex;
+
+#[cfg(test)]
+mod tests;
