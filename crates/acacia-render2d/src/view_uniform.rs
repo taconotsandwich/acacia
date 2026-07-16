@@ -6,14 +6,14 @@
 //! `prepare_sprite_view_uniform_system` so the matrix tracks the active
 //! camera's world position + zoom + screen size.
 
-use acacia_core::{Resource, TypedComponentTypeId};
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_core::Resource;
 use acacia_ecs::world::World;
 use acacia_gpu::GpuDevice;
 use acacia_render::{CurrentRenderView, RenderViewSpace};
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize, DEFAULT_FAR, DEFAULT_NEAR};
+use crate::camera_selection::active_camera2d_with_transform;
 use crate::pipeline::ViewUniform;
 use crate::render_resources::SpriteRenderResources;
 
@@ -97,7 +97,28 @@ fn view_uniform_key(uniform: &ViewUniform) -> [[u32; 4]; 4] {
     uniform.view_projection.map(|col| col.map(f32::to_bits))
 }
 
-/// `EarlyUpdate` system: pick the active `Camera2D` (highest priority), compute
+pub(crate) fn active_sprite_view_data(
+    world: &World,
+    screen: &ScreenSize,
+    ppu: &PixelsPerUnit,
+) -> Option<(CurrentRenderView, ViewUniform)> {
+    let (entity, camera, transform) = active_camera2d_with_transform(world)?;
+    let view_projection = build_view_projection(&camera, transform.position, screen, ppu);
+    Some((
+        CurrentRenderView {
+            entity: Some(entity),
+            space: RenderViewSpace::World2D,
+            view_projection,
+            camera_rotation: Quat::IDENTITY,
+            target_texture: None,
+        },
+        ViewUniform {
+            view_projection: view_projection.to_cols_array_2d(),
+        },
+    ))
+}
+
+/// `EarlyUpdate` system: pick the active `Camera2D` (highest priority, then lower entity index), compute
 /// its world-space VP matrix, and write the result to `SpriteViewBuffer.buffer`.
 /// Creates `SpriteViewBuffer` lazily on first run once `SpriteRenderResources`
 /// is available.
@@ -121,35 +142,17 @@ pub fn prepare_sprite_view_uniform_system(world: &mut World) {
         created_buffer = true;
     }
 
-    // Phase 2: pick the active 2D camera (highest priority wins).
-    let camera_tid = TypedComponentTypeId::<Camera2D>::of();
-    let transform_tid = TypedComponentTypeId::<GlobalTransform2D>::of();
-    let mut active: Option<(acacia_core::Entity, Camera2D, GlobalTransform2D)> = None;
-    for table in world.archetypes().tables_iter() {
-        if !(table.has_component(camera_tid.raw()) && table.has_component(transform_tid.raw())) {
-            continue;
-        }
-        for &entity in table.entities() {
-            let Some(cam) = world.get_component_with_id(entity, camera_tid).copied() else {
-                continue;
-            };
-            if !cam.enabled {
-                continue;
-            }
-            let Some(transform) = world.get_component_with_id(entity, transform_tid).copied()
-            else {
-                continue;
-            };
-            if active
-                .as_ref()
-                .map(|(_, c, _)| cam.priority > c.priority)
-                .unwrap_or(true)
-            {
-                active = Some((entity, cam, transform));
-            }
-        }
-    }
-    let Some((entity, cam, transform)) = active else {
+    let screen = world
+        .get_resource::<ScreenSize>()
+        .copied()
+        .unwrap_or_default();
+    let ppu = world
+        .get_resource::<PixelsPerUnit>()
+        .copied()
+        .unwrap_or_default();
+
+    // Phase 2: pick the active 2D camera and build the shared view data.
+    let Some((current_view, uniform)) = active_sprite_view_data(world, &screen, &ppu) else {
         // No camera. On the very first frame, `SpriteViewBuffer.buffer` has
         // never been written and reads as all-zeros (the wgpu buffer was
         // allocated without `mapped_at_creation`); subsequent frames keep
@@ -161,25 +164,7 @@ pub fn prepare_sprite_view_uniform_system(world: &mut World) {
     };
 
     // Phase 3: compute VP and upload via the queue.
-    let screen = world
-        .get_resource::<ScreenSize>()
-        .copied()
-        .unwrap_or_default();
-    let ppu = world
-        .get_resource::<PixelsPerUnit>()
-        .copied()
-        .unwrap_or_default();
-    let vp = build_view_projection(&cam, transform.position, &screen, &ppu);
-    world.insert_resource(CurrentRenderView {
-        entity: Some(entity),
-        space: RenderViewSpace::World2D,
-        view_projection: vp,
-        camera_rotation: Quat::IDENTITY,
-        target_texture: None,
-    });
-    let uniform = ViewUniform {
-        view_projection: vp.to_cols_array_2d(),
-    };
+    world.insert_resource(current_view);
     let uniform_key = view_uniform_key(&uniform);
     let mut upload_state = world
         .remove_resource::<SpriteViewUniformState>()

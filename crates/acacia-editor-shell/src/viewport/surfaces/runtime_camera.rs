@@ -85,16 +85,16 @@ impl ViewportRenderer {
     pub(in crate::viewport) fn active_runtime_camera2d(
         &self,
     ) -> Option<(Entity, acacia_render2d::Camera2D, Vec2)> {
-        self.app
-            .world
-            .iter_all_instances::<acacia_render2d::Camera2D>()
-            .into_iter()
-            .filter(|(entity, camera)| *entity != self.editor_camera_2d && camera.enabled)
-            .max_by_key(|(_, camera)| camera.priority)
-            .map(|(entity, camera)| {
-                let position = self.camera2d_position(entity);
-                (entity, *camera, position)
-            })
+        let (entity, camera, ()) = acacia_render2d::select_active_camera2d(
+            self.app
+                .world
+                .iter_all_instances::<acacia_render2d::Camera2D>()
+                .into_iter()
+                .filter(|(entity, _)| *entity != self.editor_camera_2d)
+                .map(|(entity, camera)| (entity, *camera, ())),
+        )?;
+        let position = self.camera2d_position(entity);
+        Some((entity, camera, position))
     }
 
     #[cfg(feature = "editor-package-acacia-render2d")]

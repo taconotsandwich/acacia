@@ -16,20 +16,21 @@
 //! `SpritePlugin` is loaded. The system can therefore use
 //! `Option<ResMut<Light2DViewport>>` without any insert-if-absent logic.
 
+use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::Active;
 use acacia_light2d::{Light2DActive, Light2DViewport};
 
 use crate::camera2d::{viewport_rect_from_transform, Camera2D, PixelsPerUnit, ScreenSize};
+use crate::camera_selection::select_active_camera2d;
 
 /// `PreRender` system: find the active `Camera2D`, compute its world-space
 /// viewport AABB and the `cam_uniform` used by the light2d shader to
 /// reconstruct per-fragment world positions, then update `Light2DViewport`.
 ///
-/// Active camera selection: highest `Camera2D.priority` wins; ties broken by
-/// entity index order (whichever appears first when iterating the query).
-/// This mirrors the selection done by `prepare_sprite_view_uniform_system`.
+/// Active camera selection: highest `Camera2D.priority` wins; ties select the
+/// lowest entity index. This mirrors the sprite view selection.
 ///
 /// No-ops when:
 /// - `Light2DActive` is absent (light2d plugin not installed).
@@ -41,7 +42,7 @@ use crate::camera2d::{viewport_rect_from_transform, Camera2D, PixelsPerUnit, Scr
 /// previous frame; `prepare_lights_2d` will still use whatever value is
 /// present, which is correct (keeps the last valid frame's viewport).
 pub fn prepare_light2d_viewport_system(
-    cameras: Query<'_, (&'static Camera2D, &'static GlobalTransform2D), Active>,
+    cameras: Query<'_, (Entity, &'static Camera2D, &'static GlobalTransform2D), Active>,
     screen: Option<Res<'_, ScreenSize>>,
     ppu: Option<Res<'_, PixelsPerUnit>>,
     light2d_active: Option<Res<'_, Light2DActive>>,
@@ -57,23 +58,13 @@ pub fn prepare_light2d_viewport_system(
     let screen = screen.as_deref().copied().unwrap_or_default();
     let ppu = ppu.as_deref().copied().unwrap_or_default();
 
-    // Pick the active camera: highest priority wins; ties go to whichever
-    // appears first in the query iteration order.
-    let mut active: Option<(Camera2D, GlobalTransform2D)> = None;
-    for (cam, transform) in cameras.iter() {
-        if !cam.enabled {
-            continue;
-        }
-        if active
-            .as_ref()
-            .map(|(c, _)| cam.priority > c.priority)
-            .unwrap_or(true)
-        {
-            active = Some((*cam, *transform));
-        }
-    }
+    let active = select_active_camera2d(
+        cameras
+            .iter()
+            .map(|(entity, camera, transform)| (entity, *camera, *transform)),
+    );
 
-    let Some((cam, transform)) = active else {
+    let Some((_, cam, transform)) = active else {
         // No camera this frame; leave viewport at its last known value.
         return;
     };

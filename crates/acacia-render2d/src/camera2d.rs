@@ -17,6 +17,7 @@ pub use acacia_render::ScreenSize;
 use acacia_render::{CameraRenderSource, CameraSourceKind};
 use glam::Vec2;
 
+use crate::camera_selection::active_camera2d;
 use crate::rect2::Rect2;
 pub use crate::units::{PixelsPerUnit, DEFAULT_PIXELS_PER_UNIT};
 
@@ -281,8 +282,8 @@ pub fn viewport_rect_from_transform(
 }
 
 /// Return the active `Camera2D`'s `background_color`, picking the entity with
-/// the highest `priority`. Returns `None` when no `Camera2D` exists in the
-/// world.
+/// the highest `priority`, then the lower entity index. Returns `None` when no
+/// `Camera2D` exists in the world.
 ///
 /// Used by 2D render features writing directly to the swapchain to drive the
 /// graph clear color from the active 2D camera. The 3D path's
@@ -292,31 +293,7 @@ pub fn viewport_rect_from_transform(
 /// to a default `wgpu::Color::BLACK`. Features that target the swapchain call
 /// this helper inside their `build()` to override that default.
 pub fn active_camera2d_background(world: &acacia_ecs::world::World) -> Option<[f32; 4]> {
-    use acacia_core::ComponentTypeId;
-
-    let cam2d_tid = ComponentTypeId::of::<Camera2D>();
-    let mut best: Option<Camera2D> = None;
-    for table in world.archetypes().tables_iter() {
-        if !table.has_component(cam2d_tid) {
-            continue;
-        }
-        for &entity in table.entities() {
-            let Some(cam) = world.get_component::<Camera2D>(entity).copied() else {
-                continue;
-            };
-            if !cam.enabled {
-                continue;
-            }
-            if best
-                .as_ref()
-                .map(|c| cam.priority > c.priority)
-                .unwrap_or(true)
-            {
-                best = Some(cam);
-            }
-        }
-    }
-    best.map(|c| c.background_color)
+    active_camera2d(world).map(|(_, camera)| camera.background_color)
 }
 
 /// Piecewise sRGB → linear conversion (IEC 61966-2-1). Used by 2D render

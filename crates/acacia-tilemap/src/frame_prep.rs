@@ -26,13 +26,11 @@ use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
 use acacia_gpu::TextureHandle;
 use acacia_loader::{AssetServer, Handle};
-use acacia_render2d::{
-    camera2d::{viewport_rect, Camera2D, PixelsPerUnit, ScreenSize},
-    Rect2, SpriteAtlasTextures, TextureAtlas,
-};
+use acacia_render2d::{camera2d::PixelsPerUnit, Rect2, SpriteAtlasTextures, TextureAtlas};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec2;
 
+use crate::camera_viewport::active_viewport;
 use crate::sort::encode_tilemap_sort_key;
 use crate::tile_data::EMPTY_TILE;
 use crate::tilemap::{Projection, Tilemap};
@@ -699,11 +697,10 @@ impl TilemapFramePrepScratch {
 /// atlases are sorted by their stable `AssetId` so identical scenes produce
 /// identical sort keys across runs.
 pub fn prepare_tilemap_frame_system(world: &mut World) {
-    let camera_tid = TypedComponentTypeId::<Camera2D>::of();
     let transform_tid = TypedComponentTypeId::<GlobalTransform2D>::of();
     let tilemap_tid = TypedComponentTypeId::<Tilemap>::of();
 
-    let viewport = match active_viewport(world, camera_tid, transform_tid) {
+    let viewport = match active_viewport(world) {
         Some(rect) => rect,
         None => {
             if let Some(frame) = world.get_resource_mut::<TilemapPreparedFrame>() {
@@ -901,59 +898,6 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
     world.insert_resource(scratch);
 }
 
-/// Pick the active `Camera2D` (highest priority; first-iterated wins on tie)
-/// and return its world-space viewport. Returns `None` when no camera is
-/// present or its transform is missing.
-///
-/// Tiebreak matches `acacia-render2d::render_feature::collect_sprites` (strict
-/// `>` comparison, so the first iterated camera at a given priority wins).
-/// Cross-feature consistency: a scene with two equal-priority `Camera2D`s
-/// must yield the same active camera for sprite culling, sprite view
-/// uniform, and tilemap prep — otherwise sprites and tilemaps in the same
-/// frame would cull against different viewports.
-fn active_viewport(
-    world: &World,
-    camera_tid: TypedComponentTypeId<Camera2D>,
-    transform_tid: TypedComponentTypeId<GlobalTransform2D>,
-) -> Option<Rect2> {
-    let screen = world
-        .get_resource::<ScreenSize>()
-        .copied()
-        .unwrap_or_default();
-    let ppu = world
-        .get_resource::<PixelsPerUnit>()
-        .copied()
-        .unwrap_or_default();
-
-    let mut best: Option<(Camera2D, Vec2)> = None;
-    for table in world.archetypes().tables_iter() {
-        if !table.has_component(camera_tid.raw()) || !table.has_component(transform_tid.raw()) {
-            continue;
-        }
-        for entity in table.entities() {
-            let Some(cam) = world.get_component_with_id(*entity, camera_tid).copied() else {
-                continue;
-            };
-            if !cam.enabled {
-                continue;
-            }
-            let Some(transform) = world.get_component_with_id(*entity, transform_tid) else {
-                continue;
-            };
-            if best
-                .as_ref()
-                .map(|(c, _)| cam.priority > c.priority)
-                .unwrap_or(true)
-            {
-                best = Some((cam, transform.position));
-            }
-        }
-    }
-
-    let (cam, pos) = best?;
-    Some(viewport_rect(&cam, pos, &screen, &ppu))
-}
-
 /// Resolve a tilemap's tileset handle to the one that actually carries data.
 pub fn canonical_tileset_handle(
     server: Option<&AssetServer>,
@@ -1085,60 +1029,6 @@ mod tests {
         let resolved = canonical_tileset_handle(Some(&server), &bare);
         assert_eq!(resolved.id(), id);
         assert!(resolved.get().is_some());
-    }
-
-    #[test]
-    fn active_viewport_ignores_disabled_high_priority_camera() {
-        let mut world = World::new();
-        world.register_component::<Camera2D>("Camera2D");
-        world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-        world.insert_resource(ScreenSize {
-            width: 200,
-            height: 100,
-        });
-        world.insert_resource(PixelsPerUnit(10.0));
-
-        let disabled = world.spawn();
-        world.add_component(
-            disabled,
-            Camera2D {
-                enabled: false,
-                priority: 100,
-                ..Default::default()
-            },
-        );
-        world.add_component(
-            disabled,
-            GlobalTransform2D {
-                position: Vec2::new(50.0, 50.0),
-                ..Default::default()
-            },
-        );
-
-        let enabled = world.spawn();
-        world.add_component(
-            enabled,
-            Camera2D {
-                enabled: true,
-                priority: 1,
-                ..Default::default()
-            },
-        );
-        world.add_component(
-            enabled,
-            GlobalTransform2D {
-                position: Vec2::new(2.0, 3.0),
-                ..Default::default()
-            },
-        );
-
-        let rect = active_viewport(
-            &world,
-            TypedComponentTypeId::<Camera2D>::of(),
-            TypedComponentTypeId::<GlobalTransform2D>::of(),
-        )
-        .expect("enabled camera should produce a viewport");
-        assert_eq!(rect.center(), Vec2::new(2.0, 3.0));
     }
 
     fn make_atlas(width: u32, height: u32) -> TextureAtlas {
