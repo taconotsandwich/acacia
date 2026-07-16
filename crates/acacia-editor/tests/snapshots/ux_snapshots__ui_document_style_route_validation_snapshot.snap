@@ -1,6 +1,6 @@
 ---
 source: crates/acacia-editor/tests/ux_snapshots.rs
-assertion_line: 511
+assertion_line: 512
 expression: "normalize_snapshot(snapshot, Some(&project_dir))"
 ---
 {
@@ -210,12 +210,12 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
   },
   "undoRedo": {
     "cssAfterRedo": "#panel-root {\n  padding: 20px;\n  color: #fff;\n}\n",
-    "cssAfterUndo": "#panel-root {\n  padding: 20px;\n  color: #fff;\n}\n",
+    "cssAfterUndo": "#panel-root {\n  padding: 10px;\n  color: #fff;\n}\n",
     "nextUndoLabel": {
       "error": null,
       "message": "",
       "refreshHints": [],
-      "value": "Edit UI stylesheet $UUID1:theme.css.decl:0:1"
+      "value": "Set UI style $UUID1.panel-root.padding"
     },
     "redo": {
       "error": null,
