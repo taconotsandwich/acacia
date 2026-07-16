@@ -5,7 +5,9 @@ use clap::{Parser, Subcommand};
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_build::TargetPlatform;
 #[cfg(feature = "build")]
-use acacia_build::{cmd_build, validate_dlc, BuildRole};
+use acacia_build::{
+    cmd_build_with_size_report, validate_dlc, BuildRole, SizeReportOptions, DEFAULT_SIZE_CAP_BYTES,
+};
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_cli::error::CliError;
 use acacia_cli::merge_tool::cmd_merge_tool;
@@ -54,6 +56,16 @@ enum Commands {
         /// Path to the base catalog to validate the DLC against. Requires --dlc.
         #[arg(long, requires = "dlc")]
         validate_against: Option<PathBuf>,
+
+        /// Print the full per-component bundle size report table after the
+        /// build. The one-line summary always prints regardless.
+        #[arg(long)]
+        size_report: bool,
+
+        /// Size cap in bytes the bundle total is measured against. Report only;
+        /// exceeding it never fails the build.
+        #[arg(long, default_value_t = DEFAULT_SIZE_CAP_BYTES)]
+        size_cap: u64,
     },
 
     /// Build and run an Acacia project.
@@ -306,6 +318,8 @@ fn main() {
             server,
             dlc,
             validate_against,
+            size_report,
+            size_cap,
         } => {
             if let (Some(dlc_path), Some(base_path)) = (dlc, validate_against) {
                 match validate_dlc(&dlc_path, &base_path) {
@@ -352,7 +366,12 @@ fn main() {
                 } else {
                     BuildRole::Client
                 };
-                cmd_build(&project, profile, target, role).map_err(Into::into)
+                let size_options = SizeReportOptions {
+                    full_table: size_report,
+                    cap_bytes: size_cap,
+                };
+                cmd_build_with_size_report(&project, profile, target, role, size_options)
+                    .map_err(Into::into)
             }
         }
 

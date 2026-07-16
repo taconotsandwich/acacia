@@ -4,7 +4,10 @@ pub mod dlc;
 pub mod error;
 pub mod platform;
 
-pub use build::{cmd_build, BuildContext, BuildRole};
+pub use build::{
+    cmd_build, cmd_build_with_size_report, BuildContext, BuildRole, SizeReportOptions,
+    DEFAULT_SIZE_CAP_BYTES,
+};
 pub use dlc::{validate_dlc, ValidationError};
 pub use error::BuildError;
 pub use platform::{BuildProfile, PlatformError, TargetPlatform};
