@@ -180,6 +180,15 @@ fn plain_plugin_is_not_script_bearing_and_wiring_is_a_noop() {
 /// the id `Ticker` hashes to, then asserts wiring fails naming both.
 #[test]
 fn cross_language_id_collision_is_a_hard_boot_error() {
+    // Serialize against the other script-plugin tests. This test never asserts the
+    // fixture's counters, but it loads that same process-global resident library
+    // and drops its `App` (a dlclose, since the failed wiring never leaks the lib
+    // out of the session registry). Left unsynchronized, that load/drop races the
+    // reset->read counter windows of the count-asserting tests under cargo's
+    // parallel runner - the coverage hole that made those tests flake.
+    let _serialize = crate::native_play_plugins::SCRIPT_PLUGIN_COUNTER_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let dylib = build_fixture("script-plugin");
     let mut app = App::new();
     app.load_dylib_plugin(&dylib)
