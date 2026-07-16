@@ -188,65 +188,55 @@ fn surface_uv(in: VertexOutput) -> vec2<f32> {
     return rotated + material.offset;
 }
 
-fn normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
-    var tangent_normal = textureSample(normal_texture, normal_sampler, uv).rgb * 2.0 - 1.0;
-    tangent_normal = vec3<f32>(tangent_normal.xy * material.normal_scale, tangent_normal.z);
-    let dp1 = dpdx(in.world_position);
-    let dp2 = dpdy(in.world_position);
-    let duv1 = dpdx(uv);
-    let duv2 = dpdy(uv);
-    let det = duv1.x * duv2.y - duv1.y * duv2.x;
-    let inv_det = 1.0 / max(abs(det), 1e-6) * sign(det);
-    let tangent = normalize((dp1 * duv2.y - dp2 * duv1.y) * inv_det);
-    let bitangent = normalize((dp2 * duv1.x - dp1 * duv2.x) * inv_det);
-    let n = normalize(in.world_normal);
-    return normalize(tangent * tangent_normal.x + bitangent * tangent_normal.y + n * tangent_normal.z);
-}
-
-// Reconstruct the clearcoat layer normal from its own tangent-space map. The
-// coat has an independent normal (glTF KHR_materials_clearcoat), so it uses a
-// dedicated texture and no base normal scale. Same derivative-based TBN as the
-// base normal map.
-fn clearcoat_normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
-    let tangent_normal = textureSample(clearcoat_normal_texture, clearcoat_normal_sampler, uv).rgb * 2.0 - 1.0;
-    let dp1 = dpdx(in.world_position);
-    let dp2 = dpdy(in.world_position);
-    let duv1 = dpdx(uv);
-    let duv2 = dpdy(uv);
-    let det = duv1.x * duv2.y - duv1.y * duv2.x;
-    let inv_det = 1.0 / max(abs(det), 1e-6) * sign(det);
-    let tangent = normalize((dp1 * duv2.y - dp2 * duv1.y) * inv_det);
-    let bitangent = normalize((dp2 * duv1.x - dp1 * duv2.x) * inv_det);
-    let n = normalize(in.world_normal);
-    return normalize(tangent * tangent_normal.x + bitangent * tangent_normal.y + n * tangent_normal.z);
-}
-
-// Screen-space derivative tangent frame for the anisotropy lobe. The forward
-// vertex layout carries no tangent attribute, so the tangent and bitangent are
-// reconstructed from the world-position / uv derivatives -- the same frame
-// `normal_from_map` uses, factored out here so the anisotropy direction can be
-// lifted into world space. `t`/`b` are individually normalized; `valid` is
-// false when the uv gradient is degenerate (a mirrored seam, a zero-area
-// projected triangle) and the caller must fall back to the isotropic path.
 struct UvTangentBasis {
     t:     vec3<f32>,
     b:     vec3<f32>,
     valid: bool,
 };
 
-fn uv_tangent_basis(in: VertexOutput, uv: vec2<f32>) -> UvTangentBasis {
-    let dp1 = dpdx(in.world_position);
-    let dp2 = dpdy(in.world_position);
-    let duv1 = dpdx(uv);
-    let duv2 = dpdy(uv);
-    let det = duv1.x * duv2.y - duv1.y * duv2.x;
-    let inv_det = 1.0 / max(abs(det), 1e-6) * sign(det);
-    let t_raw = (dp1 * duv2.y - dp2 * duv1.y) * inv_det;
-    let b_raw = (dp2 * duv1.x - dp1 * duv2.x) * inv_det;
+fn uv_tangent_basis(in: VertexOutput) -> UvTangentBasis {
+    let n = normalize(in.world_normal);
+    let source_t = normalize(in.world_tangent.xyz - n * dot(n, in.world_tangent.xyz));
+    let source_b = normalize(cross(n, source_t)) * in.world_tangent.w;
+    let sx = material.tiling.x;
+    let sy = material.tiling.y;
+    let safe_sx = select(1.0, sx, abs(sx) > 1e-6);
+    let safe_sy = select(1.0, sy, abs(sy) > 1e-6);
+    let c = cos(material.uv_rotation);
+    let s = sin(material.uv_rotation);
+    let t_raw = source_t * (c / safe_sx) - source_b * (s / safe_sy);
+    let b_raw = source_t * (s / safe_sx) + source_b * (c / safe_sy);
     let t_len = length(t_raw);
     let b_len = length(b_raw);
-    let valid = abs(det) > 1e-8 && t_len > 1e-6 && b_len > 1e-6;
+    let valid = abs(sx) > 1e-6 && abs(sy) > 1e-6 && t_len > 1e-6 && b_len > 1e-6;
     return UvTangentBasis(t_raw / max(t_len, 1e-6), b_raw / max(b_len, 1e-6), valid);
+}
+
+fn normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
+    var tangent_normal = textureSample(normal_texture, normal_sampler, uv).rgb * 2.0 - 1.0;
+    tangent_normal = vec3<f32>(tangent_normal.xy * material.normal_scale, tangent_normal.z);
+    let basis = uv_tangent_basis(in);
+    if (!basis.valid) {
+        return normalize(in.world_normal);
+    }
+    return normalize(
+        basis.t * tangent_normal.x
+        + basis.b * tangent_normal.y
+        + normalize(in.world_normal) * tangent_normal.z
+    );
+}
+
+fn clearcoat_normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
+    let tangent_normal = textureSample(clearcoat_normal_texture, clearcoat_normal_sampler, uv).rgb * 2.0 - 1.0;
+    let basis = uv_tangent_basis(in);
+    if (!basis.valid) {
+        return normalize(in.world_normal);
+    }
+    return normalize(
+        basis.t * tangent_normal.x
+        + basis.b * tangent_normal.y
+        + normalize(in.world_normal) * tangent_normal.z
+    );
 }
 
 fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
@@ -367,9 +357,9 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     // bit-for-bit. The direction defaults to the surface tangent (1, 0); an
     // authored texture overrides it (RG = tangent-space direction, B = per-texel
     // strength) and `anisotropy_rotation` rotates it within the tangent plane
-    // (KHR rotation matrix). The world tangent is lifted from the screen-space
-    // derivative frame and Gram-Schmidt orthogonalized against the shading
-    // normal; a degenerate frame falls back to isotropic (anisotropy 0).
+    // (KHR rotation matrix). The authored tangent frame is adjusted for the
+    // material UV transform and orthogonalized against the shading normal; a
+    // degenerate frame falls back to isotropic (anisotropy 0).
     var anisotropy = 0.0;
     var aniso_t = vec3<f32>(0.0);
     if ((material.texture_flags.y & MATERIAL_ANISOTROPY) != 0u) {
@@ -383,7 +373,7 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         let c = cos(material.anisotropy_rotation);
         let sn = sin(material.anisotropy_rotation);
         direction = vec2<f32>(c * direction.x - sn * direction.y, sn * direction.x + c * direction.y);
-        let basis = uv_tangent_basis(in, uv);
+        let basis = uv_tangent_basis(in);
         if (basis.valid) {
             var t_world = basis.t * direction.x + basis.b * direction.y;
             // Gram-Schmidt against the shading normal so the anisotropy tangent

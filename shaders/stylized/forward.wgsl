@@ -55,21 +55,23 @@ fn srgb_to_linear(color: vec3<f32>) -> vec3<f32> {
     return pow(max(color, vec3<f32>(0.0)), vec3<f32>(2.2));
 }
 
-fn normal_from_map(world_normal: vec3<f32>, world_position: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
+fn normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
+    let world_normal = normalize(in.world_normal);
     if (!has_texture(TEX_NORMAL)) {
         return world_normal;
     }
+    if (abs(material.tiling.x) <= 1e-6 || abs(material.tiling.y) <= 1e-6) {
+        return world_normal;
+    }
 
-    let dp1 = dpdx(world_position);
-    let dp2 = dpdy(world_position);
-    let duv1 = dpdx(uv);
-    let duv2 = dpdy(uv);
-    let dp2perp = cross(dp2, world_normal);
-    let dp1perp = cross(world_normal, dp1);
-    let tangent = dp2perp * duv1.x + dp1perp * duv2.x;
-    let bitangent = dp2perp * duv1.y + dp1perp * duv2.y;
-    let inv_max = inverseSqrt(max(dot(tangent, tangent), dot(bitangent, bitangent)));
-    let tbn = mat3x3<f32>(tangent * inv_max, bitangent * inv_max, world_normal);
+    let u_sign = select(-1.0, 1.0, material.tiling.x >= 0.0);
+    let v_sign = select(-1.0, 1.0, material.tiling.y >= 0.0);
+    let source_tangent = normalize(
+        in.world_tangent.xyz - world_normal * dot(world_normal, in.world_tangent.xyz)
+    );
+    let tangent = source_tangent * u_sign;
+    let bitangent = normalize(cross(world_normal, source_tangent)) * in.world_tangent.w * v_sign;
+    let tbn = mat3x3<f32>(tangent, bitangent, world_normal);
     let sampled = textureSample(normal_texture, normal_sampler, uv).xyz * 2.0 - vec3<f32>(1.0);
     return normalize(tbn * sampled);
 }
@@ -105,7 +107,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         discard;
     }
 
-    let normal = normal_from_map(normalize(in.world_normal), in.world_position, uv);
+    let normal = normal_from_map(in, uv);
     let view_dir = normalize(camera.camera_position - in.world_position);
     let light_dir = normalize(vec3<f32>(0.35, 0.75, 0.55));
 

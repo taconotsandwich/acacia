@@ -2,8 +2,7 @@ use acacia_core::{AssetId, Resource};
 use acacia_ecs::Component;
 use acacia_gpu::{BufferStore, BufferUsages, GpuDevice};
 use acacia_loader::Handle;
-use acacia_mesh::{Mesh, VertexFormat};
-use bytemuck::{Pod, Zeroable};
+use acacia_mesh::{Mesh, SurfaceVertex, VertexFormat};
 use glam::Vec2;
 
 use crate::gpu_mesh::GpuMesh;
@@ -95,14 +94,6 @@ impl Default for BillboardRenderer {
     }
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-pub struct BillboardVertex {
-    pub position: [f32; 3],
-    pub normal: [f32; 3],
-    pub uv: [f32; 2],
-}
-
 /// GPU cache for the shared unit quad used by single billboard renderers.
 #[derive(Default)]
 pub struct BillboardQuadGpuMesh {
@@ -128,27 +119,35 @@ impl BillboardQuadGpuMesh {
     }
 }
 
-fn unit_quad_vertices() -> [BillboardVertex; 4] {
+fn unit_quad_vertices() -> [SurfaceVertex; 4] {
     [
-        BillboardVertex {
+        SurfaceVertex {
             position: [-0.5, -0.5, 0.0],
             normal: [0.0, 0.0, 1.0],
             uv: [0.0, 1.0],
+            color: [1.0; 4],
+            tangent: [1.0, 0.0, 0.0, 1.0],
         },
-        BillboardVertex {
+        SurfaceVertex {
             position: [0.5, -0.5, 0.0],
             normal: [0.0, 0.0, 1.0],
             uv: [1.0, 1.0],
+            color: [1.0; 4],
+            tangent: [1.0, 0.0, 0.0, 1.0],
         },
-        BillboardVertex {
+        SurfaceVertex {
             position: [0.5, 0.5, 0.0],
             normal: [0.0, 0.0, 1.0],
             uv: [1.0, 0.0],
+            color: [1.0; 4],
+            tangent: [1.0, 0.0, 0.0, 1.0],
         },
-        BillboardVertex {
+        SurfaceVertex {
             position: [-0.5, 0.5, 0.0],
             normal: [0.0, 0.0, 1.0],
             uv: [0.0, 0.0],
+            color: [1.0; 4],
+            tangent: [1.0, 0.0, 0.0, 1.0],
         },
     ]
 }
@@ -156,7 +155,7 @@ fn unit_quad_vertices() -> [BillboardVertex; 4] {
 fn upload_billboard_mesh(
     gpu: &GpuDevice,
     buffers: &mut BufferStore,
-    vertices: &[BillboardVertex],
+    vertices: &[SurfaceVertex],
 ) -> GpuMesh {
     let vertex_buffer = buffers.create_init(
         gpu,

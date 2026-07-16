@@ -60,7 +60,7 @@ use acacia_ecs::{GlobalTransform3D, Resource, World};
 use acacia_gpu::{
     BindGroupHandle, BufferHandle, BufferStore, GpuDevice, TextureHandle, TextureStore,
 };
-use acacia_mesh::VertexFormat;
+use acacia_mesh::{VertexFormat, SURFACE_VERTEX_STRIDE};
 use acacia_render::components::{MeshFilter, MeshRenderer};
 use acacia_render::feature::RenderFeature;
 use acacia_render::gpu_cull::{GpuCullFeature, MultiBatchCull};
@@ -179,7 +179,7 @@ pub struct UnlitBatches {
 }
 
 /// True when `mesh` uses the vertex layout the unlit pipeline's vertex buffer
-/// expects. The GPU-driven path binds the unified buffer to that fixed 48-byte
+/// expects. The GPU-driven path binds the unified buffer to the canonical
 /// `PositionNormalUv` layout, so a mesh in any other format cannot be batched
 /// (it stays on the legacy path, which sets its own per-draw vertex buffer).
 fn is_eligible_format(mesh: &GpuMesh) -> bool {
@@ -337,7 +337,7 @@ pub(crate) fn build_batch_resources(
     // GPU buffers, so the unified geometry is byte-identical to the legacy
     // per-mesh geometry. Record each batch's base_vertex / first_index /
     // index_count for its DrawIndexedIndirectArgs template.
-    let vertex_stride: u64 = 48; // PositionNormalUv
+    let vertex_stride = SURFACE_VERTEX_STRIDE;
     let index_stride: u64 = 4; // u32 indices
     let total_vertex_bytes: u64 = batch_geom
         .iter()

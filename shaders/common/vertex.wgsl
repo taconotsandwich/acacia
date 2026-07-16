@@ -7,6 +7,7 @@ struct VertexInput {
     @location(1) normal:   vec3<f32>,
     @location(2) uv:       vec2<f32>,
     @location(3) color:    vec4<f32>,
+    @location(4) tangent:  vec4<f32>,
 };
 
 struct VertexOutput {
@@ -15,15 +16,33 @@ struct VertexOutput {
     @location(1) world_normal:     vec3<f32>,
     @location(2) uv:               vec2<f32>,
     @location(3) color:            vec4<f32>,
-    @location(4) crossfade_factor: f32,
+    @location(4) world_tangent:    vec4<f32>,
+    @location(5) crossfade_factor: f32,
 #ifdef BINDLESS
     // Per-instance material slot into the bindless `binding_array` of albedo
     // textures. Flat-interpolated (an integer index, never blended across the
     // primitive). Present only under BINDLESS so the default layout above is
     // unchanged for every non-bindless pipeline.
-    @location(5) @interpolate(flat) material_index: u32,
+    @location(6) @interpolate(flat) material_index: u32,
 #endif
 };
+
+fn transform_tangent(
+    model_matrix: mat4x4<f32>,
+    tangent: vec4<f32>,
+    world_normal: vec3<f32>,
+) -> vec4<f32> {
+    let transformed = (model_matrix * vec4<f32>(tangent.xyz, 0.0)).xyz;
+    let orthogonal = transformed - world_normal * dot(world_normal, transformed);
+    let world_tangent = normalize(orthogonal);
+    let linear = mat3x3<f32>(
+        model_matrix[0].xyz,
+        model_matrix[1].xyz,
+        model_matrix[2].xyz,
+    );
+    let mirror_sign = select(-1.0, 1.0, determinant(linear) >= 0.0);
+    return vec4<f32>(world_tangent, tangent.w * mirror_sign);
+}
 
 #ifdef GPU_DRIVEN_INSTANCING
 // GPU-driven instancing: the model matrix comes from the per-instance record
@@ -55,6 +74,7 @@ fn vs_main(
     out.clip_position = camera.view_proj * world_pos;
     out.world_position = world_pos.xyz;
     out.world_normal = normalize((m * vec4<f32>(in.normal, 0.0)).xyz);
+    out.world_tangent = transform_tangent(m, in.tangent, out.world_normal);
     out.uv = in.uv;
     out.color = in.color;
     out.crossfade_factor = instances[inst].crossfade_factor;
@@ -70,6 +90,7 @@ fn vs_main(
     out.clip_position = camera.view_proj * world_pos;
     out.world_position = world_pos.xyz;
     out.world_normal = normalize((model * vec4<f32>(in.normal, 0.0)).xyz);
+    out.world_tangent = transform_tangent(model, in.tangent, out.world_normal);
     out.uv = in.uv;
     out.color = in.color;
     out.crossfade_factor = instances[instance_index].crossfade_factor;

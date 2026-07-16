@@ -1119,7 +1119,7 @@ fn gpu_full_pipeline_renders_nonblack() {
     );
     let fullscreen_pipeline_res = FullscreenPipelineRes::new(gpu);
 
-    // 4. Create a simple triangle mesh (position + normal + uv + color = 48 bytes/vertex)
+    // 4. Create a simple triangle mesh using the canonical surface layout.
     let positions: [[f32; 3]; 3] = [[2.0, 2.0, 0.0], [2.5, 2.0, 0.0], [2.25, 2.5, 0.0]];
     let override_positions: [[f32; 3]; 3] = [[-0.5, -0.5, 0.0], [0.5, -0.5, 0.0], [0.0, 0.5, 0.0]];
     let normals: [[f32; 3]; 3] = [[0.0, 0.0, 1.0]; 3];
@@ -1132,6 +1132,7 @@ fn gpu_full_pipeline_renders_nonblack() {
         vertex_data.extend_from_slice(bytemuck::bytes_of(&normals[i]));
         vertex_data.extend_from_slice(bytemuck::bytes_of(&uvs[i]));
         vertex_data.extend_from_slice(bytemuck::bytes_of(&[1.0_f32, 1.0, 1.0, 1.0]));
+        vertex_data.extend_from_slice(bytemuck::bytes_of(&[1.0_f32, 0.0, 0.0, 1.0]));
     }
 
     let vertex_buffer =
@@ -1142,6 +1143,7 @@ fn gpu_full_pipeline_renders_nonblack() {
         override_vertex_data.extend_from_slice(bytemuck::bytes_of(&normals[i]));
         override_vertex_data.extend_from_slice(bytemuck::bytes_of(&uvs[i]));
         override_vertex_data.extend_from_slice(bytemuck::bytes_of(&[1.0_f32, 1.0, 1.0, 1.0]));
+        override_vertex_data.extend_from_slice(bytemuck::bytes_of(&[1.0_f32, 0.0, 0.0, 1.0]));
     }
     let override_vertex_buffer = buffers.create_init(
         gpu,
@@ -1484,7 +1486,7 @@ fn half_to_f32(bits: u16) -> f32 {
     }
 }
 
-/// Build a flat `position+normal+uv+color` (48-byte stride) quad with the given
+/// Build a flat canonical surface-vertex quad with the given
 /// world-space corners and a constant normal/color. Corners are listed CCW when
 /// viewed from the side the normal faces, producing two front-facing triangles.
 fn quad_vertex_data(
@@ -1493,14 +1495,17 @@ fn quad_vertex_data(
     color: [f32; 4],
 ) -> (Vec<u8>, Vec<u32>) {
     let uvs = [[0.0f32, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+    let indices = vec![0u32, 1, 2, 0, 2, 3];
+    let normals = [normal; 4];
+    let tangents = acacia_mesh::generate_tangents(&corners, &normals, &uvs, &indices);
     let mut data = Vec::new();
     for (i, corner) in corners.iter().enumerate() {
         data.extend_from_slice(bytemuck::bytes_of(corner));
         data.extend_from_slice(bytemuck::bytes_of(&normal));
         data.extend_from_slice(bytemuck::bytes_of(&uvs[i]));
         data.extend_from_slice(bytemuck::bytes_of(&color));
+        data.extend_from_slice(bytemuck::bytes_of(&tangents[i]));
     }
-    let indices = vec![0u32, 1, 2, 0, 2, 3];
     (data, indices)
 }
 

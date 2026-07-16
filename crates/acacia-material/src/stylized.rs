@@ -10,6 +10,7 @@ use acacia_gpu::{
 };
 use acacia_image::Image;
 use acacia_loader::Handle;
+use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 use acacia_shader::{preprocess, InMemorySourceProvider};
 
@@ -567,32 +568,7 @@ impl StylizedPipelineRes {
                     immediate_size: 0,
                 });
 
-        let vertex_layout = wgpu::VertexBufferLayout {
-            array_stride: 48,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &[
-                wgpu::VertexAttribute {
-                    format: wgpu::VertexFormat::Float32x3,
-                    offset: 0,
-                    shader_location: 0,
-                },
-                wgpu::VertexAttribute {
-                    format: wgpu::VertexFormat::Float32x3,
-                    offset: 12,
-                    shader_location: 1,
-                },
-                wgpu::VertexAttribute {
-                    format: wgpu::VertexFormat::Float32x2,
-                    offset: 24,
-                    shader_location: 2,
-                },
-                wgpu::VertexAttribute {
-                    format: wgpu::VertexFormat::Float32x4,
-                    offset: 32,
-                    shader_location: 3,
-                },
-            ],
-        };
+        let vertex_layout = SurfaceVertex::layout();
 
         let make_pipeline = |label: &str,
                              module: &wgpu::ShaderModule,
