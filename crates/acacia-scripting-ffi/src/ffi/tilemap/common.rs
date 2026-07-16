@@ -35,7 +35,7 @@ pub(super) fn with_tilemap(
 
 pub(super) fn loaded_tileset(world: &World, tilemap: &Tilemap) -> Result<Arc<Tileset>, StatusCode> {
     let server = world.get_resource::<AssetServer>();
-    match canonical_tileset_handle(server, &tilemap.tileset).get() {
+    match canonical_tileset_handle(server, tilemap.tileset()).get() {
         Some(tileset) => Ok(tileset),
         None => {
             set_last_error("tileset asset is not loaded");
@@ -45,7 +45,8 @@ pub(super) fn loaded_tileset(world: &World, tilemap: &Tilemap) -> Result<Arc<Til
 }
 
 pub(super) fn checked_cell(tilemap: &Tilemap, x: i32, y: i32) -> Result<(u32, u32), StatusCode> {
-    let (width, height) = (tilemap.size.x, tilemap.size.y);
+    let size = tilemap.size();
+    let (width, height) = (size.x, size.y);
     if x < 0 || y < 0 || x as u32 >= width || y as u32 >= height {
         set_last_error(&format!(
             "tile coordinate ({x}, {y}) is outside tilemap of size ({width}, {height})"

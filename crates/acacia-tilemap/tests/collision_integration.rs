@@ -218,7 +218,7 @@ fn runtime_tile_edit_triggers_regeneration() {
     // tilemap on the next tick.
     {
         let tilemap = app.world.get_component_mut::<Tilemap>(entity).unwrap();
-        tilemap.tiles[3] = None;
+        tilemap.set_tile(1, 1, None).unwrap();
     }
 
     // Driving the system directly verifies regen without depending on the

@@ -91,7 +91,7 @@ fn size_and_projection_report_component_state() {
     with_world_mut(|w| {
         w.get_component_mut::<Tilemap>(acacia_core::Entity::from(entity))
             .expect("tilemap present")
-            .projection = Projection::Isometric;
+            .set_projection(Projection::Isometric);
     });
     assert_eq!(
         unsafe { acacia_tilemap_get_projection(entity, &mut projection) },
@@ -463,7 +463,7 @@ fn world_round_trips_cells_in_both_projections() {
         with_world_mut(|w| {
             w.get_component_mut::<Tilemap>(e)
                 .expect("tilemap present")
-                .projection = projection;
+                .set_projection(projection);
         });
         for (cx, cy) in [(0, 0), (3, 1), (-2, 4)] {
             let mut centre = FfiVec2 { x: 0.0, y: 0.0 };
@@ -485,7 +485,7 @@ fn world_round_trips_cells_in_both_projections() {
     with_world_mut(|w| {
         w.get_component_mut::<Tilemap>(e)
             .expect("tilemap present")
-            .projection = Projection::Orthogonal;
+            .set_projection(Projection::Orthogonal);
     });
     let mut centre = FfiVec2 { x: 0.0, y: 0.0 };
     assert_eq!(

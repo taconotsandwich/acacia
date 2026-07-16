@@ -41,7 +41,7 @@ fn map_frame(
     Ok(MapFrame {
         origin: transform.position,
         tile_world_size: Vec2::new(tileset.tile_size.x as f32, tileset.tile_size.y as f32) / ppu,
-        projection: tilemap.projection,
+        projection: tilemap.projection(),
     })
 }
 

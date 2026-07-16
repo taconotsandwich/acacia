@@ -1,0 +1,104 @@
+use acacia_core::AssetId;
+use acacia_loader::Handle;
+
+use super::*;
+
+fn tilemap(size: UVec2) -> Tilemap {
+    Tilemap::empty(
+        Handle::<Tileset>::new(AssetId::new()),
+        Handle::<TileData>::new(AssetId::new()),
+        size,
+        0,
+        0,
+    )
+}
+
+#[test]
+fn new_tilemap_starts_fully_invalidated() {
+    let map = tilemap(UVec2::new(64, 64));
+    assert_eq!(
+        map.collision_invalidation_since(0),
+        TilemapCollisionInvalidation::All
+    );
+}
+
+#[test]
+fn tile_mutations_mark_only_their_fixed_chunks() {
+    let mut map = tilemap(UVec2::new(96, 64));
+    let observed = map.revision();
+
+    map.set_tile(31, 31, Some(1)).unwrap();
+    map.set_tile_clamped(32, 31, Some(1));
+    map.set_tile(95, 63, Some(1)).unwrap();
+
+    assert_eq!(
+        map.collision_invalidation_since(observed),
+        TilemapCollisionInvalidation::Chunks(vec![
+            TilemapCollisionChunk { x: 0, y: 0 },
+            TilemapCollisionChunk { x: 1, y: 0 },
+            TilemapCollisionChunk { x: 2, y: 1 },
+        ])
+    );
+}
+
+#[test]
+fn unchanged_tile_write_marks_nothing() {
+    let mut map = tilemap(UVec2::new(32, 32));
+    let observed = map.revision();
+
+    map.set_tile(0, 0, None).unwrap();
+
+    assert_eq!(
+        map.collision_invalidation_since(observed),
+        TilemapCollisionInvalidation::None
+    );
+}
+
+#[test]
+fn projection_and_bulk_data_changes_invalidate_all() {
+    let mut map = tilemap(UVec2::new(2, 2));
+    let before_projection = map.revision();
+    map = map.with_projection(Projection::Isometric);
+    assert_eq!(
+        map.collision_invalidation_since(before_projection),
+        TilemapCollisionInvalidation::All
+    );
+
+    let before_data = map.revision();
+    map.apply_tile_data(&TileData {
+        tiles: vec![Some(0), None, Some(0), None],
+    })
+    .unwrap();
+    assert_eq!(
+        map.collision_invalidation_since(before_data),
+        TilemapCollisionInvalidation::All
+    );
+}
+
+#[test]
+fn dependency_and_grid_mutators_invalidate_all() {
+    let mut map = tilemap(UVec2::new(2, 2));
+
+    let before_tileset = map.revision();
+    map.set_tileset(Handle::<Tileset>::new(AssetId::new()));
+    assert_eq!(
+        map.collision_invalidation_since(before_tileset),
+        TilemapCollisionInvalidation::All
+    );
+
+    let before_tile_data = map.revision();
+    map.set_tile_data(Handle::<TileData>::new(AssetId::new()));
+    assert_eq!(
+        map.collision_invalidation_since(before_tile_data),
+        TilemapCollisionInvalidation::All
+    );
+
+    let before_grid = map.revision();
+    map.replace_grid(UVec2::new(3, 1), vec![Some(0), None, Some(0)])
+        .unwrap();
+    assert_eq!(map.size(), UVec2::new(3, 1));
+    assert_eq!(
+        map.collision_invalidation_since(before_grid),
+        TilemapCollisionInvalidation::All
+    );
+}

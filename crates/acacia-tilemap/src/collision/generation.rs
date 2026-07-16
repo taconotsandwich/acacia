@@ -21,7 +21,7 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
         if tilemap.is_empty() {
             return;
         }
-        let Some(tileset_arc) = tilemap.tileset.get() else {
+        let Some(tileset_arc) = tilemap.tileset().get() else {
             return;
         };
         let tile_world_size = Vec2::new(
@@ -29,9 +29,9 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
             tileset_arc.tile_size.y as f32 / ppu,
         );
         (
-            tilemap.tiles.clone(),
-            tilemap.size,
-            tilemap.projection,
+            tilemap.tiles().to_vec(),
+            tilemap.size(),
+            tilemap.projection(),
             tile_world_size,
             tileset_arc,
         )
@@ -41,7 +41,7 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
         let tilemap = world
             .get_component::<Tilemap>(tilemap_entity)
             .expect("tilemap exists per the candidate scan");
-        tilemap.tileset.id()
+        tilemap.tileset().id()
     };
 
     let hash = compute_hash(&tiles, tileset_id, tileset_arc.tile_size, projection, ppu);

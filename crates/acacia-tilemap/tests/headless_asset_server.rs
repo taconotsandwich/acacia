@@ -181,7 +181,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
     app.run_once();
 
     assert_eq!(
-        app.world.get_component::<Tilemap>(entity).unwrap().tiles,
+        app.world.get_component::<Tilemap>(entity).unwrap().tiles(),
         vec![Some(0)],
     );
     assert!(app.world.collect_descendants(entity).iter().any(|child| app

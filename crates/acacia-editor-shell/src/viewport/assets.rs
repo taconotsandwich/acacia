@@ -150,8 +150,8 @@ fn collect_viewport_asset_refs(world: &World) -> ViewportAssetRefs {
         push_asset_id(&mut refs.anim_clips, animator.animation().id());
     }
     for (_, tilemap) in world.iter_all_instances::<acacia_tilemap::Tilemap>() {
-        push_asset_id(&mut refs.tilesets, tilemap.tileset.id());
-        push_asset_id(&mut refs.tile_data, tilemap.tile_data.id());
+        push_asset_id(&mut refs.tilesets, tilemap.tileset().id());
+        push_asset_id(&mut refs.tile_data, tilemap.tile_data().id());
     }
     refs
 }

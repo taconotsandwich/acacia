@@ -542,7 +542,7 @@ mod tests {
         // Make the top-right cell empty (no collision id 1).
         {
             let tilemap = world.get_component_mut::<Tilemap>(e).unwrap();
-            tilemap.tiles[1] = Some(1);
+            tilemap.set_tile(1, 0, Some(1)).unwrap();
         }
 
         generate_tilemap_colliders_system(&mut world);

@@ -25,8 +25,8 @@ pub unsafe extern "C" fn acacia_tilemap_get_size(
     }
     with_tilemap(entity, |_, _, tilemap| {
         unsafe {
-            *out_width = tilemap.size.x;
-            *out_height = tilemap.size.y;
+            *out_width = tilemap.size().x;
+            *out_height = tilemap.size().y;
         }
         StatusCode::Ok
     })
@@ -48,7 +48,7 @@ pub unsafe extern "C" fn acacia_tilemap_get_projection(
     }
     with_tilemap(entity, |_, _, tilemap| {
         unsafe {
-            *out_projection = match tilemap.projection {
+            *out_projection = match tilemap.projection() {
                 Projection::Orthogonal => 0,
                 Projection::Isometric => 1,
             };

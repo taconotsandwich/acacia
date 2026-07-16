@@ -334,7 +334,7 @@ fn prepare_tilemap_with_prepared_tables(
         return None;
     }
 
-    let (tile_buffer, cell_coords) = match tilemap.projection {
+    let (tile_buffer, cell_coords) = match tilemap.projection() {
         Projection::Orthogonal => (pack_visible_tiles(tilemap, range), vec![[0u32; 2]]),
         Projection::Isometric => pack_visible_tiles_iso(tilemap, range),
     };
@@ -350,12 +350,12 @@ fn prepare_tilemap_with_prepared_tables(
         range_size: [range.width(), range.height()],
         atlas_size_px: [atlas.width.max(1) as f32, atlas.height.max(1) as f32],
         tile_uv_count,
-        projection_kind: tilemap.projection as u32,
+        projection_kind: tilemap.projection() as u32,
     };
     let upload_keys = tilemap_upload_keys(
         &info,
         tilemap_revision,
-        tilemap.tileset.id(),
+        tilemap.tileset().id(),
         tileset.atlas.id(),
         tileset.tiles.len() as u32,
     );
@@ -371,7 +371,7 @@ fn prepare_tilemap_with_prepared_tables(
         atlas_asset: tileset.atlas.id(),
         atlas_texture: atlas.gpu_texture,
         atlas_index,
-        tileset: tilemap.tileset.clone(),
+        tileset: tilemap.tileset().clone(),
     })
 }
 
@@ -491,12 +491,12 @@ fn tilemap_visible_range_with_overhang(
     // viewport by the tileset's worst-case overhang before deriving the
     // stable tile range used by both packing and cache identity.
     let cull_viewport = Rect2::new(viewport.min - overhang, viewport.max + overhang);
-    match tilemap.projection {
+    match tilemap.projection() {
         Projection::Orthogonal => {
-            visible_tile_range(world_origin, tile_world_size, tilemap.size, cull_viewport)
+            visible_tile_range(world_origin, tile_world_size, tilemap.size(), cull_viewport)
         }
         Projection::Isometric => {
-            visible_tile_range_iso(world_origin, tile_world_size, tilemap.size, cull_viewport)
+            visible_tile_range_iso(world_origin, tile_world_size, tilemap.size(), cull_viewport)
         }
     }
 }
@@ -621,9 +621,9 @@ fn tilemap_prepared_cache_key(
 ) -> TilemapPreparedCacheKey {
     TilemapPreparedCacheKey {
         entity,
-        tilemap_revision: tilemap.revision,
-        tilemap_size: [tilemap.size.x, tilemap.size.y],
-        projection_kind: tilemap.projection as u32,
+        tilemap_revision: tilemap.revision(),
+        tilemap_size: [tilemap.size().x, tilemap.size().y],
+        projection_kind: tilemap.projection() as u32,
         world_origin: [world_origin.x.to_bits(), world_origin.y.to_bits()],
         range_origin: [range.min_x, range.min_y],
         range_size: [range.width(), range.height()],
@@ -757,7 +757,7 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
         if let Some(atlas_id) = (|| {
             let tilemap = world.get_component_with_id(*entity, tilemap_tid)?;
             let server = world.get_resource::<AssetServer>();
-            let tileset_handle = canonical_tileset_handle(server, &tilemap.tileset);
+            let tileset_handle = canonical_tileset_handle(server, tilemap.tileset());
             let tileset = tileset_handle.get()?;
             let atlas_id = tileset.atlas.id();
             if atlas_id == AssetId::NIL {
@@ -788,9 +788,9 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
         let Some(tilemap) = world.get_component_with_id(entity, tilemap_tid) else {
             continue;
         };
-        let tileset_asset = tilemap.tileset.id();
+        let tileset_asset = tilemap.tileset().id();
         let server = world.get_resource::<AssetServer>();
-        let tileset_handle = canonical_tileset_handle(server, &tilemap.tileset);
+        let tileset_handle = canonical_tileset_handle(server, tilemap.tileset());
         let Some(tileset) = tileset_handle.get() else {
             continue;
         };
@@ -865,7 +865,7 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
             world_origin,
             ppu,
             range,
-            tilemap.revision,
+            tilemap.revision(),
             tile_geom,
             tile_uvs,
         ) {
@@ -980,11 +980,15 @@ pub fn canonical_tileset_handle(
 fn pack_visible_tiles(tilemap: &Tilemap, range: TileRange) -> Vec<u32> {
     let capacity = range.cell_count();
     let mut out = Vec::with_capacity(capacity);
-    let stride = tilemap.size.x as usize;
+    let stride = tilemap.size().x as usize;
     for ty in range.min_y..range.max_y {
         let row_base = ty as usize * stride;
         for tx in range.min_x..range.max_x {
-            let cell = tilemap.tiles.get(row_base + tx as usize).copied().flatten();
+            let cell = tilemap
+                .tiles()
+                .get(row_base + tx as usize)
+                .copied()
+                .flatten();
             let raw = match cell {
                 None => EMPTY_TILE_GPU,
                 Some(id) if id == EMPTY_TILE => EMPTY_TILE_GPU,
@@ -1006,12 +1010,16 @@ fn pack_visible_tiles(tilemap: &Tilemap, range: TileRange) -> Vec<u32> {
 /// Returns paired `(tile_ids, cell_coords)` so the GPU has both the tile
 /// id and the cell's grid coordinates per quad. Lengths always match.
 fn pack_visible_tiles_iso(tilemap: &Tilemap, range: TileRange) -> (Vec<u32>, Vec<[u32; 2]>) {
-    let stride = tilemap.size.x as usize;
+    let stride = tilemap.size().x as usize;
     let mut entries: Vec<(u32, u32, u32)> = Vec::new();
     for ty in range.min_y..range.max_y {
         let row_base = ty as usize * stride;
         for tx in range.min_x..range.max_x {
-            let cell = tilemap.tiles.get(row_base + tx as usize).copied().flatten();
+            let cell = tilemap
+                .tiles()
+                .get(row_base + tx as usize)
+                .copied()
+                .flatten();
             let raw = match cell {
                 None => continue,
                 Some(id) if id == EMPTY_TILE => continue,

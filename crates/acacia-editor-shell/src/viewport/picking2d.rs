@@ -199,7 +199,7 @@ fn resolve_pick_tile_size(
     renderer: &ViewportRenderer,
     tilemap: &acacia_tilemap::Tilemap,
 ) -> Option<glam::UVec2> {
-    resolve_loaded_handle(renderer, &tilemap.tileset).map(|tileset| tileset.tile_size)
+    resolve_loaded_handle(renderer, tilemap.tileset()).map(|tileset| tileset.tile_size)
 }
 
 /// Resolve an asset handle to its loaded payload, falling back through the
