@@ -164,6 +164,58 @@ fn test_unload() {
 }
 
 #[test]
+fn test_leak_library_keeps_code_resident_after_registry_drop() {
+    let dylib_path = build_fixture("test-plugin");
+    let mut registry = FunctionRegistry::new();
+    registry.load(&dylib_path).expect("load should succeed");
+
+    // Grab a raw function pointer into the library while it is loaded - this
+    // stands in for the raw script thunk pointers a script host holds.
+    // SAFETY: `add` is exported as `extern "C" fn(i32, i32) -> i32`.
+    let add = unsafe {
+        registry
+            .symbol_value::<extern "C" fn(i32, i32) -> i32>("test_plugin", b"add\0")
+            .expect("symbol lookup should not error")
+            .expect("add symbol should be present")
+    };
+
+    // Leak the library out of the registry: it is detached but never dlclose'd.
+    assert!(
+        registry.leak_library("test_plugin"),
+        "leak should report the library was present"
+    );
+    assert!(
+        !registry.is_loaded("test_plugin"),
+        "a leaked library must be gone from the registry"
+    );
+    assert_eq!(registry.loaded_libraries().count(), 0);
+    let err = registry
+        .exports("test_plugin")
+        .expect_err("exports after leak should fail");
+    assert!(
+        matches!(err, DylibError::NotLoaded { .. }),
+        "expected NotLoaded, got: {:?}",
+        err,
+    );
+    // Leaking an absent library reports false rather than erroring.
+    assert!(
+        !registry.leak_library("test_plugin"),
+        "leaking an absent library reports false"
+    );
+
+    // Drop the registry: because the library was leaked, its code stays mapped,
+    // so the function pointer grabbed above is still safe to call. A `dlclose`
+    // here would unmap the code and this call would fault - which is exactly the
+    // dangling-thunk hazard `leak_library` exists to prevent.
+    drop(registry);
+    assert_eq!(
+        add(2, 3),
+        5,
+        "leaked library code must remain callable after the registry is dropped"
+    );
+}
+
+#[test]
 fn test_reload() {
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
@@ -277,6 +329,42 @@ fn test_plugin_last_error_across_dylib_boundary() {
         let msg = CStr::from_ptr(ptr as *const std::ffi::c_char);
         assert_eq!(msg.to_str().unwrap(), "error-plugin failure: boom");
     }
+}
+
+#[test]
+fn test_symbol_value_present_absent_and_unknown() {
+    let dylib_path = build_fixture("test-plugin");
+    let mut registry = FunctionRegistry::new();
+    let meta = registry.load(&dylib_path).expect("load should succeed");
+    assert_eq!(meta.name, "test_plugin");
+
+    // A present function symbol resolves to `Some` and is callable through the
+    // returned pointer.
+    // SAFETY: `add` is exported by the fixture as `extern "C" fn(i32, i32) -> i32`.
+    let add =
+        unsafe { registry.symbol_value::<extern "C" fn(i32, i32) -> i32>("test_plugin", b"add\0") }
+            .expect("symbol_value must not error for a loaded plugin")
+            .expect("`add` should be present");
+    assert_eq!(add(2, 3), 5);
+
+    // A symbol the plugin does not export is `Ok(None)`, never an error: this is
+    // the exact "plain plugin, not a script plugin" signal the runtime's
+    // `plugin_bears_scripts` probe relies on.
+    // SAFETY: reading a fn-pointer value; a missing symbol short-circuits to None
+    // before any dereference.
+    let missing =
+        unsafe { registry.symbol_value::<extern "C" fn()>("test_plugin", b"_acacia_scripts_v1\0") }
+            .expect("a missing symbol must be Ok(None), never an error");
+    assert!(
+        missing.is_none(),
+        "an unexported symbol must resolve to None"
+    );
+
+    // An unknown plugin name is a hard error (`NotLoaded`).
+    // SAFETY: the name lookup fails before any symbol resolution.
+    let err = unsafe { registry.symbol_value::<extern "C" fn()>("no_such_plugin", b"add\0") }
+        .expect_err("an unknown plugin name must error");
+    assert!(matches!(err, DylibError::NotLoaded { .. }), "got: {err:?}");
 }
 
 #[test]

@@ -128,7 +128,7 @@ pub(super) fn begin_managed_play_shutdown(world: &mut acacia_ecs::World) -> Resu
 
 pub(super) fn invoke_managed_play_exit(world: &mut acacia_ecs::World) -> Result<(), String> {
     let exit = world
-        .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
+        .get_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
         .map(|play| play.exit)
         .ok_or_else(|| "managed play session has no administrative dispatcher".to_string())?;
     let status = invoke_managed_play_administration(world, exit)?;
@@ -143,7 +143,7 @@ pub(super) fn invoke_managed_play_exit(world: &mut acacia_ecs::World) -> Result<
 
 fn invoke_managed_play_begin_exit(world: &mut acacia_ecs::World) -> Result<(), String> {
     let begin_exit = world
-        .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
+        .get_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
         .map(|play| play.begin_exit)
         .ok_or_else(|| "managed play session has no administrative dispatcher".to_string())?;
     let status = invoke_managed_play_administration(world, begin_exit)?;
@@ -162,7 +162,7 @@ pub(super) fn invoke_managed_play_administration(
 ) -> Result<i32, String> {
     let world_ptr = world as *mut acacia_ecs::World;
     let _world_guard =
-        acacia_scripting::ffi::world_ptr::enter_world_ptr(world_ptr).ok_or_else(|| {
+        acacia_script_cs::ffi::world_ptr::enter_world_ptr(world_ptr).ok_or_else(|| {
             "managed play administration could not enter the world context".to_string()
         })?;
     Ok(unsafe { callback() })
@@ -170,7 +170,7 @@ pub(super) fn invoke_managed_play_administration(
 
 fn invoke_managed_play_begin_generation(world: &acacia_ecs::World) -> Result<(), String> {
     let begin_generation = world
-        .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
+        .get_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
         .map(|play| play.begin_generation)
         .ok_or_else(|| "managed play session has no administrative dispatcher".to_string())?;
     let status = unsafe { begin_generation() };
@@ -217,7 +217,7 @@ pub(super) fn stop_native_play_services(_world: &acacia_ecs::World) -> Result<()
 
 pub(super) fn reset_native_play_administrative_state() -> Result<(), String> {
     #[cfg(feature = "acacia-storage")]
-    acacia_scripting::ffi::persistence::reset_administrative_state()?;
+    acacia_script_cs::ffi::persistence::reset_administrative_state()?;
     Ok(())
 }
 
@@ -266,10 +266,10 @@ pub(super) fn remove_managed_play_resources(world: &mut acacia_ecs::World) {
     {
         lifecycle.abort_registration_set();
     }
-    world.insert_resource(acacia_scripting::ScriptDispatcher::new());
-    world.remove_resource::<acacia_scripting::data_dispatch::DataDispatcher>();
-    world.remove_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>();
-    world.remove_resource::<acacia_scripting::systems::ScriptDispatchIndex>();
+    world.insert_resource(acacia_script_cs::ScriptDispatcher::new());
+    world.remove_resource::<acacia_script_cs::data_dispatch::DataDispatcher>();
+    world.remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
+    world.remove_resource::<acacia_script_cs::systems::ScriptDispatchIndex>();
     #[cfg(not(target_arch = "wasm32"))]
     world.remove_resource::<ManagedCoreClrRuntimeResource>();
     #[cfg(not(target_arch = "wasm32"))]

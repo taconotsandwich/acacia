@@ -1,7 +1,7 @@
 use acacia_app::App;
 
 pub(super) struct ManagedNativeRuntimeResource {
-    _runtime: acacia_scripting::hosting::nativeaot::NativeAotRuntime,
+    _runtime: acacia_script_cs::hosting::nativeaot::NativeAotRuntime,
 }
 
 impl acacia_ecs::Resource for ManagedNativeRuntimeResource {}
@@ -51,10 +51,10 @@ pub(super) fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) 
         .insert_resource(ManagedNativeRuntimeResource { _runtime: runtime });
 
     let Some(_world_guard) =
-        acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut app.world as *mut acacia_ecs::World)
+        acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut app.world as *mut acacia_ecs::World)
     else {
         app.world
-            .remove_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>();
+            .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
         app.world.remove_resource::<ManagedNativeRuntimeResource>();
         super::play::cancel_managed_play_session_start(&mut app.world, owner);
         tracing::error!("failed to load NativeAOT scripts: world pointer is unavailable");
@@ -65,7 +65,7 @@ pub(super) fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) 
         let cleanup = super::play::teardown_managed_play(&mut app.world);
         if cleanup.is_ok() {
             app.world
-                .remove_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>();
+                .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
             app.world.remove_resource::<ManagedNativeRuntimeResource>();
         }
         tracing::error!(
@@ -90,7 +90,7 @@ pub(super) fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) 
             let cleanup = super::play::teardown_managed_play(&mut app.world);
             if cleanup.is_ok() {
                 app.world
-                    .remove_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>();
+                    .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
                 app.world.remove_resource::<ManagedNativeRuntimeResource>();
             }
             tracing::error!(
@@ -110,15 +110,15 @@ pub(super) fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) 
             register,
             unregister,
         });
-    acacia_scripting::reconcile_managed_lifecycle_graph(app);
+    acacia_script_cs::reconcile_managed_lifecycle_graph(app);
     tracing::info!("loaded NativeAOT scripts from {source}");
     true
 }
 
 type NativeRuntimeLoad = (
     Result<
-        acacia_scripting::hosting::nativeaot::NativeAotRuntime,
-        acacia_scripting::hosting::runtime::ScriptingError,
+        acacia_script_cs::hosting::nativeaot::NativeAotRuntime,
+        acacia_script_cs::hosting::runtime::ScriptingError,
     >,
     String,
 );
@@ -136,7 +136,7 @@ fn open_native_runtime(scripts_dir: &std::path::Path) -> Option<NativeRuntimeLoa
     let library = first_native_script_library(scripts_dir)?;
     let source = library.display().to_string();
     Some((
-        acacia_scripting::hosting::nativeaot::NativeAotRuntime::load(&library),
+        acacia_script_cs::hosting::nativeaot::NativeAotRuntime::load(&library),
         source,
     ))
 }
@@ -144,7 +144,7 @@ fn open_native_runtime(scripts_dir: &std::path::Path) -> Option<NativeRuntimeLoa
 #[cfg(target_os = "ios")]
 fn open_native_runtime(_scripts_dir: &std::path::Path) -> Option<NativeRuntimeLoad> {
     Some((
-        acacia_scripting::hosting::nativeaot::NativeAotRuntime::from_static(),
+        acacia_script_cs::hosting::nativeaot::NativeAotRuntime::from_static(),
         "statically linked app binary".to_string(),
     ))
 }

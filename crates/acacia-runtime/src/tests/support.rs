@@ -20,7 +20,7 @@ unsafe extern "C" fn accept_test_dispatch_packet(packet_ptr: *mut u8, packet_len
 
 pub(super) fn install_test_script_dispatch_scope(world: &mut acacia_ecs::World) {
     world.insert_resource(acacia_scripting_core::ScriptDispatchScope::new(
-        acacia_scripting::systems::run_script_dispatch_scope_dyn,
+        acacia_script_cs::systems::run_script_dispatch_scope_dyn,
     ));
 }
 

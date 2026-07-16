@@ -18,6 +18,12 @@ pub struct PendingScriptFields {
     disabled_scripts: HashSet<String>,
 }
 
+/// The name `PendingScriptFields` is registered as an ECS component under. Both
+/// the registration ([`PendingScriptFields::register`]) and any consumer that
+/// resolves the column by name (e.g. the native Rust-script attach router) use
+/// this one const so the seam never drifts.
+pub const PENDING_SCRIPT_FIELDS_COMPONENT_NAME: &str = "PendingScriptFields";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PendingScriptFieldOrigin {
     AuthoredToml,
@@ -119,7 +125,9 @@ impl PendingScriptFields {
     /// Every site that may register this component therefore routes through here
     /// so the glue is guaranteed regardless of which site runs first.
     pub fn register(world: &mut World) -> ComponentTypeId {
-        world.register_clonable_component::<PendingScriptFields>("PendingScriptFields")
+        world.register_clonable_component::<PendingScriptFields>(
+            PENDING_SCRIPT_FIELDS_COMPONENT_NAME,
+        )
     }
 }
 

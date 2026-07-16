@@ -140,7 +140,7 @@ fn mock_dispatcher_parity() {
         UPDATE.store(0, Ordering::SeqCst);
 
         let mut world = acacia_ecs::world::World::new();
-        let mut dispatcher = acacia_scripting::dispatch::ScriptDispatcher::new();
+        let mut dispatcher = acacia_script_cs::dispatch::ScriptDispatcher::new();
         dispatcher.dispatch_packet = Some(dispatch_packet);
         world.insert_resource(dispatcher);
         world.insert_resource(ScriptStorageEpoch::default());
@@ -177,7 +177,7 @@ fn mock_dispatcher_parity() {
         }
 
         for _ in 0..scenario.frames {
-            acacia_scripting::systems::script_update(&mut world, scenario.delta_time);
+            acacia_script_cs::systems::script_update(&mut world, scenario.delta_time);
         }
 
         assert_eq!(
@@ -240,13 +240,13 @@ proptest! {
         // FfiEntity encodes as (generation << 32) | index. Any u64 must round-trip
         // losslessly through the Entity conversion path. FfiGCHandle is also verified
         // as a transparent u64 wrapper.
-        let ffi = acacia_scripting::FfiEntity(val);
+        let ffi = acacia_script_cs::FfiEntity(val);
 
         let index = (val & 0xFFFF_FFFF) as u32;
         let generation = (val >> 32) as u32;
 
         let entity = acacia_core::Entity::new(index, generation);
-        let round_tripped = acacia_scripting::FfiEntity::from(entity);
+        let round_tripped = acacia_script_cs::FfiEntity::from(entity);
 
         prop_assert_eq!(
             ffi,
@@ -255,7 +255,7 @@ proptest! {
             val,
         );
 
-        let gc = acacia_scripting::FfiGCHandle(val);
+        let gc = acacia_script_cs::FfiGCHandle(val);
         prop_assert_eq!(
             gc.0,
             val,

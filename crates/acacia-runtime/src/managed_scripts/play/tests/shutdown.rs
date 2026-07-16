@@ -319,7 +319,7 @@ mod http {
 
         let mut world = acacia_ecs::World::new();
         world.insert_resource(server);
-        world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+        world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
             enter,
             begin_generation: transition,
             begin_exit: transition,

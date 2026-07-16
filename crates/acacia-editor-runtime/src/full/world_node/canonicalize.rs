@@ -11,7 +11,7 @@ use acacia_node::{
     expand_all_instances, expand_all_instances_with_field_map, NodeComponentRegistry, NodeError,
     NodeFile, NodeInstanceResolver,
 };
-use acacia_scripting::field_map::FieldMapResource;
+use acacia_script_cs::field_map::FieldMapResource;
 
 /// Rewrite an authoring [`NodeFile`] so its component tables are keyed by
 /// descriptor id (the canonical form `load_node_file_into_world` consumes).

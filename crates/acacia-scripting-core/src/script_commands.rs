@@ -15,6 +15,17 @@ pub use apply::apply_core_commands;
 pub enum CoreCommand {
     Despawn(Entity),
     DespawnRecursive(Entity),
+    /// Register a delayed-destroy timer for `entity` at the flush barrier,
+    /// mirroring the ECS `DespawnDelayedCommand` and the managed
+    /// `acacia_node_destroy_deferred` path. A declared-access script schedules a
+    /// positive-delay destroy through this: it captures the subtree at call time
+    /// (a gated `read(Children)` scan) and enqueues one command per node, so each
+    /// fires as its own timer counts down - identical end-state to the exclusive
+    /// arm, which registers the same per-node timers immediately.
+    DespawnDelayed {
+        entity: Entity,
+        delay_secs: f32,
+    },
     SetParent {
         child: Entity,
         parent: Entity,
@@ -32,6 +43,15 @@ pub enum CoreCommand {
     SetActive {
         entity: Entity,
         active: bool,
+    },
+    /// Deep-clone the `source` prototype's subtree onto the pre-reserved `root`
+    /// entity at flush. `root` is reserved (and handed to the caller) before the
+    /// command is enqueued, so a script that instantiates a prototype gets a
+    /// stable, alive entity id immediately and the clone lands on that exact id
+    /// when the queue drains — in order with any sibling structural commands.
+    CloneRecursiveInto {
+        source: Entity,
+        root: Entity,
     },
     SetTransform {
         entity: Entity,

@@ -38,7 +38,7 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
     ENTER_REQUESTS.lock().unwrap().clear();
 
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+    world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
         enter: recording_enter,
         begin_generation: noop_managed_play_transition,
         begin_exit: noop_managed_play_transition,
@@ -131,7 +131,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
     }
     FREED_RESPONSE_HANDLE.store(u64::MAX, Ordering::SeqCst);
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+    world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
         begin_generation: noop_managed_play_transition,
         begin_exit: noop_managed_play_transition,
@@ -153,7 +153,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
     script_types.register_field_blob(type_id, 16, 16, 16);
     world.insert_resource(script_types);
 
-    let mut field_map = acacia_scripting::field_map::FieldMapResource::from_entries(vec![
+    let mut field_map = acacia_script_cs::field_map::FieldMapResource::from_entries(vec![
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(
             acacia_scripting_core::field_map::FieldBlobEntry {
                 network_schema_id: 0,
@@ -162,9 +162,9 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
                 type_aliases: vec![],
                 blob_size: 16,
                 blob_alignment: 16,
-                fields: vec![acacia_scripting::field_map::FieldEntry {
+                fields: vec![acacia_script_cs::field_map::FieldEntry {
                     replication: Default::default(),
-                    type_tag: acacia_scripting::field_map::FIELD_TAG_ASSET_REF,
+                    type_tag: acacia_script_cs::field_map::FIELD_TAG_ASSET_REF,
                     ecs_offset: 0,
                     name: "MusicLoop".to_string(),
                     aliases: vec![],
@@ -232,7 +232,7 @@ fn attach_pending_managed_scripts_reports_zero_created_as_failed() {
     unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
 
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+    world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
         begin_generation: noop_managed_play_transition,
         begin_exit: noop_managed_play_transition,
@@ -337,7 +337,7 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
 
     FREED_RESPONSE_HANDLE.store(u64::MAX, Ordering::SeqCst);
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+    world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
         begin_generation: noop_managed_play_transition,
         begin_exit: noop_managed_play_transition,

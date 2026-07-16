@@ -56,6 +56,8 @@ mod runtime_manifest;
 mod runtime_stage;
 #[path = "build/runtime_toolchain.rs"]
 mod runtime_toolchain;
+#[path = "build/scripting_package.rs"]
+mod scripting_package;
 #[path = "build/size_report.rs"]
 mod size_report;
 #[path = "build/wasm.rs"]
@@ -100,6 +102,9 @@ use runtime_manifest::{step_copy_project_settings, step_write_runtime_manifest};
 #[cfg(test)]
 use runtime_stage::prune_non_runtime_script_artifacts;
 use runtime_stage::step_link;
+use scripting_package::validate_scripting_package_for_build;
+#[cfg(test)]
+use scripting_package::{validate_scripting_package, ScriptingValidation};
 use size_report::step_size_report;
 pub use size_report::{SizeReportOptions, DEFAULT_SIZE_CAP_BYTES};
 #[cfg(test)]
@@ -168,6 +173,12 @@ pub fn cmd_build_with_size_report(
             ctx.profile.cargo_profile().to_string()
         },
     );
+
+    // Reconcile the `acacia-script-cs` package against the presence of C# sources
+    // before any expensive step: a package-off build with a `.csproj` is a hard
+    // error (the managed code would be silently dropped), and an enabled host with
+    // no sources gets a one-time strippable hint. The other two combos are inert.
+    validate_scripting_package_for_build(&ctx)?;
 
     step_resolve_packages(&mut ctx)?;
     reset_build_data_dir(&ctx)?;

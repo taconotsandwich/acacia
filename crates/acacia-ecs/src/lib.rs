@@ -88,6 +88,16 @@ mod transform_depth;
 pub mod world;
 pub mod world_cell;
 
+pub use acacia_core::Entity;
+// Re-exported so the script crates can name the real component-identity type
+// through `acacia_ecs` (their only ECS dependency) rather than widening deps
+// onto `acacia_core`/`acacia_reflect` directly. Mirrors the `Entity` re-export.
+pub use acacia_core::ComponentTypeId;
+// Re-exported alongside `ComponentTypeId` so the script crates can name the host
+// component registry through `acacia_ecs` (their only ECS dependency) - the
+// declared-access parallel runner projects it out of an `UnsafeWorldCell` to
+// resolve component names to ids without forming `&World`.
+pub use acacia_core::ComponentRegistry;
 pub use acacia_derive::Component;
 pub use archetype::{ArchetypeTable, Archetypes};
 pub use blob_vec::BlobVec;

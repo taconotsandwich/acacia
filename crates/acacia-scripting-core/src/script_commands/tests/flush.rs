@@ -277,6 +277,51 @@ fn flush_remove_component_by_id() {
 }
 
 #[test]
+fn flush_clone_recursive_into_reserved_root() {
+    let mut world = setup();
+
+    let comp_id = ComponentTypeId::next_dynamic();
+    world.component_registry_mut().register_by_id(
+        comp_id,
+        std::alloc::Layout::new::<[u8; 4]>(),
+        None,
+        None,
+        "TestComp",
+    );
+
+    // A prototype carrying the component.
+    let proto = world.spawn();
+    let data = [7u8, 0, 0, 0];
+    unsafe {
+        let _ = world.add_component_by_id(proto, comp_id, data.as_ptr(), 4);
+    }
+
+    // The destination root is reserved up front: alive immediately, but empty.
+    let root = world.reserve_entity();
+    assert!(world.is_alive(root), "reserved root is alive before flush");
+    assert!(
+        !world.has_component_by_id(root, comp_id),
+        "reserved root has no component before flush"
+    );
+
+    push_command(CoreCommand::CloneRecursiveInto {
+        source: proto,
+        root,
+    });
+    assert!(
+        !world.has_component_by_id(root, comp_id),
+        "the clone is deferred until flush"
+    );
+
+    flush_core_commands(&mut world);
+
+    assert!(
+        world.has_component_by_id(root, comp_id),
+        "the prototype is cloned onto the reserved root at flush"
+    );
+}
+
+#[test]
 fn flush_set_name() {
     let mut world = setup();
     world.register_component::<acacia_ecs::tags::Name>("Name");

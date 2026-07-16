@@ -79,6 +79,13 @@ pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliErr
         .arg(workspace_root().join("Cargo.toml"))
         .arg("-p")
         .arg("acacia-runtime")
+        // Engine-package selection owns the runtime's capability surface at the
+        // game-compile boundary: strip the crate's own defaults (the always-on
+        // `scripting` host) and re-add only the features the resolved packages
+        // ask for. When the project enables the `acacia-script-cs` package, its
+        // `scripting` feature is in the explicit list below, so a default build
+        // is unchanged; opting the package out drops the scripting host.
+        .arg("--no-default-features")
         .args(runtime_cargo_target_args(ctx.target));
     if !is_host {
         command.arg("--target").arg(target_triple);
@@ -153,7 +160,10 @@ pub(super) fn write_runtime_build_receipt(
         package: "acacia-runtime".to_string(),
         subcommand: subcommand.to_string(),
         locked: true,
-        default_features: true,
+        // The runtime is always compiled with `--no-default-features`; its
+        // capability surface is driven entirely by the explicit package-derived
+        // feature list (see step_compile_runtime).
+        default_features: false,
         cargo_features: cargo_features.map(str::to_string),
     };
     let encoded = toml::to_string_pretty(&receipt)

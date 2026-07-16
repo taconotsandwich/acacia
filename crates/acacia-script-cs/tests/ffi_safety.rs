@@ -4,14 +4,14 @@
 //! edge-case contract of each exported extern "C" function.
 
 use acacia_ecs::world::World;
-use acacia_scripting::dispatch::ScriptDispatcher;
-use acacia_scripting::ffi::component::{acacia_entity_get_component, acacia_entity_has_component};
-use acacia_scripting::ffi::entity::{acacia_entity_create, acacia_entity_destroy};
-use acacia_scripting::ffi::script::acacia_script_register_type;
-use acacia_scripting::ffi::transform3d::acacia_entity_set_transform_3d;
-use acacia_scripting::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
-use acacia_scripting::status::StatusCode;
-use acacia_scripting::types::{
+use acacia_script_cs::dispatch::ScriptDispatcher;
+use acacia_script_cs::ffi::component::{acacia_entity_get_component, acacia_entity_has_component};
+use acacia_script_cs::ffi::entity::{acacia_entity_create, acacia_entity_destroy};
+use acacia_script_cs::ffi::script::acacia_script_register_type;
+use acacia_script_cs::ffi::transform3d::acacia_entity_set_transform_3d;
+use acacia_script_cs::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_script_cs::status::StatusCode;
+use acacia_script_cs::types::{
     FfiBool, FfiComponentTypeId, FfiEntity, FfiGCHandle, FfiQuat, FfiScriptTypeId, FfiTransform3D,
     FfiVec3,
 };
@@ -197,7 +197,7 @@ fn get_component_dead_entity() {
 #[test]
 #[cfg(feature = "dotnet")]
 fn hot_reload_non_serializable() {
-    use acacia_scripting::hosting::reload::{full_reload, ReloadCallbacks};
+    use acacia_script_cs::hosting::reload::{full_reload, ReloadCallbacks};
 
     unsafe extern "C" fn mock_prepare() -> i32 {
         0

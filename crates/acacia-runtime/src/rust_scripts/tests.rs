@@ -1,0 +1,221 @@
+//! End-to-end tests for native Rust-script boot wiring.
+//!
+//! These drive the real thing: a cdylib fixture (`script-plugin`) that exports
+//! BOTH the plugin manifest (`_acacia_manifest`) and the script payload
+//! (`_acacia_scripts_v1`) is compiled, loaded through the ordinary native-plugin
+//! vehicle, and then wired by the very functions boot calls. The fixture's
+//! `Ticker` script bumps process-global counters in its `update`/`on_destroy`,
+//! which the host reads back across the FFI boundary - so a rising update counter
+//! proves the installed lifecycle system reached the plugin, and a rising destroy
+//! counter proves the teardown observer fired on despawn.
+//!
+//! Gated on `scripting-rs`: without the feature the whole subsystem is stubbed
+//! out and there is nothing to exercise.
+
+use std::path::PathBuf;
+use std::process::Command;
+
+use acacia_app::app::DylibRegistry;
+use acacia_app::App;
+use acacia_scripting_core::{CallbackMask, PendingScriptFields, ScriptTypeId, ScriptTypeMap};
+
+use super::{plugin_bears_scripts, run_native_boot_attach, wire_native_rust_scripts};
+
+// The fixture's derived script name: `<crate>::<Type>`, with the crate name's
+// hyphens normalized to underscores by the `#[script]` derive.
+const TICKER: &str = "script_plugin::Ticker";
+
+/// Build a cdylib fixture under `acacia-dylib/tests/fixtures/<name>` (a sibling
+/// crate) and return the path to the compiled library. Mirrors the acacia-dylib
+/// `build_fixture` helper: the fixtures are standalone workspaces built in their
+/// own target dir, so `CARGO_TARGET_DIR` is cleared to keep them off the caller's.
+fn build_fixture(name: &str) -> PathBuf {
+    let fixture_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("acacia-dylib")
+        .join("tests")
+        .join("fixtures")
+        .join(name);
+    let output = Command::new(env!("CARGO"))
+        .arg("build")
+        .current_dir(&fixture_dir)
+        .env_remove("CARGO_TARGET_DIR")
+        .output()
+        .unwrap_or_else(|err| panic!("failed to run cargo build for fixture `{name}`: {err}"));
+    assert!(
+        output.status.success(),
+        "cargo build failed for fixture `{name}`:\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    );
+    acacia_dylib::dylib_output_path(&fixture_dir, name, "debug")
+}
+
+/// Read one of the fixture's `usize`-returning exported counters through the
+/// loaded plugin (the same `symbol_value` probe the runtime uses).
+fn read_counter(app: &App, symbol: &[u8]) -> usize {
+    let registry = app
+        .world
+        .get_resource::<DylibRegistry>()
+        .expect("DylibRegistry is present after a plugin load");
+    // SAFETY: the fixture exports each counter getter as `extern "C" fn() -> usize`.
+    let getter =
+        unsafe { registry.symbol_value::<extern "C" fn() -> usize>("script_plugin", symbol) }
+            .expect("counter symbol lookup should not error")
+            .expect("counter symbol should be present");
+    getter()
+}
+
+/// Reset the fixture's process-global counters to a known baseline (the dylib's
+/// statics are shared across every load of it in the test process).
+fn reset_counters(app: &App) {
+    let registry = app
+        .world
+        .get_resource::<DylibRegistry>()
+        .expect("DylibRegistry is present after a plugin load");
+    // SAFETY: the fixture exports `script_plugin_reset` as `extern "C" fn()`.
+    let reset = unsafe {
+        registry.symbol_value::<extern "C" fn()>("script_plugin", b"script_plugin_reset\0")
+    }
+    .expect("reset symbol lookup should not error")
+    .expect("reset symbol should be present");
+    reset();
+}
+
+/// The full happy path: load a script-bearing plugin, wire it, author a `Ticker`,
+/// attach it at boot, tick it through the installed lifecycle system, and tear it
+/// down on despawn - observing each step through the plugin's own counters.
+#[test]
+fn native_script_plugin_boots_attaches_updates_and_tears_down() {
+    // Serialize against the other tests that mutate the fixture's process-global
+    // counters (the editor-play façade tests), so the exact-count assertions here
+    // stay deterministic under cargo's parallel test runner.
+    let _serialize = crate::native_play_plugins::SCRIPT_PLUGIN_COUNTER_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let dylib = build_fixture("script-plugin");
+    let mut app = App::new();
+    let name = app
+        .load_dylib_plugin(&dylib)
+        .expect("the script plugin should load through the native vehicle");
+    assert_eq!(name, "script_plugin");
+    reset_counters(&app);
+
+    // The plugin carries the `_acacia_scripts_v1` payload.
+    assert!(
+        plugin_bears_scripts(&app, &name),
+        "a plugin exporting `_acacia_scripts_v1` must be detected as script-bearing"
+    );
+
+    // Wire: registers `Ticker`, mints its ECS column, installs the four lifecycle
+    // systems + the teardown observer. No C# host here, so ForeignClaims is empty.
+    wire_native_rust_scripts(&mut app).expect("wiring a valid script plugin should succeed");
+
+    // Author a `Ticker` on an entity, exactly as a node loader stages authored
+    // script fields.
+    PendingScriptFields::register(&mut app.world);
+    let entity = app.world.spawn();
+    let mut pending = PendingScriptFields::default();
+    pending.insert_authored_with_enabled(TICKER.to_owned(), Vec::new(), true);
+    app.world.add_component(entity, pending);
+
+    // Boot attach claims the authored name and constructs the instance; no update
+    // has run yet.
+    run_native_boot_attach(&mut app).expect("boot attach should succeed");
+    assert_eq!(
+        read_counter(&app, b"script_plugin_update_count\0"),
+        0,
+        "attach alone must not run Update"
+    );
+
+    // Each frame the installed Update runner ticks the attached `Ticker`. The
+    // first frame initializes the schedule (`run_once`); later frames just update.
+    app.run_once();
+    assert_eq!(
+        read_counter(&app, b"script_plugin_update_count\0"),
+        1,
+        "the wired Update system must tick the attached script once per frame"
+    );
+    app.update();
+    assert_eq!(read_counter(&app, b"script_plugin_update_count\0"), 2);
+
+    // Despawn fires the teardown observer synchronously -> `Ticker::on_destroy`.
+    assert_eq!(
+        read_counter(&app, b"script_plugin_destroy_count\0"),
+        0,
+        "OnDestroy must not have run before despawn"
+    );
+    assert!(app.world.despawn(entity), "the entity should despawn");
+    assert_eq!(
+        read_counter(&app, b"script_plugin_destroy_count\0"),
+        1,
+        "the wired teardown observer must run OnDestroy on despawn"
+    );
+}
+
+/// A plain native plugin (no script payload) is not treated as script-bearing,
+/// and wiring is a clean, idempotent no-op. Also the C#-less path: no
+/// `ScriptTypeMap` resource is present, so the wiring runs with no foreign claims.
+#[test]
+fn plain_plugin_is_not_script_bearing_and_wiring_is_a_noop() {
+    let dylib = build_fixture("test-plugin");
+    let mut app = App::new();
+    let name = app
+        .load_dylib_plugin(&dylib)
+        .expect("the plain plugin should load");
+    assert_eq!(name, "test_plugin");
+
+    assert!(
+        !plugin_bears_scripts(&app, &name),
+        "a plugin without `_acacia_scripts_v1` must not be detected as script-bearing"
+    );
+    // Absence of the payload is a plain plugin, not an error: wiring is a no-op.
+    wire_native_rust_scripts(&mut app).expect("wiring with no script plugin is a clean no-op");
+    // Idempotent: a second call is still Ok.
+    wire_native_rust_scripts(&mut app).expect("wiring stays a no-op on repeat");
+}
+
+/// A cross-language id collision is a hard boot error that names both offenders.
+/// Seeds the shared script-identity table as if the C# host had already claimed
+/// the id `Ticker` hashes to, then asserts wiring fails naming both.
+#[test]
+fn cross_language_id_collision_is_a_hard_boot_error() {
+    // Serialize against the other script-plugin tests. This test never asserts the
+    // fixture's counters, but it loads that same process-global resident library
+    // and drops its `App` (a dlclose, since the failed wiring never leaks the lib
+    // out of the session registry). Left unsynchronized, that load/drop races the
+    // reset->read counter windows of the count-asserting tests under cargo's
+    // parallel runner - the coverage hole that made those tests flake.
+    let _serialize = crate::native_play_plugins::SCRIPT_PLUGIN_COUNTER_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let dylib = build_fixture("script-plugin");
+    let mut app = App::new();
+    app.load_dylib_plugin(&dylib)
+        .expect("the script plugin should load");
+
+    // Claim the SAME shared-space id as the Rust `Ticker`, under a C# name.
+    let mut types = ScriptTypeMap::new();
+    types.register(
+        ScriptTypeId::from_name(TICKER),
+        "Game.Ticker".to_owned(),
+        1, // nonzero layout fingerprint (debug_assert in `register`)
+        CallbackMask(0),
+    );
+    app.world.insert_resource(types);
+
+    let err = wire_native_rust_scripts(&mut app)
+        .expect_err("a cross-language id collision must be a hard boot error");
+    assert!(
+        err.contains(TICKER),
+        "the error must name the Rust script: {err}"
+    );
+    assert!(
+        err.contains("Game.Ticker"),
+        "the error must name the colliding C# script: {err}"
+    );
+    assert!(
+        err.contains("C#"),
+        "the error must name the foreign language: {err}"
+    );
+}

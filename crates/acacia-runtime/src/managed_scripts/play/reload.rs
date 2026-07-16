@@ -51,7 +51,7 @@ impl ManagedReloadIntent {
 }
 
 pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadReport, String> {
-    use acacia_scripting::hosting::reload::{ReloadCallbacks, ReloadMode};
+    use acacia_script_cs::hosting::reload::{ReloadCallbacks, ReloadMode};
 
     let world = &mut app.world;
     if acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(world) {
@@ -144,12 +144,12 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
     let post_reload = catch_unwind(AssertUnwindSafe(
         || -> Result<ManagedPlayScriptReloadReport, String> {
             stop_native_play_services(world)?;
-            acacia_scripting::ffi::script::reset_script_packet_storage(world)?;
+            acacia_script_cs::ffi::script::reset_script_packet_storage(world)?;
             reset_native_play_administrative_state()?;
             invoke_managed_play_exit(world)?;
 
             let complete = {
-                let Some(world_guard) = acacia_scripting::ffi::world_ptr::enter_world_ptr(
+                let Some(world_guard) = acacia_script_cs::ffi::world_ptr::enter_world_ptr(
                     world as *mut acacia_ecs::World,
                 ) else {
                     return Err(
@@ -181,7 +181,7 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
             world.insert_resource(play_dispatcher);
 
             let Some(world_guard) =
-                acacia_scripting::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
+                acacia_script_cs::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
             else {
                 return Err(
                     "failed to enter world pointer while activating script reload".to_string(),
@@ -234,7 +234,7 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
     };
 
     let reconcile = catch_unwind(AssertUnwindSafe(|| {
-        acacia_scripting::reconcile_managed_lifecycle_graph(app);
+        acacia_script_cs::reconcile_managed_lifecycle_graph(app);
     }));
     if let Err(payload) = reconcile {
         clear_serialized_reload_snapshot(&callbacks);
@@ -248,7 +248,7 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
 
 fn fail_managed_reload(
     world: &mut acacia_ecs::World,
-    callbacks: &acacia_scripting::hosting::reload::ReloadCallbacks,
+    callbacks: &acacia_script_cs::hosting::reload::ReloadCallbacks,
     retry_snapshot: &ManagedScriptRetrySnapshot,
     error: impl std::fmt::Display,
 ) -> String {

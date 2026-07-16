@@ -3,8 +3,8 @@
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_scripting::hosting::hostfxr::{discover_hostfxr, Hostfxr};
-use acacia_scripting::hosting::runtime::CoreClrRuntime;
+use acacia_script_cs::hosting::hostfxr::{discover_hostfxr, Hostfxr};
+use acacia_script_cs::hosting::runtime::CoreClrRuntime;
 
 static BUILD_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 

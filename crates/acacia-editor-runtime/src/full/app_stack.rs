@@ -15,7 +15,7 @@ use acacia_physics2d_rapier::Physics2DPlugin;
 use acacia_physics3d_rapier::Physics3DPlugin;
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_render::RenderGraphPlugin;
-use acacia_scripting::ScriptingPlugin;
+use acacia_script_cs::ScriptingPlugin;
 use acacia_scripting_ffi::ffi::debug::init_log_collector;
 
 #[cfg(feature = "editor-package-acacia-input")]

@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_scripting::hosting::nativeaot::NativeAotRuntime;
+use acacia_script_cs::hosting::nativeaot::NativeAotRuntime;
 
 static BUILD_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 

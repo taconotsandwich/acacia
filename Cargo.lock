@@ -443,6 +443,7 @@ dependencies = [
  "acacia-audio",
  "acacia-console",
  "acacia-core",
+ "acacia-dylib",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-play",
@@ -462,7 +463,7 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-runtime",
- "acacia-scripting",
+ "acacia-script-cs",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-storage",
@@ -514,7 +515,7 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-runtime",
- "acacia-scripting",
+ "acacia-script-cs",
  "acacia-tilemap",
  "acacia-ui",
  "acacia-ui-paint",
@@ -1243,7 +1244,8 @@ dependencies = [
  "acacia-physics3d-rapier",
  "acacia-render",
  "acacia-render2d",
- "acacia-scripting",
+ "acacia-script-cs",
+ "acacia-script-rs",
  "acacia-scripting-core",
  "acacia-storage",
  "acacia-terrain",
@@ -1258,6 +1260,7 @@ dependencies = [
  "glam 0.30.10",
  "js-sys",
  "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.18",
  "toml 0.8.23",
@@ -1271,7 +1274,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-scripting"
+name = "acacia-script-cs"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
@@ -1291,6 +1294,29 @@ dependencies = [
  "tracing",
  "uuid",
  "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-script-rs"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-script-rs-derive",
+ "acacia-scripting-core",
+ "linkme",
+ "rayon",
+ "toml 0.8.23",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-script-rs-derive"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
 ]
 
 [[package]]
@@ -6018,6 +6044,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "984fb35d06508d1e69fc91050cceba9c0b748f983e6739fa2c7a9237154c52c8"
 dependencies = [
  "linked-hash-map",
+]
+
+[[package]]
+name = "linkme"
+version = "0.3.36"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e83272d46373fb8decca684579ac3e7c8f3d71d4cc3aa693df8759e260ae41cf"
+dependencies = [
+ "linkme-impl",
+]
+
+[[package]]
+name = "linkme-impl"
+version = "0.3.36"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32d59e20403c7d08fe62b4376edfe5c7fb2ef1e6b1465379686d0f21c8df444b"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
 ]
 
 [[package]]

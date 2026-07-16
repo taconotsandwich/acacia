@@ -28,3 +28,4 @@ include!("tests/link_bundle_tests.rs");
 include!("tests/content_group_tests.rs");
 include!("tests/native_plugin_tests.rs");
 include!("tests/nativeaot_e2e_tests.rs");
+include!("tests/scripting_package_tests.rs");

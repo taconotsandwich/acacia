@@ -3,7 +3,7 @@ use acacia_app::App;
 use crate::coreclr_host::{claim_coreclr_play_session, shared_coreclr_host, CoreClrPlayLease};
 
 pub(super) struct ManagedCoreClrRuntimeResource {
-    pub(super) host: &'static acacia_scripting::hosting::bridge::CoreClrHost,
+    pub(super) host: &'static acacia_script_cs::hosting::bridge::CoreClrHost,
     pub(super) engine_dll: std::path::PathBuf,
     pub(super) play_lease: Option<CoreClrPlayLease>,
     pub(super) unload_gameplay_assembly: bool,
@@ -67,10 +67,10 @@ pub(super) fn load_coreclr_scripts(
     });
 
     let Some(_world_guard) =
-        acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut app.world as *mut acacia_ecs::World)
+        acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut app.world as *mut acacia_ecs::World)
     else {
         app.world
-            .remove_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>();
+            .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
         app.world.remove_resource::<ManagedCoreClrRuntimeResource>();
         super::play::cancel_managed_play_session_start(&mut app.world, owner);
         return Err("failed to load CoreCLR scripts: world pointer is unavailable".to_string());
@@ -105,7 +105,7 @@ pub(super) fn load_coreclr_scripts(
     app.world.insert_resource(dispatcher);
     app.world.insert_resource(data_dispatcher);
     app.world.insert_resource(play_dispatcher);
-    acacia_scripting::reconcile_managed_lifecycle_graph(app);
+    acacia_script_cs::reconcile_managed_lifecycle_graph(app);
     tracing::info!("loaded CoreCLR scripts from {}", assembly.display());
     Ok(())
 }
@@ -113,9 +113,9 @@ pub(super) fn load_coreclr_scripts(
 fn rollback_coreclr_load(world: &mut acacia_ecs::World, error: String) -> String {
     match super::play::teardown_managed_play(world) {
         Ok(_) => {
-            world.remove_resource::<acacia_scripting::dispatch::ScriptDispatcher>();
-            world.remove_resource::<acacia_scripting::data_dispatch::DataDispatcher>();
-            world.remove_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>();
+            world.remove_resource::<acacia_script_cs::dispatch::ScriptDispatcher>();
+            world.remove_resource::<acacia_script_cs::data_dispatch::DataDispatcher>();
+            world.remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
             world.remove_resource::<ManagedCoreClrRuntimeResource>();
             error
         }

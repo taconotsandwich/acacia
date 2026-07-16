@@ -371,7 +371,7 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
             package: "acacia-runtime".to_string(),
             subcommand: "build".to_string(),
             locked: true,
-            default_features: true,
+            default_features: false,
             cargo_features: Some("acacia-core,acacia-net,server".to_string()),
         }
     );

@@ -34,7 +34,16 @@ pub(crate) fn load_native_plugins(
         match app.load_dylib_plugin(&path) {
             Ok(loaded) => {
                 tracing::info!("loaded native plugin '{loaded}' from {}", path.display());
-                if let Some(watcher) = watcher.as_mut() {
+                // A Rust-script-bearing plugin must never be hot-reloaded in v1: the
+                // host registry holds raw thunk pointers into the library and every
+                // attached instance is a blob column whose drop/callback thunks live
+                // there, so a reload that dlclose'd it would leave them all dangling.
+                // Skip watching it; its scripts are wired once at boot and stay put.
+                if crate::rust_scripts::plugin_bears_scripts(app, &loaded) {
+                    tracing::info!(
+                        "native plugin '{loaded}' carries Rust scripts; hot-reload disabled for it"
+                    );
+                } else if let Some(watcher) = watcher.as_mut() {
                     if let Err(err) = watcher.watch(&loaded, &path) {
                         tracing::warn!("failed to watch native plugin '{loaded}': {err}");
                     }

@@ -82,6 +82,36 @@ impl FunctionRegistry {
         Ok(())
     }
 
+    /// Detach `name` from the registry while **leaking** its OS library handle,
+    /// so the mapped code stays resident for the process lifetime and is never
+    /// `dlclose`d. Returns `true` if the library was present.
+    ///
+    /// This exists for hosts that must keep a library's code alive *after* the
+    /// registry (or the [`App`](../../acacia_app/struct.App.html) owning it) is
+    /// torn down. The motivating case is a native plugin that carries Rust
+    /// script thunks: the script host's registry and every attached script blob
+    /// column hold raw thunk pointers *into* the library, so unloading it would
+    /// dangle them all. When such a plugin rides a per-session `App` that the
+    /// editor drops on Stop, calling this once (right after the scripts are
+    /// wired) removes the library from the registry so the session teardown can
+    /// never close it. The entry's [`LoadedLib`] - the handle and any shadow
+    /// copy on disk - is intentionally leaked, mirroring the "old images are
+    /// left resident" stance used for hot-reload.
+    pub fn leak_library(&mut self, name: &str) -> bool {
+        match self.libraries.remove(name) {
+            Some(loaded) => {
+                // Forget the whole entry so `LoadedLib::drop` (which drops the
+                // `DynamicLibrary`, i.e. `dlclose`, and removes any shadow file)
+                // never runs: the OS handle and code stay resident forever. This
+                // is a deliberate leak - the sole safe way to keep a script
+                // plugin's thunk pointers valid across a per-session App drop.
+                std::mem::forget(loaded);
+                true
+            }
+            None => false,
+        }
+    }
+
     /// Reload a library by validating a new handle and then swapping it in.
     ///
     /// The library must already be loaded under `name`. If loading or
@@ -156,6 +186,43 @@ impl FunctionRegistry {
     /// Check if a library is loaded.
     pub fn is_loaded(&self, name: &str) -> bool {
         self.libraries.contains_key(name)
+    }
+
+    /// Resolve an optional `Copy` symbol (a function pointer or plain value)
+    /// from a loaded library by name.
+    ///
+    /// This is how a caller probes a plugin for a *secondary*, optional ABI it
+    /// may or may not carry - e.g. the native Rust-script manifest symbol
+    /// `_acacia_scripts_v1`, which a plain plugin does not export. A missing
+    /// symbol is therefore not an error: it returns `Ok(None)`. `Ok(Some(_))`
+    /// means the symbol resolved; `Err(NotLoaded)` means the library name
+    /// itself is unknown to the registry.
+    ///
+    /// # Safety
+    /// `T` must match the actual type of the exported symbol. Any pointer the
+    /// symbol yields (or that `T` transitively references) stays valid only
+    /// while this library remains loaded; unloading or reloading it invalidates
+    /// every such pointer.
+    pub unsafe fn symbol_value<T: Copy>(
+        &self,
+        name: &str,
+        symbol: &[u8],
+    ) -> Result<Option<T>, DylibError> {
+        let loaded = self
+            .libraries
+            .get(name)
+            .ok_or_else(|| DylibError::NotLoaded {
+                name: name.to_owned(),
+            })?;
+        let Some(library) = loaded.library.as_ref() else {
+            return Ok(None);
+        };
+        // A dlsym miss (symbol absent) maps to `None`; the probe is optional by
+        // contract, so only a genuinely unknown library name is an error.
+        match unsafe { library.symbol_value::<T>(symbol) } {
+            Ok(value) => Ok(Some(value)),
+            Err(_) => Ok(None),
+        }
     }
 }
 

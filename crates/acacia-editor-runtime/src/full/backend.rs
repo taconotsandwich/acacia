@@ -52,7 +52,17 @@ impl PlayModeBackend for RuntimePlayBackend {
         // tables, missing or broken script output is a play-mode error; running a
         // scripted world as physics-only would make script failures look valid.
         let scripts_dir = project_root.join(SCRIPTS_DIR);
+        // C# (managed) scripting is available when the built assembly's CoreCLR
+        // runtimeconfig is present; it gates the managed host, field map, and C#
+        // attach below.
         let want_scripts = scripts_dir.is_dir() && scripts_dir_has_runtime_config(&scripts_dir);
+        // Native Rust scripts ride the declared `[native_plugins]` instead, and
+        // need no C# build. Either language keeps the authored per-node script
+        // tables through canonicalization (so they become the runtime's pending
+        // script fields) and makes an authored-scripts world legal to enter: a
+        // Rust-only scripted world must not be rejected as "unbuilt C#" (S9).
+        let want_native_scripts = Self::project_declares_native_plugins(project_root);
+        let keep_scripts = want_scripts || want_native_scripts;
         let field_map = if want_scripts {
             Some(load_named_field_map(&scripts_dir).map_err(|err| {
                 PlayError::backend(format!(
@@ -76,7 +86,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         .nodes
         .iter()
         .any(|node| !node.scripts.is_empty());
-        if authored_scripts && !want_scripts {
+        if authored_scripts && !keep_scripts {
             return Err(PlayError::backend(format!(
                 "world contains authored scripts but compiled scripts are not available at {}; run Build Scripts before entering play",
                 scripts_dir.display()
@@ -132,7 +142,7 @@ impl PlayModeBackend for RuntimePlayBackend {
                     node_file,
                     registry,
                     field_map,
-                    want_scripts,
+                    keep_scripts,
                     project_root,
                 )?
             };
@@ -152,6 +162,19 @@ impl PlayModeBackend for RuntimePlayBackend {
                 "Entered play mode: loaded {entity_count} entit{}.",
                 if entity_count == 1 { "y" } else { "ies" }
             )));
+
+            // Load the project's native C-ABI plugins and wire any Rust scripts
+            // they carry - the same registration + wiring the standalone runtime
+            // boot performs, run here on the already-loaded play world and before
+            // the managed C# attach (native attach is single-owner over the
+            // authored pending-script fields). A missing dev dylib is a fatal,
+            // actionable error routed through `finish_failed_enter` below, so the
+            // editor process survives.
+            for name in Self::load_native_play_plugins(&mut app, project_root)? {
+                logs.push(PlayLog::info(format!(
+                    "Loaded native plugin '{name}' for play."
+                )));
+            }
 
             let scripting = if want_scripts {
                 app.begin_managed_setup();

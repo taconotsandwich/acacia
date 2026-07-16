@@ -230,6 +230,42 @@ impl RuntimePlayBackend {
         project_config::apply_engine_packages(_app, project_root)
     }
 
+    /// Load the source project's native C-ABI plugins into `app` and wire any
+    /// Rust scripts they carry, returning the loaded package names for the play
+    /// log. Prebuilt dev dylibs only (no build-on-play); a missing artifact is a
+    /// fatal, actionable [`PlayError`] surfaced through the normal enter-failure
+    /// path. See `project_config::resolve_native_plugins` and
+    /// `acacia_runtime::setup_native_play_plugins`.
+    fn load_native_play_plugins(
+        app: &mut App,
+        project_root: &Path,
+    ) -> Result<Vec<String>, PlayError> {
+        let plugins = project_config::resolve_native_plugins(project_root)?;
+        if plugins.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Emit the native behaviour manifest beside the C# manifests (the editor
+        // script-output dir), so a later project load lists these Rust scripts in
+        // the Inspector attach list. Same dir the C# `behavior_manifest.json` lives.
+        let scripts_dir = project_root.join(SCRIPTS_DIR);
+        acacia_runtime::setup_native_play_plugins(app, &plugins, &scripts_dir)
+            .map_err(PlayError::backend)?;
+        Ok(plugins.into_iter().map(|(name, _)| name).collect())
+    }
+
+    /// Whether the source project declares any native C-ABI plugins (`acacia.toml`
+    /// `[native_plugins]`). `enter` uses this to keep authored per-node script
+    /// tables - and not reject an authored-scripts world as "unbuilt" - when the
+    /// project's scripts are native Rust rather than C#: those tables become the
+    /// runtime's language-agnostic pending-script fields the native attach drains.
+    /// A resolution failure conservatively reports `false`; the real, actionable
+    /// error then surfaces from `load_native_play_plugins` during the load itself.
+    fn project_declares_native_plugins(project_root: &Path) -> bool {
+        project_config::resolve_native_plugins(project_root)
+            .map(|plugins| !plugins.is_empty())
+            .unwrap_or(false)
+    }
+
     fn configure_play_persistence(
         app: &mut App,
         project_root: &Path,

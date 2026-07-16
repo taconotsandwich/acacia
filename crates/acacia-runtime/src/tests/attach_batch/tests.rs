@@ -45,7 +45,7 @@ fn attach_batch_defers_awake_collection_until_all_script_roots_are_attached() {
         .unwrap()
         .fill(0);
     ATTACH_BATCH_COLLECTED.lock().unwrap().clear();
-    let count = acacia_scripting::ffi::script::collect_deferred_script_references_from_world(
+    let count = acacia_script_cs::ffi::script::collect_deferred_script_references_from_world(
         &mut world, entity,
     )
     .unwrap();

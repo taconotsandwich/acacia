@@ -105,7 +105,7 @@ pub(crate) fn attach_pending_managed_scripts_report(
     }
 
     let Some(play) = world
-        .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
+        .get_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
         .copied()
     else {
         if !entries.is_empty() {

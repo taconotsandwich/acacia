@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use acacia_ecs::World;
 use acacia_editor_play::PlayError;
 use acacia_node::{script_fields_without_metadata, script_table_enabled, NodeData};
-use acacia_scripting::field_map::{
+use acacia_script_cs::field_map::{
     dynamic_toml_to_binary, validate_dynamic_field_payload, FieldMapResource,
 };
 use acacia_scripting_core::field_map::{

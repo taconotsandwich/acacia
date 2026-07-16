@@ -1,25 +1,28 @@
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_app::App;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 mod coreclr;
 #[cfg(not(target_arch = "wasm32"))]
 mod native_plugins;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 mod nativeaot;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use native_plugins::{load_native_plugins, register_static_native_plugins};
+#[cfg(feature = "scripting")]
 mod play;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 mod retry;
-#[cfg(test)]
+#[cfg(all(test, feature = "scripting"))]
 pub(crate) mod test_support;
+#[cfg(feature = "scripting")]
 pub use play::teardown_managed_play;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub use play::{
     abort_managed_play, managed_play_is_loaded, reload_managed_play, setup_managed_play,
     ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport,
 };
+#[cfg(feature = "scripting")]
 #[allow(unused_imports)]
 pub(crate) use play::{
     activate_managed_play_generation, begin_managed_play_session,
@@ -27,12 +30,13 @@ pub(crate) use play::{
     ManagedPlaySessionOwner, ManagedWebRuntimeResource,
 };
 
+#[cfg(feature = "scripting")]
 pub(crate) fn run_registered_script_dispatch_scope(
     world: &mut acacia_ecs::World,
     operation: impl FnOnce(&mut acacia_ecs::World),
 ) -> Result<(), &'static str> {
     let Some(scope) = world
-        .get_resource::<acacia_scripting::dispatch::ScriptDispatchScope>()
+        .get_resource::<acacia_script_cs::dispatch::ScriptDispatchScope>()
         .copied()
     else {
         return Err("managed user callback requires ScriptDispatchScope");
@@ -72,7 +76,17 @@ pub(crate) fn run_registered_script_dispatch_scope(
     Ok(())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+/// No-op managed-script loader for scripting-stripped runtimes: with the C#
+/// host compiled out there is nothing to host, so boot simply skips it.
+#[cfg(all(not(target_arch = "wasm32"), not(feature = "scripting")))]
+pub(crate) fn load_managed_scripts(
+    _app: &mut App,
+    _data_dir: &std::path::Path,
+) -> Result<(), String> {
+    Ok(())
+}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub(crate) fn load_managed_scripts(
     app: &mut App,
     data_dir: &std::path::Path,
@@ -112,7 +126,7 @@ pub(crate) fn load_managed_scripts(
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub(super) fn collect_files(
     dir: &std::path::Path,
 ) -> Result<Vec<std::path::PathBuf>, std::io::Error> {
@@ -121,7 +135,7 @@ pub(super) fn collect_files(
     Ok(files)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 fn collect_files_inner(
     dir: &std::path::Path,
     files: &mut Vec<std::path::PathBuf>,
@@ -138,7 +152,7 @@ fn collect_files_inner(
     Ok(())
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(all(test, not(target_arch = "wasm32"), feature = "scripting"))]
 mod tests {
     use std::cell::Cell;
     use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -180,7 +194,7 @@ mod tests {
     #[test]
     fn no_invocation_rejection_is_retryable() {
         let mut world = acacia_ecs::World::new();
-        world.insert_resource(acacia_scripting::dispatch::ScriptDispatchScope::new(
+        world.insert_resource(acacia_script_cs::dispatch::ScriptDispatchScope::new(
             reject_scope,
         ));
         let mutations = Cell::new(0usize);
@@ -197,7 +211,7 @@ mod tests {
     #[test]
     fn invoke_then_reject_is_fatal_after_one_mutation() {
         let mut world = acacia_ecs::World::new();
-        world.insert_resource(acacia_scripting::dispatch::ScriptDispatchScope::new(
+        world.insert_resource(acacia_script_cs::dispatch::ScriptDispatchScope::new(
             invoke_then_reject_scope,
         ));
         let mutations = Cell::new(0usize);
@@ -215,7 +229,7 @@ mod tests {
     #[test]
     fn double_invocation_is_fatal_after_one_mutation() {
         let mut world = acacia_ecs::World::new();
-        world.insert_resource(acacia_scripting::dispatch::ScriptDispatchScope::new(
+        world.insert_resource(acacia_script_cs::dispatch::ScriptDispatchScope::new(
             double_invoke_scope,
         ));
         let mutations = Cell::new(0usize);
@@ -233,7 +247,7 @@ mod tests {
     #[test]
     fn swallowed_mutation_panic_is_fatal() {
         let mut world = acacia_ecs::World::new();
-        world.insert_resource(acacia_scripting::dispatch::ScriptDispatchScope::new(
+        world.insert_resource(acacia_script_cs::dispatch::ScriptDispatchScope::new(
             swallow_panic_scope,
         ));
 

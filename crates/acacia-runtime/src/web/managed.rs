@@ -55,7 +55,7 @@ pub(super) fn install_web_script_metadata(
     field_map: &[u8],
     behavior_manifest: &[u8],
 ) -> Result<(), RuntimeError> {
-    let resource = acacia_scripting::field_map::parse_named_field_map(field_map, behavior_manifest)
+    let resource = acacia_script_cs::field_map::parse_named_field_map(field_map, behavior_manifest)
         .map_err(|err| {
             RuntimeError::Web(format!("failed to parse paired script metadata: {err}"))
         })?;
@@ -74,7 +74,7 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
     crate::managed_scripts::register_packaged_managed_play_shutdown(app);
 
     app.world
-        .insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+        .insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
             enter: web_managed_play_enter,
             begin_generation: web_managed_play_begin_generation,
             begin_exit: web_managed_play_begin_exit,
@@ -86,10 +86,10 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
         .insert_resource(crate::managed_scripts::ManagedWebRuntimeResource);
 
     let Some(_world_guard) =
-        acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut app.world as *mut acacia_ecs::World)
+        acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut app.world as *mut acacia_ecs::World)
     else {
         app.world
-            .remove_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>();
+            .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
         app.world
             .remove_resource::<crate::managed_scripts::ManagedWebRuntimeResource>();
         crate::managed_scripts::cancel_managed_play_session_start(&mut app.world, owner);
@@ -103,7 +103,7 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
         let cleanup = crate::managed_scripts::teardown_managed_play(&mut app.world);
         if cleanup.is_ok() {
             app.world
-                .remove_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>();
+                .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
             app.world
                 .remove_resource::<crate::managed_scripts::ManagedWebRuntimeResource>();
         }
@@ -122,7 +122,7 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
         let cleanup = crate::managed_scripts::teardown_managed_play(&mut app.world);
         if cleanup.is_ok() {
             app.world
-                .remove_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>();
+                .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
             app.world
                 .remove_resource::<crate::managed_scripts::ManagedWebRuntimeResource>();
         }
@@ -136,11 +136,11 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
     }
 
     app.world
-        .insert_resource(acacia_scripting::dispatch::ScriptDispatcher {
+        .insert_resource(acacia_script_cs::dispatch::ScriptDispatcher {
             dispatch_packet: Some(web_managed_dispatch_packet),
         });
     app.world
-        .insert_resource(acacia_scripting::data_dispatch::DataDispatcher {
+        .insert_resource(acacia_script_cs::data_dispatch::DataDispatcher {
             load: Some(web_managed_data_load),
             evict: Some(web_managed_data_evict),
             reload: Some(web_managed_data_reload),

@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use acacia_app::App;
 use acacia_editor_play::PlayError;
@@ -105,6 +105,57 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     }
 
     Ok(())
+}
+
+/// Resolve the source project's declared native C-ABI plugins to
+/// `(cargo_package_name, plugin_crate_dir)` pairs for editor play.
+///
+/// Mirrors `acacia build`'s native-plugin resolution (crates/acacia-build): each
+/// `[native_plugins]` entry's `path` is a project-root-relative plugin crate
+/// directory, and the plugin's dylib is named after its Cargo `[package].name`
+/// (not the manifest key). We read that package name here so the downstream
+/// `dylib_output_path(crate_dir, pkg_name, "debug")` resolves the same dev dylib
+/// a plain `cargo build` in the crate produces. Entries are returned sorted by
+/// package name for a deterministic load order across play sessions.
+///
+/// Note the parity gap vs. `acacia build`: this loads whatever is already built
+/// under `<crate>/target/debug` and never invokes cargo, so a plugin must be
+/// built (or rebuilt) out-of-band before pressing Play. `setup_native_play_plugins`
+/// turns a missing artifact into a fatal, actionable error.
+pub(super) fn resolve_native_plugins(
+    project_root: &Path,
+) -> Result<Vec<(String, PathBuf)>, PlayError> {
+    let manifest = load_manifest(project_root, "play mode native plugins")?;
+    let mut resolved = Vec::with_capacity(manifest.native_plugins.len());
+    for (key, dep) in &manifest.native_plugins {
+        let crate_dir = project_root.join(&dep.path);
+        let cargo_toml_path = crate_dir.join("Cargo.toml");
+        let cargo_toml = std::fs::read_to_string(&cargo_toml_path).map_err(|err| {
+            PlayError::backend(format!(
+                "native plugin '{key}': failed to read {}: {err}",
+                cargo_toml_path.display()
+            ))
+        })?;
+        let parsed: toml::Value = toml::from_str(&cargo_toml).map_err(|err| {
+            PlayError::backend(format!(
+                "native plugin '{key}': failed to parse {}: {err}",
+                cargo_toml_path.display()
+            ))
+        })?;
+        let pkg_name = parsed
+            .get("package")
+            .and_then(|package| package.get("name"))
+            .and_then(|name| name.as_str())
+            .ok_or_else(|| {
+                PlayError::backend(format!(
+                    "native plugin '{key}': {} is missing [package].name",
+                    cargo_toml_path.display()
+                ))
+            })?;
+        resolved.push((pkg_name.to_owned(), crate_dir));
+    }
+    resolved.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(resolved)
 }
 
 pub(super) fn configure_play_persistence(

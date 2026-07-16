@@ -1,6 +1,6 @@
 use std::marker::PhantomData;
 
-use acacia_core::Entity;
+use acacia_core::{ComponentRegistry, ComponentTypeId, Entity};
 
 use crate::archetype::Archetypes;
 use crate::event::Events;
@@ -75,6 +75,33 @@ fn assert_resource_write<R: Resource>() {
                 access.resource_writes().contains(&type_id),
                 "system accessed resource {} for writing but did not declare it in Access",
                 std::any::type_name::<R>(),
+            );
+        }
+    });
+}
+
+#[cfg(debug_assertions)]
+fn assert_component_read(type_id: ComponentTypeId) {
+    CURRENT_ACCESS.with(|cell| {
+        if let Some(ptr) = *cell.borrow() {
+            let access = unsafe { &*ptr };
+            assert!(
+                access.component_reads().contains(&type_id)
+                    || access.component_writes().contains(&type_id),
+                "system read component id {type_id:?} but did not declare it in Access",
+            );
+        }
+    });
+}
+
+#[cfg(debug_assertions)]
+fn assert_component_write(type_id: ComponentTypeId) {
+    CURRENT_ACCESS.with(|cell| {
+        if let Some(ptr) = *cell.borrow() {
+            let access = unsafe { &*ptr };
+            assert!(
+                access.component_writes().contains(&type_id),
+                "system wrote component id {type_id:?} but did not declare it in Access",
             );
         }
     });
@@ -247,6 +274,149 @@ impl<'w> UnsafeWorldCell<'w> {
 
     pub unsafe fn next_change_cursor(&self) -> crate::change_detection::ChangeCursor {
         unsafe { (&*self.world).next_change_cursor() }
+    }
+
+    /// The raw `World` pointer this cell wraps.
+    ///
+    /// Safe to obtain (it dereferences nothing); any use is `unsafe` and bound
+    /// by this cell's aliasing contract.
+    pub fn world_ptr(&self) -> *mut World {
+        self.world
+    }
+
+    /// Wrap a raw `World` pointer as a cell with an unconstrained lifetime.
+    ///
+    /// This is the raw counterpart to [`new`](Self::new), for callers that hold
+    /// a `*mut World` under their own aliasing discipline (e.g. the native
+    /// script context, which stores the pointer across an ABI boundary).
+    ///
+    /// # Safety
+    ///
+    /// `world` must point to a valid, live `World` for the whole `'w` the caller
+    /// chooses, and the caller must uphold the same non-aliasing contract
+    /// [`new`](Self::new) requires.
+    pub unsafe fn new_raw(world: *mut World) -> Self {
+        Self {
+            world,
+            _marker: PhantomData,
+        }
+    }
+
+    /// Whether `entity` refers to a currently-live entity, reading only the
+    /// entity allocator field.
+    ///
+    /// # Safety
+    ///
+    /// The caller must not hold a mutable reference to the entity allocator
+    /// fields concurrently (declare entity-allocator read access so the
+    /// scheduler serializes this against any allocator writer).
+    pub unsafe fn is_alive(&self, entity: Entity) -> bool {
+        unsafe { World::entity_location_raw(self.world, entity).is_some() }
+    }
+
+    /// Whether `entity` carries a component of `type_id`, without forming
+    /// `&World`.
+    ///
+    /// # Safety
+    ///
+    /// The caller must have declared read access to `type_id` and must not hold
+    /// a mutable reference to the entity allocator or that column concurrently.
+    pub unsafe fn has_component_by_id(&self, entity: Entity, type_id: ComponentTypeId) -> bool {
+        #[cfg(debug_assertions)]
+        assert_component_read(type_id);
+        let Some((archetype_id, _)) = (unsafe { World::entity_location_raw(self.world, entity) })
+        else {
+            return false;
+        };
+        let archetypes = unsafe { &*World::archetypes_raw(self.world) };
+        archetypes.get(archetype_id).has_component(type_id)
+    }
+
+    /// Shared raw pointer to `entity`'s `type_id` component, or `None` if the
+    /// entity is dead or lacks the column. No `&World` is formed: the entity is
+    /// located through the allocator field and the value through a shared
+    /// projection of `Archetypes`.
+    ///
+    /// # Safety
+    ///
+    /// The caller must have declared read access to `type_id`, and must not hold
+    /// a mutable reference to that column or the entity allocator concurrently.
+    /// The returned pointer is valid only while no structural mutation runs.
+    pub unsafe fn get_component_ptr_by_id(
+        &self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+    ) -> Option<*const u8> {
+        #[cfg(debug_assertions)]
+        assert_component_read(type_id);
+        let (archetype_id, row) = unsafe { World::entity_location_raw(self.world, entity) }?;
+        let archetypes = unsafe { &*World::archetypes_raw(self.world) };
+        let column = archetypes.get(archetype_id).get_column(type_id)?;
+        Some(column.get(row))
+    }
+
+    /// Exclusive raw pointer to `entity`'s `type_id` component, or `None` if the
+    /// entity is dead or lacks the column. Marks the row changed through the
+    /// column's atomic change trackers (the same `&self` mark path a concurrent
+    /// `Query<&mut T>` fetch uses), so two disjoint declared writers never race
+    /// on the trackers or alias each other's rows.
+    ///
+    /// # Safety
+    ///
+    /// The caller must have declared write access to `type_id`, and must be the
+    /// unique writer of that column for the current dispatch (the scheduler
+    /// guarantees this from the declared `Access`). No `&mut World` is formed;
+    /// the returned pointer aliases nothing another non-conflicting system can
+    /// reach. Valid only while no structural mutation runs.
+    pub unsafe fn get_component_ptr_mut_by_id(
+        &self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+    ) -> Option<*mut u8> {
+        #[cfg(debug_assertions)]
+        assert_component_write(type_id);
+        let (archetype_id, row) = unsafe { World::entity_location_raw(self.world, entity) }?;
+        let archetypes = unsafe { &*World::archetypes_raw(self.world) };
+        let table = archetypes.get(archetype_id);
+        if !table.has_component(type_id) {
+            return None;
+        }
+        // Mark changed through the atomic trackers with a freshly-bumped cursor,
+        // mirroring the exclusive `World::get_component_ptr_mut_by_id` path but
+        // via the shared-`&self` `mark_changed`, which is safe under concurrent
+        // disjoint writers.
+        let cursor = unsafe { self.next_change_cursor() };
+        table.mark_changed(type_id, row, cursor);
+        let column = table.get_column(type_id)?;
+        Some(column.get(row) as *mut u8)
+    }
+
+    /// Shared projection of the host component registry, for resolving component
+    /// names to ids without forming `&World`.
+    ///
+    /// # Safety
+    ///
+    /// The registry must not be mutated (no component registration) while the
+    /// returned reference is held - guaranteed during a parallel dispatch
+    /// window, where registration never runs.
+    pub unsafe fn component_registry(&self) -> &'w ComponentRegistry {
+        unsafe { &*World::component_registry_raw(self.world) }
+    }
+
+    /// Resolve an authored UUID to its live entity through the world's
+    /// authored-id map, without forming `&World`. `None` when the UUID is not
+    /// assigned to any live entity.
+    ///
+    /// # Safety
+    ///
+    /// The caller must not hold a mutable reference to the `id_to_entity` field
+    /// concurrently. The map is mutated only by structural writers, so a caller
+    /// that declares world-structural-allocation read (which the scheduler
+    /// serializes against every such writer) reaches it soundly during a parallel
+    /// dispatch window.
+    pub unsafe fn lookup_by_id(&self, id: uuid::Uuid) -> Option<Entity> {
+        let map = unsafe { &*World::id_to_entity_raw(self.world) };
+        map.get(&id).copied()
     }
 }
 

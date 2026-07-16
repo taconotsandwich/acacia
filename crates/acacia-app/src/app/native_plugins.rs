@@ -38,18 +38,18 @@ impl Resource for DylibWatcher {}
 /// slices. The managed callee copies the bytes during the call, so the pointers
 /// only need to remain valid for the duration of the call.
 ///
-/// Structurally identical to `acacia-scripting`'s `RegisterPluginLibraryFn` so
+/// Structurally identical to `acacia-script-cs`'s `RegisterPluginLibraryFn` so
 /// the runtime can assign the scripting host's pointer directly without a cast.
 pub type PluginRegisterFn = unsafe extern "C" fn(*const u8, i32, *const u8, i32);
 
 /// C-ABI hook invoked when a native plugin library is unregistered.
 ///
 /// Arguments are `(name_ptr, name_len)` as a raw UTF-8 byte slice. Structurally
-/// identical to `acacia-scripting`'s `UnregisterPluginLibraryFn`.
+/// identical to `acacia-script-cs`'s `UnregisterPluginLibraryFn`.
 pub type PluginUnregisterFn = unsafe extern "C" fn(*const u8, i32);
 
 /// Seam connecting native dylib (un)loading to the scripting host's DllImport
-/// resolver. `acacia-app` does not depend on `acacia-scripting`, so the hooks
+/// resolver. `acacia-app` does not depend on `acacia-script-cs`, so the hooks
 /// are stored as plain C-ABI function pointers. The runtime (which depends on
 /// both crates) wires the scripting host's pointers into this resource.
 #[derive(Default)]

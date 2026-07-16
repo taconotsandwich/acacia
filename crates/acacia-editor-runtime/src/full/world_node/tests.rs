@@ -10,7 +10,7 @@ use acacia_node::{
     DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry, NodeData, NodeError, NodeFile,
     NodeHeader, NodeSettings, SerializeFn, Transform2DData, Transform3DData,
 };
-use acacia_scripting::field_map::FieldMapResource;
+use acacia_script_cs::field_map::FieldMapResource;
 use acacia_scripting_core::field_map::{
     dynamic_binary_to_toml, seal_script_layout_fingerprint, DynamicFieldEntry, DynamicFieldKind,
     FieldBlobEntry, FieldEntry, DYNAMIC_TAG_STRING,

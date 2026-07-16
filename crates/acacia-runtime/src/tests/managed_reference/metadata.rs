@@ -35,7 +35,7 @@ fn entry_bootstrap_registers_referenced_package_script_in_one_metadata_set() {
     let expected_layout_fingerprint = expected.layout_fingerprint;
 
     let mut app = acacia_app::App::new();
-    app.add_plugin(acacia_scripting::ScriptingPlugin);
+    app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);
     assert!(crate::setup_managed_play(&mut app, scripts_dir.path())
         .expect("run the single entry managed bootstrap"));

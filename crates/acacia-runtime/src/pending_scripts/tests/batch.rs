@@ -162,7 +162,7 @@ fn test_world() -> acacia_ecs::World {
     FAIL_ON_AWAKE.store(false, Ordering::Release);
     FAIL_ON_BIND.store(false, Ordering::Release);
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+    world.insert_resource(acacia_script_cs::dispatch::ManagedPlayDispatcher {
         enter: create_two_scripts,
         begin_generation: noop_managed_play_transition,
         begin_exit: noop_managed_play_transition,
@@ -171,7 +171,7 @@ fn test_world() -> acacia_ecs::World {
         apply_project_renderer: None,
     });
     world.insert_resource(acacia_scripting_core::ScriptDispatchScope::new(
-        acacia_scripting::systems::run_script_dispatch_scope_dyn,
+        acacia_script_cs::systems::run_script_dispatch_scope_dyn,
     ));
     let mut dispatcher = ScriptDispatcher::new();
     dispatcher.dispatch_packet = Some(capture_dispatch);

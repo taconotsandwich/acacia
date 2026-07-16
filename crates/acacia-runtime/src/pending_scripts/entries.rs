@@ -287,7 +287,7 @@ pub(super) fn collect_finalized_script_references(
 ) {
     for entity in entities {
         if let Err(error) =
-            acacia_scripting::ffi::script::collect_deferred_script_references_from_world(
+            acacia_script_cs::ffi::script::collect_deferred_script_references_from_world(
                 world, entity,
             )
         {

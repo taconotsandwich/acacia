@@ -1,5 +1,5 @@
 [package]
-name = "acacia-scripting"
+name = "acacia-script-cs"
 version = "0.1.0"
 edition = "2021"
 
@@ -117,6 +117,8 @@ acacia-http = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-http",
 ]
+scripting = ["acacia-core"]
+scripting-rs = ["acacia-core"]
 
 [dependencies]
 acacia-dylib = { path = "../acacia-dylib", optional = true }
