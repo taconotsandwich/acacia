@@ -573,6 +573,10 @@ fn push_graph_projection(
                 anchor_x: port.anchor[0],
                 anchor_y: port.anchor[1],
                 selected: port.selected,
+                tint: slint::Color::from_rgb_u8(port.tint[0], port.tint[1], port.tint[2]),
+                connected: port.connected,
+                type_key: SharedString::from(port.type_key.as_str()),
+                type_label: SharedString::from(port.type_label.as_str()),
             })
             .collect(),
     ));
@@ -584,6 +588,7 @@ fn push_graph_projection(
                 id: SharedString::from(wire.id.to_string()),
                 commands: SharedString::from(wire.path.as_str()),
                 selected: wire.selected,
+                tint: slint::Color::from_rgb_u8(wire.tint[0], wire.tint[1], wire.tint[2]),
             })
             .collect(),
     ));

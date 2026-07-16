@@ -64,6 +64,7 @@ html, body {{ width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden
 .graph-port:hover {{ background-color: {hover_bg}; border-color: {text}; }}
 .graph-port.input {{ left: -7px; }}
 .graph-port.output {{ right: -7px; }}
+.graph-port.connected {{ background-color: {text}; }}
 .graph-port-label {{ position: absolute; height: 20px; color: {dim_text}; font-size: 10px; }}
 .graph-port-label.input {{ left: 10px; text-align: left; }}
 .graph-port-label.output {{ right: 10px; text-align: right; }}
@@ -121,6 +122,14 @@ pub(crate) struct GraphPortProjection {
     pub(crate) rect: GraphRect,
     pub(crate) anchor: [f32; 2],
     pub(crate) selected: bool,
+    /// Muted per-data-type color (the only chroma on the surface). Derived from
+    /// `data_type.key`; see `port_tint`.
+    pub(crate) tint: [u8; 3],
+    /// True when this port is an endpoint of at least one edge. Sourced from an
+    /// order-independent set so the projected markup stays stable.
+    pub(crate) connected: bool,
+    pub(crate) type_key: String,
+    pub(crate) type_label: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -130,6 +139,9 @@ pub(crate) struct GraphWireProjection {
     pub(crate) start: [f32; 2],
     pub(crate) end: [f32; 2],
     pub(crate) selected: bool,
+    /// Inherited from the source (output) port so a wire reads as the data type
+    /// it carries.
+    pub(crate) tint: [u8; 3],
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -172,6 +184,9 @@ pub(crate) struct GraphNodeViewContext<'a> {
     pub(crate) position: [f32; 2],
     pub(crate) size: [f32; 2],
     pub(crate) selected: bool,
+    /// Ports (across the whole document) that terminate at least one edge, used
+    /// to mark connected ports in every provider's rendered markup.
+    pub(crate) connected_ports: &'a HashSet<PortId>,
 }
 
 /// Package-owned editor view provider. Returning HTML rather than a widget
@@ -249,7 +264,7 @@ impl GraphViewProvider for AuthoredGraphViewProvider {
     fn render_node(&self, context: &GraphNodeViewContext<'_>) -> Result<String, String> {
         let mut root = self.root.clone();
         project_authored_element(&mut root, context, true)?;
-        inject_authored_ports(&mut root, context.node);
+        inject_authored_ports(&mut root, context.node, context.connected_ports);
         Ok(render_ui_element(&root))
     }
 
@@ -310,6 +325,19 @@ impl GraphHtmlProjector {
             .min(MAX_SURFACE_EXTENT)
             .ceil() as u32;
 
+        // Edge-order independent: a port is connected if it terminates any edge.
+        // Built once before the node loop so both the raster markup and the row
+        // projections observe the same stable connectivity.
+        let mut connected_ports = HashSet::new();
+        for edge in &graph.edges {
+            if let Some(port) = edge.from.port {
+                connected_ports.insert(port);
+            }
+            if let Some(port) = edge.to.port {
+                connected_ports.insert(port);
+            }
+        }
+
         let mut nodes = graph.nodes.iter().collect::<Vec<_>>();
         nodes.sort_by_key(|node| node.id);
         let mut node_html = String::new();
@@ -327,6 +355,7 @@ impl GraphHtmlProjector {
                 position: [layout.x, layout.y],
                 size: [layout.width, layout.height],
                 selected: node_selected,
+                connected_ports: &connected_ports,
             };
             let provider = self
                 .views
@@ -354,6 +383,7 @@ impl GraphHtmlProjector {
                 node,
                 layout,
                 selected,
+                &connected_ports,
                 &mut element_rects,
                 &mut port_anchors,
                 &mut port_views,
@@ -429,6 +459,11 @@ impl GraphHtmlProjector {
             });
         }
 
+        // A wire wears its source (output) port's tint, keyed by stable port id.
+        let port_tints = port_views
+            .iter()
+            .map(|port| (port.id, port.tint))
+            .collect::<HashMap<PortId, [u8; 3]>>();
         let mut wire_views = Vec::with_capacity(graph.edges.len());
         let mut wire_paths = Vec::with_capacity(graph.edges.len());
         let mut edges = graph.edges.iter().collect::<Vec<_>>();
@@ -444,6 +479,7 @@ impl GraphHtmlProjector {
                         start: *start,
                         end: *end,
                         selected: selected.contains(&GraphElementId::Edge(edge.id)),
+                        tint: port_tints.get(&from).copied().unwrap_or(TINT_PALETTE[0]),
                     });
                     element_rects.insert(
                         GraphElementId::Edge(edge.id),
@@ -532,8 +568,18 @@ impl GraphViewProvider for DefaultGraphViewProvider {
             };
             let top = NODE_HEADER_HEIGHT + 10.0 + row as f32 * PORT_ROW_HEIGHT;
             let label = descriptor_label(&port.definition.key);
+            let tint = tint_hex(port_tint(&port.data_type.key));
+            let connected = context.connected_ports.contains(&port.id);
+            let connected_class = if connected { " connected" } else { "" };
+            // Inline the tint ring on every port and the tint fill on connected
+            // ports; CSS classes cannot reference a per-port color.
+            let fill = if connected {
+                format!(";background-color:{tint}")
+            } else {
+                String::new()
+            };
             port_html.push_str(&format!(
-                "<button class=\"graph-port {side}\" data-acacia-id=\"{}\" data-graph-role=\"port\" data-graph-port-direction=\"{side}\" style=\"top:{}px\"></button><label class=\"graph-port-label {side}\" data-acacia-id=\"{}/label\" style=\"top:{}px\">{}</label>",
+                "<button class=\"graph-port {side}{connected_class}\" data-acacia-id=\"{}\" data-graph-role=\"port\" data-graph-port-direction=\"{side}\" style=\"top:{}px;border-color:{tint}{fill}\"></button><label class=\"graph-port-label {side}\" data-acacia-id=\"{}/label\" style=\"top:{}px\">{}</label>",
                 port.id,
                 css_number(top + 4.0),
                 port.id,
@@ -713,7 +759,11 @@ fn resolve_graph_binding(node: &GraphNode, binding: &str) -> Result<String, Stri
     }
 }
 
-fn inject_authored_ports(root: &mut UiDocumentElement, node: &GraphNode) {
+fn inject_authored_ports(
+    root: &mut UiDocumentElement,
+    node: &GraphNode,
+    connected_ports: &HashSet<PortId>,
+) {
     let mut ports = node.ports.iter().collect::<Vec<_>>();
     ports.sort_by_key(|port| (port.order, port.id));
     let mut input_index = 0usize;
@@ -735,17 +785,30 @@ fn inject_authored_ports(root: &mut UiDocumentElement, node: &GraphNode) {
         };
         let top = NODE_HEADER_HEIGHT + 10.0 + row as f32 * PORT_ROW_HEIGHT;
         let port_id = port.id.to_string();
+        let tint = tint_hex(port_tint(&port.data_type.key));
+        let connected = connected_ports.contains(&port.id);
+        let connected_class = if connected { " connected" } else { "" };
+        // Mirror the default provider: tint ring inline on every port, tint fill
+        // inline on connected ones (CSS can't key off a per-port color).
+        let fill = if connected {
+            format!(";background-color:{tint}")
+        } else {
+            String::new()
+        };
         target.push(UiDocumentElement {
             id: port_id.clone(),
             tag: "button".to_string(),
             attrs: vec![
-                ("class".to_string(), format!("graph-port {side}")),
+                (
+                    "class".to_string(),
+                    format!("graph-port {side}{connected_class}"),
+                ),
                 ("data-acacia-id".to_string(), port_id.clone()),
                 ("data-graph-role".to_string(), "port".to_string()),
                 ("data-graph-port-direction".to_string(), side.to_string()),
                 (
                     "style".to_string(),
-                    format!("top:{}px", css_number(top + 4.0)),
+                    format!("top:{}px;border-color:{tint}{fill}", css_number(top + 4.0)),
                 ),
             ],
             text: String::new(),
@@ -888,10 +951,12 @@ fn node_layout(node: &GraphNode, origin: [f32; 2]) -> GraphRect {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn collect_port_geometry(
     node: &GraphNode,
     layout: GraphRect,
     selected: &HashSet<GraphElementId>,
+    connected_ports: &HashSet<PortId>,
     element_rects: &mut BTreeMap<GraphElementId, GraphRect>,
     anchors: &mut BTreeMap<PortId, [f32; 2]>,
     port_views: &mut Vec<GraphPortProjection>,
@@ -931,6 +996,10 @@ fn collect_port_geometry(
             rect,
             anchor,
             selected: selected.contains(&GraphElementId::Port(port.id)),
+            tint: port_tint(&port.data_type.key),
+            connected: connected_ports.contains(&port.id),
+            type_key: port.data_type.key.to_string(),
+            type_label: descriptor_label(&port.data_type.key).to_string(),
         });
     }
 }
@@ -1094,6 +1163,37 @@ fn include_rect(
     *min_y = min_y.min(rect.y);
     *max_x = max_x.max(rect.x + rect.width);
     *max_y = max_y.max(rect.y + rect.height);
+}
+
+/// Curated muted hues (S 30-40%, L 55-60%, tuned against `#050505`). These are
+/// the only chromatic values on the otherwise-monochrome surface: identical data
+/// types always resolve to the same entry.
+const TINT_PALETTE: [[u8; 3]; 8] = [
+    [110, 134, 176],
+    [94, 153, 146],
+    [127, 160, 107],
+    [167, 148, 87],
+    [176, 126, 90],
+    [176, 105, 122],
+    [142, 116, 168],
+    [92, 147, 168],
+];
+
+/// Deterministic FNV-1a over the data-type key selects a palette entry. Hand-
+/// rolled (not `DefaultHasher`) so the mapping is stable across runs, platforms,
+/// and toolchains and the projected markup never churns. This is also the seam
+/// for a future authored-color override (`GraphTypeDescriptor.color`).
+fn port_tint(key: &DescriptorKey) -> [u8; 3] {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in key.as_str().as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    TINT_PALETTE[(hash % 8) as usize]
+}
+
+fn tint_hex(tint: [u8; 3]) -> String {
+    format!("#{:02x}{:02x}{:02x}", tint[0], tint[1], tint[2])
 }
 
 fn descriptor_label(key: &DescriptorKey) -> &str {
@@ -1486,5 +1586,91 @@ mod tests {
             graph_wire_at(&projection.wires, [midpoint[0], midpoint[1] + 40.0], 6.0),
             None
         );
+    }
+
+    #[test]
+    fn port_tint_is_deterministic_and_muted() {
+        let graph = rich_graph();
+        let key = graph.nodes[0].ports[0].data_type.key.clone();
+        // Stable across calls (hand-rolled FNV-1a, not a randomized hasher)...
+        assert_eq!(port_tint(&key), port_tint(&key));
+        // ...and every resolved tint is one of the eight curated hues.
+        for node in &graph.nodes {
+            for port in &node.ports {
+                assert!(TINT_PALETTE.contains(&port_tint(&port.data_type.key)));
+            }
+        }
+        let other = DescriptorKey::new("acacia.graph.vector3").unwrap();
+        assert!(TINT_PALETTE.contains(&port_tint(&other)));
+    }
+
+    #[test]
+    fn wire_inherits_source_port_tint() {
+        let mut graph = rich_graph();
+        let edge_id = graph.edges[0].id;
+        let to_port = graph.edges[0].to.port.unwrap();
+        let from_port = graph.edges[0].from.port.unwrap();
+        let source_tint = port_tint(&graph.port(from_port).unwrap().1.data_type.key);
+
+        // Retint the destination to a type that hashes to a different palette
+        // entry, so the assertion pins the SOURCE tint rather than the
+        // equal-by-default float tint shared by both endpoints in the fixture.
+        let contrast = (0u32..)
+            .map(|n| DescriptorKey::new(format!("acacia.graph.contrast.{n}")).unwrap())
+            .find(|key| port_tint(key) != source_tint)
+            .unwrap();
+        for node in &mut graph.nodes {
+            for port in &mut node.ports {
+                if port.id == to_port {
+                    port.data_type = acacia_graph::descriptor(contrast.as_str()).unwrap();
+                }
+            }
+        }
+
+        let projection = GraphHtmlProjector::default()
+            .project(&graph, &HashSet::new())
+            .unwrap();
+        let wire = projection
+            .wires
+            .iter()
+            .find(|wire| wire.id == edge_id)
+            .unwrap();
+        assert_eq!(wire.tint, source_tint);
+        assert_ne!(wire.tint, port_tint(&contrast));
+    }
+
+    #[test]
+    fn connected_ports_marked_and_stable() {
+        let graph = rich_graph();
+        let first = GraphHtmlProjector::default()
+            .project(&graph, &HashSet::new())
+            .unwrap();
+
+        // The fixture wires one output into one input and leaves a second output
+        // unconnected, so both branches of the flag are exercised.
+        assert!(first.ports.iter().any(|port| port.connected));
+        assert!(first.ports.iter().any(|port| !port.connected));
+
+        // Permuting source node/edge order must not change any connected flag,
+        // and the rendered markup (with the additive `connected` class) stays
+        // byte-identical.
+        let mut reordered = graph;
+        reordered.nodes.reverse();
+        reordered.edges.reverse();
+        let second = GraphHtmlProjector::default()
+            .project(&reordered, &HashSet::new())
+            .unwrap();
+
+        let flags = |projection: &GraphHtmlProjection| {
+            let mut rows = projection
+                .ports
+                .iter()
+                .map(|port| (port.id, port.connected))
+                .collect::<Vec<_>>();
+            rows.sort_by_key(|(id, _)| *id);
+            rows
+        };
+        assert_eq!(flags(&first), flags(&second));
+        assert_eq!(first.markup, second.markup);
     }
 }

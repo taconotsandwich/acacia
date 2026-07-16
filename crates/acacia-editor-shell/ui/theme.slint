@@ -320,12 +320,17 @@ export struct GraphPortRow {
     anchor-x: float,
     anchor-y: float,
     selected: bool,
+    tint: color,
+    connected: bool,
+    type-key: string,
+    type-label: string,
 }
 
 export struct GraphWireRow {
     id: string,
     commands: string,
     selected: bool,
+    tint: color,
 }
 
 export struct GraphGroupRow {
