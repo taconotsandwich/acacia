@@ -110,6 +110,26 @@ export component GraphPanel inherits Rectangle {
     property <float> wire-preview-tan: Math.clamp(Math.abs(root.wire-cursor-x - root.wire-from-x) * 0.5, 48, 180);
     property <float> wire-preview-sign: root.wire-from-dir == "output" ? 1 : -1;
 
+    // Marquee (rubber-band) selection. Pure Slint-local state; nothing crosses
+    // the bridge until release. Armed on a left press over EMPTY canvas (a press
+    // on a node/port/wire leaves the existing gestures in charge), promoted to
+    // active past a small screen-space threshold, then committed once on release.
+    // Press/cursor are tracked in canvas (screen) coords so the overlay draws
+    // without a zoom round-trip; the release converts the band to surface space to
+    // match the hit-test's coordinate convention. Never fires during a pan or a
+    // wire drag (both own the pointer through other gestures).
+    property <bool> marquee-armed: false;
+    property <bool> marquee-active: false;
+    property <length> marquee-press-x: 0px;
+    property <length> marquee-press-y: 0px;
+    property <length> marquee-cursor-x: 0px;
+    property <length> marquee-cursor-y: 0px;
+    property <bool> marquee-additive: false;
+    property <length> marquee-min-x: Math.min(root.marquee-press-x, root.marquee-cursor-x);
+    property <length> marquee-min-y: Math.min(root.marquee-press-y, root.marquee-cursor-y);
+    property <length> marquee-max-x: Math.max(root.marquee-press-x, root.marquee-cursor-x);
+    property <length> marquee-max-y: Math.max(root.marquee-press-y, root.marquee-cursor-y);
+
     property <bool> create-open: false;
     property <string> create-kind;
     property <length> create-screen-x: root.width / 2;
@@ -584,13 +604,37 @@ export component GraphPanel inherits Rectangle {
                             root.pan-origin-x = root.pan-x;
                             root.pan-origin-y = root.pan-y;
                         } else if (event.button == PointerEventButton.left) {
-                            EditorBridge.graph-html-pointer(
-                                "down",
-                                (self.mouse-x - root.pan-x)
-                                    / (EditorBridge.graph-surface-width * root.zoom * 1px),
-                                (self.mouse-y - root.pan-y)
-                                    / (EditorBridge.graph-surface-height * root.zoom * 1px),
-                                true);
+                            // Down-target disambiguation: classify the press point
+                            // with the synchronous hit-test (a pure transient
+                            // query -- no commit, no reprojection, so the capture
+                            // invariant holds) and record it. A press on EMPTY
+                            // canvas arms a marquee; a press on a node/port/wire
+                            // (or a raster control inside a node's rect) is left to
+                            // the existing raster click-through so its clicks are
+                            // never stolen. Node and port drags own their own
+                            // TouchAreas above nav, so nav never sees those presses.
+                            EditorBridge.graph-hit-test(
+                                (self.mouse-x - root.pan-x) / root.zoom / 1px,
+                                (self.mouse-y - root.pan-y) / root.zoom / 1px);
+                            EditorBridge.graph-html-down-target = EditorBridge.graph-hover-kind;
+                            if (EditorBridge.graph-html-down-target == ""
+                                && !root.wire-drag-active) {
+                                root.marquee-armed = true;
+                                root.marquee-active = false;
+                                root.marquee-press-x = self.mouse-x;
+                                root.marquee-press-y = self.mouse-y;
+                                root.marquee-cursor-x = self.mouse-x;
+                                root.marquee-cursor-y = self.mouse-y;
+                                root.marquee-additive = event.modifiers.shift;
+                            } else {
+                                EditorBridge.graph-html-pointer(
+                                    "down",
+                                    (self.mouse-x - root.pan-x)
+                                        / (EditorBridge.graph-surface-width * root.zoom * 1px),
+                                    (self.mouse-y - root.pan-y)
+                                        / (EditorBridge.graph-surface-height * root.zoom * 1px),
+                                    true);
+                            }
                         }
                     } else if (event.kind == PointerEventKind.up
                         || event.kind == PointerEventKind.cancel) {
@@ -613,7 +657,33 @@ export component GraphPanel inherits Rectangle {
                             } else {
                                 root.commit-viewport();
                             }
+                        } else if (root.marquee-armed || root.marquee-active) {
+                            // Marquee release: this is the ONLY marquee commit --
+                            // the down/move branches stayed transient, honouring the
+                            // capture invariant. A crossed-threshold up converts the
+                            // screen-space band to surface coords and commits the set
+                            // selection; a sub-threshold up on empty canvas preserves
+                            // today's click-on-empty clear-selection; a cancel drops
+                            // the band without committing anything.
+                            if (root.marquee-active
+                                && event.kind == PointerEventKind.up) {
+                                root.marquee-cursor-x = self.mouse-x;
+                                root.marquee-cursor-y = self.mouse-y;
+                                EditorBridge.graph-marquee-select(
+                                    (root.marquee-min-x - root.pan-x) / root.zoom / 1px,
+                                    (root.marquee-min-y - root.pan-y) / root.zoom / 1px,
+                                    (root.marquee-max-x - root.marquee-min-x) / root.zoom / 1px,
+                                    (root.marquee-max-y - root.marquee-min-y) / root.zoom / 1px,
+                                    root.marquee-additive);
+                            } else if (event.kind == PointerEventKind.up) {
+                                EditorBridge.graph-select-element("", "", false);
+                            }
+                            root.marquee-armed = false;
+                            root.marquee-active = false;
                         } else if (event.button == PointerEventButton.left) {
+                            // Carry the shift modifier so a raster click-select on a
+                            // node body is additive, matching the header handle.
+                            EditorBridge.graph-html-select-additive = event.modifiers.shift;
                             EditorBridge.graph-html-pointer(
                                 event.kind == PointerEventKind.cancel ? "cancel" : "up",
                                 (self.mouse-x - root.pan-x)
@@ -643,6 +713,19 @@ export component GraphPanel inherits Rectangle {
                         root.pan-moved = true;
                         EditorBridge.graph-pan-x = (root.pan-origin-x + self.mouse-x - root.pan-pointer-x) / 1px;
                         EditorBridge.graph-pan-y = (root.pan-origin-y + self.mouse-y - root.pan-pointer-y) / 1px;
+                    } else if (root.marquee-armed) {
+                        // Marquee drag: track the band in screen space and promote
+                        // it to active past the 4px threshold. Pure local state --
+                        // it never commits or reprojects (the capture invariant).
+                        root.marquee-cursor-x = self.mouse-x;
+                        root.marquee-cursor-y = self.mouse-y;
+                        if (!root.marquee-active
+                            && (self.mouse-x - root.marquee-press-x > 4px
+                                || self.mouse-x - root.marquee-press-x < -4px
+                                || self.mouse-y - root.marquee-press-y > 4px
+                                || self.mouse-y - root.marquee-press-y < -4px)) {
+                            root.marquee-active = true;
+                        }
                     } else {
                         EditorBridge.graph-html-pointer(
                             "move",
@@ -956,6 +1039,20 @@ export component GraphPanel inherits Rectangle {
                     text: port.label + " : " + port.type-label;
                     shown: port-cell.tip-ready;
                 }
+            }
+
+            // Rubber-band marquee overlay, drawn above every other overlay while a
+            // marquee is active. It lives in canvas (screen) space -- the band is
+            // tracked in panel coords and only converted to surface space at
+            // release -- so it stays crisp at any zoom without a raster round-trip.
+            if root.marquee-active: Rectangle {
+                x: root.marquee-min-x;
+                y: root.marquee-min-y;
+                width: root.marquee-max-x - root.marquee-min-x;
+                height: root.marquee-max-y - root.marquee-min-y;
+                background: #ffffff14;
+                border-width: 1px;
+                border-color: #505050;
             }
         }
 

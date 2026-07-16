@@ -14,7 +14,8 @@ use crate::{EditorBridge, MainWindow};
 
 use super::command_helpers::run_command;
 use super::graph_surface::{
-    dispatch_graph_html_key, dispatch_graph_html_pointer, graph_hit_at_surface,
+    dispatch_graph_html_key, dispatch_graph_html_pointer, graph_elements_in_rect_surface,
+    graph_hit_at_surface,
 };
 
 pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
@@ -29,6 +30,24 @@ pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
             };
             run_command(&host, &window, |service| {
                 service.select_graph_element_by_id(kind.as_str(), id.as_str(), additive)
+            });
+        }
+    });
+
+    bridge.on_graph_marquee_select({
+        let weak = window.as_weak();
+        let host = Rc::clone(host);
+        move |x, y, w, h, additive| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            // Classify the band against the last projection's geometry first
+            // (pure thread-local query, no borrow), then commit the set selection
+            // in one transaction. This fires on RELEASE only, so committing here
+            // never disturbs the capture invariant.
+            let elements = graph_elements_in_rect_surface(x, y, w, h);
+            run_command(&host, &window, |service| {
+                service.select_graph_elements(elements, additive)
             });
         }
     });
@@ -215,8 +234,14 @@ pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
                 interaction.target_role.as_deref(),
                 interaction.target_id.as_deref(),
             ) {
+                // A raster target select honours the shift modifier captured at
+                // release, so shift+click on a node body unions like the header
+                // handle. An empty target still clears (additive is meaningless).
+                let additive = window
+                    .global::<EditorBridge>()
+                    .get_graph_html_select_additive();
                 run_command(&host, &window, |service| {
-                    service.select_graph_element_by_id(role, id, false)
+                    service.select_graph_element_by_id(role, id, additive)
                 });
             } else {
                 run_command(&host, &window, |service| {

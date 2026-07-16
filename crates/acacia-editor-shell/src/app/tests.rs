@@ -5699,6 +5699,88 @@ fn graph_wire_drag_commits_connection_only_on_release() {
     );
 }
 
+/// The marquee gesture obeys the same capture invariant as the node and wire
+/// drags: a press over empty canvas arms only local state, the moved handler
+/// tracks the band without crossing the bridge, and the set selection is
+/// committed solely on release. Committing on pointer-down (or during the drag)
+/// would reproject the graph rows and destroy nav's pointer capture before the
+/// band could resolve.
+#[test]
+fn graph_marquee_commits_selection_only_on_release() {
+    let panel = include_str!("../../ui/panels/graph.slint");
+
+    // Pointer-down region: the down-target disambiguation arms the marquee, but
+    // must not commit or reproject. Bounded to nav's pointer-up branch.
+    let down_start = panel
+        .find("// Down-target disambiguation:")
+        .expect("the marquee must document its down-target disambiguation");
+    let up_start = panel[down_start..]
+        .find("} else if (event.kind == PointerEventKind.up")
+        .map(|offset| down_start + offset)
+        .expect("nav must have a pointer-up branch");
+    let pointer_down = &panel[down_start..up_start];
+    assert!(pointer_down.contains("root.marquee-armed = true;"));
+    assert!(
+        !pointer_down.contains("EditorBridge.graph-marquee-select("),
+        "pointer-down must not commit the marquee (it would drop pointer capture)"
+    );
+
+    // Release region: from the marquee-release marker to the idle-move branch. It
+    // is the sole site of the graph-marquee-select commit.
+    let release_start = panel
+        .find("// Marquee release:")
+        .expect("the marquee must document its release branch");
+    let release_end = panel[release_start..]
+        .find("} else if (event.kind == PointerEventKind.move)")
+        .map(|offset| release_start + offset)
+        .expect("the pointer-up branch must precede the idle-move branch");
+    let release = &panel[release_start..release_end];
+    assert!(
+        release.contains("EditorBridge.graph-marquee-select("),
+        "the release branch must commit the set selection through the service gate"
+    );
+
+    // Moved region: from the marquee-drag marker to the raster-move fallback. It
+    // tracks the band only; it never crosses the bridge.
+    let moved_start = panel
+        .find("// Marquee drag:")
+        .expect("the marquee must have a moved handler");
+    let moved_end = panel[moved_start..]
+        .find("EditorBridge.graph-html-pointer(")
+        .map(|offset| moved_start + offset)
+        .expect("the raster-move fallback must follow the marquee drag branch");
+    let moved = &panel[moved_start..moved_end];
+    assert!(
+        !moved.contains("EditorBridge.graph-marquee-select("),
+        "the moved handler must stay transient (no selection commit)"
+    );
+
+    // The panel invokes graph-marquee-select exactly once: on release.
+    assert_eq!(
+        panel.matches("EditorBridge.graph-marquee-select(").count(),
+        1,
+        "the marquee must commit exactly once, on release"
+    );
+
+    // The handler classifies the band with the pure geometry query and commits a
+    // single set-selection transaction.
+    let actions = include_str!("graph_actions.rs");
+    let handler = actions
+        .find("bridge.on_graph_marquee_select")
+        .expect("the marquee handler must be wired");
+    let rest = &actions[handler + "bridge.on_graph_marquee_select".len()..];
+    let end = rest.find("bridge.on_").unwrap_or(rest.len());
+    let body = &rest[..end];
+    assert!(
+        body.contains("graph_elements_in_rect_surface"),
+        "the marquee handler must classify the band through the pure geometry query"
+    );
+    assert!(
+        body.contains("service.select_graph_elements"),
+        "the marquee handler must commit the set selection through the service"
+    );
+}
+
 /// INVARIANT: the graph-hit-test handler is a transient hover query. It must
 /// publish the hover props (kind/id + the hovered wire id) WITHOUT committing an
 /// editor command or reprojecting -- a `run_command` here would rebuild the row

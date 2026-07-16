@@ -22,8 +22,8 @@ use acacia_graph::{DescriptorKey, GraphElementId, PortDirection};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::graph_projection::{
-    graph_hit_at, graph_wire_at, AuthoredGraphViewProvider, GraphHit, GraphHtmlProjection,
-    GraphHtmlProjector, GraphRect, GraphWireProjection,
+    graph_elements_in_rect, graph_hit_at, graph_wire_at, AuthoredGraphViewProvider, GraphHit,
+    GraphHtmlProjection, GraphHtmlProjector, GraphRect, GraphWireProjection,
 };
 use crate::{
     EditorBridge, GraphCreateRow, GraphGroupRow, GraphNodeRow, GraphNoteRow, GraphPortRow,
@@ -693,6 +693,31 @@ pub(super) fn graph_hit_at_surface(point: [f32; 2]) -> GraphHit {
         slot.borrow()
             .as_ref()
             .map(|projection| graph_hit_at(&projection.element_rects, &projection.wires, point))
+            .unwrap_or_default()
+    })
+}
+
+/// Marquee hit-test over the last pushed projection: the top-level elements whose
+/// rects intersect the surface-space band `(x, y, w, h)`. Like
+/// `graph_hit_at_surface` this is pure with respect to the editor -- it reads the
+/// thread-local geometry and never touches the service or reprojects -- so the
+/// `graph-marquee-select` release handler can classify the band without a borrow.
+pub(super) fn graph_elements_in_rect_surface(
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+) -> Vec<GraphElementId> {
+    let band = GraphRect {
+        x,
+        y,
+        width: w,
+        height: h,
+    };
+    GRAPH_HIT_PROJECTION.with(|slot| {
+        slot.borrow()
+            .as_ref()
+            .map(|projection| graph_elements_in_rect(&projection.element_rects, band))
             .unwrap_or_default()
     })
 }

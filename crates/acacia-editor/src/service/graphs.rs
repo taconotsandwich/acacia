@@ -438,6 +438,44 @@ impl EditorService {
         self.select_graph_element(element, additive)
     }
 
+    /// Set-based selection for marquee and multi-select gestures: replace the
+    /// selection with `elements` (or union them in when `additive`). Validated
+    /// and routed through the same view-state path as the single-element select
+    /// so the primary/selection invariants stay identical. An unknown element
+    /// rejects the whole set, exactly as `select_graph_element` rejects one.
+    pub fn select_graph_elements(
+        &mut self,
+        elements: Vec<GraphElementId>,
+        additive: bool,
+    ) -> EditorCommandResult {
+        let Some(session) = self.graph_session.as_ref() else {
+            return self
+                .report_graph_error("Graph selection failed", GraphAuthoringError::NoOpenGraph);
+        };
+        if let Some(invalid) = elements
+            .iter()
+            .find(|element| !session.contains_element(**element))
+        {
+            let invalid = invalid.uuid().to_string();
+            return self.report_graph_error(
+                "Graph selection failed",
+                GraphAuthoringError::InvalidElementId(invalid),
+            );
+        }
+        // Re-borrow mutably now that every element is known-valid; the immutable
+        // borrow above ends here.
+        self.graph_session
+            .as_mut()
+            .expect("graph session present")
+            .view_mut()
+            .set_selection_many(elements, additive);
+        EditorCommandResult::succeeded(
+            "Graph selection updated.",
+            "graph",
+            vec![EditorRefreshHint::Inspector, EditorRefreshHint::Assets],
+        )
+    }
+
     pub fn delete_selected_graph_elements(
         &mut self,
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
@@ -2183,5 +2221,119 @@ mod tests {
             .disconnect_graph_port_edges(&fixture.port_b_in.to_string());
         assert_eq!(noop.status, EditorCommandStatus::NoOp);
         assert!(outcome.is_none());
+    }
+
+    /// Three unconnected test-domain nodes, exposing their element ids in the
+    /// order they were authored, for set-selection coverage.
+    fn graph_multi_node_fixture() -> (tempfile::TempDir, EditorService, Vec<GraphElementId>) {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+        let source_file = project_dir.join("assets/graphs/multi.acaciadata");
+        std::fs::create_dir_all(source_file.parent().unwrap()).unwrap();
+
+        let make_node = |position: [f32; 2]| GraphNode {
+            id: NodeId::new(),
+            kind: descriptor("test.editor.node").unwrap(),
+            kind_version: 1,
+            position,
+            authored_size: None,
+            parent: None,
+            properties: Default::default(),
+            ports: Vec::new(),
+            extensions: Default::default(),
+        };
+        let node_a = make_node([0.0, 0.0]);
+        let node_b = make_node([200.0, 0.0]);
+        let node_c = make_node([400.0, 0.0]);
+        let ids = vec![
+            GraphElementId::Node(node_a.id),
+            GraphElementId::Node(node_b.id),
+            GraphElementId::Node(node_c.id),
+        ];
+        let mut document =
+            GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
+        document.nodes = vec![node_a, node_b, node_c];
+
+        let canonical = GraphSourceDocument::from_graph(document).unwrap();
+        std::fs::write(&source_file, canonical.source_bytes()).unwrap();
+
+        let refreshed = service.refresh_assets();
+        assert_eq!(refreshed.status, EditorCommandStatus::Succeeded);
+        let asset_id = service
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/graphs/multi.acaciadata")
+            .unwrap()
+            .id
+            .clone();
+        assert_eq!(
+            service.select_asset(&asset_id).status,
+            EditorCommandStatus::Succeeded
+        );
+        (temp, service, ids)
+    }
+
+    #[test]
+    fn select_graph_elements_replaces_unions_and_tracks_primary() {
+        use std::collections::BTreeSet;
+
+        let (_temp, mut service, ids) = graph_multi_node_fixture();
+        let selection = |service: &EditorService| service.graph_snapshot().unwrap().view.selection;
+        let primary = |service: &EditorService| service.graph_snapshot().unwrap().view.primary;
+
+        // A non-additive replace sets the selection exactly and recomputes the
+        // primary to the greatest new element -- even when a different element was
+        // previously primary (mirrors the single-select `next_back` fallback).
+        assert_eq!(
+            service.select_graph_elements(vec![ids[0]], false).status,
+            EditorCommandStatus::Succeeded
+        );
+        let replace = service.select_graph_elements(vec![ids[1], ids[2]], false);
+        assert_eq!(replace.status, EditorCommandStatus::Succeeded);
+        assert_eq!(
+            selection(&service),
+            [ids[1], ids[2]].into_iter().collect::<BTreeSet<_>>()
+        );
+        assert_eq!(primary(&service), [ids[1], ids[2]].into_iter().max());
+
+        // Additive union brings elements in without toggling and keeps a surviving
+        // primary. Start from a single-element selection so its primary is known.
+        service.select_graph_elements(vec![ids[1]], false);
+        let union = service.select_graph_elements(vec![ids[0], ids[2]], true);
+        assert_eq!(union.status, EditorCommandStatus::Succeeded);
+        assert_eq!(
+            selection(&service),
+            ids.iter().copied().collect::<BTreeSet<_>>()
+        );
+        assert_eq!(primary(&service), Some(ids[1]));
+
+        // Unlike the single-select additive path (which toggles), re-covering an
+        // already-selected element with a union leaves it selected.
+        service.select_graph_elements(vec![ids[1]], true);
+        assert!(selection(&service).contains(&ids[1]));
+
+        // An empty additive union is a no-op: selection and primary are unchanged.
+        service.select_graph_elements(vec![ids[0]], false);
+        service.select_graph_elements(Vec::new(), true);
+        assert_eq!(
+            selection(&service),
+            [ids[0]].into_iter().collect::<BTreeSet<_>>()
+        );
+        assert_eq!(primary(&service), Some(ids[0]));
+
+        // An empty non-additive replace clears the selection and the primary.
+        service.select_graph_elements(ids.clone(), false);
+        let clear = service.select_graph_elements(Vec::new(), false);
+        assert_eq!(clear.status, EditorCommandStatus::Succeeded);
+        assert!(selection(&service).is_empty());
+        assert_eq!(primary(&service), None);
+
+        // A set containing an unknown element is rejected whole, exactly as the
+        // single-element select rejects one bad id.
+        let bogus = GraphElementId::Node(NodeId::new());
+        let rejected = service.select_graph_elements(vec![ids[0], bogus], false);
+        assert_eq!(rejected.status, EditorCommandStatus::Failed);
     }
 }

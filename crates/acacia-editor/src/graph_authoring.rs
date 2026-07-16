@@ -55,6 +55,30 @@ impl GraphViewState {
         }
     }
 
+    /// Replace (or, when `additive`, union into) the selection with a set of
+    /// elements. Mirrors `set_selection`'s primary rule: a surviving primary is
+    /// kept, otherwise the greatest remaining element becomes primary (the same
+    /// `next_back` fallback `retain_existing` and the single-select toggle-off
+    /// path already use). Unlike the single-element additive path this never
+    /// toggles -- a marquee unions, so re-covering a selected element leaves it
+    /// selected.
+    pub fn set_selection_many(
+        &mut self,
+        elements: impl IntoIterator<Item = GraphElementId>,
+        additive: bool,
+    ) {
+        if !additive {
+            self.selection.clear();
+        }
+        for element in elements {
+            self.selection.insert(element);
+        }
+        match self.primary {
+            Some(primary) if self.selection.contains(&primary) => {}
+            _ => self.primary = self.selection.iter().next_back().copied(),
+        }
+    }
+
     pub fn retain_existing(&mut self, document: &GraphDocument) {
         self.selection
             .retain(|element| document_contains_element(document, *element));

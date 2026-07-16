@@ -1136,6 +1136,38 @@ fn rect_contains(rect: &GraphRect, point: [f32; 2]) -> bool {
         && point[1] <= rect.y + rect.height
 }
 
+/// Every top-level canvas element whose rect intersects the marquee `band`, in
+/// stable id order. Same surface coordinate space as `graph_hit_at`.
+///
+/// Only nodes, groups and notes participate. Ports are sub-parts of a node -- a
+/// rubber-band over a node must not also scoop up its ports -- and an edge's rect
+/// is the loose bounding box of a curved wire, whose overlap does not imply the
+/// curve actually crosses the band, so both are excluded. Intersection is
+/// inclusive of touching edges, matching `rect_contains`'s treatment of a rect
+/// boundary as inside.
+pub(crate) fn graph_elements_in_rect(
+    element_rects: &BTreeMap<GraphElementId, GraphRect>,
+    band: GraphRect,
+) -> Vec<GraphElementId> {
+    element_rects
+        .iter()
+        .filter(|(element, _)| {
+            matches!(
+                element,
+                GraphElementId::Node(_) | GraphElementId::Group(_) | GraphElementId::Note(_)
+            )
+        })
+        .filter(|(_, rect)| rects_intersect(rect, &band))
+        .map(|(element, _)| *element)
+        .collect()
+}
+
+/// Inclusive rectangle overlap: two rects intersect when they overlap or merely
+/// touch at an edge, matching `rect_contains`'s inclusive point test.
+fn rects_intersect(a: &GraphRect, b: &GraphRect) -> bool {
+    a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height
+}
+
 fn cubic_point(
     start: [f32; 2],
     control_a: [f32; 2],
@@ -1900,5 +1932,139 @@ mod tests {
         let note_hit = graph_hit_at(&rects, &wires, [205.0, 205.0]);
         assert_eq!(note_hit.kind, "note");
         assert_eq!(note_hit.id, note_id.to_string());
+    }
+
+    #[test]
+    fn graph_elements_in_rect_selects_top_level_and_excludes_ports_and_edges() {
+        let graph = rich_graph();
+        let node_id = graph.nodes[0].id;
+        let port_id = graph.nodes[0].ports[0].id;
+        let group_id = graph.groups[0].id;
+        let note_id = graph.notes[0].id;
+        let edge_id = graph.edges[0].id;
+
+        let mut rects = BTreeMap::new();
+        rects.insert(
+            GraphElementId::Node(node_id),
+            GraphRect {
+                x: 100.0,
+                y: 100.0,
+                width: 40.0,
+                height: 20.0,
+            },
+        );
+        // A port nested inside the node's rect.
+        rects.insert(
+            GraphElementId::Port(port_id),
+            GraphRect {
+                x: 110.0,
+                y: 105.0,
+                width: 12.0,
+                height: 12.0,
+            },
+        );
+        rects.insert(
+            GraphElementId::Group(group_id),
+            GraphRect {
+                x: 300.0,
+                y: 300.0,
+                width: 80.0,
+                height: 80.0,
+            },
+        );
+        rects.insert(
+            GraphElementId::Note(note_id),
+            GraphRect {
+                x: 500.0,
+                y: 500.0,
+                width: 30.0,
+                height: 30.0,
+            },
+        );
+        // A wire's loose bounding box that spans well beyond the node.
+        rects.insert(
+            GraphElementId::Edge(edge_id),
+            GraphRect {
+                x: 100.0,
+                y: 100.0,
+                width: 500.0,
+                height: 500.0,
+            },
+        );
+
+        // A band over the node selects the node but not the port nested inside it,
+        // nor the edge whose bounding box also covers the band.
+        let node_band = GraphRect {
+            x: 90.0,
+            y: 90.0,
+            width: 60.0,
+            height: 40.0,
+        };
+        assert_eq!(
+            graph_elements_in_rect(&rects, node_band),
+            vec![GraphElementId::Node(node_id)]
+        );
+
+        // A band spanning every rect selects only the node, group and note, in
+        // stable id order (the BTreeMap key order).
+        let all_band = GraphRect {
+            x: 0.0,
+            y: 0.0,
+            width: 1000.0,
+            height: 1000.0,
+        };
+        let mut expected = vec![
+            GraphElementId::Node(node_id),
+            GraphElementId::Group(group_id),
+            GraphElementId::Note(note_id),
+        ];
+        expected.sort();
+        assert_eq!(graph_elements_in_rect(&rects, all_band), expected);
+
+        // A band far from every rect selects nothing.
+        let empty_band = GraphRect {
+            x: -1000.0,
+            y: -1000.0,
+            width: 10.0,
+            height: 10.0,
+        };
+        assert!(graph_elements_in_rect(&rects, empty_band).is_empty());
+    }
+
+    #[test]
+    fn graph_elements_in_rect_counts_edge_touching_as_intersecting() {
+        let node_id = rich_graph().nodes[0].id;
+        let mut rects = BTreeMap::new();
+        rects.insert(
+            GraphElementId::Node(node_id),
+            GraphRect {
+                x: 100.0,
+                y: 100.0,
+                width: 40.0,
+                height: 20.0,
+            },
+        );
+
+        // A band whose right edge exactly meets the node's left edge counts as an
+        // intersection (inclusive, matching rect_contains's boundary handling).
+        let touching = GraphRect {
+            x: 60.0,
+            y: 100.0,
+            width: 40.0,
+            height: 20.0,
+        };
+        assert_eq!(
+            graph_elements_in_rect(&rects, touching),
+            vec![GraphElementId::Node(node_id)]
+        );
+
+        // A hair short of touching selects nothing.
+        let apart = GraphRect {
+            x: 60.0,
+            y: 100.0,
+            width: 39.99,
+            height: 20.0,
+        };
+        assert!(graph_elements_in_rect(&rects, apart).is_empty());
     }
 }
