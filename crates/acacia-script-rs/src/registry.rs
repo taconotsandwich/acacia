@@ -2,9 +2,11 @@
 //!
 //! [`NativeScriptRegistry`] is plain (non-`repr(C)`) host-side Rust. It holds one
 //! [`ScriptTypeEntry`] per registered Rust script type: the script's identity,
-//! callback mask, blob-column size/align, lifecycle thunks, and declared-access
-//! lists. It is a *type* table only - per-instance state lives in blob columns
-//! that arrive in commit 4.
+//! callback mask, blob-column size/align, lifecycle thunks (construct / drop /
+//! clone / deserialize), and declared-access lists. It is a *type* table only -
+//! per-instance state lives in the dynamic ECS blob column that
+//! [`crate::storage::register_script_components`] registers for each type; that
+//! function also fills in each entry's [`ScriptTypeEntry::component_type_id`].
 //!
 //! [`NativeScriptRegistry::register_manifest`] consumes a [`ScriptManifest`]
 //! read across the plugin ABI, validates every record, and either registers all
@@ -25,25 +27,15 @@
 
 use std::collections::HashMap;
 
+use acacia_ecs::ComponentTypeId;
 use acacia_scripting_core::{CallbackMask, ScriptTypeId};
 
 use crate::abi::{
-    AccessList, CallbackThunk, ConstructThunk, DeserializeThunk, DropThunk, ScriptManifest,
-    ScriptRecord, SCRIPT_ABI_VERSION,
+    AccessList, CallbackThunk, CloneThunk, ConstructThunk, DeserializeThunk, DropThunk,
+    ScriptManifest, ScriptRecord, SCRIPT_ABI_VERSION,
 };
 use crate::identity::{ScriptName, ScriptNameError};
 use crate::mask::Callback;
-
-/// The host-issued component-type identifier for a script's blob column.
-///
-/// Filled by the host in commit 4 (`None` until then). This deliberately mirrors
-/// the layout of the engine's `acacia_core::ComponentTypeId(usize)` but is a
-/// *distinct* type, because this crate does not depend on `acacia-core` (deps
-/// stay `acacia-ecs` + `acacia-scripting-core` only). Plugin code never mints
-/// these - the host assigns them, so there is no process-global-static id
-/// landmine crossing the dylib boundary.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct HostComponentTypeId(pub usize);
 
 /// A claim on a [`ScriptTypeId`] by a *foreign* (non-Rust) scripting language,
 /// used to describe the other party in a cross-language collision.
@@ -133,13 +125,14 @@ pub struct ScriptTypeEntry {
     align: usize,
     construct: ConstructThunk,
     drop_in_place: DropThunk,
+    clone: CloneThunk,
     deserialize: DeserializeThunk,
     callbacks: [Option<CallbackThunk>; 8],
     component_reads: Vec<String>,
     component_writes: Vec<String>,
     resource_reads: Vec<String>,
     resource_writes: Vec<String>,
-    component_type_id: Option<HostComponentTypeId>,
+    component_type_id: Option<ComponentTypeId>,
 }
 
 impl ScriptTypeEntry {
@@ -176,6 +169,11 @@ impl ScriptTypeEntry {
     /// The in-place drop thunk.
     pub fn drop_in_place(&self) -> DropThunk {
         self.drop_in_place
+    }
+
+    /// The deep-clone thunk (prototype instantiation).
+    pub fn clone_thunk(&self) -> CloneThunk {
+        self.clone
     }
 
     /// The authored-field deserialize thunk.
@@ -218,9 +216,9 @@ impl ScriptTypeEntry {
             && self.resource_writes.is_empty()
     }
 
-    /// The host-issued component-type id for this script's blob column, or
-    /// `None` until the host assigns it in commit 4.
-    pub fn component_type_id(&self) -> Option<HostComponentTypeId> {
+    /// The host-issued [`ComponentTypeId`] for this script's blob column, or
+    /// `None` until [`crate::storage::register_script_components`] assigns it.
+    pub fn component_type_id(&self) -> Option<ComponentTypeId> {
         self.component_type_id
     }
 }
@@ -343,12 +341,13 @@ impl NativeScriptRegistry {
         Ok(())
     }
 
-    /// Assign the host-issued component-type id for a registered script (the
-    /// commit-4 seam). Errors if no script with `script` is registered.
+    /// Assign the host-issued [`ComponentTypeId`] for a registered script. Called
+    /// by [`crate::storage::register_script_components`] once it has minted the
+    /// script's dynamic id. Errors if no script with `script` is registered.
     pub fn assign_component_type_id(
         &mut self,
         script: ScriptTypeId,
-        id: HostComponentTypeId,
+        id: ComponentTypeId,
     ) -> Result<(), RegistryError> {
         match self.by_id.get_mut(&script) {
             Some(entry) => {
@@ -441,6 +440,7 @@ unsafe fn build_entry(record: &ScriptRecord) -> Result<ScriptTypeEntry, Registry
         align: record.align,
         construct: record.construct,
         drop_in_place: record.drop_in_place,
+        clone: record.clone,
         deserialize: record.deserialize,
         callbacks,
         component_reads,

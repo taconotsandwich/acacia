@@ -35,10 +35,14 @@ pub fn script(input: &ScriptInput) -> TokenStream {
         // enclosing module namespace.
         const _: () = {
             // `#[script]` requires `Default` (the construct thunk writes
-            // `T::default()`); surface a clear error when it is missing.
+            // `T::default()`) and `Clone` (the clone thunk deep-copies the blob
+            // column on prototype instantiation); surface a clear error naming the
+            // missing bound rather than a cryptic one from `make_record`.
             const _: fn() = || {
                 fn __assert_default<T: ::core::default::Default>() {}
+                fn __assert_clone<T: ::core::clone::Clone>() {}
                 __assert_default::<#ident>();
+                __assert_clone::<#ident>();
             };
 
             // Authored `#[field]` members, recorded for the commit-6 attach

@@ -24,7 +24,7 @@ use acacia_script_rs::{
 /// dispatched thunk proves it reached the *right* method. Bit `1 << i` matches
 /// `Callback::ALL[i]`.
 #[script]
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Full {
     fired: u32,
 }
@@ -72,7 +72,7 @@ impl OnDestroy for Full {
 
 /// A partial script: only `Update` + `OnDestroy`.
 #[script]
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Mover {
     ticks: u32,
     destroyed: bool,
@@ -92,7 +92,7 @@ impl OnDestroy for Mover {
 /// A zero-callback authored-data holder, with `#[field]` members that must be
 /// accepted and stripped.
 #[script]
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Holder {
     #[field]
     label: u32,
@@ -105,7 +105,7 @@ struct Holder {
 
 /// A migration rename: the derived name is *replaced* by `legacy::Widget`.
 #[script(rename = "legacy::Widget")]
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Renamed {
     _value: i32,
 }
@@ -117,7 +117,7 @@ struct Renamed {
     resource_read(Time),
     resource_write(Score)
 ))]
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Accessor {
     _hp: f32,
 }
@@ -125,8 +125,9 @@ struct Accessor {
 static DROP_COUNT: AtomicUsize = AtomicUsize::new(0);
 
 /// Bumps a global counter when dropped, so the construct/drop thunks can be
-/// observed.
-#[derive(Default)]
+/// observed. `Clone` is required because its owner `Spy` is a `#[script]` (and
+/// so must be `Clone`); cloning a spy makes an independent spy that drops once.
+#[derive(Default, Clone)]
 struct DropSpy;
 
 impl Drop for DropSpy {
@@ -137,7 +138,7 @@ impl Drop for DropSpy {
 
 /// A zero-callback script whose sole field is a drop spy.
 #[script]
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Spy {
     _spy: DropSpy,
 }

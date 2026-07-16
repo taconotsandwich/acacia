@@ -21,10 +21,16 @@
 //!   null-ness of every slot; the host [`crate::registry`] rejects any manifest
 //!   where they disagree.
 //!
-//! # Forward compatibility (this is `v1` and it is final)
+//! # Version stays `v1` across the pre-release
 //!
-//! Every field a later commit needs is present in `v1` from day one, so that
-//! commit 11 (declared-access scheduling) needs no ABI bump:
+//! Every field a later commit needs is present in `v1`, so that commit 11
+//! (declared-access scheduling) needs no ABI bump. Commit 4 *did* add one
+//! field - the [`CloneThunk`] the prototype-clone path needs (a script struct
+//! may own heap data, so a bitwise column copy would be unsound). Because this
+//! is a pre-release branch and no plugin ABI has shipped, that addition reuses
+//! version `1` rather than minting `2`: there is no old binary to stay
+//! compatible with. The forward-declared fields below still need no future
+//! bump:
 //!
 //! - The blob-column size/align a script's storage needs ([`ScriptRecord::size`]
 //!   / [`ScriptRecord::align`]) - consumed in commit 4.
@@ -81,6 +87,18 @@ pub type ConstructThunk = unsafe extern "C" fn(dst: *mut c_void);
 /// Drops one instance in place. Emitted as
 /// `unsafe extern "C" fn(inst) { core::ptr::drop_in_place(inst.cast::<S>()) }`.
 pub type DropThunk = unsafe extern "C" fn(instance: *mut c_void);
+
+/// Clones one instance: reads the live `src` and writes an independent clone
+/// into uninitialized, correctly-aligned, [`ScriptRecord::size`]-byte `dst`.
+/// Emitted as
+/// `unsafe extern "C" fn(src, dst) { dst.cast::<S>().write((*src.cast::<S>()).clone()) }`.
+///
+/// A script struct may own heap data (a `String`/`Vec` field), so an archetype
+/// blob column cannot be bitwise-copied when a prototype is instantiated. This
+/// thunk is registered as the dynamic component's clone glue (commit 4) so the
+/// engine's `clone_entity_recursive` deep-copies each script column instead of
+/// aliasing the source allocation. `#[script]` therefore requires `Clone`.
+pub type CloneThunk = unsafe extern "C" fn(src: *const c_void, dst: *mut c_void);
 
 /// Applies an authored field payload onto an already-constructed instance.
 ///
@@ -175,6 +193,8 @@ pub struct ScriptRecord {
     pub construct: ConstructThunk,
     /// In-place drop thunk. Always non-null.
     pub drop_in_place: DropThunk,
+    /// Deep-clone thunk backing prototype instantiation. Always non-null.
+    pub clone: CloneThunk,
     /// Authored-field deserialize thunk. Always non-null.
     pub deserialize: DeserializeThunk,
     /// `Awake` thunk, or null.
@@ -249,7 +269,7 @@ const PTR: usize = size_of::<usize>();
 const _: () = {
     assert!(size_of::<AccessName>() == 2 * PTR);
     assert!(size_of::<AccessList>() == 2 * PTR);
-    assert!(size_of::<ScriptRecord>() == 24 * PTR);
+    assert!(size_of::<ScriptRecord>() == 25 * PTR);
     assert!(size_of::<ScriptManifest>() == 3 * PTR);
 
     assert!(align_of::<AccessName>() == PTR);
@@ -264,6 +284,7 @@ const _: () = {
     assert!(size_of::<CallbackThunk>() == PTR);
     assert!(size_of::<ConstructThunk>() == PTR);
     assert!(size_of::<DropThunk>() == PTR);
+    assert!(size_of::<CloneThunk>() == PTR);
     assert!(size_of::<DeserializeThunk>() == PTR);
     assert!(size_of::<DeserializeStatus>() == size_of::<u32>());
 };
@@ -288,8 +309,9 @@ mod tests {
     #[test]
     fn record_size_and_align_pinned() {
         // Concrete pins for the 64-bit host, complementing the target-relative
-        // const assertions above.
-        assert_eq!(size_of::<ScriptRecord>(), 192);
+        // const assertions above. 200 = 192 (v1 through commit 3) + one pointer
+        // for the commit-4 clone thunk.
+        assert_eq!(size_of::<ScriptRecord>(), 200);
         assert_eq!(align_of::<ScriptRecord>(), 8);
     }
 
@@ -323,6 +345,18 @@ mod tests {
         let raw: usize = unsafe { core::mem::transmute::<OptCallbackThunk, usize>(some) };
         assert_ne!(raw, 0);
         assert_eq!(raw, f as usize);
+    }
+
+    #[test]
+    fn clone_thunk_is_a_pointer_sized_fn() {
+        // The clone thunk is an always-present slot (like construct/drop), not an
+        // Option, so it is bit-for-bit the function address. Pinning its size
+        // guards the `25 * PTR` record layout that adds it.
+        unsafe extern "C" fn noop_clone(_: *const c_void, _: *mut c_void) {}
+        let f: CloneThunk = noop_clone;
+        assert_eq!(size_of::<CloneThunk>(), size_of::<usize>());
+        // A fn pointer casts directly to its non-null code address.
+        assert_ne!(f as usize, 0);
     }
 
     #[test]

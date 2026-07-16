@@ -52,8 +52,9 @@ use crate::mask::Callback;
 // passes `crate = ::acacia_script_rs::__private::linkme` to linkme's element
 // macro, so linkme's own generated code resolves through this re-export too.
 pub use crate::abi::{
-    AccessList, AccessName, CallbackThunk, ConstructThunk, DeserializeStatus, DeserializeThunk,
-    DropThunk, OptCallbackThunk, ScriptManifest, ScriptRecord, SCRIPT_ABI_VERSION,
+    AccessList, AccessName, CallbackThunk, CloneThunk, ConstructThunk, DeserializeStatus,
+    DeserializeThunk, DropThunk, OptCallbackThunk, ScriptManifest, ScriptRecord,
+    SCRIPT_ABI_VERSION,
 };
 pub use ::linkme;
 
@@ -98,7 +99,11 @@ pub fn scripts_manifest() -> *const ScriptManifest {
 /// its slot is `Some`), so the mask and the slots are single-sourced and can
 /// never drift - the very invariant the host registry re-checks and rejects.
 /// `slots` and the mask iteration are both in [`Callback::ALL`] order.
-pub fn make_record<T: Default>(
+///
+/// `T: Clone` is required (alongside `Default`) because the record carries a
+/// deep-clone thunk: the blob column storing `T` is deep-copied, not
+/// bitwise-copied, when a prototype is instantiated (commit 4).
+pub fn make_record<T: Default + Clone>(
     name: &'static str,
     slots: [OptCallbackThunk; 8],
     access: [AccessList; 4],
@@ -118,6 +123,7 @@ pub fn make_record<T: Default>(
         align: core::mem::align_of::<T>(),
         construct: construct_thunk::<T>,
         drop_in_place: drop_thunk::<T>,
+        clone: clone_thunk::<T>,
         deserialize: deserialize_thunk::<T>,
         awake: slots[0],
         on_enable: slots[1],
@@ -166,6 +172,21 @@ pub unsafe extern "C" fn construct_thunk<T: Default>(dst: *mut c_void) {
 pub unsafe extern "C" fn drop_thunk<T>(inst: *mut c_void) {
     // SAFETY: `inst` points to a live, initialized `T` per the ABI.
     unsafe { core::ptr::drop_in_place(inst as *mut T) }
+}
+
+/// Deep-clone a `T` from `src` into caller-provided storage. The always-present
+/// clone thunk; requires `T: Clone` (the second `#[script]` requirement). Backs
+/// the dynamic component's clone glue so prototype instantiation deep-copies the
+/// script blob column instead of aliasing the source's heap allocations.
+pub unsafe extern "C" fn clone_thunk<T: Clone>(src: *const c_void, dst: *mut c_void) {
+    // SAFETY: `src` points to a live, initialized `T`; `dst` points to
+    // `size_of::<T>()` bytes aligned to `align_of::<T>()` per the ABI. We read a
+    // shared reference to clone `src` (never moving out of it), then `write` the
+    // clone into `dst` without dropping the uninitialized destination bytes.
+    unsafe {
+        let cloned = (*(src as *const T)).clone();
+        core::ptr::write(dst as *mut T, cloned);
+    }
 }
 
 /// Apply an authored-field payload onto an instance.

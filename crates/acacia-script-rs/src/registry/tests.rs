@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use core::ffi::c_void;
 
-use acacia_ecs::Entity;
+use acacia_ecs::{ComponentTypeId, Entity};
 use acacia_scripting_core::{CallbackMask, ScriptTypeId};
 
 use super::*;
@@ -21,7 +21,7 @@ use crate::mask::Callback;
 
 // ---- A real test script and its hand-written ABI thunks --------------------
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Mover {
     ticks: u32,
 }
@@ -38,6 +38,10 @@ unsafe extern "C" fn mover_construct(dst: *mut c_void) {
 
 unsafe extern "C" fn mover_drop(inst: *mut c_void) {
     std::ptr::drop_in_place(inst.cast::<Mover>());
+}
+
+unsafe extern "C" fn mover_clone(src: *const c_void, dst: *mut c_void) {
+    dst.cast::<Mover>().write((*src.cast::<Mover>()).clone());
 }
 
 unsafe extern "C" fn mover_deserialize(
@@ -62,6 +66,7 @@ fn bare_record(name: &'static str) -> ScriptRecord {
         align: align_of::<Mover>(),
         construct: mover_construct,
         drop_in_place: mover_drop,
+        clone: mover_clone,
         deserialize: mover_deserialize,
         awake: None,
         on_enable: None,
@@ -139,7 +144,7 @@ fn round_trip_registers_and_thunks_work() {
 
 #[test]
 fn size_and_align_recorded_correctly() {
-    #[derive(Default)]
+    #[derive(Default, Clone)]
     struct Bulky {
         _a: u64,
         _b: [u8; 5],
@@ -149,6 +154,9 @@ fn size_and_align_recorded_correctly() {
     }
     unsafe extern "C" fn dtor(inst: *mut c_void) {
         std::ptr::drop_in_place(inst.cast::<Bulky>());
+    }
+    unsafe extern "C" fn cln(src: *const c_void, dst: *mut c_void) {
+        dst.cast::<Bulky>().write((*src.cast::<Bulky>()).clone());
     }
     unsafe extern "C" fn de(_: *mut c_void, _: *const u8, _: usize) -> DeserializeStatus {
         DeserializeStatus::OK
@@ -162,6 +170,7 @@ fn size_and_align_recorded_correctly() {
         align: align_of::<Bulky>(),
         construct: ctor,
         drop_in_place: dtor,
+        clone: cln,
         deserialize: de,
         ..bare_record("test_game::Bulky")
     };
@@ -521,7 +530,7 @@ fn bad_second_record_registers_nothing() {
 
 static DROP_SPY_COUNT: AtomicUsize = AtomicUsize::new(0);
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct DropSpy {
     _armed: bool,
 }
@@ -540,6 +549,10 @@ fn drop_thunk_runs_destructor() {
     unsafe extern "C" fn dtor(inst: *mut c_void) {
         std::ptr::drop_in_place(inst.cast::<DropSpy>());
     }
+    unsafe extern "C" fn cln(src: *const c_void, dst: *mut c_void) {
+        dst.cast::<DropSpy>()
+            .write((*src.cast::<DropSpy>()).clone());
+    }
     unsafe extern "C" fn de(_: *mut c_void, _: *const u8, _: usize) -> DeserializeStatus {
         DeserializeStatus::OK
     }
@@ -552,6 +565,7 @@ fn drop_thunk_runs_destructor() {
         align: align_of::<DropSpy>(),
         construct: ctor,
         drop_in_place: dtor,
+        clone: cln,
         deserialize: de,
         ..bare_record("test_game::DropSpy")
     };
@@ -576,6 +590,86 @@ fn drop_thunk_runs_destructor() {
     assert_eq!(DROP_SPY_COUNT.load(Ordering::SeqCst), before + 1);
 }
 
+// ---- Clone thunk deep-copies heap-owning state -----------------------------
+
+static CLONE_DROP_COUNT: AtomicUsize = AtomicUsize::new(0);
+
+/// A heap-owning script whose `Drop` bumps a counter, so a clone that shares
+/// (rather than deep-copies) the allocation would double-free and skew the count.
+#[derive(Default, Clone)]
+struct Heapy {
+    tag: String,
+}
+
+impl Drop for Heapy {
+    fn drop(&mut self) {
+        CLONE_DROP_COUNT.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+#[test]
+fn clone_thunk_deep_copies_and_is_independent() {
+    unsafe extern "C" fn ctor(dst: *mut c_void) {
+        dst.cast::<Heapy>().write(Heapy::default());
+    }
+    unsafe extern "C" fn dtor(inst: *mut c_void) {
+        std::ptr::drop_in_place(inst.cast::<Heapy>());
+    }
+    unsafe extern "C" fn cln(src: *const c_void, dst: *mut c_void) {
+        dst.cast::<Heapy>().write((*src.cast::<Heapy>()).clone());
+    }
+    unsafe extern "C" fn de(_: *mut c_void, _: *const u8, _: usize) -> DeserializeStatus {
+        DeserializeStatus::OK
+    }
+
+    let name = "test_game::Heapy";
+    let record = ScriptRecord {
+        name_ptr: name.as_ptr(),
+        name_len: name.len(),
+        size: size_of::<Heapy>(),
+        align: align_of::<Heapy>(),
+        construct: ctor,
+        drop_in_place: dtor,
+        clone: cln,
+        deserialize: de,
+        ..bare_record("test_game::Heapy")
+    };
+    let records = [record];
+    let m = manifest(&records);
+
+    let mut registry = NativeScriptRegistry::new();
+    // SAFETY: valid manifest for the call.
+    unsafe { registry.register_manifest(&m, None) }.unwrap();
+    let entry = registry
+        .get(ScriptTypeId::from_name("test_game::Heapy"))
+        .unwrap();
+
+    CLONE_DROP_COUNT.store(0, Ordering::SeqCst);
+    let mut src = MaybeUninit::<Heapy>::uninit();
+    let mut dst = MaybeUninit::<Heapy>::uninit();
+    let sp = src.as_mut_ptr().cast::<c_void>();
+    let dp = dst.as_mut_ptr().cast::<c_void>();
+    // SAFETY: construct `src`, seed its heap string, deep-clone into `dst`,
+    // mutate each independently, then drop both exactly once.
+    unsafe {
+        (entry.construct())(sp);
+        (*src.as_mut_ptr()).tag.push_str("original");
+        (entry.clone_thunk())(sp.cast_const(), dp);
+
+        // The clone owns an independent allocation: mutating one leaves the other.
+        (*src.as_mut_ptr()).tag.push_str("-mutated");
+        assert_eq!((*dst.as_ptr()).tag, "original");
+        assert_eq!((*src.as_ptr()).tag, "original-mutated");
+
+        (entry.drop_in_place())(sp);
+        (entry.drop_in_place())(dp);
+    }
+    // Two live values, dropped once each: exactly two Drops and no double-free
+    // (which, under a shared allocation, would either abort or leave a leaked
+    // count. The exact `2` proves independent ownership).
+    assert_eq!(CLONE_DROP_COUNT.load(Ordering::SeqCst), 2);
+}
+
 // ---- assign_component_type_id seam (commit-4 slot) -------------------------
 
 #[test]
@@ -589,17 +683,17 @@ fn assign_component_type_id_fills_the_slot() {
     let id = ScriptTypeId::from_name("test_game::Mover");
     assert!(registry.get(id).unwrap().component_type_id().is_none());
     registry
-        .assign_component_type_id(id, HostComponentTypeId(7))
+        .assign_component_type_id(id, ComponentTypeId(7))
         .unwrap();
     assert_eq!(
         registry.get(id).unwrap().component_type_id(),
-        Some(HostComponentTypeId(7))
+        Some(ComponentTypeId(7))
     );
 
     // Assigning to an unknown script is a hard error.
     let unknown = ScriptTypeId::from_name("test_game::Ghost");
     let err = registry
-        .assign_component_type_id(unknown, HostComponentTypeId(1))
+        .assign_component_type_id(unknown, ComponentTypeId(1))
         .unwrap_err();
     assert_eq!(err, RegistryError::NotRegistered { id: unknown });
 }

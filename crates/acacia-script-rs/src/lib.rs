@@ -1,8 +1,10 @@
 //! Rust scripts as first-class equivalents of C# `AcaciaScript`s.
 //!
-//! A Rust script is a plain, [`Default`]-constructible struct. Its authored
-//! fields are the script's data; its behaviour is expressed by *opting in* to
-//! lifecycle callbacks. This mirrors the C# model one-for-one:
+//! A Rust script is a plain [`Default`]- and [`Clone`]-able struct (the blob
+//! column default-constructs each instance and deep-clones it on prototype
+//! instantiation). Its authored fields are the script's data; its behaviour is
+//! expressed by *opting in* to lifecycle callbacks. This mirrors the C# model
+//! one-for-one:
 //!
 //! - **Opt-in like C# interfaces.** Each lifecycle callback is a single-method
 //!   trait ([`Awake`], [`OnEnable`], [`Start`], [`Update`], [`FixedUpdate`],
@@ -22,11 +24,12 @@
 //! This crate is the runtime-side substrate plus the author-facing macros. It
 //! carries the versioned plugin ABI ([`abi`]) - the single `_acacia_scripts_v1`
 //! symbol, its `repr(C)` manifest, and the `extern "C"` thunk shapes - the
-//! host-side type table that consumes it ([`registry`]), and the [`script`] /
-//! [`export_scripts`] macros game code actually writes (re-exported from
-//! `acacia-script-rs-derive`; their runtime support lives in the hidden
-//! `__private` module). The blob storage and boot wiring land in later commits.
-//! Nothing here depends on the managed lifecycle machinery in
+//! host-side type table that consumes it ([`registry`]), the [`storage`] module
+//! that registers each script type as a dynamic ECS blob column, and the
+//! [`script`] / [`export_scripts`] macros game code actually writes (re-exported
+//! from `acacia-script-rs-derive`; their runtime support lives in the hidden
+//! `__private` module). The boot wiring that drives all of this lands in a later
+//! commit. Nothing here depends on the managed lifecycle machinery in
 //! `acacia-scripting-ffi`; the only engine deps are [`acacia_ecs`] and
 //! [`acacia_scripting_core`], both strip-survivors.
 //!
@@ -36,7 +39,7 @@
 //! use acacia_script_rs::{script, export_scripts, ScriptCtx, Update};
 //!
 //! #[script]
-//! #[derive(Default)]
+//! #[derive(Default, Clone)]
 //! struct Spinner {
 //!     #[field]
 //!     speed: f32,
@@ -58,6 +61,7 @@ pub mod ctx;
 pub mod identity;
 pub mod mask;
 pub mod registry;
+pub mod storage;
 
 #[doc(hidden)]
 #[path = "export.rs"]
@@ -80,9 +84,10 @@ pub use ctx::ScriptCtx;
 pub use identity::{ScriptName, ScriptNameError, CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR};
 pub use mask::{combine, Callback};
 pub use registry::{
-    ForeignClaim, ForeignClaimTable, ForeignClaims, HostComponentTypeId, NativeScriptRegistry,
-    RegistryError, ScriptTypeEntry,
+    ForeignClaim, ForeignClaimTable, ForeignClaims, NativeScriptRegistry, RegistryError,
+    ScriptTypeEntry,
 };
+pub use storage::{register_script_components, ScriptStorageError};
 
 // Re-exported so downstream scripts and later commits refer to the one shared
 // identity type, never a second copy.
