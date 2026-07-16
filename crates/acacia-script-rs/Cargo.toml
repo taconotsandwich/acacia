@@ -1,0 +1,8 @@
+[package]
+name = "acacia-script-rs"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-scripting-core = { path = "../acacia-scripting-core" }

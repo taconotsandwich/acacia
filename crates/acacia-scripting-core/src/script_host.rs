@@ -1,7 +1,25 @@
-/// Opaque type identifier for a C# script class. In the full engine this would
+/// Opaque type identifier for a script class. In the full engine this would
 /// be assigned by the scripting runtime; here it is just a numeric id.
+///
+/// Script identity lives in a single hash space shared by every scripting
+/// language: the id is `xxh64` of the script's fully-qualified name string,
+/// with seed `0`. C# scripts use `.`-separated names (`MyGame.PlayerController`)
+/// and Rust scripts use `::`-separated names (`my_game::PlayerController`); the
+/// two never collide because they hash distinct byte strings.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ScriptTypeId(pub u64);
+
+impl ScriptTypeId {
+    /// Derive the id for a script from its fully-qualified name.
+    ///
+    /// This is the canonical, single source of truth for name -> id in the
+    /// shared script-identity hash space (`xxh64(name, 0)`). Every scripting
+    /// front-end (C# and Rust) must funnel through it so that the same name
+    /// always yields the same id.
+    pub fn from_name(name: &str) -> Self {
+        Self(xxhash_rust::xxh64::xxh64(name.as_bytes(), 0))
+    }
+}
 
 /// Opaque handle to a managed object on the C# GC heap.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -44,6 +62,19 @@ impl CallbackMask {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn script_type_id_from_name_matches_inline_xxh64() {
+        // The rest of the codebase derives ids inline as
+        // `ScriptTypeId(xxh64(name, 0))`; `from_name` must be byte-identical so
+        // it is a safe single source of truth for the shared hash space.
+        for name in ["MyGame.PlayerController", "my_game::PlayerController", ""] {
+            assert_eq!(
+                ScriptTypeId::from_name(name),
+                ScriptTypeId(xxhash_rust::xxh64::xxh64(name.as_bytes(), 0)),
+            );
+        }
+    }
 
     #[test]
     fn callback_mask_has_checks_bits() {

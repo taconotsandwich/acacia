@@ -1294,6 +1294,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-script-rs"
+version = "0.1.0"
+dependencies = [
+ "acacia-ecs",
+ "acacia-scripting-core",
+]
+
+[[package]]
 name = "acacia-scripting-build"
 version = "0.1.0"
 dependencies = [

@@ -88,6 +88,7 @@ mod transform_depth;
 pub mod world;
 pub mod world_cell;
 
+pub use acacia_core::Entity;
 pub use acacia_derive::Component;
 pub use archetype::{ArchetypeTable, Archetypes};
 pub use blob_vec::BlobVec;
