@@ -208,8 +208,8 @@ mod tests {
             .world
             .get_component::<TrailRendererData>(entity)
             .unwrap();
-        assert_eq!(trail.mesh.vertices.len(), 4);
-        assert_eq!(trail.mesh.indices.len(), 6);
+        assert_eq!(trail.mesh.vertices.len(), 22);
+        assert_eq!(trail.mesh.indices.len(), 60);
         let lists = app.world.resource::<LineDrawLists>();
         assert_eq!(lists.transparent.len(), 1);
         assert_eq!(lists.transparent[0].entity, entity);

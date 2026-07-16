@@ -12,6 +12,8 @@ use crate::mesh_gen::{
 };
 use crate::types::{LineAlignment, TextureMode};
 
+const MAX_TRAIL_SAMPLES_PER_UPDATE: usize = 4096;
+
 /// A single recorded trail point with position and timestamp.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TrailPoint {
@@ -179,6 +181,19 @@ impl Default for TrailRingBuffer {
     }
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct TrailSamplingState {
+    last_sample: Option<TrailPoint>,
+    distance_since_recorded: f32,
+}
+
+impl TrailSamplingState {
+    fn reset(&mut self) {
+        self.last_sample = None;
+        self.distance_since_recorded = 0.0;
+    }
+}
+
 /// Iterator over active trail points (oldest to newest).
 pub struct TrailPointIter<'a> {
     buffer: &'a [TrailPoint],
@@ -242,6 +257,8 @@ pub struct TrailRendererData {
     pub ring_buffer: TrailRingBuffer,
     /// Cached CPU ribbon mesh generated during `PreRender`.
     pub mesh: LineMeshCache,
+    /// Movement sampling state retained between frames.
+    pub sampling: TrailSamplingState,
 }
 
 impl Component for TrailRendererData {
@@ -269,6 +286,7 @@ impl Default for TrailRendererData {
             partial_point: None,
             ring_buffer: TrailRingBuffer::default(),
             mesh: LineMeshCache::default(),
+            sampling: TrailSamplingState::default(),
         }
     }
 }
@@ -277,11 +295,76 @@ impl TrailRendererData {
     /// Record the current world position when emitting and far enough from the
     /// newest trail point.
     pub fn record_position(&mut self, position: Vec3, current_time: f32) -> bool {
+        self.record_interpolated_positions(position, current_time) > 0
+    }
+
+    fn record_interpolated_positions(&mut self, position: Vec3, current_time: f32) -> usize {
         if !self.emitting {
-            return false;
+            self.sampling.reset();
+            return 0;
         }
-        self.ring_buffer
-            .record(position, current_time, self.min_vertex_distance.max(0.0))
+        if !position.is_finite() || !current_time.is_finite() {
+            return 0;
+        }
+
+        let mut current = TrailPoint {
+            position,
+            timestamp: current_time,
+        };
+        let Some(previous) = self.sampling.last_sample.replace(current) else {
+            self.sampling.distance_since_recorded = 0.0;
+            return usize::from(self.ring_buffer.record(position, current_time, 0.0));
+        };
+        current.timestamp = current.timestamp.max(previous.timestamp);
+        self.sampling.last_sample = Some(current);
+
+        let segment = current.position - previous.position;
+        let segment_length = segment.length();
+        if !segment_length.is_finite() || segment_length <= f32::EPSILON {
+            return 0;
+        }
+
+        let spacing = self.min_vertex_distance.max(0.0);
+        if spacing <= f32::EPSILON {
+            self.sampling.distance_since_recorded = 0.0;
+            return usize::from(self.ring_buffer.record(
+                current.position,
+                current.timestamp,
+                f32::EPSILON,
+            ));
+        }
+
+        let accumulated = self.sampling.distance_since_recorded + segment_length;
+        let requested = (accumulated / spacing).floor() as usize;
+        if requested == 0 {
+            self.sampling.distance_since_recorded = accumulated;
+            return 0;
+        }
+        if requested > MAX_TRAIL_SAMPLES_PER_UPDATE {
+            for sample in 1..=MAX_TRAIL_SAMPLES_PER_UPDATE {
+                let fraction = sample as f32 / MAX_TRAIL_SAMPLES_PER_UPDATE as f32;
+                self.ring_buffer.record(
+                    previous.position.lerp(current.position, fraction),
+                    previous.timestamp + (current.timestamp - previous.timestamp) * fraction,
+                    0.0,
+                );
+            }
+            self.sampling.distance_since_recorded = 0.0;
+            return MAX_TRAIL_SAMPLES_PER_UPDATE;
+        }
+
+        let first_distance = spacing - self.sampling.distance_since_recorded;
+        for sample in 0..requested {
+            let distance = first_distance + sample as f32 * spacing;
+            let fraction = (distance / segment_length).clamp(0.0, 1.0);
+            self.ring_buffer.record(
+                previous.position.lerp(current.position, fraction),
+                previous.timestamp + (current.timestamp - previous.timestamp) * fraction,
+                0.0,
+            );
+        }
+        self.sampling.distance_since_recorded = accumulated - requested as f32 * spacing;
+        requested
     }
 
     /// Evict expired points and cache the partial lifetime-boundary point.
@@ -306,8 +389,12 @@ impl TrailRendererData {
     /// Run one trail update step for the supplied world position.
     pub fn update_points(&mut self, position: Vec3, current_time: f32) -> TrailUpdate {
         let partial = self.evict_expired(current_time);
-        let recorded = self.record_position(position, current_time);
-        TrailUpdate { recorded, partial }
+        let recorded_points = self.record_interpolated_positions(position, current_time);
+        TrailUpdate {
+            recorded: recorded_points > 0,
+            recorded_points,
+            partial,
+        }
     }
 
     pub fn rebuild_mesh(&mut self, camera_position: Vec3, transform_z_axis: Vec3) -> bool {
@@ -321,6 +408,14 @@ impl TrailRendererData {
                 .is_none_or(|position| position.distance_squared(point.position) > f32::EPSILON)
             {
                 points.push(point.position);
+            }
+        }
+        if let Some(head) = self.sampling.last_sample {
+            if points
+                .last()
+                .is_none_or(|position| position.distance_squared(head.position) > f32::EPSILON)
+            {
+                points.push(head.position);
             }
         }
 
@@ -360,6 +455,7 @@ impl TrailRendererData {
         self.ring_buffer.clear();
         self.mesh.clear();
         self.mesh.generation = self.mesh.generation.wrapping_add(1);
+        self.sampling.reset();
     }
 }
 
@@ -390,6 +486,7 @@ fn advance_partial_point(
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TrailUpdate {
     pub recorded: bool,
+    pub recorded_points: usize,
     pub partial: Option<TrailPoint>,
 }
 

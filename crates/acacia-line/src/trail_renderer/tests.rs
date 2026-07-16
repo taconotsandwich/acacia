@@ -413,3 +413,110 @@ fn clear_removes_cached_mesh() {
 
     assert!(trail.mesh.is_empty());
 }
+
+#[test]
+fn movement_is_sampled_at_subframe_positions_and_times() {
+    let mut trail = TrailRendererData {
+        min_vertex_distance: 2.0,
+        ..Default::default()
+    };
+    let first = trail.update_points(Vec3::ZERO, 0.0);
+    let moved = trail.update_points(Vec3::X * 10.0, 1.0);
+
+    assert_eq!(first.recorded_points, 1);
+    assert_eq!(moved.recorded_points, 5);
+    let points: Vec<_> = trail.ring_buffer.active_points().copied().collect();
+    assert_eq!(points.len(), 6);
+    for (index, point) in points.iter().enumerate() {
+        assert!((point.position.x - index as f32 * 2.0).abs() < 1e-5);
+        assert!((point.timestamp - index as f32 * 0.2).abs() < 1e-5);
+    }
+}
+
+#[test]
+fn subframe_sampling_carries_distance_between_updates() {
+    let mut trail = TrailRendererData {
+        min_vertex_distance: 1.0,
+        ..Default::default()
+    };
+    trail.update_points(Vec3::ZERO, 0.0);
+
+    let short = trail.update_points(Vec3::X * 0.6, 0.6);
+    let crossing = trail.update_points(Vec3::X * 1.4, 1.4);
+
+    assert_eq!(short.recorded_points, 0);
+    assert!(!short.recorded);
+    assert_eq!(crossing.recorded_points, 1);
+    let points: Vec<_> = trail.ring_buffer.active_points().copied().collect();
+    assert_eq!(points.len(), 2);
+    assert!((points[1].position.x - 1.0).abs() < 1e-5);
+    assert!((points[1].timestamp - 1.0).abs() < 1e-5);
+}
+
+#[test]
+fn mesh_uses_current_head_before_next_fixed_sample() {
+    let mut trail = TrailRendererData {
+        min_vertex_distance: 1.0,
+        ..Default::default()
+    };
+    trail.update_points(Vec3::ZERO, 0.0);
+    trail.update_points(Vec3::X * 0.5, 0.5);
+
+    assert!(trail.rebuild_mesh(Vec3::Z * 5.0, Vec3::Z));
+
+    assert_eq!(trail.ring_buffer.len(), 1);
+    assert_eq!(trail.mesh.vertices.len(), 4);
+    let head_center = (Vec3::from(trail.mesh.vertices[2].position)
+        + Vec3::from(trail.mesh.vertices[3].position))
+        * 0.5;
+    assert!((head_center.x - 0.5).abs() < 1e-5);
+}
+
+#[test]
+fn stopped_emission_resets_interpolation_segment() {
+    let mut trail = TrailRendererData {
+        min_vertex_distance: 1.0,
+        ..Default::default()
+    };
+    trail.update_points(Vec3::ZERO, 0.0);
+    trail.emitting = false;
+    trail.update_points(Vec3::X * 100.0, 1.0);
+    trail.emitting = true;
+
+    let resumed = trail.update_points(Vec3::X * 101.0, 2.0);
+
+    assert_eq!(resumed.recorded_points, 1);
+    let points: Vec<_> = trail.ring_buffer.active_points().copied().collect();
+    assert_eq!(points.len(), 2);
+    assert_eq!(points[1].position, Vec3::X * 101.0);
+}
+
+#[test]
+fn sampling_per_update_is_bounded() {
+    let mut trail = TrailRendererData {
+        min_vertex_distance: 1e-6,
+        ..Default::default()
+    };
+    trail.update_points(Vec3::ZERO, 0.0);
+
+    let moved = trail.update_points(Vec3::X, 1.0);
+
+    assert_eq!(moved.recorded_points, MAX_TRAIL_SAMPLES_PER_UPDATE);
+    assert_eq!(trail.ring_buffer.len(), MAX_TRAIL_SAMPLES_PER_UPDATE + 1);
+}
+
+#[test]
+fn clear_resets_subframe_sampling_state() {
+    let mut trail = TrailRendererData {
+        min_vertex_distance: 1.0,
+        ..Default::default()
+    };
+    trail.update_points(Vec3::ZERO, 0.0);
+    trail.update_points(Vec3::X * 0.5, 0.5);
+    trail.clear();
+
+    let update = trail.update_points(Vec3::X * 10.0, 1.0);
+
+    assert_eq!(update.recorded_points, 1);
+    assert_eq!(trail.ring_buffer.len(), 1);
+}

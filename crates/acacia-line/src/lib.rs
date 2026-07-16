@@ -21,6 +21,6 @@ pub use plugin::LinePlugin;
 pub use render_feature::{LineRenderFeature, LINE_RENDER_FEATURE_ID};
 pub use trail_renderer::{
     trail_renderer_rebuild_meshes, trail_renderer_update, TrailPoint, TrailRendererData,
-    TrailRingBuffer,
+    TrailRingBuffer, TrailSamplingState,
 };
 pub use types::{LineAlignment, TextureMode};
