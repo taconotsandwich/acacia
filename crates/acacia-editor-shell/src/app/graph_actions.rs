@@ -16,6 +16,7 @@ use super::command_helpers::run_command;
 use super::graph_surface::{
     dispatch_graph_html_key, dispatch_graph_html_pointer, graph_drag_snap_surface,
     graph_elements_in_rect_surface, graph_guide_rows, graph_hit_at_surface,
+    refresh_graph_create_rows,
 };
 
 pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
@@ -75,6 +76,23 @@ pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
             run_command(&host, &window, |service| {
                 service.create_graph_node(kind.as_str(), x, y).0
             });
+        }
+    });
+
+    bridge.on_graph_create_filter_changed({
+        let weak = window.as_weak();
+        move |value| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            // Transient popover re-projection: store the new search text and re-rank
+            // the cached source options into the popover row model. No service
+            // borrow, no command, no reprojection -- the create itself still commits
+            // only through graph-create-node, so this never disturbs the capture
+            // invariant (the same discipline as graph-hit-test / graph-drag-preview).
+            let bridge = window.global::<EditorBridge>();
+            bridge.set_graph_create_filter(value);
+            refresh_graph_create_rows(&bridge);
         }
     });
 

@@ -129,7 +129,6 @@ export component GraphPanel inherits Rectangle {
     property <length> marquee-max-y: Math.max(root.marquee-press-y, root.marquee-cursor-y);
 
     property <bool> create-open: false;
-    property <string> create-kind;
     property <length> create-screen-x: root.width / 2;
     property <length> create-screen-y: root.canvas-height / 2;
 
@@ -164,6 +163,12 @@ export component GraphPanel inherits Rectangle {
     function open-create-at(sx: length, sy: length) {
         root.create-screen-x = sx;
         root.create-screen-y = sy;
+        // Open on a clean, unfiltered palette: clear the search text and re-rank the
+        // source into the full categorized list (the handler resets the highlight to
+        // the first row). The search field auto-focuses on init, so typing filters
+        // immediately.
+        EditorBridge.graph-create-filter = "";
+        EditorBridge.graph-create-filter-changed("");
         root.create-open = true;
     }
 
@@ -220,7 +225,23 @@ export component GraphPanel inherits Rectangle {
             (root.create-screen-x - root.pan-x) / root.zoom / 1px - EditorBridge.graph-origin-x,
             (root.create-screen-y - root.pan-y) / root.zoom / 1px - EditorBridge.graph-origin-y);
         root.create-open = false;
-        root.create-kind = "";
+        EditorBridge.graph-create-filter = "";
+    }
+
+    // Commit the highlighted palette entry (the Enter / implicit-accept path).
+    // When the filtered palette has rows, create the highlighted one; when the
+    // search text matches nothing but is non-empty, fall back to creating it
+    // verbatim as an exact descriptor kind -- the escape hatch for a kind not yet
+    // present in the graph (non-shader palettes list only kinds already in use).
+    // Either branch routes through the same create-node commit a row click uses.
+    function create-highlighted() {
+        if (EditorBridge.graph-create-rows.length > 0) {
+            root.create-node(EditorBridge.graph-create-rows[
+                Math.clamp(EditorBridge.graph-create-highlight, 0,
+                    EditorBridge.graph-create-rows.length - 1)].kind);
+        } else if (EditorBridge.graph-create-filter != "") {
+            root.create-node(EditorBridge.graph-create-filter);
+        }
     }
 
     background: Theme.window-bg;
@@ -1173,9 +1194,13 @@ export component GraphPanel inherits Rectangle {
         }
     }
 
-    // Compact in-panel creation palette. Domain packages populate the typed
-    // rows; the exact-kind field remains as a deterministic fallback for custom
-    // descriptors, so the shell never hard-codes Shader Graph node kinds.
+    // Searchable in-panel creation palette. The top field is a live search box
+    // (auto-focused on open); domain packages populate the ranked rows below. The
+    // exact-kind fallback survives as the `+` button and the empty-result Enter
+    // path, so a custom descriptor not yet in the graph can still be created and the
+    // shell never hard-codes Shader Graph node kinds. The list stays flat -- the
+    // category shows as a dim per-row suffix, not a header -- so filtering only
+    // reorders and prunes it.
     if root.create-open: Rectangle {
         x: Math.clamp(root.create-screen-x, 8px, Math.max(8px, root.width - self.width - 8px));
         y: Math.clamp(root.toolbar-height + root.create-screen-y, root.toolbar-height + 8px,
@@ -1188,68 +1213,123 @@ export component GraphPanel inherits Rectangle {
         border-radius: Theme.panel-radius;
         clip: true;
 
-        FlatField {
-            x: 8px;
-            y: 8px;
-            width: parent.width - 52px;
-            height: Theme.field-height;
-            text: root.create-kind;
-            placeholder: "Node descriptor kind";
-            commit-on-blur: false;
-            edited(value) => { root.create-kind = value; }
-            accepted(value) => { root.create-node(value); }
-        }
-        FlatButton {
-            x: parent.width - 38px;
-            y: 8px;
-            width: 30px;
-            icon: Icons.plus;
-            prominent: true;
-            enabled: root.create-kind != "";
-            tooltip: "Create exact descriptor kind";
-            clicked => { root.create-node(root.create-kind); }
-        }
-        Rectangle {
-            x: 8px;
-            y: 42px;
-            width: parent.width - 16px;
-            height: 1px;
-            background: Theme.border;
-        }
-        for option[index] in EditorBridge.graph-create-rows: Rectangle {
-            x: 8px;
-            y: 44px + index * Theme.row-height;
-            width: parent.width - 16px;
-            height: Theme.row-height;
-            background: option-touch.pressed
-                ? Theme.selection-bg
-                : (option-touch.has-hover ? Theme.hover-bg : transparent);
-            Text {
-                x: 4px;
-                width: parent.width * 0.62;
-                height: 100%;
-                text: option.label;
-                color: Theme.text;
-                font-size: Theme.font-body;
-                font-family: Theme.ui-font;
-                vertical-alignment: center;
-                overflow: elide;
+        // The popover's key scope. The search TextInput keeps keyboard focus for
+        // typing, but a single-line TextInput still *accepts* Up/Down (it treats them
+        // as caret line-moves), so they never bubble back up to a plain key-pressed
+        // handler here. We intercept them one phase earlier: capture-key-pressed runs
+        // on this ancestor scope BEFORE the focused TextInput sees the key, so Up/Down
+        // walk the highlighted row (clamped, no wrap -- there is no other list-nav in
+        // the editor to mirror, so the plan's clamp default applies) while every other
+        // key is rejected straight through to the field. Enter (create) and Escape
+        // (close) fall through to the field's accepted/cancelled callbacks below.
+        create-nav := FocusScope {
+            width: 100%;
+            height: 100%;
+            capture-key-pressed(event) => {
+                if (event.text == Key.DownArrow) {
+                    EditorBridge.graph-create-highlight = Math.min(
+                        EditorBridge.graph-create-highlight + 1,
+                        Math.max(0, EditorBridge.graph-create-rows.length - 1));
+                    return accept;
+                } else if (event.text == Key.UpArrow) {
+                    EditorBridge.graph-create-highlight =
+                        Math.max(0, EditorBridge.graph-create-highlight - 1);
+                    return accept;
+                }
+                return reject;
             }
-            Text {
-                x: parent.width * 0.62;
-                width: parent.width * 0.38 - 4px;
-                height: 100%;
-                text: option.category;
-                color: Theme.dim-text;
-                font-size: Theme.font-caption;
-                font-family: Theme.ui-font;
-                horizontal-alignment: right;
-                vertical-alignment: center;
-                overflow: elide;
+
+            search-field := FlatField {
+                x: 8px;
+                y: 8px;
+                width: parent.width - 52px;
+                height: Theme.field-height;
+                text: EditorBridge.graph-create-filter;
+                placeholder: "Search or type a node kind";
+                // Live filter: `edited` already drives the ranked list, so clicking
+                // away must not fire a commit.
+                commit-on-blur: false;
+                // The popover is re-instantiated each time create-open flips true, so
+                // init runs on every open -- forward focus here or the first
+                // keystrokes land on the parked canvas scope and are dropped.
+                init => {
+                    self.focus();
+                }
+                edited(value) => {
+                    EditorBridge.graph-create-filter = value;
+                    EditorBridge.graph-create-filter-changed(value);
+                }
+                // Enter commits the highlighted entry (or the exact typed kind when
+                // nothing matches) through the shared create-node path.
+                accepted(value) => {
+                    root.create-highlighted();
+                }
+                // Escape abandons the popover without creating anything.
+                cancelled => {
+                    root.create-open = false;
+                }
             }
-            option-touch := TouchArea {
-                mouse-cursor: MouseCursor.pointer;
-                clicked => { root.create-node(option.kind); }
+            FlatButton {
+                x: parent.width - 38px;
+                y: 8px;
+                width: 30px;
+                icon: Icons.plus;
+                prominent: true;
+                enabled: EditorBridge.graph-create-filter != "";
+                tooltip: "Create exact descriptor kind";
+                clicked => { root.create-node(EditorBridge.graph-create-filter); }
+            }
+            Rectangle {
+                x: 8px;
+                y: 42px;
+                width: parent.width - 16px;
+                height: 1px;
+                background: Theme.border;
+            }
+            for option[index] in EditorBridge.graph-create-rows: Rectangle {
+                x: 8px;
+                y: 44px + index * Theme.row-height;
+                width: parent.width - 16px;
+                height: Theme.row-height;
+                // The highlighted row (keyboard nav or hover) carries the panel's
+                // hover fill; a press deepens to the selection fill. Hover writes the
+                // shared highlight so the mouse and keyboard share one cursor.
+                background: option-touch.pressed
+                    ? Theme.selection-bg
+                    : (index == EditorBridge.graph-create-highlight ? Theme.hover-bg : transparent);
+                Text {
+                    x: 4px;
+                    width: parent.width * 0.62;
+                    height: 100%;
+                    text: option.label;
+                    color: Theme.text;
+                    font-size: Theme.font-body;
+                    font-family: Theme.ui-font;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Text {
+                    x: parent.width * 0.62;
+                    width: parent.width * 0.38 - 4px;
+                    height: 100%;
+                    text: option.category;
+                    color: Theme.dim-text;
+                    font-size: Theme.font-caption;
+                    font-family: Theme.ui-font;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                option-touch := TouchArea {
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => { root.create-node(option.kind); }
+                    // Mouse hover moves the shared highlight onto this row.
+                    changed has-hover => {
+                        if (self.has-hover) {
+                            EditorBridge.graph-create-highlight = index;
+                        }
+                    }
+                }
             }
         }
     }

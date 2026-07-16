@@ -15,7 +15,9 @@ use std::sync::Arc;
 ))]
 use std::time::Duration;
 
-use acacia_editor::graph_authoring::{GraphEditorSnapshot, GraphImportState};
+use acacia_editor::graph_authoring::{
+    GraphEditorSnapshot, GraphImportState, GraphNodeCreateOption,
+};
 use acacia_editor::host::EditorHost;
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 use acacia_graph::{DescriptorKey, GraphElementId, PortDirection};
@@ -23,8 +25,9 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::graph_projection::{
     graph_drag_snap, graph_elements_in_rect, graph_hit_at, graph_wire_at,
-    AuthoredGraphViewProvider, GraphGuide, GraphHit, GraphHtmlProjection, GraphHtmlProjector,
-    GraphRect, GraphSnap, GraphWireProjection, GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID,
+    rank_graph_create_options, AuthoredGraphViewProvider, GraphCreateCandidate, GraphGuide,
+    GraphHit, GraphHtmlProjection, GraphHtmlProjector, GraphRect, GraphSnap, GraphWireProjection,
+    GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID,
 };
 use crate::{
     EditorBridge, GraphCreateRow, GraphGroupRow, GraphGuideRow, GraphNodeRow, GraphNoteRow,
@@ -83,20 +86,24 @@ thread_local! {
     static GRAPH_HIT_PROJECTION: RefCell<Option<GraphHitProjection>> = const { RefCell::new(None) };
 }
 
+// The unfiltered create-popover options from the last graph sync, kept
+// thread-local so the transient `graph-create-filter-changed` handler can re-rank
+// them without borrowing the service. The service owns the authoritative source
+// order (its categorized palette); this is only a shell-side cache the search
+// popover filters against, so an empty filter reproduces the source list exactly.
+thread_local! {
+    static GRAPH_CREATE_SOURCE: RefCell<Vec<GraphNodeCreateOption>> = const { RefCell::new(Vec::new()) };
+}
+
 pub(super) fn sync_graph_surface(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
-    let (snapshot, panel_snapshot, create_rows) = {
+    let (snapshot, panel_snapshot, create_source) = {
         let host = host.borrow();
         let service = host.service();
-        let rows = service
-            .graph_node_create_options()
-            .into_iter()
-            .map(|option| GraphCreateRow {
-                kind: SharedString::from(option.kind),
-                label: SharedString::from(option.label),
-                category: SharedString::from(option.category),
-            })
-            .collect::<Vec<_>>();
-        (service.graph_snapshot(), service.snapshot(), rows)
+        (
+            service.graph_snapshot(),
+            service.snapshot(),
+            service.graph_node_create_options(),
+        )
     };
     match push_graph_snapshot(window, snapshot.as_ref(), &panel_snapshot) {
         Ok(Some(projection)) => {
@@ -116,9 +123,12 @@ pub(super) fn sync_graph_surface(window: &MainWindow, host: &Rc<RefCell<EditorHo
             )));
         }
     }
-    window
-        .global::<EditorBridge>()
-        .set_graph_create_rows(vec_model(create_rows));
+    // Cache the unfiltered options and re-push the popover rows ranked against the
+    // popover's current filter (an empty filter reproduces the categorized source
+    // order). Keeping the source in Rust lets the transient filter handler re-rank
+    // without a service borrow.
+    GRAPH_CREATE_SOURCE.with(|slot| *slot.borrow_mut() = create_source);
+    refresh_graph_create_rows(&window.global::<EditorBridge>());
 
     let source = window.global::<EditorBridge>();
     for_each_floating_window(|floating| {
@@ -650,6 +660,11 @@ fn clear_graph_surface(bridge: &EditorBridge) {
     bridge.set_graph_group_rows(vec_model(Vec::<GraphGroupRow>::new()));
     bridge.set_graph_note_rows(vec_model(Vec::<GraphNoteRow>::new()));
     bridge.set_graph_create_rows(vec_model(Vec::<GraphCreateRow>::new()));
+    // The source cache and the popover search state belong to the (now closed)
+    // document; drop them so a later document opens with a fresh, unfiltered palette.
+    GRAPH_CREATE_SOURCE.with(|slot| slot.borrow_mut().clear());
+    bridge.set_graph_create_filter(SharedString::new());
+    bridge.set_graph_create_highlight(0);
     bridge.set_graph_pending_port_id(SharedString::new());
 }
 
@@ -771,6 +786,42 @@ pub(super) fn graph_guide_rows(guides: &[GraphGuide]) -> ModelRc<GraphGuideRow> 
             })
             .collect(),
     )
+}
+
+/// Re-rank the cached create-option source against the popover's current filter
+/// and push the surviving rows, resetting the keyboard highlight to the first row.
+/// Shared by the snapshot sync and the transient `graph-create-filter-changed`
+/// handler so the popover's row model and the source list never drift. Pure
+/// re-projection: it reads only the thread-local source (never the service) and
+/// writes only the popover's row/highlight props, so the filter handler stays
+/// non-committing and never disturbs the pointer-capture invariant.
+pub(super) fn refresh_graph_create_rows(bridge: &EditorBridge) {
+    let filter = bridge.get_graph_create_filter();
+    let rows = GRAPH_CREATE_SOURCE.with(|slot| {
+        let source = slot.borrow();
+        let candidates = source
+            .iter()
+            .map(|option| GraphCreateCandidate {
+                label: option.label.as_str(),
+                category: option.category.as_str(),
+            })
+            .collect::<Vec<_>>();
+        rank_graph_create_options(&candidates, filter.as_str())
+            .into_iter()
+            .map(|index| {
+                let option = &source[index];
+                GraphCreateRow {
+                    kind: SharedString::from(option.kind.as_str()),
+                    label: SharedString::from(option.label.as_str()),
+                    category: SharedString::from(option.category.as_str()),
+                }
+            })
+            .collect::<Vec<_>>()
+    });
+    bridge.set_graph_create_rows(vec_model(rows));
+    // A re-rank changes which row is first, so the highlight always returns to the
+    // top match; keyboard nav then walks down from a well-defined start.
+    bridge.set_graph_create_highlight(0);
 }
 
 fn graph_asset_name(snapshot: &GraphEditorSnapshot) -> String {

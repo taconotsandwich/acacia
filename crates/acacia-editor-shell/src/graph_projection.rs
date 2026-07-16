@@ -1168,6 +1168,56 @@ fn rects_intersect(a: &GraphRect, b: &GraphRect) -> bool {
     a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height
 }
 
+/// One creatable-node candidate the search popover ranks against its filter. Only
+/// the two fields the ranker compares are carried; the ranker returns source
+/// indices, so the caller keeps the full option (which also holds the `kind` the
+/// create command commits).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct GraphCreateCandidate<'a> {
+    pub(crate) label: &'a str,
+    pub(crate) category: &'a str,
+}
+
+/// Rank the create-popover `candidates` against a search `filter`, returning the
+/// surviving source indices in ranked order. The match tiers, best first, are:
+///
+/// 1. the filter is a case-insensitive prefix of the candidate's label,
+/// 2. the filter appears anywhere in the label (a non-prefix substring),
+/// 3. the filter appears in the candidate's category (a candidate that already
+///    matched on its label is never re-listed under its category).
+///
+/// A candidate matching none of the three is dropped. Within a tier the source
+/// order is preserved (a stable partition), so the palette keeps its authored
+/// grouping among equally-ranked entries. An empty or whitespace-only filter is
+/// the passthrough case: every index in source order, so the popover shows the
+/// full categorized list unchanged. Pure and UI-free, so it is unit-testable
+/// without any Slint or service state.
+pub(crate) fn rank_graph_create_options(
+    candidates: &[GraphCreateCandidate<'_>],
+    filter: &str,
+) -> Vec<usize> {
+    let needle = filter.trim().to_lowercase();
+    if needle.is_empty() {
+        return (0..candidates.len()).collect();
+    }
+    let mut prefix = Vec::new();
+    let mut substring = Vec::new();
+    let mut category = Vec::new();
+    for (index, candidate) in candidates.iter().enumerate() {
+        let label = candidate.label.to_lowercase();
+        if label.starts_with(&needle) {
+            prefix.push(index);
+        } else if label.contains(&needle) {
+            substring.push(index);
+        } else if candidate.category.to_lowercase().contains(&needle) {
+            category.push(index);
+        }
+    }
+    prefix.extend(substring);
+    prefix.extend(category);
+    prefix
+}
+
 /// Grid that the drag snap rounds an unaligned axis to, in surface pixels. Small
 /// enough to feel free while dragging, large enough to line rows and columns up.
 pub(crate) const GRAPH_SNAP_GRID: f32 = 8.0;
@@ -1566,6 +1616,83 @@ mod tests {
 
     fn rich_graph() -> GraphDocument {
         GraphSourceDocument::parse(RICH).unwrap().into_graph()
+    }
+
+    fn create_candidates<'a>(pairs: &'a [(&'a str, &'a str)]) -> Vec<GraphCreateCandidate<'a>> {
+        pairs
+            .iter()
+            .map(|(label, category)| GraphCreateCandidate { label, category })
+            .collect()
+    }
+
+    #[test]
+    fn empty_create_filter_passes_the_full_list_through_in_source_order() {
+        let pairs = [
+            ("Add", "Math"),
+            ("Multiply", "Math"),
+            ("Sample Texture 2D", "Texture"),
+        ];
+        let candidates = create_candidates(&pairs);
+        // A truly empty filter and a whitespace-only filter both mean "no filter".
+        for filter in ["", "   "] {
+            assert_eq!(
+                rank_graph_create_options(&candidates, filter),
+                vec![0, 1, 2],
+                "filter {filter:?} must pass the source list through unchanged"
+            );
+        }
+    }
+
+    #[test]
+    fn create_rank_prefix_beats_substring_beats_category() {
+        // "Map" is a prefix of "Map Range"'s label, a non-prefix substring of
+        // "Remap"'s label, and only a category hit for "Add" (its "Mapping"
+        // category); each candidate lands in a strictly better tier than the next,
+        // so tier order overrides source order.
+        let pairs = [
+            ("Remap", "Math"),      // label substring
+            ("Add", "Mapping"),     // category-only
+            ("Map Range", "Range"), // label prefix
+        ];
+        let candidates = create_candidates(&pairs);
+        // Prefix (index 2) first, then the label substring (index 0), then the
+        // category-only hit (index 1).
+        assert_eq!(rank_graph_create_options(&candidates, "Map"), vec![2, 0, 1]);
+    }
+
+    #[test]
+    fn create_rank_is_case_insensitive() {
+        let pairs = [("Sample Texture 2D", "Texture"), ("Add", "Math")];
+        let candidates = create_candidates(&pairs);
+        // Mixed-case query matches the mixed-case label + category regardless of case.
+        assert_eq!(rank_graph_create_options(&candidates, "sAmPlE"), vec![0]);
+        assert_eq!(rank_graph_create_options(&candidates, "TEXTURE"), vec![0]);
+    }
+
+    #[test]
+    fn create_rank_preserves_source_order_within_a_tier() {
+        // Three labels all starting with "co" stay in their authored order (the
+        // partition is stable), and the two category-only hits keep source order too.
+        let pairs = [
+            ("Constant Float", "Constants"),
+            ("Cosine", "Math"),
+            ("Color", "Constants"),
+            ("Add", "Combine"),  // category-only ("co" in "Combine")
+            ("Split", "Cology"), // category-only, later in source order
+        ];
+        let candidates = create_candidates(&pairs);
+        // Prefix tier keeps 0,1,2 in source order; category tier keeps 3 then 4.
+        assert_eq!(
+            rank_graph_create_options(&candidates, "co"),
+            vec![0, 1, 2, 3, 4]
+        );
+    }
+
+    #[test]
+    fn create_rank_drops_non_matches() {
+        let pairs = [("Add", "Math"), ("Multiply", "Math")];
+        let candidates = create_candidates(&pairs);
+        assert!(rank_graph_create_options(&candidates, "texture").is_empty());
     }
 
     #[test]

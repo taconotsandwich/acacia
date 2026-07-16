@@ -5889,6 +5889,82 @@ fn graph_hit_test_handler_publishes_hover_without_committing() {
     );
 }
 
+/// INVARIANT: the create popover's search is a transient re-projection, and node
+/// creation still routes solely through the existing create-node commit path.
+///
+/// Typing into the search field drives `graph-create-filter-changed`, whose Rust
+/// handler must only re-rank the cached source options into the popover row model
+/// (`refresh_graph_create_rows`) -- never `run_command`, never a service borrow.
+/// A `run_command` here would rebuild the graph row model on every keystroke and
+/// reproject the surface mid-popover. Every create route (a row click and the
+/// Enter/`+` fallback) must funnel through `create-node`, which is the sole caller
+/// of `EditorBridge.graph-create-node`, so the search adds no second commit path.
+#[test]
+fn graph_create_search_filters_transiently_and_creates_through_the_existing_path() {
+    let actions = include_str!("graph_actions.rs");
+    let start = actions
+        .find("bridge.on_graph_create_filter_changed")
+        .expect("the create-filter handler must be wired");
+    // Bound the scan to this handler: end at the next callback wiring.
+    let rest = &actions[start + "bridge.on_graph_create_filter_changed".len()..];
+    let end = rest.find("bridge.on_").unwrap_or(rest.len());
+    let body = &rest[..end];
+    assert!(
+        !body.contains("run_command"),
+        "graph-create-filter-changed must not commit a command or trigger a reprojection"
+    );
+    assert!(
+        !body.contains("service."),
+        "graph-create-filter-changed must not borrow the editor service (it re-ranks \
+             the cached source, not a fresh query)"
+    );
+    assert!(
+        body.contains("set_graph_create_filter") && body.contains("refresh_graph_create_rows"),
+        "graph-create-filter-changed must store the filter and re-rank the popover rows"
+    );
+
+    // The re-rank runs through the pure, unit-tested ranking function, and the
+    // source is cached rather than re-borrowed per keystroke.
+    let surface = include_str!("graph_surface.rs");
+    assert!(
+        surface.contains("rank_graph_create_options"),
+        "the popover rows must be ranked through the pure graph_projection helper"
+    );
+    assert!(
+        surface.contains("GRAPH_CREATE_SOURCE"),
+        "the unfiltered create options must be cached shell-side for the filter to re-rank"
+    );
+
+    // Every creation path goes through create-node, the single caller of the
+    // existing graph-create-node commit. Enter routes via create-highlighted, and
+    // the search field only ever fires the transient filter callback.
+    let panel = include_str!("../../ui/panels/graph.slint");
+    assert_eq!(
+        panel.matches("EditorBridge.graph-create-node(").count(),
+        1,
+        "node creation must commit through exactly one graph-create-node call site"
+    );
+    assert!(
+        panel.contains("EditorBridge.graph-create-filter-changed(value)"),
+        "typing must drive the live filter through graph-create-filter-changed"
+    );
+    assert!(
+        panel.contains("root.create-highlighted()"),
+        "Enter in the search field must create the highlighted entry"
+    );
+    // The search field never opens a parallel create path: its accept handler
+    // delegates to create-highlighted, which calls create-node like a row click.
+    let field_start = panel
+        .find("search-field := FlatField")
+        .expect("the popover must host the search field");
+    let field = &panel[field_start..];
+    assert!(
+        !field[..field.find("FlatButton").unwrap_or(field.len())]
+            .contains("EditorBridge.graph-create-node("),
+        "the search field must not commit a node directly -- it routes through create-node"
+    );
+}
+
 /// The Graph context menus must reach every disconnect action: the revived
 /// `graph-disconnect-edge` (Delete Wire) plus the two new node/port disconnect
 /// callbacks. The right-button release path must gate menu opening on the
