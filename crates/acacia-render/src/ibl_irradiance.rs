@@ -116,7 +116,7 @@ impl IblDiffuseIrradiance {
             ],
         });
 
-        let shader_source = include_str!("../../../shaders/ibl/irradiance.wgsl");
+        let shader_source = include_str!(concat!(env!("OUT_DIR"), "/shaders/ibl/irradiance.wgsl"));
         let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("ibl_irradiance_shader"),
             source: wgpu::ShaderSource::Wgsl(shader_source.into()),

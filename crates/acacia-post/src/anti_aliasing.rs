@@ -9,7 +9,8 @@ use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 use wgpu::util::DeviceExt;
 
-const ANTI_ALIASING_SHADER: &str = include_str!("../../../shaders/post/anti_aliasing.wgsl");
+const ANTI_ALIASING_SHADER: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/anti_aliasing.wgsl"));
 
 /// Anti-aliasing operating mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

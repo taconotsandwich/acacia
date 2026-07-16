@@ -19,6 +19,9 @@ tracing.workspace = true
 glam.workspace = true
 bytemuck.workspace = true
 
+[build-dependencies]
+acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
+
 [dev-dependencies]
 acacia-material = { path = "../acacia-material" }
 half.workspace = true

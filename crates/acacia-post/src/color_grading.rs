@@ -12,7 +12,8 @@ use wgpu::util::DeviceExt;
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 
-const COLOR_GRADING_SHADER: &str = include_str!("../../../shaders/post/color_grading.wgsl");
+const COLOR_GRADING_SHADER: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/color_grading.wgsl"));
 
 /// Color grading operating mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

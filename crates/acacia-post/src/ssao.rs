@@ -92,7 +92,7 @@ impl SsaoPipelines {
         });
 
         let main_source = crate::precision::with_precision_prelude(
-            include_str!("../../../shaders/post/ssao.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssao.wgsl")),
             supports_f16,
         );
         let main_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -143,7 +143,7 @@ impl SsaoPipelines {
             immediate_size: 0,
         });
 
-        let blur_source = include_str!("../../../shaders/post/ssao_blur.wgsl");
+        let blur_source = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssao_blur.wgsl"));
         let blur_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("ssao_blur_shader"),
             source: wgpu::ShaderSource::Wgsl(blur_source.into()),
@@ -292,7 +292,10 @@ fn run_r32_copy(
         immediate_size: 0,
     });
 
-    let shader_source = include_str!("../../../shaders/post/ssao_history_copy.wgsl");
+    let shader_source = include_str!(concat!(
+        env!("OUT_DIR"),
+        "/shaders/post/ssao_history_copy.wgsl"
+    ));
     let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("ssao_history_copy_shader"),
         source: wgpu::ShaderSource::Wgsl(shader_source.into()),
@@ -673,7 +676,8 @@ impl RenderFeature for SsaoFeature {
                             immediate_size: 0,
                         });
 
-                    let shader_source = include_str!("../../../shaders/post/ssao_temporal.wgsl");
+                    let shader_source =
+                        include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssao_temporal.wgsl"));
                     let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                         label: Some("ssao_temporal_shader"),
                         source: wgpu::ShaderSource::Wgsl(shader_source.into()),

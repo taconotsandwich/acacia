@@ -23,8 +23,9 @@ fn try_init_gpu() -> Option<&'static GpuDevice> {
     .as_ref()
 }
 
-const LIGHT2D_WGSL: &str = include_str!("../../../shaders/light2d/light2d.wgsl");
-const SHADOW2D_WGSL: &str = include_str!("../../../shaders/light2d/shadow2d.wgsl");
+const LIGHT2D_WGSL: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/light2d/light2d.wgsl"));
+const SHADOW2D_WGSL: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/light2d/shadow2d.wgsl"));
 
 /// Compile `src` through `create_shader_module`, surfacing a validation failure
 /// as a test failure rather than a silent log message.

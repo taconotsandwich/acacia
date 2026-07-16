@@ -10,14 +10,40 @@ use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
 use crate::platform::BuildProfile;
 
-pub(super) fn parse_compression(group_name: &str, s: &str) -> Result<Compression, CliError> {
+pub(super) fn parse_compression(
+    group_name: &str,
+    s: &str,
+    default: Compression,
+) -> Result<Compression, CliError> {
+    // An empty/unset setting takes the profile-derived `default`; any explicit
+    // value is always honored exactly as written.
     match s.trim().to_lowercase().as_str() {
-        "" | "lz4" => Ok(Compression::Lz4),
+        "" => Ok(default),
+        "lz4" => Ok(Compression::Lz4),
         "none" => Ok(Compression::None),
         "zstd" => Ok(Compression::Zstd),
         other => Err(CliError::Other(format!(
             "content group '{group_name}' has invalid compression '{other}'; expected 'lz4', 'zstd', 'none', or empty for the default"
         ))),
+    }
+}
+
+/// Compression applied to a content group whose setting is empty/unset. The
+/// size-tuned `dist` profile prefers the smaller zstd packs; every other
+/// profile keeps Lz4 for fastest load.
+fn default_compression_for(profile: BuildProfile) -> Compression {
+    match profile {
+        BuildProfile::Dist => Compression::Zstd,
+        _ => Compression::Lz4,
+    }
+}
+
+/// Zstd encode level applied when packing under `profile`. `dist` spends more
+/// encode time for the smallest packs; decode is level-agnostic either way.
+fn zstd_level_for(profile: BuildProfile) -> i32 {
+    match profile {
+        BuildProfile::Dist => acacia_loader::MAX_ZSTD_LEVEL,
+        _ => acacia_loader::DEFAULT_ZSTD_LEVEL,
     }
 }
 
@@ -42,6 +68,9 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
     let platform_profile = ctx.target.platform_profile();
     let cache_index = CacheFileIndex::build(&ctx.cache_dir, &platform_profile.name)?;
 
+    let default_compression = default_compression_for(ctx.profile);
+    let zstd_level = zstd_level_for(ctx.profile);
+
     let mut assigned: HashSet<AssetId> = HashSet::new();
     let mut all_entries: Vec<CatalogEntry> = Vec::new();
     let mut all_groups: Vec<GroupDescriptor> = Vec::new();
@@ -52,7 +81,11 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
 
     for group_name in &sorted_group_names {
         let config = &content_groups[*group_name];
-        let compression = parse_compression(group_name.as_str(), &config.compression)?;
+        let compression = parse_compression(
+            group_name.as_str(),
+            &config.compression,
+            default_compression,
+        )?;
         let group_id = GroupId(next_group_id);
         next_group_id += 1;
 
@@ -95,6 +128,7 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
             group_id,
             group_name,
             compression,
+            zstd_level,
             &assets,
             &groups_dir,
             label_map,
@@ -136,7 +170,8 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
         let (_, entries) = write_group_file(
             group_id,
             "default",
-            Compression::Lz4,
+            default_compression,
+            zstd_level,
             &default_assets,
             &groups_dir,
             label_map,
@@ -145,7 +180,7 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
         all_groups.push(GroupDescriptor {
             id: group_id,
             file: format!("groups/{filename}"),
-            compression: Compression::Lz4,
+            compression: default_compression,
             always_loaded: false,
         });
         all_entries.extend(entries);
@@ -208,4 +243,79 @@ pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> 
         staging.groups.len(),
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Empty/unset content-group compression resolves to zstd only under the
+    /// size-tuned `dist` profile; dev/release keep Lz4 for load speed.
+    #[test]
+    fn unset_default_is_profile_driven() {
+        assert_eq!(default_compression_for(BuildProfile::Dev), Compression::Lz4);
+        assert_eq!(
+            default_compression_for(BuildProfile::Release),
+            Compression::Lz4
+        );
+        assert_eq!(
+            default_compression_for(BuildProfile::Dist),
+            Compression::Zstd
+        );
+    }
+
+    /// The full matrix: {dev, release, dist} x {unset, lz4, zstd, none}.
+    /// Only the unset column tracks the profile; explicit settings are always
+    /// honored verbatim regardless of profile.
+    #[test]
+    fn parse_compression_matrix() {
+        for profile in [BuildProfile::Dev, BuildProfile::Release, BuildProfile::Dist] {
+            let default = default_compression_for(profile);
+
+            // Unset follows the profile default.
+            assert_eq!(
+                parse_compression("g", "", default).unwrap(),
+                default,
+                "unset should follow profile {profile:?}"
+            );
+            // Whitespace/case-only settings are treated as unset.
+            assert_eq!(parse_compression("g", "  ", default).unwrap(), default);
+
+            // Explicit settings ignore the profile default entirely.
+            assert_eq!(
+                parse_compression("g", "lz4", default).unwrap(),
+                Compression::Lz4
+            );
+            assert_eq!(
+                parse_compression("g", "ZSTD", default).unwrap(),
+                Compression::Zstd
+            );
+            assert_eq!(
+                parse_compression("g", "none", default).unwrap(),
+                Compression::None
+            );
+
+            // Unknown values still error.
+            assert!(parse_compression("g", "brotli", default).is_err());
+        }
+    }
+
+    /// Zstd encode level is level 19 for `dist`, level 3 otherwise.
+    #[test]
+    fn zstd_level_is_profile_driven() {
+        assert_eq!(
+            zstd_level_for(BuildProfile::Dev),
+            acacia_loader::DEFAULT_ZSTD_LEVEL
+        );
+        assert_eq!(
+            zstd_level_for(BuildProfile::Release),
+            acacia_loader::DEFAULT_ZSTD_LEVEL
+        );
+        assert_eq!(
+            zstd_level_for(BuildProfile::Dist),
+            acacia_loader::MAX_ZSTD_LEVEL
+        );
+        assert_eq!(acacia_loader::MAX_ZSTD_LEVEL, 19);
+        assert_eq!(acacia_loader::DEFAULT_ZSTD_LEVEL, 3);
+    }
 }

@@ -134,14 +134,17 @@ fn cull_shader_source_guards(has_hiz: bool, multi_batch: bool, phase: CullPhase)
     // be inlined regardless of the caller's `has_hiz` request.
     let has_hiz = has_hiz || two_phase || phase2;
 
-    let instance = include_str!("../../../shaders/common/instance.wgsl");
-    let cull = include_str!("../../../shaders/cull/gpu_cull.wgsl");
+    let instance = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/instance.wgsl"));
+    let cull = include_str!(concat!(env!("OUT_DIR"), "/shaders/cull/gpu_cull.wgsl"));
 
     let mut out = String::new();
     out.push_str(instance);
     out.push('\n');
     if has_hiz {
-        out.push_str(include_str!("../../../shaders/cull/hiz_test.wgsl"));
+        out.push_str(include_str!(concat!(
+            env!("OUT_DIR"),
+            "/shaders/cull/hiz_test.wgsl"
+        )));
         out.push('\n');
     }
 

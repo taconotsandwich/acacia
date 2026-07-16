@@ -286,7 +286,7 @@ fn build_hiz_pipelines(
         immediate_size: 0,
     });
 
-    let shader_source = include_str!("../../../shaders/post/hiz_build.wgsl");
+    let shader_source = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/hiz_build.wgsl"));
     let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("hiz_build_shader"),
         source: wgpu::ShaderSource::Wgsl(shader_source.into()),

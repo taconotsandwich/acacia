@@ -147,7 +147,7 @@ impl SsrPipelines {
         });
 
         let ssr_source = crate::precision::with_precision_prelude(
-            include_str!("../../../shaders/post/ssr.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssr.wgsl")),
             supports_f16,
         );
         let ssr_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -195,7 +195,8 @@ impl SsrPipelines {
                 immediate_size: 0,
             });
 
-        let composite_source = include_str!("../../../shaders/post/ssr_composite.wgsl");
+        let composite_source =
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssr_composite.wgsl"));
         let composite_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("ssr_composite_shader"),
             source: wgpu::ShaderSource::Wgsl(composite_source.into()),
@@ -556,7 +557,7 @@ fn build_ssr_hiz_pipelines(
         immediate_size: 0,
     });
 
-    let shader_source = include_str!("../../../shaders/post/hiz_build.wgsl");
+    let shader_source = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/hiz_build.wgsl"));
     let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("ssr_hiz_shader"),
         source: wgpu::ShaderSource::Wgsl(shader_source.into()),
@@ -1218,7 +1219,8 @@ impl RenderFeature for SsrFeature {
                             immediate_size: 0,
                         });
 
-                    let shader_source = include_str!("../../../shaders/post/ssr_temporal.wgsl");
+                    let shader_source =
+                        include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssr_temporal.wgsl"));
                     let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                         label: Some("ssr_temporal_shader"),
                         source: wgpu::ShaderSource::Wgsl(shader_source.into()),
@@ -1381,7 +1383,10 @@ fn store_ssr_history(
         vp_width,
         vp_height,
         wgpu::TextureFormat::Rgba16Float,
-        include_str!("../../../shaders/post/ssr_history_copy.wgsl"),
+        include_str!(concat!(
+            env!("OUT_DIR"),
+            "/shaders/post/ssr_history_copy.wgsl"
+        )),
     );
 
     // This frame's depth -> prev_depth (R32Float, full-res), reusing the SSAO
@@ -1396,7 +1401,10 @@ fn store_ssr_history(
             vp_width,
             vp_height,
             wgpu::TextureFormat::R32Float,
-            include_str!("../../../shaders/post/ssao_history_copy.wgsl"),
+            include_str!(concat!(
+                env!("OUT_DIR"),
+                "/shaders/post/ssao_history_copy.wgsl"
+            )),
         );
     }
 

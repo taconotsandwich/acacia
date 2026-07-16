@@ -15,6 +15,7 @@ pub(super) fn write_group_file(
     group_id: GroupId,
     group_name: &str,
     compression: Compression,
+    zstd_level: i32,
     assets: &[(AssetId, String, String, Vec<u8>)],
     output_dir: &Path,
     asset_labels: &HashMap<String, Vec<AssetId>>,
@@ -36,7 +37,7 @@ pub(super) fn write_group_file(
     let mut offset: u64 = 0;
 
     for (asset_id, source_path, type_name, raw_data) in assets {
-        let compressed = acacia_loader::compress(raw_data, compression)?;
+        let compressed = acacia_loader::compress_with_level(raw_data, compression, zstd_level)?;
         let uncompressed_size = raw_data.len() as u32;
         let compressed_size = compressed.len() as u32;
 

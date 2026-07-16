@@ -1,7 +1,23 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Weight};
 
 use crate::font_system::FontSystem;
 use crate::shaped_text::{ShapedGlyph, ShapedLine, ShapedText};
+
+/// Guards the missing-faces warning so it fires once per process rather than
+/// every frame when text shaping runs against an empty font database.
+static WARNED_MISSING_FACES: AtomicBool = AtomicBool::new(false);
+
+fn warn_missing_faces_once() {
+    if !WARNED_MISSING_FACES.swap(true, Ordering::Relaxed) {
+        tracing::warn!(
+            "text shaping requested but no font faces are registered; text will not \
+             render. Enable the `embedded-font` feature of acacia-ui-text or register a \
+             font with FontSystem::register_font_data."
+        );
+    }
+}
 
 pub struct TextShaper {
     buffer: Buffer,
@@ -22,6 +38,18 @@ impl TextShaper {
         weight: Option<u16>,
         max_width: f32,
     ) -> ShapedText {
+        // With no faces available (e.g. `embedded-font` off and no game font
+        // registered yet) cosmic-text has nothing to shape against. Degrade to
+        // empty output instead of feeding an empty database into the shaper.
+        if font_system.face_count() == 0 {
+            warn_missing_faces_once();
+            return ShapedText {
+                lines: Vec::new(),
+                width: 0.0,
+                height: 0.0,
+            };
+        }
+
         let mut attrs = Attrs::new();
         let resolved_family = family.and_then(|name| font_system.resolve_family_name(name));
         if let Some(name) = resolved_family.as_deref() {
@@ -91,6 +119,7 @@ mod tests {
     use super::*;
     use crate::font_system::FontSystem;
 
+    #[cfg(feature = "embedded-font")]
     #[test]
     fn shape_hello_world() {
         let mut fs = FontSystem::new();
@@ -109,6 +138,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "embedded-font")]
     #[test]
     fn reshaping_different_text_produces_different_result() {
         let mut fs = FontSystem::new();
@@ -127,5 +157,20 @@ mod tests {
             differs,
             "different text should produce different shaped output"
         );
+    }
+
+    #[cfg(not(feature = "embedded-font"))]
+    #[test]
+    fn shaping_without_faces_degrades_gracefully() {
+        let mut fs = FontSystem::new();
+        assert_eq!(fs.face_count(), 0, "font database should start empty");
+
+        let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
+        let shaped = shaper.shape(&mut fs, "Hello World", None, None, 500.0);
+
+        // No panic, and empty output rather than partial/garbage shaping.
+        assert!(shaped.lines.is_empty());
+        assert_eq!(shaped.width, 0.0);
+        assert_eq!(shaped.height, 0.0);
     }
 }

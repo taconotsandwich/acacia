@@ -9,8 +9,39 @@ pub enum PlatformError {
     )]
     UnknownPlatform(String),
 
-    #[error("unknown profile '{0}'. Valid profiles: dev, release")]
+    #[error("unknown profile '{0}'. Valid profiles: dev, release, dist")]
     UnknownProfile(String),
+
+    #[error("unknown scripting runtime '{0}'. Valid runtimes: coreclr, nativeaot")]
+    UnknownScriptingRuntime(String),
+
+    #[error(
+        "NativeAOT scripting for target '{target}' cannot be cross-compiled from a '{host}' host: \
+         the ILC AOT compiler emits native code for the host OS only. Build on a matching host, \
+         or set [scripting] runtime = \"coreclr\"."
+    )]
+    CrossOsNativeAot { host: String, target: String },
+
+    #[error(
+        "web scripting is produced by its own managed pipeline and has no host runtime mode; \
+         resolve_managed_host_mode must not be called for the web target"
+    )]
+    WebHasNoHostMode,
+
+    #[error(
+        "--managed-mode is not valid for target '{target}': its managed scripting runtime is \
+         fixed. Web scripting is produced by its own managed pipeline, and iOS/Android are \
+         always NativeAOT-compiled. Drop --managed-mode, or build a desktop release/dist \
+         target to choose the runtime."
+    )]
+    ManagedModeTargetFixed { target: String },
+
+    #[error(
+        "--managed-mode {requested} is not valid with the dev profile: dev builds always host \
+         CoreCLR (JIT) for fast iteration, so the managed runtime is not selectable. \
+         Use --profile release or dist to choose the runtime."
+    )]
+    ManagedModeDevProfile { requested: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,6 +117,20 @@ impl TargetPlatform {
     /// linked into the app.
     pub fn requires_nativeaot(&self) -> bool {
         matches!(self, Self::Android | Self::Ios | Self::IosSimulator)
+    }
+
+    /// Coarse OS family used to gate host-only cross-compilation. NativeAOT
+    /// (ILC) emits native code for the host operating system only, so a desktop
+    /// AOT publish requires the host and target to share an OS family.
+    /// Architecture is deliberately excluded: this only answers "same OS?".
+    fn os_family(&self) -> &'static str {
+        match self {
+            Self::Windows => "windows",
+            Self::Linux | Self::SteamOS | Self::Fedora | Self::Ubuntu => "linux",
+            Self::MacOS | Self::Ios | Self::IosSimulator => "darwin",
+            Self::Android => "android",
+            Self::Web => "web",
+        }
     }
 
     pub fn is_mobile(&self) -> bool {
@@ -217,6 +262,11 @@ impl TargetPlatform {
 pub enum BuildProfile {
     Dev,
     Release,
+    /// Size-tuned shipping profile. Behaves exactly like `Release` throughout
+    /// the build (self-contained CoreCLR publish, static native-plugin linking,
+    /// no debug catalog) and differs only in the cargo profile it selects, which
+    /// maps to the `[profile.dist]` size overrides in the workspace Cargo.toml.
+    Dist,
 }
 
 impl FromStr for BuildProfile {
@@ -226,6 +276,7 @@ impl FromStr for BuildProfile {
         match s.to_lowercase().as_str() {
             "dev" | "debug" => Ok(Self::Dev),
             "release" => Ok(Self::Release),
+            "dist" => Ok(Self::Dist),
             other => Err(PlatformError::UnknownProfile(other.to_string())),
         }
     }
@@ -236,9 +287,151 @@ impl BuildProfile {
         match self {
             Self::Dev => "dev",
             Self::Release => "release",
+            Self::Dist => "dist",
         }
     }
 }
+
+/// The managed-runtime selection requested by `[scripting].runtime` in
+/// `acacia.toml`. Parsed and validated separately from resolution so an unknown
+/// value fails loudly (naming the offender) instead of falling back silently.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ManagedRuntimeRequest {
+    CoreClr,
+    NativeAot,
+}
+
+impl FromStr for ManagedRuntimeRequest {
+    type Err = PlatformError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "coreclr" | "core-clr" | "clr" => Ok(Self::CoreClr),
+            "nativeaot" | "native-aot" | "aot" => Ok(Self::NativeAot),
+            other => Err(PlatformError::UnknownScriptingRuntime(other.to_string())),
+        }
+    }
+}
+
+impl ManagedRuntimeRequest {
+    /// Canonical lowercase token for the runtime, as accepted by `--managed-mode`
+    /// and `[scripting].runtime`. Used in diagnostics that echo the request back.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::CoreClr => "coreclr",
+            Self::NativeAot => "nativeaot",
+        }
+    }
+}
+
+/// How the compiled C# is hosted at runtime, as resolved from the target,
+/// profile, and requested runtime. `CoreClr` covers both the framework-dependent
+/// dev build and the self-contained ReadyToRun release publish; `NativeAot` is
+/// the ILC-compiled shared library (desktop/Android) or static archive (iOS).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ManagedHostMode {
+    CoreClr,
+    NativeAot,
+}
+
+/// Resolve which managed runtime hosts the compiled C# for a `target`/`profile`,
+/// honoring the `requested` `[scripting].runtime` where it applies.
+///
+/// Matrix:
+/// - Device targets (Android/iOS): always `NativeAot` — no CoreCLR/JIT exists
+///   there. `requested` and `profile` are ignored.
+/// - Web: rejected — web scripting is produced by its own managed pipeline and
+///   must not be routed through this resolver.
+/// - Desktop + `Dev`: always `CoreClr` for fast iteration, regardless of
+///   `requested`.
+/// - Desktop + `Release`/`Dist`: honor `requested`; the default when unset is
+///   `CoreClr`, so NativeAOT is strictly opt-in (defaulting to AOT would
+///   silently break cross-OS builds).
+/// - NativeAOT requested for a desktop target whose OS differs from `host`:
+///   rejected (ILC cannot cross-compile across OSes). CoreCLR cross-OS builds
+///   are unaffected and stay allowed.
+pub fn resolve_managed_host_mode(
+    target: TargetPlatform,
+    profile: BuildProfile,
+    requested: Option<ManagedRuntimeRequest>,
+    host: TargetPlatform,
+) -> Result<ManagedHostMode, PlatformError> {
+    if target == TargetPlatform::Web {
+        return Err(PlatformError::WebHasNoHostMode);
+    }
+    if target.requires_nativeaot() {
+        return Ok(ManagedHostMode::NativeAot);
+    }
+    if profile == BuildProfile::Dev {
+        return Ok(ManagedHostMode::CoreClr);
+    }
+    match requested.unwrap_or(ManagedRuntimeRequest::CoreClr) {
+        ManagedRuntimeRequest::CoreClr => Ok(ManagedHostMode::CoreClr),
+        ManagedRuntimeRequest::NativeAot => {
+            if target.os_family() != host.os_family() {
+                return Err(PlatformError::CrossOsNativeAot {
+                    host: host.package_token().to_string(),
+                    target: target.package_token().to_string(),
+                });
+            }
+            Ok(ManagedHostMode::NativeAot)
+        }
+    }
+}
+
+/// Reject an explicit `--managed-mode` CLI override in any context where the
+/// managed runtime is not actually a choice, so the flag never silently does
+/// nothing. The runtime is only selectable for desktop (non-device)
+/// release/dist builds — everywhere else it is forced:
+/// - Web: produced by its own managed pipeline.
+/// - Device targets (Android/iOS): unconditionally NativeAOT.
+/// - The dev profile: always CoreCLR (JIT) for fast iteration.
+///
+/// Both override values are rejected in these forced contexts, for honesty and
+/// symmetry: a flag that cannot change the outcome is an error, not a no-op.
+/// Callers pass the override only when the user actually set `--managed-mode`;
+/// the manifest `[scripting].runtime` value is never routed through here (it
+/// keeps its existing, silently-ignored-where-inapplicable behavior).
+pub fn validate_managed_mode_override(
+    target: TargetPlatform,
+    profile: BuildProfile,
+    requested: ManagedRuntimeRequest,
+) -> Result<(), PlatformError> {
+    if target == TargetPlatform::Web || target.requires_nativeaot() {
+        return Err(PlatformError::ManagedModeTargetFixed {
+            target: target.package_token().to_string(),
+        });
+    }
+    if profile == BuildProfile::Dev {
+        return Err(PlatformError::ManagedModeDevProfile {
+            requested: requested.as_str().to_string(),
+        });
+    }
+    Ok(())
+}
+
+/// Fold the CLI `--managed-mode` override together with the manifest
+/// `[scripting].runtime` value into the single `requested` runtime handed to
+/// [`resolve_managed_host_mode`]. Precedence is CLI flag > manifest > default:
+/// an override wins outright, and the manifest string is consulted (and parsed,
+/// failing loudly on an unknown value that names the offender) only when no
+/// override is present. Returning `None` lets the resolver apply its own
+/// default, so this never forks the runtime decision.
+pub fn resolve_requested_runtime(
+    cli_override: Option<ManagedRuntimeRequest>,
+    manifest_runtime: Option<&str>,
+) -> Result<Option<ManagedRuntimeRequest>, PlatformError> {
+    if let Some(mode) = cli_override {
+        return Ok(Some(mode));
+    }
+    manifest_runtime
+        .map(ManagedRuntimeRequest::from_str)
+        .transpose()
+}
+
+#[cfg(test)]
+#[path = "platform_managed_host_tests.rs"]
+mod managed_host_tests;
 
 #[cfg(test)]
 mod tests {
@@ -435,6 +628,7 @@ mod tests {
     fn profile_flags() {
         assert_eq!(BuildProfile::Dev.cargo_profile(), "dev");
         assert_eq!(BuildProfile::Release.cargo_profile(), "release");
+        assert_eq!(BuildProfile::Dist.cargo_profile(), "dist");
     }
 
     #[test]
@@ -445,6 +639,30 @@ mod tests {
             "release".parse::<BuildProfile>().unwrap(),
             BuildProfile::Release
         );
+        assert_eq!("dist".parse::<BuildProfile>().unwrap(), BuildProfile::Dist);
+        assert_eq!("DIST".parse::<BuildProfile>().unwrap(), BuildProfile::Dist);
+    }
+
+    #[test]
+    fn dist_profile_matches_release_except_cargo_profile() {
+        // Dist is a distinct shipping profile whose only observable difference
+        // from Release is the cargo profile string it selects (which routes the
+        // Rust build to the size-tuned `[profile.dist]` overrides). Every other
+        // profile-driven decision in the build treats Dist exactly like Release.
+        assert_eq!(BuildProfile::Dist.cargo_profile(), "dist");
+        assert_ne!(
+            BuildProfile::Dist.cargo_profile(),
+            BuildProfile::Release.cargo_profile()
+        );
+        assert_ne!(BuildProfile::Dist, BuildProfile::Dev);
+        assert_ne!(BuildProfile::Dist, BuildProfile::Release);
+    }
+
+    #[test]
+    fn unknown_profile_lists_dist() {
+        let err = "profileo".parse::<BuildProfile>().unwrap_err();
+        let msg = err.to_string();
+        assert!(msg.contains("dist"));
     }
 
     #[test]

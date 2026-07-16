@@ -16,7 +16,7 @@ use wgpu::util::DeviceExt;
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 
-const BLOOM_SHADER: &str = include_str!("../../../shaders/post/bloom.wgsl");
+const BLOOM_SHADER: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/bloom.wgsl"));
 const MAX_BLUR_RADIUS: u32 = 8;
 
 /// Runtime settings for [`BloomFeature`].

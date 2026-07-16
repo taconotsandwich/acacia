@@ -4,7 +4,9 @@ use std::path::Path;
 use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
 
 use crate::error::BuildError as CliError;
-use crate::platform::{BuildProfile, TargetPlatform};
+use crate::platform::{
+    validate_managed_mode_override, BuildProfile, ManagedRuntimeRequest, TargetPlatform,
+};
 
 #[path = "build/assets.rs"]
 mod assets;
@@ -54,6 +56,8 @@ mod runtime_manifest;
 mod runtime_stage;
 #[path = "build/runtime_toolchain.rs"]
 mod runtime_toolchain;
+#[path = "build/size_report.rs"]
+mod size_report;
 #[path = "build/wasm.rs"]
 mod wasm;
 #[path = "build/web_boot.rs"]
@@ -96,6 +100,8 @@ use runtime_manifest::{step_copy_project_settings, step_write_runtime_manifest};
 #[cfg(test)]
 use runtime_stage::prune_non_runtime_script_artifacts;
 use runtime_stage::step_link;
+use size_report::step_size_report;
+pub use size_report::{SizeReportOptions, DEFAULT_SIZE_CAP_BYTES};
 #[cfg(test)]
 use wasm::locked_wasm_bindgen_version_from_str;
 #[cfg(test)]
@@ -111,6 +117,24 @@ pub fn cmd_build(
     target: TargetPlatform,
     role: BuildRole,
 ) -> Result<(), CliError> {
+    cmd_build_with_size_report(
+        project_dir,
+        profile,
+        target,
+        role,
+        SizeReportOptions::default(),
+        None,
+    )
+}
+
+pub fn cmd_build_with_size_report(
+    project_dir: &Path,
+    profile: BuildProfile,
+    target: TargetPlatform,
+    role: BuildRole,
+    size_options: SizeReportOptions,
+    managed_mode: Option<ManagedRuntimeRequest>,
+) -> Result<(), CliError> {
     if role.is_server() && !target.supports_server_build() {
         return Err(CliError::Other(format!(
             "target '{}' does not support dedicated server builds",
@@ -122,6 +146,16 @@ pub fn cmd_build(
         BuildRole::Client => BuildContext::new(project_dir, profile, target)?,
         BuildRole::Server => BuildContext::new_server(project_dir, profile, target)?,
     };
+    // An explicit `--managed-mode` override is only meaningful for desktop
+    // release/dist builds; reject it up front (before any build work) for web,
+    // device, and dev-profile builds where the runtime is fixed. The manifest
+    // `[scripting].runtime` value is deliberately NOT validated here — it keeps
+    // its existing behavior of being ignored where inapplicable.
+    if let Some(mode) = managed_mode {
+        validate_managed_mode_override(ctx.target, ctx.profile, mode)
+            .map_err(|err| CliError::Other(err.to_string()))?;
+        ctx.managed_mode_override = Some(mode);
+    }
     validate_platform_build_package(ctx.target, &ctx.engine_packages)?;
 
     eprintln!(
@@ -149,9 +183,10 @@ pub fn cmd_build(
     step_copy_project_settings(&ctx)?;
     let runtime_dir = step_compile_runtime(&ctx)?;
     let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir)?;
-    step_bundle(&ctx, &linked_dir)?;
+    let bundle_dir = step_bundle(&ctx, &linked_dir)?;
 
     eprintln!("build output: {}", ctx.build_dir.display());
+    step_size_report(&ctx, &bundle_dir, &size_options);
     Ok(())
 }
 

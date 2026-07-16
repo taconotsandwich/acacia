@@ -13,6 +13,7 @@ members = [
     "crates/acacia-mesh",
     "crates/acacia-image",
     "crates/acacia-shader",
+    "crates/acacia-wgsl-minify",
     "crates/acacia-import",
     "crates/acacia-gltf",
     "crates/acacia-fbx",
@@ -150,7 +151,7 @@ semver = { version = "=1.0.28", features = ["serde"] }
 toml_edit = "=0.22.27"
 dirs = "=6.0.0"
 tempfile = "=3.27.0"
-tracing = "=0.1.44"
+tracing = { version = "=0.1.44", features = ["release_max_level_info"] }
 tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }
 glob = "=0.3.3"
 gilrs = "=0.11.2"
@@ -222,3 +223,51 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 strip = "symbols"
+
+# Dist: size-tuned shipping profile. Inherits `release` (single codegen unit,
+# stripped symbols, unwinding preserved) but swaps in `opt-level = "s"` and fat
+# LTO to squeeze the executable smaller than a normal release build.
+#
+# We use "s" rather than "z": "z" additionally disables loop vectorization,
+# which regresses the hot render/physics/ECS paths for only a marginal extra
+# size win, so "s" is the better size/speed trade for a shipping game.
+#
+# Like `release`, this profile intentionally keeps unwinding (NO
+# `panic = "abort"`): the scripting FFI relies on `catch_unwind` across the C
+# ABI boundary and the ECS relies on unwind-driven ownership transfer; an
+# abort-on-panic runtime would break both.
+[profile.dist]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+
+# Hot-path crates: keep full `opt-level = 3` even under the size-tuned dist
+# global so the smaller-code default never slows the render/physics/ECS inner
+# loops. Mirrors the dev hot-list, plus acacia-mesh (meshing is a shipping hot
+# path too).
+[profile.dist.package.acacia-ecs]
+opt-level = 3
+[profile.dist.package.acacia-render]
+opt-level = 3
+[profile.dist.package.acacia-gpu]
+opt-level = 3
+[profile.dist.package.acacia-physics3d]
+opt-level = 3
+[profile.dist.package.acacia-physics3d-rapier]
+opt-level = 3
+[profile.dist.package.acacia-material]
+opt-level = 3
+[profile.dist.package.rapier3d]
+opt-level = 3
+[profile.dist.package.rapier2d]
+opt-level = 3
+[profile.dist.package.acacia-physics2d]
+opt-level = 3
+[profile.dist.package.acacia-physics2d-rapier]
+opt-level = 3
+[profile.dist.package.acacia-render2d]
+opt-level = 3
+[profile.dist.package.acacia-animation]
+opt-level = 3
+[profile.dist.package.acacia-mesh]
+opt-level = 3

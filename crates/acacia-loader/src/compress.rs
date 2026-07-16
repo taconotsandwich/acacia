@@ -1,20 +1,43 @@
 use crate::catalog::Compression;
 use crate::error::AssetError;
 
-/// Compress `data` using `method`. Returns the compressed bytes, or the
-/// original bytes when `method` is `Compression::None`.
+/// Zstd level used when a caller does not request a specific one. Fast to
+/// encode; the choice for dev/release builds where load speed matters most.
+pub const DEFAULT_ZSTD_LEVEL: i32 = 3;
+
+/// Maximum practical zstd level, used by size-tuned `dist` builds. Slower to
+/// encode for the smallest packs; decode cost is level-independent so the
+/// runtime pays nothing extra.
+pub const MAX_ZSTD_LEVEL: i32 = 19;
+
+/// Compress `data` using `method` at the [`DEFAULT_ZSTD_LEVEL`]. Returns the
+/// compressed bytes, or the original bytes when `method` is `Compression::None`.
 pub fn compress(data: &[u8], method: Compression) -> Result<Vec<u8>, AssetError> {
+    compress_with_level(data, method, DEFAULT_ZSTD_LEVEL)
+}
+
+/// Compress `data` using `method`, requesting `zstd_level` for the zstd path.
+/// `zstd_level` is ignored by the `Lz4` and `None` methods. Zstd stores the
+/// window information in its frame header, so decode never needs the level.
+pub fn compress_with_level(
+    data: &[u8],
+    method: Compression,
+    zstd_level: i32,
+) -> Result<Vec<u8>, AssetError> {
     match method {
         Compression::None => Ok(data.to_vec()),
         Compression::Lz4 => Ok(lz4_flex::compress_prepend_size(data)),
         #[cfg(all(not(target_arch = "wasm32"), feature = "zstd"))]
         Compression::Zstd => {
-            zstd::encode_all(std::io::Cursor::new(data), 3).map_err(AssetError::Io)
+            zstd::encode_all(std::io::Cursor::new(data), zstd_level).map_err(AssetError::Io)
         }
         #[cfg(not(all(not(target_arch = "wasm32"), feature = "zstd")))]
-        Compression::Zstd => Err(AssetError::Provider(
-            "zstd compression is not enabled for this build".to_string(),
-        )),
+        Compression::Zstd => {
+            let _ = zstd_level;
+            Err(AssetError::Provider(
+                "zstd compression is not enabled for this build".to_string(),
+            ))
+        }
     }
 }
 
@@ -84,6 +107,40 @@ mod tests {
         let compressed = compress(&[], Compression::Lz4).expect("compress failed");
         let decompressed = decompress(&compressed, Compression::Lz4).expect("decompress failed");
         assert!(decompressed.is_empty());
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), feature = "zstd"))]
+    #[test]
+    fn zstd_level_threading_round_trip() {
+        // Both the default level and the max `dist` level must decode to the
+        // same bytes -- zstd decode is level-agnostic (the level lives in the
+        // frame header, and `decompress` takes no level argument).
+        let data: Vec<u8> = b"acacia zstd level threading "
+            .iter()
+            .cycle()
+            .copied()
+            .take(64 * 1024)
+            .collect();
+
+        let low = compress_with_level(&data, Compression::Zstd, DEFAULT_ZSTD_LEVEL)
+            .expect("compress level 3 failed");
+        let high = compress_with_level(&data, Compression::Zstd, MAX_ZSTD_LEVEL)
+            .expect("compress level 19 failed");
+
+        // A higher level yields a payload no larger than the default level for
+        // this highly-compressible input.
+        assert!(
+            high.len() <= low.len(),
+            "level {MAX_ZSTD_LEVEL} ({}) should not exceed level {DEFAULT_ZSTD_LEVEL} ({})",
+            high.len(),
+            low.len()
+        );
+
+        // Both frames decode identically without knowing the encode level.
+        let from_low = decompress(&low, Compression::Zstd).expect("decompress low failed");
+        let from_high = decompress(&high, Compression::Zstd).expect("decompress high failed");
+        assert_eq!(from_low, data);
+        assert_eq!(from_high, data);
     }
 
     #[cfg(all(not(target_arch = "wasm32"), feature = "zstd"))]

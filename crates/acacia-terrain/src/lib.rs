@@ -212,26 +212,50 @@ pub use view_buffer::prepare_terrain_view_uniform_system;
 
 /// Shared types and helpers consumed by every other terrain shader.
 #[cfg(feature = "runtime-render")]
-pub const TERRAIN_COMMON_WGSL: &str = include_str!("shaders/terrain/terrain_common.wgsl");
+pub const TERRAIN_COMMON_WGSL: &str = include_str!(concat!(
+    env!("OUT_DIR"),
+    "/shaders/terrain/terrain_common.wgsl"
+));
 
 /// Composed GBuffer pipeline source (common + vertex + fragment).
 #[cfg(feature = "runtime-render")]
 pub const TERRAIN_GBUFFER_WGSL: &str = concat!(
-    include_str!("shaders/terrain/terrain_common.wgsl"),
-    include_str!("shaders/terrain/terrain_vertex.wgsl"),
-    include_str!("shaders/terrain/terrain_fragment.wgsl"),
+    include_str!(concat!(
+        env!("OUT_DIR"),
+        "/shaders/terrain/terrain_common.wgsl"
+    )),
+    include_str!(concat!(
+        env!("OUT_DIR"),
+        "/shaders/terrain/terrain_vertex.wgsl"
+    )),
+    include_str!(concat!(
+        env!("OUT_DIR"),
+        "/shaders/terrain/terrain_fragment.wgsl"
+    )),
 );
 
 /// Composed shadow pipeline source (common + shadow).
 #[cfg(feature = "runtime-render")]
 pub const TERRAIN_SHADOW_WGSL: &str = concat!(
-    include_str!("shaders/terrain/terrain_common.wgsl"),
-    include_str!("shaders/terrain/terrain_shadow.wgsl"),
+    include_str!(concat!(
+        env!("OUT_DIR"),
+        "/shaders/terrain/terrain_common.wgsl"
+    )),
+    include_str!(concat!(
+        env!("OUT_DIR"),
+        "/shaders/terrain/terrain_shadow.wgsl"
+    )),
 );
 
 /// Composed debug pipeline source (common + debug).
 #[cfg(feature = "runtime-render")]
 pub const TERRAIN_DEBUG_WGSL: &str = concat!(
-    include_str!("shaders/terrain/terrain_common.wgsl"),
-    include_str!("shaders/terrain/terrain_debug.wgsl"),
+    include_str!(concat!(
+        env!("OUT_DIR"),
+        "/shaders/terrain/terrain_common.wgsl"
+    )),
+    include_str!(concat!(
+        env!("OUT_DIR"),
+        "/shaders/terrain/terrain_debug.wgsl"
+    )),
 );

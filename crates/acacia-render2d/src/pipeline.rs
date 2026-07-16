@@ -22,7 +22,7 @@ use crate::instance;
 use crate::sprite_asset::AlphaMode;
 
 /// Source for [`sprite.wgsl`] — embedded into the binary at compile time.
-pub const SPRITE_SHADER_SRC: &str = include_str!("shaders/sprite.wgsl");
+pub const SPRITE_SHADER_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite.wgsl"));
 
 /// Source for [`sprite_lit.wgsl`] — the MRT variant emitting color + normal.
 /// Selected at pipeline build time when `Light2DPlugin` is installed.
@@ -34,7 +34,8 @@ pub const SPRITE_SHADER_SRC: &str = include_str!("shaders/sprite.wgsl");
 /// unprocessed in the WGSL feed and fail compilation. Wiring the preprocessor
 /// in just for the sprite shader would be a much bigger change than this
 /// phase warrants; two strings is the smaller, more localized fix.
-pub const SPRITE_LIT_SHADER_SRC: &str = include_str!("shaders/sprite_lit.wgsl");
+pub const SPRITE_LIT_SHADER_SRC: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite_lit.wgsl"));
 
 /// One vertex of the shared unit quad. Layout matches the shader's slot-0
 /// vertex input: `@location(0) corner: vec2<f32>, @location(1) uv: vec2<f32>`.

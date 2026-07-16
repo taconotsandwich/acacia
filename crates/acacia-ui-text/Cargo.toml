@@ -6,8 +6,12 @@ edition = "2021"
 [features]
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
-default = []
+default = ["embedded-font"]
 server = []
+# Embed the JetBrains Mono TTF (~268KB) so UI text renders out of the box.
+# Disable to drop the bytes from the binary; games then supply their own faces
+# via FontSystem::register_font_data.
+embedded-font = []
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }

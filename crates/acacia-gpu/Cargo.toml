@@ -17,8 +17,22 @@ bytemuck.workspace = true
 thiserror.workspace = true
 pollster.workspace = true
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-wgpu = { workspace = true, features = ["metal", "dx12", "vulkan", "gles"] }
+# wgpu backend features are scoped to the backends each OS can actually reach.
+# `Backends::PRIMARY` is a runtime mask that only ever activates a compiled-in
+# backend, so requesting it while narrowing the feature set here drops the
+# unreachable backends' code (ash/MoltenVK, glow) from every native binary.
+#
+# macOS / iOS: Metal only. Vulkan-via-MoltenVK never wins over native Metal.
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+wgpu = { workspace = true, features = ["metal"] }
+
+# Windows: DX12 primary with a Vulkan fallback for drivers that prefer it.
+[target.'cfg(target_os = "windows")'.dependencies]
+wgpu = { workspace = true, features = ["dx12", "vulkan"] }
+
+# Linux / Android: Vulkan.
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+wgpu = { workspace = true, features = ["vulkan"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wgpu = { workspace = true, features = ["webgpu"] }

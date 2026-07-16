@@ -409,22 +409,32 @@ fn acaciadata_type_name_from_registry_or_header() {
 
 #[test]
 fn parse_compression_variants() {
-    assert_eq!(parse_compression("core", "lz4").unwrap(), Compression::Lz4);
-    assert_eq!(parse_compression("core", "LZ4").unwrap(), Compression::Lz4);
+    // Explicit settings ignore the supplied default entirely.
+    let d = Compression::Lz4;
+    assert_eq!(parse_compression("core", "lz4", d).unwrap(), Compression::Lz4);
+    assert_eq!(parse_compression("core", "LZ4", d).unwrap(), Compression::Lz4);
     assert_eq!(
-        parse_compression("core", "zstd").unwrap(),
+        parse_compression("core", "zstd", d).unwrap(),
         Compression::Zstd
     );
     assert_eq!(
-        parse_compression("core", "Zstd").unwrap(),
+        parse_compression("core", "Zstd", d).unwrap(),
         Compression::Zstd
     );
     assert_eq!(
-        parse_compression("core", "none").unwrap(),
+        parse_compression("core", "none", d).unwrap(),
         Compression::None
     );
-    assert_eq!(parse_compression("core", "").unwrap(), Compression::Lz4);
-    assert!(parse_compression("core", "invalid").is_err());
+    // An empty setting resolves to whatever default the caller supplies.
+    assert_eq!(
+        parse_compression("core", "", Compression::Lz4).unwrap(),
+        Compression::Lz4
+    );
+    assert_eq!(
+        parse_compression("core", "", Compression::Zstd).unwrap(),
+        Compression::Zstd
+    );
+    assert!(parse_compression("core", "invalid", d).is_err());
 }
 
 #[test]

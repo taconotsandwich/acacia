@@ -15,7 +15,7 @@
 
 use std::sync::OnceLock;
 
-const HIZ_BUILD_WGSL: &str = include_str!("../../../shaders/post/hiz_build.wgsl");
+const HIZ_BUILD_WGSL: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/hiz_build.wgsl"));
 
 fn mip_dims(width: u32, height: u32, level: u32) -> (u32, u32) {
     ((width >> level).max(1), (height >> level).max(1))

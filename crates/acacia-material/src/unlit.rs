@@ -309,17 +309,17 @@ impl UnlitMaterial {
         let mut provider = InMemorySourceProvider::new();
         provider.insert(
             "shaders/common/uniforms.wgsl",
-            include_str!("../../../shaders/common/uniforms.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/uniforms.wgsl")),
         );
         provider.insert(
             "shaders/common/vertex.wgsl",
-            include_str!("../../../shaders/common/vertex.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/vertex.wgsl")),
         );
         provider.insert(
             "shaders/common/instance.wgsl",
-            include_str!("../../../shaders/common/instance.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/instance.wgsl")),
         );
-        let root_source = include_str!("../../../shaders/unlit/unlit.wgsl");
+        let root_source = include_str!(concat!(env!("OUT_DIR"), "/shaders/unlit/unlit.wgsl"));
         let output = preprocess("shaders/unlit/unlit.wgsl", root_source, defines, &provider)
             .expect("unlit shader preprocessing failed");
         output.wgsl
@@ -1174,7 +1174,7 @@ impl FullscreenPipelineRes {
     }
 
     fn composite_shader_source() -> &'static str {
-        include_str!("../../../shaders/post/composite.wgsl")
+        include_str!(concat!(env!("OUT_DIR"), "/shaders/post/composite.wgsl"))
     }
 }
 

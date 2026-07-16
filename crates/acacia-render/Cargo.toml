@@ -31,6 +31,9 @@ serde.workspace = true
 toml.workspace = true
 smallvec.workspace = true
 
+[build-dependencies]
+acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
+
 [dev-dependencies]
 half.workspace = true
 insta.workspace = true

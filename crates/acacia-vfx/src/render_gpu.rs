@@ -802,7 +802,8 @@ fn bind(binding: u32, buffer: &wgpu::Buffer) -> wgpu::BindGroupEntry<'_> {
 /// without filesystem access. It `#import`s `particle_common.wgsl` for the
 /// packed `Particle` struct, so it is preprocessed through the same
 /// [`acacia_shader::preprocess`] path the compute kernels use.
-pub const BILLBOARD_GPU_SHADER_SRC: &str = include_str!("../../../shaders/vfx/billboard_gpu.wgsl");
+pub const BILLBOARD_GPU_SHADER_SRC: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/vfx/billboard_gpu.wgsl"));
 
 /// Canonical preprocessor path for the GPU billboard shader. Its sibling-relative
 /// `#import "particle_common.wgsl"` resolves against this `vfx/` directory to

@@ -129,7 +129,8 @@ impl IblPrefilteredEnv {
             ],
         });
 
-        let shader_source = include_str!("../../../shaders/ibl/prefilter_env.wgsl");
+        let shader_source =
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/ibl/prefilter_env.wgsl"));
         let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("ibl_prefilter_shader"),
             source: wgpu::ShaderSource::Wgsl(shader_source.into()),

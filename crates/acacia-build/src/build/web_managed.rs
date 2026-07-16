@@ -32,7 +32,7 @@ pub(super) fn build_web_csharp_project(
     let (bridge_c, bridge_js, host_js, browser_exports_cs) = write_web_bridge_artifacts(ctx)?;
     let configuration = match ctx.profile {
         BuildProfile::Dev => "Debug",
-        BuildProfile::Release => "Release",
+        BuildProfile::Release | BuildProfile::Dist => "Release",
     };
     let browser_engine_dll = build_browser_engine_dll(ctx, configuration)?;
     let injected_targets = inject_source_generator_targets_with_extra_compile(

@@ -6,7 +6,7 @@ use acacia_engine_packages::{
 use acacia_project::manifest::ProjectManifest;
 
 use crate::error::BuildError as CliError;
-use crate::platform::{BuildProfile, TargetPlatform};
+use crate::platform::{BuildProfile, ManagedRuntimeRequest, TargetPlatform};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BuildRole {
@@ -47,6 +47,13 @@ pub struct BuildContext {
     /// statically linked plugins, written to `RuntimeManifest::static_native_plugins`
     /// so the runtime registers them with the C# resolver under `@main`.
     pub native_plugin_statics: Vec<String>,
+    /// Explicit `--managed-mode` CLI override for the managed scripting runtime.
+    /// Takes precedence over `[scripting].runtime` when set (see
+    /// `crate::platform::resolve_requested_runtime`); `None` falls back to the
+    /// manifest value and then the resolver default. Only ever `Some` for desktop
+    /// release/dist builds — it is validated at build entry against the target and
+    /// profile before it reaches the C# compile step.
+    pub managed_mode_override: Option<ManagedRuntimeRequest>,
 }
 
 impl BuildContext {
@@ -72,7 +79,20 @@ impl BuildContext {
         target: TargetPlatform,
         role: BuildRole,
     ) -> Result<Self, CliError> {
-        let manifest = ProjectManifest::load(project_dir)?;
+        // Resolve the project directory to an absolute path ONCE, before any path
+        // is derived from it. Every downstream path (build_dir, cache_dir,
+        // asset_dir) and every MSBuild property that carries the project dir is
+        // then absolute. A relative `--project` (including the default ".") would
+        // otherwise reach msbuild as a relative `DirectoryBuildPropsPath`, which
+        // msbuild resolves against the SDK directory instead of the project: the
+        // generated Directory.Build.props is silently not imported and the C#
+        // compile fails with CS0246.
+        let project_dir = project_dir.canonicalize().unwrap_or_else(|_| {
+            std::env::current_dir()
+                .map(|cwd| cwd.join(project_dir))
+                .unwrap_or_else(|_| project_dir.to_path_buf())
+        });
+        let manifest = ProjectManifest::load(&project_dir)?;
         let engine_packages = manifest.resolve_engine_packages()?;
         let mut build_dir = project_dir
             .join("build")
@@ -102,6 +122,7 @@ impl BuildContext {
             native_plugin_outputs: std::collections::HashMap::new(),
             native_plugin_staticlibs: Vec::new(),
             native_plugin_statics: Vec::new(),
+            managed_mode_override: None,
         })
     }
 

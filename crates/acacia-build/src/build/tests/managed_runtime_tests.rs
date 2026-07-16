@@ -166,6 +166,73 @@ fn coreclr_source_generator_restore_is_isolated_from_entry_restore() {
 }
 
 #[test]
+fn coreclr_publish_size_knobs_are_gated_overridable_and_default_to_readytorun() {
+    // The size-focused CoreCLR publish knobs live in the injected
+    // Directory.Build.targets, gated on the AcaciaSelfContainedPublish marker that
+    // only publish_coreclr_self_contained sets. Each is applied conditionally so a
+    // game can restore the framework default from its own csproj, and ReadyToRun
+    // stays on by default via the AcaciaPublishReadyToRun mapping (no forced
+    // -p:PublishReadyToRun global, which would make the opt-out impossible).
+    let dir = tempfile::tempdir().unwrap();
+    let scripts_dir = dir.path().join("assets/scripts");
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    let csproj = scripts_dir.join("GameAssembly.csproj");
+    std::fs::write(&csproj, "<Project />").unwrap();
+
+    let injected = inject_source_generator_targets_with_extra_compile(&csproj, None, None).unwrap();
+    let targets_path = injected.path.clone().unwrap();
+    let targets = std::fs::read_to_string(&targets_path).unwrap();
+
+    // The whole block is scoped to the self-contained CoreCLR publish so the dev,
+    // NativeAOT, and browser paths never inherit these defaults.
+    let block = targets
+        .split_once("<PropertyGroup Condition=\"'$(AcaciaSelfContainedPublish)' == 'true'\">")
+        .and_then(|(_, tail)| tail.split_once("</PropertyGroup>"))
+        .map(|(block, _)| block)
+        .expect("generated targets must contain the AcaciaSelfContainedPublish size block");
+
+    // InvariantGlobalization defaults to true but only when the game has not set
+    // it, so `<InvariantGlobalization>false</...>` in the csproj wins.
+    assert!(
+        block.contains(
+            "<InvariantGlobalization Condition=\"'$(InvariantGlobalization)' == ''\">true</InvariantGlobalization>"
+        ),
+        "InvariantGlobalization must default to true, overridable:\n{block}"
+    );
+    // The required Release/Dist feature switches, each conditional (overridable).
+    for (property, value) in [
+        ("DebuggerSupport", "false"),
+        ("UseSystemResourceKeys", "true"),
+        ("EventSourceSupport", "false"),
+        ("EnableUnsafeBinaryFormatterSerialization", "false"),
+        ("MetadataUpdaterSupport", "false"),
+        ("HttpActivityPropagationSupport", "false"),
+    ] {
+        assert!(
+            block.contains(&format!(
+                "<{property} Condition=\"'$({property})' == ''\">{value}</{property}>"
+            )),
+            "{property} must default to {value}, overridable:\n{block}"
+        );
+    }
+    // ReadyToRun stays on by default and is driven by the Acacia* opt-out property
+    // rather than a forced global, so a game can publish with it off.
+    assert!(
+        block.contains(
+            "<AcaciaPublishReadyToRun Condition=\"'$(AcaciaPublishReadyToRun)' == ''\">true</AcaciaPublishReadyToRun>"
+        ),
+        "AcaciaPublishReadyToRun must default to true:\n{block}"
+    );
+    assert!(
+        block.contains("<PublishReadyToRun>$(AcaciaPublishReadyToRun)</PublishReadyToRun>"),
+        "PublishReadyToRun must be driven by AcaciaPublishReadyToRun:\n{block}"
+    );
+
+    injected.cleanup().unwrap();
+    assert!(!targets_path.exists());
+}
+
+#[test]
 fn browser_publish_cache_cleanup_removes_project_scoped_browser_wasm_slices() {
     let dir = tempfile::tempdir().unwrap();
     let scripts_dir = dir.path().join("assets/scripts");

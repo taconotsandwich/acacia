@@ -389,6 +389,7 @@ mod tests {
         assert!(!atlas.data().contains(&255));
     }
 
+    #[cfg(feature = "embedded-font")]
     fn shape_glyphs(
         font_system: &mut FontSystem,
         text: &str,
@@ -417,6 +418,7 @@ mod tests {
         result
     }
 
+    #[cfg(feature = "embedded-font")]
     #[test]
     fn rasterize_glyph_into_atlas() {
         let mut font_system = FontSystem::new();
@@ -446,6 +448,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "embedded-font")]
     #[test]
     fn atlas_caches_repeated_lookups() {
         let mut font_system = FontSystem::new();

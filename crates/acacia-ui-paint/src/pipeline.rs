@@ -157,10 +157,11 @@ impl UiPipelineRes {
                     ],
                 });
 
-        let rect_shader_src = include_str!("../../../shaders/ui/ui_rect.wgsl");
-        let text_shader_src = include_str!("../../../shaders/ui/ui_text.wgsl");
-        let shadow_shader_src = include_str!("../../../shaders/ui/ui_shadow.wgsl");
-        let image_shader_src = include_str!("../../../shaders/ui/ui_image.wgsl");
+        let rect_shader_src = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_rect.wgsl"));
+        let text_shader_src = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_text.wgsl"));
+        let shadow_shader_src =
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_shadow.wgsl"));
+        let image_shader_src = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_image.wgsl"));
 
         let rect_module = gpu
             .device()

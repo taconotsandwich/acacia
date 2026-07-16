@@ -294,7 +294,8 @@ impl RenderFeature for Light2DRenderFeature {
                         immediate_size: 0,
                     });
 
-                let shader_src = include_str!("../../../shaders/light2d/light2d.wgsl");
+                let shader_src =
+                    include_str!(concat!(env!("OUT_DIR"), "/shaders/light2d/light2d.wgsl"));
                 let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("light2d_shader"),
                     source: wgpu::ShaderSource::Wgsl(shader_src.into()),

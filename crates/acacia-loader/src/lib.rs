@@ -16,7 +16,7 @@ pub use binary_catalog::{generate_catalog, BinaryCatalog};
 pub use catalog::{
     Catalog, CatalogEntry, ComposableCatalog, Compression, GroupDescriptor, GroupId, TomlCatalog,
 };
-pub use compress::{compress, decompress};
+pub use compress::{compress, compress_with_level, decompress, DEFAULT_ZSTD_LEVEL, MAX_ZSTD_LEVEL};
 pub use development::{DevelopmentCatalog, DevelopmentProvider};
 pub use error::AssetError;
 pub use eviction::{AssetMemoryConfig, LruPool, MemoryPressureEvent, PriorityTier};

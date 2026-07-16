@@ -300,7 +300,8 @@ impl RenderFeature for Shadow2DRenderFeature {
                         immediate_size: 0,
                     });
 
-                let shader_source = include_str!("../../../shaders/light2d/shadow2d.wgsl");
+                let shader_source =
+                    include_str!(concat!(env!("OUT_DIR"), "/shaders/light2d/shadow2d.wgsl"));
                 let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("shadow2d_shader"),
                     source: wgpu::ShaderSource::Wgsl(shader_source.into()),

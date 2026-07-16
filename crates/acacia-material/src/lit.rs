@@ -285,37 +285,37 @@ impl LitMaterial {
         let mut provider = InMemorySourceProvider::new();
         provider.insert(
             "shaders/common/constants.wgsl",
-            include_str!("../../../shaders/common/constants.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/constants.wgsl")),
         );
         provider.insert(
             "shaders/common/math.wgsl",
-            include_str!("../../../shaders/common/math.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/math.wgsl")),
         );
         provider.insert(
             "shaders/common/uniforms.wgsl",
-            include_str!("../../../shaders/common/uniforms.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/uniforms.wgsl")),
         );
         provider.insert(
             "shaders/common/vertex.wgsl",
-            include_str!("../../../shaders/common/vertex.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/vertex.wgsl")),
         );
         provider.insert(
             "shaders/common/instance.wgsl",
-            include_str!("../../../shaders/common/instance.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/instance.wgsl")),
         );
         provider.insert(
             "shaders/common/noise.wgsl",
-            include_str!("../../../shaders/common/noise.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/noise.wgsl")),
         );
         provider.insert(
             "shaders/common/lod_dither.wgsl",
-            include_str!("../../../shaders/common/lod_dither.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/lod_dither.wgsl")),
         );
         provider.insert(
             "shaders/light/types.wgsl",
-            include_str!("../../../shaders/light/types.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/light/types.wgsl")),
         );
-        let root_source = include_str!("../../../shaders/lit/forward.wgsl");
+        let root_source = include_str!(concat!(env!("OUT_DIR"), "/shaders/lit/forward.wgsl"));
         let output = preprocess("shaders/lit/forward.wgsl", root_source, defines, &provider)
             .expect("lit shader preprocessing failed");
         output.wgsl

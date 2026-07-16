@@ -59,6 +59,9 @@ tracing.workspace = true
 uuid.workspace = true
 wgpu = { workspace = true, optional = true }
 
+[build-dependencies]
+acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
+
 [dev-dependencies]
 criterion.workspace = true
 half.workspace = true

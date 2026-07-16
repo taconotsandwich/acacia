@@ -5,7 +5,10 @@ use clap::{Parser, Subcommand};
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_build::TargetPlatform;
 #[cfg(feature = "build")]
-use acacia_build::{cmd_build, validate_dlc, BuildRole};
+use acacia_build::{
+    cmd_build_with_size_report, validate_dlc, BuildRole, ManagedRuntimeRequest, SizeReportOptions,
+    DEFAULT_SIZE_CAP_BYTES,
+};
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_cli::error::CliError;
 use acacia_cli::merge_tool::cmd_merge_tool;
@@ -35,7 +38,7 @@ enum Commands {
         #[arg(long, default_value = ".")]
         project: PathBuf,
 
-        /// Build profile: dev or release.
+        /// Build profile: dev, release, or dist (size-tuned release).
         #[arg(long, default_value = "dev")]
         profile: String,
 
@@ -54,6 +57,23 @@ enum Commands {
         /// Path to the base catalog to validate the DLC against. Requires --dlc.
         #[arg(long, requires = "dlc")]
         validate_against: Option<PathBuf>,
+
+        /// Print the full per-component bundle size report table after the
+        /// build. The one-line summary always prints regardless.
+        #[arg(long)]
+        size_report: bool,
+
+        /// Size cap in bytes the bundle total is measured against. Report only;
+        /// exceeding it never fails the build.
+        #[arg(long, default_value_t = DEFAULT_SIZE_CAP_BYTES)]
+        size_cap: u64,
+
+        /// Override the managed scripting runtime: `coreclr` or `nativeaot`.
+        /// Takes precedence over `[scripting].runtime` in acacia.toml. Valid
+        /// only for desktop release/dist builds; rejected for web and device
+        /// (iOS/Android) targets and the dev profile, whose runtime is fixed.
+        #[arg(long)]
+        managed_mode: Option<String>,
     },
 
     /// Build and run an Acacia project.
@@ -68,7 +88,7 @@ enum Commands {
         #[arg(long, default_value = ".")]
         project: PathBuf,
 
-        /// Build profile: dev or release.
+        /// Build profile: dev, release, or dist (size-tuned release).
         #[arg(long, default_value = "dev")]
         profile: String,
 
@@ -306,6 +326,9 @@ fn main() {
             server,
             dlc,
             validate_against,
+            size_report,
+            size_cap,
+            managed_mode,
         } => {
             if let (Some(dlc_path), Some(base_path)) = (dlc, validate_against) {
                 match validate_dlc(&dlc_path, &base_path) {
@@ -352,7 +375,29 @@ fn main() {
                 } else {
                     BuildRole::Client
                 };
-                cmd_build(&project, profile, target, role).map_err(Into::into)
+                let managed_mode = match managed_mode {
+                    Some(value) => match value.parse::<ManagedRuntimeRequest>() {
+                        Ok(mode) => Some(mode),
+                        Err(e) => {
+                            eprintln!("error: {e}");
+                            std::process::exit(1);
+                        }
+                    },
+                    None => None,
+                };
+                let size_options = SizeReportOptions {
+                    full_table: size_report,
+                    cap_bytes: size_cap,
+                };
+                cmd_build_with_size_report(
+                    &project,
+                    profile,
+                    target,
+                    role,
+                    size_options,
+                    managed_mode,
+                )
+                .map_err(Into::into)
             }
         }
 
@@ -558,5 +603,53 @@ mod tests {
             assert!(error.contains(os_target.architecture()));
             assert!(error.contains(std::env::consts::ARCH));
         }
+    }
+
+    #[test]
+    #[cfg(feature = "build")]
+    fn build_defaults_to_no_managed_mode_override() {
+        let cli = Cli::try_parse_from(["acacia", "build"]).unwrap();
+        match cli.command {
+            Commands::Build { managed_mode, .. } => assert_eq!(managed_mode, None),
+            _ => panic!("expected build command"),
+        }
+    }
+
+    #[test]
+    #[cfg(feature = "build")]
+    fn build_accepts_managed_mode_flag() {
+        for value in ["coreclr", "nativeaot"] {
+            let cli = Cli::try_parse_from(["acacia", "build", "--managed-mode", value]).unwrap();
+            match cli.command {
+                Commands::Build { managed_mode, .. } => {
+                    assert_eq!(managed_mode.as_deref(), Some(value))
+                }
+                _ => panic!("expected build command"),
+            }
+        }
+    }
+
+    #[test]
+    #[cfg(feature = "build")]
+    fn build_managed_mode_help_names_both_runtimes() {
+        use clap::CommandFactory;
+        let command = Cli::command();
+        let build = command
+            .get_subcommands()
+            .find(|sub| sub.get_name() == "build")
+            .expect("build subcommand exists");
+        let arg = build
+            .get_arguments()
+            .find(|arg| arg.get_id() == "managed_mode")
+            .expect("build has a --managed-mode argument");
+        let help = arg
+            .get_help()
+            .map(|help| help.to_string())
+            .unwrap_or_default();
+        assert!(help.contains("coreclr"), "help should name coreclr: {help}");
+        assert!(
+            help.contains("nativeaot"),
+            "help should name nativeaot: {help}"
+        );
     }
 }

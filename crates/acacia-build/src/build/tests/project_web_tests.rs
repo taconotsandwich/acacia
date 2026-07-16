@@ -19,13 +19,16 @@ enabled = []
     .unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    // BuildContext canonicalizes the project dir up front, so all derived paths
+    // hang off the canonical form rather than the raw (possibly symlinked) input.
+    let canonical = project_dir.canonicalize().unwrap();
     assert_eq!(ctx.manifest.project.name, "test-game");
     assert_eq!(
         ctx.build_dir,
-        project_dir.join("build/x86_64-unknown-linux-gnu/dev")
+        canonical.join("build/x86_64-unknown-linux-gnu/dev")
     );
-    assert_eq!(ctx.cache_dir, project_dir.join(".acacia-cache"));
-    assert_eq!(ctx.asset_dir, project_dir.join("assets"));
+    assert_eq!(ctx.cache_dir, canonical.join(".acacia-cache"));
+    assert_eq!(ctx.asset_dir, canonical.join("assets"));
 }
 
 #[test]
@@ -52,9 +55,10 @@ enabled = []
     let server =
         BuildContext::new_server(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
 
+    let canonical = project_dir.canonicalize().unwrap();
     assert_eq!(server.build_dir, client.build_dir.join("server"));
-    assert_eq!(client.cache_dir, project_dir.join(".acacia-cache"));
-    assert_eq!(server.cache_dir, project_dir.join(".acacia-cache/server"));
+    assert_eq!(client.cache_dir, canonical.join(".acacia-cache"));
+    assert_eq!(server.cache_dir, canonical.join(".acacia-cache/server"));
     assert_eq!(client.product_name(), "test-game");
     assert_eq!(server.product_name(), "test-gameServer");
     assert_eq!(

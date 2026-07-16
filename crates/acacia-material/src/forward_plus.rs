@@ -263,13 +263,16 @@ pub fn cluster_shader_source() -> String {
     let mut provider = InMemorySourceProvider::new();
     provider.insert(
         "shaders/common/uniforms.wgsl",
-        include_str!("../../../shaders/common/uniforms.wgsl"),
+        include_str!(concat!(env!("OUT_DIR"), "/shaders/common/uniforms.wgsl")),
     );
     provider.insert(
         "shaders/light/types.wgsl",
-        include_str!("../../../shaders/light/types.wgsl"),
+        include_str!(concat!(env!("OUT_DIR"), "/shaders/light/types.wgsl")),
     );
-    let root_source = include_str!("../../../shaders/light/forward_plus_cluster.wgsl");
+    let root_source = include_str!(concat!(
+        env!("OUT_DIR"),
+        "/shaders/light/forward_plus_cluster.wgsl"
+    ));
     let defines = Default::default();
     let output = preprocess(
         "shaders/light/forward_plus_cluster.wgsl",
