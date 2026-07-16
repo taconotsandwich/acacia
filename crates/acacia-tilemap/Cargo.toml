@@ -68,6 +68,10 @@ required-features = ["physics-2d"]
 name = "collision_integration"
 required-features = ["physics-2d"]
 
+[[test]]
+name = "collision_invalidation"
+required-features = ["physics-2d"]
+
 [[example]]
 name = "render_tmx"
 required-features = ["render"]

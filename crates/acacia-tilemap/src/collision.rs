@@ -5,10 +5,10 @@
 //! attached to the tilemap entity as child entities. Two passes:
 //!
 //! 1. **Greedy merge of `TileCollision::Full` cells** into rectangles, emitted
-//!    as `Collider2D::Box` children. The merge is "expand right, then expand
-//!    down": for an all-solid rectangular region it produces exactly one box
-//!    (satisfies the phase gate at spec line 838), and by construction the
-//!    output rectangles are pairwise disjoint.
+//!    as `Collider2D::Box` children. Greedy merging is local to fixed 64×64
+//!    chunks, so an all-solid 10×10 region produces exactly one box while
+//!    edits never change geometry owned by another chunk. The output
+//!    rectangles are pairwise disjoint.
 //! 2. **Per-tile custom shapes** (`TileCollision::Shape(points)`) are never
 //!    merged — each becomes its own `Collider2D::Polygon` child (spec line
 //!    392).
@@ -51,12 +51,13 @@
 //!
 //! The system records the tilemap revision and cheap non-tile dependency
 //! signature on the tilemap entity as [`TilemapColliderState`]. On subsequent
-//! ticks it skips entities whose revision and dependencies still match. On a
-//! mismatch it despawns the prior generated children (identified by the
-//! [`TilemapColliderChild`] marker) before regenerating.
+//! ticks it skips entities whose revision and dependencies still match. Tile
+//! edits replace only children owned by dirty chunks; projection, size,
+//! tileset, bulk data, and pixels-per-unit changes replace every child.
 
 mod dependencies;
 mod generation;
+mod geometry;
 mod merge;
 mod system;
 
@@ -65,6 +66,8 @@ pub use system::generate_tilemap_colliders_system;
 
 use acacia_core::Entity;
 use acacia_ecs::Component;
+
+use crate::tilemap::TilemapCollisionChunk;
 
 #[cfg(test)]
 use acacia_ecs::transform2d::LocalTransform2D;
@@ -83,10 +86,11 @@ use merge::greedy_merge_solids;
 
 /// Marker attached to every child entity spawned by
 /// [`generate_tilemap_colliders_system`]. Identifies who to despawn when the
-/// owning tilemap regenerates.
+/// owning chunk regenerates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
 pub struct TilemapColliderChild {
     pub tilemap: Entity,
+    pub chunk: TilemapCollisionChunk,
 }
 
 #[cfg(test)]

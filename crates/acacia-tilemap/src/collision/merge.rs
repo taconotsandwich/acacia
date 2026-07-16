@@ -2,15 +2,27 @@ use glam::UVec2;
 
 use crate::tileset::{TileCollision, Tileset};
 
-pub(super) fn build_solid_mask(tiles: &[Option<u16>], tileset: &Tileset, size: UVec2) -> Vec<bool> {
+pub(super) fn build_solid_mask(
+    tiles: &[Option<u16>],
+    tileset: &Tileset,
+    map_size: UVec2,
+    origin: UVec2,
+    size: UVec2,
+) -> Vec<bool> {
     let mut mask = vec![false; (size.x as usize).saturating_mul(size.y as usize)];
-    for (i, slot) in tiles.iter().enumerate() {
-        let Some(id) = *slot else { continue };
-        let Some(def) = tileset.tiles.get(id as usize) else {
-            continue;
-        };
-        if matches!(def.collision, Some(TileCollision::Full)) {
-            mask[i] = true;
+    for y in 0..size.y {
+        for x in 0..size.x {
+            let map_index =
+                ((origin.y + y) as usize) * map_size.x as usize + (origin.x + x) as usize;
+            let Some(id) = tiles.get(map_index).copied().flatten() else {
+                continue;
+            };
+            let Some(def) = tileset.tiles.get(id as usize) else {
+                continue;
+            };
+            if matches!(def.collision, Some(TileCollision::Full)) {
+                mask[(y as usize) * size.x as usize + x as usize] = true;
+            }
         }
     }
     mask

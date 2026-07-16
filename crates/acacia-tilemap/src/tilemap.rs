@@ -20,14 +20,14 @@ use glam::{IVec2, UVec2, Vec2};
 use crate::tile_data::TileData;
 use crate::tileset::Tileset;
 
-#[allow(dead_code)]
 mod collision_dirty;
 
 #[cfg(test)]
 mod collision_tracking_tests;
 
+use collision_dirty::TilemapCollisionDirty;
+pub(crate) use collision_dirty::TilemapCollisionInvalidation;
 pub use collision_dirty::{TilemapCollisionChunk, TILEMAP_COLLISION_CHUNK_SIZE};
-use collision_dirty::{TilemapCollisionDirty, TilemapCollisionInvalidation};
 
 /// World-space projection mode for a tilemap layer.
 ///
@@ -371,7 +371,6 @@ impl Tilemap {
         Ok(())
     }
 
-    #[allow(dead_code)]
     pub(crate) fn collision_invalidation_since(
         &self,
         revision: u64,

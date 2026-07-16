@@ -1,13 +1,10 @@
 use acacia_core::Entity;
 use acacia_ecs::transform2d::LocalTransform2D;
 use acacia_ecs::world::World;
-use acacia_physics2d::Collider2D;
-use glam::Vec2;
 
-use crate::tilemap::{iso_grid_to_local, Projection, Tilemap};
-use crate::tileset::TileCollision;
+use crate::tilemap::{Tilemap, TilemapCollisionChunk, TilemapCollisionInvalidation};
 
-use super::merge::{build_solid_mask, greedy_merge_solids};
+use super::geometry::{chunks_for_size, generate_colliders, GeneratedCollider};
 use super::{TilemapColliderChild, TilemapColliderState};
 
 pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32) {
@@ -18,114 +15,56 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
         clear_if_generated(world, tilemap_entity);
         return;
     }
-    let Some(tileset_arc) = tilemap.tileset().get() else {
+    let Some(tileset) = tilemap.tileset().get() else {
         clear_if_generated(world, tilemap_entity);
         return;
     };
-    if world
-        .get_component::<TilemapColliderState>(tilemap_entity)
-        .is_some_and(|state| state.is_current(tilemap, &tileset_arc, ppu))
-    {
+
+    let existing = world.get_component::<TilemapColliderState>(tilemap_entity);
+    if existing.is_some_and(|state| state.is_current(tilemap, &tileset, ppu)) {
         return;
     }
 
-    let tiles = tilemap.tiles().to_vec();
-    let size = tilemap.size();
-    let projection = tilemap.projection();
-    let tilemap_revision = tilemap.revision();
-    let tileset_id = tilemap.tileset().id();
-    let tile_world_size = Vec2::new(
-        tileset_arc.tile_size.x as f32 / ppu,
-        tileset_arc.tile_size.y as f32 / ppu,
-    );
-
-    despawn_prior_children(world, tilemap_entity);
-
-    let solid_mask = build_solid_mask(&tiles, &tileset_arc, size);
-    let merged = greedy_merge_solids(&solid_mask, size);
-
-    for rect in merged {
-        let (position, collider) = match projection {
-            Projection::Orthogonal => {
-                let center = Vec2::new(
-                    (rect.x as f32 + rect.w as f32 * 0.5) * tile_world_size.x,
-                    (rect.y as f32 + rect.h as f32 * 0.5) * tile_world_size.y,
-                );
-                let half_extents = Vec2::new(
-                    rect.w as f32 * 0.5 * tile_world_size.x,
-                    rect.h as f32 * 0.5 * tile_world_size.y,
-                );
-                (center, Collider2D::Box { half_extents })
-            }
-            Projection::Isometric => {
-                let min = Vec2::new(rect.x as f32 - 0.5, rect.y as f32 - 0.5);
-                let max = min + Vec2::new(rect.w as f32, rect.h as f32);
-                let centre = iso_grid_to_local((min + max) * 0.5, tile_world_size);
-                let vertices = [
-                    Vec2::new(min.x, min.y),
-                    Vec2::new(min.x, max.y),
-                    Vec2::new(max.x, max.y),
-                    Vec2::new(max.x, min.y),
-                ]
-                .into_iter()
-                .map(|g| iso_grid_to_local(g, tile_world_size) - centre)
-                .collect();
-                (centre, Collider2D::Polygon { vertices })
-            }
-        };
-        spawn_child(world, tilemap_entity, position, collider);
-    }
-
-    for ty in 0..size.y {
-        for tx in 0..size.x {
-            let i = (ty as usize) * (size.x as usize) + tx as usize;
-            let Some(tile_id) = tiles[i] else { continue };
-            let Some(def) = tileset_arc.tiles.get(tile_id as usize) else {
-                continue;
-            };
-            let Some(TileCollision::Shape(points)) = def.collision.as_ref() else {
-                continue;
-            };
-            let vertices: Vec<Vec2> = points
-                .iter()
-                .map(|p| Vec2::new(p.x / ppu, p.y / ppu))
-                .collect();
-            let tile_min_local = match projection {
-                Projection::Orthogonal => Vec2::new(tx as f32, ty as f32) * tile_world_size,
-                Projection::Isometric => {
-                    iso_grid_to_local(Vec2::new(tx as f32, ty as f32), tile_world_size)
-                        - tile_world_size * 0.5
-                }
-            };
-            spawn_child(
-                world,
-                tilemap_entity,
-                tile_min_local,
-                Collider2D::Polygon { vertices },
-            );
+    let (replace_all, chunks) = match existing {
+        None => (true, chunks_for_size(tilemap.size())),
+        Some(state) if !state.dependencies_match(tilemap, &tileset, ppu) => {
+            (true, chunks_for_size(tilemap.size()))
         }
-    }
+        Some(state) => match tilemap.collision_invalidation_since(state.tilemap_revision()) {
+            TilemapCollisionInvalidation::All => (true, chunks_for_size(tilemap.size())),
+            TilemapCollisionInvalidation::Chunks(chunks) => (false, chunks),
+            TilemapCollisionInvalidation::None => (true, chunks_for_size(tilemap.size())),
+        },
+    };
 
-    world.add_component(
-        tilemap_entity,
-        TilemapColliderState::new(
-            tilemap_revision,
-            tileset_id,
-            tileset_arc,
-            size,
-            projection,
-            ppu,
-        ),
+    let generated = generate_colliders(tilemap, &tileset, ppu, &chunks);
+    let next_state = TilemapColliderState::new(
+        tilemap.revision(),
+        tilemap.tileset().id(),
+        tileset,
+        tilemap.size(),
+        tilemap.projection(),
+        ppu,
     );
+
+    if replace_all {
+        despawn_prior_children(world, tilemap_entity);
+    } else {
+        despawn_dirty_children(world, tilemap_entity, &chunks);
+    }
+    for child in generated {
+        spawn_child(world, tilemap_entity, child);
+    }
+    world.add_component(tilemap_entity, next_state);
 }
 
-fn spawn_child(world: &mut World, tilemap_entity: Entity, position: Vec2, collider: Collider2D) {
+fn spawn_child(world: &mut World, tilemap_entity: Entity, generated: GeneratedCollider) {
     let child = world.spawn();
-    world.add_component(child, collider);
+    world.add_component(child, generated.collider);
     world.add_component(
         child,
         LocalTransform2D {
-            position,
+            position: generated.position,
             ..Default::default()
         },
     );
@@ -133,6 +72,7 @@ fn spawn_child(world: &mut World, tilemap_entity: Entity, position: Vec2, collid
         child,
         TilemapColliderChild {
             tilemap: tilemap_entity,
+            chunk: generated.chunk,
         },
     );
     world.set_parent(child, tilemap_entity);
@@ -149,6 +89,27 @@ fn clear_if_generated(world: &mut World, tilemap_entity: Entity) {
     world.remove_component::<TilemapColliderState>(tilemap_entity);
 }
 
+fn despawn_dirty_children(
+    world: &mut World,
+    tilemap_entity: Entity,
+    chunks: &[TilemapCollisionChunk],
+) {
+    let descendants = world.collect_descendants(tilemap_entity);
+    let to_despawn: Vec<Entity> = descendants
+        .into_iter()
+        .filter(|child| {
+            world
+                .get_component::<TilemapColliderChild>(*child)
+                .is_some_and(|marker| {
+                    marker.tilemap == tilemap_entity && chunks.contains(&marker.chunk)
+                })
+        })
+        .collect();
+    for child in to_despawn {
+        world.despawn_recursive(child);
+    }
+}
+
 fn despawn_prior_children(world: &mut World, tilemap_entity: Entity) {
     let descendants = world.collect_descendants(tilemap_entity);
     let to_despawn: Vec<Entity> = descendants
@@ -156,8 +117,7 @@ fn despawn_prior_children(world: &mut World, tilemap_entity: Entity) {
         .filter(|child| {
             world
                 .get_component::<TilemapColliderChild>(*child)
-                .map(|m| m.tilemap == tilemap_entity)
-                .unwrap_or(false)
+                .is_some_and(|marker| marker.tilemap == tilemap_entity)
         })
         .collect();
     for child in to_despawn {

@@ -24,12 +24,12 @@ fn new_tilemap_starts_fully_invalidated() {
 
 #[test]
 fn tile_mutations_mark_only_their_fixed_chunks() {
-    let mut map = tilemap(UVec2::new(96, 64));
+    let mut map = tilemap(UVec2::new(192, 128));
     let observed = map.revision();
 
-    map.set_tile(31, 31, Some(1)).unwrap();
-    map.set_tile_clamped(32, 31, Some(1));
-    map.set_tile(95, 63, Some(1)).unwrap();
+    map.set_tile(63, 63, Some(1)).unwrap();
+    map.set_tile_clamped(64, 63, Some(1));
+    map.set_tile(191, 127, Some(1)).unwrap();
 
     assert_eq!(
         map.collision_invalidation_since(observed),
