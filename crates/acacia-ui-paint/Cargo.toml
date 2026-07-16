@@ -23,5 +23,8 @@ bytemuck = { workspace = true }
 glam = { workspace = true }
 thiserror = { workspace = true }
 
+[build-dependencies]
+acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
+
 [dev-dependencies]
 acacia-render2d = { path = "../acacia-render2d" }
