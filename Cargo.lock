@@ -788,9 +788,12 @@ dependencies = [
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
+ "acacia-gpu",
  "acacia-material",
  "acacia-render",
+ "bytemuck",
  "glam 0.30.10",
+ "wgpu",
 ]
 
 [[package]]

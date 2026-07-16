@@ -1,4 +1,3 @@
-
 use super::*;
 use acacia_ecs::{IntoSystem, System, World};
 

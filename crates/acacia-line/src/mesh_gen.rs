@@ -3,7 +3,8 @@ use glam::Vec3;
 use crate::types::{LineAlignment, TextureMode};
 
 /// A single ribbon mesh vertex with position, normal, UV, and color.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct RibbonVertex {
     pub position: [f32; 3],
     pub normal: [f32; 3],

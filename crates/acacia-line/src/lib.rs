@@ -5,6 +5,7 @@
 //! and index arrays suitable for GPU upload.
 
 pub mod draw;
+pub mod gpu;
 pub mod line_renderer;
 pub mod mesh_gen;
 pub mod plugin;
@@ -12,6 +13,7 @@ pub mod trail_renderer;
 pub mod types;
 
 pub use draw::{line_renderer_collect_draws, LineDrawCommand, LineDrawLists, LineMaterialBinding};
+pub use gpu::{prepare_line_gpu_resources, LineGpuResources, LineRenderTarget};
 pub use line_renderer::{line_renderer_rebuild_meshes, LineMeshCache, LineRendererData};
 pub use mesh_gen::{generate_ribbon, RibbonVertex};
 pub use plugin::LinePlugin;
