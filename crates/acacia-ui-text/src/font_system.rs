@@ -1,5 +1,6 @@
 use acacia_ecs::Resource;
 
+#[cfg(feature = "embedded-font")]
 const JETBRAINS_MONO: &[u8] = include_bytes!("../fonts/JetBrainsMono-Regular.ttf");
 
 pub struct FontSystem {
@@ -10,11 +11,17 @@ impl Resource for FontSystem {}
 
 impl FontSystem {
     pub fn new() -> Self {
+        // `db` is only mutated when a font is embedded; the empty-database path
+        // leaves it untouched.
+        #[cfg_attr(not(feature = "embedded-font"), allow(unused_mut))]
         let mut db = cosmic_text::fontdb::Database::new();
-        db.load_font_data(JETBRAINS_MONO.to_vec());
-        db.set_monospace_family("JetBrains Mono");
-        db.set_sans_serif_family("JetBrains Mono");
-        db.set_serif_family("JetBrains Mono");
+        #[cfg(feature = "embedded-font")]
+        {
+            db.load_font_data(JETBRAINS_MONO.to_vec());
+            db.set_monospace_family("JetBrains Mono");
+            db.set_sans_serif_family("JetBrains Mono");
+            db.set_serif_family("JetBrains Mono");
+        }
 
         let locale = String::from("en-US");
         Self {
@@ -50,7 +57,9 @@ impl FontSystem {
         None
     }
 
-    fn face_count(&self) -> usize {
+    /// Number of font faces currently registered in the database. Zero when the
+    /// `embedded-font` feature is off and no game font has been registered yet.
+    pub fn face_count(&self) -> usize {
         self.inner.db().faces().count()
     }
 
@@ -94,6 +103,7 @@ fn is_generic_family(value: &str) -> bool {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "embedded-font")]
     #[test]
     fn resolves_font_family_case_and_separator_variants() {
         let fs = FontSystem::new();
@@ -109,11 +119,29 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "embedded-font")]
     #[test]
     fn register_font_data_reports_new_faces() {
         let mut fs = FontSystem::new();
 
         assert!(!fs.register_font_data(Vec::new()));
         assert!(fs.register_font_data(JETBRAINS_MONO.to_vec()));
+    }
+
+    #[cfg(feature = "embedded-font")]
+    #[test]
+    fn embedded_font_populates_database() {
+        assert!(FontSystem::new().face_count() > 0);
+    }
+
+    #[cfg(not(feature = "embedded-font"))]
+    #[test]
+    fn database_starts_empty_without_embedded_font() {
+        let fs = FontSystem::new();
+
+        assert_eq!(fs.face_count(), 0);
+        assert_eq!(fs.resolve_family_name("jetbrains mono"), None);
+        // The registration API is unchanged; empty data still registers nothing.
+        assert!(!FontSystem::new().register_font_data(Vec::new()));
     }
 }
