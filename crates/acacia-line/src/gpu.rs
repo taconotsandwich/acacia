@@ -4,9 +4,7 @@ use std::mem::size_of;
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::{GlobalTransform3D, Resource, World};
 use acacia_gpu::GpuDevice;
-use acacia_render::{
-    Camera3D, FrameTarget, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT,
-};
+use acacia_render::{Camera3D, FrameTarget, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT};
 use bytemuck::{Pod, Zeroable};
 
 use crate::draw::LineDrawLists;

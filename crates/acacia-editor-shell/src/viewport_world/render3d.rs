@@ -9,6 +9,7 @@ pub fn add_plugins(app: &mut App) {
     app.add_plugin(RenderGraphPlugin);
     app.add_plugin(GpuPlugin);
     app.add_plugin(UnlitPlugin);
+    app.add_plugin(acacia_line::LinePlugin);
 }
 
 pub fn remove_pipeline_features(pipeline: &mut EditorViewportPipeline<'_>) {

@@ -10,6 +10,7 @@ pub(super) fn add_platform_render_plugins_after_gpu(app: &mut App, config: &Runt
         app.add_plugin(acacia_material::UnlitPlugin);
         app.add_plugin(acacia_material::LitPlugin);
         app.add_plugin(acacia_material::PbrPlugin);
+        app.add_plugin(acacia_line::LinePlugin);
     }
     #[cfg(all(feature = "acacia-terrain", not(feature = "server")))]
     if config.has_package("acacia-terrain") {
