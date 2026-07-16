@@ -14,7 +14,9 @@ use crate::decal::Decal;
 use crate::frame_target::FrameTarget;
 use crate::gpu_mesh::MeshGpuStore;
 use crate::graph::RenderGraph;
-use crate::immediate::ImmediateDrawQueue;
+use crate::immediate::{
+    clear_immediate_draw_queue, prepare_immediate_draw_gpu, ImmediateDrawQueue,
+};
 use crate::instance_buffer::{extract_instance_buffer_system, InstanceBuffer};
 use crate::light::{DirectionalLight, PointLight, ShadowCaster, SpotLight};
 use crate::lod::{lod_bridge_system, lod_select_system, LodConfig, LodCrossfade, LodIndex};
@@ -59,6 +61,14 @@ impl Plugin for RenderCorePlugin {
         app.register_settings::<RenderPipelineSettings>();
         app.add_resource(RenderGraph::new(0, 0));
         app.add_resource(ImmediateDrawQueue::new());
+        prepare_immediate_draw_gpu(&mut app.world);
+        app.schedule
+            .add_exclusive_system(Phase::EarlyUpdate, prepare_immediate_draw_gpu);
+        app.schedule.add_system_to_set(
+            Phase::PostRender,
+            "ClearImmediateDrawQueue",
+            clear_immediate_draw_queue,
+        );
         if app.world.get_resource::<CameraOverlayStack>().is_none() {
             app.add_resource(CameraOverlayStack::default());
         }

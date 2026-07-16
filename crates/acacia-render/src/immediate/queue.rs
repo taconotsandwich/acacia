@@ -12,8 +12,8 @@ pub enum ImmediateDrawLayer {
 /// Resource for debug lines, gizmos, and editor overlays that bypass the
 /// normal draw list pipeline.
 ///
-/// Systems push line segments and colored vertices during PreRender. A
-/// dedicated render graph pass drains the queue during Render.
+/// Systems push primitives before Render. Render features snapshot each layer
+/// for every camera, and PostRender clears both layers for the next frame.
 pub struct ImmediateDrawQueue {
     depth_tested: ImmediatePrimitiveBatch,
     overlay: ImmediatePrimitiveBatch,

@@ -4,8 +4,9 @@ use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureSt
 use acacia_loader::AssetServer;
 use acacia_render::shadow::{ShadowConfig, ShadowState};
 use acacia_render::{
-    invalidate_mesh_gpu_cache_system, IndirectDrawBuffer, InstanceBuffer, MeshGpuStore,
-    RenderPipeline, RenderTargetSettings, VisibilityBitset,
+    invalidate_mesh_gpu_cache_system, ImmediateDepthFeature, ImmediateOverlayFeature,
+    IndirectDrawBuffer, InstanceBuffer, MeshGpuStore, RenderPipeline, RenderTargetSettings,
+    VisibilityBitset,
 };
 
 use crate::draw::{
@@ -113,8 +114,10 @@ impl Plugin for UnlitPlugin {
         // render nothing while opaque/cutoff draws (handled by the unlit/gbuffer
         // forward passes) are unaffected.
         pipeline.add_feature(Box::new(TransparentFeature));
+        pipeline.add_feature(Box::new(ImmediateDepthFeature));
         pipeline.add_feature(Box::new(TonemapFeature::new()));
         pipeline.add_feature(Box::new(CompositeFeature));
+        pipeline.add_feature(Box::new(ImmediateOverlayFeature));
 
         // Register PreRender systems (ordered after FrustumCull from RenderGraphPlugin)
         app.schedule.add_system_to_set(
@@ -308,12 +311,12 @@ mod tests {
         let _ = app.world.resource::<IndirectDrawBuffer>();
         let _ = app.world.resource::<DrawLists>();
 
-        // Pipeline has 12 features (shadow_csm, gbuffer, deferred_lighting,
+        // Pipeline has 14 features (shadow_csm, gbuffer, deferred_lighting,
         // unlit_gpu_cull, opaque_unlit, forward_opaque_pbr, skybox,
-        // scene_color_copy, forward_transmissive, transparent, tonemap,
-        // composite).
+        // scene_color_copy, forward_transmissive, transparent,
+        // immediate_depth, tonemap, composite, immediate_overlay).
         let pipeline = app.world.resource::<RenderPipeline>();
-        assert_eq!(pipeline.feature_count(), 12);
+        assert_eq!(pipeline.feature_count(), 14);
         assert!(pipeline.validate().is_ok());
 
         // The transparent forward pass must be registered (alpha-blend draws are
@@ -326,10 +329,20 @@ mod tests {
         let opaque = pos("acacia::opaque_unlit").expect("opaque unlit pass registered");
         let skybox = pos("acacia::skybox").expect("skybox pass registered");
         let transparent = pos("acacia::transparent").expect("transparent pass registered");
+        let immediate_depth =
+            pos("acacia::immediate_depth").expect("immediate depth pass registered");
         let tonemap = pos("acacia::tonemap").expect("tonemap pass registered");
+        let composite = pos("acacia::composite").expect("composite pass registered");
+        let immediate_overlay =
+            pos("acacia::immediate_overlay").expect("immediate overlay pass registered");
         assert!(
-            opaque < transparent && skybox < transparent && transparent < tonemap,
-            "transparent pass must run after opaque+skybox and before tonemap; got order {ids:?}"
+            opaque < transparent
+                && skybox < transparent
+                && transparent < immediate_depth
+                && immediate_depth < tonemap
+                && tonemap < composite
+                && composite < immediate_overlay,
+            "immediate passes must bracket tonemap/composite in the expected order; got {ids:?}"
         );
 
         // The scene-color snapshot must read hdr after the skybox (so glass
