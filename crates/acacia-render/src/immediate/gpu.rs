@@ -81,6 +81,18 @@ impl ImmediateDrawGpu {
         if batch.is_empty() {
             return;
         }
+        let format_features = gpu
+            .adapter()
+            .get_texture_format_features(key.color_format);
+        if !format_features
+            .allowed_usages
+            .contains(wgpu::TextureUsages::RENDER_ATTACHMENT)
+            || !format_features
+                .flags
+                .contains(wgpu::TextureFormatFeatureFlags::BLENDABLE)
+        {
+            return;
+        }
 
         let device = gpu.device();
         let uniform = ImmediateViewUniform { view_projection };
