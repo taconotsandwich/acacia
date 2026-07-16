@@ -7,7 +7,7 @@ description = "General nodes, assets, serialization, scripting lifecycle, time, 
 kind = "required"
 domain = "core"
 requires = []
-crates = ["acacia-core", "acacia-reflect", "acacia-derive", "acacia-ecs", "acacia-app", "acacia-node", "acacia-loader", "acacia-asset", "acacia-image", "acacia-script-cs", "acacia-scripting-core", "acacia-scripting-ffi", "acacia-console", "acacia-profiler", "acacia-api-desc", "acacia-dylib", "acacia-runtime"]
+crates = ["acacia-core", "acacia-reflect", "acacia-derive", "acacia-ecs", "acacia-app", "acacia-node", "acacia-loader", "acacia-asset", "acacia-image", "acacia-script-cs", "acacia-script-rs", "acacia-script-rs-derive", "acacia-scripting-core", "acacia-scripting-ffi", "acacia-console", "acacia-profiler", "acacia-api-desc", "acacia-dylib", "acacia-runtime"]
 bundle_artifacts = ["cli", "managed-engine"]
 runtime_features = ["acacia-core"]
 server_runtime_features = ["acacia-core"]
@@ -26,6 +26,18 @@ crates = []
 runtime_features = ["scripting"]
 editor_features = []
 runtime_feature_entries = ["dep:acacia-script-cs", "acacia-script-cs/dotnet"]
+
+[[packages]]
+id = "acacia-script-rs"
+display_name = "Rust Scripting"
+description = "Native Rust scripting host: script types that ride the native plugin vehicle, register as ECS blob columns, and share the cross-language script-identity space with C#. Opt in to add native Rust scripts to a game build."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+crates = []
+runtime_features = ["scripting-rs"]
+editor_features = []
+runtime_feature_entries = ["dep:acacia-script-rs"]
 
 [[packages]]
 id = "acacia-editor"

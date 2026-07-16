@@ -249,15 +249,16 @@ fn catalog_runtime_features_are_declared_and_forwarded_to_scripting() {
     let scripting_ffi_features = cargo_feature_names(ACACIA_SCRIPTING_FFI_CARGO_TOML);
 
     for feature in catalog_runtime_features() {
-        // The `scripting` feature is the C# host enabler itself: it activates
-        // the optional `acacia-script-cs` dependency (with its `dotnet` feature)
-        // rather than weak-forwarding a per-domain feature into an
-        // already-present host. It is exempt from the forward-shape assertions
-        // that every domain feature must satisfy.
-        if feature == "scripting" {
+        // `scripting` (C#) and `scripting-rs` (native Rust) are the two scripting
+        // *host enabler* features: each activates its own optional host dependency
+        // (`acacia-script-cs` with `dotnet`, `acacia-script-rs`) rather than
+        // weak-forwarding a per-domain feature into an already-present C# host.
+        // Both are exempt from the forward-shape assertions that every C# *domain*
+        // feature must satisfy.
+        if feature == "scripting" || feature == "scripting-rs" {
             assert!(
                 runtime_manifest_features.contains(feature),
-                "acacia-runtime must declare the scripting host feature"
+                "acacia-runtime must declare the {feature} host feature"
             );
             continue;
         }

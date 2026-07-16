@@ -8,6 +8,7 @@ edition = "2021"
 default = [
     "acacia-core",
     "scripting",
+    "scripting-rs",
     "acacia-input",
     "acacia-render",
     "acacia-window",
@@ -128,6 +129,7 @@ acacia-import-obj = [
 ]
 acacia-http = ["acacia-core"]
 scripting = ["acacia-core"]
+scripting-rs = ["acacia-core"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }

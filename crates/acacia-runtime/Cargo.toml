@@ -219,6 +219,10 @@ acacia-window = [
     "internal-window",
     "acacia-script-cs?/acacia-window",
 ]
+scripting-rs = [
+    "acacia-core",
+    "dep:acacia-script-rs",
+]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
@@ -273,6 +277,10 @@ acacia-winit = { path = "../acacia-winit", optional = true }
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 acacia-dylib = { path = "../acacia-dylib" }
 acacia-net = { path = "../acacia-net", default-features = false, features = ["ffi-quic"], optional = true }
+# Native Rust-script host, opt-in behind the `scripting-rs` feature (the
+# `acacia-script-rs` engine package). Native-only: it wires scripts that ride the
+# native plugin vehicle, so it lives with the other native-target dependencies.
+acacia-script-rs = { path = "../acacia-script-rs", optional = true }
 ctrlc = { workspace = true, optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

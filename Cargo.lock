@@ -1244,6 +1244,7 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-script-cs",
+ "acacia-script-rs",
  "acacia-scripting-core",
  "acacia-storage",
  "acacia-terrain",

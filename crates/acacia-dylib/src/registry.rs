@@ -157,6 +157,43 @@ impl FunctionRegistry {
     pub fn is_loaded(&self, name: &str) -> bool {
         self.libraries.contains_key(name)
     }
+
+    /// Resolve an optional `Copy` symbol (a function pointer or plain value)
+    /// from a loaded library by name.
+    ///
+    /// This is how a caller probes a plugin for a *secondary*, optional ABI it
+    /// may or may not carry - e.g. the native Rust-script manifest symbol
+    /// `_acacia_scripts_v1`, which a plain plugin does not export. A missing
+    /// symbol is therefore not an error: it returns `Ok(None)`. `Ok(Some(_))`
+    /// means the symbol resolved; `Err(NotLoaded)` means the library name
+    /// itself is unknown to the registry.
+    ///
+    /// # Safety
+    /// `T` must match the actual type of the exported symbol. Any pointer the
+    /// symbol yields (or that `T` transitively references) stays valid only
+    /// while this library remains loaded; unloading or reloading it invalidates
+    /// every such pointer.
+    pub unsafe fn symbol_value<T: Copy>(
+        &self,
+        name: &str,
+        symbol: &[u8],
+    ) -> Result<Option<T>, DylibError> {
+        let loaded = self
+            .libraries
+            .get(name)
+            .ok_or_else(|| DylibError::NotLoaded {
+                name: name.to_owned(),
+            })?;
+        let Some(library) = loaded.library.as_ref() else {
+            return Ok(None);
+        };
+        // A dlsym miss (symbol absent) maps to `None`; the probe is optional by
+        // contract, so only a genuinely unknown library name is an error.
+        match unsafe { library.symbol_value::<T>(symbol) } {
+            Ok(value) => Ok(Some(value)),
+            Err(_) => Ok(None),
+        }
+    }
 }
 
 fn shadow_copy_for_reload(path: &Path) -> Result<PathBuf, DylibError> {

@@ -280,6 +280,42 @@ fn test_plugin_last_error_across_dylib_boundary() {
 }
 
 #[test]
+fn test_symbol_value_present_absent_and_unknown() {
+    let dylib_path = build_fixture("test-plugin");
+    let mut registry = FunctionRegistry::new();
+    let meta = registry.load(&dylib_path).expect("load should succeed");
+    assert_eq!(meta.name, "test_plugin");
+
+    // A present function symbol resolves to `Some` and is callable through the
+    // returned pointer.
+    // SAFETY: `add` is exported by the fixture as `extern "C" fn(i32, i32) -> i32`.
+    let add =
+        unsafe { registry.symbol_value::<extern "C" fn(i32, i32) -> i32>("test_plugin", b"add\0") }
+            .expect("symbol_value must not error for a loaded plugin")
+            .expect("`add` should be present");
+    assert_eq!(add(2, 3), 5);
+
+    // A symbol the plugin does not export is `Ok(None)`, never an error: this is
+    // the exact "plain plugin, not a script plugin" signal the runtime's
+    // `plugin_bears_scripts` probe relies on.
+    // SAFETY: reading a fn-pointer value; a missing symbol short-circuits to None
+    // before any dereference.
+    let missing =
+        unsafe { registry.symbol_value::<extern "C" fn()>("test_plugin", b"_acacia_scripts_v1\0") }
+            .expect("a missing symbol must be Ok(None), never an error");
+    assert!(
+        missing.is_none(),
+        "an unexported symbol must resolve to None"
+    );
+
+    // An unknown plugin name is a hard error (`NotLoaded`).
+    // SAFETY: the name lookup fails before any symbol resolution.
+    let err = unsafe { registry.symbol_value::<extern "C" fn()>("no_such_plugin", b"add\0") }
+        .expect_err("an unknown plugin name must error");
+    assert!(matches!(err, DylibError::NotLoaded { .. }), "got: {err:?}");
+}
+
+#[test]
 fn test_manifest_size_snapshot() {
     insta::assert_json_snapshot!("lib_manifest_size", std::mem::size_of::<LibManifest>());
 }

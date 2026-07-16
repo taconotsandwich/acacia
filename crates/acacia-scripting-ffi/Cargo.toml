@@ -134,6 +134,7 @@ acacia-window = [
 ]
 acacia-http = ["acacia-core"]
 scripting = ["acacia-core"]
+scripting-rs = ["acacia-core"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }

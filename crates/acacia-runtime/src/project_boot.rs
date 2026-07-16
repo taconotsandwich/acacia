@@ -118,6 +118,19 @@ fn boot_project_from_data_dir(app: &mut App, data_dir: &std::path::Path) {
     // have no dylib to load -- register them with the C# resolver under the
     // `@main` sentinel so `[DllImport("plugin")]` resolves to this process.
     register_static_native_plugins(app, &config.static_native_plugins);
+    // Native Rust scripts ride the same plugin vehicle: probe every loaded and
+    // static-linked plugin for the `_acacia_scripts_v1` payload and, for the
+    // plugins that carry it, register the scripts, mint their ECS columns, and
+    // install the lifecycle systems + teardown. A hard error (ABI mismatch,
+    // malformed manifest, or a cross-language id collision) is a fatal boot
+    // failure. A clean no-op when the `scripting-rs` feature is off or no plugin
+    // carries scripts. Runs after both plugin-load passes so every plugin is
+    // present, and before script attach so the columns exist first.
+    if let Err(err) = crate::rust_scripts::wire_native_rust_scripts(app) {
+        if handle_startup_error(app, format!("failed to wire native Rust scripts: {err}")) {
+            return;
+        }
+    }
     // Pre-populate DataBridge with every .acaciadata before scripts run so
     // Assets.Load<T : AcaciaData> from inside Update short-circuits at
     // DataBridge.GetCached and avoids the nested-FFI world-borrow path.
@@ -149,6 +162,16 @@ fn boot_project_from_data_dir(app: &mut App, data_dir: &std::path::Path) {
     apply_project_renderer_merge(&mut app.world, &config);
     if let Err(err) = load_startup_node(app, data_dir, &config) {
         if handle_startup_error(app, format!("failed to load startup world: {err}")) {
+            return;
+        }
+    }
+    // Attach authored native Rust scripts on the startup world before the managed
+    // boot attach below: the native attach router is single-owner over
+    // `PendingScriptFields` (it removes each native name as it attaches), so it
+    // must run first or the managed pass would try to attach a name a native
+    // script already claimed. A no-op when no native scripts are wired.
+    if let Err(err) = crate::rust_scripts::run_native_boot_attach(app) {
+        if handle_startup_error(app, err) {
             return;
         }
     }

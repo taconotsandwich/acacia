@@ -60,6 +60,11 @@ mod plugins;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_boot;
 mod project_time;
+// Boot wiring for native Rust-script plugins. Native-only (rides the native
+// plugin vehicle); the module is internally cfg-gated on `scripting-rs` and
+// provides no-op stubs when that feature is off.
+#[cfg(not(target_arch = "wasm32"))]
+mod rust_scripts;
 #[cfg(any(
     test,
     all(
