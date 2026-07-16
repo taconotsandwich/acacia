@@ -128,6 +128,7 @@ impl ViewportRenderer {
         // active, so the world viewport is unaffected.
         #[cfg(feature = "editor-package-acacia-ui")]
         self.apply_ui_selection_highlight();
+        self.sync_navigation_overlay_state(surface);
 
         // FrameTarget is consumed by render_pipeline_system as a world resource.
         self.app.world.insert_resource(self.target.clone());

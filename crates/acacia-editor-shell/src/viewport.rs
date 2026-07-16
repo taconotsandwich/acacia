@@ -40,6 +40,8 @@ mod guides3d;
 mod interaction;
 #[path = "viewport/navigation.rs"]
 mod navigation;
+#[path = "viewport/navigation_overlay.rs"]
+mod navigation_overlay;
 #[cfg(feature = "editor-package-acacia-render2d")]
 #[path = "viewport/picking2d.rs"]
 mod picking2d;
@@ -182,6 +184,7 @@ pub struct ViewportRenderer {
     /// False until the user chooses a view mode. While false, a 2D-only loaded
     /// world may select the flat view initially so it does not open blank.
     view_mode_locked: bool,
+    navigation_overlay_visible: bool,
     /// Console command registry (builtins + node commands). Held as a sibling of
     /// `app` so `execute_command` can pass `&mut app.world` without aliasing a
     /// world resource. Commands target the edit-time preview world.
@@ -205,6 +208,9 @@ pub struct ViewportRenderer {
     ui_selection_highlight_id: Option<String>,
 }
 
+#[cfg(all(test, feature = "editor-package-acacia-navigation3d"))]
+#[path = "viewport/navigation_overlay_tests.rs"]
+mod navigation_overlay_tests;
 #[cfg(test)]
 #[path = "viewport/presentation_tests.rs"]
 mod presentation_tests;

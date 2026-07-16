@@ -107,6 +107,7 @@ impl ViewportRenderer {
             grid_entity,
             view_mode: ViewportViewMode::D3,
             view_mode_locked: false,
+            navigation_overlay_visible: false,
             command_registry,
             poisoned: false,
             last_frame: opaque_black(width, height),

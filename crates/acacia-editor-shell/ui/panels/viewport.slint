@@ -230,6 +230,15 @@ export component ViewportPanel inherits Rectangle {
                             EditorBridge.set-viewport-view-mode(1);
                         }
                     }
+                    if EditorBridge.can-use-navigation-overlay && EditorBridge.viewport-view-mode == 0: ToolButton {
+                        icon: Icons.tilemap;
+                        tooltip: "Navigation overlay";
+                        enabled: !EditorBridge.is-playing;
+                        active: EditorBridge.navigation-overlay-visible;
+                        clicked => {
+                            EditorBridge.set-navigation-overlay-visible(!EditorBridge.navigation-overlay-visible);
+                        }
+                    }
                 }
             }
         }

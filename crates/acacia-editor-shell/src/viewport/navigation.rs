@@ -15,6 +15,7 @@ impl ViewportRenderer {
         if mode == ViewportViewMode::D3 {
             self.disable_editor_camera_2d();
         }
+        self.sync_navigation_overlay_state(self.current_surface);
     }
 
     pub fn view_mode(&self) -> ViewportViewMode {
