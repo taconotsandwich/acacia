@@ -1168,6 +1168,196 @@ fn rects_intersect(a: &GraphRect, b: &GraphRect) -> bool {
     a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height
 }
 
+/// Grid that the drag snap rounds an unaligned axis to, in surface pixels. Small
+/// enough to feel free while dragging, large enough to line rows and columns up.
+pub(crate) const GRAPH_SNAP_GRID: f32 = 8.0;
+
+/// Alignment capture radius in surface pixels. A dragged edge or center within
+/// this distance of another element's matching feature snaps to exact alignment.
+/// Kept a hair tighter than one grid cell so alignment reads as intentional
+/// rather than sticky.
+pub(crate) const GRAPH_ALIGN_THRESHOLD: f32 = 6.0;
+
+/// One alignment guide emitted by `graph_drag_snap`, in surface coordinates. A
+/// `vertical` guide is a column at `position` on the x axis spanning `span_from`
+/// to `span_to` in y; a `horizontal` guide is the transpose. The span always
+/// covers both the dragged element (at its snapped position) and the element it
+/// aligned to, so the drawn line visibly ties the two together.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct GraphGuide {
+    pub(crate) orientation: &'static str,
+    pub(crate) position: f32,
+    pub(crate) span_from: f32,
+    pub(crate) span_to: f32,
+}
+
+/// Result of snapping a dragged element's desired top-left: the resolved surface
+/// position plus any alignment guides to draw. Computed purely from geometry, so
+/// it is unit-testable without any UI.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct GraphSnap {
+    pub(crate) position: [f32; 2],
+    pub(crate) guides: Vec<GraphGuide>,
+}
+
+/// Snap a dragged element's desired top-left against the rest of the canvas.
+///
+/// Each axis resolves independently. If any edge or center of the dragged rect
+/// (at the desired position) lands within `threshold` of the matching feature of
+/// another top-level element, that axis snaps to the exact alignment and a guide
+/// is emitted; otherwise the axis rounds to the nearest `grid` multiple and emits
+/// no guide. Alignment always beats grid on an axis, and because the axes resolve
+/// separately x can align while y grids. Only nodes, groups and notes take part --
+/// ports and edges are sub-parts, and the dragged element never aligns to itself.
+///
+/// Ties resolve deterministically: the nearest candidate wins, and on an exact
+/// distance tie the first in iteration order (BTreeMap id order, then the dragged
+/// rect's low/center/high feature order) is kept.
+pub(crate) fn graph_drag_snap(
+    element_rects: &BTreeMap<GraphElementId, GraphRect>,
+    dragged: GraphElementId,
+    desired: [f32; 2],
+    grid: f32,
+    threshold: f32,
+) -> GraphSnap {
+    let Some(dragged_rect) = element_rects.get(&dragged) else {
+        // Nothing to align against the missing rect -- fall back to a pure grid
+        // snap so the caller still gets a lattice-aligned position.
+        return GraphSnap {
+            position: [grid_snap(desired[0], grid), grid_snap(desired[1], grid)],
+            guides: Vec::new(),
+        };
+    };
+
+    let others: Vec<GraphRect> = element_rects
+        .iter()
+        .filter(|(id, _)| **id != dragged)
+        .filter(|(id, _)| {
+            matches!(
+                **id,
+                GraphElementId::Node(_) | GraphElementId::Group(_) | GraphElementId::Note(_)
+            )
+        })
+        .map(|(_, rect)| *rect)
+        .collect();
+
+    let x_align = axis_alignment(desired[0], dragged_rect.width, &others, threshold, |rect| {
+        (rect.x, rect.x + rect.width)
+    });
+    let y_align = axis_alignment(
+        desired[1],
+        dragged_rect.height,
+        &others,
+        threshold,
+        |rect| (rect.y, rect.y + rect.height),
+    );
+
+    let snapped_x = x_align
+        .as_ref()
+        .map(|alignment| alignment.coord)
+        .unwrap_or_else(|| grid_snap(desired[0], grid));
+    let snapped_y = y_align
+        .as_ref()
+        .map(|alignment| alignment.coord)
+        .unwrap_or_else(|| grid_snap(desired[1], grid));
+
+    let mut guides = Vec::new();
+    if let Some(alignment) = &x_align {
+        // Vertical guide: the aligned column, spanning y across both the snapped
+        // dragged rect and the rect it matched.
+        let from = snapped_y.min(alignment.other.y);
+        let to = (snapped_y + dragged_rect.height).max(alignment.other.y + alignment.other.height);
+        guides.push(GraphGuide {
+            orientation: "vertical",
+            position: alignment.line,
+            span_from: from,
+            span_to: to,
+        });
+    }
+    if let Some(alignment) = &y_align {
+        // Horizontal guide: the aligned row, spanning x across both rects.
+        let from = snapped_x.min(alignment.other.x);
+        let to = (snapped_x + dragged_rect.width).max(alignment.other.x + alignment.other.width);
+        guides.push(GraphGuide {
+            orientation: "horizontal",
+            position: alignment.line,
+            span_from: from,
+            span_to: to,
+        });
+    }
+
+    GraphSnap {
+        position: [snapped_x, snapped_y],
+        guides,
+    }
+}
+
+/// Round `value` to the nearest multiple of `grid`. A non-positive grid disables
+/// rounding (returns the value unchanged) as a defensive no-op guard.
+fn grid_snap(value: f32, grid: f32) -> f32 {
+    if grid <= 0.0 {
+        value
+    } else {
+        (value / grid).round() * grid
+    }
+}
+
+/// The winning alignment on one axis: the snapped top-left `coord`, the aligned
+/// line `position`, and the `other` rect that was matched (for the guide span).
+struct AxisAlignment {
+    coord: f32,
+    line: f32,
+    other: GraphRect,
+}
+
+/// Best alignment of the dragged rect's three features (low edge, center, high
+/// edge) against the same three features of every other rect on one axis, within
+/// `threshold`. `extent` yields each rect's (low, high) on the axis; `desired` and
+/// `size` are the dragged rect's desired low edge and size on that axis. Returns
+/// the nearest match, first-in-iteration-order on an exact tie, or `None`.
+fn axis_alignment(
+    desired: f32,
+    size: f32,
+    others: &[GraphRect],
+    threshold: f32,
+    extent: impl Fn(&GraphRect) -> (f32, f32),
+) -> Option<AxisAlignment> {
+    // Dragged features and the offset from each back to the rect's low edge, so a
+    // matched line maps straight to a snapped top-left (`coord = line - offset`).
+    let features = [desired, desired + size / 2.0, desired + size];
+    let offsets = [0.0, size / 2.0, size];
+    let mut best: Option<(f32, AxisAlignment)> = None;
+    for other in others {
+        let (low, high) = extent(other);
+        let targets = [low, (low + high) / 2.0, high];
+        for (feature, offset) in features.iter().zip(offsets.iter()) {
+            for target in targets {
+                let distance = (target - feature).abs();
+                if distance > threshold {
+                    continue;
+                }
+                // Strictly-nearest wins; on an exact tie the earlier candidate
+                // (outer-to-inner iteration order) is kept, so results are stable.
+                let closer = match &best {
+                    Some((best_distance, _)) => distance < *best_distance,
+                    None => true,
+                };
+                if closer {
+                    best = Some((
+                        distance,
+                        AxisAlignment {
+                            coord: target - offset,
+                            line: target,
+                            other: *other,
+                        },
+                    ));
+                }
+            }
+        }
+    }
+    best.map(|(_, alignment)| alignment)
+}
+
 fn cubic_point(
     start: [f32; 2],
     control_a: [f32; 2],
@@ -2066,5 +2256,135 @@ mod tests {
             height: 20.0,
         };
         assert!(graph_elements_in_rect(&rects, apart).is_empty());
+    }
+
+    fn rect(x: f32, y: f32, width: f32, height: f32) -> GraphRect {
+        GraphRect {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    #[test]
+    fn graph_drag_snap_rounds_to_grid_without_alignment() {
+        // A lone element with nothing to align against rounds both axes to the
+        // 8px grid: 11 -> 8 (1.375 rounds to 1) and 5 -> 8 (0.625 rounds to 1).
+        let dragged = GraphElementId::Node(rich_graph().nodes[0].id);
+        let mut rects = BTreeMap::new();
+        rects.insert(dragged, rect(0.0, 0.0, 100.0, 40.0));
+
+        let snap = graph_drag_snap(&rects, dragged, [11.0, 5.0], 8.0, 6.0);
+        assert_eq!(snap.position, [8.0, 8.0]);
+        assert!(snap.guides.is_empty());
+    }
+
+    #[test]
+    fn graph_drag_snap_alignment_beats_grid_on_x() {
+        let graph = rich_graph();
+        let dragged = GraphElementId::Node(graph.nodes[0].id);
+        let other = GraphElementId::Group(graph.groups[0].id);
+        let mut rects = BTreeMap::new();
+        rects.insert(dragged, rect(0.0, 0.0, 100.0, 40.0));
+        // Other's left edge sits 5px right of the dragged left at the desired x
+        // (300, itself an exact grid multiple), so grid alone would keep 300 --
+        // alignment must override to 305 and emit a single vertical guide.
+        rects.insert(other, rect(305.0, 600.0, 100.0, 40.0));
+
+        let snap = graph_drag_snap(&rects, dragged, [300.0, 5.0], 8.0, 6.0);
+        assert_eq!(snap.position[0], 305.0);
+        assert_eq!(snap.position[1], 8.0); // y has no match -> grid: 5 -> 8.
+        assert_eq!(snap.guides.len(), 1);
+        assert_eq!(snap.guides[0].orientation, "vertical");
+        assert_eq!(snap.guides[0].position, 305.0);
+    }
+
+    #[test]
+    fn graph_drag_snap_axes_resolve_independently() {
+        let graph = rich_graph();
+        let dragged = GraphElementId::Node(graph.nodes[0].id);
+        let x_match = GraphElementId::Group(graph.groups[0].id);
+        let y_match = GraphElementId::Note(graph.notes[0].id);
+        let mut rects = BTreeMap::new();
+        rects.insert(dragged, rect(0.0, 0.0, 100.0, 40.0));
+        // One element aligns only in x (left edge 305 near desired left 300), a
+        // different one aligns only in y (top 62 near desired top 60). Each axis
+        // snaps to its own match: x -> 305 (grid would be 304), y -> 62 (grid 64).
+        rects.insert(x_match, rect(305.0, 900.0, 60.0, 60.0));
+        rects.insert(y_match, rect(-900.0, 62.0, 40.0, 40.0));
+
+        let snap = graph_drag_snap(&rects, dragged, [300.0, 60.0], 8.0, 6.0);
+        assert_eq!(snap.position, [305.0, 62.0]);
+        assert_eq!(snap.guides.len(), 2);
+        assert!(snap.guides.iter().any(|g| g.orientation == "vertical"));
+        assert!(snap.guides.iter().any(|g| g.orientation == "horizontal"));
+    }
+
+    #[test]
+    fn graph_drag_snap_guide_span_covers_both_rects() {
+        let graph = rich_graph();
+        let dragged = GraphElementId::Node(graph.nodes[0].id);
+        let other = GraphElementId::Group(graph.groups[0].id);
+        let mut rects = BTreeMap::new();
+        rects.insert(dragged, rect(0.0, 0.0, 100.0, 40.0));
+        // Left edges align (2px apart) but the other rect sits far below in y, so
+        // the vertical guide must stretch from the dragged top (0) to the other's
+        // bottom (360) to visibly connect them.
+        rects.insert(other, rect(2.0, 300.0, 100.0, 60.0));
+
+        let snap = graph_drag_snap(&rects, dragged, [0.0, 0.0], 8.0, 6.0);
+        assert_eq!(snap.position[0], 2.0);
+        let guide = snap
+            .guides
+            .iter()
+            .find(|g| g.orientation == "vertical")
+            .expect("a vertical alignment guide");
+        assert_eq!(guide.position, 2.0);
+        assert_eq!(guide.span_from, 0.0);
+        assert_eq!(guide.span_to, 360.0);
+    }
+
+    #[test]
+    fn graph_drag_snap_excludes_the_dragged_element() {
+        let dragged = GraphElementId::Node(rich_graph().nodes[0].id);
+        let mut rects = BTreeMap::new();
+        // The dragged rect's own left edge (200) is within threshold of the
+        // desired left (205); if self-alignment were not excluded x would latch to
+        // 200. With it excluded there is no other element, so x grid-snaps 205 ->
+        // 208 and no guide is drawn.
+        rects.insert(dragged, rect(200.0, 0.0, 100.0, 40.0));
+
+        let snap = graph_drag_snap(&rects, dragged, [205.0, 0.0], 8.0, 6.0);
+        assert_eq!(snap.position[0], 208.0);
+        assert!(snap.guides.is_empty());
+    }
+
+    #[test]
+    fn graph_drag_snap_threshold_boundary_is_inclusive() {
+        let graph = rich_graph();
+        let dragged = GraphElementId::Node(graph.nodes[0].id);
+        let other = GraphElementId::Group(graph.groups[0].id);
+        let mut rects = BTreeMap::new();
+        rects.insert(dragged, rect(0.0, 0.0, 100.0, 40.0));
+        // Other's left edge sits exactly `threshold` (6) from the dragged left at
+        // the desired x, and far away in y.
+        rects.insert(other, rect(6.0, 500.0, 100.0, 40.0));
+
+        // Exactly at the threshold: inclusive, so x snaps to the alignment.
+        let at = graph_drag_snap(&rects, dragged, [0.0, 0.0], 8.0, 6.0);
+        assert_eq!(at.position[0], 6.0);
+        assert_eq!(
+            at.guides
+                .iter()
+                .filter(|g| g.orientation == "vertical")
+                .count(),
+            1
+        );
+
+        // One pixel further out (distance 7): no alignment, x grid-snaps -1 -> 0.
+        let past = graph_drag_snap(&rects, dragged, [-1.0, 0.0], 8.0, 6.0);
+        assert_eq!(past.position[0], 0.0);
+        assert!(past.guides.iter().all(|g| g.orientation != "vertical"));
     }
 }

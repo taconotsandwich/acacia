@@ -5644,6 +5644,80 @@ fn graph_node_drag_defers_refreshing_selection_until_release() {
     assert!(move_call < select_call);
 }
 
+/// INVARIANT: the node-drag preview path snaps transiently only. The moved handler
+/// streams `graph-drag-preview` (which resolves grid + alignment snapping and
+/// publishes the preview props) but must never commit the move or a selection --
+/// committing mid-drag reprojects the row model and destroys the TouchArea's
+/// pointer capture, the same failure the defer-selection invariant guards against.
+/// The move is committed solely on release, and the handler itself stays
+/// non-committing (no service borrow, no run_command).
+#[test]
+fn graph_drag_preview_snaps_transiently_without_committing() {
+    let panel = include_str!("../../ui/panels/graph.slint");
+
+    // The node-drag moved handler: from its boundary marker to the port overlay.
+    // It streams the preview only; it never commits the move or a selection.
+    let moved_start = panel
+        .find("// Node-drag move:")
+        .expect("the node drag must document its moved-handler boundary");
+    let moved_end = panel[moved_start..]
+        .find("// Ports sit above node drag handles.")
+        .map(|offset| moved_start + offset)
+        .expect("the port overlay must follow the node drag moved handler");
+    let moved = &panel[moved_start..moved_end];
+    assert!(
+        moved.contains("EditorBridge.graph-drag-preview("),
+        "the moved handler must stream the transient snap preview"
+    );
+    assert!(
+        !moved.contains("EditorBridge.graph-move-node("),
+        "the moved handler must stay transient (no move commit)"
+    );
+    assert!(
+        !moved.contains("EditorBridge.graph-select-element("),
+        "the moved handler must stay transient (no selection reprojection)"
+    );
+
+    // The preview streams from exactly one place (the moved handler) and the move
+    // commits from exactly one place (the release branch).
+    assert_eq!(
+        panel.matches("EditorBridge.graph-drag-preview(").count(),
+        1,
+        "the drag preview must stream from the moved handler alone"
+    );
+    assert_eq!(
+        panel.matches("EditorBridge.graph-move-node(").count(),
+        1,
+        "the node move must commit exactly once, on release"
+    );
+
+    // The handler resolves the snap through the pure query and publishes only the
+    // transient preview props -- no service borrow, no committed command.
+    let actions = include_str!("graph_actions.rs");
+    let start = actions
+        .find("bridge.on_graph_drag_preview")
+        .expect("the drag-preview handler must be wired");
+    let rest = &actions[start + "bridge.on_graph_drag_preview".len()..];
+    let end = rest.find("bridge.on_").unwrap_or(rest.len());
+    let body = &rest[..end];
+    assert!(
+        !body.contains("run_command"),
+        "graph-drag-preview must not commit a command or trigger a reprojection"
+    );
+    assert!(
+        !body.contains("service."),
+        "graph-drag-preview must not borrow the editor service"
+    );
+    assert!(
+        body.contains("graph_drag_snap_surface"),
+        "graph-drag-preview must resolve the snap through the pure geometry query"
+    );
+    assert!(
+        body.contains("set_graph_snap_authored_x") && body.contains("set_graph_guide_rows"),
+        "graph-drag-preview must publish the transient snapped position and guides"
+    );
+}
+
 /// The drag-to-connect gesture obeys the same capture invariant as the node
 /// drag: a press on a port arms only local state, the moved handler streams the
 /// preview without touching the bridge, and the connection is committed solely

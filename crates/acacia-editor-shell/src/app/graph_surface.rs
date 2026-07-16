@@ -22,12 +22,13 @@ use acacia_graph::{DescriptorKey, GraphElementId, PortDirection};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::graph_projection::{
-    graph_elements_in_rect, graph_hit_at, graph_wire_at, AuthoredGraphViewProvider, GraphHit,
-    GraphHtmlProjection, GraphHtmlProjector, GraphRect, GraphWireProjection,
+    graph_drag_snap, graph_elements_in_rect, graph_hit_at, graph_wire_at,
+    AuthoredGraphViewProvider, GraphGuide, GraphHit, GraphHtmlProjection, GraphHtmlProjector,
+    GraphRect, GraphSnap, GraphWireProjection, GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID,
 };
 use crate::{
-    EditorBridge, GraphCreateRow, GraphGroupRow, GraphNodeRow, GraphNoteRow, GraphPortRow,
-    GraphWireRow, MainWindow,
+    EditorBridge, GraphCreateRow, GraphGroupRow, GraphGuideRow, GraphNodeRow, GraphNoteRow,
+    GraphPortRow, GraphWireRow, MainWindow,
 };
 
 use super::dock_floating::for_each_floating_window;
@@ -720,6 +721,56 @@ pub(super) fn graph_elements_in_rect_surface(
             .map(|projection| graph_elements_in_rect(&projection.element_rects, band))
             .unwrap_or_default()
     })
+}
+
+/// Snap a dragged node against the last pushed projection. `dragged` is the node
+/// id string the `graph-drag-preview` callback carries; `desired` is the surface
+/// top-left the raw drag would place it at. Pure with respect to the editor -- it
+/// reads only the thread-local geometry, never the service -- so the transient
+/// preview handler can call it on every pointer move without a borrow or
+/// reprojection. Falls back to the desired position with no guides when no
+/// document is projected or the id is unknown, so the caller keeps the raw drag.
+pub(super) fn graph_drag_snap_surface(dragged: &str, desired: [f32; 2]) -> GraphSnap {
+    GRAPH_HIT_PROJECTION.with(|slot| {
+        let projection = slot.borrow();
+        let Some(projection) = projection.as_ref() else {
+            return GraphSnap {
+                position: desired,
+                guides: Vec::new(),
+            };
+        };
+        let dragged_id = projection.element_rects.keys().copied().find(
+            |element| matches!(element, GraphElementId::Node(node) if node.to_string() == dragged),
+        );
+        match dragged_id {
+            Some(id) => graph_drag_snap(
+                &projection.element_rects,
+                id,
+                desired,
+                GRAPH_SNAP_GRID,
+                GRAPH_ALIGN_THRESHOLD,
+            ),
+            None => GraphSnap {
+                position: desired,
+                guides: Vec::new(),
+            },
+        }
+    })
+}
+
+/// Map pure alignment guides into Slint rows for the graph overlay.
+pub(super) fn graph_guide_rows(guides: &[GraphGuide]) -> ModelRc<GraphGuideRow> {
+    vec_model(
+        guides
+            .iter()
+            .map(|guide| GraphGuideRow {
+                orientation: SharedString::from(guide.orientation),
+                position: guide.position,
+                span_from: guide.span_from,
+                span_to: guide.span_to,
+            })
+            .collect(),
+    )
 }
 
 fn graph_asset_name(snapshot: &GraphEditorSnapshot) -> String {

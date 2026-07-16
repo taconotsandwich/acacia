@@ -73,8 +73,6 @@ export component GraphPanel inherits Rectangle {
     property <length> pan-origin-y: 0px;
 
     property <string> drag-node-id;
-    property <float> drag-node-authored-x: 0;
-    property <float> drag-node-authored-y: 0;
     property <length> drag-anchor-x: 0px;
     property <length> drag-anchor-y: 0px;
     property <length> drag-dx: 0px;
@@ -287,6 +285,19 @@ export component GraphPanel inherits Rectangle {
                 enabled: EditorBridge.graph-has-document;
                 tooltip: "Frame selection (F)";
                 clicked => { EditorBridge.graph-frame-selection(); }
+            }
+            Rectangle { width: 1px; background: Theme.border; }
+            FlatButton {
+                icon: Icons.grid;
+                // The inherited `active` fill shows the toggle state at a glance;
+                // clicking flips the persistent snap flag that gates the drag
+                // preview's grid + alignment snapping.
+                active: EditorBridge.graph-snap-enabled;
+                enabled: EditorBridge.graph-has-document;
+                tooltip: "Snap to grid";
+                clicked => {
+                    EditorBridge.graph-snap-enabled = !EditorBridge.graph-snap-enabled;
+                }
             }
             Rectangle { horizontal-stretch: 1; }
             Text {
@@ -752,10 +763,17 @@ export component GraphPanel inherits Rectangle {
             // either backend. The HTML raster stays visually authoritative when
             // present; these overlays are transparent except for selection.
             for node in EditorBridge.graph-node-rows: Rectangle {
-                x: root.pan-x + node.x * root.zoom * 1px
-                    + (root.drag-node-id == node.id ? root.drag-dx : 0px);
-                y: root.pan-y + node.y * root.zoom * 1px
-                    + (root.drag-node-id == node.id ? root.drag-dy : 0px);
+                // While dragging, follow the snapped authored position published by
+                // the preview handler (surface = authored + origin). Off-drag it
+                // tracks the projected surface x/y. The snapped-authored fallback is
+                // reseeded to the raw drag each move, so with snapping off (or the
+                // preview callback unwired) this reduces to the old raw follow.
+                x: root.pan-x + (root.drag-node-id == node.id
+                    ? EditorBridge.graph-snap-authored-x + EditorBridge.graph-origin-x
+                    : node.x) * root.zoom * 1px;
+                y: root.pan-y + (root.drag-node-id == node.id
+                    ? EditorBridge.graph-snap-authored-y + EditorBridge.graph-origin-y
+                    : node.y) * root.zoom * 1px;
                 width: node.width * root.zoom * 1px;
                 height: node.height * root.zoom * 1px;
                 background: EditorBridge.graph-frame-ready ? transparent : Theme.panel-bg;
@@ -821,8 +839,12 @@ export component GraphPanel inherits Rectangle {
                             // un-dragged release; graph-move-node selects the
                             // moved node inside the same service refresh.
                             root.drag-node-id = node.id;
-                            root.drag-node-authored-x = node.x - EditorBridge.graph-origin-x;
-                            root.drag-node-authored-y = node.y - EditorBridge.graph-origin-y;
+                            // Seed the snapped-authored preview to the node's
+                            // resting authored position and clear any stale guides;
+                            // the moved handler refreshes both as the drag streams.
+                            EditorBridge.graph-snap-authored-x = node.x - EditorBridge.graph-origin-x;
+                            EditorBridge.graph-snap-authored-y = node.y - EditorBridge.graph-origin-y;
+                            EditorBridge.graph-guide-rows = [];
                             root.drag-anchor-x = self.absolute-position.x + self.mouse-x;
                             root.drag-anchor-y = self.absolute-position.y + self.mouse-y;
                             root.drag-dx = 0px;
@@ -833,17 +855,19 @@ export component GraphPanel inherits Rectangle {
                         } else if (root.drag-node-id == node.id
                             && (event.kind == PointerEventKind.up
                                 || event.kind == PointerEventKind.cancel)) {
+                            // Every release path retires the transient guides.
+                            EditorBridge.graph-guide-rows = [];
                             if (event.kind == PointerEventKind.up && root.drag-moved) {
-                                root.drag-node-authored-x += root.drag-dx / root.zoom / 1px;
-                                root.drag-node-authored-y += root.drag-dy / root.zoom / 1px;
                                 root.drag-node-id = "";
                                 root.drag-dx = 0px;
                                 root.drag-dy = 0px;
                                 root.drag-moved = false;
+                                // Commit the final SNAPPED authored position the
+                                // preview settled on (raw drag when snapping is off).
                                 EditorBridge.graph-move-node(
                                     node.id,
-                                    root.drag-node-authored-x,
-                                    root.drag-node-authored-y);
+                                    EditorBridge.graph-snap-authored-x,
+                                    EditorBridge.graph-snap-authored-y);
                             } else if (event.kind == PointerEventKind.up) {
                                 root.drag-node-id = "";
                                 root.drag-dx = 0px;
@@ -861,10 +885,32 @@ export component GraphPanel inherits Rectangle {
                     }
                     moved => {
                         if (root.drag-node-id == node.id && self.pressed) {
+                            // Node-drag move: track the raw delta, then resolve the
+                            // snapped position transiently. This only writes preview
+                            // props (never commits or reprojects), so the TouchArea
+                            // keeps its pointer capture through the gesture.
                             root.drag-dx = self.absolute-position.x + self.mouse-x - root.drag-anchor-x;
                             root.drag-dy = self.absolute-position.y + self.mouse-y - root.drag-anchor-y;
                             root.drag-moved = root.drag-dx > 2px || root.drag-dx < -2px
                                 || root.drag-dy > 2px || root.drag-dy < -2px;
+                            // Raw authored fallback: used verbatim when snapping is
+                            // off, or when the preview callback is unwired (e.g. in a
+                            // floating window). The callback below overwrites it.
+                            EditorBridge.graph-snap-authored-x =
+                                node.x - EditorBridge.graph-origin-x + root.drag-dx / root.zoom / 1px;
+                            EditorBridge.graph-snap-authored-y =
+                                node.y - EditorBridge.graph-origin-y + root.drag-dy / root.zoom / 1px;
+                            if (EditorBridge.graph-snap-enabled) {
+                                // Resolves grid + alignment snapping and publishes
+                                // the guides. Desired position is passed in surface
+                                // space (authored + origin).
+                                EditorBridge.graph-drag-preview(
+                                    node.id,
+                                    node.x + root.drag-dx / root.zoom / 1px,
+                                    node.y + root.drag-dy / root.zoom / 1px);
+                            } else {
+                                EditorBridge.graph-guide-rows = [];
+                            }
                         }
                     }
                 }
@@ -1038,6 +1084,32 @@ export component GraphPanel inherits Rectangle {
                     y: -self.height - 6px;
                     text: port.label + " : " + port.type-label;
                     shown: port-cell.tip-ready;
+                }
+            }
+
+            // Alignment guides, drawn only while a node drag is snapping. Each row
+            // is a surface-space line (vertical column or horizontal row) whose span
+            // covers both the dragged element and the element it aligned to; here it
+            // is converted to canvas space via the same pan/zoom the nodes use. The
+            // 1px thickness is screen-space (unzoomed), like the marquee outline, so
+            // the hairline stays crisp at any zoom. The transparent container fills
+            // the canvas so the child lines share the node coordinate space; it is
+            // non-interactive (no TouchArea), so it never steals the drag's capture.
+            if root.drag-node-id != "" && EditorBridge.graph-snap-enabled: Rectangle {
+                for guide in EditorBridge.graph-guide-rows: Rectangle {
+                    x: guide.orientation == "vertical"
+                        ? root.pan-x + guide.position * root.zoom * 1px
+                        : root.pan-x + guide.span-from * root.zoom * 1px;
+                    y: guide.orientation == "vertical"
+                        ? root.pan-y + guide.span-from * root.zoom * 1px
+                        : root.pan-y + guide.position * root.zoom * 1px;
+                    width: guide.orientation == "vertical"
+                        ? 1px
+                        : (guide.span-to - guide.span-from) * root.zoom * 1px;
+                    height: guide.orientation == "vertical"
+                        ? (guide.span-to - guide.span-from) * root.zoom * 1px
+                        : 1px;
+                    background: #ffffff66;
                 }
             }
 

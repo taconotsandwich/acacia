@@ -360,6 +360,17 @@ export struct GraphCreateRow {
     category: string,
 }
 
+// One drag-time alignment guide, in surface coordinates. `orientation` is
+// "vertical" (a column at `position` on the x axis) or "horizontal" (a row at
+// `position` on the y axis); the guide spans `span-from`..`span-to` along the
+// cross axis, covering both the dragged element and the element it aligned to.
+export struct GraphGuideRow {
+    orientation: string,
+    position: float,
+    span-from: float,
+    span-to: float,
+}
+
 // High-contrast palette shared across every panel. Kept monochrome except for
 // error-text/warn-text: those two colors carry real severity meaning (Log and
 // Debugger rows branch on level to pick them) and used to be indistinguishable

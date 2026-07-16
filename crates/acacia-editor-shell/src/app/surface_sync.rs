@@ -169,6 +169,10 @@ pub(super) fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorB
     target.set_graph_zoom(source.get_graph_zoom());
     target.set_graph_pending_port_id(source.get_graph_pending_port_id());
     target.set_graph_html_text_focused(source.get_graph_html_text_focused());
+    // The snap toggle is a persistent view setting, so mirror it. The transient
+    // preview props (snap-authored x/y + guide rows) are per-drag and per-window,
+    // like the hover props, so they are deliberately NOT mirrored.
+    target.set_graph_snap_enabled(source.get_graph_snap_enabled());
     target.set_can_create_shader_graph(source.get_can_create_shader_graph());
     // Panel-tab drag state. The drag handlers run on MAIN (floating tabs forward
     // their coordinates there), so mirror the active flag + dragged panel id back

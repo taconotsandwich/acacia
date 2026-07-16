@@ -14,8 +14,8 @@ use crate::{EditorBridge, MainWindow};
 
 use super::command_helpers::run_command;
 use super::graph_surface::{
-    dispatch_graph_html_key, dispatch_graph_html_pointer, graph_elements_in_rect_surface,
-    graph_hit_at_surface,
+    dispatch_graph_html_key, dispatch_graph_html_pointer, graph_drag_snap_surface,
+    graph_elements_in_rect_surface, graph_guide_rows, graph_hit_at_surface,
 };
 
 pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
@@ -92,6 +92,28 @@ pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
                 }
                 result
             });
+        }
+    });
+
+    bridge.on_graph_drag_preview({
+        let weak = window.as_weak();
+        move |id, x, y| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            // Transient drag preview: resolve grid + alignment snapping against the
+            // last projection's geometry and publish the snapped authored position
+            // plus the alignment guides. No service borrow, no committed edit, no
+            // reprojection -- like graph-hit-test this stays non-committing so the
+            // drag TouchArea keeps its pointer capture. The move itself is committed
+            // by graph-move-node on release.
+            let snap = graph_drag_snap_surface(id.as_str(), [x, y]);
+            let bridge = window.global::<EditorBridge>();
+            // The snap is computed in surface space; convert to authored (pre-origin)
+            // coords, the space graph-move-node and the drag overlay both expect.
+            bridge.set_graph_snap_authored_x(snap.position[0] - bridge.get_graph_origin_x());
+            bridge.set_graph_snap_authored_y(snap.position[1] - bridge.get_graph_origin_y());
+            bridge.set_graph_guide_rows(graph_guide_rows(&snap.guides));
         }
     });
 
