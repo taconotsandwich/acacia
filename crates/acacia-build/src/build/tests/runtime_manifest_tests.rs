@@ -404,3 +404,34 @@ fn missing_manifest_fails() {
     let result = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux);
     assert!(result.is_err());
 }
+
+#[test]
+fn build_context_resolves_project_dir_to_absolute_path() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    // An absolute path with a trailing `.` component: verbatim, this reaches
+    // msbuild as a `DirectoryBuildPropsPath` it resolves against the SDK dir.
+    // BuildContext must absolutize/canonicalize it so the whole build stays
+    // anchored to the project.
+    let noncanonical = dir.path().join(".");
+    let ctx = BuildContext::new(&noncanonical, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+
+    assert!(ctx.project_dir.is_absolute());
+    assert_eq!(ctx.project_dir, dir.path().canonicalize().unwrap());
+    assert!(ctx.build_dir.is_absolute());
+    assert!(ctx.cache_dir.is_absolute());
+    assert!(ctx.asset_dir.is_absolute());
+}

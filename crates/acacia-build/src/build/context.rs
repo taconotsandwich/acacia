@@ -72,7 +72,20 @@ impl BuildContext {
         target: TargetPlatform,
         role: BuildRole,
     ) -> Result<Self, CliError> {
-        let manifest = ProjectManifest::load(project_dir)?;
+        // Resolve the project directory to an absolute path ONCE, before any path
+        // is derived from it. Every downstream path (build_dir, cache_dir,
+        // asset_dir) and every MSBuild property that carries the project dir is
+        // then absolute. A relative `--project` (including the default ".") would
+        // otherwise reach msbuild as a relative `DirectoryBuildPropsPath`, which
+        // msbuild resolves against the SDK directory instead of the project: the
+        // generated Directory.Build.props is silently not imported and the C#
+        // compile fails with CS0246.
+        let project_dir = project_dir.canonicalize().unwrap_or_else(|_| {
+            std::env::current_dir()
+                .map(|cwd| cwd.join(project_dir))
+                .unwrap_or_else(|_| project_dir.to_path_buf())
+        });
+        let manifest = ProjectManifest::load(&project_dir)?;
         let engine_packages = manifest.resolve_engine_packages()?;
         let mut build_dir = project_dir
             .join("build")
