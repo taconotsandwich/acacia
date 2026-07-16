@@ -16,6 +16,7 @@ use super::*;
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields, FieldValue};
 use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_VERSION};
 use crate::callbacks::{Awake, OnEnable, Update};
+use crate::ctx::ScriptCtx;
 use crate::storage::register_script_components;
 
 // ---- Harness ---------------------------------------------------------------
@@ -110,7 +111,7 @@ fn pending_names(world: &World, entity: Entity, pending_id: ComponentTypeId) -> 
 /// # Safety
 ///
 /// `cid` must be `T`'s script column and `entity` must carry it.
-unsafe fn script<'a, T>(world: &'a World, entity: Entity, cid: ComponentTypeId) -> &'a T {
+unsafe fn script<T>(world: &World, entity: Entity, cid: ComponentTypeId) -> &T {
     let ptr = world
         .get_component_ptr_by_id(entity, cid)
         .expect("attached instance present");

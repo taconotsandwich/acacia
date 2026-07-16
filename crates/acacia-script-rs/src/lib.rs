@@ -60,15 +60,27 @@ pub mod attach;
 pub mod callbacks;
 pub mod ctx;
 pub mod identity;
+pub mod lifecycle;
 pub mod mask;
 pub mod registry;
+pub mod runners;
 pub mod schedule;
 pub mod storage;
+pub mod teardown;
 
 // The authored-`#[field]` deserialization support the `#[script]` derive emits
 // paths into. An implementation detail (surfaced only through `__private`), so
 // it carries no stability guarantee.
 mod fields;
+
+// The single panic-isolating callback-dispatch primitive shared by attach, the
+// stage runners, and teardown. Crate-internal plumbing, no stability guarantee.
+mod invoke;
+
+// Shared test harness (record builder + world/registry setup) used by the
+// runner and teardown integration tests.
+#[cfg(test)]
+mod test_support;
 
 #[doc(hidden)]
 #[path = "export.rs"]
@@ -92,16 +104,24 @@ pub use callbacks::{
 };
 pub use ctx::{ComponentIds, ScriptCtx};
 pub use identity::{ScriptName, ScriptNameError, CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR};
+pub use lifecycle::NativeScriptStates;
 pub use mask::{combine, Callback};
 pub use registry::{
     ForeignClaim, ForeignClaimTable, ForeignClaims, NativeScriptRegistry, RegistryError,
     ScriptTypeEntry,
 };
+pub use runners::{
+    run_native_fixed_update, run_native_late_update, run_native_update, NativeStageReport,
+};
 pub use schedule::{
-    native_script_attach_key, NATIVE_SCRIPT_ATTACH_NODE_VALUE, NATIVE_SCRIPT_ATTACH_PHASE,
-    NATIVE_SCRIPT_NODE_NAMESPACE,
+    native_script_attach_key, native_script_fixed_update_key, native_script_late_update_key,
+    native_script_update_key, NATIVE_SCRIPT_ATTACH_NODE_VALUE, NATIVE_SCRIPT_ATTACH_PHASE,
+    NATIVE_SCRIPT_FIXED_UPDATE_NODE_VALUE, NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
+    NATIVE_SCRIPT_LATE_UPDATE_NODE_VALUE, NATIVE_SCRIPT_LATE_UPDATE_PHASE,
+    NATIVE_SCRIPT_NODE_NAMESPACE, NATIVE_SCRIPT_UPDATE_NODE_VALUE, NATIVE_SCRIPT_UPDATE_PHASE,
 };
 pub use storage::{register_script_components, ScriptStorageError};
+pub use teardown::{install_native_script_teardown_observer, run_native_despawn_teardown};
 
 // Re-exported so downstream scripts and later commits refer to the one shared
 // identity type, never a second copy.

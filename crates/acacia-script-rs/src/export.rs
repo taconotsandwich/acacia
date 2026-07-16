@@ -240,7 +240,11 @@ pub struct Probe<T>(pub PhantomData<T>);
 macro_rules! define_callback_probe {
     ($trait:ident, $method:ident, $thunk:ident, $slot_trait:ident, $fallback_trait:ident, $slot_method:ident) => {
         /// Dispatch thunk: cast `inst` to the concrete type and call its method.
-        pub unsafe extern "C" fn $thunk<T: $trait>(inst: *mut c_void, ctx: *mut ScriptCtx) {
+        ///
+        /// `extern "C-unwind"` (matching [`CallbackThunk`]) so a `panic!` in the
+        /// user callback unwinds across the ABI to the host's `catch_unwind`
+        /// instead of aborting the process. See `abi` (*Callback panics*).
+        pub unsafe extern "C-unwind" fn $thunk<T: $trait>(inst: *mut c_void, ctx: *mut ScriptCtx) {
             // SAFETY: `inst` is a `*mut T` and `ctx` a live `ScriptCtx`, per the
             // ABI. The callback trait bound guarantees the method exists.
             unsafe { (&mut *(inst as *mut T)).$method(&mut *ctx) }

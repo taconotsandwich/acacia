@@ -45,13 +45,14 @@
 use std::alloc::{alloc, dealloc, handle_alloc_error, Layout};
 
 use acacia_ecs::{ComponentTypeId, Entity, World};
-use acacia_scripting_core::time::TimeResource;
 use acacia_scripting_core::{
     PendingScriptFields, ScriptTypeId, PENDING_SCRIPT_FIELDS_COMPONENT_NAME,
 };
 
-use crate::abi::{CallbackThunk, DeserializeStatus};
-use crate::ctx::{ComponentIds, ScriptCtx};
+use crate::abi::DeserializeStatus;
+use crate::ctx::ComponentIds;
+use crate::invoke::{invoke_callback, FrameTiming};
+use crate::lifecycle;
 use crate::mask::Callback;
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
 
@@ -142,7 +143,7 @@ pub fn attach_pending_native_scripts(
 
     // Attach-time callbacks need a context; build the timing and a fresh resolver
     // once for the whole pass.
-    let (delta_time, fixed_delta_time, elapsed) = frame_time(world);
+    let timing = FrameTiming::read(world);
     let ids = ComponentIds::new();
 
     // Phase 2: initialize, insert, consume, and fire callbacks - mutating world.
@@ -165,17 +166,19 @@ pub fn attach_pending_native_scripts(
         match unsafe { init_and_insert(world, item.entity, cid, entry, &item.blob) } {
             InitOutcome::Attached => {
                 consume_name(world, item.entity, pending_id, &item.name);
-                run_attach_callbacks(
+                // Fire the attach callbacks and capture whether the instance
+                // became lifecycle-active (its `OnEnable` fired); seed that into
+                // the lifecycle table so the update runner and teardown read it.
+                let lifecycle_active = run_attach_callbacks(
                     world,
                     &ids,
                     item.entity,
                     cid,
                     entry,
                     item.enabled,
-                    delta_time,
-                    fixed_delta_time,
-                    elapsed,
+                    timing,
                 );
+                lifecycle::states_mut(world).seed_attached(item.entity, cid, lifecycle_active);
                 report.attached += 1;
             }
             InitOutcome::Failed(status) => {
@@ -203,15 +206,6 @@ fn pending_fields_column(world: &World) -> Option<ComponentTypeId> {
         .iter()
         .find(|info| info.name == PENDING_SCRIPT_FIELDS_COMPONENT_NAME)
         .map(|info| info.type_id)
-}
-
-/// Read the current frame timing from the world's [`TimeResource`], or zeros if
-/// it is absent (e.g. a bare test world).
-fn frame_time(world: &World) -> (f32, f32, f64) {
-    match world.get_resource::<TimeResource>() {
-        Some(time) => (time.delta_time, time.fixed_delta_time, time.elapsed),
-        None => (0.0, 0.0, 0.0),
-    }
 }
 
 /// Collect every pending script name that the native registry knows, cloning the
@@ -325,7 +319,8 @@ fn consume_name(world: &mut World, entity: Entity, pending_id: ComponentTypeId, 
     }
 }
 
-/// Fire the attach-time callbacks, mirroring the managed attach gating exactly:
+/// Fire the attach-time callbacks, mirroring the managed attach gating exactly,
+/// and return whether the instance became *lifecycle-active*.
 ///
 /// - **`Awake`** runs iff the script implements it (the thunk's presence *is* the
 ///   mask - the two are validated consistent at registration). It is *not* gated
@@ -335,8 +330,13 @@ fn consume_name(world: &mut World, entity: Entity, pending_id: ComponentTypeId, 
 ///   the managed `lifecycle_active = is_enabled() && is_active_in_hierarchy()`.
 ///
 /// Both run *after* full deserialization, so a callback that reads its own
-/// `#[field]` sees the authored value, not the default.
-#[allow(clippy::too_many_arguments)]
+/// `#[field]` sees the authored value, not the default. Every invocation goes
+/// through [`invoke_callback`], so a panicking attach callback is caught and
+/// logged rather than aborting the pass (the same policy the runners use).
+///
+/// The returned bool is `enabled && is_active_in_hierarchy` - i.e. whether
+/// `OnEnable` fired - which the caller seeds into the lifecycle table so
+/// teardown's `OnDisable` pairs with this `OnEnable`.
 fn run_attach_callbacks(
     world: &mut World,
     ids: &ComponentIds,
@@ -344,65 +344,36 @@ fn run_attach_callbacks(
     cid: ComponentTypeId,
     entry: &ScriptTypeEntry,
     enabled: bool,
-    delta_time: f32,
-    fixed_delta_time: f32,
-    elapsed: f64,
-) {
+    timing: FrameTiming,
+) -> bool {
     if let Some(thunk) = entry.callback(Callback::Awake) {
-        dispatch(
+        invoke_callback(
             world,
             ids,
             entity,
             cid,
             thunk,
-            delta_time,
-            fixed_delta_time,
-            elapsed,
+            timing,
+            entry.name().as_str(),
+            Callback::Awake,
         );
     }
-    if enabled && world.is_active_in_hierarchy(entity) {
+    let lifecycle_active = enabled && world.is_active_in_hierarchy(entity);
+    if lifecycle_active {
         if let Some(thunk) = entry.callback(Callback::OnEnable) {
-            dispatch(
+            invoke_callback(
                 world,
                 ids,
                 entity,
                 cid,
                 thunk,
-                delta_time,
-                fixed_delta_time,
-                elapsed,
+                timing,
+                entry.name().as_str(),
+                Callback::OnEnable,
             );
         }
     }
-}
-
-/// Invoke one callback thunk on the entity's live instance, through a fresh
-/// [`ScriptCtx`].
-#[allow(clippy::too_many_arguments)]
-fn dispatch(
-    world: &mut World,
-    ids: &ComponentIds,
-    entity: Entity,
-    cid: ComponentTypeId,
-    thunk: CallbackThunk,
-    delta_time: f32,
-    fixed_delta_time: f32,
-    elapsed: f64,
-) {
-    // Re-fetch the instance pointer fresh; this releases its world borrow before
-    // the context re-borrows the world (the two never overlap at the type level).
-    // SAFETY: `cid`'s column stores the script type; `entity` is alive.
-    let Some(instance) = (unsafe { world.get_component_ptr_mut_by_id(entity, cid) }) else {
-        return;
-    };
-    let mut ctx = ScriptCtx::new(entity, delta_time, fixed_delta_time, elapsed, world, ids);
-    // SAFETY: `instance` is a live instance of the script type; `ctx` is a live
-    // `ScriptCtx` over the same world (its exclusive-access invariant holds - no
-    // other borrow is live, and structural commands the callback issues are
-    // deferred, so `instance` cannot move under it during this call).
-    unsafe {
-        thunk(instance.cast(), &mut ctx as *mut ScriptCtx);
-    }
+    lifecycle_active
 }
 
 #[cfg(test)]

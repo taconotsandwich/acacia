@@ -11,7 +11,8 @@
 //!
 //! - Everything that crosses the dylib boundary is `#[repr(C)]`. No trait
 //!   objects and no `dyn` ever cross - per-callback dispatch goes through
-//!   `extern "C"` function-pointer *thunks* the derive macro generates.
+//!   `extern "C-unwind"` function-pointer *thunks* the derive macro generates
+//!   (the unwinding ABI is load-bearing; see *Callback panics* below).
 //! - A [`ScriptCtx`] never crosses the ABI *by value*; it crosses only as an
 //!   opaque `*mut ScriptCtx` that a thunk casts back to `&mut ScriptCtx` before
 //!   calling the script's trait method. Both the plugin and the host link the
@@ -20,6 +21,29 @@
 //!   that callback trait. [`ScriptRecord::callback_mask`] must agree with the
 //!   null-ness of every slot; the host [`crate::registry`] rejects any manifest
 //!   where they disagree.
+//!
+//! # Callback panics (the ABI-level decision)
+//!
+//! **A script callback that panics must not abort the process, and must not
+//! poison the other scripts dispatched in the same pass.** This mirrors the C#
+//! model exactly: an ordinary exception thrown from a managed lifecycle callback
+//! is caught, logged, and dispatch *continues* - the throwing script is not
+//! disabled and its siblings still run (the managed "Tier 1" policy, in
+//! `acacia-scripting-ffi`'s dispatch guards). Nothing about a Rust script's
+//! `panic!` is more fatal than a C# `throw`, so the two get the same treatment.
+//!
+//! That decision forces the callback thunk ABI: [`CallbackThunk`] is
+//! `extern "C-unwind"`, **not** `extern "C"`. A plain `extern "C"` frame that a
+//! Rust panic unwinds through is instant, non-catchable process abort; the
+//! `-unwind` variant instead lets the panic propagate across the thunk back into
+//! the host, where the dispatcher wraps every invocation in
+//! [`std::panic::catch_unwind`] and turns a caught panic into a logged,
+//! skipped callback (see `crate::invoke`). The always-present lifecycle thunks
+//! (construct / drop / clone / deserialize) stay `extern "C"`: those run the
+//! script's *data* machinery (`Default`/`Clone`/`drop`/field decode), never user
+//! callback bodies, and a panic in them is a genuine bug for which abort is the
+//! correct, conservative outcome - a half-constructed or half-dropped instance
+//! must never be caught and reused.
 //!
 //! # Version stays `v1` across the pre-release
 //!
@@ -70,10 +94,16 @@ pub type ScriptsManifestFn = unsafe extern "C-unwind" fn() -> *const ScriptManif
 /// A per-callback dispatch thunk: `(instance, ctx)`.
 ///
 /// The derive macro emits, for a script `S` implementing callback `cb`:
-/// `unsafe extern "C" fn(inst, ctx) { (&mut *inst.cast::<S>()).cb(&mut *ctx) }`.
+/// `unsafe extern "C-unwind" fn(inst, ctx) { (&mut *inst.cast::<S>()).cb(&mut *ctx) }`.
 /// `instance` is a `*mut S` erased to `*mut c_void`; `ctx` is the host's live
 /// [`ScriptCtx`] passed opaquely by pointer.
-pub type CallbackThunk = unsafe extern "C" fn(instance: *mut c_void, ctx: *mut ScriptCtx);
+///
+/// The ABI is `C-unwind` (not `C`) *on purpose*: a `panic!` inside the script's
+/// callback must be able to unwind across this thunk so the host can
+/// [`catch_unwind`](std::panic::catch_unwind) it and continue - the same
+/// log-and-continue policy C# gives a thrown exception. See the module docs
+/// (*Callback panics*).
+pub type CallbackThunk = unsafe extern "C-unwind" fn(instance: *mut c_void, ctx: *mut ScriptCtx);
 
 /// A callback slot: `Some` when the script implements the callback, `None`
 /// (a null pointer, via the fn-pointer null niche) when it does not.
@@ -349,7 +379,11 @@ mod tests {
 
     #[test]
     fn some_callback_slot_is_the_fn_address() {
-        unsafe extern "C" fn noop(_: *mut c_void, _: *mut ScriptCtx) {}
+        // The thunk ABI is `C-unwind` (so a script panic can be caught host-side,
+        // not abort the process); the `-unwind` variant is the same pointer size
+        // as plain `C`, so the null-niche layout the boundary relies on is
+        // unchanged - this test and the `size_of` pins above still hold.
+        unsafe extern "C-unwind" fn noop(_: *mut c_void, _: *mut ScriptCtx) {}
         let f: CallbackThunk = noop;
         let some: OptCallbackThunk = Some(f);
         // SAFETY: pointer-sized transmute, as above.

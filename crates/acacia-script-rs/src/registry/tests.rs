@@ -52,7 +52,10 @@ unsafe extern "C" fn mover_deserialize(
     DeserializeStatus::OK
 }
 
-unsafe extern "C" fn mover_update(inst: *mut c_void, ctx: *mut ScriptCtx) {
+// A callback thunk: `C-unwind` to match `CallbackThunk` (so a script panic can
+// unwind to the host's `catch_unwind` rather than abort). The always-present
+// construct/drop/deserialize thunks above stay `extern "C"`.
+unsafe extern "C-unwind" fn mover_update(inst: *mut c_void, ctx: *mut ScriptCtx) {
     (*inst.cast::<Mover>()).update(&mut *ctx);
 }
 
