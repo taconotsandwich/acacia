@@ -55,12 +55,13 @@ static GRAPH_EDITOR_CSS: LazyLock<String> = LazyLock::new(|| {
         r#"
 html, body {{ width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background-color: {window_bg}; color: {text}; font-family: "JetBrains Mono"; font-size: 11px; }}
 .graph-root {{ position: relative; width: 100%; height: 100%; background-color: {window_bg}; }}
-.graph-node {{ position: absolute; width: 216px; min-height: 74px; overflow: visible; background-color: {panel_bg}; border-width: 1px; border-color: {border}; border-radius: 2px; color: {text}; }}
+.graph-node {{ position: absolute; width: 216px; min-height: 74px; overflow: visible; background-color: {panel_bg}; border-width: 1px; border-color: {border}; border-radius: 2px; color: {text}; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.7); }}
 .graph-node:hover {{ border-color: {loud_border}; }}
 .graph-node.selected {{ border-color: {accent}; }}
-.graph-node-header {{ position: absolute; left: 0; top: 0; width: 100%; height: 28px; padding-left: 8px; padding-right: 8px; background-color: {header_bg}; border-bottom-width: 1px; border-bottom-color: {border}; color: {text}; font-size: 11px; }}
-.graph-node-kind {{ color: {dim_text}; font-size: 10px; }}
-.graph-port {{ position: absolute; width: 12px; height: 12px; padding: 0; background-color: {field_bg}; border-width: 1px; border-color: {dim_text}; border-radius: 2px; }}
+.graph-node-header {{ position: absolute; left: 0; top: 0; width: 100%; height: 28px; padding-left: 8px; padding-right: 8px; background-color: {header_bg}; border-bottom-width: 1px; border-bottom-color: {border}; color: {text}; font-size: 11px; display: flex; align-items: center; justify-content: space-between; }}
+.graph-node-title {{ color: {text}; font-size: 11px; font-weight: 700; }}
+.graph-node-kind {{ color: {dim_text}; font-size: 10px; font-weight: 400; text-align: right; }}
+.graph-port {{ position: absolute; width: 12px; height: 12px; padding: 0; background-color: {field_bg}; border-width: 1px; border-color: {dim_text}; border-radius: 6px; }}
 .graph-port:hover {{ background-color: {hover_bg}; border-color: {text}; }}
 .graph-port.input {{ left: -7px; }}
 .graph-port.output {{ right: -7px; }}
@@ -74,8 +75,11 @@ html, body {{ width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden
 .graph-field {{ position: absolute; left: 86px; right: 0; top: 4px; height: 22px; background-color: {field_bg}; border-width: 1px; border-color: {border}; border-radius: 2px; color: {text}; font-family: "JetBrains Mono"; font-size: 10px; }}
 .graph-field:hover {{ background-color: {hover_bg}; border-color: {loud_border}; }}
 .graph-note {{ position: absolute; overflow: hidden; padding: 8px; background-color: {header_bg}; border-width: 1px; border-color: {loud_border}; border-radius: 2px; color: {text}; }}
+.graph-note-title {{ color: {text}; font-size: 11px; font-weight: 700; }}
+.graph-note-body {{ color: {dim_text}; font-size: 10px; line-height: 1.4; }}
 .graph-group {{ position: absolute; background-color: {group_bg}; border-width: 1px; border-color: {border}; border-radius: 2px; color: {dim_text}; }}
-.graph-empty {{ position: absolute; left: 24px; top: 24px; color: {dim_text}; font-size: 11px; }}
+.graph-group-bar {{ position: absolute; left: 0; top: 0; width: 100%; height: 20px; background-color: {panel_bg}; border-bottom-width: 1px; border-bottom-color: {soft_border}; color: {dim_text}; font-size: 10px; }}
+.graph-empty {{ position: absolute; left: 0; right: 0; top: 44%; text-align: center; color: {dim_text}; font-size: 11px; }}
 "#,
         window_bg = tok::WINDOW_BG,
         panel_bg = tok::PANEL_BG,
@@ -400,14 +404,14 @@ impl GraphHtmlProjector {
             let width = group.bounds[2];
             let height = group.bounds[3];
             decoration_html.push_str(&format!(
-                "<section class=\"graph-group\" data-acacia-id=\"{}\" data-graph-role=\"group\" style=\"left:{}px;top:{}px;width:{}px;height:{}px\"><label data-acacia-id=\"{}/title\">{}</label></section>\n",
+                "<section class=\"graph-group\" data-acacia-id=\"{}\" data-graph-role=\"group\" style=\"left:{}px;top:{}px;width:{}px;height:{}px\"><header class=\"graph-group-bar\" data-acacia-id=\"{}/title\">{}</header></section>\n",
                 group.id,
                 css_number(x),
                 css_number(y),
                 css_number(width),
                 css_number(height),
                 group.id,
-                escape_text(&group.title),
+                escape_text(&group.title.to_ascii_uppercase()),
             ));
             let rect = GraphRect {
                 x,
@@ -431,7 +435,7 @@ impl GraphHtmlProjector {
             let x = note.position[0] + origin[0];
             let y = note.position[1] + origin[1];
             decoration_html.push_str(&format!(
-                "<article class=\"graph-note\" data-acacia-id=\"{}\" data-graph-role=\"note\" style=\"left:{}px;top:{}px;width:{}px;height:{}px\"><header data-acacia-id=\"{}/header\">{}</header><p data-acacia-id=\"{}/text\">{}</p></article>\n",
+                "<article class=\"graph-note\" data-acacia-id=\"{}\" data-graph-role=\"note\" style=\"left:{}px;top:{}px;width:{}px;height:{}px\"><header class=\"graph-note-title\" data-acacia-id=\"{}/header\">{}</header><p class=\"graph-note-body\" data-acacia-id=\"{}/text\">{}</p></article>\n",
                 note.id,
                 css_number(x),
                 css_number(y),
@@ -593,7 +597,7 @@ impl GraphViewProvider for DefaultGraphViewProvider {
             property_html.push_str(&property_row(node.id, index, key, value));
         }
         Ok(format!(
-            "<section class=\"graph-node{selected_class}\" data-acacia-id=\"{}\" data-graph-role=\"node\" data-graph-node-kind=\"{}\" style=\"left:{}px;top:{}px;width:{}px;height:{}px\"><header class=\"graph-node-header\" data-acacia-id=\"{}/header\" data-graph-role=\"drag-handle\"><label data-acacia-id=\"{}/title\">{}</label><small class=\"graph-node-kind\" data-acacia-id=\"{}/kind\">{}</small></header>{port_html}<panel class=\"graph-properties\" data-acacia-id=\"{}/properties\" data-graph-slot=\"body\" style=\"top:{}px\">{property_html}</panel></section>",
+            "<section class=\"graph-node{selected_class}\" data-acacia-id=\"{}\" data-graph-role=\"node\" data-graph-node-kind=\"{}\" style=\"left:{}px;top:{}px;width:{}px;height:{}px\"><header class=\"graph-node-header\" data-acacia-id=\"{}/header\" data-graph-role=\"drag-handle\"><label class=\"graph-node-title\" data-acacia-id=\"{}/title\">{}</label><small class=\"graph-node-kind\" data-acacia-id=\"{}/kind\">{}</small></header>{port_html}<panel class=\"graph-properties\" data-acacia-id=\"{}/properties\" data-graph-slot=\"body\" style=\"top:{}px\">{property_html}</panel></section>",
             node.id,
             escape_attr(node.kind.key.as_str()),
             css_number(context.position[0]),
@@ -604,7 +608,7 @@ impl GraphViewProvider for DefaultGraphViewProvider {
             node.id,
             escape_text(title),
             node.id,
-            escape_text(node.kind.key.as_str()),
+            escape_text(&node.kind.key.as_str().to_ascii_uppercase()),
             node.id,
             css_number(property_top),
         ))
@@ -1503,6 +1507,38 @@ mod tests {
         assert!(projection
             .markup
             .contains(".graph-node.selected { border-color: #ffffff; }"));
+    }
+
+    #[test]
+    fn header_kind_and_group_bar_labels_are_uppercased_in_rust() {
+        // The engine parser has no text-transform, so the uppercase treatment is
+        // applied in Rust before the markup is emitted. Pin both surfaces.
+        let graph = rich_graph();
+        let projection = GraphHtmlProjector::default()
+            .project(&graph, &HashSet::new())
+            .unwrap();
+
+        for node in &graph.nodes {
+            let upper = escape_text(&node.kind.key.as_str().to_ascii_uppercase());
+            assert!(
+                projection.markup.contains(&format!(">{upper}</small>")),
+                "kind label for node {} is not uppercased",
+                node.id
+            );
+        }
+
+        for group in &graph.groups {
+            let upper = escape_text(&group.title.to_ascii_uppercase());
+            let expected = format!(
+                "class=\"graph-group-bar\" data-acacia-id=\"{}/title\">{}</header>",
+                group.id, upper
+            );
+            assert!(
+                projection.markup.contains(&expected),
+                "group bar for {} missing or not uppercased",
+                group.id
+            );
+        }
     }
 
     #[test]
