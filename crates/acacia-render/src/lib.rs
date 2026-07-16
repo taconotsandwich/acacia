@@ -37,6 +37,7 @@ pub mod resource;
 pub mod screen;
 pub mod settings;
 pub mod shadow;
+pub mod skinned_mesh;
 pub mod skybox;
 pub mod systems;
 pub mod target_settings;
@@ -56,9 +57,7 @@ pub use camera_source::{
     CameraSourceProviders,
 };
 pub use compile::{CompiledGraph, ResourceLifetime};
-pub use components::{
-    BillboardRenderer, MaterialId, MeshFilter, MeshRenderer, SkinInfluence, SkinnedMeshRenderer,
-};
+pub use components::{BillboardRenderer, MaterialId, MeshFilter, MeshRenderer};
 pub use config::{FeatureConfig, FeatureRegistry, PipelineConfig, RenderTargetConfig};
 pub use context::{ComputePassContext, RenderPassContext, RenderResources};
 pub use cutscene::VideoCutscene;
@@ -109,6 +108,7 @@ pub use shadow::{
     compute_cascade_splits, compute_cascade_view_proj, CascadeData, MultiviewSupport, ShadowAtlas,
     ShadowBuffer, ShadowConfig, ShadowState, MAX_CASCADES,
 };
+pub use skinned_mesh::{SkinInfluence, SkinnedMeshGpuStore, SkinnedMeshRenderer};
 pub use skybox::Skybox;
 pub use systems::frustum_cull_system;
 pub use target_settings::RenderTargetSettings;

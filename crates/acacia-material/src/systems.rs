@@ -11,14 +11,13 @@ use acacia_render::camera::{
     CameraViewportPixels, CurrentRenderCameraOutput, RenderViewSpace,
 };
 use acacia_render::components::{
-    BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer, SkinnedMeshGpuStore,
-    SkinnedMeshRenderer,
+    BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer,
 };
 use acacia_render::gpu_mesh::GpuMesh;
 use acacia_render::visibility::{bounding_sphere, VisibilityBitset};
 use acacia_render::{
     IndirectDrawBuffer, InstanceBuffer, LodCrossfade, LodIndex, MaterialId, MeshGpuStore,
-    MeshVertexOverrideStore,
+    MeshVertexOverrideStore, SkinnedMeshGpuStore, SkinnedMeshRenderer,
 };
 use glam::{Mat4, Vec2, Vec3};
 

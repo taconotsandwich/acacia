@@ -923,7 +923,7 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
             // Skinned entities draw with a per-entity vertex override; never
             // batch them.
             if world
-                .get_component::<acacia_render::components::SkinnedMeshRenderer>(entity)
+                .get_component::<acacia_render::SkinnedMeshRenderer>(entity)
                 .is_some()
             {
                 return None;

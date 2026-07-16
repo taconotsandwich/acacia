@@ -9,10 +9,7 @@ use std::collections::HashSet;
 use crate::camera::{Camera3D, CameraOverlayStack, CameraViewportProviders, Projection};
 use crate::camera_serde::register_camera_descriptor;
 use crate::camera_source::CameraSourceProviders;
-use crate::components::{
-    BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer, SkinnedMeshGpuStore,
-    SkinnedMeshRenderer,
-};
+use crate::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer};
 use crate::decal::Decal;
 use crate::frame_target::FrameTarget;
 use crate::gpu_mesh::MeshGpuStore;
@@ -29,6 +26,7 @@ use crate::node_descriptors::{
     register_skinned_mesh_renderer_descriptor, register_spot_light_descriptor,
 };
 use crate::settings::RenderPipelineSettings;
+use crate::skinned_mesh::{SkinnedMeshGpuStore, SkinnedMeshRenderer};
 use crate::systems::frustum_cull_system;
 use crate::systems::sync_referenced_mesh_assets;
 use crate::target_settings::RenderTargetSettings;
