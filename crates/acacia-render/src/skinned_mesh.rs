@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use acacia_core::{Entity, Resource};
 use acacia_ecs::Component;
 use acacia_gpu::{BufferHandle, BufferStore, BufferUsages, GpuDevice};
-use acacia_mesh::{Mesh, VertexFormat};
+use acacia_mesh::{orthonormalize_tangent, Mesh, VertexFormat, SURFACE_VERTEX_STRIDE};
 use glam::{Mat4, Vec3};
 
 /// Four-bone influence data for one skinned vertex.
@@ -56,11 +56,20 @@ impl SkinnedMeshRenderer {
         if mesh.vertex_format == VertexFormat::PositionNormalUv && mesh.uvs.len() != vertex_count {
             return None;
         }
+        let tangents = if mesh.vertex_format == VertexFormat::PositionNormalUv {
+            let tangents = mesh.resolved_tangents();
+            if tangents.len() != vertex_count {
+                return None;
+            }
+            tangents
+        } else {
+            Vec::new()
+        };
 
         let stride = match mesh.vertex_format {
             VertexFormat::Position => 12,
             VertexFormat::PositionNormal => 24,
-            VertexFormat::PositionNormalUv => 48,
+            VertexFormat::PositionNormalUv => SURFACE_VERTEX_STRIDE as usize,
         };
         let mut bytes = Vec::with_capacity(vertex_count * stride);
         for index in 0..vertex_count {
@@ -74,6 +83,7 @@ impl SkinnedMeshRenderer {
             )?;
             push_f32x3(&mut bytes, position.to_array());
 
+            let mut skinned_normal = None;
             if matches!(
                 mesh.vertex_format,
                 VertexFormat::PositionNormal | VertexFormat::PositionNormalUv
@@ -81,6 +91,7 @@ impl SkinnedMeshRenderer {
                 let normal = apply_delta(mesh.normals[index], &self.morph_normal_deltas, index);
                 let normal = skin_normal(Vec3::from_array(normal), influence, &self.skin_matrices)?;
                 push_f32x3(&mut bytes, normal.to_array());
+                skinned_normal = Some(normal);
             }
             if mesh.vertex_format == VertexFormat::PositionNormalUv {
                 push_f32x2(&mut bytes, mesh.uvs[index]);
@@ -91,6 +102,17 @@ impl SkinnedMeshRenderer {
                         .copied()
                         .unwrap_or([1.0, 1.0, 1.0, 1.0]),
                 );
+                let source_tangent = tangents[index];
+                let tangent = skin_normal(
+                    Vec3::from_array([source_tangent[0], source_tangent[1], source_tangent[2]]),
+                    influence,
+                    &self.skin_matrices,
+                )?;
+                let tangent = orthonormalize_tangent(
+                    skinned_normal?.to_array(),
+                    [tangent.x, tangent.y, tangent.z, source_tangent[3]],
+                );
+                push_f32x4(&mut bytes, tangent);
             }
         }
 
@@ -345,9 +367,9 @@ mod tests {
     fn builds_vertex_bytes_from_skin_matrices() {
         let bytes = renderer().build_vertex_bytes(&test_mesh()).unwrap();
 
-        assert_eq!(bytes.len(), 96);
+        assert_eq!(bytes.len(), 128);
         assert_eq!(read_f32(&bytes, 0), 2.0);
-        assert_eq!(read_f32(&bytes, 48), 3.0);
+        assert_eq!(read_f32(&bytes, 64), 3.0);
         assert_eq!(read_f32(&bytes, 12), 0.0);
         assert_eq!(read_f32(&bytes, 16), 1.0);
         assert_eq!(read_f32(&bytes, 24), 0.0);
@@ -356,6 +378,8 @@ mod tests {
         assert_eq!(read_f32(&bytes, 36), 0.5);
         assert_eq!(read_f32(&bytes, 40), 0.75);
         assert_eq!(read_f32(&bytes, 44), 1.0);
+        assert_eq!(read_f32(&bytes, 48), 1.0);
+        assert_eq!(read_f32(&bytes, 60), 1.0);
     }
 
     #[test]
@@ -367,10 +391,26 @@ mod tests {
         let bytes = renderer.build_vertex_bytes(&test_mesh()).unwrap();
 
         assert_eq!(read_f32(&bytes, 0), 2.25);
-        assert_eq!(read_f32(&bytes, 48), 3.0);
-        assert_eq!(read_f32(&bytes, 52), 0.5);
-        assert!((read_f32(&bytes, 64) - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-5);
-        assert!((read_f32(&bytes, 68) - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-5);
+        assert_eq!(read_f32(&bytes, 64), 3.0);
+        assert_eq!(read_f32(&bytes, 68), 0.5);
+        assert!((read_f32(&bytes, 80) - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-5);
+        assert!((read_f32(&bytes, 84) - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-5);
+    }
+
+    #[test]
+    fn skins_tangents_with_normals_and_preserves_handedness() {
+        let mut renderer = renderer();
+        renderer.skin_matrices[0] = Mat4::from_rotation_z(std::f32::consts::FRAC_PI_2);
+        let mut mesh = test_mesh();
+        mesh.tangents = vec![[1.0, 0.0, 0.0, -1.0]; 2];
+
+        let bytes = renderer.build_vertex_bytes(&mesh).unwrap();
+
+        assert!((read_f32(&bytes, 12) + 1.0).abs() < 1e-5);
+        assert!(read_f32(&bytes, 16).abs() < 1e-5);
+        assert!(read_f32(&bytes, 48).abs() < 1e-5);
+        assert!((read_f32(&bytes, 52) - 1.0).abs() < 1e-5);
+        assert_eq!(read_f32(&bytes, 60), -1.0);
     }
 
     #[test]
