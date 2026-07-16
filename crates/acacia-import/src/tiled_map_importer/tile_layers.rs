@@ -70,9 +70,7 @@ pub(super) fn emit_tile_layer_data(
                             tiles.push(None);
                             continue;
                         }
-                        // Mask off Tiled flip bits (bits 28–31). Full
-                        // flip-bit rendering support is a follow-on.
-                        let gid = raw_gid & 0x0FFF_FFFF;
+                        let gid = raw_gid;
 
                         // GIDs below this tileset's first_gid belong to a
                         // different (earlier) tileset.

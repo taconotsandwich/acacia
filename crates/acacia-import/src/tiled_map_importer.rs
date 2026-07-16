@@ -24,8 +24,8 @@
 //! # Flip bits
 //!
 //! Tiled's top-4 GID bits (bits 28-31) encode flip/rotate flags. This importer
-//! masks them off (`gid & 0x0FFF_FFFF`) and treats the remainder as the actual
-//! GID. Full flip-bit rendering support is a follow-on.
+//! rejects maps that use them because the runtime tile representation cannot
+//! preserve those transforms yet.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -46,8 +46,10 @@ use crate::tiled_map::{Layer, ObjectShape, TiledMap};
 
 mod tile_layers;
 mod tilesets;
+mod validation;
 
 use tile_layers::{emit_tile_layer_data, projection_for_orientation};
+use validation::validate_supported_map;
 
 /// Importer logic version for Tiled maps, participating in the input
 /// fingerprint. Bumped `1` -> `2` when the importer started writing the
@@ -55,8 +57,10 @@ use tile_layers::{emit_tile_layer_data, projection_for_orientation};
 /// node files reimport. Bumped `2` -> `3` when external TSJ/TSX tilesets
 /// began emitting real assets. Bumped `3` -> `4` to emit the parsed
 /// orthogonal/isometric projection instead of silently defaulting every
-/// generated tilemap to orthogonal.
-pub const TILED_MAP_IMPORTER_VERSION: &str = "4";
+/// generated tilemap to orthogonal. Bumped `4` -> `5` to reject Tiled
+/// semantics that cannot be represented instead of silently dropping them
+/// during import.
+pub const TILED_MAP_IMPORTER_VERSION: &str = "5";
 
 /// Half a pixel — well below sub-pixel rounding noise in Tiled's JSON/XML output,
 /// but tight enough to reject genuine non-circular ellipses.
@@ -109,6 +113,7 @@ impl Importer for TiledMapImporter {
                 source_path.display()
             )));
         }
+        validate_supported_map(&map)?;
         let projection = projection_for_orientation(map.orientation)?;
 
         let source_stem = source_path
