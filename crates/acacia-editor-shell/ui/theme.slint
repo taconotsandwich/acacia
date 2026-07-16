@@ -360,6 +360,15 @@ export struct GraphCreateRow {
     category: string,
 }
 
+// One selectable option in the enum-value dropdown popover. `value` is the full
+// descriptor key committed through the by-text setter, `label` its short display
+// label, and `selected` marks the property's current value (the white accent row).
+export struct GraphEnumRow {
+    label: string,
+    value: string,
+    selected: bool,
+}
+
 // One drag-time alignment guide, in surface coordinates. `orientation` is
 // "vertical" (a column at `position` on the x axis) or "horizontal" (a row at
 // `position` on the y axis); the guide spans `span-from`..`span-to` along the

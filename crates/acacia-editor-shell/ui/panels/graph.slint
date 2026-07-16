@@ -1333,4 +1333,114 @@ export component GraphPanel inherits Rectangle {
             }
         }
     }
+
+    // Enum-value dropdown. A projected enum field is a raster <button> tagged
+    // data-graph-enum; the html-pointer handler opens this popover anchored at the
+    // field's on-screen position (field surface rect -> panel via pan/zoom, matching
+    // the raster). Styled like the create popover/context menus: panel fill, a
+    // one-pixel loud border, 11px mono rows, and a white accent on the current value.
+    // Clicking a row commits through graph-enum-field-select (the existing by-text
+    // setter) and closes; Escape or a click outside closes without committing.
+    if EditorBridge.graph-enum-field-open: Rectangle {
+        width: 100%;
+        height: 100%;
+        // Full-panel scrim: a click anywhere outside the popover closes it without
+        // committing (the popover and its rows sit above and absorb their own clicks).
+        TouchArea {
+            width: 100%;
+            height: 100%;
+            clicked => { EditorBridge.graph-enum-field-open = false; }
+        }
+        Rectangle {
+            property <length> anchor-x: root.pan-x + EditorBridge.graph-enum-field-x * root.zoom * 1px;
+            property <length> anchor-y: root.toolbar-height + root.pan-y
+                + EditorBridge.graph-enum-field-y * root.zoom * 1px;
+            x: Math.clamp(self.anchor-x, 8px, Math.max(8px, root.width - self.width - 8px));
+            y: Math.clamp(self.anchor-y, root.toolbar-height + 8px,
+                Math.max(root.toolbar-height + 8px, root.height - self.height - root.status-height - 8px));
+            width: 200px;
+            height: Math.min(320px, 8px + EditorBridge.graph-enum-field-rows.length * Theme.row-height);
+            background: Theme.popup-bg;
+            border-width: 1px;
+            border-color: Theme.loud-border;
+            border-radius: Theme.panel-radius;
+            clip: true;
+
+            // Absorb clicks on the popover chrome (padding between rows) so they do
+            // not fall through to the scrim and close the popover.
+            TouchArea {
+                width: 100%;
+                height: 100%;
+            }
+
+            enum-nav := FocusScope {
+                property <int> highlight: 0;
+                width: 100%;
+                height: 100%;
+                // The popover is re-instantiated on every open, so init runs each
+                // time -- take focus or the arrow/Enter/Escape keys land on the parked
+                // canvas scope. There is no TextInput here, so a plain key-pressed (not
+                // capture) suffices for list nav (clamped, no wrap).
+                init => {
+                    self.focus();
+                }
+                key-pressed(event) => {
+                    if (event.text == Key.DownArrow) {
+                        self.highlight = Math.min(self.highlight + 1,
+                            Math.max(0, EditorBridge.graph-enum-field-rows.length - 1));
+                        return accept;
+                    } else if (event.text == Key.UpArrow) {
+                        self.highlight = Math.max(0, self.highlight - 1);
+                        return accept;
+                    } else if (event.text == Key.Return) {
+                        if (EditorBridge.graph-enum-field-rows.length > 0) {
+                            EditorBridge.graph-enum-field-select(
+                                EditorBridge.graph-enum-field-rows[
+                                    Math.clamp(self.highlight, 0,
+                                        EditorBridge.graph-enum-field-rows.length - 1)].value);
+                        }
+                        return accept;
+                    } else if (event.text == Key.Escape) {
+                        EditorBridge.graph-enum-field-open = false;
+                        return accept;
+                    }
+                    return reject;
+                }
+
+                for option[index] in EditorBridge.graph-enum-field-rows: Rectangle {
+                    x: 4px;
+                    y: 4px + index * Theme.row-height;
+                    width: parent.width - 8px;
+                    height: Theme.row-height;
+                    // Keyboard/hover highlight carries the panel's hover fill; a press
+                    // deepens to the selection fill. Hover writes the shared highlight
+                    // so mouse and keyboard share one cursor.
+                    background: enum-option-touch.pressed
+                        ? Theme.selection-bg
+                        : (index == enum-nav.highlight ? Theme.hover-bg : transparent);
+                    Text {
+                        x: 6px;
+                        width: parent.width - 12px;
+                        height: 100%;
+                        text: option.label;
+                        // The current value is the white accent; the rest are ordinary text.
+                        color: option.selected ? Theme.accent : Theme.text;
+                        font-size: Theme.font-body;
+                        font-family: Theme.ui-font;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    enum-option-touch := TouchArea {
+                        mouse-cursor: MouseCursor.pointer;
+                        clicked => { EditorBridge.graph-enum-field-select(option.value); }
+                        changed has-hover => {
+                            if (self.has-hover) {
+                                enum-nav.highlight = index;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

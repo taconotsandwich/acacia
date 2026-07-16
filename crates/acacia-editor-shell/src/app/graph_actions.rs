@@ -16,7 +16,7 @@ use super::command_helpers::run_command;
 use super::graph_surface::{
     dispatch_graph_html_key, dispatch_graph_html_pointer, graph_drag_snap_surface,
     graph_elements_in_rect_surface, graph_guide_rows, graph_hit_at_surface,
-    refresh_graph_create_rows,
+    open_graph_enum_popover, refresh_graph_create_rows,
 };
 
 pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
@@ -258,6 +258,32 @@ pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
                 // document immediately and destroy its caret.
                 return;
             }
+            if interaction.enum_field {
+                // An enum field is a non-committing raster button: instead of
+                // writing a value, query the (pure, read-only) option set and open
+                // the dropdown anchored at the field. An empty option set (non-enum
+                // or unknown id) simply never opens -- so a stray click is inert.
+                if let (Some(node), Some(property)) = (
+                    interaction.node_id.as_deref(),
+                    interaction.property.as_deref(),
+                ) {
+                    let options = host
+                        .borrow()
+                        .service()
+                        .graph_node_property_options(node, property);
+                    if !options.is_empty() {
+                        let anchor = enum_field_anchor(&window, interaction.field_rect, [x, y]);
+                        open_graph_enum_popover(
+                            &window.global::<EditorBridge>(),
+                            node,
+                            property,
+                            anchor,
+                            &options,
+                        );
+                    }
+                }
+                return;
+            }
             if let (Some(node), Some(property), Some(value)) = (
                 interaction.node_id.as_deref(),
                 interaction.property.as_deref(),
@@ -338,4 +364,48 @@ pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
             }
         }
     });
+
+    bridge.on_graph_enum_field_select({
+        let weak = window.as_weak();
+        let host = Rc::clone(host);
+        move |value| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let bridge = window.global::<EditorBridge>();
+            let node = bridge.get_graph_enum_field_node().to_string();
+            let property = bridge.get_graph_enum_field_property().to_string();
+            // Close the transient popover before committing: the commit reprojects
+            // the surface, and leaving the dropdown open would float it over stale
+            // geometry. The commit itself reuses the existing by-text property
+            // setter (no new committing service method), exactly once per select.
+            bridge.set_graph_enum_field_open(false);
+            run_command(&host, &window, |service| {
+                service
+                    .set_graph_node_property_by_text(&node, &property, value.as_str())
+                    .0
+            });
+        }
+    });
+}
+
+/// Surface-space anchor for the enum dropdown. Prefers the field's own layout
+/// rect (bottom-left, so the popover drops directly beneath the field exactly as
+/// the raster draws it); if that rect was unavailable, falls back to the click
+/// point converted from normalized to surface space.
+fn enum_field_anchor(
+    window: &MainWindow,
+    field_rect: Option<[f32; 4]>,
+    click: [f32; 2],
+) -> [f32; 2] {
+    match field_rect {
+        Some([x, y, _w, h]) => [x, y + h],
+        None => {
+            let bridge = window.global::<EditorBridge>();
+            [
+                click[0] * bridge.get_graph_surface_width(),
+                click[1] * bridge.get_graph_surface_height(),
+            ]
+        }
+    }
 }

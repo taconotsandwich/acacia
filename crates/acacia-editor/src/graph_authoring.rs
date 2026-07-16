@@ -166,6 +166,17 @@ impl GraphNodeCreateOption {
     }
 }
 
+/// One selectable option for an enum-valued node property, returned by the pure
+/// `graph_node_property_options` query. `value` is the option's full descriptor
+/// key (the exact text the by-text property setter commits); `label` is its short
+/// display label; `selected` marks the target node's current value.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct GraphEnumOption {
+    pub value: String,
+    pub label: String,
+    pub selected: bool,
+}
+
 impl GraphEditOutcome {
     pub(crate) fn from_command_outcomes(
         transaction_id: EditorTransactionId,

@@ -9,7 +9,7 @@ use acacia_loader::Handle;
 
 use super::ViewportRenderer;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct UiDocumentInteraction {
     pub target_role: Option<String>,
     pub target_id: Option<String>,
@@ -21,6 +21,14 @@ pub struct UiDocumentInteraction {
     /// its component always travel together.
     pub component: Option<usize>,
     pub value: Option<String>,
+    /// True when the clicked control is a projected enum field (a `<button>` tagged
+    /// `data-graph-enum`). The shell opens the enum dropdown for it instead of
+    /// committing; `field_rect` carries where to anchor that popover.
+    pub enum_field: bool,
+    /// Absolute layout rect `[x, y, width, height]` of the enum field in the mounted
+    /// surface's pixel space (the same space the raster is drawn in), so the shell
+    /// can anchor the dropdown to the field. `None` unless `enum_field` is set.
+    pub field_rect: Option<[f32; 4]>,
     pub clicked: bool,
     pub text_focused: bool,
 }
@@ -147,6 +155,10 @@ fn interaction_for_dom_node(
                 interaction.component = node
                     .attribute("data-graph-component")
                     .and_then(|value| value.parse::<usize>().ok());
+                if node.attribute("data-graph-enum").is_some() {
+                    interaction.enum_field = true;
+                    interaction.field_rect = absolute_dom_rect(state, index);
+                }
             }
         }
         if node.attribute("data-graph-role") == Some("node") && interaction.node_id.is_none() {
@@ -165,6 +177,32 @@ fn interaction_for_dom_node(
         current = node.parent;
     }
     interaction
+}
+
+/// Absolute layout rect `[x, y, width, height]` of a DOM node in the mounted
+/// surface's pixel space, accumulated from taffy origins along the parent chain
+/// (the same walk the preview hit-test uses). This equals the surface-space rect
+/// the raster is drawn in, so an overlay can be anchored to a projected field.
+/// Nodes without a computed layout contribute nothing; `None` only if the index
+/// itself is out of range.
+fn absolute_dom_rect(state: &acacia_ui::UICanvasState, index: u32) -> Option<[f32; 4]> {
+    let mut path = Vec::new();
+    let mut cursor = Some(index);
+    while let Some(idx) = cursor {
+        path.push(idx);
+        cursor = state.dom.nodes.get(idx as usize)?.parent;
+    }
+    let (mut x, mut y, mut w, mut h) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+    for &idx in path.iter().rev() {
+        if let Some(taffy_id) = state.dom.nodes[idx as usize].taffy_node {
+            let layout = state.layout_tree.layout(taffy_id);
+            x += layout.x;
+            y += layout.y;
+            w = layout.width;
+            h = layout.height;
+        }
+    }
+    Some([x, y, w, h])
 }
 
 fn control_value(node: &acacia_ui::DomNode) -> Option<String> {

@@ -16,7 +16,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use acacia_editor::graph_authoring::{
-    GraphEditorSnapshot, GraphImportState, GraphNodeCreateOption,
+    GraphEditorSnapshot, GraphEnumOption, GraphImportState, GraphNodeCreateOption,
 };
 use acacia_editor::host::EditorHost;
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
@@ -30,8 +30,8 @@ use crate::graph_projection::{
     GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID,
 };
 use crate::{
-    EditorBridge, GraphCreateRow, GraphGroupRow, GraphGuideRow, GraphNodeRow, GraphNoteRow,
-    GraphPortRow, GraphWireRow, MainWindow,
+    EditorBridge, GraphCreateRow, GraphEnumRow, GraphGroupRow, GraphGuideRow, GraphNodeRow,
+    GraphNoteRow, GraphPortRow, GraphWireRow, MainWindow,
 };
 
 use super::dock_floating::for_each_floating_window;
@@ -53,7 +53,7 @@ struct GraphHtmlRenderState {
     pending_frames: u8,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct GraphHtmlInteraction {
     pub(super) target_role: Option<String>,
     pub(super) target_id: Option<String>,
@@ -63,6 +63,12 @@ pub(super) struct GraphHtmlInteraction {
     /// multi-component property; `None` for whole-value controls.
     pub(super) component: Option<usize>,
     pub(super) value: Option<String>,
+    /// True when the clicked control is a projected enum field; the pointer handler
+    /// opens the enum dropdown for it instead of committing.
+    pub(super) enum_field: bool,
+    /// Surface-space rect `[x, y, width, height]` of the enum field, used to anchor
+    /// the dropdown. `None` unless `enum_field` is set.
+    pub(super) field_rect: Option<[f32; 4]>,
     pub(super) clicked: bool,
     pub(super) text_focused: bool,
 }
@@ -323,6 +329,8 @@ pub(super) fn dispatch_graph_html_pointer(
             property: interaction.property,
             component: interaction.component,
             value: interaction.value,
+            enum_field: interaction.enum_field,
+            field_rect: interaction.field_rect,
             clicked: interaction.clicked,
             text_focused: interaction.text_focused,
         }
@@ -378,6 +386,8 @@ pub(super) fn dispatch_graph_html_key(key: &str) -> GraphHtmlInteraction {
                 property: interaction.property,
                 component: interaction.component,
                 value: interaction.value,
+                enum_field: interaction.enum_field,
+                field_rect: interaction.field_rect,
                 clicked: interaction.clicked,
                 text_focused: interaction.text_focused,
             }
@@ -827,6 +837,37 @@ pub(super) fn refresh_graph_create_rows(bridge: &EditorBridge) {
     // A re-rank changes which row is first, so the highlight always returns to the
     // top match; keyboard nav then walks down from a well-defined start.
     bridge.set_graph_create_highlight(0);
+}
+
+/// Fill the enum-dropdown popover props from a pure `graph_node_property_options`
+/// result and open it. `anchor` is the field's bottom-left in surface space (the
+/// popover converts it through pan/zoom, like the wire/guide overlays). Writes
+/// only transient per-window popover props -- no service borrow, no command, no
+/// reprojection -- so this stays non-committing; the option click commits later
+/// through the existing by-text setter. Transient state, so it is deliberately
+/// never mirrored to floating windows.
+pub(super) fn open_graph_enum_popover(
+    bridge: &EditorBridge,
+    node: &str,
+    property: &str,
+    anchor: [f32; 2],
+    options: &[GraphEnumOption],
+) {
+    bridge.set_graph_enum_field_node(SharedString::from(node));
+    bridge.set_graph_enum_field_property(SharedString::from(property));
+    bridge.set_graph_enum_field_x(anchor[0]);
+    bridge.set_graph_enum_field_y(anchor[1]);
+    bridge.set_graph_enum_field_rows(vec_model(
+        options
+            .iter()
+            .map(|option| GraphEnumRow {
+                label: SharedString::from(option.label.as_str()),
+                value: SharedString::from(option.value.as_str()),
+                selected: option.selected,
+            })
+            .collect(),
+    ));
+    bridge.set_graph_enum_field_open(true);
 }
 
 fn graph_asset_name(snapshot: &GraphEditorSnapshot) -> String {

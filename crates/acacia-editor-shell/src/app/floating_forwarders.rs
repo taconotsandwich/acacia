@@ -512,6 +512,16 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
             held
         );
         forward1!(on_graph_html_key, invoke_graph_html_key, key);
+        // The enum dropdown is main-owned transient state (its props are never
+        // mirrored to floating windows, like the create popover's filter/highlight),
+        // so a floating window never opens it. Forwarding the select keeps the graph
+        // callback set complete and correct should that state ever be mirrored: it
+        // reads main's own enum-field node/property props and commits there.
+        forward1!(
+            on_graph_enum_field_select,
+            invoke_graph_enum_field_select,
+            value
+        );
     }
     // Panel-tab drag: a tab dragged in a FLOATING window (either its own
     // drag-back tab strip, finding E26, or -- for completeness -- any future

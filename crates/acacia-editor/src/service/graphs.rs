@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_api_desc::DescriptorKey;
 #[cfg(feature = "editor-package-acacia-render")]
@@ -14,7 +14,7 @@ use super::{
 };
 use crate::graph_authoring::{
     GraphAuthoringError, GraphEditOutcome, GraphEditorSession, GraphEditorSnapshot,
-    GraphImportState, GraphNodeCreateOption,
+    GraphEnumOption, GraphImportState, GraphNodeCreateOption,
 };
 use crate::state::AssetLifecycleState;
 use crate::EditorHistoryReplay;
@@ -59,6 +59,52 @@ impl EditorService {
             });
         }
         options.into_values().collect()
+    }
+
+    /// The selectable options for an enum-valued node property in the open Graph.
+    ///
+    /// Pure read-only query: it collects the distinct `GraphValue::Enum` values
+    /// authored for `property` across every node in the open document (always
+    /// including the target node's current value, which is flagged `selected`),
+    /// sorted by descriptor key for a stable popover order. Like
+    /// `graph_node_create_options` this degrades to what the document already
+    /// carries when no domain schema provider is installed -- the shell never
+    /// hard-codes domain descriptors. Returns an empty vec when no graph is open,
+    /// the node or property id is invalid or unknown, or the property is not an
+    /// enum, so a bad id simply never opens the popover. Never commits,
+    /// transacts, or reprojects.
+    pub fn graph_node_property_options(&self, node: &str, property: &str) -> Vec<GraphEnumOption> {
+        let Ok(node_id) = node.parse::<NodeId>() else {
+            return Vec::new();
+        };
+        let Ok(property_key) = DescriptorKey::new(property) else {
+            return Vec::new();
+        };
+        let Some(session) = self.graph_session.as_ref() else {
+            return Vec::new();
+        };
+        let graph = session.source().graph();
+        let Some(GraphValue::Enum(current)) = graph
+            .node(node_id)
+            .and_then(|node| node.properties.get(&property_key))
+        else {
+            return Vec::new();
+        };
+        let mut values = BTreeSet::<DescriptorKey>::new();
+        values.insert(current.clone());
+        for node in &graph.nodes {
+            if let Some(GraphValue::Enum(value)) = node.properties.get(&property_key) {
+                values.insert(value.clone());
+            }
+        }
+        values
+            .into_iter()
+            .map(|value| GraphEnumOption {
+                selected: &value == current,
+                label: descriptor_display_label(value.as_str()),
+                value: value.to_string(),
+            })
+            .collect()
     }
 
     /// Select and open a Graph source. Ordinary runtime assets cannot be opened
@@ -1857,6 +1903,135 @@ mod tests {
             node_id,
             original_bytes,
         }
+    }
+
+    /// A fixture whose two nodes both author the same enum property with different
+    /// variants (the primary also carries a scalar), so the option query can be
+    /// exercised against the distinct-values collection, a non-enum property, and
+    /// invalid ids.
+    fn graph_enum_fixture() -> GraphFixture {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+        let source_file = project_dir.join("assets/graphs/enums.acaciadata");
+        std::fs::create_dir_all(source_file.parent().unwrap()).unwrap();
+
+        let node_id = NodeId::new();
+        let mut document =
+            GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
+        let mut primary = GraphNode {
+            id: node_id,
+            kind: descriptor("test.editor.node").unwrap(),
+            kind_version: 1,
+            position: [12.0, 24.0],
+            authored_size: None,
+            parent: None,
+            properties: Default::default(),
+            ports: Vec::new(),
+            extensions: Default::default(),
+        };
+        primary.properties.insert(
+            descriptor("test.editor.mode").unwrap().key,
+            GraphValue::Enum(descriptor("test.editor.mode.linear").unwrap().key),
+        );
+        primary.properties.insert(
+            descriptor("test.editor.scalar").unwrap().key,
+            GraphValue::F64(0.5),
+        );
+        let mut secondary = GraphNode {
+            id: NodeId::new(),
+            kind: descriptor("test.editor.node").unwrap(),
+            kind_version: 1,
+            position: [220.0, 24.0],
+            authored_size: None,
+            parent: None,
+            properties: Default::default(),
+            ports: Vec::new(),
+            extensions: Default::default(),
+        };
+        secondary.properties.insert(
+            descriptor("test.editor.mode").unwrap().key,
+            GraphValue::Enum(descriptor("test.editor.mode.nearest").unwrap().key),
+        );
+        document.nodes.push(primary);
+        document.nodes.push(secondary);
+        let canonical = GraphSourceDocument::from_graph(document).unwrap();
+        std::fs::write(&source_file, canonical.source_bytes()).unwrap();
+        let original_bytes = std::fs::read(&source_file).unwrap();
+        GraphSourceDocument::parse(&original_bytes).unwrap();
+
+        let refreshed = service.refresh_assets();
+        assert_eq!(refreshed.status, EditorCommandStatus::Succeeded);
+        let asset_id = service
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/graphs/enums.acaciadata")
+            .unwrap()
+            .id
+            .clone();
+        let selected = service.select_asset(&asset_id);
+        assert_eq!(selected.status, EditorCommandStatus::Succeeded);
+        assert!(service.graph_snapshot().is_some());
+
+        GraphFixture {
+            _temp: temp,
+            service,
+            asset_id,
+            source_file,
+            node_id,
+            original_bytes,
+        }
+    }
+
+    #[test]
+    fn enum_property_options_collect_distinct_variants_with_current_selected() {
+        let fixture = graph_enum_fixture();
+        let options = fixture
+            .service
+            .graph_node_property_options(&fixture.node_id.to_string(), "test.editor.mode");
+        // Both authored variants surface, sorted by descriptor key ("linear" < "nearest").
+        let values: Vec<&str> = options.iter().map(|option| option.value.as_str()).collect();
+        assert_eq!(
+            values,
+            vec!["test.editor.mode.linear", "test.editor.mode.nearest"]
+        );
+        // The label is the title-cased leaf segment (matching the create palette).
+        assert_eq!(options[0].label, "Linear");
+        assert_eq!(options[1].label, "Nearest");
+        // The primary node's current value is the one flagged selected.
+        assert!(options[0].selected);
+        assert!(!options[1].selected);
+    }
+
+    #[test]
+    fn non_enum_property_has_no_options() {
+        let fixture = graph_enum_fixture();
+        // A scalar property is not an enum, so the popover never opens.
+        assert!(fixture
+            .service
+            .graph_node_property_options(&fixture.node_id.to_string(), "test.editor.scalar")
+            .is_empty());
+    }
+
+    #[test]
+    fn enum_options_reject_invalid_ids_without_error() {
+        let fixture = graph_enum_fixture();
+        let node = fixture.node_id.to_string();
+        // An unparseable node id, an unknown-but-valid property, and a well-formed
+        // but absent node all yield no options -- never a panic or an error.
+        assert!(fixture
+            .service
+            .graph_node_property_options("not-a-node", "test.editor.mode")
+            .is_empty());
+        assert!(fixture
+            .service
+            .graph_node_property_options(&node, "test.editor.unknown")
+            .is_empty());
+        assert!(fixture
+            .service
+            .graph_node_property_options(&NodeId::new().to_string(), "test.editor.mode")
+            .is_empty());
     }
 
     #[test]

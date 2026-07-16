@@ -87,6 +87,7 @@ html, body {{ width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden
 .graph-property-label {{ position: absolute; left: 0; top: 0; width: 82px; height: 100%; color: {dim_text}; font-size: 10px; }}
 .graph-field {{ position: absolute; left: 86px; right: 0; top: 4px; height: 22px; background-color: {field_bg}; border-width: 1px; border-color: {border}; border-radius: 2px; color: {text}; font-family: "JetBrains Mono"; font-size: 10px; }}
 .graph-field:hover {{ background-color: {hover_bg}; border-color: {loud_border}; }}
+.graph-enum-field {{ padding-left: 6px; padding-right: 6px; text-align: left; }}
 .graph-component-field {{ position: absolute; top: 4px; height: 22px; background-color: {field_bg}; border-width: 1px; border-color: {border}; border-radius: 2px; color: {text}; font-family: "JetBrains Mono"; font-size: 10px; text-align: center; }}
 .graph-component-field:hover {{ background-color: {hover_bg}; border-color: {loud_border}; }}
 .graph-swatch {{ position: absolute; top: 6px; width: 14px; height: 18px; background-color: {field_bg}; border-width: 1px; border-color: {loud_border}; border-radius: 2px; }}
@@ -890,6 +891,19 @@ fn property_row(node: NodeId, index: usize, key: &DescriptorKey, value: &GraphVa
             escape_attr(&id),
             escape_attr(key.as_str()),
             value,
+        ),
+        // An enum renders as a raster field (not a committing text input): a
+        // `<button>` never takes text focus, so its click routes to the popover-open
+        // path instead of committing its unchanged value. It shows the current
+        // option's short label plus a plain chevron glyph, carries the current value
+        // for the interaction descriptor, and is tagged `data-graph-enum` so the
+        // shell opens the dropdown rather than treating it as a value edit.
+        GraphValue::Enum(current) => format!(
+            "<button class=\"graph-field graph-enum-field\" data-acacia-id=\"{}/control\" data-graph-property=\"{}\" data-graph-enum=\"1\" value=\"{}\">{} \u{25be}</button>",
+            escape_attr(&id),
+            escape_attr(key.as_str()),
+            escape_attr(current.as_str()),
+            escape_text(descriptor_label(current)),
         ),
         _ if component_layout(value).is_some() => component_fields_control(&id, key, value),
         _ => format!(
@@ -1931,6 +1945,55 @@ mod tests {
         assert!(projection.markup.contains("data-graph-component=\"3\""));
         // The inline swatch color is plain: the surface still bans gradients and
         // CSS transitions.
+        assert!(!projection.markup.contains("gradient"));
+        assert!(!projection.markup.contains("transition"));
+    }
+
+    #[test]
+    fn enum_property_row_is_a_tagged_field_not_a_committing_input() {
+        let node = NodeId::new();
+        let key = DescriptorKey::new("test.editor.mode").unwrap();
+        let value = GraphValue::Enum(DescriptorKey::new("test.editor.mode.linear").unwrap());
+        let html = property_row(node, 0, &key, &value);
+        // The enum value renders as a raster field tagged with the enum role, carrying
+        // the property key and the current descriptor value.
+        assert!(html.contains("data-graph-enum=\"1\""));
+        assert!(html.contains("class=\"graph-field graph-enum-field\""));
+        assert!(html.contains("data-graph-property=\"test.editor.mode\""));
+        assert!(html.contains("value=\"test.editor.mode.linear\""));
+        // The current option's short label is shown.
+        assert!(html.contains("linear"));
+        // It is a <button> (which does not take text focus), never an <input> that
+        // would commit its unchanged value on click.
+        assert!(html.contains("<button"));
+        assert!(!html.contains("<input"));
+        // Still one 30px property row, with no gradients or transitions.
+        assert!(html.contains("data-graph-role=\"property\""));
+        assert!(!html.contains("gradient"));
+        assert!(!html.contains("transition"));
+    }
+
+    #[test]
+    fn enum_property_projection_emits_enum_field_without_committing_input() {
+        // Add an enum property to a known-projectable document so the whole surface
+        // (CSS + markup) is asserted, not just the row fragment.
+        let mut graph = rich_graph();
+        graph.nodes[0].properties.insert(
+            DescriptorKey::new("test.editor.mode").unwrap(),
+            GraphValue::Enum(DescriptorKey::new("test.editor.mode.linear").unwrap()),
+        );
+        let projection = GraphHtmlProjector::default()
+            .project(&graph, &HashSet::new())
+            .unwrap();
+
+        assert!(projection.markup.contains("data-graph-enum=\"1\""));
+        assert!(projection.markup.contains("graph-enum-field"));
+        assert!(projection
+            .markup
+            .contains("value=\"test.editor.mode.linear\""));
+        // The CSS declares the enum-field rule, and the surface still bans gradients
+        // and CSS transitions.
+        assert!(GRAPH_EDITOR_CSS.contains(".graph-enum-field"));
         assert!(!projection.markup.contains("gradient"));
         assert!(!projection.markup.contains("transition"));
     }
