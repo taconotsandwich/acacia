@@ -1,0 +1,347 @@
+//! The versioned Rust-script plugin ABI (`v1`).
+//!
+//! A Rust-script plugin rides the existing `[native_plugins]` vehicle: in dev it
+//! is a `cdylib` that hot-reloads, in release a `staticlib` that is force-linked.
+//! A script plugin exports exactly **one** versioned symbol,
+//! [`SCRIPTS_MANIFEST_SYMBOL`] (`_acacia_scripts_v1`), whose signature is
+//! [`ScriptsManifestFn`]. It returns a pointer to a `'static` [`ScriptManifest`]
+//! that the plugin-side derive macro (commit 3) emits as a static.
+//!
+//! # Boundary rules
+//!
+//! - Everything that crosses the dylib boundary is `#[repr(C)]`. No trait
+//!   objects and no `dyn` ever cross - per-callback dispatch goes through
+//!   `extern "C"` function-pointer *thunks* the derive macro generates.
+//! - A [`ScriptCtx`] never crosses the ABI *by value*; it crosses only as an
+//!   opaque `*mut ScriptCtx` that a thunk casts back to `&mut ScriptCtx` before
+//!   calling the script's trait method. Both the plugin and the host link the
+//!   same `acacia-script-rs`, so the pointee layout is identical on both sides.
+//! - A callback thunk slot is *null exactly when* the script does not implement
+//!   that callback trait. [`ScriptRecord::callback_mask`] must agree with the
+//!   null-ness of every slot; the host [`crate::registry`] rejects any manifest
+//!   where they disagree.
+//!
+//! # Forward compatibility (this is `v1` and it is final)
+//!
+//! Every field a later commit needs is present in `v1` from day one, so that
+//! commit 11 (declared-access scheduling) needs no ABI bump:
+//!
+//! - The blob-column size/align a script's storage needs ([`ScriptRecord::size`]
+//!   / [`ScriptRecord::align`]) - consumed in commit 4.
+//! - The deserialize thunk that applies authored field values onto an instance.
+//!   The field-payload *format* arrives in commit 6; the signature here is
+//!   deliberately format-agnostic (instance pointer + opaque byte payload +
+//!   length, returning a [`DeserializeStatus`]) so commit 6 changes no ABI.
+//! - The four declared-access name lists (component reads/writes, resource
+//!   reads/writes). An empty list means "no declared access on that axis"; a
+//!   script with all four empty is an *exclusive* script. Used from commit 11,
+//!   present in the struct now.
+
+use core::ffi::c_void;
+use core::mem::{align_of, size_of};
+
+use crate::ctx::ScriptCtx;
+
+/// The script-plugin ABI version. Baked into both the exported symbol name
+/// ([`SCRIPTS_MANIFEST_SYMBOL`]) and every [`ScriptManifest::abi_version`]; the
+/// host refuses to register a manifest whose version does not match.
+pub const SCRIPT_ABI_VERSION: u32 = 1;
+
+/// The one symbol a script plugin exports, NUL-terminated for `dlsym`. Distinct
+/// from acacia-dylib's `_acacia_manifest`: this is a *new* symbol, versioned in
+/// its own name so a future ABI break is a link-time miss, not silent UB.
+pub const SCRIPTS_MANIFEST_SYMBOL: &[u8] = b"_acacia_scripts_v1\0";
+
+/// [`SCRIPTS_MANIFEST_SYMBOL`] without the trailing NUL, for diagnostics.
+pub const SCRIPTS_MANIFEST_SYMBOL_STR: &str = "_acacia_scripts_v1";
+
+/// Signature of the exported [`SCRIPTS_MANIFEST_SYMBOL`] getter. Returns a
+/// pointer to a `'static` manifest baked into the plugin. `C-unwind` matches the
+/// existing `_acacia_manifest` convention so the host loader may `catch_unwind`
+/// around the call.
+pub type ScriptsManifestFn = unsafe extern "C-unwind" fn() -> *const ScriptManifest;
+
+/// A per-callback dispatch thunk: `(instance, ctx)`.
+///
+/// The derive macro emits, for a script `S` implementing callback `cb`:
+/// `unsafe extern "C" fn(inst, ctx) { (&mut *inst.cast::<S>()).cb(&mut *ctx) }`.
+/// `instance` is a `*mut S` erased to `*mut c_void`; `ctx` is the host's live
+/// [`ScriptCtx`] passed opaquely by pointer.
+pub type CallbackThunk = unsafe extern "C" fn(instance: *mut c_void, ctx: *mut ScriptCtx);
+
+/// A callback slot: `Some` when the script implements the callback, `None`
+/// (a null pointer, via the fn-pointer null niche) when it does not.
+pub type OptCallbackThunk = Option<CallbackThunk>;
+
+/// Default-initializes one instance into caller-provided, correctly-aligned,
+/// [`ScriptRecord::size`]-byte storage. Emitted as
+/// `unsafe extern "C" fn(dst) { dst.cast::<S>().write(S::default()) }`.
+pub type ConstructThunk = unsafe extern "C" fn(dst: *mut c_void);
+
+/// Drops one instance in place. Emitted as
+/// `unsafe extern "C" fn(inst) { core::ptr::drop_in_place(inst.cast::<S>()) }`.
+pub type DropThunk = unsafe extern "C" fn(instance: *mut c_void);
+
+/// Applies an authored field payload onto an already-constructed instance.
+///
+/// The payload's byte format is defined in commit 6; this signature is
+/// intentionally format-agnostic - `payload`/`payload_len` describe an opaque
+/// byte span the plugin's own decoder interprets - so commit 6 needs no ABI
+/// change. Returns [`DeserializeStatus`] (`OK` = applied).
+pub type DeserializeThunk = unsafe extern "C" fn(
+    instance: *mut c_void,
+    payload: *const u8,
+    payload_len: usize,
+) -> DeserializeStatus;
+
+/// Result of a [`DeserializeThunk`] call. `0` is success; non-zero codes are
+/// reserved for commit 6 to define without changing the ABI.
+#[repr(transparent)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct DeserializeStatus(pub u32);
+
+impl DeserializeStatus {
+    /// The authored payload was applied successfully.
+    pub const OK: Self = Self(0);
+
+    /// Whether the status is success.
+    pub fn is_ok(self) -> bool {
+        self.0 == 0
+    }
+}
+
+/// One declared-access name: a UTF-8 byte span (pointer + length). Never
+/// NUL-terminated - component/resource names are arbitrary UTF-8, so an explicit
+/// length is the honest, embedded-NUL-safe encoding.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct AccessName {
+    /// Pointer to the first byte of the name.
+    pub ptr: *const u8,
+    /// Number of bytes in the name.
+    pub len: usize,
+}
+
+// SAFETY: AccessName is a plain (pointer, length) pair into immutable static
+// bytes baked into the plugin binary; it is never mutated and its pointee is
+// never freed while the manifest is live. Send/Sync let the macro place arrays
+// of it in `static`s.
+unsafe impl Send for AccessName {}
+unsafe impl Sync for AccessName {}
+
+/// A declared-access list: an array of [`AccessName`]. `count == 0` means the
+/// script declares no access on this axis (the pointer may be null). All four
+/// lists empty => an *exclusive* script.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct AccessList {
+    /// Pointer to the first [`AccessName`], or null when `count == 0`.
+    pub names: *const AccessName,
+    /// Number of names in the list.
+    pub count: usize,
+}
+
+impl AccessList {
+    /// The empty list (no declared access on this axis).
+    pub const EMPTY: Self = Self {
+        names: core::ptr::null(),
+        count: 0,
+    };
+}
+
+// SAFETY: AccessList points only at immutable static AccessName arrays baked
+// into the plugin; see AccessName. Needed so the macro can emit it in statics.
+unsafe impl Send for AccessList {}
+unsafe impl Sync for AccessList {}
+
+/// One script type's manifest record. Every field a later commit needs is here
+/// in `v1` (see the module docs). The plugin emits these as a `'static` array;
+/// the host mirrors each into a [`crate::registry::ScriptTypeEntry`].
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct ScriptRecord {
+    /// Pointer to the derived `<crate>::<TypeIdent>` name (UTF-8 bytes).
+    pub name_ptr: *const u8,
+    /// Byte length of the name.
+    pub name_len: usize,
+    /// Callback mask bits (an [`acacia_scripting_core::CallbackMask`] value).
+    /// Must agree with the null-ness of the eight thunk slots below.
+    pub callback_mask: u8,
+    /// `size_of` the script type - blob-column stride (commit 4).
+    pub size: usize,
+    /// `align_of` the script type - blob-column alignment (commit 4).
+    pub align: usize,
+    /// Default-construct thunk. Always non-null.
+    pub construct: ConstructThunk,
+    /// In-place drop thunk. Always non-null.
+    pub drop_in_place: DropThunk,
+    /// Authored-field deserialize thunk. Always non-null.
+    pub deserialize: DeserializeThunk,
+    /// `Awake` thunk, or null.
+    pub awake: OptCallbackThunk,
+    /// `OnEnable` thunk, or null.
+    pub on_enable: OptCallbackThunk,
+    /// `Start` thunk, or null.
+    pub start: OptCallbackThunk,
+    /// `Update` thunk, or null.
+    pub update: OptCallbackThunk,
+    /// `FixedUpdate` thunk, or null.
+    pub fixed_update: OptCallbackThunk,
+    /// `LateUpdate` thunk, or null.
+    pub late_update: OptCallbackThunk,
+    /// `OnDisable` thunk, or null.
+    pub on_disable: OptCallbackThunk,
+    /// `OnDestroy` thunk, or null.
+    pub on_destroy: OptCallbackThunk,
+    /// Components the script declares it reads (commit 11).
+    pub component_reads: AccessList,
+    /// Components the script declares it writes (commit 11).
+    pub component_writes: AccessList,
+    /// Resources the script declares it reads (commit 11).
+    pub resource_reads: AccessList,
+    /// Resources the script declares it writes (commit 11).
+    pub resource_writes: AccessList,
+}
+
+// SAFETY: ScriptRecord holds only raw pointers into immutable static plugin data
+// and plain integers / fn pointers; it is never mutated across threads. Send/Sync
+// let the macro place a `static [ScriptRecord; N]` in the plugin.
+unsafe impl Send for ScriptRecord {}
+unsafe impl Sync for ScriptRecord {}
+
+/// The manifest container: a versioned header plus a pointer to the record
+/// array. The plugin's [`SCRIPTS_MANIFEST_SYMBOL`] getter returns a pointer to a
+/// `'static` instance of this.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct ScriptManifest {
+    /// Must equal [`SCRIPT_ABI_VERSION`]; the host rejects mismatches.
+    pub abi_version: u32,
+    /// Number of records in `records`.
+    pub record_count: usize,
+    /// Pointer to the first [`ScriptRecord`], or null when `record_count == 0`.
+    pub records: *const ScriptRecord,
+}
+
+impl ScriptManifest {
+    /// A versioned, empty manifest (declares no scripts).
+    pub const EMPTY: Self = Self {
+        abi_version: SCRIPT_ABI_VERSION,
+        record_count: 0,
+        records: core::ptr::null(),
+    };
+}
+
+// SAFETY: ScriptManifest holds one raw pointer into an immutable static record
+// array plus plain integers; never mutated across threads. Send/Sync let the
+// macro emit it as the `static` the getter returns.
+unsafe impl Send for ScriptManifest {}
+unsafe impl Sync for ScriptManifest {}
+
+/// Pointer width on the target. All ABI struct sizes below are pinned as
+/// multiples of this so the assertions hold on 64- and 32-bit targets alike.
+const PTR: usize = size_of::<usize>();
+
+// Compile-time ABI drift guard. Any accidental field add/remove/reorder that
+// changes a struct's size fails the build loudly, here, rather than corrupting
+// the boundary at runtime. Sizes are pinned relative to pointer width so the
+// guard is correct on every target (incl. 32-bit wasm).
+const _: () = {
+    assert!(size_of::<AccessName>() == 2 * PTR);
+    assert!(size_of::<AccessList>() == 2 * PTR);
+    assert!(size_of::<ScriptRecord>() == 24 * PTR);
+    assert!(size_of::<ScriptManifest>() == 3 * PTR);
+
+    assert!(align_of::<AccessName>() == PTR);
+    assert!(align_of::<AccessList>() == PTR);
+    assert!(align_of::<ScriptRecord>() == PTR);
+    assert!(align_of::<ScriptManifest>() == PTR);
+
+    // The null-niche optimization is load-bearing: a null callback slot is
+    // bit-for-bit a null pointer, which is exactly the "callback unimplemented"
+    // encoding the boundary relies on.
+    assert!(size_of::<OptCallbackThunk>() == PTR);
+    assert!(size_of::<CallbackThunk>() == PTR);
+    assert!(size_of::<ConstructThunk>() == PTR);
+    assert!(size_of::<DropThunk>() == PTR);
+    assert!(size_of::<DeserializeThunk>() == PTR);
+    assert!(size_of::<DeserializeStatus>() == size_of::<u32>());
+};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn abi_version_is_one() {
+        assert_eq!(SCRIPT_ABI_VERSION, 1);
+    }
+
+    #[test]
+    fn symbol_name_encodes_the_abi_version() {
+        assert_eq!(SCRIPTS_MANIFEST_SYMBOL_STR, "_acacia_scripts_v1");
+        assert_eq!(SCRIPTS_MANIFEST_SYMBOL, b"_acacia_scripts_v1\0");
+        // The version in the symbol name and the const must never drift apart.
+        assert!(SCRIPTS_MANIFEST_SYMBOL_STR.ends_with(&format!("_v{SCRIPT_ABI_VERSION}")));
+    }
+
+    #[test]
+    fn record_size_and_align_pinned() {
+        // Concrete pins for the 64-bit host, complementing the target-relative
+        // const assertions above.
+        assert_eq!(size_of::<ScriptRecord>(), 192);
+        assert_eq!(align_of::<ScriptRecord>(), 8);
+    }
+
+    #[test]
+    fn manifest_size_and_align_pinned() {
+        assert_eq!(size_of::<ScriptManifest>(), 24);
+        assert_eq!(align_of::<ScriptManifest>(), 8);
+    }
+
+    #[test]
+    fn access_list_and_name_size_pinned() {
+        assert_eq!(size_of::<AccessList>(), 16);
+        assert_eq!(size_of::<AccessName>(), 16);
+    }
+
+    #[test]
+    fn null_callback_slot_is_a_null_pointer() {
+        let none: OptCallbackThunk = None;
+        // SAFETY: OptCallbackThunk and usize are both pointer-sized (pinned by
+        // the const assertions); this reads the slot's raw representation.
+        let raw: usize = unsafe { core::mem::transmute::<OptCallbackThunk, usize>(none) };
+        assert_eq!(raw, 0, "a None callback slot must be a null pointer");
+    }
+
+    #[test]
+    fn some_callback_slot_is_the_fn_address() {
+        unsafe extern "C" fn noop(_: *mut c_void, _: *mut ScriptCtx) {}
+        let f: CallbackThunk = noop;
+        let some: OptCallbackThunk = Some(f);
+        // SAFETY: pointer-sized transmute, as above.
+        let raw: usize = unsafe { core::mem::transmute::<OptCallbackThunk, usize>(some) };
+        assert_ne!(raw, 0);
+        assert_eq!(raw, f as usize);
+    }
+
+    #[test]
+    fn deserialize_status_ok_is_zero() {
+        assert_eq!(DeserializeStatus::OK, DeserializeStatus(0));
+        assert!(DeserializeStatus::OK.is_ok());
+        assert!(!DeserializeStatus(1).is_ok());
+    }
+
+    #[test]
+    fn empty_manifest_const_is_versioned_and_empty() {
+        assert_eq!(ScriptManifest::EMPTY.abi_version, SCRIPT_ABI_VERSION);
+        assert_eq!(ScriptManifest::EMPTY.record_count, 0);
+        assert!(ScriptManifest::EMPTY.records.is_null());
+    }
+
+    #[test]
+    fn empty_access_list_const_is_empty() {
+        assert_eq!(AccessList::EMPTY.count, 0);
+        assert!(AccessList::EMPTY.names.is_null());
+    }
+}

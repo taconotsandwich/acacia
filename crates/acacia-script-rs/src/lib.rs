@@ -19,23 +19,37 @@
 //!   single, cross-language script-identity hash space shared with C# scripts;
 //!   see [`identity`].
 //!
-//! This crate is the runtime-side substrate only. The derive macro (which
-//! probes trait impls and materialises the name + callback mask), the blob
-//! storage, and the boot wiring land in later commits. Nothing here depends on
-//! the managed lifecycle machinery in `acacia-scripting-ffi`; the only deps are
-//! [`acacia_ecs`] and [`acacia_scripting_core`], both strip-survivors.
+//! This crate is the runtime-side substrate only. It carries the versioned
+//! plugin ABI ([`abi`]) - the single `_acacia_scripts_v1` symbol, its
+//! `repr(C)` manifest, and the `extern "C"` thunk shapes - and the host-side
+//! type table that consumes it ([`registry`]). The derive macro (which probes
+//! trait impls and emits the manifest + thunks), the blob storage, and the boot
+//! wiring land in later commits. Nothing here depends on the managed lifecycle
+//! machinery in `acacia-scripting-ffi`; the only deps are [`acacia_ecs`] and
+//! [`acacia_scripting_core`], both strip-survivors.
 
+pub mod abi;
 pub mod callbacks;
 pub mod ctx;
 pub mod identity;
 pub mod mask;
+pub mod registry;
 
+pub use abi::{
+    AccessList, AccessName, CallbackThunk, ConstructThunk, DeserializeStatus, DeserializeThunk,
+    DropThunk, OptCallbackThunk, ScriptManifest, ScriptRecord, ScriptsManifestFn,
+    SCRIPTS_MANIFEST_SYMBOL, SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_VERSION,
+};
 pub use callbacks::{
     Awake, FixedUpdate, LateUpdate, OnDestroy, OnDisable, OnEnable, Start, Update,
 };
 pub use ctx::ScriptCtx;
 pub use identity::{ScriptName, ScriptNameError, CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR};
 pub use mask::{combine, Callback};
+pub use registry::{
+    ForeignClaim, ForeignClaimTable, ForeignClaims, HostComponentTypeId, NativeScriptRegistry,
+    RegistryError, ScriptTypeEntry,
+};
 
 // Re-exported so downstream scripts and later commits refer to the one shared
 // identity type, never a second copy.
