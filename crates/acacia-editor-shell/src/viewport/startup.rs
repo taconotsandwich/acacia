@@ -7,7 +7,7 @@ use acacia_gpu::GpuDevice;
 use acacia_render::camera::{Camera3D, CameraClearMode};
 use glam::Vec2;
 
-use crate::viewport_world::build_editor_viewport_app;
+use crate::viewport_world::build_editor_viewport_app_with_gpu;
 
 #[cfg(feature = "editor-package-acacia-render2d")]
 use super::camera::spawn_editor_camera_2d;
@@ -24,10 +24,18 @@ impl ViewportRenderer {
     /// Returns a renderer even if no GPU adapter is available; in that case
     /// `render()` yields an opaque-black buffer and `gpu_ready()` is false.
     pub fn new(width: u32, height: u32) -> Self {
+        Self::new_with_optional_gpu(width, height, None)
+    }
+
+    pub(crate) fn new_with_gpu(width: u32, height: u32, gpu: GpuDevice) -> Self {
+        Self::new_with_optional_gpu(width, height, Some(gpu))
+    }
+
+    fn new_with_optional_gpu(width: u32, height: u32, gpu: Option<GpuDevice>) -> Self {
         let width = width.max(1);
         let height = height.max(1);
 
-        let mut app = build_editor_viewport_app();
+        let mut app = build_editor_viewport_app_with_gpu(gpu);
         // Per-frame ECS timing (phases + systems) into a ring buffer. The editor
         // profiler panel reads `ProfilerStateRes` back each tick, the same way
         // `render()` reads `GpuDevice`/`TextureStore` after `app.update()`.

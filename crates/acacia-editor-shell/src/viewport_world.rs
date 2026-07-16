@@ -22,7 +22,7 @@ mod ui;
 #[path = "viewport_world/video.rs"]
 mod video;
 
-pub use app::build_editor_viewport_app;
+pub use app::build_editor_viewport_app_with_gpu;
 pub use assets::{
     clear_direct_hydrated_material_assets, hydrate_material_assets, hydrate_mesh_assets,
     rehydrate_mesh_assets, remove_mesh_assets,

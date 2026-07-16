@@ -1,5 +1,6 @@
 use acacia_app::{App, MinimalPlugins};
 use acacia_ecs::GlobalTransform3D;
+use acacia_gpu::{GpuDevice, GpuPlugin};
 use acacia_node::NodePlugin;
 #[cfg(test)]
 use acacia_render::RenderPipeline;
@@ -12,8 +13,16 @@ use super::{pipeline, render3d};
 #[cfg(feature = "editor-package-acacia-render2d")]
 use super::{render2d, tilemap};
 
+#[cfg(test)]
 pub fn build_editor_viewport_app() -> App {
+    build_editor_viewport_app_with_gpu(None)
+}
+
+pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
     let mut app = App::new();
+    if let Some(gpu) = gpu {
+        GpuPlugin::insert_device(&mut app, gpu);
+    }
     app.add_plugins(MinimalPlugins);
     app.add_plugin(NodePlugin);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);

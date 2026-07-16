@@ -20,6 +20,7 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
         )
         .try_init();
 
+    let gpu_context = gpu_context::EditorGpuContext::initialize()?;
     let startup = create_startup_context()?;
     let smoke_mode = startup.smoke_mode;
     let host = startup.host;
@@ -41,7 +42,7 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     // The live engine renderers are shared handles so action callbacks and the
     // per-frame timer can borrow them on the UI thread.
-    let renderers = create_startup_renderers(&window, &host);
+    let renderers = create_startup_renderers(&window, &host, gpu_context.as_ref());
     let renderer = renderers.renderer;
     let asset_preview_renderer = renderers.asset_preview_renderer;
     let play_renderer = renderers.play_renderer;
