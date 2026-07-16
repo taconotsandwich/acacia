@@ -27,6 +27,21 @@ pub enum PlatformError {
          resolve_managed_host_mode must not be called for the web target"
     )]
     WebHasNoHostMode,
+
+    #[error(
+        "--managed-mode is not valid for target '{target}': its managed scripting runtime is \
+         fixed. Web scripting is produced by its own managed pipeline, and iOS/Android are \
+         always NativeAOT-compiled. Drop --managed-mode, or build a desktop release/dist \
+         target to choose the runtime."
+    )]
+    ManagedModeTargetFixed { target: String },
+
+    #[error(
+        "--managed-mode {requested} is not valid with the dev profile: dev builds always host \
+         CoreCLR (JIT) for fast iteration, so the managed runtime is not selectable. \
+         Use --profile release or dist to choose the runtime."
+    )]
+    ManagedModeDevProfile { requested: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -298,6 +313,17 @@ impl FromStr for ManagedRuntimeRequest {
     }
 }
 
+impl ManagedRuntimeRequest {
+    /// Canonical lowercase token for the runtime, as accepted by `--managed-mode`
+    /// and `[scripting].runtime`. Used in diagnostics that echo the request back.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::CoreClr => "coreclr",
+            Self::NativeAot => "nativeaot",
+        }
+    }
+}
+
 /// How the compiled C# is hosted at runtime, as resolved from the target,
 /// profile, and requested runtime. `CoreClr` covers both the framework-dependent
 /// dev build and the self-contained ReadyToRun release publish; `NativeAot` is
@@ -351,6 +377,56 @@ pub fn resolve_managed_host_mode(
             Ok(ManagedHostMode::NativeAot)
         }
     }
+}
+
+/// Reject an explicit `--managed-mode` CLI override in any context where the
+/// managed runtime is not actually a choice, so the flag never silently does
+/// nothing. The runtime is only selectable for desktop (non-device)
+/// release/dist builds — everywhere else it is forced:
+/// - Web: produced by its own managed pipeline.
+/// - Device targets (Android/iOS): unconditionally NativeAOT.
+/// - The dev profile: always CoreCLR (JIT) for fast iteration.
+///
+/// Both override values are rejected in these forced contexts, for honesty and
+/// symmetry: a flag that cannot change the outcome is an error, not a no-op.
+/// Callers pass the override only when the user actually set `--managed-mode`;
+/// the manifest `[scripting].runtime` value is never routed through here (it
+/// keeps its existing, silently-ignored-where-inapplicable behavior).
+pub fn validate_managed_mode_override(
+    target: TargetPlatform,
+    profile: BuildProfile,
+    requested: ManagedRuntimeRequest,
+) -> Result<(), PlatformError> {
+    if target == TargetPlatform::Web || target.requires_nativeaot() {
+        return Err(PlatformError::ManagedModeTargetFixed {
+            target: target.package_token().to_string(),
+        });
+    }
+    if profile == BuildProfile::Dev {
+        return Err(PlatformError::ManagedModeDevProfile {
+            requested: requested.as_str().to_string(),
+        });
+    }
+    Ok(())
+}
+
+/// Fold the CLI `--managed-mode` override together with the manifest
+/// `[scripting].runtime` value into the single `requested` runtime handed to
+/// [`resolve_managed_host_mode`]. Precedence is CLI flag > manifest > default:
+/// an override wins outright, and the manifest string is consulted (and parsed,
+/// failing loudly on an unknown value that names the offender) only when no
+/// override is present. Returning `None` lets the resolver apply its own
+/// default, so this never forks the runtime decision.
+pub fn resolve_requested_runtime(
+    cli_override: Option<ManagedRuntimeRequest>,
+    manifest_runtime: Option<&str>,
+) -> Result<Option<ManagedRuntimeRequest>, PlatformError> {
+    if let Some(mode) = cli_override {
+        return Ok(Some(mode));
+    }
+    manifest_runtime
+        .map(ManagedRuntimeRequest::from_str)
+        .transpose()
 }
 
 #[cfg(test)]

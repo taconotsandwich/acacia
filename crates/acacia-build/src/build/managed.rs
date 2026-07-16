@@ -14,7 +14,8 @@ use super::runtime_toolchain::nativeaot_toolchain_path_prepends;
 use super::web_managed::build_web_csharp_project;
 use super::{resolve_engine_paths, workspace_root, BuildContext, CliError};
 use crate::platform::{
-    resolve_managed_host_mode, BuildProfile, ManagedHostMode, ManagedRuntimeRequest, TargetPlatform,
+    resolve_managed_host_mode, resolve_requested_runtime, BuildProfile, ManagedHostMode,
+    TargetPlatform,
 };
 use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
 
@@ -132,21 +133,19 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
     let package_defines = managed_engine_package_defines(ctx);
 
     // The managed runtime hosting mode is resolved from the TARGET, the PROFILE,
-    // and the requested `[scripting].runtime`. Desktop dev always hosts CoreCLR
-    // (JIT) for fast iteration; a desktop release/dist build defaults to a
-    // self-contained, ReadyToRun-precompiled CoreCLR publish but can opt into a
-    // single NativeAOT shared library via `runtime = "nativeaot"`. Device targets
-    // that cannot JIT (Android has no CoreCLR, iOS forbids JIT) always
-    // AOT-compile. Web returned earlier and never reaches the resolver. An
-    // unknown runtime value is rejected here, naming the offender.
-    let requested_runtime = ctx
-        .manifest
-        .scripting
-        .runtime
-        .as_deref()
-        .map(|value| value.parse::<ManagedRuntimeRequest>())
-        .transpose()
-        .map_err(|err| CliError::Other(err.to_string()))?;
+    // and the requested runtime. The request itself is CLI `--managed-mode` (if
+    // set) with precedence over the manifest `[scripting].runtime`; an unknown
+    // manifest value is rejected here, naming the offender. Desktop dev always
+    // hosts CoreCLR (JIT) for fast iteration; a desktop release/dist build
+    // defaults to a self-contained, ReadyToRun-precompiled CoreCLR publish but
+    // can opt into a single NativeAOT shared library. Device targets that cannot
+    // JIT (Android has no CoreCLR, iOS forbids JIT) always AOT-compile. Web
+    // returned earlier and never reaches the resolver.
+    let requested_runtime = resolve_requested_runtime(
+        ctx.managed_mode_override,
+        ctx.manifest.scripting.runtime.as_deref(),
+    )
+    .map_err(|err| CliError::Other(err.to_string()))?;
     let host_mode = resolve_managed_host_mode(
         ctx.target,
         ctx.profile,

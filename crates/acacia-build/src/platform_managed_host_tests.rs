@@ -2,8 +2,8 @@
 //! `platform.rs` to keep that file under the module size budget.
 
 use super::{
-    resolve_managed_host_mode, BuildProfile, ManagedHostMode, ManagedRuntimeRequest, PlatformError,
-    TargetPlatform,
+    resolve_managed_host_mode, resolve_requested_runtime, validate_managed_mode_override,
+    BuildProfile, ManagedHostMode, ManagedRuntimeRequest, PlatformError, TargetPlatform,
 };
 
 const DEVICE_TARGETS: [TargetPlatform; 3] = [
@@ -243,4 +243,129 @@ fn linux_family_hosts_are_treated_as_one_os_for_aot() {
         .expect("linux-family AOT resolves");
         assert_eq!(mode, ManagedHostMode::NativeAot, "{target:?}");
     }
+}
+
+const OVERRIDES: [ManagedRuntimeRequest; 2] = [
+    ManagedRuntimeRequest::CoreClr,
+    ManagedRuntimeRequest::NativeAot,
+];
+
+#[test]
+fn managed_mode_override_accepted_only_on_desktop_shipping_profiles() {
+    // The override is meaningful exactly where the runtime is a real choice:
+    // desktop (non-device) release/dist builds. Both values are accepted there.
+    for target in DESKTOP_TARGETS {
+        for profile in SHIPPING_PROFILES {
+            for requested in OVERRIDES {
+                assert!(
+                    validate_managed_mode_override(target, profile, requested).is_ok(),
+                    "{target:?}/{profile:?}/{requested:?} should be accepted"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn managed_mode_override_rejected_on_web_and_device_targets() {
+    // Web (own managed pipeline) and device targets (unconditional NativeAOT)
+    // have a fixed runtime; the override is rejected for BOTH values so the flag
+    // is never a silent no-op.
+    let fixed_targets = [TargetPlatform::Web]
+        .into_iter()
+        .chain(DEVICE_TARGETS)
+        .collect::<Vec<_>>();
+    for target in fixed_targets {
+        for profile in PROFILES {
+            for requested in OVERRIDES {
+                let err = validate_managed_mode_override(target, profile, requested)
+                    .expect_err("fixed-runtime target must reject --managed-mode");
+                match &err {
+                    PlatformError::ManagedModeTargetFixed { target: token } => {
+                        assert_eq!(token, target.package_token());
+                    }
+                    other => panic!("{target:?}/{profile:?}/{requested:?}: expected ManagedModeTargetFixed, got {other:?}"),
+                }
+                assert!(err.to_string().contains("--managed-mode"));
+            }
+        }
+    }
+}
+
+#[test]
+fn managed_mode_override_rejected_on_dev_profile_for_both_values() {
+    // The dev loop is always CoreCLR; an explicit --managed-mode is rejected for
+    // both values on dev, and the message points at release/dist.
+    for target in DESKTOP_TARGETS {
+        for requested in OVERRIDES {
+            let err = validate_managed_mode_override(target, BuildProfile::Dev, requested)
+                .expect_err("dev profile must reject --managed-mode");
+            match &err {
+                PlatformError::ManagedModeDevProfile { requested: echoed } => {
+                    assert_eq!(echoed, requested.as_str());
+                }
+                other => panic!(
+                    "{target:?}/{requested:?}: expected ManagedModeDevProfile, got {other:?}"
+                ),
+            }
+            let message = err.to_string();
+            assert!(message.contains("release"), "{message}");
+            assert!(message.contains("dist"), "{message}");
+        }
+    }
+}
+
+#[test]
+fn requested_runtime_prefers_cli_override_over_manifest_both_directions() {
+    // CLI coreclr beats manifest nativeaot.
+    assert_eq!(
+        resolve_requested_runtime(Some(ManagedRuntimeRequest::CoreClr), Some("nativeaot")).unwrap(),
+        Some(ManagedRuntimeRequest::CoreClr)
+    );
+    // CLI nativeaot beats manifest coreclr.
+    assert_eq!(
+        resolve_requested_runtime(Some(ManagedRuntimeRequest::NativeAot), Some("coreclr")).unwrap(),
+        Some(ManagedRuntimeRequest::NativeAot)
+    );
+    // An override even wins over an otherwise-invalid manifest value: the
+    // manifest string is never parsed when the CLI flag is present.
+    assert_eq!(
+        resolve_requested_runtime(Some(ManagedRuntimeRequest::NativeAot), Some("garbage")).unwrap(),
+        Some(ManagedRuntimeRequest::NativeAot)
+    );
+}
+
+#[test]
+fn requested_runtime_falls_back_to_manifest_then_default() {
+    // No override: the manifest value is honored.
+    assert_eq!(
+        resolve_requested_runtime(None, Some("nativeaot")).unwrap(),
+        Some(ManagedRuntimeRequest::NativeAot)
+    );
+    assert_eq!(
+        resolve_requested_runtime(None, Some("coreclr")).unwrap(),
+        Some(ManagedRuntimeRequest::CoreClr)
+    );
+    // No override and no manifest value: None, so the resolver applies its own
+    // default.
+    assert_eq!(resolve_requested_runtime(None, None).unwrap(), None);
+    // No override and an unknown manifest value: loud error naming the offender.
+    let err = resolve_requested_runtime(None, Some("mono")).unwrap_err();
+    match &err {
+        PlatformError::UnknownScriptingRuntime(value) => assert_eq!(value, "mono"),
+        other => panic!("expected UnknownScriptingRuntime, got {other:?}"),
+    }
+    assert!(err.to_string().contains("mono"));
+}
+
+#[test]
+fn managed_runtime_request_as_str_roundtrips() {
+    for requested in OVERRIDES {
+        assert_eq!(
+            requested.as_str().parse::<ManagedRuntimeRequest>().unwrap(),
+            requested
+        );
+    }
+    assert_eq!(ManagedRuntimeRequest::CoreClr.as_str(), "coreclr");
+    assert_eq!(ManagedRuntimeRequest::NativeAot.as_str(), "nativeaot");
 }

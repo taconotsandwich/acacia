@@ -11,6 +11,6 @@ pub use build::{
 pub use dlc::{validate_dlc, ValidationError};
 pub use error::BuildError;
 pub use platform::{
-    resolve_managed_host_mode, BuildProfile, ManagedHostMode, ManagedRuntimeRequest, PlatformError,
-    TargetPlatform,
+    resolve_managed_host_mode, resolve_requested_runtime, validate_managed_mode_override,
+    BuildProfile, ManagedHostMode, ManagedRuntimeRequest, PlatformError, TargetPlatform,
 };

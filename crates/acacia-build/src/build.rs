@@ -4,7 +4,9 @@ use std::path::Path;
 use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
 
 use crate::error::BuildError as CliError;
-use crate::platform::{BuildProfile, TargetPlatform};
+use crate::platform::{
+    validate_managed_mode_override, BuildProfile, ManagedRuntimeRequest, TargetPlatform,
+};
 
 #[path = "build/assets.rs"]
 mod assets;
@@ -121,6 +123,7 @@ pub fn cmd_build(
         target,
         role,
         SizeReportOptions::default(),
+        None,
     )
 }
 
@@ -130,6 +133,7 @@ pub fn cmd_build_with_size_report(
     target: TargetPlatform,
     role: BuildRole,
     size_options: SizeReportOptions,
+    managed_mode: Option<ManagedRuntimeRequest>,
 ) -> Result<(), CliError> {
     if role.is_server() && !target.supports_server_build() {
         return Err(CliError::Other(format!(
@@ -142,6 +146,16 @@ pub fn cmd_build_with_size_report(
         BuildRole::Client => BuildContext::new(project_dir, profile, target)?,
         BuildRole::Server => BuildContext::new_server(project_dir, profile, target)?,
     };
+    // An explicit `--managed-mode` override is only meaningful for desktop
+    // release/dist builds; reject it up front (before any build work) for web,
+    // device, and dev-profile builds where the runtime is fixed. The manifest
+    // `[scripting].runtime` value is deliberately NOT validated here — it keeps
+    // its existing behavior of being ignored where inapplicable.
+    if let Some(mode) = managed_mode {
+        validate_managed_mode_override(ctx.target, ctx.profile, mode)
+            .map_err(|err| CliError::Other(err.to_string()))?;
+        ctx.managed_mode_override = Some(mode);
+    }
     validate_platform_build_package(ctx.target, &ctx.engine_packages)?;
 
     eprintln!(
