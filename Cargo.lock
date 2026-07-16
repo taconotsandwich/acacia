@@ -1495,6 +1495,7 @@ dependencies = [
  "acacia-render2d",
  "acacia-wgsl-minify",
  "bytemuck",
+ "criterion",
  "glam 0.30.10",
  "image 0.25.10",
  "naga",
