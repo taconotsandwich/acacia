@@ -153,6 +153,19 @@ impl PlayModeBackend for RuntimePlayBackend {
                 if entity_count == 1 { "y" } else { "ies" }
             )));
 
+            // Load the project's native C-ABI plugins and wire any Rust scripts
+            // they carry - the same registration + wiring the standalone runtime
+            // boot performs, run here on the already-loaded play world and before
+            // the managed C# attach (native attach is single-owner over the
+            // authored pending-script fields). A missing dev dylib is a fatal,
+            // actionable error routed through `finish_failed_enter` below, so the
+            // editor process survives.
+            for name in Self::load_native_play_plugins(&mut app, project_root)? {
+                logs.push(PlayLog::info(format!(
+                    "Loaded native plugin '{name}' for play."
+                )));
+            }
+
             let scripting = if want_scripts {
                 app.begin_managed_setup();
                 match Self::setup_scripting(&mut app, &scripts_dir) {

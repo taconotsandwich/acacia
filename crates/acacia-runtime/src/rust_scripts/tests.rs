@@ -87,6 +87,12 @@ fn reset_counters(app: &App) {
 /// down on despawn - observing each step through the plugin's own counters.
 #[test]
 fn native_script_plugin_boots_attaches_updates_and_tears_down() {
+    // Serialize against the other tests that mutate the fixture's process-global
+    // counters (the editor-play façade tests), so the exact-count assertions here
+    // stay deterministic under cargo's parallel test runner.
+    let _serialize = crate::native_play_plugins::SCRIPT_PLUGIN_COUNTER_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let dylib = build_fixture("script-plugin");
     let mut app = App::new();
     let name = app

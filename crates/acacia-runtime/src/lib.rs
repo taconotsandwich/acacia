@@ -41,6 +41,11 @@ mod logging;
     )
 ))]
 mod managed_scripts;
+// Native-plugin loading for editor play sessions. Native-only (rides the native
+// plugin vehicle); reuses the standalone boot's registration + S8 script wiring
+// and honors the reload-safety invariant across the editor's per-session App.
+#[cfg(not(target_arch = "wasm32"))]
+mod native_play_plugins;
 #[cfg(all(
     feature = "scripting",
     any(
@@ -226,6 +231,8 @@ pub use managed_scripts::{
     abort_managed_play, managed_play_is_loaded, reload_managed_play, setup_managed_play,
     teardown_managed_play, ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport,
 };
+#[cfg(not(target_arch = "wasm32"))]
+pub use native_play_plugins::setup_native_play_plugins;
 #[cfg(all(
     target_arch = "wasm32",
     feature = "acacia-render",

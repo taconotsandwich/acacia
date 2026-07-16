@@ -82,6 +82,36 @@ impl FunctionRegistry {
         Ok(())
     }
 
+    /// Detach `name` from the registry while **leaking** its OS library handle,
+    /// so the mapped code stays resident for the process lifetime and is never
+    /// `dlclose`d. Returns `true` if the library was present.
+    ///
+    /// This exists for hosts that must keep a library's code alive *after* the
+    /// registry (or the [`App`](../../acacia_app/struct.App.html) owning it) is
+    /// torn down. The motivating case is a native plugin that carries Rust
+    /// script thunks: the script host's registry and every attached script blob
+    /// column hold raw thunk pointers *into* the library, so unloading it would
+    /// dangle them all. When such a plugin rides a per-session `App` that the
+    /// editor drops on Stop, calling this once (right after the scripts are
+    /// wired) removes the library from the registry so the session teardown can
+    /// never close it. The entry's [`LoadedLib`] - the handle and any shadow
+    /// copy on disk - is intentionally leaked, mirroring the "old images are
+    /// left resident" stance used for hot-reload.
+    pub fn leak_library(&mut self, name: &str) -> bool {
+        match self.libraries.remove(name) {
+            Some(loaded) => {
+                // Forget the whole entry so `LoadedLib::drop` (which drops the
+                // `DynamicLibrary`, i.e. `dlclose`, and removes any shadow file)
+                // never runs: the OS handle and code stay resident forever. This
+                // is a deliberate leak - the sole safe way to keep a script
+                // plugin's thunk pointers valid across a per-session App drop.
+                std::mem::forget(loaded);
+                true
+            }
+            None => false,
+        }
+    }
+
     /// Reload a library by validating a new handle and then swapping it in.
     ///
     /// The library must already be loaded under `name`. If loading or

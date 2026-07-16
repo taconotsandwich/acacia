@@ -170,7 +170,13 @@ acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
 acacia-project = { path = "../acacia-project" }
 acacia-render = { path = "../acacia-render", optional = true }
-acacia-runtime = { path = "../acacia-runtime", default-features = false }
+# `scripting-rs` opts editor play into the native Rust-script host so play mode
+# loads native plugins + their Rust scripts (parity with the C# `scripting`
+# path). The standalone runtime's default feature set is unchanged; this is an
+# editor-only opt-in.
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = [
+    "scripting-rs",
+] }
 acacia-script-cs = { path = "../acacia-script-cs" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }

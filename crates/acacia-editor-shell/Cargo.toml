@@ -48,7 +48,10 @@ acacia-render = { path = "../acacia-render", features = ["profiler-gpu"], option
 acacia-profiler = { path = "../acacia-profiler" }
 acacia-project = { path = "../acacia-project" }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
-acacia-runtime = { path = "../acacia-runtime" }
+# Keep the default runtime features (C# `scripting`) and additionally opt the
+# editor into the native Rust-script host, matching acacia-editor-runtime so
+# play mode loads native plugins + their Rust scripts.
+acacia-runtime = { path = "../acacia-runtime", features = ["scripting-rs"] }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
