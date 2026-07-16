@@ -770,6 +770,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-node",
  "acacia-render",
+ "acacia-wgsl-minify",
  "bytemuck",
  "glam 0.30.10",
  "pollster 1.0.0",
@@ -833,6 +834,7 @@ dependencies = [
  "acacia-post",
  "acacia-render",
  "acacia-shader",
+ "acacia-wgsl-minify",
  "bytemuck",
  "glam 0.30.10",
  "half",
@@ -1103,6 +1105,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-material",
  "acacia-render",
+ "acacia-wgsl-minify",
  "bytemuck",
  "glam 0.30.10",
  "half",
@@ -1160,6 +1163,7 @@ dependencies = [
  "acacia-mesh",
  "acacia-node",
  "acacia-profiler",
+ "acacia-wgsl-minify",
  "bytemuck",
  "glam 0.30.10",
  "half",
@@ -1189,6 +1193,7 @@ dependencies = [
  "acacia-render",
  "acacia-shader",
  "acacia-ui",
+ "acacia-wgsl-minify",
  "bytemuck",
  "glam 0.30.10",
  "half",
@@ -1439,6 +1444,7 @@ dependencies = [
  "acacia-node",
  "acacia-physics3d",
  "acacia-render",
+ "acacia-wgsl-minify",
  "bytemuck",
  "criterion",
  "glam 0.30.10",
@@ -1487,6 +1493,7 @@ dependencies = [
  "acacia-physics2d-rapier",
  "acacia-render",
  "acacia-render2d",
+ "acacia-wgsl-minify",
  "bytemuck",
  "glam 0.30.10",
  "image 0.25.10",
@@ -1643,6 +1650,7 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-shader",
+ "acacia-wgsl-minify",
  "bytemuck",
  "glam 0.30.10",
  "image 0.25.10",
@@ -1684,6 +1692,10 @@ dependencies = [
  "tracing",
  "uuid",
 ]
+
+[[package]]
+name = "acacia-wgsl-minify"
+version = "0.1.0"
 
 [[package]]
 name = "acacia-window"

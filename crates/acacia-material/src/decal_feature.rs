@@ -472,9 +472,9 @@ fn decal_shader_source() -> String {
     let mut provider = InMemorySourceProvider::new();
     provider.insert(
         "shaders/common/uniforms.wgsl",
-        include_str!("../../../shaders/common/uniforms.wgsl"),
+        include_str!(concat!(env!("OUT_DIR"), "/shaders/common/uniforms.wgsl")),
     );
-    let root_source = include_str!("../../../shaders/decal/decal.wgsl");
+    let root_source = include_str!(concat!(env!("OUT_DIR"), "/shaders/decal/decal.wgsl"));
     preprocess(
         "shaders/decal/decal.wgsl",
         root_source,

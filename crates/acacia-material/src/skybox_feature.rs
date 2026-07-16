@@ -296,9 +296,9 @@ impl SkyboxPipelineRes {
         let mut provider = InMemorySourceProvider::new();
         provider.insert(
             "shaders/common/uniforms.wgsl",
-            include_str!("../../../shaders/common/uniforms.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/uniforms.wgsl")),
         );
-        let root_source = include_str!("../../../shaders/skybox/skybox.wgsl");
+        let root_source = include_str!(concat!(env!("OUT_DIR"), "/shaders/skybox/skybox.wgsl"));
         let defines = BTreeSet::new();
         let output = preprocess(
             "shaders/skybox/skybox.wgsl",

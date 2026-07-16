@@ -242,7 +242,8 @@ pub(crate) fn quad_vertex_buffer_layout() -> wgpu::VertexBufferLayout<'static> {
 
 /// Billboard shader source, embedded at compile time so the pipeline builds
 /// without filesystem access (works in headless tests / downstream consumers).
-pub const BILLBOARD_SHADER_SRC: &str = include_str!("../../../shaders/vfx/billboard.wgsl");
+pub const BILLBOARD_SHADER_SRC: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/vfx/billboard.wgsl"));
 
 fn compile_billboard_shader(device: &wgpu::Device) -> wgpu::ShaderModule {
     device.create_shader_module(wgpu::ShaderModuleDescriptor {

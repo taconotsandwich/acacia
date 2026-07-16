@@ -110,4 +110,5 @@ pub use visible_range::{visible_tile_range, TileRange};
 /// the pipeline can be built without filesystem access (matches the
 /// `SPRITE_SHADER_SRC` convention).
 #[cfg(feature = "render")]
-pub const TILEMAP_SHADER_SRC: &str = include_str!("shaders/tilemap.wgsl");
+pub const TILEMAP_SHADER_SRC: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/tilemap.wgsl"));

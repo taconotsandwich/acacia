@@ -433,25 +433,25 @@ impl StylizedMaterial {
         let mut provider = InMemorySourceProvider::new();
         provider.insert(
             "shaders/common/uniforms.wgsl",
-            include_str!("../../../shaders/common/uniforms.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/uniforms.wgsl")),
         );
         provider.insert(
             "shaders/common/vertex.wgsl",
-            include_str!("../../../shaders/common/vertex.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/vertex.wgsl")),
         );
         provider.insert(
             "shaders/common/instance.wgsl",
-            include_str!("../../../shaders/common/instance.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/instance.wgsl")),
         );
         provider.insert(
             "shaders/common/noise.wgsl",
-            include_str!("../../../shaders/common/noise.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/noise.wgsl")),
         );
         provider.insert(
             "shaders/common/lod_dither.wgsl",
-            include_str!("../../../shaders/common/lod_dither.wgsl"),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/lod_dither.wgsl")),
         );
-        let root_source = include_str!("../../../shaders/stylized/forward.wgsl");
+        let root_source = include_str!(concat!(env!("OUT_DIR"), "/shaders/stylized/forward.wgsl"));
         let output = preprocess(
             "shaders/stylized/forward.wgsl",
             root_source,

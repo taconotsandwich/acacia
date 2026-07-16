@@ -169,7 +169,8 @@ impl ShadowDepthPipelineRes {
                     immediate_size: 0,
                 });
 
-        let shader_source = include_str!("../../../shaders/light/shadow_depth.wgsl");
+        let shader_source =
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/light/shadow_depth.wgsl"));
         let shader_module = gpu
             .device()
             .create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -276,8 +277,10 @@ impl ShadowDepthPipelineRes {
                         immediate_size: 0,
                     });
 
-            let cascade_shader_source =
-                include_str!("../../../shaders/light/shadow_depth_multiview.wgsl");
+            let cascade_shader_source = include_str!(concat!(
+                env!("OUT_DIR"),
+                "/shaders/light/shadow_depth_multiview.wgsl"
+            ));
             let cascade_shader_module =
                 gpu.device()
                     .create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -366,8 +369,10 @@ impl ShadowDepthPipelineRes {
                         immediate_size: 0,
                     });
 
-            let cube_shader_source =
-                include_str!("../../../shaders/light/shadow_depth_cube_multiview.wgsl");
+            let cube_shader_source = include_str!(concat!(
+                env!("OUT_DIR"),
+                "/shaders/light/shadow_depth_cube_multiview.wgsl"
+            ));
             let cube_shader_module =
                 gpu.device()
                     .create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -454,8 +459,10 @@ impl ShadowDepthPipelineRes {
                         immediate_size: 0,
                     });
 
-            let spot_shader_source =
-                include_str!("../../../shaders/light/shadow_depth_spot_multiview.wgsl");
+            let spot_shader_source = include_str!(concat!(
+                env!("OUT_DIR"),
+                "/shaders/light/shadow_depth_spot_multiview.wgsl"
+            ));
             let spot_shader_module =
                 gpu.device()
                     .create_shader_module(wgpu::ShaderModuleDescriptor {

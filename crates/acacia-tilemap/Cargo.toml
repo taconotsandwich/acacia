@@ -43,6 +43,9 @@ toml.workspace = true
 tracing = { workspace = true, optional = true }
 wgpu = { workspace = true, optional = true }
 
+[build-dependencies]
+acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
+
 [dev-dependencies]
 acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-render2d"] }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }

@@ -159,9 +159,12 @@ fn active_camera_view(world: &World) -> Mat4 {
 /// When `clustered` is true the `CLUSTERED_LIGHTS` define is set, which keeps
 /// the Forward+ cluster bindings and selects the clustered local-light path.
 fn scatter_shader_source(clustered: bool) -> String {
-    let constants = include_str!("../../../shaders/common/constants.wgsl");
-    let froxel = include_str!("../../../shaders/common/froxel.wgsl");
-    let scatter = include_str!("../../../shaders/post/volumetric_scatter.wgsl");
+    let constants = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/constants.wgsl"));
+    let froxel = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/froxel.wgsl"));
+    let scatter = include_str!(concat!(
+        env!("OUT_DIR"),
+        "/shaders/post/volumetric_scatter.wgsl"
+    ));
     let defines: &[&str] = if clustered {
         &["CLUSTERED_LIGHTS"]
     } else {
@@ -172,15 +175,22 @@ fn scatter_shader_source(clustered: bool) -> String {
 
 /// Build the integrate shader source by inlining the `#import` directives.
 fn integrate_shader_source() -> String {
-    let froxel = include_str!("../../../shaders/common/froxel.wgsl");
-    let integrate = include_str!("../../../shaders/post/volumetric_integrate.wgsl");
+    let froxel = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/froxel.wgsl"));
+    let integrate = include_str!(concat!(
+        env!("OUT_DIR"),
+        "/shaders/post/volumetric_integrate.wgsl"
+    ));
     inline_imports(integrate, &[froxel], &[])
 }
 
 /// Source for the prepass that copies the Forward+ params storage buffer into a
 /// uniform-capable buffer. No imports/ifdefs to resolve.
 fn cluster_params_shader_source() -> String {
-    include_str!("../../../shaders/post/volumetric_cluster_params.wgsl").to_string()
+    include_str!(concat!(
+        env!("OUT_DIR"),
+        "/shaders/post/volumetric_cluster_params.wgsl"
+    ))
+    .to_string()
 }
 
 /// Byte size of the WGSL `ForwardPlusParams` struct (12 * u32 = 48 bytes),

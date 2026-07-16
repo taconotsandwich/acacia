@@ -94,7 +94,7 @@ impl IblBrdfLut {
             }],
         });
 
-        let shader_source = include_str!("../../../shaders/ibl/brdf_lut.wgsl");
+        let shader_source = include_str!(concat!(env!("OUT_DIR"), "/shaders/ibl/brdf_lut.wgsl"));
         let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("ibl_brdf_lut_shader"),
             source: wgpu::ShaderSource::Wgsl(shader_source.into()),

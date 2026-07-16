@@ -18,5 +18,8 @@ toml.workspace = true
 tracing.workspace = true
 wgpu.workspace = true
 
+[build-dependencies]
+acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
+
 [dev-dependencies]
 pollster.workspace = true

@@ -120,7 +120,8 @@ impl RenderFeature for DepthCopyFeature {
                         immediate_size: 0,
                     });
 
-                let shader_source = include_str!("../../../shaders/post/depth_copy.wgsl");
+                let shader_source =
+                    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/depth_copy.wgsl"));
                 let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("depth_copy_shader"),
                     source: wgpu::ShaderSource::Wgsl(shader_source.into()),
