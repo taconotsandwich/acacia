@@ -24,10 +24,7 @@ impl IdentitySnapshot {
         self.network_ids.get(&entity).copied()
     }
 
-    pub(super) fn desired_entities(
-        &self,
-        relevancy: Option<&HashSet<Entity>>,
-    ) -> HashSet<Entity> {
+    pub(super) fn desired_entities(&self, relevancy: Option<&HashSet<Entity>>) -> HashSet<Entity> {
         self.replicated_entities
             .iter()
             .copied()

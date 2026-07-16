@@ -97,7 +97,12 @@ fn destroy_callback_cannot_mutate_or_detach_retiring_attachment() {
     assert_eq!(DISABLE_COUNT.with(Cell::get), 1);
     assert_eq!(DESTROY_COUNT.with(Cell::get), 1);
     BIND_ATTACHMENTS.with(|entries| assert!(entries.borrow().is_empty()));
-    assert_eq!(script_entry(&world, native_entity, TYPE_ID).slot().gc_handle, 0);
+    assert_eq!(
+        script_entry(&world, native_entity, TYPE_ID)
+            .slot()
+            .gc_handle,
+        0
+    );
     assert!(
         !acacia_scripting_core::script_teardown::is_script_attachment_retiring(
             &world,

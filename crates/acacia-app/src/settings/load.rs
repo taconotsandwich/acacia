@@ -34,10 +34,7 @@ impl SettingsLoadReport {
 
 /// Load all settings files from a project directory and apply them to the world
 /// using the registered settings providers.
-pub fn load_all_settings(
-    world: &mut acacia_ecs::World,
-    project_path: &Path,
-) -> SettingsLoadReport {
+pub fn load_all_settings(world: &mut acacia_ecs::World, project_path: &Path) -> SettingsLoadReport {
     let scan = scan_settings_dir_report(project_path);
     let mut report = SettingsLoadReport {
         errors: scan.errors,

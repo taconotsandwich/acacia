@@ -33,13 +33,11 @@ fn replication_record(
         encode_delta: Arc::new(|_, _| None),
         prepare_full: Arc::new(move |bytes| {
             validate_full(bytes)?;
-            let apply: crate::replication::registry::PreparedComponentApply =
-                Box::new(|_, _| {});
+            let apply: crate::replication::registry::PreparedComponentApply = Box::new(|_, _| {});
             Ok(apply)
         }),
         prepare_delta: Arc::new(|_, _, _| {
-            let apply: crate::replication::registry::PreparedComponentApply =
-                Box::new(|_, _| {});
+            let apply: crate::replication::registry::PreparedComponentApply = Box::new(|_, _| {});
             Ok(apply)
         }),
     }
@@ -101,11 +99,9 @@ fn validation_rejects_duplicate_spawn_identity() {
 fn validation_rejects_unknown_network_and_component_identities() {
     let known_type = ReplicatedTypeId(10);
     let mut registry = ReplicationRegistry::new();
-    registry.insert(replication_record(
-        known_type,
-        ComponentTypeId(10),
-        |_| Ok(()),
-    ));
+    registry.insert(replication_record(known_type, ComponentTypeId(10), |_| {
+        Ok(())
+    }));
     let mut world = empty_world(registry);
     let peer = ConnectionId(2);
     let mapped_id = network_id(1);
@@ -128,12 +124,10 @@ fn validation_rejects_unknown_network_and_component_identities() {
             payload: Vec::new(),
         }],
     };
-    assert!(
-        prepare_message(&world, peer, &unknown_entity)
-            .err()
-            .expect("unknown network identity must be rejected")
-            .contains("is not mapped")
-    );
+    assert!(prepare_message(&world, peer, &unknown_entity)
+        .err()
+        .expect("unknown network identity must be rejected")
+        .contains("is not mapped"));
 
     let unknown_type = ReplicationMessage {
         tick: 1,
@@ -147,12 +141,10 @@ fn validation_rejects_unknown_network_and_component_identities() {
             payload: Vec::new(),
         }],
     };
-    assert!(
-        prepare_message(&world, peer, &unknown_type)
-            .err()
-            .expect("unknown component identity must be rejected")
-            .contains("is not registered")
-    );
+    assert!(prepare_message(&world, peer, &unknown_type)
+        .err()
+        .expect("unknown component identity must be rejected")
+        .contains("is not registered"));
 
     let reserved_id = network_id(3);
     let reserved_entity = world.spawn();
@@ -177,12 +169,10 @@ fn validation_rejects_unknown_network_and_component_identities() {
             payload: Vec::new(),
         }],
     };
-    assert!(
-        prepare_message(&world, peer, &missing_spawn)
-            .err()
-            .expect("reserved identity must require a spawn")
-            .contains("without a spawn")
-    );
+    assert!(prepare_message(&world, peer, &missing_spawn)
+        .err()
+        .expect("reserved identity must require a spawn")
+        .contains("without a spawn"));
 }
 
 #[test]
@@ -190,16 +180,12 @@ fn validation_dry_runs_every_payload_before_structural_apply() {
     let first_type = ReplicatedTypeId(20);
     let second_type = ReplicatedTypeId(21);
     let mut registry = ReplicationRegistry::new();
-    registry.insert(replication_record(
-        first_type,
-        ComponentTypeId(20),
-        |_| Ok(()),
-    ));
-    registry.insert(replication_record(
-        second_type,
-        ComponentTypeId(21),
-        |_| Err("invalid payload".to_owned()),
-    ));
+    registry.insert(replication_record(first_type, ComponentTypeId(20), |_| {
+        Ok(())
+    }));
+    registry.insert(replication_record(second_type, ComponentTypeId(21), |_| {
+        Err("invalid payload".to_owned())
+    }));
     let world = empty_world(registry);
     let peer = ConnectionId(3);
     let id = network_id(1);
@@ -351,9 +337,11 @@ fn component_domain_release_preserves_ecs_ir_state_until_final_lease() {
         .get_component::<ScriptReferenceTable>(entity)
         .is_some());
     assert_eq!(
-        world
-            .resource::<NetworkEntityMappings>()
-            .inbound_state(peer, network_id, InboundEntityDomain::Components),
+        world.resource::<NetworkEntityMappings>().inbound_state(
+            peer,
+            network_id,
+            InboundEntityDomain::Components
+        ),
         Ok(Some(InboundEntityLeaseState::Active))
     );
 

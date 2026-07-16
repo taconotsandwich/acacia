@@ -3,10 +3,8 @@ use super::*;
 const PENDING_DESTROY_SCRIPT_NAME: &str = "Game.Scripts.PendingDestroy";
 
 static PENDING_DESTROY_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-static PENDING_DESTROY_TYPE_ID: std::sync::atomic::AtomicU64 =
-    std::sync::atomic::AtomicU64::new(0);
-static PENDING_DESTROY_MODE: std::sync::atomic::AtomicU8 =
-    std::sync::atomic::AtomicU8::new(0);
+static PENDING_DESTROY_TYPE_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static PENDING_DESTROY_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 static PENDING_DESTROY_AWAKE_COUNT: std::sync::atomic::AtomicUsize =
     std::sync::atomic::AtomicUsize::new(0);
 static PENDING_DESTROY_ENABLE_COUNT: std::sync::atomic::AtomicUsize =
@@ -19,8 +17,7 @@ static PENDING_DESTROY_STATUS: std::sync::atomic::AtomicU32 =
     std::sync::atomic::AtomicU32::new(u32::MAX);
 static PENDING_DESTROY_CALLBACK_SAW_ALIVE: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
-static PENDING_DESTROY_CONTROL_ORDER: std::sync::Mutex<Vec<u8>> =
-    std::sync::Mutex::new(Vec::new());
+static PENDING_DESTROY_CONTROL_ORDER: std::sync::Mutex<Vec<u8>> = std::sync::Mutex::new(Vec::new());
 
 unsafe extern "C" fn pending_destroy_enter(
     buf_ptr: *const u8,
@@ -52,10 +49,7 @@ unsafe extern "C" fn pending_destroy_free(ptr: *mut u8) {
     }
 }
 
-unsafe extern "C" fn pending_destroy_dispatch_packet(
-    packet_ptr: *mut u8,
-    packet_len: u32,
-) -> u32 {
+unsafe extern "C" fn pending_destroy_dispatch_packet(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     use acacia_scripting_core::script_packet::{
         DispatchControlRecord, DispatchLifecycleEntry, Opcode, PacketView, ScriptDispatchControl,
     };

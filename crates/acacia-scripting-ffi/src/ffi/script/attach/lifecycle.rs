@@ -105,11 +105,8 @@ pub extern "C" fn acacia_script_set_enabled(
     if let Some(mut dispatch) = dispatch {
         let leading_controls = std::mem::take(&mut dispatch.leading_controls);
         let wave = std::mem::take(&mut dispatch.wave);
-        let accepted = dispatch_lifecycle_transition(
-            unsafe { &mut *world },
-            leading_controls,
-            &[wave],
-        );
+        let accepted =
+            dispatch_lifecycle_transition(unsafe { &mut *world }, leading_controls, &[wave]);
         if !accepted {
             rollback_enabled_storage(unsafe { &mut *world }, &dispatch);
             set_last_error("managed script enabled lifecycle dispatch was rejected");
@@ -150,12 +147,7 @@ fn set_enabled_storage(
     }
 
     if crate::systems::is_script_retiring(world, entity, script_type_id)
-        || is_script_attachment_retiring(
-            world,
-            entity,
-            script_type_id,
-            attachment_identity,
-        )
+        || is_script_attachment_retiring(world, entity, script_type_id, attachment_identity)
     {
         set_last_error("script is retiring");
         return Err(StatusCode::ScriptNotFound);

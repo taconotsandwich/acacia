@@ -229,9 +229,7 @@ fn removing_one_component_preserves_the_mapped_entity_and_other_state() {
             acknowledged
                 && mapped_client_entity(server, client, server_entity).is_some_and(|entity| {
                     client.world.get_component::<Health>(entity).is_some()
-                        && client
-                            .world
-                            .get_component::<VersionedReplicated>(entity)
+                        && client.world.get_component::<VersionedReplicated>(entity)
                             == Some(&VersionedReplicated { value: 7 })
                 })
         },

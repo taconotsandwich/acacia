@@ -77,9 +77,7 @@ pub(crate) fn net_apply_client(world: &mut World) {
                 continue;
             }
         };
-        if let Err(error) =
-            client_apply::apply_message(world, inc.from, &inc.message, prepared)
-        {
+        if let Err(error) = client_apply::apply_message(world, inc.from, &inc.message, prepared) {
             tracing::warn!(
                 target: "acacia_net::replication",
                 "rejecting replication message from {:?}: {}",

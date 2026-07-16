@@ -93,10 +93,7 @@ fn start_test_generation(world: &mut acacia_ecs::World) -> u64 {
     owner
 }
 
-fn register_generation_test_script(
-    world: &mut acacia_ecs::World,
-    script_type_id: ScriptTypeId,
-) {
+fn register_generation_test_script(world: &mut acacia_ecs::World, script_type_id: ScriptTypeId) {
     let mut script_types = ScriptTypeMap::new();
     script_types.register(
         script_type_id,
@@ -146,7 +143,9 @@ fn managed_play_administration_owns_world_context_for_the_operation() {
         1
     );
     assert!(!acacia_scripting::ffi::world_ptr::has_active_world_ptr());
-    assert!(!acacia_scripting::ffi::world_ptr::is_active_world_ptr(world_ptr));
+    assert!(!acacia_scripting::ffi::world_ptr::is_active_world_ptr(
+        world_ptr
+    ));
 }
 
 #[test]
@@ -160,7 +159,9 @@ fn managed_play_administration_rejects_reentrant_world_context() {
         invoke_managed_play_administration(&mut world, world_context_probe),
         Err("managed play administration could not enter the world context".to_string())
     );
-    assert!(acacia_scripting::ffi::world_ptr::is_active_world_ptr(world_ptr));
+    assert!(acacia_scripting::ffi::world_ptr::is_active_world_ptr(
+        world_ptr
+    ));
     drop(ambient);
     assert!(!acacia_scripting::ffi::world_ptr::has_active_world_ptr());
 }
@@ -178,8 +179,7 @@ fn failed_exit_retries_then_allows_a_second_managed_generation() {
     let live_type = ScriptTypeId(11);
     let placeholder_type = ScriptTypeId(12);
     register_generation_test_script(&mut world, live_type);
-    let first_attachment =
-        attach_generation_test_script(&mut world, live_entity, live_type, 101);
+    let first_attachment = attach_generation_test_script(&mut world, live_entity, live_type, 101);
     world
         .resource_mut::<ManagedScriptStore>()
         .insert(
@@ -213,8 +213,7 @@ fn failed_exit_retries_then_allows_a_second_managed_generation() {
     let second_owner = start_test_generation(&mut world);
     assert_ne!(second_owner, first_owner);
     register_generation_test_script(&mut world, live_type);
-    let second_attachment =
-        attach_generation_test_script(&mut world, live_entity, live_type, 202);
+    let second_attachment = attach_generation_test_script(&mut world, live_entity, live_type, 202);
     assert_ne!(second_attachment, first_attachment);
     assert!(!world
         .resource::<ManagedScriptStore>()

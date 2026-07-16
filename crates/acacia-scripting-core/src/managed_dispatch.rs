@@ -21,8 +21,8 @@ use crate::script_packet::{
 };
 
 pub use control::{
-    abort_deferred_controls, dispatch_controls, dispatch_controls_unflushed,
-    dispatch_controls_then, dispatch_or_defer_controls, flush_deferred_controls,
+    abort_deferred_controls, dispatch_controls, dispatch_controls_then,
+    dispatch_controls_unflushed, dispatch_or_defer_controls, flush_deferred_controls,
 };
 pub use phase::{dispatch_phase, dispatch_phase_unflushed};
 

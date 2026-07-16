@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use acacia_ecs::World;
 
-use super::standalone::apply_standalone_structures;
 use super::net_interp_ingest;
+use super::standalone::apply_standalone_structures;
 use crate::core::channel::ChannelKind;
 use crate::core::net::ConnectionId;
 use crate::interpolation::buffer::SnapshotBuffer;

@@ -1,5 +1,5 @@
-use super::ManagedScriptAttachReport;
 use super::ordering::{order_pending_script_entries, PendingScriptOrderingFailure};
+use super::ManagedScriptAttachReport;
 
 #[derive(Debug)]
 pub(super) struct PendingManagedScriptEntry {

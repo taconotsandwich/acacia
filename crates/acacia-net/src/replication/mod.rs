@@ -71,7 +71,6 @@ pub use entity::{
 };
 pub use plugin::{Replicated, ReplicationPlugin, ReplicationRole};
 pub use registry::{ReplicatedTypeRecord, ReplicationRegistry};
-pub use systems::ReplicationBudgets;
 pub use schema::{
     PeerSchemaReadiness, SchemaGeneration, SchemaHandshakeError, ScriptReplicationSchema,
     ScriptSchemaAccept, ScriptSchemaDigest, ScriptSchemaHandshake, ScriptSchemaOffer,
@@ -94,6 +93,7 @@ pub use script_reference::{
     MAX_SCRIPT_REFERENCE_GRAPH_PAYLOAD_BYTES, MAX_SCRIPT_REFERENCE_ROOT_OCCURRENCES,
     SCRIPT_REFERENCE_GRAPH_LIMITS,
 };
+pub use systems::ReplicationBudgets;
 pub use ticks::{ReplicationClock, ReplicationTicks};
 pub use wire::{
     ComponentRemoval, DeltaEntry, ReplicatedTypeId, ReplicationAck, ReplicationMessage,

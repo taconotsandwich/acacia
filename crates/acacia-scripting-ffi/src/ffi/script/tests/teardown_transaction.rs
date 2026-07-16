@@ -33,8 +33,7 @@ fn mock_sibling_destroy_reenters_source(_gc: u64, _entity_bits: u64) {
             let source = TEARDOWN_SOURCE
                 .with(|value| value.take())
                 .expect("teardown source");
-            TEARDOWN_REENTRY_STATUS
-                .with(|value| value.set(Some(acacia_entity_destroy(source))));
+            TEARDOWN_REENTRY_STATUS.with(|value| value.set(Some(acacia_entity_destroy(source))));
         }
         _ => panic!("reentrant source destroy scheduled duplicate teardown"),
     }
@@ -98,7 +97,10 @@ fn deferred_sibling_teardown_cannot_requeue_retiring_source() {
     world.tick_delayed_destroys(1.0);
 
     assert_eq!(REENTRANT_DESTROY_COUNT.with(Cell::get), 2);
-    assert_eq!(TEARDOWN_REENTRY_STATUS.with(Cell::get), Some(StatusCode::Ok));
+    assert_eq!(
+        TEARDOWN_REENTRY_STATUS.with(Cell::get),
+        Some(StatusCode::Ok)
+    );
     assert!(!world.is_alive(acacia_core::Entity::from(source)));
     assert!(!world.is_alive(acacia_core::Entity::from(sibling)));
     let notifications = destroyed_entities();

@@ -248,9 +248,7 @@ pub(super) fn drain_managed_reference_handles(
     result.expect("script dispatch scope omitted managed reference drain")
 }
 
-pub(super) fn detach_all_managed_scripts(
-    world: &mut acacia_ecs::World,
-) -> Result<usize, String> {
+pub(super) fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Result<usize, String> {
     let scripts = collect_managed_detach_intents(world).unwrap_or_default();
     preflight_live_managed_scripts(
         world,

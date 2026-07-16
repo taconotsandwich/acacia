@@ -73,8 +73,7 @@ impl App {
         } else {
             Err(ShutdownFailure { failures })
         };
-        self.world
-            .insert_resource(ShutdownResult(result.clone()));
+        self.world.insert_resource(ShutdownResult(result.clone()));
         result
     }
 }

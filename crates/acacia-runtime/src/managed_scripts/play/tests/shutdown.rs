@@ -158,7 +158,10 @@ fn shutdown_stage_failures_stop_at_retry_safe_boundaries() {
             vec!["initial-stop", "teardown", "recover", "post-stop"],
         ),
         ("post-stop", vec!["initial-stop", "teardown", "post-stop"]),
-        ("reset", vec!["initial-stop", "teardown", "post-stop", "reset"]),
+        (
+            "reset",
+            vec!["initial-stop", "teardown", "post-stop", "reset"],
+        ),
         (
             "exit",
             vec!["initial-stop", "teardown", "post-stop", "reset", "exit"],
@@ -239,7 +242,10 @@ fn shutdown_recovery_preserves_the_original_teardown_panic() {
         );
     }))
     .expect_err("teardown panic must resume");
-    assert_eq!(panic.downcast_ref::<&str>(), Some(&"original teardown panic"));
+    assert_eq!(
+        panic.downcast_ref::<&str>(),
+        Some(&"original teardown panic")
+    );
     assert_eq!(
         state.steps,
         ["initial-stop", "teardown", "recover", "post-stop"]
@@ -253,8 +259,7 @@ mod http {
     use std::sync::Mutex;
 
     use crate::managed_scripts::play::session::{
-        invoke_managed_play_exit, reset_native_play_administrative_state,
-        stop_native_play_services,
+        invoke_managed_play_exit, reset_native_play_administrative_state, stop_native_play_services,
     };
     use crate::managed_scripts::play::shutdown::run_managed_play_shutdown_sequence;
 
@@ -332,7 +337,9 @@ mod http {
                     if world.resource::<acacia_http::HttpServer>().status().state
                         != acacia_http::HttpServerState::Stopped
                     {
-                        return Err("HTTP server remained active during gameplay teardown".to_string());
+                        return Err(
+                            "HTTP server remained active during gameplay teardown".to_string()
+                        );
                     }
                     Ok(11)
                 },
@@ -351,7 +358,10 @@ mod http {
             )
         };
 
-        assert_eq!(run(), Err("managed administrative play exit failed with code 31".to_string()));
+        assert_eq!(
+            run(),
+            Err("managed administrative play exit failed with code 31".to_string())
+        );
         assert_eq!(CALLS.load(Ordering::SeqCst), 1);
         assert_eq!(shutdowns.get(), 0);
         assert_eq!(completions.get(), 0);

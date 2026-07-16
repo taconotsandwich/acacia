@@ -1,8 +1,6 @@
 use acacia_app::App;
 
-use crate::coreclr_host::{
-    claim_coreclr_play_session, shared_coreclr_host, CoreClrPlayLease,
-};
+use crate::coreclr_host::{claim_coreclr_play_session, shared_coreclr_host, CoreClrPlayLease};
 
 pub(super) struct ManagedCoreClrRuntimeResource {
     pub(super) host: &'static acacia_scripting::hosting::bridge::CoreClrHost,

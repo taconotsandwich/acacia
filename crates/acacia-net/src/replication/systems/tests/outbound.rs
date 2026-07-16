@@ -253,20 +253,22 @@ fn removal_backpressure_and_readd_keep_state_transactional() {
         |_conn, _message| Err(NetError::Backpressure),
     );
     assert!(matches!(failed, Err(NetError::Backpressure)));
-    assert_eq!(state.component_removal_keys().collect::<Vec<_>>(), vec![key]);
+    assert_eq!(
+        state.component_removal_keys().collect::<Vec<_>>(),
+        vec![key]
+    );
 
     state.cancel_component_removal(key);
     assert!(state.component_removal_keys().next().is_none());
     state.queue_component_removal(key);
-    assert_eq!(state.component_removal_keys().collect::<Vec<_>>(), vec![key]);
+    assert_eq!(
+        state.component_removal_keys().collect::<Vec<_>>(),
+        vec![key]
+    );
 
-    send_outbound_with(
-        &mut state,
-        conn,
-        message,
-        Vec::new(),
-        |_conn, _message| Ok::<(), NetError>(()),
-    )
+    send_outbound_with(&mut state, conn, message, Vec::new(), |_conn, _message| {
+        Ok::<(), NetError>(())
+    })
     .unwrap();
     state.commit_component_removals([key]);
     assert!(state.component_removal_keys().next().is_none());

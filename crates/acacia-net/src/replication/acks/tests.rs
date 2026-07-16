@@ -430,28 +430,15 @@ fn forget_entity_prunes_every_entity_scoped_state() {
     let retained_oversized = (retained, oversized_component);
 
     let mut state = ConnectionAckState::new();
-    state
-        .baselines
-        .insert(target_baseline, vec![1, 2].into());
-    state
-        .baselines
-        .insert(retained_baseline, vec![3, 4].into());
-    state
-        .baselines
-        .insert(target_in_flight, vec![5].into());
-    state
-        .baselines
-        .insert(retained_in_flight, vec![6].into());
+    state.baselines.insert(target_baseline, vec![1, 2].into());
+    state.baselines.insert(retained_baseline, vec![3, 4].into());
+    state.baselines.insert(target_in_flight, vec![5].into());
+    state.baselines.insert(retained_in_flight, vec![6].into());
 
     assert!(state.insert_pending(target_pending.0, target_pending.1, 10, vec![7; 3]));
     assert!(state.insert_pending(retained_pending.0, retained_pending.1, 11, vec![8; 7]));
     assert!(state.insert_pending(target_in_flight.0, target_in_flight.1, 12, vec![9; 5]));
-    assert!(state.insert_pending(
-        retained_in_flight.0,
-        retained_in_flight.1,
-        13,
-        vec![10; 11],
-    ));
+    assert!(state.insert_pending(retained_in_flight.0, retained_in_flight.1, 13, vec![10; 11],));
     assert_eq!(state.pending_snapshot_bytes(), 26);
 
     state.initialize_membership([target_cold, retained_cold]);

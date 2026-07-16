@@ -130,11 +130,7 @@ fn failed_reload_neutralizes_initial_handles_and_removes_new_attachments() {
                 added_entity,
                 added_type,
                 ManagedScriptEntry::new(
-                    ScriptSlot::new(
-                        GCHandle(33),
-                        entity_bits(added_entity),
-                        CallbackMask::NONE,
-                    ),
+                    ScriptSlot::new(GCHandle(33), entity_bits(added_entity), CallbackMask::NONE),
                     Vec::new(),
                 ),
                 0,
@@ -151,7 +147,10 @@ fn failed_reload_neutralizes_initial_handles_and_removes_new_attachments() {
 
     assert_eq!(error, "late detach failure");
     let store = world.resource::<ManagedScriptStore>();
-    assert_eq!(store.get(live_entity, live_type).unwrap().slot().gc_handle, 0);
+    assert_eq!(
+        store.get(live_entity, live_type).unwrap().slot().gc_handle,
+        0
+    );
     assert!(store.contains(placeholder_entity, placeholder_type));
     assert!(!store.contains(added_entity, added_type));
     assert_ne!(

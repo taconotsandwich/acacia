@@ -15,8 +15,7 @@ pub(super) struct RemovalState {
 impl RemovalState {
     #[cfg(test)]
     pub(super) fn retain_membership(&mut self, membership: &HashSet<MembershipKey>) {
-        self.sent_membership
-            .retain(|key| membership.contains(key));
+        self.sent_membership.retain(|key| membership.contains(key));
         self.pending.retain(|key| membership.contains(key));
     }
 

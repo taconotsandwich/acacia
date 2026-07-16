@@ -162,7 +162,11 @@ impl SettingsRegistry {
 
     /// Register a settings type, returning an error if the key already exists.
     pub fn try_register<T: SettingsProvider>(&mut self) -> Result<(), SettingsError> {
-        if self.descriptors.iter().any(|descriptor| descriptor.key == T::KEY) {
+        if self
+            .descriptors
+            .iter()
+            .any(|descriptor| descriptor.key == T::KEY)
+        {
             return Err(SettingsError::DuplicateKey(T::KEY));
         }
 

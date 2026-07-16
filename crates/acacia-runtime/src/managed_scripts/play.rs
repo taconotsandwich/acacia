@@ -23,13 +23,13 @@ pub(crate) use session::{
 };
 
 #[cfg(not(target_arch = "wasm32"))]
-use cleanup::finish_initialized_managed_setup;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::coreclr_host::{
     claim_coreclr_play_session, shared_coreclr_engine_bridge_dll, shared_coreclr_host,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use crate::pending_scripts::attach_pending_managed_scripts_report;
+#[cfg(not(target_arch = "wasm32"))]
+use cleanup::finish_initialized_managed_setup;
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::coreclr::{
@@ -160,7 +160,10 @@ fn managed_load_error(
         .ok()
         .map(|detail| detail.trim().to_owned())
         .filter(|detail| !detail.is_empty())
-        .map_or(fallback, acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed)
+        .map_or(
+            fallback,
+            acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed,
+        )
 }
 
 #[cfg(not(target_arch = "wasm32"))]

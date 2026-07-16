@@ -12,8 +12,8 @@ use super::session::{
     reset_native_play_administrative_state, stop_native_play_services,
 };
 use super::{
-    attach_pending_managed_scripts_report, teardown_managed_play,
-    ManagedCoreClrRuntimeResource, ManagedScriptRetrySnapshot,
+    attach_pending_managed_scripts_report, teardown_managed_play, ManagedCoreClrRuntimeResource,
+    ManagedScriptRetrySnapshot,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

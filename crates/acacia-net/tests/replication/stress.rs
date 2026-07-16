@@ -45,9 +45,10 @@ fn large_sparse_world_processes_only_changed_replication_rows() {
                 .is_some_and(|state| {
                     state.baselines.len() == ENTITY_COUNT && state.pending_records().is_empty()
                 });
-            let client_ready = mapped_client_entity(server, client, *server_entities.last().unwrap())
-                .and_then(|entity| client.world.get_component::<Health>(entity))
-                .is_some();
+            let client_ready =
+                mapped_client_entity(server, client, *server_entities.last().unwrap())
+                    .and_then(|entity| client.world.get_component::<Health>(entity))
+                    .is_some();
             cache_ready && ack_ready && client_ready
         },
         256,

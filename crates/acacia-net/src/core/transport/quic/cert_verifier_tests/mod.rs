@@ -1,4 +1,3 @@
-
 use super::*;
 
 use crate::core::auth::{ClientData, RejectReason};

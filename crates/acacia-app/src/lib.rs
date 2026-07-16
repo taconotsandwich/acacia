@@ -28,8 +28,8 @@ pub use profiler_plugin::PendingGpuPassTimings;
 pub use profiler_plugin::{ProfilerConfigRes, ProfilerPlugin, ProfilerStateRes};
 pub use settings::{
     load_all_settings, load_scoped_settings_tables, scan_settings_dir, settings_asset_id,
-    CategorySchemaDto, SettingsError, SettingsFieldDef, SettingsFieldType, SettingsProvider,
-    SettingsLoadReport, SettingsRange, SettingsRegistry, SettingsSchema, SettingsScope,
+    CategorySchemaDto, SettingsError, SettingsFieldDef, SettingsFieldType, SettingsLoadReport,
+    SettingsProvider, SettingsRange, SettingsRegistry, SettingsSchema, SettingsScope,
     SettingsSection,
 };
 pub use time::Time;

@@ -37,11 +37,7 @@ fn replace_before_dispatch_scope(
                 entity,
                 script_type_id,
                 ManagedScriptEntry::new(
-                    ScriptSlot::new(
-                        GCHandle(gc_handle),
-                        entity_bits(entity),
-                        CallbackMask::NONE,
-                    ),
+                    ScriptSlot::new(GCHandle(gc_handle), entity_bits(entity), CallbackMask::NONE),
                     Vec::new(),
                 ),
                 0,

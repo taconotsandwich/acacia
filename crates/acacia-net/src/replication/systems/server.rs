@@ -542,9 +542,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
         }
 
         let sent = {
-            let state = world
-                .resource_mut::<ReplicationAcks>()
-                .ensure(batch.conn);
+            let state = world.resource_mut::<ReplicationAcks>().ensure(batch.conn);
             server_send::send_message_with(
                 state,
                 batch.conn,
@@ -574,9 +572,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
             &batch.entering,
             &batch.leaving,
         );
-        let state = world
-            .resource_mut::<ReplicationAcks>()
-            .ensure(batch.conn);
+        let state = world.resource_mut::<ReplicationAcks>().ensure(batch.conn);
         state.commit_component_removals(batch.removed_components);
         for (network_id, entity) in batch.leaving {
             if sent.message.despawns.contains(&network_id) {

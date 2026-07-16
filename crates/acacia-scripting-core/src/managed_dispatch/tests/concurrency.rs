@@ -50,12 +50,10 @@ fn concurrent_world_callbacks_observe_strictly_increasing_epochs() {
 #[test]
 fn active_publication_refreshes_after_an_interleaved_world_dispatch() {
     let mut active_world = world();
-    let publication = crate::script_mutation::begin_script_storage_mutation_publication(
-        &mut active_world,
-        true,
-    )
-    .unwrap()
-    .unwrap();
+    let publication =
+        crate::script_mutation::begin_script_storage_mutation_publication(&mut active_world, true)
+            .unwrap()
+            .unwrap();
     let publication_epoch = publication.revision().get();
     let mut other_world = world();
 

@@ -11,9 +11,7 @@ use crate::managed_scripts::play::reload::{
     install_reload_pending_fields, stage_managed_scripts_for_reload, ManagedReloadIntent,
 };
 
-use super::{
-    entity_bits, install_test_dispatch, replace_before_dispatch_scope, SCOPE_REPLACEMENT,
-};
+use super::{entity_bits, install_test_dispatch, replace_before_dispatch_scope, SCOPE_REPLACEMENT};
 
 #[test]
 fn reload_staging_is_empty_without_live_scripts() {

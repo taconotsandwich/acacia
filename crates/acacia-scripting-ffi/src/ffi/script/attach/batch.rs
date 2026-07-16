@@ -76,8 +76,7 @@ pub(super) fn attach_script_requests(
         }
     }
 
-    finish_staged_attachments(world, staged, panic_cleanup)
-        .map_err(|status| (0, status))
+    finish_staged_attachments(world, staged, panic_cleanup).map_err(|status| (0, status))
 }
 
 pub(super) fn finish_staged_attachments(

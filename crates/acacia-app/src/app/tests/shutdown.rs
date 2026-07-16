@@ -52,16 +52,10 @@ fn shutdown_aggregates_errors_and_panics_while_running_every_hook() {
     assert_eq!(failure.len(), 2);
     assert!(!failure.is_empty());
     assert_eq!(failure.failures()[0].name(), "panic");
-    assert_eq!(
-        failure.failures()[0].kind(),
-        ShutdownHookFailureKind::Panic
-    );
+    assert_eq!(failure.failures()[0].kind(), ShutdownHookFailureKind::Panic);
     assert_eq!(failure.failures()[0].message(), "cleanup exploded");
     assert_eq!(failure.failures()[1].name(), "error");
-    assert_eq!(
-        failure.failures()[1].kind(),
-        ShutdownHookFailureKind::Error
-    );
+    assert_eq!(failure.failures()[1].kind(), ShutdownHookFailureKind::Error);
     assert_eq!(failure.failures()[1].message(), "could not flush");
     assert_eq!(
         failure.to_string(),

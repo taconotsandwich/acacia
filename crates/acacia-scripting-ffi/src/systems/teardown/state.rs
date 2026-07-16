@@ -74,17 +74,16 @@ pub(crate) fn begin_script_retirement(
         .retiring_scripts
         .retain(|(candidate, _)| world.is_alive(*candidate));
     let target = (entity, script_type_id);
-    let inserted = if is_script_entity_retiring(world, entity)
-        || state.retiring_scripts.contains(&target)
-    {
-        false
-    } else if state.reserved_scripts.remove(&target) {
-        state.retiring_scripts.insert(target)
-    } else if state.play_teardown {
-        false
-    } else {
-        state.retiring_scripts.insert(target)
-    };
+    let inserted =
+        if is_script_entity_retiring(world, entity) || state.retiring_scripts.contains(&target) {
+            false
+        } else if state.reserved_scripts.remove(&target) {
+            state.retiring_scripts.insert(target)
+        } else if state.play_teardown {
+            false
+        } else {
+            state.retiring_scripts.insert(target)
+        };
     world.insert_resource(state);
     inserted
 }

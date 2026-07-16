@@ -1,4 +1,3 @@
-
 use std::sync::Arc;
 
 use acacia_core::Entity;
