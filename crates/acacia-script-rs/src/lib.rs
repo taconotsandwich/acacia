@@ -85,6 +85,11 @@ mod invoke;
 #[cfg(test)]
 mod test_support;
 
+// The parallel-equivalence proof: the same script program run declared vs
+// exclusive, asserted to produce observably identical end-world-state.
+#[cfg(test)]
+mod equivalence;
+
 #[doc(hidden)]
 #[path = "export.rs"]
 pub mod __private;

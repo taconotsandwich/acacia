@@ -402,6 +402,22 @@ impl<'w> UnsafeWorldCell<'w> {
     pub unsafe fn component_registry(&self) -> &'w ComponentRegistry {
         unsafe { &*World::component_registry_raw(self.world) }
     }
+
+    /// Resolve an authored UUID to its live entity through the world's
+    /// authored-id map, without forming `&World`. `None` when the UUID is not
+    /// assigned to any live entity.
+    ///
+    /// # Safety
+    ///
+    /// The caller must not hold a mutable reference to the `id_to_entity` field
+    /// concurrently. The map is mutated only by structural writers, so a caller
+    /// that declares world-structural-allocation read (which the scheduler
+    /// serializes against every such writer) reaches it soundly during a parallel
+    /// dispatch window.
+    pub unsafe fn lookup_by_id(&self, id: uuid::Uuid) -> Option<Entity> {
+        let map = unsafe { &*World::id_to_entity_raw(self.world) };
+        map.get(&id).copied()
+    }
 }
 
 // SAFETY: UnsafeWorldCell is Send+Sync because the scheduler guarantees

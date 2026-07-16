@@ -23,21 +23,40 @@ impl ScriptCtx {
     /// lookup through the world's authored-id -> entity map. It is the runtime
     /// half of the reference field: the editor writes the target's UUID at author
     /// time, and a callback turns it back into an entity here.
+    ///
+    /// Available to declared-access scripts with no extra declaration: the
+    /// authored-id map is mutated only by structural writers, and the runner
+    /// already widens every declared node with `world_structural_allocation_read`,
+    /// which the scheduler serializes against every such writer - so reading the
+    /// map through the cell during a parallel window is sound.
     pub fn resolve_node(&self, node_ref: NodeRef) -> Option<Entity> {
         if node_ref.is_unset() {
             return None;
         }
-        self.whole_world_ref("resolve_node")
-            .lookup_by_id(node_ref.uuid())
+        match self.declared_view() {
+            None => self
+                .whole_world_ref("resolve_node")
+                .lookup_by_id(node_ref.uuid()),
+            // SAFETY: the authored-id map is frozen for this parallel window under
+            // the node's widened `world_structural_allocation_read`; the cell
+            // wraps the live world and forms no `&World`.
+            Some(view) => unsafe { view.cell.lookup_by_id(node_ref.uuid()) },
+        }
     }
 
     /// The parent of `node`, or `None` if it is a root (or dead).
+    ///
+    /// Reads through the `Parent` column, so a declared-access script must declare
+    /// `read(Parent)` (else the designed violation names `Parent`).
     pub fn parent(&self, node: Entity) -> Option<Entity> {
         self.get_on::<Parent>(node).map(|parent| parent.0)
     }
 
     /// The direct children of `node`, in order; empty if it has none (or is
     /// dead).
+    ///
+    /// Reads through the `Children` column, so a declared-access script must
+    /// declare `read(Children)` (else the designed violation names `Children`).
     pub fn children(&self, node: Entity) -> Vec<Entity> {
         self.get_on::<Children>(node)
             .map(|children| children.0.to_vec())
@@ -47,19 +66,32 @@ impl ScriptCtx {
     /// The first live entity named `name` (exact, case-sensitive), or `None`.
     ///
     /// Matches the engine's `find_by_name` semantics; there is no path form.
-    /// This scans every entity, which is world-global state a declared-access
-    /// script cannot soundly reach, so it panics crudely there.
+    ///
+    /// Available to declared-access scripts that declare `read(Name)`: the scan is
+    /// world-global, but it is expressible as declared access - `read(Name)` plus
+    /// the runner's already-widened structural / allocator reads (which freeze the
+    /// archetype set and serialize liveness). The declared arm scans the
+    /// `Name`-bearing tables through the gated cell and takes the smallest-index
+    /// match, reproducing the exclusive `all_entities` order exactly; without
+    /// `read(Name)` it raises the designed violation naming `Name`.
     pub fn find_node(&self, name: &str) -> Option<Entity> {
         let id = self.resolve::<Name>()?;
-        let world = self.whole_world_ref("find_node");
-        world.all_entities().find(|&entity| {
-            world
-                .get_component_ptr_by_id(entity, id)
-                // SAFETY: `id` is the `Name` column (module seam); `ptr`
-                // addresses a live `Name` element for `entity`, valid while the
-                // shared world borrow is held.
-                .is_some_and(|ptr| unsafe { (*ptr.cast::<Name>()).0.as_str() == name })
-        })
+        match self.declared_view() {
+            None => {
+                let world = self.whole_world_ref("find_node");
+                world.all_entities().find(|&entity| {
+                    world
+                        .get_component_ptr_by_id(entity, id)
+                        // SAFETY: `id` is the `Name` column (module seam); `ptr`
+                        // addresses a live `Name` element for `entity`, valid
+                        // while the shared world borrow is held.
+                        .is_some_and(|ptr| unsafe { (*ptr.cast::<Name>()).0.as_str() == name })
+                })
+            }
+            // SAFETY: `self.cell` wraps the live world and `id` is the host `Name`
+            // column; `find_named` gates `read(Name)` before touching it.
+            Some(view) => unsafe { view.find_named(id, name) },
+        }
     }
 
     /// Whether `node` refers to a currently-live entity.

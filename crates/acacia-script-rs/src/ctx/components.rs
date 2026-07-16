@@ -42,10 +42,12 @@ impl ScriptCtx {
     /// Whether this script's own node carries a `T` component.
     ///
     /// In a declared-access script, `T` must be declared (read or write) or this
-    /// panics crudely - the same gate every reach through the context enforces.
+    /// raises the designed violation naming `T` - the same gate every reach
+    /// through the context enforces (archetype presence is a read of `T`'s
+    /// column).
     pub fn has<T: Component>(&self) -> bool {
         match self.resolve::<T>() {
-            Some(id) => self.has_component(self.entity, id),
+            Some(id) => self.has_component(self.entity, id, T::name()),
             None => false,
         }
     }
@@ -54,10 +56,11 @@ impl ScriptCtx {
     /// or does not carry one.
     ///
     /// In a declared-access script, `T` must be declared for reading; otherwise
-    /// this panics crudely (caught by the runner's panic isolation).
+    /// this raises the designed violation naming `T` (caught by the runner's
+    /// panic isolation).
     pub fn get_on<T: Component>(&self, node: Entity) -> Option<&T> {
         let id = self.resolve::<T>()?;
-        let ptr = self.component_ptr(node, id)?;
+        let ptr = self.component_ptr(node, id, T::name())?;
         // SAFETY: `id` is the column registered under `T::name()`, whose
         // elements are `T` (module invariant); `ptr` addresses a live element of
         // that column and stays valid while `&self` - hence the world borrow -
@@ -70,7 +73,8 @@ impl ScriptCtx {
     /// dead or does not carry one.
     ///
     /// In a declared-access script, `T` must be declared for writing; otherwise
-    /// this panics crudely (caught by the runner's panic isolation).
+    /// this raises the designed violation naming `T` (caught by the runner's
+    /// panic isolation).
     pub fn get_on_mut<T: Component>(&mut self, node: Entity) -> Option<&mut T> {
         let id = self.resolve::<T>()?;
         // SAFETY (call): the per-arm helper returns `None` for a dead node or
@@ -78,7 +82,7 @@ impl ScriptCtx {
         // scheduler makes this the unique writer of `id`.
         // SAFETY (deref): `id`'s column stores `T` (module invariant); `ptr`
         // addresses a live element, uniquely borrowed via `&mut self`.
-        let ptr = self.component_ptr_mut(node, id)?;
+        let ptr = self.component_ptr_mut(node, id, T::name())?;
         Some(unsafe { &mut *ptr.cast::<T>() })
     }
 }

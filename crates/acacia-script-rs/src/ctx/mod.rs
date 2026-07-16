@@ -41,8 +41,11 @@ mod tests;
 use std::any::TypeId;
 
 use acacia_ecs::{
-    Access, Component, ComponentRegistry, ComponentTypeId, Entity, Resource, UnsafeWorldCell, World,
+    Access, Component, ComponentRegistry, ComponentTypeId, Entity, Name, Resource, UnsafeWorldCell,
+    World,
 };
+
+use crate::mask::Callback;
 
 pub use resolve::ComponentIds;
 
@@ -68,10 +71,24 @@ pub use resolve::ComponentIds;
 ///   own column) are reachable; the scheduler runs such a script concurrently
 ///   with any non-conflicting system, so reaching *undeclared* data would alias
 ///   another worker. The declared arm therefore has no path to undeclared data:
-///   an out-of-view component/resource access **panics** (a crude but sound
-///   failure, caught by the runner's per-callback panic isolation), and a
-///   whole-world operation that cannot be expressed as declared access
-///   (`find_node`, `instantiate`, ...) panics likewise.
+///   an out-of-view component/resource access raises a **designed violation
+///   diagnostic** ([`Violation`]) naming the script, callback, entity, exact
+///   operation and the undeclared component/resource, with the precise
+///   `#[script(access(..))]` clause that would permit it. The diagnostic is a
+///   `panic!`, caught by the runner's per-callback isolation (the C#-exception
+///   parity model), so a violation degrades to "this callback skipped", never UB.
+///
+/// Almost the whole surface is available to a declared script over that narrowed
+/// view - component get/get_mut/has/get_on/get_on_mut (gated by the declared
+/// read/write), resource/resource_mut (gated), the deferred structural commands
+/// (`set_parent`/`destroy`/`destroy_delayed`/`set_enabled`), and the hierarchy
+/// and lookup queries (`parent`/`children`/`is_alive`/`find_node`/`resolve_node`)
+/// which read through the runner's already-widened structural / allocator reads.
+/// The single operation with **no** sound declared form is
+/// [`instantiate`](ScriptCtx::instantiate): reserving an entity is an immediate
+/// allocator write that cannot run concurrently with other declared scripts, so
+/// it raises a designed structural violation pointing the author at a
+/// world-exclusive callback. See each method for its per-arm decision.
 ///
 /// # Safety invariant
 ///
@@ -109,13 +126,71 @@ enum CtxWorld {
     Declared(DeclaredView),
 }
 
+/// The exact out-of-view operation a declared-access violation is raised for, so
+/// the diagnostic can name it and print the precise `#[script(access(..))]`
+/// clause that would permit it. Each carries the offending component / resource
+/// name (the registered component name via [`Component::name`], or the resource's
+/// `type_name`).
+#[derive(Clone, Copy)]
+enum Violation<'a> {
+    /// Read an undeclared component column - fix is `read(<name>)`.
+    ComponentRead(&'a str),
+    /// Wrote an undeclared component column - fix is `write(<name>)`.
+    ComponentWrite(&'a str),
+    /// Read an undeclared resource - fix is `resource_read(<name>)`.
+    ResourceRead(&'a str),
+    /// Wrote an undeclared resource - fix is `resource_write(<name>)`.
+    ResourceWrite(&'a str),
+}
+
+impl Violation<'_> {
+    /// The human phrase for the attempted operation and the access clause that
+    /// would permit it, e.g. `("write component `Velocity`", "write(Velocity)")`.
+    fn describe(&self) -> (String, String) {
+        match *self {
+            Violation::ComponentRead(name) => {
+                (format!("read component `{name}`"), format!("read({name})"))
+            }
+            Violation::ComponentWrite(name) => (
+                format!("write component `{name}`"),
+                format!("write({name})"),
+            ),
+            Violation::ResourceRead(name) => (
+                format!("read resource `{name}`"),
+                format!("resource_read({name})"),
+            ),
+            Violation::ResourceWrite(name) => (
+                format!("write resource `{name}`"),
+                format!("resource_write({name})"),
+            ),
+        }
+    }
+}
+
+/// Guidance appended to the `instantiate` structural violation: the one operation
+/// with no sound declared form, and where to move it instead.
+const INSTANTIATE_GUIDANCE: &str = "`instantiate` reserves a fresh entity - an \
+    immediate allocator write that cannot be serialized against the other declared \
+    scripts running concurrently without collapsing their parallelism. Reserve \
+    entities from a world-exclusive lifecycle callback (`awake` / `on_enable` / \
+    `on_disable` / `on_destroy`, which run exclusively even for a declared script), \
+    or make this script exclusive by removing its `#[script(access(..))]`.";
+
 /// A narrowed, declared-access world view: an `UnsafeWorldCell` paired with the
 /// script's declared [`Access`], which gates every reach so nothing outside the
-/// declaration is ever touched.
+/// declaration is ever touched. It also carries the identity a designed
+/// [`Violation`] diagnostic needs - the script's type name, the running callback,
+/// and the instance's entity.
 #[derive(Clone, Copy)]
 struct DeclaredView {
     cell: UnsafeWorldCell<'static>,
     access: *const Access,
+    /// The script instance's entity, for the diagnostic's "on Entity(..)".
+    entity: Entity,
+    /// The script's type name (e.g. `test_game::Mover`), for the diagnostic.
+    script_name: *const str,
+    /// The callback currently running, for the diagnostic.
+    callback: Callback,
 }
 
 impl DeclaredView {
@@ -129,42 +204,117 @@ impl DeclaredView {
         unsafe { &*self.access }
     }
 
-    /// Panic unless `id` is declared readable (a read, or the stronger write).
-    fn require_readable(&self, id: ComponentTypeId) {
+    /// The script's type name, for diagnostics.
+    ///
+    /// # Safety contract
+    ///
+    /// Relies on the same invariant: `script_name` points to a live `str` for as
+    /// long as the view is reachable (the runner passes `&self.name`).
+    fn script_name(&self) -> &str {
+        unsafe { &*self.script_name }
+    }
+
+    /// Raise the one designed declared-access violation diagnostic for `op`.
+    /// Naming the script, callback, entity, exact operation, the undeclared
+    /// component/resource, and the precise `#[script(access(..))]` clause that
+    /// would permit it. This is a `panic!`, caught per-callback by
+    /// [`invoke_callback_declared`](crate::invoke) exactly like any script panic.
+    fn violation(&self, op: Violation<'_>) -> ! {
+        let script = self.script_name();
+        let callback = self.callback.trait_name();
+        let entity = self.entity;
+        let (attempt, clause) = op.describe();
+        panic!(
+            "declared Rust script `{script}` tried to {attempt} in {callback} on {entity:?}, but \
+             its `#[script(access(..))]` does not declare it; add `{clause}` to the access list \
+             on `{script}`",
+        );
+    }
+
+    /// Raise the designed diagnostic for a whole-world structural operation `op`
+    /// that has no sound declared form, appending `guidance` on where to move it.
+    fn structural_violation(&self, op: &str, guidance: &str) -> ! {
+        let script = self.script_name();
+        let callback = self.callback.trait_name();
+        let entity = self.entity;
+        panic!(
+            "declared Rust script `{script}` called `{op}` in {callback} on {entity:?}, which has \
+             no sound declared-access form; {guidance}",
+        );
+    }
+
+    /// Enforce that component `id` (named `name`) is declared readable (a read, or
+    /// the stronger write), raising the designed violation otherwise.
+    fn require_readable(&self, id: ComponentTypeId, name: &str) {
         let access = self.access();
-        assert!(
-            access.component_reads().contains(&id) || access.component_writes().contains(&id),
-            "declared Rust script accessed component id {id:?} for reading but did not declare \
-             it; add it to `#[script(access(read(..)))]`",
-        );
+        if !(access.component_reads().contains(&id) || access.component_writes().contains(&id)) {
+            self.violation(Violation::ComponentRead(name));
+        }
     }
 
-    /// Panic unless `id` is declared writable.
-    fn require_writable(&self, id: ComponentTypeId) {
-        assert!(
-            self.access().component_writes().contains(&id),
-            "declared Rust script accessed component id {id:?} for writing but did not declare \
-             it; add it to `#[script(access(write(..)))]`",
-        );
+    /// Enforce that component `id` (named `name`) is declared writable, raising
+    /// the designed violation otherwise.
+    fn require_writable(&self, id: ComponentTypeId, name: &str) {
+        if !self.access().component_writes().contains(&id) {
+            self.violation(Violation::ComponentWrite(name));
+        }
     }
 
-    /// Panic unless `tid` is declared readable as a resource.
-    fn require_resource_read(&self, tid: TypeId) {
+    /// Enforce that resource `tid` (named `name`) is declared readable, raising
+    /// the designed violation otherwise.
+    fn require_resource_read(&self, tid: TypeId, name: &str) {
         let access = self.access();
-        assert!(
-            access.resource_reads().contains(&tid) || access.resource_writes().contains(&tid),
-            "declared Rust script read a resource it did not declare; add it to \
-             `#[script(access(resource_read(..)))]`",
-        );
+        if !(access.resource_reads().contains(&tid) || access.resource_writes().contains(&tid)) {
+            self.violation(Violation::ResourceRead(name));
+        }
     }
 
-    /// Panic unless `tid` is declared writable as a resource.
-    fn require_resource_write(&self, tid: TypeId) {
-        assert!(
-            self.access().resource_writes().contains(&tid),
-            "declared Rust script wrote a resource it did not declare; add it to \
-             `#[script(access(resource_write(..)))]`",
-        );
+    /// Enforce that resource `tid` (named `name`) is declared writable, raising
+    /// the designed violation otherwise.
+    fn require_resource_write(&self, tid: TypeId, name: &str) {
+        if !self.access().resource_writes().contains(&tid) {
+            self.violation(Violation::ResourceWrite(name));
+        }
+    }
+
+    /// The first live entity whose `Name` (column `id`) equals `name`, ascending
+    /// by entity index - the declared-arm form of [`ScriptCtx::find_node`],
+    /// equivalent to the exclusive arm's `all_entities` scan.
+    ///
+    /// Sound because: the runner widens the node's access with
+    /// `world_structural_allocation_read` and `entity_allocator_read`, so no table
+    /// moves and liveness is serialized against structural writers; reading the
+    /// `Name` column requires `read(Name)`, enforced up front (else the designed
+    /// violation names `Name`). Scanning the `Name`-bearing tables and taking the
+    /// smallest-index match reproduces the exclusive `all_entities().find(..)`
+    /// order exactly.
+    ///
+    /// # Safety
+    ///
+    /// `self.cell` wraps the live world and `id` is the host `Name` column.
+    unsafe fn find_named(&self, id: ComponentTypeId, name: &str) -> Option<Entity> {
+        self.require_readable(id, "Name");
+        // SAFETY: `world_structural_allocation_read` is declared (widened by the
+        // runner), so the archetype set is immutable for this parallel window.
+        let archetypes = unsafe { self.cell.archetypes() };
+        let mut best: Option<Entity> = None;
+        for table in archetypes.tables_iter() {
+            if !table.has_component(id) {
+                continue;
+            }
+            for &entity in table.entities() {
+                // SAFETY: `read(Name)` is declared (checked above); the projected
+                // pointer addresses a live `Name` element for `entity` (the module
+                // seam guarantees `id` is that column), valid while no structural
+                // mutation runs (none does in this window).
+                let is_match = unsafe { self.cell.get_component_ptr_by_id(entity, id) }
+                    .is_some_and(|ptr| unsafe { (*ptr.cast::<Name>()).0.as_str() == name });
+                if is_match && best.is_none_or(|b| entity.index() < b.index()) {
+                    best = Some(entity);
+                }
+            }
+        }
+        best
     }
 }
 
@@ -198,17 +348,21 @@ impl ScriptCtx {
 
     /// Build a **declared-access** context for `entity`: it may reach only the
     /// components and resources `access` declares (plus the script's own
-    /// column). Any out-of-view access panics crudely - see the
-    /// [world-view docs](ScriptCtx#world-views-exclusive-vs-declared).
+    /// column). Any out-of-view access raises the designed [`Violation`]
+    /// diagnostic - see the
+    /// [world-view docs](ScriptCtx#world-views-exclusive-vs-declared). The
+    /// `script_name` and `callback` are carried solely so that diagnostic can
+    /// name the offending script and lifecycle callback.
     ///
     /// # Safety
     ///
     /// The caller (the declared parallel runner) upholds the
     /// [type-level invariant](ScriptCtx#safety-invariant): `cell` wraps a live
     /// `World`, `access` is the live `Access` the scheduler is enforcing for
-    /// this dispatch, and `components` is a live resolver - all outliving every
-    /// use of the returned context, none otherwise aliased for its declared
-    /// projection.
+    /// this dispatch, `script_name` is a live `str`, and `components` is a live
+    /// resolver - all outliving every use of the returned context, none
+    /// otherwise aliased for its declared projection.
+    #[allow(clippy::too_many_arguments)]
     pub unsafe fn new_declared(
         entity: Entity,
         delta_time: f32,
@@ -217,6 +371,8 @@ impl ScriptCtx {
         cell: UnsafeWorldCell<'_>,
         access: &Access,
         components: &ComponentIds,
+        script_name: &str,
+        callback: Callback,
     ) -> Self {
         // The cell and access are stored with erased lifetimes behind raw
         // pointers, exactly as `world`/`components` are; the caller's invariant
@@ -230,6 +386,9 @@ impl ScriptCtx {
             world: CtxWorld::Declared(DeclaredView {
                 cell,
                 access: access as *const Access,
+                entity,
+                script_name: script_name as *const str,
+                callback,
             }),
             components: components as *const ComponentIds,
         }
@@ -289,14 +448,26 @@ impl ScriptCtx {
         self.ids().resolve_in::<T>(self.component_registry())
     }
 
-    /// Shared raw pointer to component `id` on `node`, gated by the declared
-    /// access in the declared arm (undeclared read panics).
-    fn component_ptr(&self, node: Entity, id: ComponentTypeId) -> Option<*const u8> {
+    /// The declared view if this context is access-carrying, else `None` (the
+    /// exclusive arm). Lets the structural-command and hierarchy submodules take a
+    /// declared-specific path - a designed violation, or a gated projection -
+    /// without reaching into [`CtxWorld`] themselves.
+    fn declared_view(&self) -> Option<DeclaredView> {
+        match self.world {
+            CtxWorld::Exclusive(_) => None,
+            CtxWorld::Declared(view) => Some(view),
+        }
+    }
+
+    /// Shared raw pointer to component `id` (named `name`) on `node`, gated by the
+    /// declared access in the declared arm (an undeclared read raises the designed
+    /// [`Violation`] naming `name`).
+    fn component_ptr(&self, node: Entity, id: ComponentTypeId, name: &str) -> Option<*const u8> {
         match self.world {
             // SAFETY: exclusive world borrow for `&self`.
             CtxWorld::Exclusive(world) => unsafe { (*world).get_component_ptr_by_id(node, id) },
             CtxWorld::Declared(view) => {
-                view.require_readable(id);
+                view.require_readable(id, name);
                 // SAFETY: read is declared (checked above), the scheduler
                 // serializes any writer of `id`, and the cell wraps the live
                 // world; the projection forms no `&World`.
@@ -305,15 +476,21 @@ impl ScriptCtx {
         }
     }
 
-    /// Exclusive raw pointer to component `id` on `node`, gated by the declared
-    /// access in the declared arm (undeclared write panics).
-    fn component_ptr_mut(&mut self, node: Entity, id: ComponentTypeId) -> Option<*mut u8> {
+    /// Exclusive raw pointer to component `id` (named `name`) on `node`, gated by
+    /// the declared access in the declared arm (an undeclared write raises the
+    /// designed [`Violation`] naming `name`).
+    fn component_ptr_mut(
+        &mut self,
+        node: Entity,
+        id: ComponentTypeId,
+        name: &str,
+    ) -> Option<*mut u8> {
         match self.world {
             // SAFETY: `&mut self` grants the unique world access the exclusive
             // `get_component_ptr_mut_by_id` demands.
             CtxWorld::Exclusive(world) => unsafe { (*world).get_component_ptr_mut_by_id(node, id) },
             CtxWorld::Declared(view) => {
-                view.require_writable(id);
+                view.require_writable(id, name);
                 // SAFETY: write is declared (checked above); the scheduler makes
                 // this the unique writer of `id`, so the projected `*mut` aliases
                 // nothing another non-conflicting worker can reach.
@@ -322,26 +499,30 @@ impl ScriptCtx {
         }
     }
 
-    /// Whether `node` carries component `id`, gated in the declared arm.
-    fn has_component(&self, node: Entity, id: ComponentTypeId) -> bool {
+    /// Whether `node` carries component `id` (named `name`), gated in the declared
+    /// arm. Presence is derived from the archetype membership, which the module
+    /// seam treats as a read of `id`'s column - so a declared script must declare
+    /// `read(name)`; otherwise the designed [`Violation`] naming `name` is raised.
+    fn has_component(&self, node: Entity, id: ComponentTypeId, name: &str) -> bool {
         match self.world {
             // SAFETY: exclusive world borrow for `&self`.
             CtxWorld::Exclusive(world) => unsafe { (*world).has_component_by_id(node, id) },
             CtxWorld::Declared(view) => {
-                view.require_readable(id);
+                view.require_readable(id, name);
                 // SAFETY: read is declared; cell wraps the live world.
                 unsafe { view.cell.has_component_by_id(node, id) }
             }
         }
     }
 
-    /// Shared access to resource `T`, gated in the declared arm.
+    /// Shared access to resource `T`, gated in the declared arm (an undeclared
+    /// read raises the designed [`Violation`] naming `T`'s `type_name`).
     fn resource_ref<T: Resource>(&self) -> Option<&T> {
         match self.world {
             // SAFETY: exclusive world borrow for `&self`.
             CtxWorld::Exclusive(world) => unsafe { (*world).get_resource::<T>() },
             CtxWorld::Declared(view) => {
-                view.require_resource_read(TypeId::of::<T>());
+                view.require_resource_read(TypeId::of::<T>(), std::any::type_name::<T>());
                 // SAFETY: read is declared; the scheduler serializes any writer
                 // of `T`; cell wraps the live world.
                 unsafe { view.cell.get_resource::<T>() }
@@ -349,13 +530,14 @@ impl ScriptCtx {
         }
     }
 
-    /// Exclusive access to resource `T`, gated in the declared arm.
+    /// Exclusive access to resource `T`, gated in the declared arm (an undeclared
+    /// write raises the designed [`Violation`] naming `T`'s `type_name`).
     fn resource_mut_ref<T: Resource>(&mut self) -> Option<&mut T> {
         match self.world {
             // SAFETY: `&mut self` grants unique world access.
             CtxWorld::Exclusive(world) => unsafe { (*world).get_resource_mut::<T>() },
             CtxWorld::Declared(view) => {
-                view.require_resource_write(TypeId::of::<T>());
+                view.require_resource_write(TypeId::of::<T>(), std::any::type_name::<T>());
                 // SAFETY: write is declared; the scheduler makes this the unique
                 // accessor of `T`; cell wraps the live world.
                 unsafe { view.cell.get_resource_mut::<T>() }
@@ -376,29 +558,34 @@ impl ScriptCtx {
     }
 
     /// The whole world as a shared borrow, for operations that inspect
-    /// world-global state not expressible as declared access (name/id lookups).
-    /// The declared arm has no sound path to it and panics crudely.
+    /// world-global state (name/id lookups). Every declared caller now has a
+    /// gated declared form, so the declared arm here is a designed-violation
+    /// fallback only.
     fn whole_world_ref(&self, op: &str) -> &World {
         match self.world {
             // SAFETY: exclusive world borrow for `&self`.
             CtxWorld::Exclusive(world) => unsafe { &*world },
-            CtxWorld::Declared(_) => panic!(
-                "declared Rust script called `{op}`, which needs whole-world access not \
-                 expressible as declared access; it is unavailable to access-carrying scripts",
+            CtxWorld::Declared(view) => view.structural_violation(
+                op,
+                "it needs whole-world access with no sound declared form; use the gated declared \
+                 query instead, or run this from a world-exclusive callback.",
             ),
         }
     }
 
     /// The whole world as an exclusive borrow, for structural operations that
-    /// mutate world-global state immediately. The declared arm panics crudely
-    /// (its structural commands are instead deferred to the flush barrier).
+    /// mutate world-global state immediately. Structural commands from a declared
+    /// script are instead deferred to the flush barrier, so the declared arm here
+    /// is a designed-violation fallback only.
     fn whole_world_mut(&mut self, op: &str) -> &mut World {
         match self.world {
             // SAFETY: `&mut self` grants unique world access.
             CtxWorld::Exclusive(world) => unsafe { &mut *world },
-            CtxWorld::Declared(_) => panic!(
-                "declared Rust script called `{op}`, which mutates the whole world immediately; \
-                 it is unavailable to access-carrying scripts (defer via a command instead)",
+            CtxWorld::Declared(view) => view.structural_violation(
+                op,
+                "it mutates the whole world immediately, which cannot run concurrently with other \
+                 declared scripts; defer it via a structural command, or run it from a \
+                 world-exclusive callback.",
             ),
         }
     }

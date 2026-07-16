@@ -25,6 +25,23 @@ impl World {
         unsafe { std::ptr::addr_of!((*world).component_registry) }
     }
 
+    /// Raw pointer to the authored-id -> entity map via field projection, without
+    /// forming `&World`.
+    ///
+    /// # Safety
+    ///
+    /// `world` must point to a valid, initialized `World`, and the caller must
+    /// not hold a mutable reference to the `id_to_entity` field concurrently. The
+    /// map is mutated only by structural writers (load-time id assignment,
+    /// instantiation clone, despawn cleanup); a declared-access reader that
+    /// declares world-structural-allocation read is serialized against every such
+    /// writer, so a shared projection is sound during a parallel dispatch window.
+    pub(crate) unsafe fn id_to_entity_raw(
+        world: *const World,
+    ) -> *const std::collections::HashMap<uuid::Uuid, Entity> {
+        unsafe { std::ptr::addr_of!((*world).id_to_entity) }
+    }
+
     /// Locate an entity's `(archetype, row)` by reading only the `entities`
     /// allocator field through a raw pointer, without forming `&World`.
     ///

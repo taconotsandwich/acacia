@@ -192,6 +192,8 @@ pub(crate) unsafe fn invoke_callback_declared(
             cell,
             access,
             ids,
+            script_name,
+            callback,
         )
     };
 

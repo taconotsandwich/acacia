@@ -20,6 +20,15 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                     world.despawn_recursive(entity);
                 }
             }
+            CoreCommand::DespawnDelayed { entity, delay_secs } => {
+                // Mirror the ECS `DespawnDelayedCommand`: only a still-alive
+                // entity gets a timer (an earlier command in this same drain may
+                // have despawned it). The caller captured the subtree at call
+                // time and enqueued one command per node.
+                if world.is_alive(entity) {
+                    world.push_delayed_destroy(entity, delay_secs);
+                }
+            }
             CoreCommand::SetParent { child, parent } => {
                 if world.validate_parent_assignment(child, parent).is_ok()
                     && crate::node_guard::edge_allowed(world, child, parent)
