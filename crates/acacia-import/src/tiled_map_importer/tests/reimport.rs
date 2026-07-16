@@ -40,3 +40,70 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
+
+#[test]
+fn external_tileset_no_op_reimport_keeps_ids_and_hashes_stable() {
+    let dir = make_temp_dir();
+    let cache_dir = make_temp_dir();
+    write_solid_png(&dir.join("terrain.png"), 16, 16, [100, 150, 200, 255]);
+    fs::write(
+        dir.join("terrain.tsj"),
+        r#"{
+            "name": "Terrain",
+            "tilewidth": 8,
+            "tileheight": 8,
+            "tilecount": 4,
+            "columns": 2,
+            "image": "terrain.png"
+        }"#,
+    )
+    .expect("write external tileset");
+    let map_path = dir.join("level.tmj");
+    fs::write(
+        &map_path,
+        r#"{
+            "orientation": "orthogonal",
+            "renderorder": "right-down",
+            "width": 2,
+            "height": 1,
+            "tilewidth": 8,
+            "tileheight": 8,
+            "tilesets": [{"firstgid": 1, "source": "terrain.tsj"}],
+            "layers": [{"type": "tilelayer", "id": 1, "name": "ground",
+                        "width": 2, "height": 1, "data": [1, 4]}]
+        }"#,
+    )
+    .expect("write map");
+
+    let asset_id = AssetId::new();
+    let import = || {
+        let mut ctx = ImportContext::new(
+            asset_id,
+            map_path.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
+        TiledMapImporter
+            .import(&mut ctx)
+            .expect("import external map")
+    };
+    let first = import();
+    let second = import();
+    let signature = |result: &ImportResult| {
+        result
+            .outputs
+            .iter()
+            .map(|output| {
+                (
+                    output.asset_id,
+                    output.subasset.clone(),
+                    output.output_hash.clone(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(first.output_hash, second.output_hash);
+    assert_eq!(signature(&first), signature(&second));
+
+    fs::remove_dir_all(&dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}

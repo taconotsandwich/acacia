@@ -44,7 +44,7 @@ pub(super) fn emit_tile_layer_data(
             let cell_count = tile_layer.data.len();
             let mut emitted_for_layer = 0usize;
             for (ts_idx, ts) in tileset_infos.iter().enumerate() {
-                // External / unresolved tilesets contribute no real data.
+                // Empty tilesets contribute no tile range.
                 if ts.tile_count == 0 {
                     continue;
                 }
@@ -170,14 +170,12 @@ pub(super) fn emit_tile_layer_data(
 
             if emitted_for_layer == 0 {
                 // The layer had GIDs but none of them resolved against
-                // any tileset (e.g. all-external map). Surface that to
-                // help diagnose missing tileset configuration.
+                // any tileset. Surface that to help diagnose bad GID ranges.
                 let any_non_empty = tile_layer.data.iter().any(|&g| g != 0);
                 if any_non_empty {
                     tracing::warn!(
                         "Layer '{}': no GIDs resolved against any tileset; no tile data \
-                         was emitted. This usually means the map references external \
-                         tilesets that are not yet fully supported.",
+                         was emitted. Check the map's firstgid and tilecount ranges.",
                         tile_layer.name
                     );
                 }

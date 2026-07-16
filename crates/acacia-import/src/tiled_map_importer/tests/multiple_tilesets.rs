@@ -243,3 +243,119 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
+
+#[test]
+fn tile_layer_dispatches_across_embedded_and_external_tilesets() {
+    let dir = make_temp_dir();
+    let cache_dir = make_temp_dir();
+    write_solid_png(&dir.join("embedded.png"), 16, 16, [80, 160, 80, 255]);
+    write_solid_png(&dir.join("external.png"), 16, 16, [200, 80, 80, 255]);
+    fs::write(
+        dir.join("external.tsj"),
+        r#"{
+            "name": "External",
+            "tilewidth": 8,
+            "tileheight": 8,
+            "tilecount": 4,
+            "columns": 2,
+            "image": "external.png"
+        }"#,
+    )
+    .expect("write external tileset");
+
+    let map_path = dir.join("mixed.tmj");
+    fs::write(
+        &map_path,
+        r#"{
+            "orientation": "orthogonal",
+            "renderorder": "right-down",
+            "width": 3,
+            "height": 1,
+            "tilewidth": 8,
+            "tileheight": 8,
+            "tilesets": [
+                {
+                    "firstgid": 1,
+                    "name": "Embedded",
+                    "tilewidth": 8,
+                    "tileheight": 8,
+                    "tilecount": 4,
+                    "columns": 2,
+                    "image": "embedded.png",
+                    "imagewidth": 16,
+                    "imageheight": 16
+                },
+                {"firstgid": 5, "source": "external.tsj"}
+            ],
+            "layers": [{
+                "type": "tilelayer",
+                "id": 1,
+                "name": "ground",
+                "width": 3,
+                "height": 1,
+                "data": [1, 5, 8]
+            }]
+        }"#,
+    )
+    .expect("write mixed map");
+
+    let mut ctx = make_ctx(&map_path, &cache_dir);
+    let result = TiledMapImporter.import(&mut ctx).expect("import mixed map");
+    assert_eq!(
+        result
+            .outputs
+            .iter()
+            .filter(|output| output.type_name == "Texture")
+            .count(),
+        2
+    );
+    assert_eq!(
+        result
+            .outputs
+            .iter()
+            .filter(|output| output.type_name == "Tileset")
+            .count(),
+        2
+    );
+    assert_eq!(
+        result
+            .outputs
+            .iter()
+            .filter(|output| output.type_name == "TileData")
+            .count(),
+        2
+    );
+    for fragment in ["tileset/1", "tileset/5"] {
+        assert_eq!(
+            result
+                .outputs
+                .iter()
+                .find(|output| output.subasset.as_deref() == Some(fragment))
+                .unwrap_or_else(|| panic!("missing {fragment}"))
+                .asset_id,
+            ctx.subasset_id(fragment)
+        );
+    }
+
+    let node_output = result
+        .outputs
+        .iter()
+        .find(|output| output.type_name == "Node")
+        .expect("Node output");
+    let node_text = fs::read_to_string(&node_output.output_path).expect("read Node output");
+    let node = acacia_node::parse_node_file(&node_text).expect("parse Node output");
+    let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap")
+        .expect("tilemap key")
+        .descriptor_id()
+        .to_string();
+    assert_eq!(
+        node.nodes
+            .iter()
+            .filter(|node| node.components.contains_key(&tilemap_key))
+            .count(),
+        2
+    );
+
+    fs::remove_dir_all(&dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}

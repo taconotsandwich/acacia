@@ -1,108 +1,271 @@
 use super::*;
 
+use acacia_tilemap::loader::TilesetLoader;
+use acacia_tilemap::tileset::TileCollision;
+use glam::Vec2;
+
 use super::support::{make_ctx, make_temp_dir, write_solid_png};
 
-// -----------------------------------------------------------------------
-// Test 4: External tileset ref records input dependency for tsj
-// -----------------------------------------------------------------------
-
 #[test]
-fn external_tileset_ref_records_input_dependency_for_tsj() {
+fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
     let dir = make_temp_dir();
     let cache_dir = make_temp_dir();
+    let map_dir = dir.join("maps");
+    let metadata_dir = dir.join("tilesets").join("world");
+    let image_dir = dir.join("images");
+    fs::create_dir_all(&map_dir).expect("create map directory");
+    fs::create_dir_all(&metadata_dir).expect("create metadata directory");
+    fs::create_dir_all(&image_dir).expect("create image directory");
 
-    // Write a fake terrain.tsj file.
-    let tsj_content = r#"{
+    write_solid_png(&image_dir.join("terrain.png"), 20, 20, [100, 150, 200, 255]);
+    let metadata_path = metadata_dir.join("terrain.tsj");
+    fs::write(
+        &metadata_path,
+        r#"{
             "name": "Terrain",
-            "tilewidth": 16,
-            "tileheight": 16,
-            "tilecount": 4,
-            "columns": 2,
-            "image": "terrain.png",
-            "imagewidth": 32,
-            "imageheight": 32,
-            "tiles": []
-        }"#;
-    fs::write(dir.join("terrain.tsj"), tsj_content).expect("write tsj");
-    write_solid_png(&dir.join("terrain.png"), 32, 32, [100, 150, 200, 255]);
+            "tilewidth": 8,
+            "tileheight": 8,
+            "spacing": 2,
+            "margin": 1,
+            "image": "../../images/terrain.png",
+            "tiles": [{
+                "id": 0,
+                "properties": [
+                    {"name": "walkable", "type": "bool", "value": false}
+                ],
+                "objectgroup": {"objects": [
+                    {"id": 1, "x": 0, "y": 0, "width": 8, "height": 8}
+                ]}
+            }]
+        }"#,
+    )
+    .expect("write TSJ");
 
-    let map_json = r#"{
+    let map_path = map_dir.join("level.tmj");
+    fs::write(
+        &map_path,
+        r#"{
             "tiledversion": "1.10.0",
             "orientation": "orthogonal",
             "renderorder": "right-down",
-            "width": 4,
-            "height": 4,
-            "tilewidth": 16,
-            "tileheight": 16,
+            "width": 2,
+            "height": 2,
+            "tilewidth": 8,
+            "tileheight": 8,
             "infinite": false,
-            "tilesets": [{"firstgid": 1, "source": "terrain.tsj"}],
+            "tilesets": [{"firstgid": 1, "source": "../tilesets/world/terrain.tsj"}],
             "layers": [{
                 "type": "tilelayer",
                 "id": 1,
                 "name": "ground",
-                "width": 4,
-                "height": 4,
-                "data": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+                "width": 2,
+                "height": 2,
+                "data": [1, 2, 3, 4]
             }]
-        }"#;
-    let map_path = dir.join("level.tmj");
-    fs::write(&map_path, map_json).expect("write tmj");
+        }"#,
+    )
+    .expect("write TMJ");
 
-    // Verify input_files_for records the tsj dependency.
-    let input_files = TiledMapImporter.input_files_for(&map_path, &dir);
-    assert!(
-        input_files.iter().any(|p| p.ends_with("terrain.tsj")),
-        "input_files_for should include terrain.tsj, got: {input_files:?}"
+    let expected_metadata = map_dir.join("../tilesets/world/terrain.tsj");
+    let expected_image = map_dir.join("../tilesets/world/../../images/terrain.png");
+    assert_eq!(
+        TiledMapImporter.input_files_for(&map_path, &dir),
+        vec![expected_metadata.clone(), expected_image.clone()]
     );
 
-    // Run the importer. External tilesets currently resolve to no
-    // usable data (full external-tileset parsing is a follow-on), so
-    // multi-tileset dispatch emits no Tilemap node for layers that
-    // reference only external tilesets. The import must still succeed,
-    // the .tsj dependency must be recorded, and the .node file must
-    // parse cleanly.
     let mut ctx = make_ctx(&map_path, &cache_dir);
     let result = TiledMapImporter
         .import(&mut ctx)
-        .expect("import should succeed");
+        .expect("import external-only TMJ");
+    assert!(ctx.input_files.contains(&expected_metadata));
+    assert!(ctx.input_files.contains(&expected_image));
 
-    // The Node output should exist and parse.
-    let node_output = result
+    assert_eq!(
+        result
+            .outputs
+            .iter()
+            .filter(|output| output.type_name == "Texture")
+            .count(),
+        1
+    );
+    assert_eq!(
+        result
+            .outputs
+            .iter()
+            .filter(|output| output.type_name == "Sprite")
+            .count(),
+        4
+    );
+    assert_eq!(
+        result
+            .outputs
+            .iter()
+            .filter(|output| output.type_name == "TileData")
+            .count(),
+        1
+    );
+    assert_eq!(
+        result
+            .outputs
+            .iter()
+            .find(|output| output.subasset.as_deref() == Some("texture/1"))
+            .expect("texture/1")
+            .asset_id,
+        ctx.subasset_id("texture/1")
+    );
+    let tileset_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "Node")
-        .unwrap();
-    let node_text = String::from_utf8(fs::read(&node_output.output_path).unwrap()).unwrap();
-    let node_file: NodeFile = acacia_node::parse_node_file(&node_text).expect("parse node toml");
-    acacia_node::load::resolve_typed_node_dimensions(&node_file)
-        .expect("emitted node file passes strict v1 dimension validation");
+        .find(|output| output.subasset.as_deref() == Some("tileset/1"))
+        .expect("tileset/1");
+    assert_eq!(tileset_output.asset_id, ctx.subasset_id("tileset/1"));
 
-    // No Tilemap child node should be emitted, because the only tileset
-    // is external/unresolved and so contributes no per-tileset slice.
-    let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap")
-        .unwrap()
-        .descriptor_id()
-        .to_string();
-    assert!(
-        node_file
-            .nodes
-            .iter()
-            .all(|n| !n.components.contains_key(&tilemap_key)),
-        "external-only tileset should not produce a Tilemap node (full external \
-             tileset support is a follow-on)"
+    let bytes = fs::read(&tileset_output.output_path).expect("read emitted tileset");
+    let mut load_ctx = LoadContext::new(ctx.asset_id);
+    let tileset = TilesetLoader
+        .load(&bytes, &mut load_ctx)
+        .expect("load emitted tileset");
+    assert_eq!(tileset.tiles.len(), 4);
+    assert_eq!(tileset.tiles[0].sprite_rect.min, Vec2::new(1.0, 1.0));
+    assert_eq!(tileset.tiles[1].sprite_rect.min, Vec2::new(11.0, 1.0));
+    assert_eq!(tileset.tiles[0].collision, Some(TileCollision::Full));
+    assert_eq!(
+        tileset.tiles[0].properties.get("walkable"),
+        Some(&toml::Value::Boolean(false))
     );
 
-    // No TileData output should be emitted either.
-    let tiledata_count = result
-        .outputs
+    let node_file = emitted_node(&result);
+    let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap")
+        .expect("tilemap key")
+        .descriptor_id()
+        .to_string();
+    let tilemap_node = node_file
+        .nodes
         .iter()
-        .filter(|o| o.type_name == "TileData")
-        .count();
+        .find(|node| node.components.contains_key(&tilemap_key))
+        .expect("external-only map should emit a Tilemap node");
+    let tileset_field = FieldId::from_component_field(
+        &DescriptorKey::new("acacia.render2d.Tilemap").expect("tilemap key"),
+        "Tileset",
+    )
+    .to_string();
+    let fields = tilemap_node
+        .components
+        .get(&tilemap_key)
+        .and_then(|component| component.get("fields"))
+        .and_then(toml::Value::as_table)
+        .expect("tilemap fields");
     assert_eq!(
-        tiledata_count, 0,
-        "external-only tileset should not emit any TileData blobs"
+        fields.get(&tileset_field).and_then(toml::Value::as_str),
+        Some(tileset_output.asset_id.to_string().as_str())
     );
 
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
+}
+
+#[test]
+fn external_only_tmx_resolves_tsx_and_emits_usable_tilemap() {
+    let dir = make_temp_dir();
+    let cache_dir = make_temp_dir();
+    let map_dir = dir.join("maps");
+    let metadata_dir = dir.join("tilesets");
+    let image_dir = metadata_dir.join("art");
+    fs::create_dir_all(&map_dir).expect("create map directory");
+    fs::create_dir_all(&image_dir).expect("create image directory");
+
+    write_solid_png(&image_dir.join("dungeon.png"), 16, 8, [80, 60, 40, 255]);
+    fs::write(
+        metadata_dir.join("dungeon.tsx"),
+        r#"<tileset name="Dungeon" tilewidth="8" tileheight="8" tilecount="2" columns="2">
+            <image source="art/dungeon.png"/>
+        </tileset>"#,
+    )
+    .expect("write TSX");
+    let map_path = map_dir.join("level.tmx");
+    fs::write(
+        &map_path,
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<map tiledversion="1.10.0" orientation="orthogonal" renderorder="right-down"
+     width="2" height="1" tilewidth="8" tileheight="8" infinite="0">
+  <tileset firstgid="1" source="../tilesets/dungeon.tsx"/>
+  <layer id="1" name="ground" width="2" height="1">
+    <data encoding="csv">1,2</data>
+  </layer>
+</map>"#,
+    )
+    .expect("write TMX");
+
+    let mut ctx = make_ctx(&map_path, &cache_dir);
+    let result = TiledMapImporter
+        .import(&mut ctx)
+        .expect("import external-only TMX");
+    assert!(result
+        .outputs
+        .iter()
+        .any(|output| output.subasset.as_deref() == Some("tileset/1")));
+    assert!(result
+        .outputs
+        .iter()
+        .any(|output| output.type_name == "TileData"));
+    let node = emitted_node(&result);
+    let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap")
+        .expect("tilemap key")
+        .descriptor_id()
+        .to_string();
+    assert!(node
+        .nodes
+        .iter()
+        .any(|node| node.components.contains_key(&tilemap_key)));
+
+    fs::remove_dir_all(&dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+#[test]
+fn malformed_external_tileset_reports_metadata_path() {
+    let dir = make_temp_dir();
+    let cache_dir = make_temp_dir();
+    fs::write(dir.join("broken.tsj"), r#"{"name":"Broken","#).expect("write malformed TSJ");
+    let map_path = dir.join("level.tmj");
+    fs::write(
+        &map_path,
+        r#"{
+            "orientation": "orthogonal",
+            "renderorder": "right-down",
+            "width": 1,
+            "height": 1,
+            "tilewidth": 8,
+            "tileheight": 8,
+            "tilesets": [{"firstgid": 1, "source": "broken.tsj"}],
+            "layers": [{"type": "tilelayer", "id": 1, "name": "ground",
+                        "width": 1, "height": 1, "data": [1]}]
+        }"#,
+    )
+    .expect("write map");
+
+    let mut ctx = make_ctx(&map_path, &cache_dir);
+    let error = TiledMapImporter
+        .import(&mut ctx)
+        .err()
+        .expect("malformed external metadata should fail");
+    let message = error.to_string();
+    assert!(message.contains("failed to parse external Tiled tileset"));
+    assert!(message.contains("broken.tsj"));
+
+    fs::remove_dir_all(&dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+fn emitted_node(result: &ImportResult) -> NodeFile {
+    let output = result
+        .outputs
+        .iter()
+        .find(|output| output.type_name == "Node")
+        .expect("Node output");
+    let text = fs::read_to_string(&output.output_path).expect("read Node output");
+    let node = acacia_node::parse_node_file(&text).expect("parse Node output");
+    acacia_node::load::resolve_typed_node_dimensions(&node)
+        .expect("Node output passes strict dimension validation");
+    node
 }
