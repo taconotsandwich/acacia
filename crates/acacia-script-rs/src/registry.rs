@@ -27,7 +27,7 @@
 
 use std::collections::HashMap;
 
-use acacia_ecs::ComponentTypeId;
+use acacia_ecs::{Access, ComponentTypeId};
 use acacia_scripting_core::{CallbackMask, ScriptTypeId};
 
 use crate::abi::{
@@ -148,6 +148,7 @@ pub struct ScriptTypeEntry {
     fields: Vec<ScriptFieldInfo>,
     default_fields_toml: String,
     component_type_id: Option<ComponentTypeId>,
+    resolved_access: Option<Access>,
 }
 
 impl ScriptTypeEntry {
@@ -249,6 +250,19 @@ impl ScriptTypeEntry {
     /// `None` until [`crate::storage::register_script_components`] assigns it.
     pub fn component_type_id(&self) -> Option<ComponentTypeId> {
         self.component_type_id
+    }
+
+    /// This script's resolved [`Access`] - its declared name lists validated and
+    /// mapped to the real engine ids ([`ComponentTypeId`]s and resource
+    /// [`TypeId`](std::any::TypeId)s), plus the implicit `&mut self` write of its
+    /// own column. Built at wiring by [`crate::access::resolve_script_access`] and
+    /// consumed by the parallel runner (commit 12) for conflict detection.
+    ///
+    /// `None` for an *exclusive* script ([`Self::is_exclusive`]): a script with no
+    /// declared access is run alone, so no `Access` is built for it. Also `None`
+    /// before the resolution pass has run.
+    pub fn resolved_access(&self) -> Option<&Access> {
+        self.resolved_access.as_ref()
     }
 }
 
@@ -386,6 +400,24 @@ impl NativeScriptRegistry {
             None => Err(RegistryError::NotRegistered { id: script }),
         }
     }
+
+    /// Store a script's resolved [`Access`] into its entry. Called by
+    /// [`crate::access::resolve_script_access`] once it has validated and mapped
+    /// the script's declared name lists. Errors if no script with `script` is
+    /// registered.
+    pub fn assign_resolved_access(
+        &mut self,
+        script: ScriptTypeId,
+        access: Access,
+    ) -> Result<(), RegistryError> {
+        match self.by_id.get_mut(&script) {
+            Some(entry) => {
+                entry.resolved_access = Some(access);
+                Ok(())
+            }
+            None => Err(RegistryError::NotRegistered { id: script }),
+        }
+    }
 }
 
 /// Canonical array index for a callback, matching [`Callback::ALL`] order.
@@ -492,6 +524,7 @@ unsafe fn build_entry(record: &ScriptRecord) -> Result<ScriptTypeEntry, Registry
         fields,
         default_fields_toml,
         component_type_id: None,
+        resolved_access: None,
     })
 }
 

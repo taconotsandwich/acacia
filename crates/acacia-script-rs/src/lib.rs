@@ -56,6 +56,7 @@
 //! ```
 
 pub mod abi;
+pub mod access;
 pub mod attach;
 pub mod callbacks;
 pub mod ctx;
@@ -97,6 +98,7 @@ pub use abi::{
     DropThunk, FieldKind, FieldMeta, OptCallbackThunk, ScriptManifest, ScriptRecord,
     ScriptsManifestFn, SCRIPTS_MANIFEST_SYMBOL, SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_VERSION,
 };
+pub use access::{resolve_script_access, AccessAxis, AccessResolveError, ResourceAccessRegistry};
 pub use attach::{
     attach_pending_native_scripts, NativeAttachError, NativeAttachFailure, NativeAttachReport,
 };

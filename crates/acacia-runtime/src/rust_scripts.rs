@@ -52,12 +52,13 @@ mod wiring {
     use acacia_script_rs::{
         attach_pending_native_scripts, install_native_script_teardown_observer,
         native_script_attach_key, native_script_fixed_update_key, native_script_late_update_key,
-        native_script_update_key, register_script_components, run_native_fixed_update,
-        run_native_late_update, run_native_update, ForeignClaim, ForeignClaimTable,
-        NativeScriptRegistry, ScriptManifest, ScriptsManifestFn, NATIVE_SCRIPT_ATTACH_PHASE,
-        NATIVE_SCRIPT_FIXED_UPDATE_PHASE, NATIVE_SCRIPT_LATE_UPDATE_PHASE,
-        NATIVE_SCRIPT_UPDATE_PHASE, SCRIPTS_MANIFEST_SYMBOL,
+        native_script_update_key, register_script_components, resolve_script_access,
+        run_native_fixed_update, run_native_late_update, run_native_update, ForeignClaim,
+        ForeignClaimTable, NativeScriptRegistry, ResourceAccessRegistry, ScriptManifest,
+        ScriptsManifestFn, NATIVE_SCRIPT_ATTACH_PHASE, NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
+        NATIVE_SCRIPT_LATE_UPDATE_PHASE, NATIVE_SCRIPT_UPDATE_PHASE, SCRIPTS_MANIFEST_SYMBOL,
     };
+    use acacia_scripting_core::time::TimeResource;
     use acacia_scripting_core::ScriptTypeMap;
 
     // Schedule set labels for the four native lifecycle systems. Distinct from the
@@ -190,6 +191,16 @@ mod wiring {
         register_script_components(&mut app.world, &mut registry)
             .map_err(|err| format!("failed to register native Rust-script components: {err}"))?;
 
+        // Resolve each script's declared access into a real `acacia_ecs::Access`,
+        // now that every script column exists (so a declaration naming a sibling
+        // script type resolves). A bad declaration is a hard boot error naming the
+        // script, the list, and the offending name. Exclusive scripts (no
+        // declared access) are left untouched - the runner runs them alone.
+        let resource_access = build_resource_access_registry();
+        resolve_script_access(&app.world, &mut registry, &resource_access).map_err(|err| {
+            format!("failed to resolve native Rust-script declared access: {err}")
+        })?;
+
         // Share the finished registry (Send + Sync via its fn-pointer thunks) into
         // the teardown observer and the four lifecycle runners.
         let handle = Arc::new(registry);
@@ -296,6 +307,24 @@ mod wiring {
         app.world
             .get_resource::<NativeScriptRegistryHandle>()
             .map(|handle| handle.0.clone())
+    }
+
+    /// Build the resource-name allowlist declared script access resolves against.
+    ///
+    /// The engine keys resources by [`TypeId`](std::any::TypeId) alone and has no
+    /// resource-name registry, so this is the one honest source of "which resource
+    /// does this name mean": a curated set of the engine's script-facing resources,
+    /// each registered under its canonical name with its real `TypeId`. A declared
+    /// resource name that is not here is a hard load error - v1 narrows resource
+    /// access to this known set, which grows as more resources are exposed. (No
+    /// per-resource engine change: the runtime, which can name every engine
+    /// resource, populates the set here.)
+    fn build_resource_access_registry() -> ResourceAccessRegistry {
+        let mut resources = ResourceAccessRegistry::new();
+        // Engine frame time - the canonical script-facing resource (a script reads
+        // it for delta/elapsed via `cx.resource::<TimeResource>()`).
+        resources.register::<TimeResource>("TimeResource");
+        resources
     }
 
     /// Build the cross-language collision seam from the managed script table.
