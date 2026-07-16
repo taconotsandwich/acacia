@@ -227,7 +227,7 @@ impl LineGpuResources {
         self.draws.len()
     }
 
-    pub fn render<'pass>(&'pass self, pass: &mut wgpu::RenderPass<'pass>) {
+    pub fn render(&self, pass: &mut wgpu::RenderPass<'_>) {
         if self.draws.is_empty() {
             return;
         }

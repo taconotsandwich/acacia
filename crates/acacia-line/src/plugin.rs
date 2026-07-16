@@ -2,13 +2,13 @@ use acacia_app::Plugin;
 use acacia_ecs::Phase;
 
 use crate::draw::{line_renderer_collect_draws, LineDrawLists};
+use crate::gpu::{prepare_line_gpu_resources, LineRenderTarget};
 use crate::line_renderer::{line_renderer_rebuild_meshes, LineRendererData};
+use crate::render_feature::ensure_line_render_feature;
 use crate::trail_renderer::{trail_renderer_update, TrailRendererData};
 
-/// Plugin that registers the LineRenderer3D and TrailRenderer3D components.
-/// GPU drawing is registered by the rendering integration layer; this plugin
-/// owns component registration, CPU mesh rebuilds, and frame-local draw command
-/// collection.
+/// Plugin that registers line and trail components, mesh preparation, and the
+/// transparent ribbon render feature.
 pub struct LinePlugin;
 
 impl Plugin for LinePlugin {
@@ -18,6 +18,9 @@ impl Plugin for LinePlugin {
         app.world
             .register_component::<TrailRendererData>("TrailRenderer3D");
         app.add_resource(LineDrawLists::new());
+        if app.world.get_resource::<LineRenderTarget>().is_none() {
+            app.add_resource(LineRenderTarget::default());
+        }
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "LineRendererRebuildMeshes",
@@ -38,6 +41,8 @@ impl Plugin for LinePlugin {
             "LineRendererRebuildMeshes",
             "LineRendererCollectDraws",
         );
+        app.add_exclusive_system(Phase::PreRender, ensure_line_render_feature);
+        app.add_exclusive_system(Phase::PreRender, prepare_line_gpu_resources);
     }
 }
 
@@ -46,6 +51,7 @@ mod tests {
     use super::*;
     use acacia_app::App;
     use acacia_ecs::GlobalTransform3D;
+    use acacia_render::RenderPipeline;
     use glam::Vec3;
 
     #[test]
@@ -147,5 +153,18 @@ mod tests {
         app.update();
 
         assert!(app.world.resource::<LineDrawLists>().transparent.is_empty());
+    }
+
+    #[test]
+    fn plugin_registers_render_feature_during_pre_render() {
+        let mut app = App::new();
+        app.add_resource(RenderPipeline::new());
+        app.add_plugin(LinePlugin);
+
+        app.update();
+
+        let pipeline = app.world.resource::<RenderPipeline>();
+        assert!(pipeline.has_feature(crate::LINE_RENDER_FEATURE_ID));
+        assert!(app.world.get_resource::<LineRenderTarget>().is_some());
     }
 }
