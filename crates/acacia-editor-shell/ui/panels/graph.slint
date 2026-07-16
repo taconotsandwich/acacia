@@ -329,6 +329,8 @@ export component GraphPanel inherits Rectangle {
             // special runtime HTML element. Paths scale in the same coordinate
             // space as the HTML raster.
             for wire in EditorBridge.graph-wire-rows: Path {
+                // Inert until commit 7's hit-test drives graph-hovered-wire-id.
+                property <bool> hovered: EditorBridge.graph-hovered-wire-id == wire.id;
                 x: root.pan-x;
                 y: root.pan-y;
                 width: EditorBridge.graph-surface-width * root.zoom * 1px;
@@ -337,8 +339,18 @@ export component GraphPanel inherits Rectangle {
                 viewbox-height: EditorBridge.graph-surface-height;
                 commands: wire.commands;
                 fill: transparent;
-                stroke: wire.selected ? Theme.accent : Theme.dim-text;
-                stroke-width: wire.selected ? 2px : 1px;
+                // Resting wires carry the source port's muted type tint; hover
+                // brightens that tint toward white; selection overrides with the
+                // white accent. Round caps keep thin strokes from looking frayed.
+                stroke: wire.selected
+                    ? Theme.accent
+                    : (self.hovered ? wire.tint.brighter(0.4) : wire.tint);
+                stroke-width: wire.selected ? 2.5px : (self.hovered ? 3px : 1.75px);
+                stroke-line-cap: round;
+                animate stroke, stroke-width {
+                    duration: 90ms;
+                    easing: ease-out;
+                }
             }
 
             focus-scope := FocusScope {
@@ -460,6 +472,19 @@ export component GraphPanel inherits Rectangle {
                     ? Theme.accent
                     : (EditorBridge.graph-frame-ready ? transparent : Theme.border);
                 border-radius: Theme.panel-radius;
+                // Selection glow. Slint synthesises the drop shadow from this
+                // rectangle's geometry regardless of its (transparent) fill, so
+                // the selected node blooms a soft white halo over the opaque
+                // raster without needing a background of its own. The crisp 2px
+                // accent border above stays as the hard selection edge.
+                drop-shadow-color: node.selected ? #ffffff55 : transparent;
+                drop-shadow-blur: node.selected ? 10px : 0px;
+                drop-shadow-offset-x: 0px;
+                drop-shadow-offset-y: 0px;
+                animate drop-shadow-blur, drop-shadow-color {
+                    duration: 120ms;
+                    easing: ease-out;
+                }
 
                 if !EditorBridge.graph-frame-ready: Rectangle {
                     x: 0;
