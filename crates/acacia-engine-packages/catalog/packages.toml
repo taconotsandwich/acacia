@@ -92,7 +92,7 @@ scripting_ffi_feature_entries = ["dep:acacia-gpu", "dep:acacia-image", "dep:acac
 editor_feature_entries = ["dep:acacia-shader", "acacia-import/acacia-render"]
 editor_manifest_feature_entries = ["dep:acacia-render"]
 editor_runtime_feature_entries = ["dep:acacia-gpu", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render", "acacia-runtime/acacia-render"]
-editor_shell_feature_entries = ["dep:acacia-gizmos", "dep:acacia-gpu", "dep:acacia-image", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render", "dep:wgpu", "acacia-editor?/editor-package-acacia-render", "acacia-editor-manifest/editor-package-acacia-render", "acacia-editor-runtime/editor-package-acacia-render"]
+editor_shell_feature_entries = ["dep:acacia-gizmos", "dep:acacia-gpu", "dep:acacia-image", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render", "dep:wgpu", "slint/renderer-skia", "slint/unstable-wgpu-28", "acacia-editor?/editor-package-acacia-render", "acacia-editor-manifest/editor-package-acacia-render", "acacia-editor-runtime/editor-package-acacia-render"]
 
 [[packages]]
 id = "acacia-window"
