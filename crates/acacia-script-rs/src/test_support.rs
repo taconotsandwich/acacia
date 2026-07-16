@@ -36,6 +36,8 @@ macro_rules! record {
             field_deserialize_thunk::<$ty>,
             slots,
             [EMPTY_ACCESS; 4],
+            EMPTY_FIELDS,
+            &[],
         )
     }};
 }

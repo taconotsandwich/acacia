@@ -14,8 +14,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_ecs::{Entity, World};
 use acacia_script_rs::{
-    combine, export_scripts, script, Awake, Callback, ComponentIds, FixedUpdate, LateUpdate,
-    NativeScriptRegistry, OnDestroy, OnDisable, OnEnable, ScriptCtx, ScriptName, Start, Update,
+    combine, export_scripts, script, Awake, Callback, ComponentIds, FieldKind, FixedUpdate,
+    LateUpdate, NativeScriptRegistry, NodeRef, OnDestroy, OnDisable, OnEnable, ScriptCtx,
+    ScriptName, Start, Update,
 };
 
 // --- The plugin: a spread of scripts exercising every macro responsibility. ---
@@ -90,7 +91,8 @@ impl OnDestroy for Mover {
 }
 
 /// A zero-callback authored-data holder, with `#[field]` members that must be
-/// accepted and stripped.
+/// accepted and stripped - including a reference field, to prove the derive
+/// stamps reference kinds into the manifest.
 #[script]
 #[derive(Default, Clone)]
 struct Holder {
@@ -98,6 +100,8 @@ struct Holder {
     label: u32,
     #[field]
     name: String,
+    #[field]
+    target: NodeRef,
     // A plain (non-authored) member must be preserved untouched alongside the
     // `#[field]` ones.
     _internal: bool,
@@ -334,6 +338,7 @@ fn deserialize_thunk_applies_authored_fields() {
     assert!(status.is_ok());
     assert_eq!(h.label, 7);
     assert_eq!(h.name, "knob");
+    assert!(h.target.is_unset(), "an unauthored reference stays unset");
     assert!(!h._internal, "a non-#[field] member stays Default");
 
     // A wrong-typed authored value is a hard field-type mismatch.
@@ -346,6 +351,40 @@ fn deserialize_thunk_applies_authored_fields() {
         status,
         acacia_script_rs::DeserializeStatus::FIELD_TYPE_MISMATCH
     );
+}
+
+#[test]
+fn the_derive_emits_field_metadata_and_honest_defaults() {
+    let registry = load();
+    let holder = registry.get(id_of(&derived("Holder"))).unwrap();
+
+    // Field metadata is emitted in declaration order, each with the right kind -
+    // including the reference field's `NodeRef` kind. The non-`#[field]` member
+    // (`_internal`) is absent.
+    let fields = holder.fields();
+    let named: Vec<(&str, FieldKind)> = fields.iter().map(|f| (f.name.as_str(), f.kind)).collect();
+    assert_eq!(
+        named,
+        [
+            ("label", FieldKind::U32),
+            ("name", FieldKind::String),
+            ("target", FieldKind::NodeRef),
+        ]
+    );
+
+    // The default-field payload is the TOML of a `Default` instance's fields, so
+    // the editor seeds each field's honest default: `label = 0`, `name = ""`,
+    // and the unset reference as the empty string.
+    let defaults = holder.default_fields_toml();
+    let table: toml::Table = defaults.parse().expect("default payload is valid TOML");
+    assert_eq!(table["label"].as_integer(), Some(0));
+    assert_eq!(table["name"].as_str(), Some(""));
+    assert_eq!(table["target"].as_str(), Some(""));
+
+    // A field-less script emits no field metadata and an empty default payload.
+    let mover = registry.get(id_of(&derived("Mover"))).unwrap();
+    assert!(mover.fields().is_empty());
+    assert_eq!(mover.default_fields_toml(), "");
 }
 
 #[test]

@@ -11,8 +11,9 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use acacia_core::{AssetRef, Resource};
 use acacia_dylib::export_lib;
-use acacia_script_rs::{export_scripts, script, OnDestroy, ScriptCtx, Update};
+use acacia_script_rs::{export_scripts, script, NodeRef, OnDestroy, ScriptCtx, Update};
 
 // The dylib's statics are process-global and shared across every load of this
 // file in the process; `script_plugin_reset` zeroes them so a test can start from
@@ -20,15 +21,37 @@ use acacia_script_rs::{export_scripts, script, OnDestroy, ScriptCtx, Update};
 static UPDATE_COUNT: AtomicUsize = AtomicUsize::new(0);
 static DESTROY_COUNT: AtomicUsize = AtomicUsize::new(0);
 
-/// A minimal Rust script: `Update` + `OnDestroy` only (like the `Mover` in the
-/// acacia-script-rs macro test). Each `update` and each `on_destroy` bumps a
-/// process global the host reads back through the exported getters below. The
-/// callbacks deliberately ignore `cx`, so the only ABI surface the test exercises
-/// across the plugin/host boundary is the `#[repr(C)]` manifest plus the thunk
-/// function pointers - never a `ScriptCtx`/`World` field read.
+/// A marker asset type, so the `#[field] texture: AssetRef<Texture>` below has a
+/// concrete `Resource` to reference. A `Resource` needs no methods.
+struct Texture;
+impl Resource for Texture {}
+
+/// A native script carrying one `#[field]` of every editor-relevant flavour: a
+/// scalar, a heap-owning `String` (which exercises the derived clone/drop thunks
+/// across the ABI), and the two v1b reference kinds (`NodeRef` -> the editor's
+/// node picker, `AssetRef` -> the asset picker). The host extracts all of these
+/// into the native behaviour manifest, so this fixture is what proves the whole
+/// derive -> ABI -> registry -> manifest field path end to end.
+///
+/// `Update` + `OnDestroy` still bump the process globals the host reads back
+/// through the exported getters below, so the lifecycle-wiring assertions are
+/// unchanged; the callbacks deliberately ignore `cx`.
 #[script]
 #[derive(Default, Clone)]
 struct Ticker {
+    /// A plain scalar field.
+    #[field]
+    speed: u32,
+    /// A heap-owning string field.
+    #[field]
+    label: String,
+    /// A node reference field (authored node UUID).
+    #[field]
+    target: NodeRef,
+    /// An asset reference field (authored asset UUID).
+    #[field]
+    texture: AssetRef<Texture>,
+    /// Non-`#[field]` internal state; bumped each update, absent from the manifest.
     ticks: u32,
 }
 

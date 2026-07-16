@@ -284,6 +284,20 @@ mod wiring {
         Ok(())
     }
 
+    /// The wired host-side native script registry for `app`, if any was wired.
+    ///
+    /// Returns a clone of the shared `Arc` owned by [`NativeScriptRegistryHandle`]
+    /// so a caller - the editor's native-manifest emission - can read every
+    /// registered script's identity and `#[field]`s without holding a world
+    /// borrow. `None` when nothing was wired (no script-bearing plugin, or the
+    /// plugins registered zero script types), matching the "no manifest to write"
+    /// case exactly.
+    pub(crate) fn native_script_registry(app: &App) -> Option<Arc<NativeScriptRegistry>> {
+        app.world
+            .get_resource::<NativeScriptRegistryHandle>()
+            .map(|handle| handle.0.clone())
+    }
+
     /// Build the cross-language collision seam from the managed script table.
     ///
     /// Every C# script id already claimed becomes a [`ForeignClaim`], so a Rust
@@ -314,7 +328,9 @@ mod wiring {
 }
 
 #[cfg(feature = "scripting-rs")]
-pub(crate) use wiring::{plugin_bears_scripts, run_native_boot_attach, wire_native_rust_scripts};
+pub(crate) use wiring::{
+    native_script_registry, plugin_bears_scripts, run_native_boot_attach, wire_native_rust_scripts,
+};
 
 #[cfg(all(test, feature = "scripting-rs"))]
 mod tests;

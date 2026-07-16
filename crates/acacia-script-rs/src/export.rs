@@ -53,19 +53,24 @@ use crate::mask::Callback;
 // macro, so linkme's own generated code resolves through this re-export too.
 pub use crate::abi::{
     AccessList, AccessName, CallbackThunk, CloneThunk, ConstructThunk, DeserializeStatus,
-    DeserializeThunk, DropThunk, OptCallbackThunk, ScriptManifest, ScriptRecord,
-    SCRIPT_ABI_VERSION,
+    DeserializeThunk, DropThunk, FieldKind, FieldMeta, OptCallbackThunk, ScriptManifest,
+    ScriptRecord, SCRIPT_ABI_VERSION,
 };
 pub use ::linkme;
 
 // The authored-`#[field]` deserialization surface the derive emits paths into:
 // the per-type `DeserializeFields` impl it generates, the `FieldValue` bound it
 // requires of each `#[field]`'s type (the unsupported-type compile probe), the
-// thunk it registers, and the scripting-core parse view / error the two use.
+// thunk it registers, the scripting-core parse view / error the two use, and the
+// default-field payload builder the derive fills from a `Default` instance.
 pub use crate::fields::{
-    field_deserialize_thunk, AuthoredFieldError, AuthoredScriptFields, DeserializeFields,
-    FieldValue,
+    field_deserialize_thunk, AuthoredFieldError, AuthoredScriptFields, DefaultFieldsBuilder,
+    DeserializeFields, FieldValue,
 };
+
+// The reference `#[field]` type, re-exported so the derive names it (and any
+// author-supplied default expression that mentions it) through `__private`.
+pub use crate::reference::NodeRef;
 
 // The engine `Component` trait, re-exported so the `#[script]` expansion can emit
 // `impl Component for <Script>` naming only `acacia-script-rs`. A script struct
@@ -126,11 +131,19 @@ pub fn scripts_manifest() -> *const ScriptManifest {
 /// the real [`field_deserialize_thunk::<T>`], while hand-built records (tests,
 /// and any script with no `#[field]` machinery) can pass the no-op
 /// [`deserialize_thunk::<T>`].
+///
+/// `fields` is the script's authored-field metadata (a `'static` [`FieldMeta`]
+/// array in `#[field]` declaration order, [`EMPTY_FIELDS`] when it has none), and
+/// `default_fields` is the leaked TOML payload of a `Default`-constructed
+/// instance's fields (the empty slice when there are none) - both produced by the
+/// derive so the host and editor recover each field's kind and honest default.
 pub fn make_record<T: Default + Clone>(
     name: &'static str,
     deserialize: DeserializeThunk,
     slots: [OptCallbackThunk; 8],
     access: [AccessList; 4],
+    fields: &'static [FieldMeta],
+    default_fields: &'static [u8],
 ) -> ScriptRecord {
     let mut mask: u8 = 0;
     for (i, cb) in Callback::ALL.iter().enumerate() {
@@ -161,8 +174,25 @@ pub fn make_record<T: Default + Clone>(
         component_writes: access[1],
         resource_reads: access[2],
         resource_writes: access[3],
+        fields: fields.as_ptr(),
+        field_count: fields.len(),
+        default_fields_ptr: default_fields.as_ptr(),
+        default_fields_len: default_fields.len(),
     }
 }
+
+/// Wrap a `'static` field key and its [`FieldKind`] as a [`FieldMeta`] (a `const`
+/// the generated per-script `static [FieldMeta; N]` array is built from).
+pub const fn field_meta(name: &'static str, kind: FieldKind) -> FieldMeta {
+    FieldMeta {
+        name_ptr: name.as_ptr(),
+        name_len: name.len(),
+        kind: kind as u32,
+    }
+}
+
+/// The empty authored-field metadata array (a script with no `#[field]`s).
+pub const EMPTY_FIELDS: &[FieldMeta] = &[];
 
 /// Wrap a `'static` name string as an [`AccessName`] (a `const` the generated
 /// per-axis static arrays are built from).

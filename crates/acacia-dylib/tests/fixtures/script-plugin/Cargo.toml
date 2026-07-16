@@ -9,5 +9,6 @@ edition = "2021"
 crate-type = ["cdylib"]
 
 [dependencies]
+acacia-core = { path = "../../../../acacia-core" }
 acacia-dylib = { path = "../../../" }
 acacia-script-rs = { path = "../../../../acacia-script-rs" }

@@ -62,6 +62,7 @@ pub mod ctx;
 pub mod identity;
 pub mod lifecycle;
 pub mod mask;
+pub mod reference;
 pub mod registry;
 pub mod runners;
 pub mod schedule;
@@ -93,8 +94,8 @@ pub use acacia_script_rs_derive::{export_scripts, script};
 
 pub use abi::{
     AccessList, AccessName, CallbackThunk, ConstructThunk, DeserializeStatus, DeserializeThunk,
-    DropThunk, OptCallbackThunk, ScriptManifest, ScriptRecord, ScriptsManifestFn,
-    SCRIPTS_MANIFEST_SYMBOL, SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_VERSION,
+    DropThunk, FieldKind, FieldMeta, OptCallbackThunk, ScriptManifest, ScriptRecord,
+    ScriptsManifestFn, SCRIPTS_MANIFEST_SYMBOL, SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_VERSION,
 };
 pub use attach::{
     attach_pending_native_scripts, NativeAttachError, NativeAttachFailure, NativeAttachReport,
@@ -106,9 +107,10 @@ pub use ctx::{ComponentIds, ScriptCtx};
 pub use identity::{ScriptName, ScriptNameError, CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR};
 pub use lifecycle::NativeScriptStates;
 pub use mask::{combine, Callback};
+pub use reference::NodeRef;
 pub use registry::{
     ForeignClaim, ForeignClaimTable, ForeignClaims, NativeScriptRegistry, RegistryError,
-    ScriptTypeEntry,
+    ScriptFieldInfo, ScriptTypeEntry,
 };
 pub use runners::{
     run_native_fixed_update, run_native_late_update, run_native_update, NativeStageReport,

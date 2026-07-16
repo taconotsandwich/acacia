@@ -14,8 +14,15 @@ use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_VERSION};
 
 /// A no-callback record for `T` built from the crate's real production thunks.
 fn record<T: Default + Clone>(name: &'static str) -> ScriptRecord {
-    use crate::__private::{deserialize_thunk, make_record, EMPTY_ACCESS};
-    make_record::<T>(name, deserialize_thunk::<T>, [None; 8], [EMPTY_ACCESS; 4])
+    use crate::__private::{deserialize_thunk, make_record, EMPTY_ACCESS, EMPTY_FIELDS};
+    make_record::<T>(
+        name,
+        deserialize_thunk::<T>,
+        [None; 8],
+        [EMPTY_ACCESS; 4],
+        EMPTY_FIELDS,
+        &[],
+    )
 }
 
 fn manifest(records: &[ScriptRecord]) -> ScriptManifest {

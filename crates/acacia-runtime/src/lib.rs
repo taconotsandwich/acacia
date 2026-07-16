@@ -41,6 +41,12 @@ mod logging;
     )
 ))]
 mod managed_scripts;
+// The editor-facing native behaviour manifest for Rust scripts. Extracts the
+// attach list + per-script `#[field]`s from a wired host-side registry and writes
+// `native_behavior_manifest.json` beside the C# manifests; gated on the native
+// scripting host (the editor reads the persisted JSON with its own mirror structs).
+#[cfg(feature = "scripting-rs")]
+mod native_manifest;
 // Native-plugin loading for editor play sessions. Native-only (rides the native
 // plugin vehicle); reuses the standalone boot's registration + S8 script wiring
 // and honors the reload-safety invariant across the editor's per-session App.

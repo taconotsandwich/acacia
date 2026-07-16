@@ -13,7 +13,8 @@ use acacia_scripting_core::{CallbackMask, ScriptTypeId};
 
 use super::*;
 use crate::abi::{
-    AccessList, AccessName, DeserializeStatus, ScriptManifest, ScriptRecord, SCRIPT_ABI_VERSION,
+    AccessList, AccessName, DeserializeStatus, FieldKind, FieldMeta, ScriptManifest, ScriptRecord,
+    SCRIPT_ABI_VERSION,
 };
 use crate::callbacks::Update;
 use crate::ctx::{ComponentIds, ScriptCtx};
@@ -83,6 +84,10 @@ fn bare_record(name: &'static str) -> ScriptRecord {
         component_writes: AccessList::EMPTY,
         resource_reads: AccessList::EMPTY,
         resource_writes: AccessList::EMPTY,
+        fields: std::ptr::null(),
+        field_count: 0,
+        default_fields_ptr: std::ptr::null(),
+        default_fields_len: 0,
     }
 }
 
@@ -675,6 +680,87 @@ fn clone_thunk_deep_copies_and_is_independent() {
     // (which, under a shared allocation, would either abort or leave a leaked
     // count. The exact `2` proves independent ownership).
     assert_eq!(CLONE_DROP_COUNT.load(Ordering::SeqCst), 2);
+}
+
+// ---- Authored-field metadata (Wave S commit 10) ----------------------------
+
+#[test]
+fn field_metadata_and_defaults_round_trip_through_the_registry() {
+    // A record advertising two authored fields plus a default-field payload,
+    // exactly as the derive emits them. The registry must mirror both.
+    static FIELDS: [FieldMeta; 2] = [
+        FieldMeta {
+            name_ptr: b"speed".as_ptr(),
+            name_len: 5,
+            kind: FieldKind::F32 as u32,
+        },
+        FieldMeta {
+            name_ptr: b"target".as_ptr(),
+            name_len: 6,
+            kind: FieldKind::NodeRef as u32,
+        },
+    ];
+    const DEFAULTS: &str = "speed = 2.5\ntarget = \"\"\n";
+
+    let record = ScriptRecord {
+        fields: FIELDS.as_ptr(),
+        field_count: FIELDS.len(),
+        default_fields_ptr: DEFAULTS.as_ptr(),
+        default_fields_len: DEFAULTS.len(),
+        ..bare_record("test_game::Mover")
+    };
+    let m = manifest(std::slice::from_ref(&record));
+    let mut registry = NativeScriptRegistry::new();
+    // SAFETY: valid manifest for the call; FIELDS/DEFAULTS are 'static.
+    unsafe { registry.register_manifest(&m, None) }.unwrap();
+
+    let entry = registry
+        .get(ScriptTypeId::from_name("test_game::Mover"))
+        .unwrap();
+    let fields = entry.fields();
+    assert_eq!(fields.len(), 2);
+    assert_eq!(fields[0].name, "speed");
+    assert_eq!(fields[0].kind, FieldKind::F32);
+    assert_eq!(fields[1].name, "target");
+    assert_eq!(fields[1].kind, FieldKind::NodeRef);
+    assert_eq!(entry.default_fields_toml(), DEFAULTS);
+}
+
+#[test]
+fn field_metadata_is_absent_when_a_script_has_no_fields() {
+    let records = [mover_record("test_game::Mover")];
+    let m = manifest(&records);
+    let mut registry = NativeScriptRegistry::new();
+    // SAFETY: valid manifest for the call.
+    unsafe { registry.register_manifest(&m, None) }.unwrap();
+    let entry = registry
+        .get(ScriptTypeId::from_name("test_game::Mover"))
+        .unwrap();
+    assert!(entry.fields().is_empty());
+    assert_eq!(entry.default_fields_toml(), "");
+}
+
+#[test]
+fn an_unknown_field_kind_is_rejected() {
+    // A discriminant past the last known kind must be refused, not transmuted.
+    static BAD_FIELDS: [FieldMeta; 1] = [FieldMeta {
+        name_ptr: b"mystery".as_ptr(),
+        name_len: 7,
+        kind: 9999,
+    }];
+    let record = ScriptRecord {
+        fields: BAD_FIELDS.as_ptr(),
+        field_count: BAD_FIELDS.len(),
+        ..bare_record("test_game::Mover")
+    };
+    let m = manifest(std::slice::from_ref(&record));
+    let mut registry = NativeScriptRegistry::new();
+    // SAFETY: valid manifest for the call.
+    let err = unsafe { registry.register_manifest(&m, None) }.unwrap_err();
+    assert!(
+        matches!(&err, RegistryError::MalformedManifest { reason } if reason.contains("unknown field kind 9999")),
+        "expected an unknown-field-kind error, got {err:?}"
+    );
 }
 
 // ---- assign_component_type_id seam (commit-4 slot) -------------------------

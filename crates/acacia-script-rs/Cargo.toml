@@ -4,7 +4,10 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive" }
 linkme = { workspace = true }
+toml = { workspace = true }
+uuid = { workspace = true }

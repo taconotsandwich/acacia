@@ -22,6 +22,9 @@ use super::{setup_native_play_plugins, SCRIPT_PLUGIN_COUNTER_LOCK};
 /// The fixture's derived script name: `<crate>::<Type>`, hyphens normalized.
 const TICKER: &str = "script_plugin::Ticker";
 
+/// The native behaviour manifest filename the play entry emits into `scripts_dir`.
+const NATIVE_MANIFEST: &str = "native_behavior_manifest.json";
+
 /// Directory of a sibling `acacia-dylib/tests/fixtures/<name>` cdylib crate.
 fn fixture_dir(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -104,6 +107,7 @@ fn native_play_plugins_load_wire_attach_tick_teardown_and_replay() {
         .unwrap_or_else(|e| e.into_inner());
     let dylib = build_fixture("script-plugin");
     let crate_dir = fixture_dir("script-plugin");
+    let scripts_dir = tempfile::tempdir().expect("scripts dir");
 
     // A probe handle onto the (process-global) fixture statics: loaded once,
     // kept alive for the whole test to reset + read the counters. Each session
@@ -120,8 +124,65 @@ fn native_play_plugins_load_wire_attach_tick_teardown_and_replay() {
         let mut app = App::new();
         let entity = stage_ticker(&mut app);
 
-        setup_native_play_plugins(&mut app, &[("script-plugin".to_owned(), crate_dir.clone())])
-            .expect("loading + wiring a valid script plugin should succeed");
+        setup_native_play_plugins(
+            &mut app,
+            &[("script-plugin".to_owned(), crate_dir.clone())],
+            scripts_dir.path(),
+        )
+        .expect("loading + wiring a valid script plugin should succeed");
+
+        // Wiring emitted the editor-facing native behaviour manifest, extracted
+        // from the just-wired registry: the fixture's script and every one of its
+        // `#[field]`s - scalar, string, and the two reference kinds - with honest
+        // defaults, in the exact JSON shape the editor reads. This is the whole
+        // derive -> ABI -> registry -> manifest field path, proven end to end.
+        let manifest_path = scripts_dir.path().join(NATIVE_MANIFEST);
+        let manifest: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(&manifest_path)
+                .expect("wiring a script-bearing plugin must write the native behaviour manifest"),
+        )
+        .expect("the emitted manifest must be valid JSON");
+        assert_eq!(manifest["schemaVersion"], serde_json::json!(1));
+        let behavior = &manifest["behaviors"][0];
+        assert_eq!(behavior["fullName"], serde_json::json!(TICKER));
+        assert_eq!(behavior["name"], serde_json::json!("Ticker"));
+        assert_eq!(behavior["dimension"], serde_json::json!("general"));
+        // Fields keep declaration order; each maps to its editor type + honest default.
+        let fields = behavior["fields"]
+            .as_array()
+            .expect("behaviour carries a fields array");
+        let extracted: Vec<(&str, &serde_json::Value, &serde_json::Value)> = fields
+            .iter()
+            .map(|f| {
+                (
+                    f["name"].as_str().expect("field name is a string"),
+                    &f["ty"]["kind"],
+                    &f["defaultValue"],
+                )
+            })
+            .collect();
+        assert_eq!(
+            extracted,
+            vec![
+                ("speed", &serde_json::json!("u32"), &serde_json::json!(0)),
+                (
+                    "label",
+                    &serde_json::json!("string"),
+                    &serde_json::json!("")
+                ),
+                (
+                    "target",
+                    &serde_json::json!("entityRef"),
+                    &serde_json::json!("")
+                ),
+                (
+                    "texture",
+                    &serde_json::json!("assetRef"),
+                    &serde_json::json!("")
+                ),
+            ],
+            "the manifest must carry every #[field] with its editor type + default"
+        );
 
         // The script-bearing library was leaked out of the session registry so
         // the session teardown can never dlclose it (the S8 invariant).
@@ -165,8 +226,12 @@ fn native_play_plugins_load_wire_attach_tick_teardown_and_replay() {
     {
         let mut app = App::new();
         let _entity = stage_ticker(&mut app);
-        setup_native_play_plugins(&mut app, &[("script-plugin".to_owned(), crate_dir.clone())])
-            .expect("a second play session should load + wire the plugin again");
+        setup_native_play_plugins(
+            &mut app,
+            &[("script-plugin".to_owned(), crate_dir.clone())],
+            scripts_dir.path(),
+        )
+        .expect("a second play session should load + wire the plugin again");
         app.run_once();
         assert_eq!(
             read_counter(&probe, b"script_plugin_update_count\0"),
@@ -183,16 +248,26 @@ fn native_play_plugins_load_wire_attach_tick_teardown_and_replay() {
 fn plain_plugin_loads_through_play_entry_and_is_not_leaked() {
     let crate_dir = fixture_dir("test-plugin");
     build_fixture("test-plugin");
+    let scripts_dir = tempfile::tempdir().expect("scripts dir");
 
     let mut app = App::new();
-    setup_native_play_plugins(&mut app, &[("test-plugin".to_owned(), crate_dir)])
-        .expect("a plain plugin should load through the play entry");
+    setup_native_play_plugins(
+        &mut app,
+        &[("test-plugin".to_owned(), crate_dir)],
+        scripts_dir.path(),
+    )
+    .expect("a plain plugin should load through the play entry");
     assert!(
         app.world
             .get_resource::<DylibRegistry>()
             .expect("session registry exists after a load")
             .is_loaded("test_plugin"),
         "a script-less plugin must stay in the session registry (not leaked)"
+    );
+    // No native scripts were wired, so no manifest is written (nothing to list).
+    assert!(
+        !scripts_dir.path().join(NATIVE_MANIFEST).exists(),
+        "a script-less plugin must not emit a native behaviour manifest"
     );
 }
 
@@ -201,10 +276,12 @@ fn plain_plugin_loads_through_play_entry_and_is_not_leaked() {
 #[test]
 fn missing_plugin_artifact_is_a_fatal_actionable_error() {
     let missing = tempfile::tempdir().expect("tempdir");
+    let scripts_dir = tempfile::tempdir().expect("scripts dir");
     let mut app = App::new();
     let err = setup_native_play_plugins(
         &mut app,
         &[("ghost".to_owned(), missing.path().to_path_buf())],
+        scripts_dir.path(),
     )
     .expect_err("a missing plugin dylib must be a hard error");
     assert!(
@@ -216,8 +293,10 @@ fn missing_plugin_artifact_is_a_fatal_actionable_error() {
 /// An empty plugin set is a clean no-op (no registry, no wiring).
 #[test]
 fn empty_plugin_set_is_a_noop() {
+    let scripts_dir = tempfile::tempdir().expect("scripts dir");
     let mut app = App::new();
-    setup_native_play_plugins(&mut app, &[]).expect("no plugins is a clean no-op");
+    setup_native_play_plugins(&mut app, &[], scripts_dir.path())
+        .expect("no plugins is a clean no-op");
     assert!(
         app.world.get_resource::<DylibRegistry>().is_none(),
         "an empty plugin set must not create a DylibRegistry"

@@ -52,7 +52,7 @@
 //! subject to the platform loader's image caching.
 
 #[cfg(not(target_arch = "wasm32"))]
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_app::app::DylibRegistry;
@@ -81,10 +81,18 @@ use acacia_app::App;
 /// Script-bearing libraries are leaked out of `app`'s registry once wired (see
 /// the module docs): they are never `dlclose`d, honoring the S8 reload-safety
 /// invariant across the editor's per-session teardown.
+///
+/// After the scripts are wired, the editor-facing *native behaviour manifest* is
+/// written into `scripts_dir` (the project's editor script-output dir, beside the
+/// C# manifests) so the next project load lists these Rust scripts in the
+/// Inspector attach list with their `#[field]`s. This is the "refresh on play"
+/// cadence - the native analogue of the C# "Build Scripts" step. Emitting it here
+/// guarantees the manifest reflects exactly the plugin image that just loaded.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn setup_native_play_plugins(
     app: &mut App,
     plugins: &[(String, PathBuf)],
+    scripts_dir: &Path,
 ) -> Result<(), String> {
     if plugins.is_empty() {
         return Ok(());
@@ -129,6 +137,31 @@ pub fn setup_native_play_plugins(
     // Attach authored native Rust scripts on the (already-loaded) world, before
     // the managed attach - native attach is single-owner over PendingScriptFields.
     crate::rust_scripts::run_native_boot_attach(app)?;
+
+    // Emit the editor-facing native behaviour manifest from the just-wired
+    // registry (see `crate::native_manifest`). Written beside the C# manifests so
+    // the next project load shows these Rust scripts in the Inspector attach list
+    // with their `#[field]`s. A no-op when nothing was wired or the host is off.
+    emit_native_behavior_manifest(app, scripts_dir)?;
+    Ok(())
+}
+
+/// Write the native behaviour manifest for the scripts wired into `app` into
+/// `scripts_dir` (see [`crate::native_manifest`]). A no-op when no native script
+/// registry was wired for this session.
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting-rs"))]
+fn emit_native_behavior_manifest(app: &App, scripts_dir: &Path) -> Result<(), String> {
+    let Some(registry) = crate::rust_scripts::native_script_registry(app) else {
+        return Ok(());
+    };
+    crate::native_manifest::write_native_behavior_manifest(&registry, scripts_dir)
+        .map_err(|err| format!("failed to write native behaviour manifest: {err}"))
+}
+
+/// Manifest emission is inert without the native scripting host: with
+/// `scripting-rs` off there is no registry to read and no manifest module.
+#[cfg(all(not(target_arch = "wasm32"), not(feature = "scripting-rs")))]
+fn emit_native_behavior_manifest(_app: &App, _scripts_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 

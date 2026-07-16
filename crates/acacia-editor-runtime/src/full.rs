@@ -244,8 +244,26 @@ impl RuntimePlayBackend {
         if plugins.is_empty() {
             return Ok(Vec::new());
         }
-        acacia_runtime::setup_native_play_plugins(app, &plugins).map_err(PlayError::backend)?;
+        // Emit the native behaviour manifest beside the C# manifests (the editor
+        // script-output dir), so a later project load lists these Rust scripts in
+        // the Inspector attach list. Same dir the C# `behavior_manifest.json` lives.
+        let scripts_dir = project_root.join(SCRIPTS_DIR);
+        acacia_runtime::setup_native_play_plugins(app, &plugins, &scripts_dir)
+            .map_err(PlayError::backend)?;
         Ok(plugins.into_iter().map(|(name, _)| name).collect())
+    }
+
+    /// Whether the source project declares any native C-ABI plugins (`acacia.toml`
+    /// `[native_plugins]`). `enter` uses this to keep authored per-node script
+    /// tables - and not reject an authored-scripts world as "unbuilt" - when the
+    /// project's scripts are native Rust rather than C#: those tables become the
+    /// runtime's language-agnostic pending-script fields the native attach drains.
+    /// A resolution failure conservatively reports `false`; the real, actionable
+    /// error then surfaces from `load_native_play_plugins` during the load itself.
+    fn project_declares_native_plugins(project_root: &Path) -> bool {
+        project_config::resolve_native_plugins(project_root)
+            .map(|plugins| !plugins.is_empty())
+            .unwrap_or(false)
     }
 
     fn configure_play_persistence(

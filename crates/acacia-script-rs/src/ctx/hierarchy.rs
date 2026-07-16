@@ -11,8 +11,25 @@
 use acacia_ecs::{Children, Entity, Name, Parent};
 
 use super::ScriptCtx;
+use crate::reference::NodeRef;
 
 impl ScriptCtx {
+    /// Resolve an authored [`NodeRef`] to its live [`Entity`], or `None` when the
+    /// reference is [unset](NodeRef::is_unset) or its target node is not present
+    /// in the world (never loaded, or already destroyed).
+    ///
+    /// A `NodeRef` stores the target node's authored UUID; the world assigns each
+    /// loaded node that same UUID (`assign_specific_id`), so this is a direct
+    /// lookup through the world's authored-id -> entity map. It is the runtime
+    /// half of the reference field: the editor writes the target's UUID at author
+    /// time, and a callback turns it back into an entity here.
+    pub fn resolve_node(&self, node_ref: NodeRef) -> Option<Entity> {
+        if node_ref.is_unset() {
+            return None;
+        }
+        self.world_ref().lookup_by_id(node_ref.uuid())
+    }
+
     /// The parent of `node`, or `None` if it is a root (or dead).
     pub fn parent(&self, node: Entity) -> Option<Entity> {
         self.get_on::<Parent>(node).map(|parent| parent.0)

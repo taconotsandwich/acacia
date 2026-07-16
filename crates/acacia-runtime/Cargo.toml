@@ -222,6 +222,7 @@ acacia-window = [
 scripting-rs = [
     "acacia-core",
     "dep:acacia-script-rs",
+    "dep:serde_json",
 ]
 
 [dependencies]
@@ -232,6 +233,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 tracing.workspace = true
 tracing-subscriber.workspace = true
 serde.workspace = true
+serde_json = { workspace = true, optional = true }
 thiserror.workspace = true
 toml.workspace = true
 uuid.workspace = true

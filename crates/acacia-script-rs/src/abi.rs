@@ -66,6 +66,14 @@
 //!   reads/writes). An empty list means "no declared access on that axis"; a
 //!   script with all four empty is an *exclusive* script. Used from commit 11,
 //!   present in the struct now.
+//! - The authored-field *metadata* table ([`ScriptRecord::fields`]) and the
+//!   default-field payload ([`ScriptRecord::default_fields_ptr`]). The derive
+//!   emits, per `#[script]`, one [`FieldMeta`] per `#[field]` (its authored key
+//!   and [`FieldKind`]) plus a TOML text blob holding the field values of a
+//!   freshly `Default`-constructed instance. The host mirrors both into its
+//!   registry ([`crate::registry`]); the editor's native behaviour manifest is
+//!   extracted from that mirror (Wave S commit 10). Additive `v1` fields - a
+//!   plugin built before they existed cannot exist (pre-release), so no bump.
 
 use core::ffi::c_void;
 use core::mem::{align_of, size_of};
@@ -213,6 +221,101 @@ impl AccessList {
 unsafe impl Send for AccessList {}
 unsafe impl Sync for AccessList {}
 
+/// The editor-facing *kind* of an authored `#[field]`: the compact tag the
+/// derive stamps into each [`FieldMeta`] so the host can recover the field's
+/// editor type without reparsing the Rust type. Crosses the ABI as its `u32`
+/// discriminant ([`FieldMeta::kind`]); the host validates it with
+/// [`FieldKind::from_u32`] before trusting it.
+///
+/// One variant per supported [`crate::fields::FieldValue`] type. The narrow
+/// integers (`i8`/`i16`/`u8`/`u16`) are distinct here so the manifest is exact,
+/// even though the editor's field vocabulary widens them to its 32-bit editors.
+/// `NodeRef`/`AssetRef` are the two reference kinds (Wave S commit 10): both are
+/// authored as an inline id string, so they ride the same field payload path as
+/// a `String`, and the host maps them to the editor's node/asset pickers.
+#[repr(u32)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum FieldKind {
+    /// `bool`.
+    Bool = 0,
+    /// `i8` (widened to a 32-bit signed editor).
+    I8 = 1,
+    /// `i16` (widened to a 32-bit signed editor).
+    I16 = 2,
+    /// `i32`.
+    I32 = 3,
+    /// `i64`.
+    I64 = 4,
+    /// `u8` (widened to a 32-bit unsigned editor).
+    U8 = 5,
+    /// `u16` (widened to a 32-bit unsigned editor).
+    U16 = 6,
+    /// `u32`.
+    U32 = 7,
+    /// `u64`.
+    U64 = 8,
+    /// `f32`.
+    F32 = 9,
+    /// `f64`.
+    F64 = 10,
+    /// `char` (authored as a single-character string).
+    Char = 11,
+    /// `String`.
+    String = 12,
+    /// `glam::Vec2`.
+    Vec2 = 13,
+    /// `glam::Vec3`.
+    Vec3 = 14,
+    /// `glam::Vec4`.
+    Vec4 = 15,
+    /// `glam::Quat`.
+    Quat = 16,
+    /// A node reference ([`crate::NodeRef`]): an authored node UUID.
+    NodeRef = 17,
+    /// An asset reference (`acacia_core::AssetRef<T>`): an authored asset UUID.
+    AssetRef = 18,
+}
+
+impl FieldKind {
+    /// The highest valid discriminant, so [`Self::from_u32`] can range-check.
+    const MAX: u32 = Self::AssetRef as u32;
+
+    /// Recover a [`FieldKind`] from the raw `u32` a [`FieldMeta`] carries, or
+    /// `None` for an out-of-range value (a corrupt or newer-than-understood
+    /// manifest). The host rejects `None` rather than transmuting blindly.
+    pub fn from_u32(value: u32) -> Option<Self> {
+        if value > Self::MAX {
+            return None;
+        }
+        // SAFETY: `FieldKind` is `#[repr(u32)]` with contiguous discriminants
+        // `0..=MAX`; `value` is within that range, so the transmute names a
+        // valid variant. The range check above is the only guard the ABI needs.
+        Some(unsafe { core::mem::transmute::<u32, Self>(value) })
+    }
+}
+
+/// One authored `#[field]`'s metadata: its authored key (a UTF-8 byte span, like
+/// [`AccessName`]) and its [`FieldKind`]. The derive emits a `static [FieldMeta;
+/// N]` per script in `#[field]` declaration order; [`ScriptRecord::fields`]
+/// points at it.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FieldMeta {
+    /// Pointer to the first byte of the field's authored key.
+    pub name_ptr: *const u8,
+    /// Number of bytes in the key.
+    pub name_len: usize,
+    /// The field's [`FieldKind`] as its raw `u32` discriminant. The host
+    /// validates it with [`FieldKind::from_u32`].
+    pub kind: u32,
+}
+
+// SAFETY: FieldMeta is a (pointer, length) pair into immutable static plugin
+// bytes plus a plain integer; never mutated. Send/Sync let the derive place a
+// `static [FieldMeta; N]` in the plugin.
+unsafe impl Send for FieldMeta {}
+unsafe impl Sync for FieldMeta {}
+
 /// One script type's manifest record. Every field a later commit needs is here
 /// in `v1` (see the module docs). The plugin emits these as a `'static` array;
 /// the host mirrors each into a [`crate::registry::ScriptTypeEntry`].
@@ -262,6 +365,22 @@ pub struct ScriptRecord {
     pub resource_reads: AccessList,
     /// Resources the script declares it writes (commit 11).
     pub resource_writes: AccessList,
+    /// Pointer to the first [`FieldMeta`] (authored-field metadata, in
+    /// declaration order). Valid to read for exactly `field_count` elements; when
+    /// `field_count == 0` it may be a dangling (empty-slice) pointer the host must
+    /// not dereference (Wave S commit 10).
+    pub fields: *const FieldMeta,
+    /// Number of authored `#[field]`s described by `fields`.
+    pub field_count: usize,
+    /// Pointer to the default-field TOML payload: the authored-field table of a
+    /// freshly `Default`-constructed instance, so the editor seeds and displays
+    /// each field's *honest* default (the value `T::default()` gives, not a
+    /// type-generic zero). Valid for exactly `default_fields_len` bytes; when that
+    /// is `0` (a field-less script, or every field at an unencodable value) it may
+    /// be a dangling pointer the host must not dereference.
+    pub default_fields_ptr: *const u8,
+    /// Number of bytes in the default-field TOML payload.
+    pub default_fields_len: usize,
 }
 
 // SAFETY: ScriptRecord holds only raw pointers into immutable static plugin data
@@ -310,11 +429,18 @@ const PTR: usize = size_of::<usize>();
 const _: () = {
     assert!(size_of::<AccessName>() == 2 * PTR);
     assert!(size_of::<AccessList>() == 2 * PTR);
-    assert!(size_of::<ScriptRecord>() == 25 * PTR);
+    // FieldMeta is (ptr, len, u32) = 2 pointers plus a `u32` that pads out to a
+    // third pointer slot on every target (align == PTR), so 3 * PTR both on
+    // 64-bit hosts and 32-bit wasm.
+    assert!(size_of::<FieldMeta>() == 3 * PTR);
+    // ScriptRecord grew by four pointer-sized fields (fields ptr + count,
+    // default-fields ptr + len) over the 25-pointer commit-4 layout.
+    assert!(size_of::<ScriptRecord>() == 29 * PTR);
     assert!(size_of::<ScriptManifest>() == 3 * PTR);
 
     assert!(align_of::<AccessName>() == PTR);
     assert!(align_of::<AccessList>() == PTR);
+    assert!(align_of::<FieldMeta>() == PTR);
     assert!(align_of::<ScriptRecord>() == PTR);
     assert!(align_of::<ScriptManifest>() == PTR);
 
@@ -350,10 +476,31 @@ mod tests {
     #[test]
     fn record_size_and_align_pinned() {
         // Concrete pins for the 64-bit host, complementing the target-relative
-        // const assertions above. 200 = 192 (v1 through commit 3) + one pointer
-        // for the commit-4 clone thunk.
-        assert_eq!(size_of::<ScriptRecord>(), 200);
+        // const assertions above. 232 = 200 (v1 through commit 4: the clone
+        // thunk) + 32 for Wave S commit 10's four field-metadata pointers
+        // (fields ptr + count, default-fields ptr + len).
+        assert_eq!(size_of::<ScriptRecord>(), 232);
         assert_eq!(align_of::<ScriptRecord>(), 8);
+    }
+
+    #[test]
+    fn field_meta_size_and_align_pinned() {
+        // (ptr, len, u32) padded to three pointer slots on the 64-bit host.
+        assert_eq!(size_of::<FieldMeta>(), 24);
+        assert_eq!(align_of::<FieldMeta>(), 8);
+    }
+
+    #[test]
+    fn field_kind_round_trips_through_u32() {
+        // Every discriminant `0..=MAX` recovers its variant, and the first
+        // out-of-range value is rejected rather than transmuted.
+        for raw in 0..=FieldKind::MAX {
+            let kind = FieldKind::from_u32(raw).expect("in-range kind");
+            assert_eq!(kind as u32, raw);
+        }
+        assert_eq!(FieldKind::from_u32(FieldKind::MAX + 1), None);
+        assert_eq!(FieldKind::Bool as u32, 0);
+        assert_eq!(FieldKind::AssetRef as u32, FieldKind::MAX);
     }
 
     #[test]

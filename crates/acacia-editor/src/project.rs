@@ -154,15 +154,15 @@ pub use scripts::create_project_script_asset;
 #[cfg(test)]
 use scripts::project_script_namespace;
 use scripts::{
-    canonicalize_node_file_script_fields, descriptor_status_console,
-    load_reference_editor_metadata, load_script_behavior_manifest,
+    canonicalize_node_file_script_fields, descriptor_status_console, load_native_script_behaviors,
+    load_reference_editor_metadata, load_script_behavior_manifest, merge_native_behaviors,
     report_descriptor_manifest_status, script_manifest_console_level, EDITOR_SCRIPT_OUTPUT_DIR,
 };
 #[cfg(test)]
 use scripts::{
-    load_script_field_descriptors, parse_script_field_descriptors,
+    load_script_field_descriptors, parse_native_script_behaviors, parse_script_field_descriptors,
     reference_editor_metadata_from_field_map, DescriptorManifestStatus, BEHAVIOR_MANIFEST_FILE,
-    DESCRIPTOR_MANIFEST_FILE,
+    DESCRIPTOR_MANIFEST_FILE, NATIVE_BEHAVIOR_MANIFEST_FILE,
 };
 pub use settings::set_project_setting_journaled;
 #[cfg(test)]

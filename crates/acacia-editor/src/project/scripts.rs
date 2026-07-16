@@ -17,6 +17,16 @@ use super::{register_project_asset, write_directory_build_props_if_available, Ed
 
 pub(super) const EDITOR_SCRIPT_OUTPUT_DIR: &str = "build/editor/debug/scripts-native";
 pub(super) const BEHAVIOR_MANIFEST_FILE: &str = "behavior_manifest.json";
+/// The native (Rust) script behaviour manifest, written by the runtime's
+/// `native_play_plugins` load path (Wave S commit 10) beside the C# manifests.
+/// Unlike the C# split of behaviour + descriptor manifests, this one file carries
+/// each Rust script's behaviour row *and* its fields inline (each an
+/// [`acacia_api_desc::FieldDescriptor`]), because a Rust script's field metadata
+/// is already baked into the plugin by the derive - there is nothing to split.
+pub(super) const NATIVE_BEHAVIOR_MANIFEST_FILE: &str = "native_behavior_manifest.json";
+/// The native manifest schema the editor understands. Mirrors the runtime's
+/// `NATIVE_BEHAVIOR_SCHEMA_VERSION`; a new shape must update both together.
+const NATIVE_BEHAVIOR_SCHEMA_VERSION: u32 = 1;
 /// Sibling of `behavior_manifest.json` in the scripts-native output, written by
 /// `Acacia.Weaver --metadata` from the generator's baked `GeneratedDescriptorManifest`. Holds
 /// the full typed `FieldDescriptor` set per script (keyed by `script://`), which
@@ -352,6 +362,129 @@ pub(super) fn load_script_behavior_manifest(
     });
     behaviors.dedup_by(|a, b| a.full_name == b.full_name);
     Ok((behaviors, descriptor_status))
+}
+
+/// The editor's mirror of the runtime's native behaviour manifest. Kept local
+/// (the editor must not depend on `acacia-runtime`); the two meet at this JSON
+/// shape. Each behaviour embeds its fields inline, so there is no sibling
+/// descriptor manifest to join.
+#[derive(Debug, Deserialize)]
+struct NativeBehaviorManifestFile {
+    #[serde(rename = "schemaVersion")]
+    schema_version: u32,
+    behaviors: Vec<NativeBehaviorManifestEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+struct NativeBehaviorManifestEntry {
+    #[serde(rename = "fullName")]
+    full_name: String,
+    name: String,
+    #[serde(rename = "typeId")]
+    type_id: u64,
+    #[serde(rename = "callbackMask")]
+    callback_mask: u8,
+    dimension: String,
+    #[serde(default)]
+    fields: Vec<FieldDescriptor>,
+}
+
+/// Load the native (Rust) script behaviours from `native_behavior_manifest.json`,
+/// if present.
+///
+/// Returns them as language-agnostic [`ScriptBehaviorEntry`]s - each already
+/// carrying its inline fields - so Rust scripts ride the same attach / seed /
+/// field-editor / write-back machinery the C# behaviours use. An absent manifest
+/// is *not* an error: a project may carry no Rust scripts, and the manifest is
+/// (re)written whenever play is entered, so it is simply "no native scripts yet".
+///
+/// Unlike the C# loader this does no field-map validation - a Rust script's
+/// fields are self-describing in the manifest (the derive baked them in), so
+/// there is no separate compiled artifact to reconcile against.
+pub(super) fn load_native_script_behaviors(
+    project_dir: &Path,
+) -> Result<Vec<ScriptBehaviorEntry>, EditorProjectError> {
+    let manifest_path = project_dir
+        .join(EDITOR_SCRIPT_OUTPUT_DIR)
+        .join(NATIVE_BEHAVIOR_MANIFEST_FILE);
+    if !manifest_path.exists() {
+        return Ok(Vec::new());
+    }
+    let text = std::fs::read_to_string(&manifest_path)?;
+    parse_native_script_behaviors(&text).map_err(|err| {
+        EditorProjectError::BehaviorManifestInvalid(format!(
+            "{}: {err}",
+            display_relative(&manifest_path, project_dir)
+        ))
+    })
+}
+
+/// Parse native script behaviours out of a `native_behavior_manifest.json` body.
+/// Split from [`load_native_script_behaviors`] so it can be exercised without a
+/// filesystem fixture. Rejects an unsupported schema version or an unrecognized
+/// dimension rather than silently accepting a shape the editor cannot render.
+pub(super) fn parse_native_script_behaviors(
+    text: &str,
+) -> Result<Vec<ScriptBehaviorEntry>, String> {
+    let parsed: NativeBehaviorManifestFile =
+        serde_json::from_str(text).map_err(|err| err.to_string())?;
+    if parsed.schema_version != NATIVE_BEHAVIOR_SCHEMA_VERSION {
+        return Err(format!(
+            "unsupported native schema version {}",
+            parsed.schema_version
+        ));
+    }
+    let mut behaviors = Vec::with_capacity(parsed.behaviors.len());
+    for entry in parsed.behaviors {
+        let Some(dimension) = ScriptDimension::from_wire_key(&entry.dimension) else {
+            return Err(format!(
+                "native behavior {} has unsupported dimension {:?}; expected general, 2d, or 3d",
+                entry.full_name, entry.dimension
+            ));
+        };
+        behaviors.push(ScriptBehaviorEntry {
+            full_name: entry.full_name,
+            simple_name: entry.name,
+            type_id: entry.type_id,
+            callback_mask: entry.callback_mask,
+            dimension,
+            fields: entry.fields,
+        });
+    }
+    behaviors.sort_by(|a, b| {
+        a.full_name
+            .cmp(&b.full_name)
+            .then_with(|| a.type_id.cmp(&b.type_id))
+    });
+    behaviors.dedup_by(|a, b| a.full_name == b.full_name);
+    Ok(behaviors)
+}
+
+/// Append `native` Rust-script behaviours to the C# `behaviors`, re-sorting and
+/// de-duplicating by full name so the attach list stays stable and both
+/// languages read identically to the inspector.
+///
+/// Rust names (`crate::Type`) and C# names (`Ns.Type`) occupy disjoint spaces,
+/// so no genuine collision occurs; the dedup only guards a malformed double
+/// entry. Reference (`NodeRef`/`AssetRef`) fields on native scripts author as
+/// inline UUID strings in the node's script table - authored, seeded, and
+/// written back through the ordinary field machinery - and deliberately stay out
+/// of the C# serialized-reference graph (`node.refs`), which is field-map driven;
+/// that deeper integration is a separate concern from this manifest merge.
+pub(super) fn merge_native_behaviors(
+    behaviors: &mut Vec<ScriptBehaviorEntry>,
+    native: Vec<ScriptBehaviorEntry>,
+) {
+    if native.is_empty() {
+        return;
+    }
+    behaviors.extend(native);
+    behaviors.sort_by(|a, b| {
+        a.full_name
+            .cmp(&b.full_name)
+            .then_with(|| a.type_id.cmp(&b.type_id))
+    });
+    behaviors.dedup_by(|a, b| a.full_name == b.full_name);
 }
 
 /// How the sibling `descriptor_manifest.json` load went. Tracked alongside the

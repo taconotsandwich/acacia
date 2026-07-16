@@ -37,7 +37,7 @@ requires = ["acacia-core"]
 crates = []
 runtime_features = ["scripting-rs"]
 editor_features = []
-runtime_feature_entries = ["dep:acacia-script-rs"]
+runtime_feature_entries = ["dep:acacia-script-rs", "dep:serde_json"]
 
 [[packages]]
 id = "acacia-editor"

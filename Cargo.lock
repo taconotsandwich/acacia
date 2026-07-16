@@ -443,6 +443,7 @@ dependencies = [
  "acacia-audio",
  "acacia-console",
  "acacia-core",
+ "acacia-dylib",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-play",
@@ -1259,6 +1260,7 @@ dependencies = [
  "glam 0.30.10",
  "js-sys",
  "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.18",
  "toml 0.8.23",
@@ -1298,10 +1300,13 @@ dependencies = [
 name = "acacia-script-rs"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-ecs",
  "acacia-script-rs-derive",
  "acacia-scripting-core",
  "linkme",
+ "toml 0.8.23",
+ "uuid",
 ]
 
 [[package]]

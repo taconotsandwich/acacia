@@ -31,11 +31,24 @@ use acacia_ecs::ComponentTypeId;
 use acacia_scripting_core::{CallbackMask, ScriptTypeId};
 
 use crate::abi::{
-    AccessList, CallbackThunk, CloneThunk, ConstructThunk, DeserializeThunk, DropThunk,
-    ScriptManifest, ScriptRecord, SCRIPT_ABI_VERSION,
+    AccessList, CallbackThunk, CloneThunk, ConstructThunk, DeserializeThunk, DropThunk, FieldKind,
+    FieldMeta, ScriptManifest, ScriptRecord, SCRIPT_ABI_VERSION,
 };
 use crate::identity::{ScriptName, ScriptNameError};
 use crate::mask::Callback;
+
+/// One authored `#[field]`'s host-side metadata: the safe mirror of a
+/// [`FieldMeta`]. The editor's native behaviour manifest is built from these
+/// (Wave S commit 10), so each carries the field's authored key and its
+/// validated [`FieldKind`].
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct ScriptFieldInfo {
+    /// The field's authored key (the struct member name).
+    pub name: String,
+    /// The field's editor kind, recovered and validated via
+    /// [`FieldKind::from_u32`].
+    pub kind: FieldKind,
+}
 
 /// A claim on a [`ScriptTypeId`] by a *foreign* (non-Rust) scripting language,
 /// used to describe the other party in a cross-language collision.
@@ -132,6 +145,8 @@ pub struct ScriptTypeEntry {
     component_writes: Vec<String>,
     resource_reads: Vec<String>,
     resource_writes: Vec<String>,
+    fields: Vec<ScriptFieldInfo>,
+    default_fields_toml: String,
     component_type_id: Option<ComponentTypeId>,
 }
 
@@ -205,6 +220,20 @@ impl ScriptTypeEntry {
     /// Resources the script declared it writes (empty => none).
     pub fn resource_writes(&self) -> &[String] {
         &self.resource_writes
+    }
+
+    /// The script's authored `#[field]`s, in declaration order (empty => the
+    /// script has no `#[field]`s). Drives the editor's native behaviour manifest.
+    pub fn fields(&self) -> &[ScriptFieldInfo] {
+        &self.fields
+    }
+
+    /// The default-field payload: the TOML text of a freshly
+    /// `Default`-constructed instance's `#[field]`s (empty when the script has no
+    /// fields, or none encoded to a default). The editor parses this to seed and
+    /// display each field's *honest* default.
+    pub fn default_fields_toml(&self) -> &str {
+        &self.default_fields_toml
     }
 
     /// Whether the script declares no access on any axis (an *exclusive*
@@ -431,6 +460,19 @@ unsafe fn build_entry(record: &ScriptRecord) -> Result<ScriptTypeEntry, Registry
     let resource_reads = unsafe { read_access_list(&record.resource_reads) }?;
     let resource_writes = unsafe { read_access_list(&record.resource_writes) }?;
 
+    // SAFETY: caller guarantees the field-metadata array and default payload
+    // pointers describe valid bytes for their stated lengths; the helpers check
+    // their own count/len invariants and validate each kind.
+    let fields = unsafe { read_field_metas(record, name.as_str()) }?;
+    let default_fields_toml =
+        unsafe { read_manifest_str(record.default_fields_ptr, record.default_fields_len) }
+            .ok_or_else(|| RegistryError::MalformedManifest {
+                reason: format!(
+                    "script `{}` default-field payload is null or not valid UTF-8",
+                    name.as_str()
+                ),
+            })?;
+
     let type_id = name.type_id();
     Ok(ScriptTypeEntry {
         name,
@@ -447,8 +489,52 @@ unsafe fn build_entry(record: &ScriptRecord) -> Result<ScriptTypeEntry, Registry
         component_writes,
         resource_reads,
         resource_writes,
+        fields,
+        default_fields_toml,
         component_type_id: None,
     })
+}
+
+/// Read a record's authored-field metadata into owned [`ScriptFieldInfo`]s,
+/// validating every [`FieldKind`] discriminant.
+///
+/// # Safety
+///
+/// `record.fields` must point to `record.field_count` valid [`FieldMeta`]s whose
+/// name spans are valid UTF-8 (per [`NativeScriptRegistry::register_manifest`]).
+unsafe fn read_field_metas(
+    record: &ScriptRecord,
+    script: &str,
+) -> Result<Vec<ScriptFieldInfo>, RegistryError> {
+    if record.field_count == 0 {
+        return Ok(Vec::new());
+    }
+    if record.fields.is_null() {
+        return Err(RegistryError::MalformedManifest {
+            reason: format!("script `{script}` field_count > 0 but fields pointer is null"),
+        });
+    }
+    // SAFETY: caller guarantees `fields` points to `field_count` valid FieldMetas.
+    let metas: &[FieldMeta] =
+        unsafe { std::slice::from_raw_parts(record.fields, record.field_count) };
+    let mut out = Vec::with_capacity(metas.len());
+    for meta in metas {
+        // SAFETY: each FieldMeta's name span is valid UTF-8 per contract.
+        let name = unsafe { read_manifest_str(meta.name_ptr, meta.name_len) }.ok_or_else(|| {
+            RegistryError::MalformedManifest {
+                reason: format!("script `{script}` field name is null or not valid UTF-8"),
+            }
+        })?;
+        let kind =
+            FieldKind::from_u32(meta.kind).ok_or_else(|| RegistryError::MalformedManifest {
+                reason: format!(
+                    "script `{script}` field `{name}` has unknown field kind {}",
+                    meta.kind
+                ),
+            })?;
+        out.push(ScriptFieldInfo { name, kind });
+    }
+    Ok(out)
 }
 
 /// Copy a `(ptr, len)` UTF-8 span into an owned `String`. `len == 0` yields the

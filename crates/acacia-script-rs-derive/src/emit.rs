@@ -26,11 +26,14 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     let field_idents: Vec<&syn::Ident> = input.fields.iter().map(|f| &f.ident).collect();
     let field_keys: Vec<String> = input.fields.iter().map(|f| f.ident.to_string()).collect();
     let field_types: Vec<&syn::Type> = input.fields.iter().map(|f| &f.ty).collect();
+    let field_count = field_idents.len();
 
     let (cr_static, cr_expr) = access_axis("__ACACIA_CR", &input.access.component_reads);
     let (cw_static, cw_expr) = access_axis("__ACACIA_CW", &input.access.component_writes);
     let (rr_static, rr_expr) = access_axis("__ACACIA_RR", &input.access.resource_reads);
     let (rw_static, rw_expr) = access_axis("__ACACIA_RW", &input.access.resource_writes);
+
+    let (defaults_setup, defaults_arg) = field_defaults(ident, &field_idents, &field_keys);
 
     let slots = callback_slots(ident);
 
@@ -97,15 +100,35 @@ pub fn script(input: &ScriptInput) -> TokenStream {
             #rr_static
             #rw_static
 
+            // The authored-field *metadata* table (Wave S commit 10): one
+            // `FieldMeta` per `#[field]`, in declaration order, pairing the
+            // authored key with the type's `FieldValue::KIND`. Const-evaluable
+            // (both `field_meta` and `KIND` are const), so it is a plain static
+            // the record points at. Empty (`[_; 0]`) for a field-less script.
+            static __ACACIA_FIELDS:
+                [::acacia_script_rs::__private::FieldMeta; #field_count] = [
+                #(
+                    ::acacia_script_rs::__private::field_meta(
+                        #field_keys,
+                        <#field_types as ::acacia_script_rs::__private::FieldValue>::KIND,
+                    )
+                ),*
+            ];
+
             // Assemble the record at runtime: the probes below only resolve at a
-            // concrete type, which `const` context cannot express.
+            // concrete type, which `const` context cannot express - and the
+            // default-field payload is serialized from a live `Default` instance,
+            // which likewise is not a `const` operation.
             fn __acacia_build() -> ::acacia_script_rs::__private::ScriptRecord {
                 use ::acacia_script_rs::__private::*;
+                #defaults_setup
                 ::acacia_script_rs::__private::make_record::<#ident>(
                     __ACACIA_SCRIPT_NAME,
                     ::acacia_script_rs::__private::field_deserialize_thunk::<#ident>,
                     [ #slots ],
                     [ #cr_expr, #cw_expr, #rr_expr, #rw_expr ],
+                    &__ACACIA_FIELDS,
+                    #defaults_arg,
                 )
             }
 
@@ -166,6 +189,35 @@ fn callback_slots(ident: &syn::Ident) -> TokenStream {
     quote! {
         #( (&Probe::<#ident>(::core::marker::PhantomData)).#methods() ),*
     }
+}
+
+/// The default-field payload: a setup block that serializes a freshly
+/// `Default`-constructed instance's `#[field]`s into leaked `'static` TOML bytes,
+/// and the argument expression `make_record` receives.
+///
+/// A field-less script emits *no* setup (constructing `T::default()` only to read
+/// nothing would be wasted work, and would trip `unused_mut`) and passes the
+/// empty slice - so the record's default payload is honestly empty.
+fn field_defaults(
+    ident: &syn::Ident,
+    field_idents: &[&syn::Ident],
+    field_keys: &[String],
+) -> (TokenStream, TokenStream) {
+    if field_idents.is_empty() {
+        return (quote!(), quote!(&[]));
+    }
+    let setup = quote! {
+        // A live `Default` instance; each `#[field]` member's value is read out
+        // of it below into the default-field payload.
+        let __acacia_default = <#ident as ::core::default::Default>::default();
+        let mut __acacia_defaults =
+            ::acacia_script_rs::__private::DefaultFieldsBuilder::new();
+        #(
+            __acacia_defaults.field(#field_keys, &__acacia_default.#field_idents);
+        )*
+        let __acacia_default_fields = __acacia_defaults.finish();
+    };
+    (setup, quote!(__acacia_default_fields))
 }
 
 /// Build one declared-access axis: a backing `static [AccessName; N]` (empty

@@ -170,11 +170,15 @@ acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
 acacia-project = { path = "../acacia-project" }
 acacia-render = { path = "../acacia-render", optional = true }
-# `scripting-rs` opts editor play into the native Rust-script host so play mode
-# loads native plugins + their Rust scripts (parity with the C# `scripting`
-# path). The standalone runtime's default feature set is unchanged; this is an
-# editor-only opt-in.
+# Editor play drives both scripting hosts: `scripting` is the C# managed host the
+# backend calls unconditionally (`managed_play_is_loaded`, `setup_managed_play`,
+# ...), and `scripting-rs` adds the native Rust-script host so play mode loads
+# native plugins + their Rust scripts (parity with the C# path). Both are named
+# explicitly - rather than relying on another workspace member unifying the
+# default-on `scripting` in - so `cargo test -p acacia-editor-runtime` builds the
+# crate standalone. The standalone runtime's own default feature set is unchanged.
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = [
+    "scripting",
     "scripting-rs",
 ] }
 acacia-script-cs = { path = "../acacia-script-cs" }
@@ -196,5 +200,9 @@ tracing.workspace = true
 uuid = { workspace = true }
 
 [dev-dependencies]
+# `native_scripted_play` builds the `script-plugin` cdylib fixture and reads its
+# process-global tick counter through a probe `DylibRegistry` handle, so the test
+# needs `dylib_output_path` (path resolution) here.
+acacia-dylib = { path = "../acacia-dylib" }
 acacia-editor = { path = "../acacia-editor", default-features = false }
 tempfile = { workspace = true }
