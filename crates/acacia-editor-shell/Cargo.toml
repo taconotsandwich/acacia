@@ -62,7 +62,10 @@ acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-video = { path = "../acacia-video", default-features = false, features = ["world"], optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 glam = { workspace = true }
-slint = { version = "=1.17.1", features = ["raw-window-handle-06", "unstable-winit-030"] }
+slint = { version = "=1.17.1", features = [
+    "raw-window-handle-06",
+    "unstable-winit-030",
+] }
 rfd = "=0.17.2"
 opener = { version = "=0.8.5", features = ["reveal"] }
 serde = { workspace = true }
@@ -135,6 +138,8 @@ editor-package-acacia-render = [
     "dep:acacia-mesh",
     "dep:acacia-render",
     "dep:wgpu",
+    "slint/renderer-skia",
+    "slint/unstable-wgpu-28",
     "acacia-editor?/editor-package-acacia-render",
     "acacia-editor-manifest/editor-package-acacia-render",
     "acacia-editor-runtime/editor-package-acacia-render",
