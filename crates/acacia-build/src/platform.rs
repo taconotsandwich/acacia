@@ -11,6 +11,22 @@ pub enum PlatformError {
 
     #[error("unknown profile '{0}'. Valid profiles: dev, release, dist")]
     UnknownProfile(String),
+
+    #[error("unknown scripting runtime '{0}'. Valid runtimes: coreclr, nativeaot")]
+    UnknownScriptingRuntime(String),
+
+    #[error(
+        "NativeAOT scripting for target '{target}' cannot be cross-compiled from a '{host}' host: \
+         the ILC AOT compiler emits native code for the host OS only. Build on a matching host, \
+         or set [scripting] runtime = \"coreclr\"."
+    )]
+    CrossOsNativeAot { host: String, target: String },
+
+    #[error(
+        "web scripting is produced by its own managed pipeline and has no host runtime mode; \
+         resolve_managed_host_mode must not be called for the web target"
+    )]
+    WebHasNoHostMode,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,6 +102,20 @@ impl TargetPlatform {
     /// linked into the app.
     pub fn requires_nativeaot(&self) -> bool {
         matches!(self, Self::Android | Self::Ios | Self::IosSimulator)
+    }
+
+    /// Coarse OS family used to gate host-only cross-compilation. NativeAOT
+    /// (ILC) emits native code for the host operating system only, so a desktop
+    /// AOT publish requires the host and target to share an OS family.
+    /// Architecture is deliberately excluded: this only answers "same OS?".
+    fn os_family(&self) -> &'static str {
+        match self {
+            Self::Windows => "windows",
+            Self::Linux | Self::SteamOS | Self::Fedora | Self::Ubuntu => "linux",
+            Self::MacOS | Self::Ios | Self::IosSimulator => "darwin",
+            Self::Android => "android",
+            Self::Web => "web",
+        }
     }
 
     pub fn is_mobile(&self) -> bool {
@@ -246,6 +276,86 @@ impl BuildProfile {
         }
     }
 }
+
+/// The managed-runtime selection requested by `[scripting].runtime` in
+/// `acacia.toml`. Parsed and validated separately from resolution so an unknown
+/// value fails loudly (naming the offender) instead of falling back silently.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ManagedRuntimeRequest {
+    CoreClr,
+    NativeAot,
+}
+
+impl FromStr for ManagedRuntimeRequest {
+    type Err = PlatformError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "coreclr" | "core-clr" | "clr" => Ok(Self::CoreClr),
+            "nativeaot" | "native-aot" | "aot" => Ok(Self::NativeAot),
+            other => Err(PlatformError::UnknownScriptingRuntime(other.to_string())),
+        }
+    }
+}
+
+/// How the compiled C# is hosted at runtime, as resolved from the target,
+/// profile, and requested runtime. `CoreClr` covers both the framework-dependent
+/// dev build and the self-contained ReadyToRun release publish; `NativeAot` is
+/// the ILC-compiled shared library (desktop/Android) or static archive (iOS).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ManagedHostMode {
+    CoreClr,
+    NativeAot,
+}
+
+/// Resolve which managed runtime hosts the compiled C# for a `target`/`profile`,
+/// honoring the `requested` `[scripting].runtime` where it applies.
+///
+/// Matrix:
+/// - Device targets (Android/iOS): always `NativeAot` — no CoreCLR/JIT exists
+///   there. `requested` and `profile` are ignored.
+/// - Web: rejected — web scripting is produced by its own managed pipeline and
+///   must not be routed through this resolver.
+/// - Desktop + `Dev`: always `CoreClr` for fast iteration, regardless of
+///   `requested`.
+/// - Desktop + `Release`/`Dist`: honor `requested`; the default when unset is
+///   `CoreClr`, so NativeAOT is strictly opt-in (defaulting to AOT would
+///   silently break cross-OS builds).
+/// - NativeAOT requested for a desktop target whose OS differs from `host`:
+///   rejected (ILC cannot cross-compile across OSes). CoreCLR cross-OS builds
+///   are unaffected and stay allowed.
+pub fn resolve_managed_host_mode(
+    target: TargetPlatform,
+    profile: BuildProfile,
+    requested: Option<ManagedRuntimeRequest>,
+    host: TargetPlatform,
+) -> Result<ManagedHostMode, PlatformError> {
+    if target == TargetPlatform::Web {
+        return Err(PlatformError::WebHasNoHostMode);
+    }
+    if target.requires_nativeaot() {
+        return Ok(ManagedHostMode::NativeAot);
+    }
+    if profile == BuildProfile::Dev {
+        return Ok(ManagedHostMode::CoreClr);
+    }
+    match requested.unwrap_or(ManagedRuntimeRequest::CoreClr) {
+        ManagedRuntimeRequest::CoreClr => Ok(ManagedHostMode::CoreClr),
+        ManagedRuntimeRequest::NativeAot => {
+            if target.os_family() != host.os_family() {
+                return Err(PlatformError::CrossOsNativeAot {
+                    host: host.package_token().to_string(),
+                    target: target.package_token().to_string(),
+                });
+            }
+            Ok(ManagedHostMode::NativeAot)
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "platform_managed_host_tests.rs"]
+mod managed_host_tests;
 
 #[cfg(test)]
 mod tests {

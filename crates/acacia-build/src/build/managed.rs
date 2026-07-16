@@ -13,7 +13,9 @@ use super::runtime::runtime_engine_package_ids_for_build;
 use super::runtime_toolchain::nativeaot_toolchain_path_prepends;
 use super::web_managed::build_web_csharp_project;
 use super::{resolve_engine_paths, workspace_root, BuildContext, CliError};
-use crate::platform::{BuildProfile, TargetPlatform};
+use crate::platform::{
+    resolve_managed_host_mode, BuildProfile, ManagedHostMode, ManagedRuntimeRequest, TargetPlatform,
+};
 use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
 
 pub(super) fn managed_engine_package_defines(ctx: &BuildContext) -> String {
@@ -129,13 +131,30 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
     let metadata_assembly_list = ctx.cache_dir.join("script-metadata/game-assemblies.txt");
     let package_defines = managed_engine_package_defines(ctx);
 
-    // The managed runtime hosting mode is chosen by the TARGET, not the profile.
-    // Desktop (Windows/macOS/Linux) always hosts CoreCLR (JIT): a dev build is
-    // framework-dependent for fast iteration, a release build is published
-    // self-contained (the whole .NET runtime bundled, ReadyToRun-precompiled) so
-    // players need nothing installed. Device targets that cannot JIT (Android has
-    // no CoreCLR, iOS forbids JIT) always AOT-compile, regardless of profile.
-    let use_aot = ctx.target.requires_nativeaot();
+    // The managed runtime hosting mode is resolved from the TARGET, the PROFILE,
+    // and the requested `[scripting].runtime`. Desktop dev always hosts CoreCLR
+    // (JIT) for fast iteration; a desktop release/dist build defaults to a
+    // self-contained, ReadyToRun-precompiled CoreCLR publish but can opt into a
+    // single NativeAOT shared library via `runtime = "nativeaot"`. Device targets
+    // that cannot JIT (Android has no CoreCLR, iOS forbids JIT) always
+    // AOT-compile. Web returned earlier and never reaches the resolver. An
+    // unknown runtime value is rejected here, naming the offender.
+    let requested_runtime = ctx
+        .manifest
+        .scripting
+        .runtime
+        .as_deref()
+        .map(|value| value.parse::<ManagedRuntimeRequest>())
+        .transpose()
+        .map_err(|err| CliError::Other(err.to_string()))?;
+    let host_mode = resolve_managed_host_mode(
+        ctx.target,
+        ctx.profile,
+        requested_runtime,
+        TargetPlatform::detect_host(),
+    )
+    .map_err(|err| CliError::Other(err.to_string()))?;
+    let use_aot = matches!(host_mode, ManagedHostMode::NativeAot);
     let nativeaot_path_prepends = nativeaot_toolchain_path_prepends(ctx.target)?;
 
     if !use_aot {
@@ -179,6 +198,12 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
             .output_dir(&output_dir)
             .configuration("Release")
             .runtime_identifier(ctx.target.dotnet_rid())
+            // Strip native debug symbols from the ILC output. Exported
+            // (UnmanagedCallersOnly) symbols the runtime dlsyms are preserved;
+            // only debug info is dropped. This is already the Release AOT default
+            // on macOS/Linux, but is set explicitly so the payload stays stripped
+            // regardless of SDK/profile defaults.
+            .msbuild_property("StripSymbols", "true")
             .msbuild_property("AcaciaEnginePackageDefines", package_defines.clone())
             .msbuild_property(
                 "AcaciaMetadataAssemblyList",
@@ -194,6 +219,15 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
         let result = builder.build();
         injected_targets.cleanup()?;
         result?;
+        // Desktop opt-in AOT only: `StripSymbols=true` strips the dylib but emits
+        // a separate `.dSYM` debug bundle (macOS) alongside `.pdb`/`.xml` from the
+        // engine reference. Those are debug/doc artifacts, not runtime inputs, and
+        // dwarf the stripped dylib; drop them so the staged payload is just the
+        // dylib + metadata. Device targets (Android `.so`, iOS static `.a`) keep
+        // their existing, separately-verified bundling untouched.
+        if !ctx.target.requires_nativeaot() {
+            prune_desktop_aot_debug_artifacts(&output_dir)?;
+        }
         eprintln!("  NativeAOT compilation complete");
     }
 
@@ -205,6 +239,26 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
     )?;
 
     Ok(output_dir)
+}
+
+/// Drop native/managed debug and documentation byproducts from a desktop
+/// NativeAOT publish output so only the stripped dylib and runtime metadata are
+/// staged. Removes `*.dSYM` bundles, `*.pdb`, and `*.xml` at the top level of
+/// `output_dir`. None are loaded at runtime; the `.dSYM` in particular is the
+/// bulk of the payload once the dylib itself is stripped.
+fn prune_desktop_aot_debug_artifacts(output_dir: &std::path::Path) -> Result<(), CliError> {
+    for entry in std::fs::read_dir(output_dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        if name.ends_with(".dSYM") {
+            std::fs::remove_dir_all(&path)?;
+        } else if name.ends_with(".pdb") || name.ends_with(".xml") {
+            std::fs::remove_file(&path)?;
+        }
+    }
+    Ok(())
 }
 
 fn reset_empty_script_output(output_dir: &std::path::Path) -> Result<(), CliError> {

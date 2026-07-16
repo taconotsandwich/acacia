@@ -185,21 +185,17 @@ pub struct BuildSection {
     pub startup_world: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 pub struct ScriptingSection {
-    #[serde(default = "default_scripting_runtime")]
-    pub runtime: String,
+    /// Desktop release/dist managed-runtime selector (`coreclr` | `nativeaot`).
+    /// Unset (the common case) means the build's default, CoreCLR — NativeAOT is
+    /// strictly opt-in. The value is validated and resolved by the build's
+    /// managed-host resolver, not here, so an unknown value fails at build time
+    /// naming the offender rather than parsing into a silent fallback.
+    #[serde(default)]
+    pub runtime: Option<String>,
 
     pub entry_assembly: Option<String>,
-}
-
-impl Default for ScriptingSection {
-    fn default() -> Self {
-        Self {
-            runtime: default_scripting_runtime(),
-            entry_assembly: None,
-        }
-    }
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -279,10 +275,6 @@ fn default_project_name() -> String {
 
 fn default_version() -> String {
     "0.1.0".to_string()
-}
-
-fn default_scripting_runtime() -> String {
-    "coreclr".to_string()
 }
 
 fn default_unreferenced_pool_mb() -> u32 {
@@ -389,7 +381,7 @@ version = "0.1.0"
         let manifest = parse_test_manifest(toml);
         assert_eq!(manifest.engine.version, "0.1.0");
         assert_eq!(manifest.project.name, "untitled");
-        assert_eq!(manifest.scripting.runtime, "coreclr");
+        assert_eq!(manifest.scripting.runtime, None);
     }
 
     #[test]
@@ -417,7 +409,7 @@ entry_assembly = "GameAssembly"
             manifest.build.startup_world.as_deref(),
             Some("assets/worlds/main.acacia")
         );
-        assert_eq!(manifest.scripting.runtime, "nativeaot");
+        assert_eq!(manifest.scripting.runtime.as_deref(), Some("nativeaot"));
         assert_eq!(
             manifest.scripting.entry_assembly.as_deref(),
             Some("GameAssembly")

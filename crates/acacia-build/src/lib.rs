@@ -10,4 +10,7 @@ pub use build::{
 };
 pub use dlc::{validate_dlc, ValidationError};
 pub use error::BuildError;
-pub use platform::{BuildProfile, PlatformError, TargetPlatform};
+pub use platform::{
+    resolve_managed_host_mode, BuildProfile, ManagedHostMode, ManagedRuntimeRequest, PlatformError,
+    TargetPlatform,
+};
