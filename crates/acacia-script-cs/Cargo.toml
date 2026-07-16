@@ -117,6 +117,7 @@ acacia-http = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-http",
 ]
+scripting = ["acacia-core"]
 
 [dependencies]
 acacia-dylib = { path = "../acacia-dylib", optional = true }

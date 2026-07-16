@@ -3,6 +3,7 @@ id = "2d"
 name = "2D Editor"
 packages = [
   "acacia-editor",
+  "acacia-script-cs",
   "acacia-input",
   "acacia-render2d",
   "acacia-ui",
