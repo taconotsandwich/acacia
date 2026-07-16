@@ -80,7 +80,10 @@ pub use graph::RenderGraph;
 pub use ibl_brdf_lut::{IblBrdfLut, BRDF_LUT_SIZE};
 pub use ibl_irradiance::{IblDiffuseIrradiance, IRRADIANCE_FACE_SIZE};
 pub use ibl_prefilter::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
-pub use immediate::{ImmediateDrawQueue, ImmediateVertex};
+pub use immediate::{
+    ImmediateDepthFeature, ImmediateDrawGpu, ImmediateDrawLayer, ImmediateDrawQueue,
+    ImmediateOverlayFeature, ImmediatePrimitiveBatch, ImmediateVertex,
+};
 pub use indirect::{
     dispatch_indirect_draws, should_use_multi_draw, DrawIndexedIndirectArgs, IndirectDispatcher,
     IndirectDrawBatch, IndirectDrawBuffer, IndirectDrawConfig, IndirectDrawFeature,
