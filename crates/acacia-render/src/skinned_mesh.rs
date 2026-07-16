@@ -72,8 +72,7 @@ impl SkinnedMeshRenderer {
             VertexFormat::PositionNormalUv => SURFACE_VERTEX_STRIDE as usize,
         };
         let mut bytes = Vec::with_capacity(vertex_count * stride);
-        for index in 0..vertex_count {
-            let influence = self.influences[index];
+        for (index, influence) in self.influences.iter().copied().enumerate() {
             let base_position =
                 apply_delta(mesh.positions[index], &self.morph_position_deltas, index);
             let position = skin_position(
