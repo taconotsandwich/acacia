@@ -2,6 +2,7 @@ import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
 import { Icons } from "../icons.slint";
 import { FlatButton, FlatField, PanelEmptyState } from "../widgets.slint";
+import { TooltipBubble } from "../tooltip.slint";
 
 // Infinite modulo-offset dot field for one grid octave. Panning only shifts the
 // fixed field by a sub-cell offset, so the dot count depends solely on the
@@ -427,6 +428,17 @@ export component GraphPanel inherits Rectangle {
                                     / (EditorBridge.graph-surface-height * root.zoom * 1px),
                                 false);
                         }
+                    } else if (event.kind == PointerEventKind.move) {
+                        // Idle hover only: `moved` fires solely while grabbed, so
+                        // an unpressed hover must ride the move pointer-event. Skip
+                        // while panning or during a held left drag so the transient
+                        // hit-test never fights an active gesture. Surface (authored)
+                        // coordinates match the wire hit-test's space.
+                        if (!root.pan-active && !self.pressed) {
+                            EditorBridge.graph-hit-test(
+                                (self.mouse-x - root.pan-x) / root.zoom / 1px,
+                                (self.mouse-y - root.pan-y) / root.zoom / 1px);
+                        }
                     }
                 }
                 moved => {
@@ -580,7 +592,18 @@ export component GraphPanel inherits Rectangle {
 
             // Ports sit above node drag handles. Click one port to arm a wire,
             // then click another to request a validated domain connection.
-            for port in EditorBridge.graph-port-rows: Rectangle {
+            for port in EditorBridge.graph-port-rows: port-cell := Rectangle {
+                // Mirror the hover so a `changed` handler can drop the dwell when
+                // the pointer leaves; a bare `port-touch.has-hover` cannot host one.
+                property <bool> port-hovered: port-touch.has-hover;
+                // Set true once the pointer has dwelt long enough to reveal the
+                // type tooltip; reset the moment the hover ends.
+                property <bool> tip-ready: false;
+                changed port-hovered => {
+                    if (!self.port-hovered) {
+                        self.tip-ready = false;
+                    }
+                }
                 x: root.pan-x + port.x * root.zoom * 1px;
                 y: root.pan-y + port.y * root.zoom * 1px;
                 width: Math.max(10px, port.width * root.zoom * 1px);
@@ -633,6 +656,24 @@ export component GraphPanel inherits Rectangle {
                             EditorBridge.graph-pending-port-id = "";
                         }
                     }
+                }
+
+                // Dwell before revealing the port's type so sweeping the pointer
+                // across a dense port field never strobes tooltips. Stops the moment
+                // the tip is shown or the hover ends.
+                Timer {
+                    interval: 450ms;
+                    running: port-cell.port-hovered && !port-cell.tip-ready;
+                    triggered => { port-cell.tip-ready = true; }
+                }
+                // Reuses the shared editor tooltip bubble/layer (styling matches
+                // every other tooltip); positioned above the port, offset so the
+                // cursor never covers it. Label + type, e.g. "Albedo : Color".
+                TooltipBubble {
+                    x: (parent.width - self.width) / 2;
+                    y: -self.height - 6px;
+                    text: port.label + " : " + port.type-label;
+                    shown: port-cell.tip-ready;
                 }
             }
         }

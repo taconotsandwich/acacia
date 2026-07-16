@@ -170,7 +170,6 @@ pub(crate) struct GraphHtmlProjection {
     pub(crate) markup: String,
     pub(crate) surface_size: [u32; 2],
     pub(crate) origin: [f32; 2],
-    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) element_rects: BTreeMap<GraphElementId, GraphRect>,
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) port_anchors: BTreeMap<PortId, [f32; 2]>,
@@ -1061,6 +1060,82 @@ pub(crate) fn graph_wire_at(
         .map(|(_, id)| id)
 }
 
+/// Classification of the element under a surface-space point, in the same
+/// coordinate space `graph_wire_at` samples. `kind` is one of
+/// `port`/`node`/`edge`/`group`/`note`, or `""` for empty space.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct GraphHit {
+    pub(crate) kind: &'static str,
+    pub(crate) id: String,
+}
+
+/// Pure hit-test over the projected geometry. Priority, highest first: a port
+/// rect, a node rect, a wire within 7px, then a group or note rect; empty space
+/// otherwise. Ports and nodes deliberately outrank the wire so grabbing a port
+/// that straddles a node edge is never stolen by a wire routed behind it. Same
+/// surface coordinate space as `graph_wire_at`; unit-testable without any UI.
+pub(crate) fn graph_hit_at(
+    element_rects: &BTreeMap<GraphElementId, GraphRect>,
+    wires: &[GraphWireProjection],
+    point: [f32; 2],
+) -> GraphHit {
+    if let Some(id) = first_rect_hit(element_rects, point, |element| match element {
+        GraphElementId::Port(id) => Some(id.to_string()),
+        _ => None,
+    }) {
+        return GraphHit { kind: "port", id };
+    }
+    if let Some(id) = first_rect_hit(element_rects, point, |element| match element {
+        GraphElementId::Node(id) => Some(id.to_string()),
+        _ => None,
+    }) {
+        return GraphHit { kind: "node", id };
+    }
+    if let Some(edge) = graph_wire_at(wires, point, 7.0) {
+        return GraphHit {
+            kind: "edge",
+            id: edge.to_string(),
+        };
+    }
+    if let Some(id) = first_rect_hit(element_rects, point, |element| match element {
+        GraphElementId::Group(id) => Some(id.to_string()),
+        _ => None,
+    }) {
+        return GraphHit { kind: "group", id };
+    }
+    if let Some(id) = first_rect_hit(element_rects, point, |element| match element {
+        GraphElementId::Note(id) => Some(id.to_string()),
+        _ => None,
+    }) {
+        return GraphHit { kind: "note", id };
+    }
+    GraphHit::default()
+}
+
+/// The first element (in stable id order) of the selected kind whose rect covers
+/// the point. Iterating the `BTreeMap` keeps the choice deterministic when
+/// same-kind rects overlap, matching the rest of the projection's stability.
+fn first_rect_hit<F>(
+    element_rects: &BTreeMap<GraphElementId, GraphRect>,
+    point: [f32; 2],
+    mut select: F,
+) -> Option<String>
+where
+    F: FnMut(&GraphElementId) -> Option<String>,
+{
+    element_rects.iter().find_map(|(element, rect)| {
+        let id = select(element)?;
+        rect_contains(rect, point).then_some(id)
+    })
+}
+
+fn rect_contains(rect: &GraphRect, point: [f32; 2]) -> bool {
+    point[0] >= rect.x
+        && point[0] <= rect.x + rect.width
+        && point[1] >= rect.y
+        && point[1] <= rect.y + rect.height
+}
+
 fn cubic_point(
     start: [f32; 2],
     control_a: [f32; 2],
@@ -1708,5 +1783,122 @@ mod tests {
         };
         assert_eq!(flags(&first), flags(&second));
         assert_eq!(first.markup, second.markup);
+    }
+
+    #[test]
+    fn graph_hit_at_orders_port_over_node_over_wire_and_reports_empty() {
+        let graph = rich_graph();
+        let projection = GraphHtmlProjector::default()
+            .project(&graph, &HashSet::new())
+            .unwrap();
+        let mut rects = projection.element_rects.clone();
+        let wires = projection.wires.clone();
+
+        // Empty space far from every rect and wire.
+        let empty = graph_hit_at(&rects, &wires, [-10_000.0, -10_000.0]);
+        assert_eq!(empty.kind, "");
+        assert_eq!(empty.id, "");
+
+        // A wire midpoint hits the edge when nothing else covers it.
+        let wire = &wires[0];
+        let tangent = ((wire.end[0] - wire.start[0]).abs() * 0.5).clamp(48.0, 180.0);
+        let midpoint = cubic_point(
+            wire.start,
+            [wire.start[0] + tangent, wire.start[1]],
+            [wire.end[0] - tangent, wire.end[1]],
+            wire.end,
+            0.5,
+        );
+        let edge_hit = graph_hit_at(&rects, &wires, midpoint);
+        assert_eq!(edge_hit.kind, "edge");
+        assert_eq!(edge_hit.id, wire.id.to_string());
+
+        // A node rect covering that same midpoint outranks the wire behind it.
+        let node_id = graph.nodes[0].id;
+        rects.insert(
+            GraphElementId::Node(node_id),
+            GraphRect {
+                x: midpoint[0] - 20.0,
+                y: midpoint[1] - 20.0,
+                width: 40.0,
+                height: 40.0,
+            },
+        );
+        let node_hit = graph_hit_at(&rects, &wires, midpoint);
+        assert_eq!(node_hit.kind, "node");
+        assert_eq!(node_hit.id, node_id.to_string());
+
+        // A port rect at the same point outranks the node it straddles.
+        let port_id = graph.nodes[0].ports[0].id;
+        rects.insert(
+            GraphElementId::Port(port_id),
+            GraphRect {
+                x: midpoint[0] - 6.0,
+                y: midpoint[1] - 6.0,
+                width: 12.0,
+                height: 12.0,
+            },
+        );
+        let port_hit = graph_hit_at(&rects, &wires, midpoint);
+        assert_eq!(port_hit.kind, "port");
+        assert_eq!(port_hit.id, port_id.to_string());
+    }
+
+    #[test]
+    fn graph_hit_at_treats_rect_edges_as_inside() {
+        let node_id = rich_graph().nodes[0].id;
+        let mut rects = BTreeMap::new();
+        rects.insert(
+            GraphElementId::Node(node_id),
+            GraphRect {
+                x: 100.0,
+                y: 100.0,
+                width: 40.0,
+                height: 20.0,
+            },
+        );
+        let wires: Vec<GraphWireProjection> = Vec::new();
+
+        // Both corners are inclusive; a hair past the far corner is outside.
+        assert_eq!(graph_hit_at(&rects, &wires, [100.0, 100.0]).kind, "node");
+        assert_eq!(graph_hit_at(&rects, &wires, [140.0, 120.0]).kind, "node");
+        assert_eq!(graph_hit_at(&rects, &wires, [140.01, 120.0]).kind, "");
+    }
+
+    #[test]
+    fn graph_hit_at_falls_through_to_group_then_note() {
+        let graph = rich_graph();
+        let group_id = graph.groups[0].id;
+        let note_id = graph.notes[0].id;
+        let wires: Vec<GraphWireProjection> = Vec::new();
+
+        // A bare group rect classifies as a group.
+        let mut rects = BTreeMap::new();
+        rects.insert(
+            GraphElementId::Group(group_id),
+            GraphRect {
+                x: 0.0,
+                y: 0.0,
+                width: 100.0,
+                height: 100.0,
+            },
+        );
+        let group_hit = graph_hit_at(&rects, &wires, [50.0, 50.0]);
+        assert_eq!(group_hit.kind, "group");
+        assert_eq!(group_hit.id, group_id.to_string());
+
+        // A note away from the group classifies as a note.
+        rects.insert(
+            GraphElementId::Note(note_id),
+            GraphRect {
+                x: 200.0,
+                y: 200.0,
+                width: 20.0,
+                height: 20.0,
+            },
+        );
+        let note_hit = graph_hit_at(&rects, &wires, [205.0, 205.0]);
+        assert_eq!(note_hit.kind, "note");
+        assert_eq!(note_hit.id, note_id.to_string());
     }
 }

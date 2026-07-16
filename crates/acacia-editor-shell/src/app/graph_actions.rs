@@ -8,12 +8,14 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use acacia_editor::host::EditorHost;
-use slint::ComponentHandle;
+use slint::{ComponentHandle, SharedString};
 
 use crate::{EditorBridge, MainWindow};
 
 use super::command_helpers::run_command;
-use super::graph_surface::{dispatch_graph_html_key, dispatch_graph_html_pointer};
+use super::graph_surface::{
+    dispatch_graph_html_key, dispatch_graph_html_pointer, graph_hit_at_surface,
+};
 
 pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
     let bridge = window.global::<EditorBridge>();
@@ -97,6 +99,27 @@ pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
             run_command(&host, &window, |service| {
                 service.disconnect_graph_edge(id.as_str()).0
             });
+        }
+    });
+
+    bridge.on_graph_hit_test({
+        let weak = window.as_weak();
+        move |x, y| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            // Transient hover query only: read the last projection's geometry and
+            // publish the classification. No service borrow, no committed edit, no
+            // reprojection, so this is safe to fire on every idle pointer move.
+            let hit = graph_hit_at_surface([x, y]);
+            let bridge = window.global::<EditorBridge>();
+            bridge.set_graph_hover_kind(SharedString::from(hit.kind));
+            bridge.set_graph_hover_id(SharedString::from(hit.id.as_str()));
+            bridge.set_graph_hovered_wire_id(SharedString::from(if hit.kind == "edge" {
+                hit.id.as_str()
+            } else {
+                ""
+            }));
         }
     });
 

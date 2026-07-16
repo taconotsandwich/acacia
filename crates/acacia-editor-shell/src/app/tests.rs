@@ -5644,6 +5644,40 @@ fn graph_node_drag_defers_refreshing_selection_until_release() {
     assert!(move_call < select_call);
 }
 
+/// INVARIANT: the graph-hit-test handler is a transient hover query. It must
+/// publish the hover props (kind/id + the hovered wire id) WITHOUT committing an
+/// editor command or reprojecting -- a `run_command` here would rebuild the row
+/// model on every idle pointer move and destroy pointer capture mid-gesture, the
+/// same failure the drag-invariant guards against.
+#[test]
+fn graph_hit_test_handler_publishes_hover_without_committing() {
+    let actions = include_str!("graph_actions.rs");
+    let start = actions
+        .find("bridge.on_graph_hit_test")
+        .expect("graph-hit-test handler must be wired");
+    // Bound the scan to this handler: end at the next callback wiring (or EOF).
+    let rest = &actions[start + "bridge.on_graph_hit_test".len()..];
+    let end = rest.find("bridge.on_").unwrap_or(rest.len());
+    let body = &rest[..end];
+
+    assert!(
+        !body.contains("run_command"),
+        "graph-hit-test must not commit a command or trigger a reprojection"
+    );
+    assert!(
+        body.contains("graph_hit_at_surface"),
+        "graph-hit-test must classify the point through the pure hit-test query"
+    );
+    assert!(
+        body.contains("set_graph_hover_kind") && body.contains("set_graph_hover_id"),
+        "graph-hit-test must publish the transient hover kind/id"
+    );
+    assert!(
+        body.contains("set_graph_hovered_wire_id"),
+        "graph-hit-test must drive the hovered wire id from the edge hit"
+    );
+}
+
 /// INVARIANT (finding E26): a floating window's TouchArea naturally reports
 /// points relative to ITS OWN window, but MAIN's drop-zone hit-test expects
 /// MAIN-window-relative coordinates. The panel-drag-moved/dropped forwarders

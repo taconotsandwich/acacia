@@ -5,7 +5,7 @@
 //! result into Slint rows. No DOM state is ever converted back into Graph source.
 
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -18,12 +18,12 @@ use std::time::Duration;
 use acacia_editor::graph_authoring::{GraphEditorSnapshot, GraphImportState};
 use acacia_editor::host::EditorHost;
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
-use acacia_graph::{DescriptorKey, PortDirection};
+use acacia_graph::{DescriptorKey, GraphElementId, PortDirection};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::graph_projection::{
-    graph_wire_at, AuthoredGraphViewProvider, GraphHtmlProjection, GraphHtmlProjector,
-    GraphWireProjection,
+    graph_hit_at, graph_wire_at, AuthoredGraphViewProvider, GraphHit, GraphHtmlProjection,
+    GraphHtmlProjector, GraphRect, GraphWireProjection,
 };
 use crate::{
     EditorBridge, GraphCreateRow, GraphGroupRow, GraphNodeRow, GraphNoteRow, GraphPortRow,
@@ -68,8 +68,18 @@ thread_local! {
     static GRAPH_HTML_RENDERER: RefCell<Option<Rc<RefCell<GraphHtmlRenderState>>>> = const { RefCell::new(None) };
 }
 
+/// Owned copy of the last projection's hit geometry, kept thread-local so pure
+/// pointer queries (`graph_wire_at_normalized`, `graph_hit_at_surface`) never
+/// borrow the service. Carries the element rects (nodes/ports/groups/notes/edges)
+/// and wires; the surface size converts a normalized point into surface space.
+struct GraphHitProjection {
+    surface_size: [u32; 2],
+    element_rects: BTreeMap<GraphElementId, GraphRect>,
+    wires: Vec<GraphWireProjection>,
+}
+
 thread_local! {
-    static GRAPH_HIT_PROJECTION: RefCell<Option<([u32; 2], Vec<GraphWireProjection>)>> = const { RefCell::new(None) };
+    static GRAPH_HIT_PROJECTION: RefCell<Option<GraphHitProjection>> = const { RefCell::new(None) };
 }
 
 pub(super) fn sync_graph_surface(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
@@ -644,7 +654,11 @@ fn clear_graph_surface(bridge: &EditorBridge) {
 
 fn set_graph_hit_projection(projection: &GraphHtmlProjection) {
     GRAPH_HIT_PROJECTION.with(|slot| {
-        *slot.borrow_mut() = Some((projection.surface_size, projection.wires.clone()));
+        *slot.borrow_mut() = Some(GraphHitProjection {
+            surface_size: projection.surface_size,
+            element_rects: projection.element_rects.clone(),
+            wires: projection.wires.clone(),
+        });
     });
 }
 
@@ -658,15 +672,28 @@ fn graph_wire_at_normalized(normalized: [f32; 2]) -> Option<acacia_graph::EdgeId
     }
     GRAPH_HIT_PROJECTION.with(|slot| {
         let projection = slot.borrow();
-        let (size, wires) = projection.as_ref()?;
+        let projection = projection.as_ref()?;
         graph_wire_at(
-            wires,
+            &projection.wires,
             [
-                normalized[0] * size[0] as f32,
-                normalized[1] * size[1] as f32,
+                normalized[0] * projection.surface_size[0] as f32,
+                normalized[1] * projection.surface_size[1] as f32,
             ],
             7.0,
         )
+    })
+}
+
+/// Classify the element under a surface-space graph point using the last pushed
+/// projection. Pure with respect to the editor: it never touches the service and
+/// never reprojects, so the `graph-hit-test` callback can call it on every idle
+/// pointer move. Returns an empty hit when no document is projected.
+pub(super) fn graph_hit_at_surface(point: [f32; 2]) -> GraphHit {
+    GRAPH_HIT_PROJECTION.with(|slot| {
+        slot.borrow()
+            .as_ref()
+            .map(|projection| graph_hit_at(&projection.element_rects, &projection.wires, point))
+            .unwrap_or_default()
     })
 }
 
