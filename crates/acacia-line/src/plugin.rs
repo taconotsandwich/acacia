@@ -5,7 +5,9 @@ use crate::draw::{line_renderer_collect_draws, LineDrawLists};
 use crate::gpu::{prepare_line_gpu_resources, LineRenderTarget};
 use crate::line_renderer::{line_renderer_rebuild_meshes, LineRendererData};
 use crate::render_feature::ensure_line_render_feature;
-use crate::trail_renderer::{trail_renderer_update, TrailRendererData};
+use crate::trail_renderer::{
+    trail_renderer_rebuild_meshes, trail_renderer_update, TrailRendererData,
+};
 
 /// Plugin that registers line and trail components, mesh preparation, and the
 /// transparent ribbon render feature.
@@ -33,12 +35,27 @@ impl Plugin for LinePlugin {
         );
         app.schedule.add_system_to_set(
             Phase::PreRender,
+            "TrailRendererRebuildMeshes",
+            trail_renderer_rebuild_meshes,
+        );
+        app.schedule.add_system_to_set(
+            Phase::PreRender,
             "LineRendererCollectDraws",
             line_renderer_collect_draws,
         );
         app.schedule.configure_set_order(
             Phase::PreRender,
             "LineRendererRebuildMeshes",
+            "LineRendererCollectDraws",
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "TrailRendererUpdate",
+            "TrailRendererRebuildMeshes",
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "TrailRendererRebuildMeshes",
             "LineRendererCollectDraws",
         );
         app.add_exclusive_system(Phase::PreRender, ensure_line_render_feature);
@@ -166,5 +183,35 @@ mod tests {
         let pipeline = app.world.resource::<RenderPipeline>();
         assert!(pipeline.has_feature(crate::LINE_RENDER_FEATURE_ID));
         assert!(app.world.get_resource::<LineRenderTarget>().is_some());
+    }
+
+    #[test]
+    fn plugin_builds_and_collects_trail_ribbon() {
+        let mut app = App::new();
+        app.add_plugin(LinePlugin);
+        app.world
+            .register_component::<GlobalTransform3D>("GlobalTransform3D");
+        let entity = app.world.spawn();
+        app.world
+            .add_component(entity, TrailRendererData::default());
+        app.world
+            .add_component(entity, GlobalTransform3D::default());
+
+        app.update();
+        app.world
+            .get_component_mut::<GlobalTransform3D>(entity)
+            .unwrap()
+            .position = Vec3::X;
+        app.update();
+
+        let trail = app
+            .world
+            .get_component::<TrailRendererData>(entity)
+            .unwrap();
+        assert_eq!(trail.mesh.vertices.len(), 4);
+        assert_eq!(trail.mesh.indices.len(), 6);
+        let lists = app.world.resource::<LineDrawLists>();
+        assert_eq!(lists.transparent.len(), 1);
+        assert_eq!(lists.transparent[0].entity, entity);
     }
 }

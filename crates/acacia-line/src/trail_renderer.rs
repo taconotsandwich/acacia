@@ -6,6 +6,12 @@ use acacia_ecs::{
 };
 use glam::Vec3;
 
+use crate::line_renderer::{active_camera_position, LineMeshCache};
+use crate::mesh_gen::{
+    generate_ribbon_with_options, interpolate_colors, interpolate_widths, RibbonOptions,
+};
+use crate::types::{LineAlignment, TextureMode};
+
 /// A single recorded trail point with position and timestamp.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TrailPoint {
@@ -218,6 +224,14 @@ pub struct TrailRendererData {
     pub start_color: [f32; 4],
     /// RGBA color at the oldest end.
     pub end_color: [f32; 4],
+    /// Number of smoothing subdivisions at corners.
+    pub corner_vertices: u32,
+    /// Number of rounded end-cap subdivisions.
+    pub end_cap_vertices: u32,
+    /// How the trail ribbon is oriented.
+    pub alignment: LineAlignment,
+    /// How UV.x is generated along the trail.
+    pub texture_mode: TextureMode,
     /// If true, destroy the entity when the trail fully fades and emission stops.
     pub autodestruct: bool,
     /// Whether new points are being recorded.
@@ -226,6 +240,8 @@ pub struct TrailRendererData {
     pub partial_point: Option<TrailPoint>,
     /// Ring buffer of recorded trail points.
     pub ring_buffer: TrailRingBuffer,
+    /// Cached CPU ribbon mesh generated during `PreRender`.
+    pub mesh: LineMeshCache,
 }
 
 impl Component for TrailRendererData {
@@ -244,10 +260,15 @@ impl Default for TrailRendererData {
             end_width: 1.0,
             start_color: [1.0, 1.0, 1.0, 1.0],
             end_color: [1.0, 1.0, 1.0, 1.0],
+            corner_vertices: 0,
+            end_cap_vertices: 0,
+            alignment: LineAlignment::View,
+            texture_mode: TextureMode::Stretch,
             autodestruct: false,
             emitting: true,
             partial_point: None,
             ring_buffer: TrailRingBuffer::default(),
+            mesh: LineMeshCache::default(),
         }
     }
 }
@@ -289,9 +310,56 @@ impl TrailRendererData {
         TrailUpdate { recorded, partial }
     }
 
+    pub fn rebuild_mesh(&mut self, camera_position: Vec3, transform_z_axis: Vec3) -> bool {
+        let mut points = Vec::with_capacity(self.ring_buffer.len() + 1);
+        if let Some(partial) = self.partial_point {
+            points.push(partial.position);
+        }
+        for point in self.ring_buffer.active_points() {
+            if points
+                .last()
+                .is_none_or(|position| position.distance_squared(point.position) > f32::EPSILON)
+            {
+                points.push(point.position);
+            }
+        }
+
+        if points.len() < 2 {
+            if self.mesh.is_empty() {
+                return false;
+            }
+            self.mesh.clear();
+            self.mesh.generation = self.mesh.generation.wrapping_add(1);
+            return true;
+        }
+
+        let widths = interpolate_widths(&points, self.end_width, self.start_width);
+        let colors = interpolate_colors(&points, &self.end_color, &self.start_color);
+        let (vertices, indices) = generate_ribbon_with_options(
+            &points,
+            &widths,
+            &colors,
+            camera_position,
+            transform_z_axis,
+            self.alignment,
+            self.texture_mode,
+            RibbonOptions {
+                corner_vertices: self.corner_vertices,
+                end_cap_vertices: self.end_cap_vertices,
+                closed: false,
+            },
+        );
+        self.mesh.vertices = vertices;
+        self.mesh.indices = indices;
+        self.mesh.generation = self.mesh.generation.wrapping_add(1);
+        true
+    }
+
     pub fn clear(&mut self) {
         self.partial_point = None;
         self.ring_buffer.clear();
+        self.mesh.clear();
+        self.mesh.generation = self.mesh.generation.wrapping_add(1);
     }
 }
 
@@ -346,6 +414,20 @@ pub fn trail_renderer_update(
         {
             commands.despawn(entity);
         }
+    }
+}
+
+pub fn trail_renderer_rebuild_meshes(
+    mut trails: Query<'_, (&mut TrailRendererData, &GlobalTransform3D)>,
+    cameras: Query<'_, (&acacia_render::Camera3D, &GlobalTransform3D)>,
+) {
+    let camera_position = active_camera_position(cameras);
+    for (trail, transform) in trails.iter_mut() {
+        if !trail.enabled {
+            continue;
+        }
+        let transform_z_axis = (transform.rotation * Vec3::Z).normalize_or_zero();
+        trail.rebuild_mesh(camera_position, transform_z_axis);
     }
 }
 

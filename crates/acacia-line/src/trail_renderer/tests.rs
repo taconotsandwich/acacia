@@ -341,3 +341,75 @@ fn system_autodestructs_empty_non_emitting_trail() {
 
     assert!(!world.is_alive(entity));
 }
+
+#[test]
+fn rebuild_mesh_uses_oldest_to_newest_gradient() {
+    let mut trail = TrailRendererData {
+        start_width: 2.0,
+        end_width: 0.5,
+        start_color: [1.0, 0.0, 0.0, 1.0],
+        end_color: [0.0, 0.0, 1.0, 0.25],
+        ..Default::default()
+    };
+    trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
+    trail.ring_buffer.record(Vec3::X, 1.0, 0.0);
+    trail.ring_buffer.record(Vec3::X * 2.0, 2.0, 0.0);
+
+    assert!(trail.rebuild_mesh(Vec3::Z * 5.0, Vec3::Z));
+
+    assert_eq!(trail.mesh.vertices.len(), 6);
+    assert_eq!(trail.mesh.indices.len(), 12);
+    let oldest_width = Vec3::from(trail.mesh.vertices[0].position)
+        .distance(Vec3::from(trail.mesh.vertices[1].position));
+    let newest_width = Vec3::from(trail.mesh.vertices[4].position)
+        .distance(Vec3::from(trail.mesh.vertices[5].position));
+    assert!((oldest_width - 0.5).abs() < 1e-5);
+    assert!((newest_width - 2.0).abs() < 1e-5);
+    assert_eq!(trail.mesh.vertices[0].color, trail.end_color);
+    assert_eq!(trail.mesh.vertices[5].color, trail.start_color);
+}
+
+#[test]
+fn rebuild_mesh_includes_lifetime_boundary_point() {
+    let mut trail = TrailRendererData::default();
+    trail.partial_point = Some(TrailPoint {
+        position: Vec3::ZERO,
+        timestamp: 0.5,
+    });
+    trail.ring_buffer.record(Vec3::X, 1.0, 0.0);
+
+    assert!(trail.rebuild_mesh(Vec3::Z * 5.0, Vec3::Z));
+
+    assert_eq!(trail.mesh.vertices.len(), 4);
+    assert_eq!(trail.mesh.indices.len(), 6);
+}
+
+#[test]
+fn rebuild_mesh_honors_trail_rounding() {
+    let mut trail = TrailRendererData {
+        corner_vertices: 1,
+        end_cap_vertices: 1,
+        ..Default::default()
+    };
+    trail.ring_buffer.record(Vec3::NEG_X, 0.0, 0.0);
+    trail.ring_buffer.record(Vec3::ZERO, 1.0, 0.0);
+    trail.ring_buffer.record(Vec3::Y, 2.0, 0.0);
+
+    assert!(trail.rebuild_mesh(Vec3::Z * 5.0, Vec3::Z));
+
+    assert_eq!(trail.mesh.vertices.len(), 18);
+    assert_eq!(trail.mesh.indices.len(), 36);
+}
+
+#[test]
+fn clear_removes_cached_mesh() {
+    let mut trail = TrailRendererData::default();
+    trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
+    trail.ring_buffer.record(Vec3::X, 1.0, 0.0);
+    trail.rebuild_mesh(Vec3::Z * 5.0, Vec3::Z);
+    assert!(!trail.mesh.is_empty());
+
+    trail.clear();
+
+    assert!(trail.mesh.is_empty());
+}
