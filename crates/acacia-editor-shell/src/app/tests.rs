@@ -5678,6 +5678,59 @@ fn graph_hit_test_handler_publishes_hover_without_committing() {
     );
 }
 
+/// The Graph context menus must reach every disconnect action: the revived
+/// `graph-disconnect-edge` (Delete Wire) plus the two new node/port disconnect
+/// callbacks. The right-button release path must gate menu opening on the
+/// `pan-moved` flag so a right-DRAG still pans (Unreal-style) while a right
+/// click that did not cross the threshold opens the matching menu.
+#[test]
+fn graph_context_menus_wire_disconnect_actions_and_guard_the_pan_drag() {
+    let panel = include_str!("../../ui/panels/graph.slint");
+
+    for callback in [
+        "graph-disconnect-edge",
+        "graph-node-disconnect-all",
+        "graph-port-disconnect",
+    ] {
+        assert!(
+            panel.contains(callback),
+            "graph.slint must invoke `{callback}` from a context menu"
+        );
+    }
+    for menu in ["canvas-ctx", "node-ctx", "wire-ctx", "port-ctx"] {
+        assert!(
+            panel.contains(&format!("{menu} := ContextMenuArea")),
+            "graph.slint must declare the `{menu}` context menu"
+        );
+    }
+
+    // Right-button release opens a menu only when the press did NOT cross the
+    // pan threshold; a right-DRAG (pan-moved) keeps panning.
+    let pan_end = panel
+        .find("root.pan-active = false;")
+        .expect("nav pointer-up must end the pan gesture");
+    let open = panel[pan_end..]
+        .find("root.open-context-menu(")
+        .map(|offset| pan_end + offset)
+        .expect("the pointer-up branch must open the context menu");
+    let guard = &panel[pan_end..open];
+    assert!(
+        guard.contains("PointerEventButton.right"),
+        "only a right-button release opens a context menu"
+    );
+    assert!(
+        guard.contains("!root.pan-moved"),
+        "the menu must be gated on the pan-moved flag so a right-drag still pans"
+    );
+
+    // Both new callbacks are wired to their disconnect service methods.
+    let actions = include_str!("graph_actions.rs");
+    assert!(actions.contains("on_graph_node_disconnect_all"));
+    assert!(actions.contains("service.disconnect_graph_node_edges"));
+    assert!(actions.contains("on_graph_port_disconnect"));
+    assert!(actions.contains("service.disconnect_graph_port_edges"));
+}
+
 /// INVARIANT (finding E26): a floating window's TouchArea naturally reports
 /// points relative to ITS OWN window, but MAIN's drop-zone hit-test expects
 /// MAIN-window-relative coordinates. The panel-drag-moved/dropped forwarders

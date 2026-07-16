@@ -87,6 +87,13 @@ export component GraphPanel inherits Rectangle {
     property <length> create-screen-x: root.width / 2;
     property <length> create-screen-y: root.canvas-height / 2;
 
+    // Canvas-local pointer position captured when a context menu opens, so the
+    // menu's own entries (e.g. Create Node) can act at the click point after the
+    // native menu closes -- a MenuItem's activated handler cannot see the
+    // opening gesture's local coordinates, only component properties.
+    property <length> menu-anchor-x;
+    property <length> menu-anchor-y;
+
     function commit-viewport() {
         EditorBridge.graph-set-viewport(
             EditorBridge.graph-pan-x,
@@ -112,6 +119,50 @@ export component GraphPanel inherits Rectangle {
         root.create-screen-x = sx;
         root.create-screen-y = sy;
         root.create-open = true;
+    }
+
+    // Right-click-without-drag context menu. `sx`/`sy` are canvas-local pointer
+    // coordinates (for the surface hit-test and the create anchor); `abs-x`/
+    // `abs-y` are the same point in window-absolute space (for positioning the
+    // native menu relative to each ContextMenuArea's absolute-position).
+    //
+    // graph-hit-test is a synchronous Rust callback: it classifies the point and
+    // writes graph-hover-kind/-id in place before the next statement reads them
+    // (the same synchronous set-value idiom the wire hover and selection paths
+    // already rely on). A right-CLICK release is not a press-drag gesture, so
+    // selecting the target here does not touch the pointer-capture invariant.
+    function open-context-menu(sx: length, sy: length, abs-x: length, abs-y: length) {
+        root.menu-anchor-x = sx;
+        root.menu-anchor-y = sy;
+        EditorBridge.graph-hit-test(
+            (sx - root.pan-x) / root.zoom / 1px,
+            (sy - root.pan-y) / root.zoom / 1px);
+        if (EditorBridge.graph-hover-kind == "node") {
+            EditorBridge.graph-select-element("node", EditorBridge.graph-hover-id, false);
+            node-ctx.show({
+                x: abs-x - node-ctx.absolute-position.x,
+                y: abs-y - node-ctx.absolute-position.y,
+            });
+        } else if (EditorBridge.graph-hover-kind == "edge") {
+            EditorBridge.graph-select-element("edge", EditorBridge.graph-hover-id, false);
+            wire-ctx.show({
+                x: abs-x - wire-ctx.absolute-position.x,
+                y: abs-y - wire-ctx.absolute-position.y,
+            });
+        } else if (EditorBridge.graph-hover-kind == "port") {
+            EditorBridge.graph-select-element("port", EditorBridge.graph-hover-id, false);
+            port-ctx.show({
+                x: abs-x - port-ctx.absolute-position.x,
+                y: abs-y - port-ctx.absolute-position.y,
+            });
+        } else {
+            // Empty space (or a group/note, which have no menu yet): the canvas
+            // menu acts on the click point, not on a selected target.
+            canvas-ctx.show({
+                x: abs-x - canvas-ctx.absolute-position.x,
+                y: abs-y - canvas-ctx.absolute-position.y,
+            });
+        }
     }
 
     function create-node(kind: string) {
@@ -224,6 +275,74 @@ export component GraphPanel inherits Rectangle {
         }
         changed width => { EditorBridge.graph-px-width = self.width; }
         changed height => { EditorBridge.graph-px-height = self.height; }
+
+        // Right-click context menus, one per hit-test target class. Auto-trigger
+        // is dead (`enabled: false`, mirroring assets.slint / inspector.slint):
+        // `open-context-menu` resolves the element under the cursor and shows the
+        // matching menu programmatically. Declared first so they sit beneath the
+        // interactive overlays in z-order; being disabled they never intercept a
+        // pointer event themselves. Text-only, matching the native MenuBar.
+        canvas-ctx := ContextMenuArea {
+            enabled: false;
+            Menu {
+                MenuItem {
+                    title: "Create Node";
+                    activated => {
+                        root.open-create-at(root.menu-anchor-x, root.menu-anchor-y);
+                    }
+                }
+                MenuItem {
+                    title: "Frame Selection";
+                    activated => {
+                        EditorBridge.graph-frame-selection();
+                    }
+                }
+                // "Select All" is deferred to commit 10 (set-based selection);
+                // the shell has no select-all route yet, so the entry is omitted
+                // rather than half-wired.
+            }
+        }
+        node-ctx := ContextMenuArea {
+            enabled: false;
+            Menu {
+                MenuItem {
+                    title: "Delete";
+                    activated => {
+                        // The node was selected before the menu opened, so this
+                        // deletes exactly the right-clicked node.
+                        EditorBridge.graph-delete-selection();
+                    }
+                }
+                MenuItem {
+                    title: "Disconnect All";
+                    activated => {
+                        EditorBridge.graph-node-disconnect-all(EditorBridge.graph-hover-id);
+                    }
+                }
+            }
+        }
+        wire-ctx := ContextMenuArea {
+            enabled: false;
+            Menu {
+                MenuItem {
+                    title: "Delete Wire";
+                    activated => {
+                        EditorBridge.graph-disconnect-edge(EditorBridge.graph-hover-id);
+                    }
+                }
+            }
+        }
+        port-ctx := ContextMenuArea {
+            enabled: false;
+            Menu {
+                MenuItem {
+                    title: "Disconnect";
+                    activated => {
+                        EditorBridge.graph-port-disconnect(EditorBridge.graph-hover-id);
+                    }
+                }
+            }
+        }
 
         if EditorBridge.graph-has-document: Rectangle {
             width: 100%;
@@ -418,7 +537,23 @@ export component GraphPanel inherits Rectangle {
                         || event.kind == PointerEventKind.cancel) {
                         if (root.pan-active) {
                             root.pan-active = false;
-                            root.commit-viewport();
+                            // Unreal-style disambiguation: a right press released
+                            // WITHOUT crossing the pan threshold (pan-moved stays
+                            // false) is a context-menu request, not a pan. A
+                            // right-DRAG (pan-moved true) and every middle-button
+                            // release fall through to committing the panned
+                            // viewport as before.
+                            if (event.kind == PointerEventKind.up
+                                && event.button == PointerEventButton.right
+                                && !root.pan-moved) {
+                                root.open-context-menu(
+                                    self.mouse-x,
+                                    self.mouse-y,
+                                    self.absolute-position.x + self.mouse-x,
+                                    self.absolute-position.y + self.mouse-y);
+                            } else {
+                                root.commit-viewport();
+                            }
                         } else if (event.button == PointerEventButton.left) {
                             EditorBridge.graph-html-pointer(
                                 event.kind == PointerEventKind.cancel ? "cancel" : "up",

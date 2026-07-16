@@ -102,6 +102,32 @@ pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
         }
     });
 
+    bridge.on_graph_node_disconnect_all({
+        let weak = window.as_weak();
+        let host = Rc::clone(host);
+        move |id| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&host, &window, |service| {
+                service.disconnect_graph_node_edges(id.as_str()).0
+            });
+        }
+    });
+
+    bridge.on_graph_port_disconnect({
+        let weak = window.as_weak();
+        let host = Rc::clone(host);
+        move |id| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&host, &window, |service| {
+                service.disconnect_graph_port_edges(id.as_str()).0
+            });
+        }
+    });
+
     bridge.on_graph_hit_test({
         let weak = window.as_weak();
         move |x, y| {
