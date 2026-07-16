@@ -90,10 +90,6 @@ impl Step {
         self
     }
 
-    pub(super) fn display(&self) -> String {
-        self.display_with_timeout(self.timeout)
-    }
-
     pub(super) fn display_with_timeout(&self, timeout: Duration) -> String {
         let marker = match self.kind {
             StepKind::Command => "",

@@ -101,12 +101,16 @@ const MAC_MOD_COMMAND: u32 = 1 << 20;
 fn build_macos_editor_app(root: &Path) {
     let status = Command::new("just")
         .current_dir(root)
-        .arg("build-profile-macos")
+        .arg("build")
+        .arg("full")
+        .arg("--")
+        .arg("--target-platform")
+        .arg("macos")
         .status()
         .expect("start macOS editor app bundler");
     assert!(
         status.success(),
-        "just build-profile-macos failed with {status}"
+        "just build full -- --target-platform macos failed with {status}"
     );
 }
 

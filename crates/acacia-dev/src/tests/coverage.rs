@@ -46,7 +46,7 @@ fn action_coverage_marks_macos_native_preflight_and_readback_as_runnable() {
 fn action_coverage_marks_runtime_probe_wired_and_removed_samples_deferred() {
     let linux_player = action_coverage(find_action("build", "build Linux player"));
     assert_eq!(linux_player.status, CoverageStatus::Deferred);
-    assert_eq!(linux_player.tiers, TIERS_BUILD_MATRIX);
+    assert_eq!(linux_player.tiers, TIERS_NONE);
 
     let runtime_window_mouse = action_coverage(find_action(
         "dogfood-runtime",
@@ -67,7 +67,7 @@ fn action_coverage_marks_runtime_probe_wired_and_removed_samples_deferred() {
         "launch iOS simulator build once",
     ));
     assert_eq!(ios_sim_smoke.status, CoverageStatus::Deferred);
-    assert_eq!(ios_sim_smoke.tiers, TIERS_DEVICE_SMOKE);
+    assert_eq!(ios_sim_smoke.tiers, TIERS_NONE);
 }
 
 #[test]

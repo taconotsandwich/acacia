@@ -1,10 +1,9 @@
 use super::{
-    ActionCoverage, ActionSpec, CoverageStatus, TIERS_BUILD_MATRIX, TIERS_CORECLR_DOGFOOD_RUNTIME,
-    TIERS_DEVICE_SMOKE, TIERS_DOGFOOD, TIERS_DOGFOOD_RUNTIME, TIERS_EDITOR,
-    TIERS_EDITOR_CORECLR_DOGFOOD_RUNTIME, TIERS_EDITOR_REPLAY, TIERS_GPU_RUNTIME,
-    TIERS_INPUT_CORECLR, TIERS_NATIVE_UI, TIERS_NONE, TIERS_RELEASE, TIERS_REPLAY, TIERS_TILEMAP,
-    TIERS_UI_DOC_EDITOR, TIERS_UI_LINUX, TIERS_UI_MAC, TIERS_VIEWPORT, TIERS_VIEWPORT_GPU_SHELL,
-    UNMAPPED_COVERAGE_DETAIL,
+    ActionCoverage, ActionSpec, CoverageStatus, TIERS_CORECLR_DOGFOOD_RUNTIME, TIERS_DOGFOOD,
+    TIERS_DOGFOOD_RUNTIME, TIERS_EDITOR, TIERS_EDITOR_CORECLR_DOGFOOD_RUNTIME, TIERS_EDITOR_REPLAY,
+    TIERS_GPU_RUNTIME, TIERS_INPUT_CORECLR, TIERS_NATIVE_UI, TIERS_NONE, TIERS_RELEASE,
+    TIERS_REPLAY, TIERS_TILEMAP, TIERS_UI_DOC_EDITOR, TIERS_UI_LINUX, TIERS_UI_MAC, TIERS_VIEWPORT,
+    TIERS_VIEWPORT_GPU_SHELL, UNMAPPED_COVERAGE_DETAIL,
 };
 
 fn covered(tiers: &'static [&'static str], detail: &'static str) -> ActionCoverage {
@@ -141,7 +140,7 @@ fn build_action_coverage(action: &str) -> ActionCoverage {
             "The release tier runs target/profile contract tests before release builds.",
         ),
         "build Linux player" | "build macOS player" => deferred(
-            TIERS_BUILD_MATRIX,
+            TIERS_NONE,
             "The sample-backed player artifact builds were removed with the samples tree; restore this with a scaffold-backed dogfood project before marking it covered.",
         ),
         _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
@@ -152,7 +151,7 @@ fn device_smoke_action_coverage(action: &str) -> ActionCoverage {
     match action {
         "launch Android build once on a device or emulator"
         | "launch iOS simulator build once" => deferred(
-            TIERS_DEVICE_SMOKE,
+            TIERS_NONE,
             "The sample-backed device smoke launches were removed with the samples tree; restore this with a scaffold-backed dogfood project before marking it covered.",
         ),
         _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),

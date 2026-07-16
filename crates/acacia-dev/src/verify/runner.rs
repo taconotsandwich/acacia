@@ -1,38 +1,52 @@
 use std::time::Instant;
 
-use crate::{
-    actions::{actions_json, print_actions},
-    workspace_root,
-};
+use crate::workspace_root;
 
 use super::{
-    options::{default_log_dir, filter_steps, verify_plan_json, VerifyOptions, VerifyTier},
+    options::{
+        default_log_dir, filter_steps, verify_plan_json, VerifyMode, VerifyOptions, VerifyTier,
+    },
     report::{print_step_report, print_summary, VerifySummary},
     step::{Step, StepRunConfig},
 };
 
-pub(crate) fn verify(args: Vec<String>) -> Result<(), String> {
-    let options = VerifyOptions::parse(args)?;
-    if options.actions {
-        if options.json {
-            println!("{}", actions_json());
-        } else {
-            print_actions(false);
-        }
-        return Ok(());
+pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
+    run(args, VerifyMode::Check)
+}
+
+pub(crate) fn plan(args: Vec<String>) -> Result<(), String> {
+    run(args, VerifyMode::Plan)
+}
+
+pub(crate) fn tiers(args: Vec<String>) -> Result<(), String> {
+    if !args.is_empty() {
+        return Err("tiers accepts no arguments".to_string());
     }
+    print!("{}", format_tier_catalog());
+    Ok(())
+}
+
+fn run(args: Vec<String>, mode: VerifyMode) -> Result<(), String> {
+    let options = match mode {
+        VerifyMode::Check => VerifyOptions::parse(args)?,
+        VerifyMode::Plan => VerifyOptions::parse_plan(args)?,
+    };
     if options.help {
-        print_verify_help();
+        let help = match mode {
+            VerifyMode::Check => format_check_help(),
+            VerifyMode::Plan => format_plan_help(),
+        };
+        print!("{help}");
         return Ok(());
     }
 
     let steps = filter_steps(options.tier.steps(), &options.only, &options.skip)?;
     if options.json {
         println!("{}", verify_plan_json(options.tier, &steps, &options));
-    } else {
-        print_tier_with_options(options.tier, &steps, &options);
+    } else if let Some(plan) = format_plan_if_requested(options.tier, &steps, &options) {
+        print!("{plan}");
     }
-    if options.list || options.dry_run {
+    if options.mode == VerifyMode::Plan {
         return Ok(());
     }
 
@@ -48,15 +62,6 @@ pub(crate) fn verify(args: Vec<String>) -> Result<(), String> {
     let mut reports = Vec::new();
 
     for (index, step) in steps.iter().enumerate() {
-        if !options.json {
-            println!();
-            println!(
-                "[{}/{}] {}",
-                index + 1,
-                steps.len(),
-                step.display_with_timeout(options.effective_timeout(step))
-            );
-        }
         let report = step.run(
             &root,
             &StepRunConfig {
@@ -66,7 +71,7 @@ pub(crate) fn verify(args: Vec<String>) -> Result<(), String> {
             },
         )?;
         if !options.json {
-            print_step_report(&report);
+            print_step_report(&report, index + 1, steps.len());
         }
         let stop = report.outcome.blocks_success(options.tier) && !options.keep_going;
         reports.push(report);
@@ -94,22 +99,63 @@ pub(crate) fn verify(args: Vec<String>) -> Result<(), String> {
     }
 }
 
-fn print_verify_help() {
-    println!("Validation tiers:");
-    for tier in VerifyTier::ALL {
-        println!("  verify-{}:", tier.name());
-        for step in tier.steps() {
-            println!("    - {}", step.display());
-        }
+pub(crate) fn format_tier_catalog() -> String {
+    let tiers = VerifyTier::ALL
+        .iter()
+        .copied()
+        .map(|tier| (tier, tier.steps().len()))
+        .filter(|(_, step_count)| *step_count > 0)
+        .collect::<Vec<_>>();
+    let name_width = tiers
+        .iter()
+        .map(|(tier, _)| tier.name().len())
+        .max()
+        .unwrap_or_default();
+    let mut output = String::from("Tiers:\n");
+    for (tier, count) in tiers {
+        let noun = if count == 1 { "step " } else { "steps" };
+        output.push_str(&format!(
+            "  {:name_width$}  {:>2} {noun}  {}\n",
+            tier.name(),
+            count,
+            tier.description()
+        ));
     }
+    output
 }
 
-fn print_tier_with_options(tier: VerifyTier, steps: &[Step], options: &VerifyOptions) {
-    println!("verify-{}:", tier.name());
+pub(crate) fn format_check_help() -> String {
+    let mut output = String::from(
+        "Usage: just check [tier] [-- <options>]\n\nDefault tier: fast\n\nOptions passed after --:\n  --only <text>      Include matching steps\n  --skip <text>      Exclude matching steps\n  --timeout <secs>   Override every step timeout\n  --json             Emit machine-readable output\n  --keep-going       Continue after a failed step\n  --log-dir <path>   Store logs in a custom directory\n\n",
+    );
+    output.push_str(&format_tier_catalog());
+    output
+}
+
+pub(crate) fn format_plan_help() -> String {
+    let mut output = String::from(
+        "Usage: just plan [tier] [-- <filters>]\n\nDefault tier: fast\n\nFilters passed after --:\n  --only <text>      Include matching steps\n  --skip <text>      Exclude matching steps\n  --timeout <secs>   Override every step timeout\n  --json             Emit machine-readable output\n\n",
+    );
+    output.push_str(&format_tier_catalog());
+    output
+}
+
+pub(crate) fn format_plan_if_requested(
+    tier: VerifyTier,
+    steps: &[Step],
+    options: &VerifyOptions,
+) -> Option<String> {
+    (options.mode == VerifyMode::Plan).then(|| format_tier_plan(tier, steps, options))
+}
+
+fn format_tier_plan(tier: VerifyTier, steps: &[Step], options: &VerifyOptions) -> String {
+    let noun = if steps.len() == 1 { "step" } else { "steps" };
+    let mut output = format!("{} ({} {noun}):\n", tier.name(), steps.len());
     for step in steps {
-        println!(
-            "  - {}",
+        output.push_str(&format!(
+            "  - {}\n",
             step.display_with_timeout(options.effective_timeout(step))
-        );
+        ));
     }
+    output
 }

@@ -1,77 +1,50 @@
 #[test]
 fn parses_verify_tiers() {
-    assert_eq!(VerifyTier::parse("fast").unwrap(), VerifyTier::Fast);
-    assert_eq!(VerifyTier::parse("replay").unwrap(), VerifyTier::Replay);
-    assert_eq!(
-        VerifyTier::parse("route-schema").unwrap(),
-        VerifyTier::Replay
-    );
-    assert_eq!(VerifyTier::parse("ui-doc").unwrap(), VerifyTier::UiDoc);
-    assert_eq!(VerifyTier::parse("ui-document").unwrap(), VerifyTier::UiDoc);
-    assert_eq!(VerifyTier::parse("input").unwrap(), VerifyTier::Input);
-    assert_eq!(VerifyTier::parse("play-input").unwrap(), VerifyTier::Input);
-    assert_eq!(VerifyTier::parse("viewport").unwrap(), VerifyTier::Viewport);
-    assert_eq!(VerifyTier::parse("canvas").unwrap(), VerifyTier::Viewport);
-    assert_eq!(VerifyTier::parse("tilemap").unwrap(), VerifyTier::Tilemap);
-    assert_eq!(VerifyTier::parse("physics").unwrap(), VerifyTier::Physics);
-    assert_eq!(VerifyTier::parse("physics2d").unwrap(), VerifyTier::Physics);
-    assert_eq!(VerifyTier::parse("physics3d").unwrap(), VerifyTier::Physics);
-    assert_eq!(
-        VerifyTier::parse("gpu-runtime").unwrap(),
-        VerifyTier::GpuRuntime
-    );
-    assert_eq!(
-        VerifyTier::parse("readback-gpu").unwrap(),
-        VerifyTier::GpuReadback
-    );
-    assert_eq!(
-        VerifyTier::parse("shell-gpu").unwrap(),
-        VerifyTier::GpuShell
-    );
-    assert_eq!(
-        VerifyTier::parse("verify-ui-linux").unwrap(),
-        VerifyTier::UiLinux
-    );
-    assert_eq!(VerifyTier::parse("linux-ui").unwrap(), VerifyTier::UiLinux);
-    assert_eq!(VerifyTier::parse("ui-mac").unwrap(), VerifyTier::UiMac);
-    assert_eq!(VerifyTier::parse("macos-ui").unwrap(), VerifyTier::UiMac);
-    assert_eq!(VerifyTier::parse("dogfood").unwrap(), VerifyTier::Dogfood);
-    assert_eq!(
-        VerifyTier::parse("dogfood-runtime").unwrap(),
-        VerifyTier::DogfoodRuntime
-    );
-    assert_eq!(
-        VerifyTier::parse("chess-runtime").unwrap(),
-        VerifyTier::DogfoodRuntime
-    );
-    assert_eq!(
-        VerifyTier::parse("build-matrix").unwrap(),
-        VerifyTier::BuildMatrix
-    );
-    assert_eq!(
-        VerifyTier::parse("player-builds").unwrap(),
-        VerifyTier::BuildMatrix
-    );
-    assert_eq!(
-        VerifyTier::parse("device-smoke").unwrap(),
-        VerifyTier::DeviceSmoke
-    );
-    assert_eq!(
-        VerifyTier::parse("sim-smoke").unwrap(),
-        VerifyTier::DeviceSmoke
-    );
-    assert_eq!(VerifyTier::parse("macos").unwrap(), VerifyTier::Mac);
-    assert_eq!(VerifyTier::parse("linux").unwrap(), VerifyTier::Linux);
-    assert_eq!(VerifyTier::parse("android").unwrap(), VerifyTier::Android);
-    assert_eq!(VerifyTier::parse("all").unwrap(), VerifyTier::AllAvailable);
-    assert_eq!(
-        VerifyTier::parse("all-available").unwrap(),
-        VerifyTier::AllAvailable
-    );
-    assert_eq!(
-        VerifyTier::parse("all-strict").unwrap(),
-        VerifyTier::AllStrict
-    );
+    for (name, expected) in [
+        ("fast", VerifyTier::Fast),
+        ("editor", VerifyTier::Editor),
+        ("replay", VerifyTier::Replay),
+        ("ui-doc", VerifyTier::UiDoc),
+        ("input", VerifyTier::Input),
+        ("viewport", VerifyTier::Viewport),
+        ("tilemap", VerifyTier::Tilemap),
+        ("physics", VerifyTier::Physics),
+        ("coreclr", VerifyTier::CoreClr),
+        ("gpu", VerifyTier::Gpu),
+        ("gpu-runtime", VerifyTier::GpuRuntime),
+        ("gpu-readback", VerifyTier::GpuReadback),
+        ("gpu-shell", VerifyTier::GpuShell),
+        ("ui-linux", VerifyTier::UiLinux),
+        ("ui-mac", VerifyTier::UiMac),
+        ("dogfood", VerifyTier::Dogfood),
+        ("dogfood-runtime", VerifyTier::DogfoodRuntime),
+        ("feature-isolation", VerifyTier::FeatureIsolation),
+        ("release", VerifyTier::Release),
+        ("mac", VerifyTier::Mac),
+        ("linux", VerifyTier::Linux),
+        ("android", VerifyTier::Android),
+        ("all", VerifyTier::AllAvailable),
+        ("all-strict", VerifyTier::AllStrict),
+    ] {
+        assert_eq!(VerifyTier::parse(name).unwrap(), expected, "{name}");
+    }
+
+    for non_canonical in [
+        "verify-fast",
+        "route-schema",
+        "canvas",
+        "physics2d",
+        "linux-ui",
+        "macos",
+        "all-available",
+        "build-matrix",
+        "device-smoke",
+    ] {
+        assert!(
+            VerifyTier::parse(non_canonical).is_err(),
+            "accepted non-canonical tier {non_canonical}"
+        );
+    }
 }
 
 #[test]
@@ -138,7 +111,9 @@ fn parses_engine_package_sync_options() {
 
 #[test]
 fn build_bundle_dispatch_prints_help_without_building() {
-    assert!(run(vec!["build-bundle".into(), "--help".into()]).is_ok());
+    assert!(run(vec!["build".into(), "--help".into()]).is_ok());
+    assert!(run(vec!["build-bundle".into(), "--help".into()]).is_err());
+    assert!(run(vec!["verify".into(), "--help".into()]).is_err());
 }
 
 #[test]

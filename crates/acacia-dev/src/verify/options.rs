@@ -8,11 +8,11 @@ use serde_json::{json, Value};
 use super::{
     step::Step,
     verify_steps::{
-        all_steps, android_steps, build_matrix_steps, coreclr_steps, device_smoke_steps,
-        dogfood_runtime_steps, dogfood_steps, editor_steps, fast_steps, feature_isolation_steps,
-        gpu_readback_steps, gpu_runtime_steps, gpu_shell_steps, gpu_steps, input_steps,
-        linux_steps, mac_steps, physics_steps, release_steps, replay_steps, tilemap_steps,
-        ui_doc_steps, ui_linux_steps, ui_mac_steps, viewport_steps,
+        all_steps, android_steps, coreclr_steps, dogfood_runtime_steps, dogfood_steps,
+        editor_steps, fast_steps, feature_isolation_steps, gpu_readback_steps, gpu_runtime_steps,
+        gpu_shell_steps, gpu_steps, input_steps, linux_steps, mac_steps, physics_steps,
+        release_steps, replay_steps, tilemap_steps, ui_doc_steps, ui_linux_steps, ui_mac_steps,
+        viewport_steps,
     },
 };
 
@@ -37,8 +37,6 @@ pub(crate) enum VerifyTier {
     DogfoodRuntime,
     FeatureIsolation,
     Release,
-    BuildMatrix,
-    DeviceSmoke,
     Mac,
     Linux,
     Android,
@@ -67,8 +65,6 @@ impl VerifyTier {
         Self::DogfoodRuntime,
         Self::FeatureIsolation,
         Self::Release,
-        Self::BuildMatrix,
-        Self::DeviceSmoke,
         Self::Mac,
         Self::Linux,
         Self::Android,
@@ -77,37 +73,33 @@ impl VerifyTier {
     ];
 
     pub(crate) fn parse(value: &str) -> Result<Self, String> {
-        match value.strip_prefix("verify-").unwrap_or(value) {
+        match value {
             "fast" => Ok(Self::Fast),
             "editor" => Ok(Self::Editor),
-            "replay" | "session-replay" | "routes" | "route-schema" => Ok(Self::Replay),
-            "ui-doc" | "ui-document" | "uidoc" | "css" => Ok(Self::UiDoc),
-            "input" | "play-input" | "input-routes" => Ok(Self::Input),
-            "viewport" | "viewport-model" | "canvas" => Ok(Self::Viewport),
-            "tilemap" | "tilemaps" | "tiles" => Ok(Self::Tilemap),
-            "physics" | "physics2d" | "physics3d" => Ok(Self::Physics),
+            "replay" => Ok(Self::Replay),
+            "ui-doc" => Ok(Self::UiDoc),
+            "input" => Ok(Self::Input),
+            "viewport" => Ok(Self::Viewport),
+            "tilemap" => Ok(Self::Tilemap),
+            "physics" => Ok(Self::Physics),
             "coreclr" => Ok(Self::CoreClr),
             "gpu" => Ok(Self::Gpu),
-            "gpu-runtime" | "runtime-gpu" => Ok(Self::GpuRuntime),
-            "gpu-readback" | "readback-gpu" => Ok(Self::GpuReadback),
-            "gpu-shell" | "shell-gpu" => Ok(Self::GpuShell),
-            "ui-linux" | "linux-ui" | "ui" => Ok(Self::UiLinux),
-            "ui-mac" | "mac-ui" | "ui-macos" | "macos-ui" => Ok(Self::UiMac),
+            "gpu-runtime" => Ok(Self::GpuRuntime),
+            "gpu-readback" => Ok(Self::GpuReadback),
+            "gpu-shell" => Ok(Self::GpuShell),
+            "ui-linux" => Ok(Self::UiLinux),
+            "ui-mac" => Ok(Self::UiMac),
             "dogfood" => Ok(Self::Dogfood),
-            "dogfood-runtime" | "runtime-dogfood" | "chess-runtime" => Ok(Self::DogfoodRuntime),
-            "feature-isolation" | "feature-isolation-builds" | "isolation" => {
-                Ok(Self::FeatureIsolation)
-            }
+            "dogfood-runtime" => Ok(Self::DogfoodRuntime),
+            "feature-isolation" => Ok(Self::FeatureIsolation),
             "release" => Ok(Self::Release),
-            "build-matrix" | "platform-builds" | "player-builds" => Ok(Self::BuildMatrix),
-            "device-smoke" | "sim-smoke" | "simulator-smoke" => Ok(Self::DeviceSmoke),
-            "mac" | "macos" => Ok(Self::Mac),
+            "mac" => Ok(Self::Mac),
             "linux" => Ok(Self::Linux),
             "android" => Ok(Self::Android),
-            "all" | "all-available" => Ok(Self::AllAvailable),
+            "all" => Ok(Self::AllAvailable),
             "all-strict" => Ok(Self::AllStrict),
             other => Err(format!(
-                "unknown verify tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, physics, coreclr, gpu, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, feature-isolation, release, build-matrix, device-smoke, mac, linux, android, all-available, all-strict, or all)"
+                "unknown check tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, physics, coreclr, gpu, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, feature-isolation, release, mac, linux, android, all, or all-strict)"
             )),
         }
     }
@@ -133,13 +125,40 @@ impl VerifyTier {
             Self::DogfoodRuntime => "dogfood-runtime",
             Self::FeatureIsolation => "feature-isolation",
             Self::Release => "release",
-            Self::BuildMatrix => "build-matrix",
-            Self::DeviceSmoke => "device-smoke",
             Self::Mac => "mac",
             Self::Linux => "linux",
             Self::Android => "android",
-            Self::AllAvailable => "all-available",
+            Self::AllAvailable => "all",
             Self::AllStrict => "all-strict",
+        }
+    }
+
+    pub(super) fn description(self) -> &'static str {
+        match self {
+            Self::Fast => "Baseline formatting, lint, unit, and binding checks",
+            Self::Editor => "Editor CLI, runtime, shell, and route checks",
+            Self::Replay => "Route schema and session replay checks",
+            Self::UiDoc => "UI document style and snapshot checks",
+            Self::Input => "Input routes and injection checks",
+            Self::Viewport => "Headless viewport model and command checks",
+            Self::Tilemap => "Tilemap rendering, picking, collision, and shader checks",
+            Self::Physics => "2D and 3D physics backend checks",
+            Self::CoreClr => "Managed runtime loading and injection checks",
+            Self::Gpu => "All focused GPU checks",
+            Self::GpuRuntime => "GPU runtime initialization checks",
+            Self::GpuReadback => "GPU render readback checks",
+            Self::GpuShell => "GPU editor shell checks",
+            Self::UiLinux => "Linux graphical editor checks",
+            Self::UiMac => "macOS graphical editor checks",
+            Self::Dogfood => "Backend conformance dogfood checks",
+            Self::DogfoodRuntime => "Managed dogfood runtime checks",
+            Self::FeatureIsolation => "Single-feature build isolation checks",
+            Self::Release => "Release build and bundle contract checks",
+            Self::Mac => "Headless and native macOS checks",
+            Self::Linux => "Headless and native Linux checks",
+            Self::Android => "Android-compatible headless checks",
+            Self::AllAvailable => "All checks, allowing unavailable host requirements",
+            Self::AllStrict => "All checks, requiring every host requirement",
         }
     }
 
@@ -164,8 +183,6 @@ impl VerifyTier {
             Self::DogfoodRuntime => dogfood_runtime_steps(),
             Self::FeatureIsolation => feature_isolation_steps(),
             Self::Release => release_steps(),
-            Self::BuildMatrix => build_matrix_steps(),
-            Self::DeviceSmoke => device_smoke_steps(),
             Self::Mac => mac_steps(),
             Self::Linux => linux_steps(),
             Self::Android => android_steps(),
@@ -181,11 +198,9 @@ impl VerifyTier {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct VerifyOptions {
     pub(crate) tier: VerifyTier,
-    pub(crate) list: bool,
-    pub(crate) dry_run: bool,
+    pub(crate) mode: VerifyMode,
     pub(crate) keep_going: bool,
     pub(crate) json: bool,
-    pub(crate) actions: bool,
     pub(crate) help: bool,
     pub(crate) only: Vec<String>,
     pub(crate) skip: Vec<String>,
@@ -193,15 +208,28 @@ pub(crate) struct VerifyOptions {
     pub(crate) log_dir: Option<PathBuf>,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum VerifyMode {
+    Check,
+    Plan,
+}
+
+impl VerifyMode {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Check => "check",
+            Self::Plan => "plan",
+        }
+    }
+}
+
 impl Default for VerifyOptions {
     fn default() -> Self {
         Self {
             tier: VerifyTier::Fast,
-            list: false,
-            dry_run: false,
+            mode: VerifyMode::Check,
             keep_going: false,
             json: false,
-            actions: false,
             help: false,
             only: Vec::new(),
             skip: Vec::new(),
@@ -213,17 +241,27 @@ impl Default for VerifyOptions {
 
 impl VerifyOptions {
     pub(crate) fn parse(args: Vec<String>) -> Result<Self, String> {
-        let mut options = Self::default();
+        Self::parse_for(args, VerifyMode::Check)
+    }
+
+    pub(crate) fn parse_plan(args: Vec<String>) -> Result<Self, String> {
+        Self::parse_for(args, VerifyMode::Plan)
+    }
+
+    fn parse_for(args: Vec<String>, mode: VerifyMode) -> Result<Self, String> {
+        let mut options = Self {
+            mode,
+            ..Self::default()
+        };
+        let mut has_explicit_tier = false;
         let mut index = 0;
         while index < args.len() {
             let arg = &args[index];
             match arg.as_str() {
-                "--list" => options.list = true,
-                "--dry-run" => options.dry_run = true,
-                "--keep-going" => options.keep_going = true,
+                "--" => {}
+                "--keep-going" if mode == VerifyMode::Check => options.keep_going = true,
                 "--json" => options.json = true,
-                "--actions" => options.actions = true,
-                "help" | "-h" | "--help" => options.help = true,
+                "-h" | "--help" => options.help = true,
                 "--only" => {
                     index += 1;
                     let value = args
@@ -245,7 +283,7 @@ impl VerifyOptions {
                         .ok_or_else(|| "--timeout requires seconds".to_string())?;
                     options.timeout_override = Some(parse_timeout(value)?);
                 }
-                "--log-dir" => {
+                "--log-dir" if mode == VerifyMode::Check => {
                     index += 1;
                     let value = args
                         .get(index)
@@ -261,11 +299,20 @@ impl VerifyOptions {
                 value if value.starts_with("--timeout=") => {
                     options.timeout_override = Some(parse_timeout(&value["--timeout=".len()..])?);
                 }
-                value if value.starts_with("--log-dir=") => {
+                value if mode == VerifyMode::Check && value.starts_with("--log-dir=") => {
                     options.log_dir = Some(PathBuf::from(&value["--log-dir=".len()..]));
                 }
-                value if !value.starts_with('-') => options.tier = VerifyTier::parse(value)?,
-                other => return Err(format!("unknown verify option '{other}'")),
+                value if !value.starts_with('-') => {
+                    if has_explicit_tier {
+                        return Err(format!(
+                            "{} accepts at most one tier; unexpected '{value}'",
+                            mode.name()
+                        ));
+                    }
+                    options.tier = VerifyTier::parse(value)?;
+                    has_explicit_tier = true;
+                }
+                other => return Err(format!("unknown {} option '{other}'", mode.name())),
             }
             index += 1;
         }
@@ -298,7 +345,7 @@ pub(crate) fn filter_steps(
         .filter(|step| !skip.iter().any(|filter| step_matches(step, filter)))
         .collect::<Vec<_>>();
     if steps.is_empty() {
-        return Err("verify step filters selected no steps".to_string());
+        return Err("step filters selected no steps".to_string());
     }
     Ok(steps)
 }
@@ -319,7 +366,7 @@ pub(super) fn default_log_dir(root: &Path, tier: VerifyTier) -> PathBuf {
         .map(|duration| duration.as_secs())
         .unwrap_or_default();
     root.join("target").join("acacia-dev").join(format!(
-        "verify-{}-{timestamp}-{}",
+        "check-{}-{timestamp}-{}",
         tier.name(),
         std::process::id()
     ))
@@ -328,7 +375,7 @@ pub(super) fn default_log_dir(root: &Path, tier: VerifyTier) -> PathBuf {
 pub(crate) fn verify_plan_json(tier: VerifyTier, steps: &[Step], options: &VerifyOptions) -> Value {
     json!({
         "tier": tier.name(),
-        "mode": if options.dry_run { "dry-run" } else if options.list { "list" } else { "run" },
+        "mode": options.mode.name(),
         "keepGoing": options.keep_going,
         "only": &options.only,
         "skip": &options.skip,

@@ -313,7 +313,7 @@ fn dogfood_tier_runs_backend_conformance_in_isolation() {
         steps[0].kind,
         StepKind::HostRequired(HostPlatform::LinuxX86_64)
     );
-    let options = VerifyOptions::parse(vec!["dogfood".into(), "--dry-run".into()]).unwrap();
+    let options = VerifyOptions::parse_plan(vec!["dogfood".into()]).unwrap();
     let plan = verify_plan_json(options.tier, &steps, &options);
     assert_eq!(plan["steps"][0]["requires"], "linux-x86_64");
     assert!(plan["steps"][0]["display"]
@@ -383,19 +383,4 @@ fn build_matrix_tier_has_no_sample_backed_player_targets() {
 fn device_smoke_tier_has_no_sample_backed_launches() {
     let steps = device_smoke_steps();
     assert!(steps.is_empty());
-}
-
-#[test]
-fn device_smoke_dry_run_reports_device_requirements() {
-    let options = VerifyOptions::parse(vec![
-        "device-smoke".into(),
-        "--dry-run".into(),
-        "--json".into(),
-    ])
-    .unwrap();
-    let steps = options.tier.steps();
-    let plan = verify_plan_json(options.tier, &steps, &options);
-
-    assert_eq!(plan["tier"], "device-smoke");
-    assert_eq!(plan["steps"].as_array().unwrap().len(), 0);
 }

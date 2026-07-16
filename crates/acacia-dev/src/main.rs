@@ -19,9 +19,9 @@ mod verify;
 
 #[cfg(test)]
 use self::actions::{
-    action_coverage, ActionSpec, CaseKind, CoverageStatus, ACTIONS, TIERS_BUILD_MATRIX,
-    TIERS_DEVICE_SMOKE, TIERS_DOGFOOD, TIERS_DOGFOOD_RUNTIME, TIERS_GPU_RUNTIME, TIERS_RELEASE,
-    TIERS_TILEMAP, TIERS_UI_MAC, UNMAPPED_COVERAGE_DETAIL,
+    action_coverage, ActionSpec, CaseKind, CoverageStatus, ACTIONS, TIERS_DOGFOOD,
+    TIERS_DOGFOOD_RUNTIME, TIERS_GPU_RUNTIME, TIERS_NONE, TIERS_RELEASE, TIERS_TILEMAP,
+    TIERS_UI_MAC, UNMAPPED_COVERAGE_DETAIL,
 };
 use self::actions::{actions_json, print_actions};
 use self::engine_packages::{editor_build_plan, engine_package_report, engine_package_sync};
@@ -63,13 +63,17 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
 
     match command.as_str() {
         "actions" => actions(args),
-        "build-bundle" => build_bundle(args),
+        "build" => build_bundle(args),
+        "check" => verify::check(args),
         "check-bindgen" => check_bindgen(),
         "coverage" => coverage::coverage(args),
         "editor-build-plan" => editor_build_plan(args),
         "engine-package-report" => engine_package_report(args),
         "engine-package-sync" => engine_package_sync(args),
-        "verify" => verify::verify(args),
+        "install" => acacia_dev_bundle::cmd_install(args),
+        "plan" => verify::plan(args),
+        "tiers" => verify::tiers(args),
+        "uninstall" => acacia_dev_bundle::cmd_uninstall(args),
         "help" | "-h" | "--help" => {
             print_help();
             Ok(())

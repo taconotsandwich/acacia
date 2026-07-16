@@ -11,6 +11,155 @@ fn parses_actions_options() {
 }
 
 #[test]
+fn rejects_command_alias_flags() {
+    for flag in ["--list", "--dry-run", "--tiers", "--actions"] {
+        assert!(VerifyOptions::parse(vec![flag.into()]).is_err(), "{flag}");
+        assert!(VerifyOptions::parse_plan(vec![flag.into()]).is_err(), "{flag}");
+    }
+    assert!(VerifyOptions::parse(vec!["help".into()]).is_err());
+    assert!(VerifyOptions::parse_plan(vec!["help".into()]).is_err());
+}
+
+#[test]
+fn plan_rejects_check_only_options() {
+    assert!(VerifyOptions::parse_plan(vec!["--keep-going".into()]).is_err());
+    assert!(VerifyOptions::parse_plan(vec!["--log-dir=target/logs".into()]).is_err());
+    assert!(VerifyOptions::parse_plan(vec!["--only=rustfmt".into()]).is_ok());
+}
+
+#[test]
+fn verify_options_accept_the_just_argument_separator() {
+    let options = VerifyOptions::parse(vec![
+        "mac".into(),
+        "--".into(),
+        "--keep-going".into(),
+    ])
+    .unwrap();
+
+    assert_eq!(options.tier, VerifyTier::Mac);
+    assert!(options.keep_going);
+}
+
+#[test]
+fn verify_options_reject_multiple_tiers() {
+    let error = VerifyOptions::parse(vec!["fast".into(), "gpu".into()]).unwrap_err();
+
+    assert!(error.contains("at most one tier"));
+}
+
+#[test]
+fn compact_tier_catalog_lists_metadata_without_expanding_steps() {
+    let catalog = format_tier_catalog();
+
+    assert_eq!(catalog.lines().count(), 25);
+    assert!(catalog.contains("fast"));
+    assert!(catalog.contains("Baseline formatting, lint, unit, and binding checks"));
+    assert!(catalog.contains("all-strict"));
+    assert!(!catalog.contains("build-matrix"));
+    assert!(!catalog.contains("device-smoke"));
+    assert!(!catalog.contains("verify-"));
+    assert!(!catalog.contains("timeout="));
+    assert!(!catalog.contains("rustfmt check"));
+}
+
+#[test]
+fn compact_command_help_matches_each_parser() {
+    let check_help = format_check_help();
+    let plan_help = format_plan_help();
+
+    assert!(check_help.contains("just check [tier]"));
+    assert!(check_help.contains("--keep-going"));
+    assert!(check_help.contains("--log-dir"));
+    assert!(plan_help.contains("just plan [tier]"));
+    assert!(!plan_help.contains("--keep-going"));
+    assert!(!plan_help.contains("--log-dir"));
+    assert!(check_help.contains("Default tier: fast"));
+    assert!(plan_help.contains("Default tier: fast"));
+    assert!(!check_help.contains("verify-fast"));
+    assert!(!plan_help.contains("verify-fast"));
+    assert!(check_help.lines().count() < 50);
+    assert!(plan_help.lines().count() < 50);
+}
+
+#[test]
+fn compact_normal_run_omits_the_expanded_plan() {
+    let options = VerifyOptions::parse(vec!["fast".into()]).unwrap();
+    let steps = vec![Step::command("focused check", "cargo", vec!["check"])];
+
+    assert!(format_plan_if_requested(options.tier, &steps, &options).is_none());
+
+    let plan_options = VerifyOptions::parse_plan(vec!["fast".into()]).unwrap();
+    let plan = format_plan_if_requested(plan_options.tier, &steps, &plan_options).unwrap();
+    assert!(plan.starts_with("fast (1 step):"));
+    assert!(plan.contains("focused check"));
+}
+
+#[test]
+fn compact_passed_step_status_is_one_line_and_omits_log_paths() {
+    let report = StepReport {
+        name: "focused check".to_string(),
+        command: vec!["cargo".to_string(), "check".to_string()],
+        duration: Duration::from_millis(12),
+        outcome: StepOutcome::Passed,
+        stdout_log: Some(PathBuf::from("target/logs/stdout.log")),
+        stderr_log: Some(PathBuf::from("target/logs/stderr.log")),
+    };
+
+    let output = format_step_report(&report, 2, 7);
+
+    assert_eq!(output.lines().count(), 1);
+    assert!(output.starts_with("[2/7] passed focused check"));
+    assert!(!output.contains("stdout.log"));
+    assert!(!output.contains("stderr.log"));
+}
+
+#[test]
+fn compact_failed_step_status_includes_its_log_paths() {
+    let report = StepReport {
+        name: "focused check".to_string(),
+        command: vec!["cargo".to_string(), "check".to_string()],
+        duration: Duration::from_millis(12),
+        outcome: StepOutcome::Failed("exit status 7".to_string()),
+        stdout_log: Some(PathBuf::from("target/logs/stdout.log")),
+        stderr_log: Some(PathBuf::from("target/logs/stderr.log")),
+    };
+
+    let output = format_step_report(&report, 2, 7);
+
+    assert_eq!(output.lines().count(), 3);
+    assert!(output.starts_with("[2/7] failed focused check"));
+    assert!(output.contains("exit status 7"));
+    assert!(output.contains("stdout: target/logs/stdout.log"));
+    assert!(output.contains("stderr: target/logs/stderr.log"));
+}
+
+#[test]
+fn compact_successful_summary_prints_only_the_final_log_directory() {
+    let summary = VerifySummary {
+        tier: VerifyTier::Fast,
+        duration: Duration::from_secs(2),
+        log_dir: PathBuf::from("target/logs"),
+        reports: vec![StepReport {
+            name: "focused check".to_string(),
+            command: vec!["cargo".to_string(), "check".to_string()],
+            duration: Duration::from_secs(1),
+            outcome: StepOutcome::Passed,
+            stdout_log: Some(PathBuf::from("target/logs/stdout.log")),
+            stderr_log: Some(PathBuf::from("target/logs/stderr.log")),
+        }],
+    };
+
+    let output = format_summary(&summary);
+
+    assert_eq!(output.matches("target/logs").count(), 1);
+    assert!(output.starts_with("check fast passed"));
+    assert!(output.ends_with("logs: target/logs\n"));
+    assert!(!output.contains("focused check"));
+    assert!(!output.contains("stdout.log"));
+    assert!(!output.contains("summary:"));
+}
+
+#[test]
 fn filters_verify_steps_by_name_command_and_args() {
     let steps = vec![
         Step::command("alpha unit", "cargo", vec!["test", "alpha"]),
@@ -31,9 +180,8 @@ fn filters_verify_steps_by_name_command_and_args() {
 
 #[test]
 fn verify_plan_json_describes_selected_steps() {
-    let options = VerifyOptions::parse(vec![
+    let options = VerifyOptions::parse_plan(vec![
         "gpu".into(),
-        "--dry-run".into(),
         "--json".into(),
         "--timeout=12".into(),
     ])
@@ -42,7 +190,7 @@ fn verify_plan_json_describes_selected_steps() {
     let plan = verify_plan_json(options.tier, &steps, &options);
 
     assert_eq!(plan["tier"], "gpu");
-    assert_eq!(plan["mode"], "dry-run");
+    assert_eq!(plan["mode"], "plan");
     assert_eq!(plan["steps"].as_array().unwrap().len(), 1);
     assert_eq!(plan["steps"][0]["timeoutSeconds"], 12);
     assert_eq!(plan["steps"][0]["requires"], "headless");

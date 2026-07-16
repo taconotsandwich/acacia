@@ -1,4 +1,4 @@
-use std::{path::PathBuf, time::Duration};
+use std::{fmt::Write, path::PathBuf, time::Duration};
 
 use serde_json::{json, Value};
 
@@ -26,7 +26,7 @@ impl VerifySummary {
             .map(|report| format!("{} {}", report.name, report.outcome.label()))
             .collect::<Vec<_>>();
         format!(
-            "verify-{} failed after {:.1?}: {}",
+            "check {} failed after {:.1?}: {}",
             self.tier.name(),
             self.duration,
             failures.join(", ")
@@ -44,40 +44,76 @@ impl VerifySummary {
     }
 }
 
-pub(super) fn print_step_report(report: &StepReport) {
+pub(crate) fn format_step_report(report: &StepReport, index: usize, total: usize) -> String {
+    let mut output = String::new();
     match &report.outcome {
-        StepOutcome::Passed => println!("passed in {:.1?}", report.duration),
-        StepOutcome::Unavailable(message) => println!("unavailable: {message}"),
-        StepOutcome::Failed(reason) => println!("failed: {reason}"),
-        StepOutcome::TimedOut(timeout) => println!("timeout after {}s", timeout.as_secs()),
+        StepOutcome::Passed => {
+            let _ = writeln!(
+                output,
+                "[{index}/{total}] passed {} ({:.1?})",
+                report.name, report.duration
+            );
+        }
+        StepOutcome::Unavailable(message) => {
+            let _ = writeln!(
+                output,
+                "[{index}/{total}] unavailable {} ({:.1?}): {message}",
+                report.name, report.duration
+            );
+        }
+        StepOutcome::Failed(reason) => {
+            let _ = writeln!(
+                output,
+                "[{index}/{total}] failed {} ({:.1?}): {reason}",
+                report.name, report.duration
+            );
+        }
+        StepOutcome::TimedOut(timeout) => {
+            let _ = writeln!(
+                output,
+                "[{index}/{total}] timed out {} ({:.1?}; limit {}s)",
+                report.name,
+                report.duration,
+                timeout.as_secs()
+            );
+        }
     }
-    if let Some(path) = &report.stdout_log {
-        println!("stdout log: {}", path.display());
+
+    if matches!(
+        &report.outcome,
+        StepOutcome::Failed(_) | StepOutcome::TimedOut(_)
+    ) {
+        if let Some(path) = &report.stdout_log {
+            let _ = writeln!(output, "  stdout: {}", path.display());
+        }
+        if let Some(path) = &report.stderr_log {
+            let _ = writeln!(output, "  stderr: {}", path.display());
+        }
     }
-    if let Some(path) = &report.stderr_log {
-        println!("stderr log: {}", path.display());
-    }
+    output
 }
 
-pub(super) fn print_summary(summary: &VerifySummary) {
-    println!();
-    println!("logs: {}", summary.log_dir.display());
-    println!("summary:");
-    for report in &summary.reports {
-        println!(
-            "  - {}: {} ({:.1?})",
-            report.name,
-            report.outcome.label(),
-            report.duration
-        );
-    }
+pub(super) fn print_step_report(report: &StepReport, index: usize, total: usize) {
+    print!("{}", format_step_report(report, index, total));
+}
+
+pub(crate) fn format_summary(summary: &VerifySummary) -> String {
+    let mut output = String::new();
     if summary.passed() {
-        println!(
-            "verify-{} passed in {:.1?}",
+        let _ = writeln!(
+            output,
+            "check {} passed in {:.1?}",
             summary.tier.name(),
             summary.duration
         );
     }
+    let _ = writeln!(output, "logs: {}", summary.log_dir.display());
+    output
+}
+
+pub(super) fn print_summary(summary: &VerifySummary) {
+    println!();
+    print!("{}", format_summary(summary));
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
