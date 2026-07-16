@@ -17,16 +17,20 @@ internal static class GameplayAssemblyLoader
     {
         Shutdown();
         _assemblyPath = assemblyPath;
-        AddAssemblyFieldMapPath(assemblyPath);
-        _context = new GameplayAssemblyLoadContext(assemblyPath);
-        ScriptRuntime.ClearManagedScriptFactories();
-        ScriptReferenceRuntime.ResetForReload();
-        GeneratedReferenceFactoryRegistration.RegisterAll();
-        ScriptRuntime.ResetFieldMapLoadState();
-        ScriptSerializer.ClearGeneratedBindings();
-        _loadedAssembly = _context.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
-        RunRuntimeBootstrap(_loadedAssembly);
-        ReloadBridge.SnapshotFingerprint();
+        try
+        {
+            LoadGameplayAssembly(assemblyPath);
+            ReloadBridge.SnapshotFingerprint();
+        }
+        catch
+        {
+            if (_context is null)
+            {
+                _assemblyPath = null;
+                ScriptRuntime.ClearFieldMapCandidatePaths();
+            }
+            throw;
+        }
     }
 
     internal static void Reload()
@@ -40,31 +44,82 @@ internal static class GameplayAssemblyLoader
         // silently lost. Ensure all persistent state is serialized via
         // ReloadBridge.SerializeAll before calling Unload(), and restored
         // afterwards via ReloadBridge.DeserializeAll.
-        _context?.Unload();
-
-        _context = new GameplayAssemblyLoadContext(_assemblyPath);
-        AddAssemblyFieldMapPath(_assemblyPath);
-        ScriptRuntime.ClearManagedScriptFactories();
-        ScriptReferenceRuntime.ResetForReload();
-        GeneratedReferenceFactoryRegistration.RegisterAll();
-        ScriptRuntime.ResetFieldMapLoadState();
-        ScriptSerializer.ClearGeneratedBindings();
-        _loadedAssembly = _context.LoadFromAssemblyPath(Path.GetFullPath(_assemblyPath));
-        RunRuntimeBootstrap(_loadedAssembly);
+        ReleaseGameplayAssembly();
+        LoadGameplayAssembly(_assemblyPath);
     }
 
     internal static void Shutdown()
     {
-        _loadedAssembly = null;
+        ReleaseGameplayAssembly();
         _assemblyPath = null;
+        ScriptRuntime.ClearFieldMapCandidatePaths();
+    }
+
+    private static void LoadGameplayAssembly(string assemblyPath)
+    {
+        AddAssemblyFieldMapPath(assemblyPath);
+        var context = new GameplayAssemblyLoadContext(assemblyPath);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
+        HttpTypeRegistry.BeginGameplayScope(context);
+#endif
+        _context = context;
+        try
+        {
+            ScriptRuntime.ClearManagedScriptFactories();
+            ScriptReferenceRuntime.ResetForReload();
+            GeneratedReferenceFactoryRegistration.RegisterAll();
+            ScriptRuntime.ResetFieldMapLoadState();
+            ScriptSerializer.ClearGeneratedBindings();
+            _loadedAssembly = context.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
+            RunRuntimeBootstrap(_loadedAssembly);
+            DataBridge.RehydrateGameplayAssets();
+        }
+        catch (Exception loadFailure)
+        {
+            try
+            {
+                ReleaseGameplayAssembly();
+            }
+            catch (Exception cleanupFailure)
+            {
+                throw new AggregateException(
+                    "Gameplay assembly loading and cleanup both failed.",
+                    loadFailure,
+                    cleanupFailure);
+            }
+            throw;
+        }
+    }
+
+    private static void ReleaseGameplayAssembly()
+    {
+        AssemblyLoadContext? context = _context;
+        if (context is null)
+        {
+            _loadedAssembly = null;
+            ScriptRuntime.ClearManagedScriptFactories();
+            ScriptReferenceRuntime.ResetForReload();
+            GeneratedReferenceFactoryRegistration.RegisterAll();
+            ScriptRuntime.ResetFieldMapLoadState();
+            ScriptSerializer.ClearGeneratedBindings();
+            return;
+        }
+
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
+        ServerHttp.ReleaseGameplayAssembly();
+#endif
+        DataBridge.ReleaseGameplayAssembly(context);
         ScriptRuntime.ClearManagedScriptFactories();
         ScriptReferenceRuntime.ResetForReload();
         GeneratedReferenceFactoryRegistration.RegisterAll();
         ScriptRuntime.ResetFieldMapLoadState();
-        ScriptRuntime.ClearFieldMapCandidatePaths();
         ScriptSerializer.ClearGeneratedBindings();
-        _context?.Unload();
+        _loadedAssembly = null;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
+        HttpTypeRegistry.EndGameplayScope(context);
+#endif
         _context = null;
+        context.Unload();
     }
 
     private static void AddAssemblyFieldMapPath(string assemblyPath)
@@ -115,11 +170,9 @@ internal static class GameplayAssemblyLoader
             if (hostOverride != null)
                 return hostOverride;
 
-            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-            {
-                if (AssemblyName.ReferenceMatchesDefinition(assembly.GetName(), assemblyName))
-                    return assembly;
-            }
+            Assembly? loadedAssembly = FindReusableLoadedAssembly(assemblyName);
+            if (loadedAssembly is not null)
+                return loadedAssembly;
 
             var dependencyPath = _resolver.ResolveAssemblyToPath(assemblyName);
             return dependencyPath == null ? null : LoadFromAssemblyPath(dependencyPath);
@@ -128,6 +181,23 @@ internal static class GameplayAssemblyLoader
 
     internal static Assembly? ResolveHostAssemblyOverrideForTesting(AssemblyName assemblyName) =>
         ResolveHostAssemblyOverride(assemblyName);
+
+    internal static Assembly? FindReusableLoadedAssemblyForTesting(AssemblyName assemblyName) =>
+        FindReusableLoadedAssembly(assemblyName);
+
+    private static Assembly? FindReusableLoadedAssembly(AssemblyName assemblyName)
+    {
+        foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            if (!AssemblyName.ReferenceMatchesDefinition(assembly.GetName(), assemblyName))
+                continue;
+
+            AssemblyLoadContext? owner = AssemblyLoadContext.GetLoadContext(assembly);
+            if (!assembly.IsCollectible && (owner is null || !owner.IsCollectible))
+                return assembly;
+        }
+        return null;
+    }
 
     private static Assembly? ResolveHostAssemblyOverride(AssemblyName assemblyName)
     {

@@ -31,6 +31,11 @@ impl ReplicationState {
         self.by_key.len()
     }
 
+    /// Whether the cache contains no encoded component snapshots.
+    pub fn is_empty(&self) -> bool {
+        self.by_key.is_empty()
+    }
+
     /// Drop the cache entry for `(entity, type)`.
     pub fn invalidate(&mut self, key: (Entity, ComponentTypeId)) {
         if self.by_key.remove(&key).is_none() {

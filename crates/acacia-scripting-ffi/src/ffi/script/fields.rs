@@ -93,6 +93,7 @@ pub(super) fn script_has_dynamic_fields(world: &acacia_ecs::World, type_id: Scri
 
 mod loader;
 pub use loader::acacia_field_map_load;
+pub(super) use loader::commit_registration_with_installed_field_map;
 
 fn pending_script_payload(
     world: &acacia_ecs::World,

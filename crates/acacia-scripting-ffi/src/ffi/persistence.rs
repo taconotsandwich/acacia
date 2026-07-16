@@ -40,6 +40,14 @@ fn async_manager() -> Option<PersistenceManager> {
     manager_cache().lock().ok()?.clone()
 }
 
+pub fn reset_administrative_state() -> Result<(), String> {
+    async_ops::discard_all_save_async_ops()?;
+    *manager_cache()
+        .lock()
+        .map_err(|_| "persistence manager cache poisoned".to_string())? = None;
+    Ok(())
+}
+
 fn map_error(error: PersistenceError) -> StatusCode {
     map_error_ref(&error)
 }

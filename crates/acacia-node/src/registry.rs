@@ -599,6 +599,9 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
         "Camera2D" => "acacia.render2d.Camera2D".to_string(),
         "SpriteRenderer2D" => "acacia.render2d.SpriteRenderer2D".to_string(),
         "Animator2D" => "acacia.render2d.Animator2D".to_string(),
+        "YSort" => "acacia.render2d.YSort".to_string(),
+        "IsometricSort" => "acacia.render2d.IsometricSort".to_string(),
+        "ParallaxLayer" => "acacia.render2d.ParallaxLayer".to_string(),
         "Tilemap" => "acacia.render2d.Tilemap".to_string(),
         "Cloth3D" => "acacia.cloth.Cloth3D".to_string(),
         "BoxCollider3D"

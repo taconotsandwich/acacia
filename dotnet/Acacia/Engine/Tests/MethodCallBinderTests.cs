@@ -1,4 +1,6 @@
 using Acacia.Engine.Timeline;
+using System.Reflection;
+using System.Reflection.Emit;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -163,5 +165,30 @@ public class MethodCallBinderTests
         var clip = MethodCallClip("simple", 0f, nameof(TestLevelEvents), nameof(TestLevelEvents.OnExplosion));
         var ex = Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(default, clip));
         Assert.Contains("target is empty", ex.Message);
+    }
+
+    [Fact]
+    public void PlayExitResetRemovesCollectibleComponentTypesFromIndex()
+    {
+        string typeName = $"CollectibleComponent_{Guid.NewGuid():N}";
+        AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
+            new AssemblyName($"Acacia.MethodCallBinderTests.{Guid.NewGuid():N}"),
+            AssemblyBuilderAccess.RunAndCollect);
+        ModuleBuilder module = assembly.DefineDynamicModule("Main");
+        TypeBuilder builder = module.DefineType(
+            typeName,
+            TypeAttributes.Public | TypeAttributes.Class,
+            typeof(Component));
+        builder.DefineDefaultConstructor(MethodAttributes.Public);
+        Type componentType = builder.CreateTypeInfo()!.AsType();
+
+        Assert.True(componentType.Assembly.IsCollectible);
+        MethodCallBinder.RebuildIndexForTests();
+        Assert.True(MethodCallBinder.IsTypeIndexedForTests(componentType));
+
+        MethodCallBinder.ResetForPlayExit();
+
+        Assert.False(MethodCallBinder.IsTypeIndexedForTests(componentType));
+        Assert.True(MethodCallBinder.IsTypeIndexedForTests(typeof(TestLevelEvents)));
     }
 }

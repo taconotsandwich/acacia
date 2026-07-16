@@ -38,19 +38,28 @@
 //! - Tiled `.tmx`/`.tmj` importer — its own branch per the scaffold's
 //!   original guidance and CONTRIBUTING.md.
 
+#[cfg(feature = "render")]
 pub mod atlas_upload;
 #[cfg(feature = "physics-2d")]
 pub mod collision;
+#[cfg(feature = "render")]
 pub mod frame_prep;
+#[cfg(feature = "render")]
 pub mod gpu_frame;
 pub mod hydration;
 pub mod loader;
+#[cfg(feature = "render")]
 pub mod pipeline;
 pub mod plugin;
+#[cfg(feature = "render")]
 pub mod render2d_feature;
+#[cfg(feature = "render")]
 pub mod render_feature;
+#[cfg(feature = "render")]
 pub mod render_plugin;
+#[cfg(feature = "render")]
 pub mod render_resources;
+#[cfg(feature = "render")]
 pub mod sort;
 pub mod tile_data;
 pub mod tilemap;
@@ -62,22 +71,30 @@ pub mod visible_range;
 pub use collision::{
     generate_tilemap_colliders_system, TilemapColliderChild, TilemapColliderState,
 };
+#[cfg(feature = "render")]
 pub use frame_prep::{
     canonical_tileset_handle, prepare_tilemap, prepare_tilemap_frame_system, CollectedTilemap,
     TilemapInfo, TilemapPreparedFrame, TilemapUploadKeys, EMPTY_TILE_GPU,
 };
+#[cfg(feature = "render")]
 pub use gpu_frame::{upload_tilemap_gpu_frame_system, TilemapGpuPreparedFrame};
 pub use hydration::hydrate_tilemap_tiles_system;
 pub use loader::TilesetLoader;
+#[cfg(feature = "render")]
 pub use pipeline::{
     compile_tilemap_shader, create_tilemap_pipeline, info_tiles_bind_group_layout,
     TilemapPipelineDescriptor,
 };
 pub use plugin::TilemapPlugin;
+#[cfg(feature = "render")]
 pub use render2d_feature::{Render2DFeature, RENDER2D_FEATURE_ID};
+#[cfg(feature = "render")]
 pub use render_feature::{TilemapRenderFeature, TILEMAP_FEATURE_ID};
+#[cfg(feature = "render")]
 pub use render_plugin::{Render2DPlugin, TilemapRenderPlugin, TilemapRenderPrepPlugin};
+#[cfg(feature = "render")]
 pub use render_resources::{prepare_tilemap_render_resources_system, TilemapRenderResources};
+#[cfg(feature = "render")]
 pub use sort::encode_tilemap_sort_key;
 pub use tile_data::{ReservedTileId, TileData, TileDataLoader, EMPTY_TILE};
 pub use tilemap::{
@@ -92,4 +109,5 @@ pub use visible_range::{visible_tile_range, TileRange};
 /// Source for `tilemap.wgsl` — embedded into the binary at compile time so
 /// the pipeline can be built without filesystem access (matches the
 /// `SPRITE_SHADER_SRC` convention).
+#[cfg(feature = "render")]
 pub const TILEMAP_SHADER_SRC: &str = include_str!("shaders/tilemap.wgsl");

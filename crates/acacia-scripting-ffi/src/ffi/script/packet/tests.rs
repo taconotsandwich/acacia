@@ -7,5 +7,6 @@ mod dispatch_limits;
 mod fetch;
 mod handles;
 mod patch;
+mod prepare_atomicity;
 mod retirement;
 mod transactions;

@@ -105,6 +105,7 @@ fn dispatch_expiry_aborts_unfinished_transactions_without_visible_changes() {
         .world
         .get_component::<ScriptReferenceTable>(fixture.entity)
         .is_none());
+    assert!(drain_mutations(&mut fixture.world).is_empty());
 }
 
 #[test]

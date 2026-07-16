@@ -11,7 +11,9 @@ mod registry;
 pub use attach::{
     acacia_script_attach, acacia_script_attach_batch_to_world, acacia_script_attach_to_world,
     acacia_script_detach, acacia_script_detach_for_reload_from_world,
+    acacia_script_detach_from_world,
     acacia_script_remove_placeholder_from_world, acacia_script_set_enabled,
+    discard_all_managed_script_storage,
 };
 pub use fatal::acacia_script_report_engine_access_fatal;
 pub use fields::acacia_field_map_load;
@@ -23,8 +25,8 @@ pub use packet::acacia_script_exchange;
 pub use reference::collect_deferred_script_references_from_world;
 pub use registry::{
     acacia_script_register_type, acacia_script_registration_begin,
-    acacia_script_set_execution_order, acacia_script_set_lifecycle_descriptor,
-    acacia_script_set_required_components,
+    acacia_script_registration_commit, acacia_script_set_execution_order,
+    acacia_script_set_lifecycle_descriptor, acacia_script_set_required_components,
 };
 
 pub(crate) fn remove_script_packet_entity(
@@ -38,6 +40,10 @@ pub(crate) fn remove_script_packet_entity(
 
 pub(crate) fn abort_expired_script_transactions(world: &mut acacia_ecs::World, serial: u64) {
     packet::abort_expired_transactions(world, serial);
+}
+
+pub(crate) fn install_script_storage_mutation_observer(world: &mut acacia_ecs::World) {
+    packet::install_script_storage_mutation_observer(world);
 }
 
 pub fn reset_script_packet_storage(world: &mut acacia_ecs::World) -> Result<(), String> {

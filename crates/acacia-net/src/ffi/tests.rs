@@ -1,0 +1,445 @@
+use super::*;
+#[cfg(feature = "quic")]
+use crate::AuthHandler;
+
+pub(super) static STANDALONE_TEST_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn reset_standalone_test_state() {
+    let registered = STANDALONE_SESSIONS.with(|sessions| sessions.borrow_mut().take());
+    if let Some((handle, session)) = registered {
+        let mut failures = Vec::new();
+        standalone::shutdown_and_drop_standalone_session(handle, session, &mut failures);
+        assert!(failures.is_empty(), "{}", failures.join("; "));
+    }
+    let _ = clear_world_ptr();
+    ACTIVE_STANDALONE_SESSION_COUNT.store(0, Ordering::SeqCst);
+    STANDALONE_SESSION_INVARIANT_BROKEN.store(false, Ordering::SeqCst);
+    acacia_scripting_core::dispatch::finish_managed_play();
+    acacia_scripting_core::dispatch::allow_managed_play_service_starts();
+}
+
+#[cfg(feature = "quic")]
+struct BlockingValidatorState {
+    entered: std::sync::atomic::AtomicBool,
+    release: std::sync::atomic::AtomicBool,
+}
+
+#[cfg(feature = "quic")]
+unsafe extern "C" fn blocking_validator(
+    context: usize,
+    _ticket_ptr: *const u8,
+    _ticket_len: i32,
+) -> u8 {
+    let state = unsafe { &*(context as *const BlockingValidatorState) };
+    state.entered.store(true, Ordering::Release);
+    while !state.release.load(Ordering::Acquire) {
+        std::thread::yield_now();
+    }
+    1
+}
+
+#[cfg(feature = "quic")]
+unsafe extern "C" fn accept_validator(
+    _context: usize,
+    _ticket_ptr: *const u8,
+    _ticket_len: i32,
+) -> u8 {
+    1
+}
+
+#[cfg(feature = "quic")]
+fn structurally_valid_join_ticket() -> Vec<u8> {
+    let audience = b"test";
+    let claims = b"role=player";
+    let unsigned_len =
+        crate::core::join_ticket::JOIN_TICKET_PREFIX_BYTES + audience.len() + claims.len();
+    let mut ticket = vec![0u8; unsigned_len + crate::core::join_ticket::JOIN_TICKET_TAG_BYTES];
+    ticket[..4].copy_from_slice(&crate::core::join_ticket::JOIN_TICKET_MAGIC.to_be_bytes());
+    ticket[4] = crate::core::join_ticket::JOIN_TICKET_V1;
+    ticket[9..17].copy_from_slice(&100u64.to_be_bytes());
+    ticket[17..25].copy_from_slice(&200u64.to_be_bytes());
+    ticket[25..41].fill(0x11);
+    ticket[41..57].fill(0x22);
+    ticket[57..59].copy_from_slice(&(audience.len() as u16).to_be_bytes());
+    ticket[59..61].copy_from_slice(&(claims.len() as u16).to_be_bytes());
+    ticket[61..61 + audience.len()].copy_from_slice(audience);
+    ticket[61 + audience.len()..unsigned_len].copy_from_slice(claims);
+    ticket
+}
+
+fn detail(record: &FfiNetEvent) -> &str {
+    std::str::from_utf8(&record.detail[..record.detail_len as usize]).unwrap()
+}
+
+#[test]
+fn disconnect_detail_is_inline_and_truncated_on_utf8_boundary() {
+    let original = "network-lost-é".repeat(64);
+    let event = NetEvent::Disconnected {
+        conn: ConnectionId(7),
+        reason: DisconnectReason::Lost(original.clone()),
+    };
+    let record = encode_event(&event);
+    assert_eq!(record.kind, FfiNetEventKind::Disconnected as u8);
+    assert_eq!(record.disconnect_reason, FfiDisconnectReason::Lost as u8);
+    assert_eq!(record.detail_truncated, 1);
+    assert!(record.detail_len as usize <= FFI_NET_EVENT_DETAIL_CAPACITY);
+    assert!(original.starts_with(detail(&record)));
+}
+
+#[test]
+fn error_records_keep_independent_detail() {
+    let first = encode_event(&NetEvent::Error {
+        conn: Some(ConnectionId(1)),
+        error: "first failure".into(),
+    });
+    let second = encode_event(&NetEvent::Error {
+        conn: Some(ConnectionId(2)),
+        error: "second failure".into(),
+    });
+    assert_eq!(detail(&first), "first failure");
+    assert_eq!(detail(&second), "second failure");
+}
+
+#[test]
+#[cfg(feature = "quic")]
+fn validator_revocation_waits_for_callback_and_retained_authenticator_fails_closed() {
+    let state = Box::new(BlockingValidatorState {
+        entered: std::sync::atomic::AtomicBool::new(false),
+        release: std::sync::atomic::AtomicBool::new(false),
+    });
+    let context = (&*state as *const BlockingValidatorState) as usize;
+    let lease = Arc::new(ManagedValidatorLease::new(blocking_validator, context));
+    let authenticator = lease.clone();
+    let ticket = structurally_valid_join_ticket();
+    let authorize = std::thread::spawn(move || {
+        authenticator.authorize("127.0.0.1:1".parse().unwrap(), &ticket)
+    });
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+    while !state.entered.load(Ordering::Acquire) {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "validator did not enter"
+        );
+        std::thread::yield_now();
+    }
+
+    let (attempting_tx, attempting_rx) = std::sync::mpsc::channel();
+    let (revoked_tx, revoked_rx) = std::sync::mpsc::channel();
+    let revoking_lease = lease.clone();
+    let revoke = std::thread::spawn(move || {
+        attempting_tx.send(()).unwrap();
+        revoking_lease.revoke();
+        revoked_tx.send(()).unwrap();
+    });
+    attempting_rx
+        .recv_timeout(std::time::Duration::from_secs(1))
+        .unwrap();
+    assert!(matches!(
+        revoked_rx.recv_timeout(std::time::Duration::from_millis(25)),
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+    ));
+
+    state.release.store(true, Ordering::Release);
+    revoked_rx
+        .recv_timeout(std::time::Duration::from_secs(1))
+        .unwrap();
+    revoke.join().unwrap();
+    match authorize.join().unwrap() {
+        crate::AuthResult::Accept(data) => {
+            let identity = data.join_ticket.expect("accepted identity");
+            assert_eq!(identity.subject, [0x22; 16]);
+            assert_eq!(identity.claims, b"role=player");
+        }
+        crate::AuthResult::Reject(_) => panic!("in-flight validation should complete"),
+    }
+
+    drop(state);
+    assert!(matches!(
+        lease.authorize(
+            "127.0.0.1:1".parse().unwrap(),
+            &structurally_valid_join_ticket()
+        ),
+        crate::AuthResult::Reject(_)
+    ));
+}
+
+#[test]
+#[cfg(feature = "quic")]
+fn validator_lease_revoke_fails_closed_for_unknown_and_repeated_ids() {
+    assert_eq!(
+        acacia_net_managed_validator_revoke_v1(0),
+        StatusCode::InvalidArgument as u32
+    );
+    assert_eq!(
+        acacia_net_managed_validator_revoke_v1(u64::MAX),
+        StatusCode::InvalidArgument as u32
+    );
+
+    let lease = Arc::new(ManagedValidatorLease::new(accept_validator, 1));
+    let lease_id = register_managed_validator_lease(&lease);
+    assert_eq!(
+        acacia_net_managed_validator_revoke_v1(lease_id),
+        StatusCode::Ok as u32
+    );
+    assert!(matches!(
+        lease.authorize(
+            "127.0.0.1:1".parse().unwrap(),
+            &structurally_valid_join_ticket()
+        ),
+        crate::AuthResult::Reject(_)
+    ));
+    assert_eq!(
+        acacia_net_managed_validator_revoke_v1(lease_id),
+        StatusCode::InvalidArgument as u32
+    );
+}
+
+#[test]
+#[cfg(feature = "quic")]
+fn accepted_callback_cannot_bypass_structural_join_ticket_validation() {
+    let lease = ManagedValidatorLease::new(accept_validator, 1);
+
+    let mut invalid_header = structurally_valid_join_ticket();
+    invalid_header[0] ^= 0x80;
+    assert!(matches!(
+        lease.authorize("127.0.0.1:1".parse().unwrap(), &invalid_header),
+        crate::AuthResult::Reject(_)
+    ));
+
+    let mut invalid_subject = structurally_valid_join_ticket();
+    invalid_subject[41..57].fill(0);
+    assert!(matches!(
+        lease.authorize("127.0.0.1:1".parse().unwrap(), &invalid_subject),
+        crate::AuthResult::Reject(_)
+    ));
+
+    let mut invalid_lifetime = structurally_valid_join_ticket();
+    invalid_lifetime[9..17].copy_from_slice(&200u64.to_be_bytes());
+    invalid_lifetime[17..25].copy_from_slice(&100u64.to_be_bytes());
+    assert!(matches!(
+        lease.authorize("127.0.0.1:1".parse().unwrap(), &invalid_lifetime),
+        crate::AuthResult::Reject(_)
+    ));
+}
+
+#[test]
+#[cfg(feature = "quic")]
+fn failed_authority_start_returns_only_after_validator_revocation() {
+    let _ = clear_world_ptr();
+    let development =
+        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let certificate = development.certificate_der();
+    let certificate_slice = FfiByteSlice {
+        ptr: certificate.as_ptr(),
+        len: certificate.len() as i32,
+    };
+    let private_key = development.private_key_der();
+    let address = b"127.0.0.1:0";
+    let mut lease = u64::MAX;
+    let status = unsafe {
+        acacia_net_quic_listen_authenticated_v1(
+            address.as_ptr(),
+            address.len() as i32,
+            &certificate_slice,
+            1,
+            private_key.as_ptr(),
+            private_key.len() as i32,
+            Some(accept_validator),
+            1,
+            &mut lease,
+        )
+    };
+    assert_eq!(status, net_status::WorldUnavailable);
+    assert_eq!(lease, 0);
+}
+
+#[test]
+fn standalone_tick_restores_registry_after_schedule_panic() {
+    let _test_gate = STANDALONE_TEST_GATE.lock().unwrap();
+    reset_standalone_test_state();
+    let mut app = Box::new(App::new());
+    app.add_exclusive_system(acacia_ecs::schedule::Phase::Update, |_world| {
+        panic!("standalone schedule exploded");
+    });
+    let mut handle = next_standalone_session_id();
+    let session = StandaloneSession::new(app)
+        .ok()
+        .expect("acquire standalone session lease");
+    restore_standalone_session(handle, session);
+
+    let status = unsafe { acacia_net_standalone_tick(handle) };
+    assert_eq!(status, net_status::Transport);
+    assert!(STANDALONE_SESSIONS.with(|sessions| sessions
+        .borrow()
+        .as_ref()
+        .is_some_and(|(registered_handle, _)| *registered_handle == handle)));
+
+    let mut error = [0u8; 256];
+    let len = unsafe {
+        acacia_scripting_core::error_buffer::acacia_get_last_error(
+            error.as_mut_ptr(),
+            error.len() as i32,
+        )
+    };
+    let message = std::str::from_utf8(&error[..len.saturating_sub(1) as usize]).unwrap();
+    assert!(
+        message.contains("standalone schedule exploded"),
+        "{message}"
+    );
+
+    assert_eq!(
+        unsafe { acacia_net_standalone_tick(handle) },
+        net_status::Transport,
+        "a panic-damaged standalone world must not be driven again"
+    );
+
+    assert_eq!(
+        unsafe { acacia_net_standalone_destroy(&mut handle) },
+        status_ok()
+    );
+    assert_eq!(handle, 0);
+    reset_standalone_test_state();
+}
+
+#[test]
+fn standalone_create_world_pointer_conflict_cleans_up_before_returning() {
+    let _test_gate = STANDALONE_TEST_GATE.lock().unwrap();
+    reset_standalone_test_state();
+
+    let mut occupied_world = acacia_ecs::World::new();
+    assert!(set_world_ptr(&mut occupied_world));
+    let mut handle = u64::MAX;
+
+    let status = unsafe { acacia_net_standalone_create(&mut handle) };
+
+    assert_eq!(status, net_status::Conflict);
+    assert_eq!(handle, 0);
+    assert!(STANDALONE_SESSIONS.with(|sessions| sessions.borrow().is_none()));
+    assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), 0);
+    assert!(with_world(|world| std::ptr::eq(world, &occupied_world)).unwrap_or(false));
+    assert!(peek_last_error().contains("thread-local world pointer is already active"));
+    assert!(clear_world_ptr());
+    acacia_scripting_core::error_buffer::acacia_clear_error();
+}
+
+#[test]
+fn standalone_destroy_consumes_session_after_fallible_and_panicking_hooks() {
+    let _test_gate = STANDALONE_TEST_GATE.lock().unwrap();
+    reset_standalone_test_state();
+
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let error_calls = Arc::clone(&calls);
+    let panic_calls = Arc::clone(&calls);
+    let mut app = Box::new(App::new());
+    app.add_shutdown_hook("fallible", move |_| {
+        error_calls.lock().unwrap().push("fallible");
+        Err("flush failed".to_string())
+    });
+    app.add_shutdown_hook("panicking", move |_| {
+        panic_calls.lock().unwrap().push("panicking");
+        panic!("join exploded")
+    });
+    let mut handle = next_standalone_session_id();
+    let mut stale_handle = handle;
+    let session = StandaloneSession::new(app)
+        .ok()
+        .expect("acquire standalone session lease");
+    restore_standalone_session(handle, session);
+
+    let status = unsafe { acacia_net_standalone_destroy(&mut handle) };
+
+    assert_eq!(status, net_status::Transport);
+    assert_eq!(handle, 0);
+    assert_eq!(*calls.lock().unwrap(), vec!["panicking", "fallible"]);
+    assert!(STANDALONE_SESSIONS.with(|sessions| sessions.borrow().is_none()));
+    assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), 0);
+    assert!(with_world(|_| ()).is_none());
+    let mut error = [0u8; 512];
+    let len = unsafe {
+        acacia_scripting_core::error_buffer::acacia_get_last_error(
+            error.as_mut_ptr(),
+            error.len() as i32,
+        )
+    };
+    let message = std::str::from_utf8(&error[..len.saturating_sub(1) as usize]).unwrap();
+    assert!(
+        message.contains("`panicking` panicked: join exploded"),
+        "{message}"
+    );
+    assert!(
+        message.contains("`fallible` returned an error: flush failed"),
+        "{message}"
+    );
+    assert_eq!(
+        unsafe { acacia_net_standalone_destroy(&mut stale_handle) },
+        StatusCode::InvalidArgument as u32
+    );
+    assert_ne!(stale_handle, 0);
+    acacia_scripting_core::error_buffer::acacia_clear_error();
+}
+
+#[test]
+fn destroy_all_consumes_session_after_shutdown_failure() {
+    let _test_gate = STANDALONE_TEST_GATE.lock().unwrap();
+    reset_standalone_test_state();
+
+    let mut app = Box::new(App::new());
+    app.add_shutdown_hook("fallible", |_| Err("flush failed".to_string()));
+    let mut handle = next_standalone_session_id();
+    let session = StandaloneSession::new(app)
+        .ok()
+        .expect("acquire standalone session lease");
+    restore_standalone_session(handle, session);
+
+    let failure = stop_and_destroy_all_standalone_sessions(std::time::Duration::from_secs(1))
+        .expect_err("shutdown failure must be reported");
+
+    assert!(failure.contains("standalone session"), "{failure}");
+    assert!(
+        failure.contains("`fallible` returned an error: flush failed"),
+        "{failure}"
+    );
+    assert!(STANDALONE_SESSIONS.with(|sessions| sessions.borrow().is_none()));
+    assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), 0);
+    assert!(with_world(|_| ()).is_none());
+    assert_eq!(
+        unsafe { acacia_net_standalone_destroy(&mut handle) },
+        StatusCode::InvalidArgument as u32
+    );
+    assert_ne!(handle, 0);
+    acacia_scripting_core::error_buffer::acacia_clear_error();
+}
+
+#[test]
+fn managed_play_and_standalone_session_admission_are_mutually_exclusive() {
+    let _test_gate = STANDALONE_TEST_GATE.lock().unwrap();
+    reset_standalone_test_state();
+    acacia_scripting_core::dispatch::finish_managed_play();
+    acacia_scripting_core::dispatch::allow_managed_play_service_starts();
+    ACTIVE_STANDALONE_SESSION_COUNT.store(1, Ordering::SeqCst);
+
+    assert!(begin_managed_play_session().is_err());
+    assert!(!acacia_scripting_core::dispatch::managed_play_active());
+
+    ACTIVE_STANDALONE_SESSION_COUNT.store(0, Ordering::SeqCst);
+    begin_managed_play_session().expect("managed play must claim an idle process");
+    let mut handle = u64::MAX;
+    assert_eq!(
+        unsafe { acacia_net_standalone_create(&mut handle) },
+        net_status::Conflict
+    );
+    assert_eq!(handle, 0);
+
+    finish_managed_play_session();
+    acacia_scripting_core::dispatch::block_managed_play_service_starts();
+    assert_eq!(
+        unsafe { acacia_net_standalone_create(&mut handle) },
+        net_status::Conflict
+    );
+    assert_eq!(handle, 0);
+
+    acacia_scripting_core::dispatch::allow_managed_play_service_starts();
+    acacia_scripting_core::dispatch::finish_managed_play();
+    reset_standalone_test_state();
+}

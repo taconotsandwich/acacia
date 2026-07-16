@@ -1,4 +1,5 @@
 use super::ManagedScriptAttachReport;
+use super::ordering::{order_pending_script_entries, PendingScriptOrderingFailure};
 
 #[derive(Debug)]
 pub(super) struct PendingManagedScriptEntry {
@@ -159,22 +160,29 @@ pub(super) fn canonicalize_pending_script_component(
 pub(super) fn collect_pending_managed_script_entries(
     world: &acacia_ecs::World,
     collisions: &[PendingScriptNameCollision],
-) -> (Vec<PendingManagedScriptEntry>, Vec<PendingScriptRecordKey>) {
+) -> (
+    Vec<PendingManagedScriptEntry>,
+    Vec<PendingScriptRecordKey>,
+    Vec<PendingScriptOrderingFailure>,
+) {
     let type_id = acacia_core::ComponentTypeId::of::<acacia_scripting_core::PendingScriptFields>();
     let mut entries = Vec::new();
     let mut skipped = Vec::new();
+    let collision_keys = collisions
+        .iter()
+        .flat_map(|collision| {
+            collision
+                .authored_names
+                .iter()
+                .map(|name| (collision.entity_bits, name.as_str()))
+        })
+        .collect::<std::collections::BTreeSet<_>>();
 
     for (entity, ptr) in world.iter_component_by_id(type_id) {
         let pending = unsafe { &*(ptr as *const acacia_scripting_core::PendingScriptFields) };
         let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
         for (script_name, field_toml) in &pending.scripts {
-            if collisions.iter().any(|collision| {
-                collision.entity_bits == entity_bits
-                    && collision
-                        .authored_names
-                        .iter()
-                        .any(|name| name == script_name)
-            }) {
+            if collision_keys.contains(&(entity_bits, script_name.as_str())) {
                 continue;
             }
             let Some(field_toml) = normalized_pending_script_toml(script_name, field_toml) else {
@@ -197,12 +205,44 @@ pub(super) fn collect_pending_managed_script_entries(
             .cmp(&b.entity_bits)
             .then_with(|| a.script_name.cmp(&b.script_name))
     });
+    let requirements = world
+        .get_resource::<acacia_scripting_core::ScriptTypeMap>()
+        .map(|types| {
+            types
+                .iter_script_types()
+                .map(|type_id| {
+                    (
+                        type_id.0,
+                        types
+                            .required_components(*type_id)
+                            .iter()
+                            .map(|required| required.0)
+                            .collect::<Vec<_>>(),
+                    )
+                })
+                .collect::<std::collections::BTreeMap<_, _>>()
+        })
+        .unwrap_or_default();
+    let ordering = order_pending_script_entries(entries, &requirements);
+    for failure in &ordering.failures {
+        tracing::warn!(
+            "rejecting managed scripts [{}] on entity {:#x}: required-script graph contains a cycle or depends on one among [{}]",
+            failure
+                .entries
+                .iter()
+                .map(|entry| entry.script_name.as_str())
+                .collect::<Vec<_>>()
+                .join(", "),
+            failure.entity_bits,
+            failure.blocked_names.join(", ")
+        );
+    }
     skipped.sort_unstable_by(|left, right| {
         left.entity_bits
             .cmp(&right.entity_bits)
             .then_with(|| left.script_name.cmp(&right.script_name))
     });
-    (entries, skipped)
+    (ordering.entries, skipped, ordering.failures)
 }
 
 pub(super) fn consume_pending_script_records(

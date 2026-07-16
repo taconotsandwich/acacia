@@ -29,6 +29,7 @@ default = [
     "acacia-navigation2d",
     "acacia-navigation3d",
     "acacia-net",
+    "acacia-http",
     "acacia-storage",
     "acacia-behavior",
     "acacia-collections",
@@ -124,6 +125,7 @@ acacia-import-obj = [
     "dep:acacia-model-import",
     "acacia-obj/mesh",
 ]
+acacia-http = ["acacia-core"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
@@ -142,8 +144,10 @@ acacia-video = { path = "../acacia-video", default-features = false, optional = 
 acacia-loader = { path = "../acacia-loader" }
 acacia-node = { path = "../acacia-node" }
 acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-render2d = { path = "../acacia-render2d", optional = true }
-acacia-tilemap = { path = "../acacia-tilemap", optional = true }
+# Importers emit CPU asset data only. Rendering is selected by runtime
+# packages, not by the offline import pipeline.
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 # default = [] on acacia-terrain; the `acacia-terrain` feature above
 # (generated from packages.toml) explicitly enables `runtime` only —
 # terrain_data_importer.rs / terrain_settings.rs use only CPU-side

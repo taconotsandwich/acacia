@@ -13,56 +13,87 @@
 //! - [`SpritePlugin`] — data-only registration (no GPU dependency)
 //! - [`SpriteRenderPlugin`] — registers the sprite render feature; opt-in
 
+#[cfg(feature = "render")]
 pub mod animation;
+#[cfg(feature = "render")]
 pub mod animator2d_serde;
+pub mod atlas_loader;
+#[cfg(feature = "render")]
 pub mod atlas_upload;
+#[cfg(feature = "render")]
 pub mod camera2d;
+#[cfg(feature = "render")]
 pub mod camera2d_serde;
+#[cfg(feature = "render")]
 pub mod frame_prep;
+#[cfg(feature = "render")]
 pub mod instance;
 #[cfg(feature = "lighting-2d")]
 pub mod light2d_viewport;
+#[cfg(feature = "render")]
 pub mod loader;
 pub mod loop_mode;
+#[cfg(feature = "render")]
 pub mod parallax;
+#[cfg(feature = "render")]
 pub mod pipeline;
+#[cfg(feature = "render")]
 pub mod plugin;
 pub mod rect2;
+#[cfg(feature = "render")]
 pub mod render_feature;
+#[cfg(feature = "render")]
 pub mod render_plugin;
+#[cfg(feature = "render")]
 pub mod render_resources;
+#[cfg(feature = "render")]
 pub mod renderer;
 pub mod serde_helpers;
+#[cfg(feature = "render")]
 pub mod sort;
+#[cfg(feature = "render")]
 pub mod sort_key;
+#[cfg(feature = "render")]
 pub mod sort_serde;
 pub mod sprite_asset;
+#[cfg(feature = "render")]
 pub mod sprite_renderer_serde;
 #[cfg(feature = "ui-integration")]
 pub mod ui_integration;
+pub mod units;
+#[cfg(feature = "render")]
 pub mod view_uniform;
+#[cfg(feature = "render")]
 pub mod visibility;
 
+#[cfg(feature = "render")]
 pub use animation::{animator2d_tick_system, Animator2D};
+pub use atlas_loader::{register_texture_atlas_data_loaders, TextureAtlasLoader};
+#[cfg(feature = "render")]
 pub use atlas_upload::{
     upload_sprite_atlas_textures_system, SpriteAtlasTextures, SpriteAtlasUploadPlugin,
 };
+#[cfg(feature = "render")]
 pub use camera2d::{
     active_camera2d_background, active_camera2d_clear_color, screen_to_world, srgb_to_linear,
     sync_camera2d_projection_system, viewport_rect, viewport_rect_from_transform, world_to_screen,
-    Camera2D, PixelsPerUnit, ScreenSize, DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_PIXELS_PER_UNIT,
-    DEFAULT_ZOOM,
+    Camera2D, ScreenSize, DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_ZOOM,
 };
+#[cfg(feature = "render")]
 pub use frame_prep::{
     PreparedAtlas, SpriteInstanceBuffer, SpriteNormalMapBindings, SpritePreparedFrame,
 };
+#[cfg(feature = "render")]
 pub use instance::{
     pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16, vertex_buffer_layout,
     SpriteInstance, INSTANCE_ATLAS_MASK, INSTANCE_ATLAS_SHIFT, INSTANCE_FLIP_X, INSTANCE_FLIP_Y,
 };
-pub use loader::{AnimationClip2DLoader, SpriteLoader, TextureAtlasLoader};
+#[cfg(feature = "render")]
+pub use loader::{AnimationClip2DLoader, SpriteLoader};
 pub use loop_mode::LoopMode;
+#[cfg(feature = "render")]
 pub use parallax::{parallax_offset_system, ParallaxOffset};
+#[cfg(feature = "render")]
 pub use pipeline::{
     atlas_bind_group_layout, blend_state_for, compile_sprite_lit_shader, compile_sprite_shader,
     create_sprite_pipeline, normal_bind_group_layout, quad_vertex_buffer_layout,
@@ -70,21 +101,28 @@ pub use pipeline::{
     SPRITE_LIT_SHADER_SRC, SPRITE_NORMAL_FORMAT, SPRITE_SHADER_SRC, UNIT_QUAD_INDICES,
     UNIT_QUAD_VERTICES,
 };
+#[cfg(feature = "render")]
 pub use plugin::SpritePlugin;
 pub use rect2::Rect2;
+#[cfg(feature = "render")]
 pub use render_feature::{
     collect_sprites, CollectedFrame, CollectedSprite, SpriteRenderFeature, SPRITE_NORMAL_TARGET,
 };
+#[cfg(feature = "render")]
 pub use render_plugin::{SpriteRenderPlugin, SpriteRenderPrepPlugin};
+#[cfg(feature = "render")]
 pub use render_resources::SpriteRenderResources;
+#[cfg(feature = "render")]
 pub use renderer::{
     PivotMode, SpriteRenderer2D, SpriteRendererFlags, FLAG_FLIP_X, FLAG_FLIP_Y,
     FLAG_USE_ASSET_PIVOT, FLAG_VISIBLE,
 };
+#[cfg(feature = "render")]
 pub use sort::{
     IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, UnknownSortLayer, YSort,
     YSortScale,
 };
+#[cfg(feature = "render")]
 pub use sort_key::{
     bias_order, decode_atlas, decode_layer, decode_order, decode_tag, decode_translucent, encode,
     MAX_ATLAS_INDEX,
@@ -99,5 +137,8 @@ pub use ui_integration::{
     camera2d_ui_viewports_into, is_camera2d_target, register_ui_integration,
     resolve_sprite_ui_image,
 };
+pub use units::{PixelsPerUnit, DEFAULT_PIXELS_PER_UNIT};
+#[cfg(feature = "render")]
 pub use view_uniform::{build_view_projection, SpriteViewBuffer};
+#[cfg(feature = "render")]
 pub use visibility::VisibilityBitset2D;

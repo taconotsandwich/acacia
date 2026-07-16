@@ -6,6 +6,9 @@
     <IsPackable>false</IsPackable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(AcaciaBrowser)' == 'true'">
+    <DefineConstants>$(DefineConstants);ACACIA_BROWSER</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />
     <PackageReference Include="xunit" Version="2.*" />
@@ -73,6 +76,50 @@
           DestinationFolder="$(OutputPath)"
           SkipUnchangedFiles="true"
           Condition="'@(_AcaciaNetCdylibFiles)' != ''" />
+  </Target>
+  <Target Name="BuildAcaciaHttpCdylib" BeforeTargets="StageAcaciaHttpCdylib" Condition="'$(AcaciaSkipNativeBuild)' != 'true'">
+    <Exec Command="cargo build -p acacia-http --features ffi"
+          WorkingDirectory="$(MSBuildThisFileDirectory)../../../.." />
+  </Target>
+  <Target Name="StageAcaciaHttpCdylib" AfterTargets="CopyFilesToOutputDirectory">
+    <ItemGroup>
+      <_AcaciaHttpCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/libacacia_http.so')"
+                             Include="$(AcaciaWorkspaceTargetDir)/libacacia_http.so" />
+      <_AcaciaHttpCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/libacacia_http.so')"
+                             Include="$(AcaciaWorkspaceTargetDir)/deps/libacacia_http.so" />
+      <_AcaciaHttpCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/libacacia_http.dylib')"
+                             Include="$(AcaciaWorkspaceTargetDir)/libacacia_http.dylib" />
+      <_AcaciaHttpCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/libacacia_http.dylib')"
+                             Include="$(AcaciaWorkspaceTargetDir)/deps/libacacia_http.dylib" />
+      <_AcaciaHttpCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/acacia_http.dll')"
+                             Include="$(AcaciaWorkspaceTargetDir)/acacia_http.dll" />
+      <_AcaciaHttpCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/acacia_http.dll')"
+                             Include="$(AcaciaWorkspaceTargetDir)/deps/acacia_http.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_AcaciaHttpCdylibFiles)"
+          DestinationFolder="$(OutputPath)"
+          SkipUnchangedFiles="true"
+          Condition="'@(_AcaciaHttpCdylibFiles)' != ''" />
+  </Target>
+  <Target Name="StageAcaciaRuntimeCdylib" AfterTargets="CopyFilesToOutputDirectory">
+    <ItemGroup>
+      <_AcaciaRuntimeCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/libacacia_runtime.so')"
+                                Include="$(AcaciaWorkspaceTargetDir)/libacacia_runtime.so" />
+      <_AcaciaRuntimeCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/libacacia_runtime.so')"
+                                Include="$(AcaciaWorkspaceTargetDir)/deps/libacacia_runtime.so" />
+      <_AcaciaRuntimeCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/libacacia_runtime.dylib')"
+                                Include="$(AcaciaWorkspaceTargetDir)/libacacia_runtime.dylib" />
+      <_AcaciaRuntimeCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/libacacia_runtime.dylib')"
+                                Include="$(AcaciaWorkspaceTargetDir)/deps/libacacia_runtime.dylib" />
+      <_AcaciaRuntimeCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/acacia_runtime.dll')"
+                                Include="$(AcaciaWorkspaceTargetDir)/acacia_runtime.dll" />
+      <_AcaciaRuntimeCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/acacia_runtime.dll')"
+                                Include="$(AcaciaWorkspaceTargetDir)/deps/acacia_runtime.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_AcaciaRuntimeCdylibFiles)"
+          DestinationFolder="$(OutputPath)"
+          SkipUnchangedFiles="true"
+          Condition="'@(_AcaciaRuntimeCdylibFiles)' != ''" />
   </Target>
 
   <!--

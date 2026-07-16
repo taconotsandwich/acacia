@@ -60,7 +60,7 @@ fn callback_free_attach_binds_identity_and_synchronizes_lifecycle_state() {
     set_world_ptr(&mut world as *mut World);
 
     assert_eq!(
-        register_type_with_callback_mask(TYPE_ID, CallbackMask::NONE.0),
+        register_default_type_with_callback_mask(TYPE_ID, CallbackMask::NONE.0),
         StatusCode::Ok
     );
     let entity = acacia_entity_create();
@@ -147,11 +147,13 @@ fn attach_installs_authored_ecs_blob_before_awake() {
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
+            network_schema_id: 0,
             type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
                 type_tag: 0,
+                replication: Default::default(),
                 ecs_offset: 0,
                 name: "speed".to_string(),
                 aliases: vec![],
@@ -205,6 +207,7 @@ fn attach_to_world_installs_native_defaults_before_awake() {
 
     let label_field = DynamicFieldEntry {
         kind: DynamicFieldKind::Scalar,
+        replication: Default::default(),
         element_tag: 0,
         key_tag: 0,
         value_tag: DYNAMIC_TAG_STRING,
@@ -220,11 +223,13 @@ fn attach_to_world_installs_native_defaults_before_awake() {
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
+            network_schema_id: 0,
             type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
                 type_tag: 0,
+                replication: Default::default(),
                 ecs_offset: 0,
                 name: "speed".to_string(),
                 aliases: vec![],
@@ -269,6 +274,7 @@ fn attach_hydrates_pending_dynamic_fields() {
 
     let label_field = DynamicFieldEntry {
         kind: DynamicFieldKind::Scalar,
+        replication: Default::default(),
         element_tag: 0,
         key_tag: 0,
         value_tag: DYNAMIC_TAG_STRING,
@@ -284,6 +290,7 @@ fn attach_hydrates_pending_dynamic_fields() {
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
+            network_schema_id: 0,
             type_aliases: vec![],
             blob_size: 0,
             blob_alignment: 1,

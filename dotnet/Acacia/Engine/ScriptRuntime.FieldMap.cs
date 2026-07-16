@@ -48,13 +48,13 @@ public static partial class ScriptRuntime
             return;
 
 #if ACACIA_BROWSER
-        LoadFieldMapOrThrow("field_map.bin", "Failed to initialize browser ECS field map");
+        CommitBrowserRegistrationOrThrow();
         _fieldMapLoaded = true;
         return;
 #else
         if (OperatingSystem.IsBrowser())
         {
-            LoadFieldMapOrThrow("field_map.bin", "Failed to initialize browser ECS field map");
+            CommitBrowserRegistrationOrThrow();
             _fieldMapLoaded = true;
             return;
         }
@@ -86,6 +86,19 @@ public static partial class ScriptRuntime
         var status = LoadFieldMapStatus(path);
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe(operation, status));
+    }
+
+    private static void CommitBrowserRegistrationOrThrow()
+    {
+        var status = NativeMethods.acacia_script_registration_commit();
+        _registrationBatchStarted = false;
+        if (status != StatusCode.Ok)
+        {
+            throw new InvalidOperationException(
+                NativeErrors.Describe(
+                    "Failed to commit browser ECS script registrations",
+                    status));
+        }
     }
 
     private static StatusCode LoadFieldMapStatus(string path)

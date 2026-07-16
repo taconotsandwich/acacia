@@ -1,0 +1,187 @@
+use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
+use crate::core::net::ConnectionId;
+
+use super::super::bridge::ReplicationBridgeSession;
+use super::super::ecs_ir_wire::{
+    encode_ecs_ir_message, EcsIrMessage, EcsIrScriptKey, EcsIrSnapshotBatch,
+    MAX_SCRIPT_SNAPSHOTS_PER_BATCH,
+};
+use super::super::entity::NetworkEntityId;
+use super::super::wire::MAX_STRUCTURAL_ENTITIES_PER_MESSAGE;
+use super::baseline::{PeerBaseline, ScriptSnapshotFingerprint};
+use super::errors::EcsIrServerError;
+use super::report::PeerEmission;
+
+pub(super) enum Change {
+    Spawn(NetworkEntityId),
+    Despawn(NetworkEntityId),
+    Remove(EcsIrScriptKey),
+    Script(EcsIrScriptKey, ScriptSnapshotFingerprint, Vec<u8>),
+}
+
+pub(super) fn push_change(
+    change: Change,
+    peer: ConnectionId,
+    baseline: &mut PeerBaseline,
+    pending: &mut PendingChunk,
+    bridge: &ReplicationBridgeSession,
+    report: &mut PeerEmission,
+) -> Result<(), EcsIrServerError> {
+    if !pending.can_push(&change) {
+        flush_chunk(peer, baseline, pending, bridge, report)?;
+    }
+    if !pending.can_push(&change) {
+        return Err(EcsIrServerError::ChangeExceedsChunkLimit);
+    }
+    pending.push(change);
+    Ok(())
+}
+
+pub(super) fn flush_chunk(
+    peer: ConnectionId,
+    baseline: &mut PeerBaseline,
+    pending: &mut PendingChunk,
+    bridge: &ReplicationBridgeSession,
+    report: &mut PeerEmission,
+) -> Result<(), EcsIrServerError> {
+    if pending.is_empty() {
+        return Ok(());
+    }
+    let (sequence, next_sequence) = baseline.sequence()?;
+    let PendingChunk {
+        spawns,
+        despawns,
+        mut removals,
+        script_fingerprints,
+        scripts,
+        scan_cursor_after,
+        encoded_bytes: _,
+    } = std::mem::replace(pending, PendingChunk::new());
+    removals.sort_unstable();
+    let mut script_entries = script_fingerprints
+        .into_iter()
+        .zip(scripts)
+        .map(|((key, fingerprint), bytes)| (key, fingerprint, bytes))
+        .collect::<Vec<_>>();
+    script_entries.sort_unstable_by_key(|(key, _, _)| *key);
+    let mut script_fingerprints = Vec::with_capacity(script_entries.len());
+    let mut scripts = Vec::with_capacity(script_entries.len());
+    for (key, fingerprint, bytes) in script_entries {
+        script_fingerprints.push((key, fingerprint));
+        scripts.push(bytes);
+    }
+    let script_keys = script_fingerprints
+        .iter()
+        .map(|(key, _)| *key)
+        .collect::<Vec<_>>();
+    let batch = EcsIrSnapshotBatch::new(sequence, spawns, despawns, removals, scripts)?;
+    baseline.preflight_retained(&batch, &script_keys)?;
+    let message = EcsIrMessage::Snapshot(batch);
+    let payload = encode_ecs_ir_message(&message)?;
+    let payload_len = payload.len();
+    bridge
+        .enqueue_outbound(peer, payload)
+        .map_err(|source| EcsIrServerError::PeerBridge { peer, source })?;
+    let EcsIrMessage::Snapshot(batch) = &message else {
+        unreachable!("server emission constructed a snapshot message")
+    };
+    baseline.apply_retained(
+        batch,
+        &script_fingerprints,
+        scan_cursor_after,
+        next_sequence,
+    );
+    report.chunks = report
+        .chunks
+        .checked_add(1)
+        .ok_or(EcsIrServerError::CounterOverflow)?;
+    report.bytes = report
+        .bytes
+        .checked_add(payload_len)
+        .ok_or(EcsIrServerError::CounterOverflow)?;
+    Ok(())
+}
+
+pub(super) struct PendingChunk {
+    pub(super) spawns: Vec<NetworkEntityId>,
+    pub(super) despawns: Vec<NetworkEntityId>,
+    pub(super) removals: Vec<EcsIrScriptKey>,
+    pub(super) script_fingerprints: Vec<(EcsIrScriptKey, ScriptSnapshotFingerprint)>,
+    pub(super) scripts: Vec<Vec<u8>>,
+    pub(super) scan_cursor_after: Option<EcsIrScriptKey>,
+    pub(super) encoded_bytes: usize,
+}
+
+impl PendingChunk {
+    pub(super) fn new() -> Self {
+        Self {
+            spawns: Vec::new(),
+            despawns: Vec::new(),
+            removals: Vec::new(),
+            script_fingerprints: Vec::new(),
+            scripts: Vec::new(),
+            scan_cursor_after: None,
+            encoded_bytes: 32,
+        }
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.spawns.is_empty()
+            && self.despawns.is_empty()
+            && self.removals.is_empty()
+            && self.scripts.is_empty()
+    }
+
+    pub(super) fn can_push(&self, change: &Change) -> bool {
+        let structural = self.spawns.len() + self.despawns.len();
+        let scripts = self.removals.len() + self.scripts.len();
+        let additional = match change {
+            Change::Spawn(_) | Change::Despawn(_) => {
+                if structural >= MAX_STRUCTURAL_ENTITIES_PER_MESSAGE {
+                    return false;
+                }
+                8
+            }
+            Change::Remove(_) => {
+                if scripts >= MAX_SCRIPT_SNAPSHOTS_PER_BATCH {
+                    return false;
+                }
+                16
+            }
+            Change::Script(_, _, bytes) => {
+                if scripts >= MAX_SCRIPT_SNAPSHOTS_PER_BATCH {
+                    return false;
+                }
+                let Some(additional) = 4usize.checked_add(bytes.len()) else {
+                    return false;
+                };
+                additional
+            }
+        };
+        self.encoded_bytes
+            .checked_add(additional)
+            .is_some_and(|total| total <= MAX_APPLICATION_PAYLOAD_BYTES)
+    }
+
+    pub(super) fn push(&mut self, change: Change) {
+        match change {
+            Change::Spawn(entity) => {
+                self.spawns.push(entity);
+                self.encoded_bytes += 8;
+            }
+            Change::Despawn(entity) => {
+                self.despawns.push(entity);
+                self.encoded_bytes += 8;
+            }
+            Change::Remove(key) => {
+                self.removals.push(key);
+                self.encoded_bytes += 16;
+            }
+            Change::Script(key, fingerprint, bytes) => {
+                self.encoded_bytes += 4 + bytes.len();
+                self.script_fingerprints.push((key, fingerprint));
+                self.scripts.push(bytes);
+            }
+        }
+    }
+}

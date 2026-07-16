@@ -1,8 +1,9 @@
 use super::runtime::ScriptingError;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn,
-    ManagedPlayFreeFn, ManagedScriptDispatchPacketFn, ScriptDispatcher,
+    ManagedApplyProjectRendererFn, ManagedPlayBeginExitFn, ManagedPlayBeginGenerationFn,
+    ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn,
+    ManagedScriptDispatchPacketFn, ScriptDispatcher,
 };
 
 #[cfg(not(target_os = "ios"))]
@@ -15,7 +16,7 @@ mod static_link;
 /// Function pointer type for the NativeAOT managed init entry point.
 pub type ManagedInitFn = unsafe extern "C" fn() -> i32;
 pub type ManagedVersionFn = unsafe extern "C" fn() -> i32;
-pub const MANAGED_ABI_VERSION: i32 = 4;
+pub const MANAGED_ABI_VERSION: i32 = 5;
 
 /// Function pointer types for the managed native-plugin library registration
 /// entry points. `nint` maps to a raw pointer and `int` to `i32`.
@@ -47,6 +48,8 @@ pub struct NativeAotRuntime {
     pub data_evict: DataEvictFn,
     pub data_reload: DataReloadFn,
     pub play_enter: ManagedPlayEnterFn,
+    pub play_begin_generation: ManagedPlayBeginGenerationFn,
+    pub play_begin_exit: ManagedPlayBeginExitFn,
     pub play_exit: ManagedPlayExitFn,
     pub play_free: ManagedPlayFreeFn,
     pub apply_project_renderer: Option<ManagedApplyProjectRendererFn>,
@@ -55,6 +58,11 @@ pub struct NativeAotRuntime {
 }
 
 impl NativeAotRuntime {
+    pub fn validate_abi(&self) -> Result<(), ScriptingError> {
+        let actual_version = unsafe { (self.version)() };
+        validate_managed_abi_version(actual_version)
+    }
+
     /// Return the managed plugin-library registration hooks resolved at load
     /// time. Both are `None` only on platforms without dynamic plugin loading.
     pub fn plugin_library_hooks(
@@ -69,7 +77,9 @@ impl NativeAotRuntime {
     pub fn play_dispatcher(&self) -> ManagedPlayDispatcher {
         ManagedPlayDispatcher {
             enter: self.play_enter,
-            exit: Some(self.play_exit),
+            begin_generation: self.play_begin_generation,
+            begin_exit: self.play_begin_exit,
+            exit: self.play_exit,
             free: self.play_free,
             apply_project_renderer: self.apply_project_renderer,
         }
@@ -78,8 +88,7 @@ impl NativeAotRuntime {
     /// Call the managed init function and return a populated ScriptDispatcher.
     /// Returns Err if init returns non-zero.
     pub fn initialize(&self) -> Result<(ScriptDispatcher, DataDispatcher), ScriptingError> {
-        let actual_version = unsafe { (self.version)() };
-        validate_managed_abi_version(actual_version)?;
+        self.validate_abi()?;
         // Safety: The function pointer was resolved from a valid NativeAOT build.
         let rc = unsafe { (self.init)() };
         if rc != 0 {
@@ -106,14 +115,14 @@ mod tests {
         0
     }
     #[test]
-    fn managed_abi_requires_version_four() {
-        assert!(validate_managed_abi_version(4).is_ok());
+    fn managed_abi_requires_version_five() {
+        assert!(validate_managed_abi_version(5).is_ok());
 
         let error = validate_managed_abi_version(3).expect_err("ABI version 3 must be rejected");
         assert!(matches!(
             error,
             ScriptingError::ManagedLoadFailed(message)
-                if message == "managed ABI version mismatch: expected 4, got 3"
+                if message == "managed ABI version mismatch: expected 5, got 3"
         ));
     }
 

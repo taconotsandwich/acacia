@@ -12,13 +12,11 @@ namespace Acacia.Engine.Tests;
 /// handle through <see cref="NativeLibraryResolver"/>. Without this fixture,
 /// <c>testhost</c> has no acacia exports and every FFI-gated test short-
 /// circuits via <c>if (!IsAvailable) return;</c>. With it, P/Invoke calls are
-/// real and the gated scenarios exercise the navigation FFI end-to-end.
+/// real and the gated scenarios exercise the core FFI end-to-end.
 ///
 /// The fixture is deliberately fail-soft: if the dylib hasn't been built (a
 /// fresh checkout where <c>cargo build</c> has not run yet), the handle stays
-/// zero and the existing <see cref="TiledNavMeshFfiAvailability.IsAvailable"/>
-/// probe still reports <c>false</c>, leaving the previous short-circuit
-/// behaviour intact.
+/// zero and feature-specific availability probes remain false.
 /// </summary>
 internal static class NativeFfiFixture
 {
@@ -60,11 +58,7 @@ internal static class NativeFfiFixture
                 if (handle == IntPtr.Zero)
                     return;
 
-                // Probe an arbitrary FFI export to confirm the dylib actually
-                // re-exports the navigation FFI. If the runtime was built
-                // without scripting features this will fail; fall back to the
-                // existing short-circuit behaviour.
-                if (!NativeLibrary.TryGetExport(handle, "acacia_tiled_nav_create", out _))
+                if (!NativeLibrary.TryGetExport(handle, "acacia_node_find_by_id", out _))
                     return;
 
                 NativeLibraryResolver.SetAcaciaFfiHandle(handle);
@@ -92,6 +86,10 @@ internal static class NativeFfiFixture
             return null;
 
         string fileName = PlatformDylibFileName();
+        string staged = Path.Combine(assemblyDir, fileName);
+        if (File.Exists(staged))
+            return staged;
+
         string? targetDir = LocateTargetDir(assemblyDir);
         if (targetDir == null)
             return null;

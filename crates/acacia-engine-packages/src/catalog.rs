@@ -51,6 +51,10 @@ pub struct EnginePackageSpec {
     pub crates: &'static [&'static str],
     pub bundle_artifacts: &'static [BundleArtifact],
     pub runtime_features: &'static [&'static str],
+    /// Runtime features used by a dedicated-server build. This is explicit
+    /// and opt-in so new presentation packages cannot leak into servers by
+    /// inheriting their ordinary runtime features.
+    pub server_runtime_features: &'static [&'static str],
     pub import_features: &'static [&'static str],
     pub scripting_features: &'static [&'static str],
     pub scripting_ffi_features: &'static [&'static str],
@@ -92,6 +96,8 @@ struct RawEnginePackageSpec {
     bundle_artifacts: Vec<String>,
     #[serde(default)]
     runtime_features: Vec<String>,
+    #[serde(default)]
+    server_runtime_features: Vec<String>,
     #[serde(default)]
     import_features: Vec<String>,
     #[serde(default)]
@@ -161,6 +167,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     crates: leak_string_slice(raw.crates),
                     bundle_artifacts: leak_bundle_artifact_slice(raw.bundle_artifacts),
                     runtime_features: leak_string_slice(runtime_features),
+                    server_runtime_features: leak_string_slice(raw.server_runtime_features),
                     import_features: leak_string_slice(import_features),
                     scripting_features: leak_string_slice(scripting_features),
                     scripting_ffi_features: leak_string_slice(scripting_ffi_features),
@@ -321,8 +328,12 @@ pub fn package_spec(id: &str) -> Option<&'static EnginePackageSpec> {
 }
 
 pub fn catalog_hash() -> String {
+    catalog_hash_for(catalog())
+}
+
+fn catalog_hash_for(specs: &[EnginePackageSpec]) -> String {
     let mut hash = 0xcbf29ce484222325_u64;
-    for spec in catalog() {
+    for spec in specs {
         feed_hash(&mut hash, spec.id);
         feed_hash(&mut hash, spec.display_name);
         feed_hash(&mut hash, spec.description);
@@ -341,6 +352,10 @@ pub fn catalog_hash() -> String {
         }
         feed_hash(&mut hash, "|");
         for feature in spec.runtime_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
+        for feature in spec.server_runtime_features {
             feed_hash(&mut hash, feature);
         }
         feed_hash(&mut hash, "|");
@@ -430,5 +445,19 @@ fn engine_package_domain_token(domain: EnginePackageDomain) -> &'static str {
         EnginePackageDomain::Tooling => "tooling",
         EnginePackageDomain::BuildFoundation => "build-foundation",
         EnginePackageDomain::Platform => "platform",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn catalog_hash_includes_server_runtime_features() {
+        let original = *package_spec("acacia-core").unwrap();
+        let mut changed = original;
+        changed.server_runtime_features = &["different-server-feature"];
+
+        assert_ne!(catalog_hash_for(&[original]), catalog_hash_for(&[changed]));
     }
 }

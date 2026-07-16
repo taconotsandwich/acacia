@@ -189,10 +189,7 @@ fn patch_script(
 
     let mut fixed = copy_fixed(world, entity, script_type_id, fixed_length)?;
 
-    let identity = ScriptOwnerIdentity {
-        entity_bits: request.owner.entity_bits,
-        type_id: blob.type_id,
-    };
+    let identity = ScriptOwnerIdentity::from(request.owner);
     let mut dynamic_versions = Vec::with_capacity(blob.dynamic_fields.len());
     for metadata in &blob.dynamic_fields {
         let field_id = field_ids.id_for_name(&metadata.name).ok_or_else(|| {
@@ -213,9 +210,7 @@ fn patch_script(
         .observe(identity, Some(fixed.as_slice()), &dynamic_versions)
         .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     if observed.changed {
-        world
-            .resource_mut::<ScriptStorageEpoch>()
-            .advance()
+        super::advance_packet_mutation_epoch(world)
             .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     }
     if observed.owner_revision != request.expected_owner_revision {
@@ -225,6 +220,7 @@ fn patch_script(
     }
 
     let mut fixed_changed = false;
+    let mut changed_field_ids = Vec::new();
     let mut dynamic_changes = Vec::<(u32, String, Vec<u8>, bool)>::new();
     for patch in patches {
         let assignment = assignment(&field_ids, patch.wire.field_id)?;
@@ -267,6 +263,7 @@ fn patch_script(
                 if target != patch.value {
                     target.copy_from_slice(&patch.value);
                     fixed_changed = true;
+                    changed_field_ids.push(patch.wire.field_id);
                 }
             }
             FieldStorage::Dynamic => {
@@ -407,9 +404,7 @@ fn patch_script(
             .revision()
             .checked_next()
             .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
-        world
-            .resource_mut::<ScriptStorageEpoch>()
-            .advance()
+        super::advance_packet_mutation_epoch(world)
             .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     }
     world
@@ -429,6 +424,13 @@ fn patch_script(
             .expect("dynamic storage was prevalidated")
             .replace_script_from(blob.type_id, staged);
     }
+    changed_field_ids.extend(
+        dynamic_changes
+            .iter()
+            .filter(|entry| entry.3)
+            .map(|entry| entry.0),
+    );
+    super::publish_field_mutations(world, request.owner, changed_field_ids);
     Ok(PatchOutcome {
         owner: request.owner,
         owner_revision: committed.owner_revision,
@@ -493,6 +495,7 @@ fn patch_reference(
     let mut dynamic = entry.dynamic().clone();
     let mut fixed_changed = false;
     let mut dynamic_changed = false;
+    let mut changed_field_ids = Vec::new();
     for patch in patches {
         let assignment = assignment(&field_ids, patch.wire.field_id)?;
         match assignment.storage {
@@ -534,6 +537,7 @@ fn patch_reference(
                 if target != patch.value {
                     target.copy_from_slice(&patch.value);
                     fixed_changed = true;
+                    changed_field_ids.push(patch.wire.field_id);
                 }
             }
             FieldStorage::Dynamic => {
@@ -555,6 +559,7 @@ fn patch_reference(
                 if current != &patch.value {
                     dynamic.insert(metadata.name.clone(), patch.value.clone());
                     dynamic_changed = true;
+                    changed_field_ids.push(patch.wire.field_id);
                 }
             }
         }
@@ -573,9 +578,7 @@ fn patch_reference(
         staged
             .replace_payload(reference_id, payload)
             .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
-        world
-            .resource_mut::<ScriptStorageEpoch>()
-            .advance()
+        super::advance_packet_mutation_epoch(world)
             .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
         world
             .get_component_mut::<ScriptReferenceTable>(entity)
@@ -612,7 +615,7 @@ fn patch_reference(
             },
         });
     }
-    Ok(PatchOutcome {
+    let outcome = PatchOutcome {
         owner: request.owner,
         owner_revision: entry.owner_revision(),
         fixed_revision: entry.fixed_revision(),
@@ -622,7 +625,9 @@ fn patch_reference(
             graph_revision
         },
         results,
-    })
+    };
+    super::publish_field_mutations(world, request.owner, changed_field_ids);
+    Ok(outcome)
 }
 
 fn assignment(
@@ -740,18 +745,21 @@ mod tests {
         world.insert_resource(store);
         let blob =
             acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                network_schema_id: 0,
                 type_id: TYPE_ID,
                 layout_fingerprint: 0,
                 type_aliases: Vec::new(),
                 blob_size: 4,
                 blob_alignment: 4,
                 fields: vec![FieldEntry {
+                    replication: Default::default(),
                     type_tag: DYNAMIC_TAG_I32,
                     ecs_offset: 0,
                     name: "Value".to_owned(),
                     aliases: Vec::new(),
                 }],
                 dynamic_fields: vec![DynamicFieldEntry {
+                    replication: Default::default(),
                     kind: DynamicFieldKind::Scalar,
                     element_tag: 0,
                     key_tag: 0,
@@ -768,7 +776,7 @@ mod tests {
                     bytes: (-1i32).to_le_bytes().to_vec(),
                 }],
             })
-            .expect("seal canonical v7 field-map fixture");
+            .expect("seal canonical v8 field-map fixture");
         let fields = FieldMapResource::from_entries(vec![blob]);
         let layout_id = fields.script_packet_layout_id(TYPE_ID).unwrap();
         world.insert_resource(fields);

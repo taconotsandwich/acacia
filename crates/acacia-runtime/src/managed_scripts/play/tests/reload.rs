@@ -11,7 +11,9 @@ use crate::managed_scripts::play::reload::{
     install_reload_pending_fields, stage_managed_scripts_for_reload, ManagedReloadIntent,
 };
 
-use super::{entity_bits, exit_calls, install_exit_dispatcher, reset_exit_calls};
+use super::{
+    entity_bits, install_test_dispatch, replace_before_dispatch_scope, SCOPE_REPLACEMENT,
+};
 
 #[test]
 fn reload_staging_is_empty_without_live_scripts() {
@@ -247,7 +249,6 @@ fn reload_staging_orders_entities_then_canonical_script_names() {
 #[test]
 fn reload_detach_preflight_rejects_stale_intent_before_mutation() {
     const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
-    reset_exit_calls();
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
     let attached = ScriptTypeId(1);
@@ -275,12 +276,18 @@ fn reload_detach_preflight_rejects_stale_intent_before_mutation() {
         .unwrap();
     world.insert_resource(script_types);
     world.insert_resource(store);
-    install_exit_dispatcher(&mut world);
+    install_test_dispatch(&mut world);
+    let attached_identity = world
+        .resource::<ManagedScriptStore>()
+        .get(entity, attached)
+        .expect("attached script")
+        .attachment_identity();
     let intents = [
         ManagedReloadIntent {
             entity,
             entity_bits: entity_bits(entity),
             script_type_id: attached.0,
+            attachment_identity: attached_identity,
             script_type_name: "Game.Attached".to_string(),
             enabled: true,
         },
@@ -288,6 +295,7 @@ fn reload_detach_preflight_rejects_stale_intent_before_mutation() {
             entity,
             entity_bits: entity_bits(entity),
             script_type_id: missing.0,
+            attachment_identity: 1,
             script_type_name: "Game.Missing".to_string(),
             enabled: true,
         },
@@ -305,5 +313,53 @@ fn reload_detach_preflight_rejects_stale_intent_before_mutation() {
             .gc_handle,
         11
     );
-    assert_eq!(exit_calls(), 0);
+}
+
+#[test]
+fn reload_detach_rejects_same_key_attachment_replacement_inside_dispatch_scope() {
+    const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let script_type_id = ScriptTypeId(1);
+    let mut script_types = ScriptTypeMap::new();
+    script_types.register(
+        script_type_id,
+        "Game.Script".to_string(),
+        TEST_LAYOUT_FINGERPRINT,
+        CallbackMask::NONE,
+    );
+    let mut store = ManagedScriptStore::new();
+    store
+        .insert(
+            entity,
+            script_type_id,
+            ManagedScriptEntry::new(
+                ScriptSlot::new(GCHandle(11), entity_bits(entity), CallbackMask::NONE),
+                Vec::new(),
+            ),
+            0,
+        )
+        .unwrap();
+    world.insert_resource(script_types);
+    world.insert_resource(store);
+    let intents = collect_managed_reload_intents(&world).expect("reload intents");
+    let original_identity = intents[0].attachment_identity;
+    install_test_dispatch(&mut world);
+    world.insert_resource(acacia_scripting_core::ScriptDispatchScope::new(
+        replace_before_dispatch_scope,
+    ));
+    SCOPE_REPLACEMENT.with(|replacement| {
+        replacement.set(Some((entity, script_type_id, 22)));
+    });
+
+    let error = detach_managed_scripts_for_reload(&mut world, &intents)
+        .expect_err("same-key attachment replacement must fail frozen topology");
+
+    assert!(error.contains("attachment identity changed"));
+    let replacement = world
+        .resource::<ManagedScriptStore>()
+        .get(entity, script_type_id)
+        .expect("replacement script");
+    assert_eq!(replacement.slot().gc_handle, 22);
+    assert_ne!(replacement.attachment_identity(), original_identity);
 }

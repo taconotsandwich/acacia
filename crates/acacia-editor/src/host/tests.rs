@@ -3104,6 +3104,7 @@ fn host_reference_dynamic_field(
     element_layout: Vec<AggregateLeaf>,
 ) -> DynamicFieldEntry {
     DynamicFieldEntry {
+        replication: Default::default(),
         kind,
         element_tag,
         key_tag: 0,
@@ -3152,12 +3153,14 @@ fn host_reference_metadata(
     let resource = FieldMapResource::from_metadata(
         seal_field_map_metadata_layout_fingerprints(FieldMapMetadata {
             script_types: vec![FieldBlobEntry {
+                network_schema_id: 0,
                 type_id: owner_type_id,
                 layout_fingerprint: 0,
                 type_aliases: Vec::new(),
                 blob_size: 8,
                 blob_alignment: 8,
                 fields: vec![FieldEntry {
+                    replication: Default::default(),
                     type_tag: FIELD_TAG_REFERENCE_RID,
                     ecs_offset: 0,
                     name: "target".to_string(),
@@ -3180,6 +3183,7 @@ fn host_reference_metadata(
                 full_name: implementer_name.to_string(),
                 factory_eligible: true,
                 field_blob: FieldBlobEntry {
+                    network_schema_id: 0,
                     type_id: implementer_id,
                     layout_fingerprint: 0,
                     type_aliases: Vec::new(),
@@ -3189,6 +3193,7 @@ fn host_reference_metadata(
                         .into_iter()
                         .enumerate()
                         .map(|(offset, name)| FieldEntry {
+                            replication: Default::default(),
                             type_tag: DYNAMIC_TAG_U8,
                             ecs_offset: offset as u16,
                             name: name.to_string(),

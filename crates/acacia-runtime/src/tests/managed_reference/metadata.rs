@@ -3,9 +3,7 @@ use super::*;
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn managed_reference_fixture_emits_complete_weaver_metadata() {
-    let _managed_play_guard = MANAGED_PLAY_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
     let scripts_dir = build_managed_reference_scripts();
     let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())
         .expect("load paired Weaver metadata from the exact copied woven fixture");
@@ -25,9 +23,7 @@ fn managed_reference_fixture_emits_complete_weaver_metadata() {
 fn entry_bootstrap_registers_referenced_package_script_in_one_metadata_set() {
     const PACKAGE_SCRIPT: &str = "ScriptPackageAssembly.ReferencedPackageScript";
 
-    let _managed_play_guard = MANAGED_PLAY_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
     crate::retain_managed_pinvoke_exports();
     let scripts_dir = build_managed_reference_scripts();
     let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())

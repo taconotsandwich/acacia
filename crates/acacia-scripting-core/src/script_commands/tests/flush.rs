@@ -91,6 +91,29 @@ fn flush_despawn_defers_until_flush() {
 }
 
 #[test]
+fn flush_recursive_despawn_defers_subtree_until_flush() {
+    let mut world = setup();
+    let root = world.spawn();
+    let child = world.spawn();
+    let grandchild = world.spawn();
+    let sibling = world.spawn();
+    world.set_parent(child, root);
+    world.set_parent(grandchild, child);
+
+    push_command(CoreCommand::DespawnRecursive(root));
+    assert!(world.is_alive(root));
+    assert!(world.is_alive(child));
+    assert!(world.is_alive(grandchild));
+
+    flush_core_commands(&mut world);
+
+    assert!(!world.is_alive(root));
+    assert!(!world.is_alive(child));
+    assert!(!world.is_alive(grandchild));
+    assert!(world.is_alive(sibling));
+}
+
+#[test]
 fn flush_set_parent() {
     let mut world = setup();
     let parent = world.spawn();

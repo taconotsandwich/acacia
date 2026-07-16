@@ -23,6 +23,7 @@ const PREPARE_FIXED: &str = "acacia::managed::fixed::prepare";
 const FINISH_FIXED: &str = "acacia::managed::fixed::finish";
 const PREPARE_LATE: &str = "acacia::managed::late::prepare";
 const FINISH_LATE: &str = "acacia::managed::late::finish";
+const NET_REPLICATION_EMIT: &str = "net_replication_emit";
 const BASE_NODE_NAMESPACE: u64 = 0x4143_4d47_4241_5345;
 const TYPE_NODE_NAMESPACE: u64 = 0x4143_4d47_5459_5045;
 
@@ -88,6 +89,8 @@ pub fn reconcile_managed_lifecycle_graph(app: &mut App) {
         .configure_set_order(Phase::FixedUpdate, FINISH_FIXED, "ScriptCollisionEvents3D");
     app.schedule
         .configure_set_order(Phase::FixedUpdate, FINISH_FIXED, "ScriptCollisionEvents2D");
+    app.schedule
+        .configure_set_order(Phase::LateUpdate, FINISH_LATE, NET_REPLICATION_EMIT);
 
     state.type_revision = type_revision;
     state.descriptor_revision = descriptor_revision;

@@ -10,8 +10,34 @@ pub(super) fn configure_runtime_build_env(
 ) -> Result<(), CliError> {
     match target {
         TargetPlatform::Android => configure_android_runtime_build_env(command),
-        TargetPlatform::Windows => configure_windows_runtime_build_env(command),
+        TargetPlatform::Windows
+            if windows_gnu_cross_toolchain_required(
+                target.rust_target(),
+                std::env::consts::OS,
+                host_rust_target_environment(),
+            ) =>
+        {
+            configure_windows_runtime_build_env(command)
+        }
         _ => Ok(()),
+    }
+}
+
+pub(super) fn windows_gnu_cross_toolchain_required(
+    target_triple: &str,
+    host_os: &str,
+    host_environment: &str,
+) -> bool {
+    target_triple.ends_with("-windows-gnu") && (host_os != "windows" || host_environment != "gnu")
+}
+
+fn host_rust_target_environment() -> &'static str {
+    if cfg!(target_env = "msvc") {
+        "msvc"
+    } else if cfg!(target_env = "gnu") {
+        "gnu"
+    } else {
+        ""
     }
 }
 
@@ -88,7 +114,7 @@ fn resolve_mingw_tool(name: &str) -> Result<PathBuf, CliError> {
         dirs.push(PathBuf::from(extra));
     }
     dirs.into_iter()
-        .map(|dir| dir.join(name))
+        .flat_map(|dir| [dir.join(name), dir.join(format!("{name}.exe"))])
         .find(|candidate| candidate.is_file())
         .ok_or_else(|| {
             CliError::Other(format!(

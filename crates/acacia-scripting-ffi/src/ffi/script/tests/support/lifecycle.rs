@@ -245,6 +245,9 @@ pub(crate) fn setup_world_with_lifecycle() -> World {
     dispatcher.dispatch_packet = Some(mock_lifecycle_dispatch_packet);
     world.insert_resource(dispatcher);
     world.insert_resource(ScriptStorageEpoch::default());
+    world.insert_resource(acacia_scripting_core::ScriptDispatchScope::new(
+        crate::systems::run_script_dispatch_scope_dyn,
+    ));
     AWAKE_HOOK.with(|hook| hook.set(Some(mock_awake)));
     ENABLE_HOOK.with(|hook| hook.set(Some(mock_enable)));
     DISABLE_HOOK.with(|hook| hook.set(Some(mock_disable)));

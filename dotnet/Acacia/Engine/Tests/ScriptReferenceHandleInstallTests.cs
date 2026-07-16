@@ -29,7 +29,47 @@ public sealed class ScriptReferenceHandleInstallTests : IDisposable
 
         AssertCandidateHandleLive(exchange, candidate!);
         Assert.Throws<InvalidOperationException>(() => sibling.UpdateGraphRevision(2));
-        FreeUnregisteredCandidate(exchange, candidate!);
+        ScriptReferenceHandleRegistry.ReleaseAllForPlayExit();
+        Assert.True(candidate!.AcaciaReferenceAttachment.IsCollected);
+        ScriptReferenceHandleRegistry.ReleaseAllForPlayExit();
+    }
+
+    [Fact]
+    public void Ambiguous_candidate_adopted_as_existing_then_retired_is_freed_once()
+    {
+        ScriptOwnerCache.EvictAll();
+        var exchange = new InstallExchange(InstallMode.Throw);
+        TestReference? candidate = null;
+        ScriptOwnerCache cache = SourceCache(0x903, exchange);
+
+        Assert.Throws<ScriptDispatchFatalException>(() =>
+            ScriptReferenceHandleRegistry.Resolve(
+                cache,
+                Resolved(0x903, 3),
+                (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference())));
+
+        AssertCandidateHandleLive(exchange, candidate!);
+        ScriptResolvedReferenceValue existing = Resolved(0x903, 3);
+        existing = existing with
+        {
+            Record = existing.Record with
+            {
+                Flags = ScriptResolvedReferenceFlags.HandlePresent |
+                    ScriptResolvedReferenceFlags.NamePresent,
+                GcHandle = exchange.CandidateHandle,
+            },
+        };
+        IAcaciaReferenceObject? reconciled = ScriptReferenceHandleRegistry.Resolve(
+            SourceCache(0x903, exchange),
+            existing,
+            (_, _) => throw new InvalidOperationException(
+                "An existing quarantined handle must not invoke its factory."));
+
+        Assert.Same(candidate, reconciled);
+        RetireRegisteredCandidate(exchange, candidate!);
+        Assert.True(candidate!.AcaciaReferenceAttachment.IsCollected);
+        ScriptReferenceHandleRegistry.ReleaseAllForPlayExit();
+        ScriptReferenceHandleRegistry.ReleaseAllForPlayExit();
     }
 
     [Fact]
@@ -47,7 +87,8 @@ public sealed class ScriptReferenceHandleInstallTests : IDisposable
                 (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference())));
 
         AssertCandidateHandleLive(exchange, candidate!);
-        FreeUnregisteredCandidate(exchange, candidate!);
+        ScriptReferenceHandleRegistry.ReleaseAllForPlayExit();
+        Assert.True(candidate!.AcaciaReferenceAttachment.IsCollected);
     }
 
     [Fact]
@@ -65,7 +106,9 @@ public sealed class ScriptReferenceHandleInstallTests : IDisposable
                 (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference())));
 
         AssertCandidateHandleLive(exchange, candidate!);
-        FreeUnregisteredCandidate(exchange, candidate!);
+        RetireRegisteredCandidate(exchange, candidate!);
+        Assert.True(candidate!.AcaciaReferenceAttachment.IsCollected);
+        ScriptReferenceHandleRegistry.ReleaseAllForPlayExit();
     }
 
     [Fact]
@@ -396,6 +439,35 @@ public sealed class ScriptReferenceHandleInstallTests : IDisposable
     }
 
     [Fact]
+    public void Committed_handle_registry_fault_is_collected_by_play_exit()
+    {
+        ScriptOwnerCache.EvictAll();
+        var reference = new TestReference();
+        reference.BindAcaciaReference(0x913, 0x500, 26, 0x600, 0x700);
+        ManagedGCHandle handle = ManagedGCHandle.Alloc(reference);
+        var owner = new ScriptOwnerKey(
+            ScriptOwnerKind.Reference,
+            0x913,
+            reference.AcaciaReferenceTypeId,
+            reference.AcaciaReferenceLayoutId,
+            0x500,
+            26);
+
+        using (ScriptReferenceHandleRegistry.PushRegisterFaultForTests(
+            () => throw new InvalidOperationException("injected commit registry failure")))
+        {
+            Assert.Throws<InvalidOperationException>(() =>
+                ScriptReferenceHandleRegistry.RegisterCommitted(owner, reference, handle));
+        }
+
+        Assert.Same(reference, handle.Target);
+        Assert.True(reference.AcaciaReferenceAttachment.IsAttached);
+        ScriptReferenceHandleRegistry.ReleaseAllForPlayExit();
+        Assert.True(reference.AcaciaReferenceAttachment.IsCollected);
+        ScriptReferenceHandleRegistry.ReleaseAllForPlayExit();
+    }
+
+    [Fact]
     public void Installed_candidate_preserves_unrelated_owner_cache_and_registry_handle()
     {
         ScriptOwnerCache.EvictAll();
@@ -613,15 +685,8 @@ public sealed class ScriptReferenceHandleInstallTests : IDisposable
         InstallExchange exchange,
         TestReference candidate)
     {
-        ReferenceAttachment attachment = candidate.AcaciaReferenceAttachment;
-        candidate.InvalidateAcaciaReference(
-            attachment.EntityBits,
-            attachment.TableOwnerId,
-            attachment.ReferenceId,
-            attachment.TypeId,
-            attachment.LayoutId);
-        ManagedGCHandle.FromIntPtr(
-            new IntPtr(unchecked((long)exchange.CandidateHandle))).Free();
+        ScriptReferenceHandleRegistry.ReleaseQuarantinedForTests(exchange.CandidateHandle);
+        Assert.True(candidate.AcaciaReferenceAttachment.IsCollected);
     }
 
     private static void RetireRegisteredCandidate(

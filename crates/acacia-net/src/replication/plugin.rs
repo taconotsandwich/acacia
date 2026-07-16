@@ -5,7 +5,6 @@
 //!
 //! ```ignore
 //! let mut plugin = NetPlugin::new()
-//!     .transport(TransportChoice::QuicListen(addr))
 //!     .same_thread();
 //! let rep = ReplicationPlugin::server(&plugin);
 //! rep.replicate::<Health>();
@@ -19,7 +18,6 @@
 //! invalidate baselines. Spec leaves the channel kind up to the
 //! implementation (5h:525).
 
-use std::marker::PhantomData;
 use std::sync::{Arc, Mutex};
 
 use acacia_app::{App, Plugin};
@@ -69,11 +67,6 @@ pub struct ReplicationPlugin {
     msg_handle: SenderHandle<ReplicationMessage>,
     ack_handle: SenderHandle<ReplicationAck>,
     types: Mutex<Vec<ReplicatedTypeRecord>>,
-    /// Components that, on the receiving side, must be auto-spawned (i.e.
-    /// the client doesn't know the entity yet). For W4 the receiver expects
-    /// entities to be pre-spawned with matching `Entity` bits; the auto-
-    /// spawn flag stays as a Tentative TODO -- see spec 5h:660.
-    _phantom: PhantomData<()>,
 }
 
 impl ReplicationPlugin {
@@ -93,7 +86,6 @@ impl ReplicationPlugin {
             msg_handle: msg,
             ack_handle: ack,
             types: Mutex::new(Vec::new()),
-            _phantom: PhantomData,
         }
     }
 
@@ -108,7 +100,6 @@ impl ReplicationPlugin {
             msg_handle: msg,
             ack_handle: ack,
             types: Mutex::new(Vec::new()),
-            _phantom: PhantomData,
         }
     }
 
@@ -140,6 +131,21 @@ impl Plugin for ReplicationPlugin {
         app.add_resource(ReplicationAcks::new());
         app.add_resource(ClientAckCursor::new());
         app.add_resource(crate::replication::systems::ReplicationBudgets::default());
+        if app
+            .world
+            .get_resource::<crate::replication::entity::NetworkEntityMappings>()
+            .is_none()
+        {
+            app.add_resource(crate::replication::entity::NetworkEntityMappings::new());
+        }
+        if self.role == ReplicationRole::Server
+            && app
+                .world
+                .get_resource::<crate::replication::entity::NetworkEntityRegistry>()
+                .is_none()
+        {
+            app.add_resource(crate::replication::entity::NetworkEntityRegistry::new());
+        }
         // Persistent encoded membership lets unchanged rows skip re-encoding.
         app.add_resource(crate::replication::systems::EncodeFullCache::new());
         app.add_resource(crate::replication::systems::ReplicationRemovals::default());
@@ -229,6 +235,11 @@ impl Plugin for ReplicationPlugin {
                     "net_sync",
                     crate::replication::applied::clear_replication_applied,
                 );
+                app.add_exclusive_system_to_set(
+                    Phase::EarlyUpdate,
+                    "net_sync",
+                    systems::net_recv_disconnect_client,
+                );
             }
         }
 
@@ -280,21 +291,35 @@ where
             val.encode_delta(&baseline)
         });
 
-    // apply_full: (world, entity, bytes) -> Result
-    let apply_full: crate::replication::registry::ApplyFullFn = Arc::new(
-        |world: &mut acacia_ecs::World, entity: Entity, bytes: &[u8]| {
-            let value: T = T::decode_full(bytes)
-                .map_err(|e| format!("apply_full({}): {}", T::wire_type_name(), e))?;
-            apply_full_value::<T>(world, entity, value)
-        },
-    );
+    let prepare_full: crate::replication::registry::PrepareFullFn = Arc::new(|bytes: &[u8]| {
+        let value: T = T::decode_full(bytes)
+            .map_err(|error| format!("decode_full({}): {error}", T::wire_type_name()))?;
+        let apply: crate::replication::registry::PreparedComponentApply =
+            Box::new(move |world, entity| {
+                world.insert(entity, value);
+            });
+        Ok(apply)
+    });
 
-    // apply_delta: (world, entity, bytes) -> Result
-    let apply_delta: crate::replication::registry::ApplyDeltaFn = Arc::new(
-        |world: &mut acacia_ecs::World, entity: Entity, bytes: &[u8]| {
-            apply_delta_bytes::<T>(world, entity, bytes)
-        },
-    );
+    let prepare_delta: crate::replication::registry::PrepareDeltaFn =
+        Arc::new(|world: &acacia_ecs::World, entity: Entity, bytes: &[u8]| {
+            let mut value = world.get_component::<T>(entity).cloned().ok_or_else(|| {
+                format!(
+                    "prepare_delta({}): {:?} has no {} component",
+                    T::wire_type_name(),
+                    entity,
+                    T::wire_type_name()
+                )
+            })?;
+            value
+                .apply_delta(bytes)
+                .map_err(|error| format!("prepare_delta({}): {error}", T::wire_type_name()))?;
+            let apply: crate::replication::registry::PreparedComponentApply =
+                Box::new(move |world, entity| {
+                    world.insert(entity, value);
+                });
+            Ok(apply)
+        });
 
     ReplicatedTypeRecord {
         wire_id,
@@ -302,57 +327,7 @@ where
         type_name,
         encode_full,
         encode_delta,
-        apply_full,
-        apply_delta,
+        prepare_full,
+        prepare_delta,
     }
-}
-
-/// Insert (or overwrite) a `T` on `entity`. If the entity is not currently
-/// alive on this side, reserve a slot matching its `Entity` bits. For W4 we
-/// expect the receiver to have already spawned matching entities (see the
-/// integration test); this helper is the lowest-friction path.
-fn apply_full_value<T>(
-    world: &mut acacia_ecs::World,
-    entity: Entity,
-    value: T,
-) -> Result<(), String>
-where
-    T: Replicated + Component + Clone,
-{
-    if !world.is_alive(entity) {
-        return Err(format!(
-            "apply_full({}): receiver has no entity {:?}; W4 requires pre-spawn",
-            T::wire_type_name(),
-            entity
-        ));
-    }
-    world.insert(entity, value);
-    Ok(())
-}
-
-/// Apply a field-mask delta on top of an existing `T` on `entity`.
-fn apply_delta_bytes<T>(
-    world: &mut acacia_ecs::World,
-    entity: Entity,
-    bytes: &[u8],
-) -> Result<(), String>
-where
-    T: Replicated + Component,
-{
-    if !world.is_alive(entity) {
-        return Err(format!(
-            "apply_delta({}): receiver has no entity {:?}",
-            T::wire_type_name(),
-            entity
-        ));
-    }
-    let current = world.get_component_mut::<T>(entity).ok_or_else(|| {
-        format!(
-            "apply_delta({}): {:?} has no {} component yet (expected a prior full snapshot)",
-            T::wire_type_name(),
-            entity,
-            T::wire_type_name()
-        )
-    })?;
-    current.apply_delta(bytes)
 }

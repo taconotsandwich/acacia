@@ -90,6 +90,28 @@ pub fn drain_all_reference_handles(
     Ok(count)
 }
 
+pub fn discard_all_reference_handles(world: &mut World) -> usize {
+    let tables = world
+        .iter_component_by_id(ComponentTypeId::of::<ScriptReferenceTable>())
+        .map(|(entity, pointer)| {
+            let table = unsafe { &*(pointer as *const ScriptReferenceTable) };
+            let handles = table
+                .iter()
+                .filter(|(_, entry)| entry.gc_handle() != crate::script_host::GCHandle(0))
+                .count();
+            (entity, handles)
+        })
+        .collect::<Vec<_>>();
+    let mut discarded = 0usize;
+    for (entity, handles) in tables {
+        discarded = discarded
+            .checked_add(handles)
+            .expect("discarded script reference handle count overflow");
+        let _ = world.remove_component::<ScriptReferenceTable>(entity);
+    }
+    discarded
+}
+
 fn dispatch_reference_batches(world: &mut World, batches: Vec<(Entity, Vec<RetirementIdentity>)>) {
     if batches.iter().all(|(_, records)| records.is_empty()) {
         return;

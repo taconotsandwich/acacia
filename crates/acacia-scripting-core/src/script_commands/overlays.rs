@@ -9,6 +9,9 @@ use crate::types::{
     FfiJoint, FfiLight, FfiLight2D, FfiRigidbody3D, FfiTransform2D, FfiTransform3D,
 };
 
+type TilemapTileWrites = HashMap<(u32, u32), Option<u16>>;
+type TilemapTileOverlay = HashMap<Entity, TilemapTileWrites>;
+
 /// Per-entity pending transform writes for the currently-dispatching script.
 ///
 /// Each field is `Some` only when this script wrote that field during the
@@ -196,9 +199,9 @@ thread_local! {
     static SPRITE_RENDERER_OVERLAY: RefCell<HashMap<Entity, PendingSpriteRenderer>> =
         RefCell::new(HashMap::new());
     /// Per-script tilemap tile overlay: pending `acacia_tilemap_set_tile`
-    /// writes keyed by cell, `None` meaning "clear the cell". Cleared at every
-    /// script scope boundary.
-    static TILEMAP_TILE_OVERLAY: RefCell<HashMap<Entity, HashMap<(u32, u32), Option<u16>>>> =
+    /// writes keyed by cell, `None` meaning "clear the cell". Cleared
+    /// alongside [`OVERLAY`] at every script scope boundary.
+    static TILEMAP_TILE_OVERLAY: RefCell<TilemapTileOverlay> =
         RefCell::new(HashMap::new());
     /// Per-script 3D light overlay. The only deferred light value-write
     /// (`acacia_light_set`) replaces the whole component, so the overlay stores

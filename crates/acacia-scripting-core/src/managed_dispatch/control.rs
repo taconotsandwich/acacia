@@ -11,70 +11,71 @@ use crate::script_packet::{
 
 use super::{
     align8, claim_storage_epoch, control_packet::encode_request, invoke, ActiveDispatchScope,
-    ActiveManagedDispatchSerial, DeferredDispatchControls, DispatchCollisionBatchEntry,
-    DispatchControlBatch, ManagedDispatchState, ReverseDispatchGate,
+    ActiveManagedDispatchSerial, DeferredControlCompletion, DeferredManagedControlCall,
+    DeferredManagedControlCalls, DispatchCollisionBatchEntry, DispatchControlBatch,
+    ManagedDispatchPoison, ManagedDispatchState, ReverseDispatchGate,
+    MAX_DEFERRED_CONTROL_CALLS, poison_managed_dispatch,
 };
 
 pub fn dispatch_controls(world: &mut World, controls: &[DispatchControlBatch]) -> bool {
-    let dispatched = dispatch_controls_unflushed(world, controls);
-    if dispatched {
-        flush_deferred_dispatch_controls(world);
-    }
-    dispatched
+    dispatch_controls_owned(world, controls.to_vec(), None, true)
 }
 
 pub fn dispatch_controls_unflushed(world: &mut World, controls: &[DispatchControlBatch]) -> bool {
-    dispatch_controls_once(world, controls)
+    dispatch_controls_owned(world, controls.to_vec(), None, false)
+}
+
+pub fn dispatch_controls_then(
+    world: &mut World,
+    controls: Vec<DispatchControlBatch>,
+    completion: impl FnOnce(&mut World) + Send + Sync + 'static,
+) -> bool {
+    assert!(controls.iter().any(|control| {
+        matches!(
+            control,
+            DispatchControlBatch::Lifecycle {
+                control: ScriptDispatchControl::Destroy,
+                ..
+            }
+        )
+    }));
+    dispatch_controls_owned(world, controls, Some(Box::new(completion)), true)
 }
 
 pub fn flush_deferred_controls(world: &mut World) {
-    flush_deferred_dispatch_controls(world);
+    drain_deferred_control_calls(world);
 }
 
 pub fn abort_deferred_controls(world: &mut World) {
-    world.remove_resource::<DeferredDispatchControls>();
+    clear_deferred_control_calls(world);
 }
 
 pub fn dispatch_or_defer_controls(world: &mut World, controls: Vec<DispatchControlBatch>) -> bool {
-    if controls.is_empty() {
-        return false;
-    }
-    if world
-        .get_resource::<ActiveManagedDispatchSerial>()
-        .is_some()
-    {
-        if let Some(deferred) = world.get_resource_mut::<DeferredDispatchControls>() {
-            deferred.controls.extend(controls);
-        } else {
-            world.insert_resource(DeferredDispatchControls { controls });
-        }
-        return true;
-    }
-    dispatch_controls(world, &controls)
+    dispatch_controls_owned(world, controls, None, true)
 }
 
-pub(super) fn flush_deferred_dispatch_controls(world: &mut World) {
-    loop {
-        let Some(deferred) = world.remove_resource::<DeferredDispatchControls>() else {
-            return;
-        };
-        if deferred.controls.is_empty() {
-            return;
-        }
-        for controls in deferred.controls.chunks(MAX_PHASE_ENTRIES) {
-            if !dispatch_controls_once(world, controls) {
-                world.remove_resource::<DeferredDispatchControls>();
-                return;
-            }
-        }
-    }
-}
-
-fn dispatch_controls_once(world: &mut World, controls: &[DispatchControlBatch]) -> bool {
+fn dispatch_controls_owned(
+    world: &mut World,
+    controls: Vec<DispatchControlBatch>,
+    completion: Option<DeferredControlCompletion>,
+    drain_after: bool,
+) -> bool {
     if controls.is_empty() {
         return false;
     }
     assert!(controls.len() <= MAX_PHASE_ENTRIES);
+    if world.get_resource::<ManagedDispatchPoison>().is_some() {
+        return false;
+    }
+    let (controls, mut completion) =
+        match defer_controls_during_active_dispatch(world, controls, completion) {
+            DeferredControlDecision::DispatchNow {
+                controls,
+                completion,
+            } => (controls, completion),
+            DeferredControlDecision::Accepted => return true,
+            DeferredControlDecision::Rejected => return false,
+        };
     let Some(callback) = world
         .get_resource::<ScriptDispatcher>()
         .and_then(|dispatcher| dispatcher.dispatch_packet)
@@ -98,7 +99,7 @@ fn dispatch_controls_once(world: &mut World, controls: &[DispatchControlBatch]) 
             .expect("control packet size overflow"),
     );
     let mut records = Vec::with_capacity(controls.len());
-    for control in controls {
+    for control in &controls {
         let (kind, count, entry_size, contact_size, contact_count, context_entity_bits) =
             control_layout(control);
         assert!(count <= MAX_PHASE_ENTRIES);
@@ -141,7 +142,7 @@ fn dispatch_controls_once(world: &mut World, controls: &[DispatchControlBatch]) 
     let request_id = state.next_request_serial();
     let request_header = encode_request(
         &mut state,
-        controls,
+        &controls,
         &records,
         request_id,
         storage_epoch,
@@ -155,10 +156,187 @@ fn dispatch_controls_once(world: &mut World, controls: &[DispatchControlBatch]) 
     world.insert_resource(state);
     drop(dispatch_gate);
     if let Err(payload) = result {
-        world.remove_resource::<DeferredDispatchControls>();
+        drop(completion.take());
+        clear_deferred_control_calls(world);
+        poison_managed_dispatch(
+            world,
+            "managed control dispatch panicked; the script session is poisoned".to_string(),
+        );
         resume_unwind(payload);
     }
-    true
+    if let Some(completion) = completion.take() {
+        let result = catch_unwind(AssertUnwindSafe(|| completion(world)));
+        if let Err(payload) = result {
+            clear_deferred_control_calls(world);
+            poison_managed_dispatch(
+                world,
+                "managed control completion panicked; the script session is poisoned".to_string(),
+            );
+            resume_unwind(payload);
+        }
+    }
+    !drain_after || drain_deferred_control_calls(world)
+}
+
+enum DeferredControlDecision {
+    DispatchNow {
+        controls: Vec<DispatchControlBatch>,
+        completion: Option<DeferredControlCompletion>,
+    },
+    Accepted,
+    Rejected,
+}
+
+fn defer_controls_during_active_dispatch(
+    world: &mut World,
+    controls: Vec<DispatchControlBatch>,
+    completion: Option<DeferredControlCompletion>,
+) -> DeferredControlDecision {
+    if world
+        .get_resource::<ActiveManagedDispatchSerial>()
+        .is_none()
+    {
+        return DeferredControlDecision::DispatchNow {
+            controls,
+            completion,
+        };
+    }
+    if world
+        .get_resource::<DeferredManagedControlCalls>()
+        .is_some_and(|queue| queue.failure.is_some())
+    {
+        return DeferredControlDecision::Rejected;
+    }
+    let mut queue = world
+        .remove_resource::<DeferredManagedControlCalls>()
+        .unwrap_or_default();
+    let accepted_calls = queue.accepted_calls.checked_add(1);
+    let call_work_items = deferred_control_work_items(&controls);
+    let accepted_work_items =
+        call_work_items.and_then(|work_items| queue.accepted_work_items.checked_add(work_items));
+    if accepted_calls.map_or(true, |count| count > MAX_DEFERRED_CONTROL_CALLS)
+        || accepted_work_items.map_or(true, |count| count > MAX_PHASE_ENTRIES)
+    {
+        queue.failure = Some(format!(
+            "managed lifecycle control queue exceeded its per-dispatch budget of {MAX_DEFERRED_CONTROL_CALLS} calls and {MAX_PHASE_ENTRIES} control work items"
+        ));
+        drop(controls);
+        drop(completion);
+        world.insert_resource(queue);
+        return DeferredControlDecision::Rejected;
+    }
+    queue.accepted_calls = accepted_calls.expect("checked above");
+    queue.accepted_work_items = accepted_work_items.expect("checked above");
+    queue.calls.push_back(DeferredManagedControlCall {
+        controls,
+        completion,
+    });
+    world.insert_resource(queue);
+    DeferredControlDecision::Accepted
+}
+
+fn deferred_control_work_items(controls: &[DispatchControlBatch]) -> Option<usize> {
+    controls.iter().try_fold(controls.len(), |total, control| {
+        let payload_items = match control {
+            DispatchControlBatch::Empty(_) | DispatchControlBatch::EntityDestroyed { .. } => 0,
+            DispatchControlBatch::Lifecycle { entries, .. } => entries.len(),
+            DispatchControlBatch::Attachments { entries } => entries.len(),
+            DispatchControlBatch::RetireReferences { entries, .. } => entries.len(),
+            DispatchControlBatch::Collision3D { entries, contacts } => {
+                entries.len().checked_add(contacts.len())?
+            }
+            DispatchControlBatch::Collision2D { entries, contacts } => {
+                entries.len().checked_add(contacts.len())?
+            }
+            DispatchControlBatch::Trigger3D { entries }
+            | DispatchControlBatch::Trigger2D { entries } => entries.len(),
+        };
+        total.checked_add(payload_items)
+    })
+}
+
+pub(super) fn clear_deferred_control_calls(world: &mut World) {
+    if let Some(queue) = world.get_resource_mut::<DeferredManagedControlCalls>() {
+        queue.calls.clear();
+        queue.draining = false;
+        queue.accepted_calls = 0;
+        queue.accepted_work_items = 0;
+        queue.failure = None;
+    }
+}
+
+struct DeferredControlDrainGuard {
+    world: *mut World,
+    armed: bool,
+}
+
+impl Drop for DeferredControlDrainGuard {
+    fn drop(&mut self) {
+        if self.armed {
+            let world = unsafe { &mut *self.world };
+            clear_deferred_control_calls(world);
+            poison_managed_dispatch(
+                world,
+                "deferred managed control drain panicked; the script session is poisoned"
+                    .to_string(),
+            );
+        }
+    }
+}
+
+pub(super) fn drain_deferred_control_calls(world: &mut World) -> bool {
+    let Some(queue) = world.get_resource_mut::<DeferredManagedControlCalls>() else {
+        return true;
+    };
+    if queue.draining {
+        return queue.failure.is_none();
+    }
+    if queue.calls.is_empty() && queue.failure.is_none() {
+        queue.accepted_calls = 0;
+        queue.accepted_work_items = 0;
+        return true;
+    }
+    queue.draining = true;
+
+    let mut guard = DeferredControlDrainGuard { world, armed: true };
+    loop {
+        if world
+            .get_resource::<DeferredManagedControlCalls>()
+            .is_some_and(|queue| queue.failure.is_some())
+        {
+            break;
+        }
+        let next = world
+            .get_resource_mut::<DeferredManagedControlCalls>()
+            .and_then(|queue| queue.calls.pop_front());
+        let Some(call) = next else {
+            break;
+        };
+        if !dispatch_controls_owned(world, call.controls, call.completion, false) {
+            let queue = world
+                .get_resource_mut::<DeferredManagedControlCalls>()
+                .expect("deferred managed control queue disappeared while draining");
+            if queue.failure.is_none() {
+                queue.failure =
+                    Some("deferred managed lifecycle control dispatch was rejected".to_string());
+            }
+            break;
+        }
+    }
+    let failure = world
+        .get_resource_mut::<DeferredManagedControlCalls>()
+        .expect("deferred managed control queue disappeared while draining")
+        .failure
+        .take();
+    guard.armed = false;
+    if let Some(message) = failure {
+        clear_deferred_control_calls(world);
+        poison_managed_dispatch(world, message);
+        false
+    } else {
+        clear_deferred_control_calls(world);
+        true
+    }
 }
 
 fn control_layout(

@@ -12,12 +12,14 @@ fn cloned_reference_table_binds_before_save_without_managed_awake() {
         acacia_scripting_core::field_map::seal_field_map_metadata_layout_fingerprints(
             acacia_scripting_core::field_map::FieldMapMetadata {
                 script_types: vec![acacia_scripting_core::field_map::FieldBlobEntry {
+                    network_schema_id: 0,
                     type_id: script_type,
                     layout_fingerprint: 0,
                     type_aliases: Vec::new(),
                     blob_size: 8,
                     blob_alignment: 8,
                     fields: vec![acacia_scripting_core::field_map::FieldEntry {
+                        replication: Default::default(),
                         type_tag: acacia_scripting_core::field_map::FIELD_TAG_REFERENCE_RID,
                         ecs_offset: 0,
                         name: "Root".to_owned(),
@@ -31,6 +33,7 @@ fn cloned_reference_table_binds_before_save_without_managed_awake() {
                     full_name: "Game.CloneSaveReference".to_owned(),
                     factory_eligible: true,
                     field_blob: acacia_scripting_core::field_map::FieldBlobEntry {
+                        network_schema_id: 0,
                         type_id: REFERENCE_TYPE,
                         layout_fingerprint: 0,
                         type_aliases: Vec::new(),

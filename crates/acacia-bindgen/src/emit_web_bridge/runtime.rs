@@ -1,0 +1,545 @@
+const WEB_BRIDGE_JS_RUNTIME: &str = r#"const ACACIA_MANAGED_ABI_VERSION = 5;
+
+export function installAcaciaWebBridge(rust) {
+  const bridge = new AcaciaWebBridge(rust);
+  globalThis.__acaciaWebBridge = bridge;
+  return bridge;
+}
+
+export function installAcaciaManagedBridge(dotnetApi, exportsRoot, rust) {
+  const bridge = new AcaciaManagedBridge(dotnetApi, exportsRoot, rust);
+  bridge.install();
+  return bridge;
+}
+
+class AcaciaWebBridge {
+  constructor(rust) {
+    this.rust = rust;
+  }
+
+  invoke(name, dotHeap, dotMalloc, dotFree, args) {
+    const spec = functionSpecs[name];
+    if (!spec) {
+      throw new Error(`Acacia web bridge has no ABI descriptor for ${name}`);
+    }
+    const rustFn = this.rust[name];
+    if (typeof rustFn !== "function") {
+      throw new Error(`Acacia web bridge missing Rust export: ${name}`);
+    }
+    const prepared = [];
+    const rustArgs = [];
+    try {
+      for (let i = 0; i < spec.params.length; i++) {
+        const param = spec.params[i];
+        const arg = args[i];
+        if (param.kind === "scalar") {
+          rustArgs.push(toRustScalar(param.type, arg));
+          prepared.push({ kind: "none" });
+        } else if (param.kind === "valuePtr") {
+          const ptr = Number(arg);
+          if (ptr === 0) {
+            rustArgs.push(0);
+            prepared.push({ kind: "none" });
+          } else {
+            const rustPtr = this.rustMalloc(param.size, param.align);
+            this.rustHeap().set(dotHeap.subarray(ptr, ptr + param.size), rustPtr);
+            rustArgs.push(rustPtr);
+            prepared.push({ kind: "rust", ptr: rustPtr, size: param.size, align: param.align });
+          }
+        } else if (param.kind === "ptr") {
+          const item = this.preparePointer(name, param, arg, args, prepared, dotHeap, dotMalloc);
+          rustArgs.push(item.rustArg);
+          prepared.push(item);
+        } else {
+          throw new Error(`Acacia web bridge unsupported parameter kind '${param.kind}' for ${name}`);
+        }
+      }
+      const result = rustFn(...rustArgs);
+      this.copyPointerOutputs(name, spec, args, prepared, dotHeap, dotMalloc);
+      return toCResult(spec.result, result);
+    } finally {
+      for (const item of prepared.reverse()) {
+        this.releasePrepared(item);
+      }
+    }
+  }
+
+  preparePointer(name, param, arg, args, prepared, dotHeap, dotMalloc) {
+    if (param.unsupported) {
+      throw new Error(`Acacia web bridge does not support browser call ${name} for pointer-to-pointer parameter`);
+    }
+    const dotPtr = Number(arg);
+    if (param.cStringArray) {
+      return this.prepareCStringArray(name, param, dotPtr, args, dotHeap);
+    }
+    if (param.stringOut) {
+      const rustPtr = this.rustMalloc(4, 4);
+      writeU32(this.rustMemoryView(), rustPtr, 0);
+      return {
+        kind: "stringOut",
+        rustArg: rustPtr,
+        ptr: rustPtr,
+        size: 4,
+        align: 4,
+        dotPtr,
+        lengthParam: param.lengthParam,
+      };
+    }
+    const byteLength = pointerByteLength(param, args);
+    if (dotPtr === 0 || byteLength === 0) {
+      return { kind: "none", rustArg: 0 };
+    }
+    const rustPtr = this.rustMalloc(byteLength, param.align);
+    if (!param.mutable || param.fixedBytes !== undefined || param.lengthParam !== null) {
+      this.rustHeap().set(dotHeap.subarray(dotPtr, dotPtr + byteLength), rustPtr);
+    }
+    return {
+      kind: "ptr",
+      rustArg: rustPtr,
+      ptr: rustPtr,
+      size: byteLength,
+      align: param.align,
+      dotPtr,
+      mutable: param.mutable,
+    };
+  }
+
+  prepareCStringArray(name, param, dotPtr, args, dotHeap) {
+    const count = param.lengthParam === null ? 0 : Number(args[param.lengthParam]);
+    if (dotPtr === 0 || count === 0) {
+      return { kind: "none", rustArg: 0 };
+    }
+    const dotView = new DataView(dotHeap.buffer);
+    const rustArrayPtr = this.rustMalloc(count * 4, 4);
+    const rustView = this.rustMemoryView();
+    const allocations = [{ ptr: rustArrayPtr, size: count * 4, align: 4 }];
+    for (let i = 0; i < count; i++) {
+      const stringPtr = dotView.getUint32(dotPtr + i * 4, true);
+      if (stringPtr === 0) {
+        writeU32(rustView, rustArrayPtr + i * 4, 0);
+        continue;
+      }
+      let len = 0;
+      while (dotHeap[stringPtr + len] !== 0) {
+        len++;
+      }
+      const rustStringPtr = this.rustMalloc(len + 1, 1);
+      this.rustHeap().set(dotHeap.subarray(stringPtr, stringPtr + len + 1), rustStringPtr);
+      writeU32(rustView, rustArrayPtr + i * 4, rustStringPtr);
+      allocations.push({ ptr: rustStringPtr, size: len + 1, align: 1 });
+    }
+    return { kind: "many", rustArg: rustArrayPtr, allocations };
+  }
+
+  copyPointerOutputs(name, spec, args, prepared, dotHeap, dotMalloc) {
+    const stringLengthParams = new Set();
+    for (const item of prepared) {
+      if (item.kind === "stringOut" && item.lengthParam !== null) {
+        stringLengthParams.add(item.lengthParam);
+      }
+    }
+    const rustHeap = this.rustHeap();
+    for (let i = 0; i < prepared.length; i++) {
+      const item = prepared[i];
+      const param = spec.params[i];
+      if (stringLengthParams.has(i)) {
+        continue;
+      }
+      if (item.kind === "ptr" && item.mutable) {
+        dotHeap.set(rustHeap.subarray(item.ptr, item.ptr + item.size), item.dotPtr);
+      } else if (item.kind === "stringOut") {
+        this.copyStringOutput(name, item, prepared, dotHeap, dotMalloc);
+      }
+    }
+  }
+
+  copyStringOutput(name, item, prepared, dotHeap, dotMalloc) {
+    if (item.dotPtr === 0) {
+      throw new Error(`Acacia web bridge received null string output pointer for ${name}`);
+    }
+    const rustView = this.rustMemoryView();
+    const rustStringPtr = readU32(rustView, item.ptr);
+    const lenItem = item.lengthParam === null ? null : prepared[item.lengthParam];
+    const rustLen = lenItem && lenItem.kind === "ptr" ? readI32(rustView, lenItem.ptr) : 0;
+    const dotView = new DataView(dotHeap.buffer);
+    if (rustStringPtr === 0 || rustLen <= 0) {
+      dotView.setUint32(item.dotPtr, 0, true);
+      if (lenItem && lenItem.kind === "ptr") {
+        dotView.setInt32(lenItem.dotPtr, 0, true);
+      }
+      return;
+    }
+    const dotStringPtr = dotMalloc(rustLen);
+    dotHeap.set(this.rustHeap().subarray(rustStringPtr, rustStringPtr + rustLen), dotStringPtr);
+    dotView.setUint32(item.dotPtr, dotStringPtr, true);
+    if (lenItem && lenItem.kind === "ptr") {
+      dotView.setInt32(lenItem.dotPtr, rustLen, true);
+    }
+    if (typeof this.rust.acacia_ui_free_string === "function") {
+      this.rust.acacia_ui_free_string(rustStringPtr, rustLen);
+    }
+  }
+
+  releasePrepared(item) {
+    if (item.kind === "rust" || item.kind === "ptr" || item.kind === "stringOut") {
+      this.rustFree(item.ptr, item.size, item.align);
+    } else if (item.kind === "many") {
+      for (const allocation of item.allocations.reverse()) {
+        this.rustFree(allocation.ptr, allocation.size, allocation.align);
+      }
+    }
+  }
+
+  rustMalloc(size, align) {
+    return acaciaRustMalloc(this.rust, size, align);
+  }
+
+  rustFree(ptr, size, align) {
+    acaciaRustFree(this.rust, ptr, size, align);
+  }
+
+  rustHeap() {
+    return new Uint8Array(this.rust.memory.buffer);
+  }
+
+  rustMemoryView() {
+    return new DataView(this.rust.memory.buffer);
+  }
+}
+
+class AcaciaManagedBridge {
+  constructor(dotnetApi, exportsRoot, rust) {
+    this.dotnetApi = dotnetApi;
+    this.exports = resolveManagedExports(exportsRoot);
+    const managedVersion = Number(this.exports.BrowserManagedVersion());
+    if (managedVersion !== ACACIA_MANAGED_ABI_VERSION) {
+      throw new Error(`Acacia managed browser ABI mismatch: expected ${ACACIA_MANAGED_ABI_VERSION}, got ${managedVersion}`);
+    }
+    this.rust = rust;
+    this.responseAllocations = new Map();
+    this.module = dotnetApi.Module ?? dotnetApi.module;
+    if (!this.module || !this.module.HEAPU8 || typeof this.module._malloc !== "function" || typeof this.module._free !== "function") {
+      throw new Error("Acacia managed bridge could not locate the .NET wasm heap and allocator");
+    }
+  }
+
+  install() {
+    globalThis.__acaciaManagedHasScripts = () => true;
+    globalThis.__acaciaManagedInit = () => this.exports.BrowserInitializeForAcaciaHost();
+    globalThis.__acaciaManagedDispatchPacket = (packetPtr, packetLen) =>
+      this.dispatchPacket(packetPtr, packetLen);
+    globalThis.__acaciaManagedDataLoad = (assetPtr, assetLen, typeId, tomlPtr, tomlLen) =>
+      this.dataLoad(assetPtr, assetLen, typeId, tomlPtr, tomlLen);
+    globalThis.__acaciaManagedDataEvict = (assetPtr, assetLen) => this.dataEvict(assetPtr, assetLen);
+    globalThis.__acaciaManagedDataReload = (assetPtr, assetLen, tomlPtr, tomlLen) =>
+      this.dataReload(assetPtr, assetLen, tomlPtr, tomlLen);
+    globalThis.__acaciaManagedPlayEnter = (bufPtr, bufLen, outPtrPtr, outLenPtr) =>
+      this.playEnter(bufPtr, bufLen, outPtrPtr, outLenPtr);
+    globalThis.__acaciaManagedPlayBeginGeneration = () => Number(this.exports.BrowserPlayBeginGeneration());
+    globalThis.__acaciaManagedPlayBeginExit = () => Number(this.exports.BrowserPlayBeginExit());
+    globalThis.__acaciaManagedPlayExit = () => Number(this.exports.BrowserPlayExit());
+    globalThis.__acaciaManagedPlayFree = ptr => this.playFree(ptr);
+  }
+
+  dispatchPacket(packetPtr, packetLen) {
+    const rustPtr = Number(packetPtr);
+    const capacity = Number(packetLen);
+    const rustView = this.rustView();
+    const identity = {
+      opcode: rustView.getUint16(rustPtr + 8, true),
+      requestId: rustView.getBigUint64(rustPtr + 40, true),
+      storageEpoch: rustView.getBigUint64(rustPtr + 56, true),
+    };
+    const managedPtr = this.copyRustToManaged(rustPtr, capacity);
+    let status = 12;
+    try {
+      status = Number(this.exports.BrowserDispatchPacket(managedPtr, capacity));
+    } catch (error) {
+      reportManagedBridgeError("BrowserDispatchPacket", error);
+      const message = error instanceof Error ? error.message : String(error);
+      this.writeDispatchFatal(managedPtr, capacity, identity, message);
+      status = 12;
+    } finally {
+      try {
+        this.copyManagedToRust(managedPtr, rustPtr, capacity);
+      } finally {
+        this.managedFree(managedPtr);
+      }
+    }
+    return status;
+  }
+
+  writeDispatchFatal(managedPtr, capacity, identity, message) {
+    const packet = this.managedHeap().subarray(managedPtr, managedPtr + capacity);
+    packet.fill(0);
+    const detail = packet.subarray(64, Math.min(capacity, 64 + 4096));
+    const encoded = new TextEncoder().encodeInto(
+      `Managed browser dispatch failed: ${message}`,
+      detail);
+    const detailLength = encoded.written;
+    const view = new DataView(packet.buffer, packet.byteOffset, packet.byteLength);
+    view.setUint32(0, 0x50534341, true);
+    view.setUint16(4, 1, true);
+    view.setUint16(6, 64, true);
+    view.setUint16(8, identity.opcode, true);
+    view.setUint16(10, 0x0009, true);
+    view.setUint32(12, 12, true);
+    view.setUint32(16, 64 + detailLength, true);
+    view.setUint32(20, 64 + detailLength, true);
+    view.setUint32(32, detailLength === 0 ? 0 : 64, true);
+    view.setUint32(36, detailLength, true);
+    view.setBigUint64(40, identity.requestId, true);
+    view.setBigUint64(56, identity.storageEpoch, true);
+  }
+
+  dataLoad(assetPtr, assetLen, typeId, tomlPtr, tomlLen) {
+    const managedAssetPtr = this.copyRustToManaged(assetPtr, assetLen);
+    const managedTomlPtr = this.copyRustToManaged(tomlPtr, tomlLen);
+    try {
+      return this.exports.BrowserDataLoad(managedAssetPtr, Number(assetLen), toManagedI64Bits(typeId), managedTomlPtr, Number(tomlLen));
+    } finally {
+      this.managedFree(managedTomlPtr);
+      this.managedFree(managedAssetPtr);
+    }
+  }
+
+  dataEvict(assetPtr, assetLen) {
+    const managedAssetPtr = this.copyRustToManaged(assetPtr, assetLen);
+    try {
+      return this.exports.BrowserDataEvict(managedAssetPtr, Number(assetLen));
+    } finally {
+      this.managedFree(managedAssetPtr);
+    }
+  }
+
+  dataReload(assetPtr, assetLen, tomlPtr, tomlLen) {
+    const managedAssetPtr = this.copyRustToManaged(assetPtr, assetLen);
+    const managedTomlPtr = this.copyRustToManaged(tomlPtr, tomlLen);
+    try {
+      return this.exports.BrowserDataReload(managedAssetPtr, Number(assetLen), managedTomlPtr, Number(tomlLen));
+    } finally {
+      this.managedFree(managedTomlPtr);
+      this.managedFree(managedAssetPtr);
+    }
+  }
+
+  playEnter(bufPtr, bufLen, outPtrPtr, outLenPtr) {
+    const managedBufPtr = this.copyRustToManaged(bufPtr, bufLen);
+    const managedOutPtrCell = this.managedMalloc(4);
+    const managedOutLenCell = this.managedMalloc(4);
+    const managedView = this.managedView();
+    managedView.setUint32(managedOutPtrCell, 0, true);
+    managedView.setInt32(managedOutLenCell, 0, true);
+    try {
+      const created = this.exports.BrowserPlayEnter(managedBufPtr, bufLen, managedOutPtrCell, managedOutLenCell);
+      const managedResponsePtr = managedView.getUint32(managedOutPtrCell, true);
+      const responseLen = managedView.getInt32(managedOutLenCell, true);
+      const rustView = this.rustView();
+      if (managedResponsePtr === 0 || responseLen <= 0) {
+        rustView.setUint32(Number(outPtrPtr), 0, true);
+        rustView.setInt32(Number(outLenPtr), 0, true);
+        return created;
+      }
+      const rustResponsePtr = acaciaRustMalloc(this.rust, responseLen, 1);
+      this.rustHeap().set(this.managedHeap().subarray(managedResponsePtr, managedResponsePtr + responseLen), rustResponsePtr);
+      rustView.setUint32(Number(outPtrPtr), rustResponsePtr, true);
+      rustView.setInt32(Number(outLenPtr), responseLen, true);
+      this.responseAllocations.set(rustResponsePtr, responseLen);
+      this.exports.BrowserPlayFree(managedResponsePtr);
+      return created;
+    } finally {
+      this.managedFree(managedOutLenCell);
+      this.managedFree(managedOutPtrCell);
+      this.managedFree(managedBufPtr);
+    }
+  }
+
+  playFree(ptr) {
+    const rustPtr = Number(ptr);
+    const len = this.responseAllocations.get(rustPtr);
+    if (len !== undefined) {
+      this.responseAllocations.delete(rustPtr);
+      acaciaRustFree(this.rust, rustPtr, len, 1);
+    }
+  }
+
+  copyRustToManaged(ptr, len) {
+    const size = Number(len);
+    if (Number(ptr) === 0 || size <= 0) {
+      return 0;
+    }
+    const managedPtr = this.managedMalloc(size);
+    this.managedHeap().set(this.rustHeap().subarray(Number(ptr), Number(ptr) + size), managedPtr);
+    return managedPtr;
+  }
+
+  copyManagedToRust(managedPtr, rustPtr, len) {
+    const size = Number(len);
+    this.rustHeap().set(
+      this.managedHeap().subarray(Number(managedPtr), Number(managedPtr) + size),
+      Number(rustPtr));
+  }
+
+  managedMalloc(size) {
+    if (Number(size) <= 0) {
+      return 0;
+    }
+    return this.module._malloc(Number(size));
+  }
+
+  managedFree(ptr) {
+    if (Number(ptr) !== 0) {
+      this.module._free(Number(ptr));
+    }
+  }
+
+  managedHeap() {
+    return new Uint8Array(this.module.HEAPU8.buffer);
+  }
+
+  managedView() {
+    return new DataView(this.module.HEAPU8.buffer);
+  }
+
+  rustHeap() {
+    return new Uint8Array(this.rust.memory.buffer);
+  }
+
+  rustView() {
+    return new DataView(this.rust.memory.buffer);
+  }
+}
+
+function acaciaRustMalloc(rust, size, align) {
+  const byteLength = Number(size);
+  if (byteLength <= 0) {
+    return 0;
+  }
+  const allocator = rust.acacia_web_bridge_alloc;
+  if (typeof allocator !== "function") {
+    throw new Error("Acacia web bridge missing Rust export: acacia_web_bridge_alloc");
+  }
+  const ptr = Number(allocator(byteLength, Number(align)));
+  if (ptr === 0) {
+    throw new Error(`Acacia web bridge allocation failed for ${byteLength} bytes`);
+  }
+  return ptr;
+}
+
+function reportManagedBridgeError(name, error) {
+  const message = error instanceof Error ? error.stack ?? error.message : String(error);
+  const text = `Acacia managed browser callback ${name} failed: ${message}`;
+  globalThis.__acaciaManagedBridgeLastError = text;
+  console.error(text);
+  if (typeof globalThis.__acaciaShowError === "function") {
+    globalThis.__acaciaShowError(text);
+  }
+}
+
+function acaciaRustFree(rust, ptr, size, align) {
+  const address = Number(ptr);
+  const byteLength = Number(size);
+  if (address === 0 || byteLength <= 0) {
+    return;
+  }
+  const free = rust.acacia_web_bridge_free;
+  if (typeof free !== "function") {
+    throw new Error("Acacia web bridge missing Rust export: acacia_web_bridge_free");
+  }
+  free(address, byteLength, Number(align));
+}
+
+function pointerByteLength(param, args) {
+  if (param.fixedBytes !== undefined) {
+    return param.fixedBytes;
+  }
+  if (param.lengthParam !== null) {
+    return Number(args[param.lengthParam]) * param.size;
+  }
+  return param.size;
+}
+
+function toRustScalar(type, value) {
+  if (type === "u64" || type === "i64") {
+    return typeof value === "bigint" ? value : BigInt(value);
+  }
+  return Number(value);
+}
+
+function toCResult(type, value) {
+  if (type === "void") {
+    return undefined;
+  }
+  if (type === "u64" || type === "i64") {
+    return typeof value === "bigint" ? value : BigInt(value);
+  }
+  return Number(value);
+}
+
+function toManagedI64Bits(value) {
+  const bigint = typeof value === "bigint" ? value : BigInt(value);
+  return BigInt.asIntN(64, bigint);
+}
+
+function readU32(view, ptr) {
+  return view.getUint32(Number(ptr), true);
+}
+
+function readI32(view, ptr) {
+  return view.getInt32(Number(ptr), true);
+}
+
+function writeU32(view, ptr, value) {
+  view.setUint32(Number(ptr), Number(value), true);
+}
+
+function resolveManagedExports(exportsRoot) {
+  const names = [
+    "BrowserManagedVersion",
+    "BrowserInitializeForAcaciaHost",
+    "BrowserDispatchPacket",
+    "BrowserPlayEnter",
+    "BrowserPlayBeginGeneration",
+    "BrowserPlayBeginExit",
+    "BrowserPlayExit",
+    "BrowserPlayFree",
+    "BrowserDataLoad",
+    "BrowserDataEvict",
+    "BrowserDataReload",
+  ];
+  const resolved = {};
+  for (const name of names) {
+    resolved[name] = findExport(exportsRoot, name);
+  }
+  return resolved;
+}
+
+function findExport(root, name) {
+  const match = findExports(root, name);
+  if (match.length !== 1) {
+    throw new Error(`Expected exactly one managed export named ${name}, found ${match.length}`);
+  }
+  return match[0];
+}
+
+function findExports(root, name) {
+  const matches = [];
+  const seen = new Set();
+  const visit = value => {
+    if (!value || typeof value !== "object" || seen.has(value)) {
+      return;
+    }
+    seen.add(value);
+    for (const key of Reflect.ownKeys(value)) {
+      const child = value[key];
+      if (key === name && typeof child === "function") {
+        matches.push(child);
+      } else if (child && typeof child === "object") {
+        visit(child);
+      }
+    }
+  };
+  visit(root);
+  return matches;
+}
+"#;

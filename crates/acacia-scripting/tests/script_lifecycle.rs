@@ -1140,18 +1140,21 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
     label_default.extend_from_slice(label);
     world.insert_resource(FieldMapResource::from_entries(vec![
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            network_schema_id: 0,
             type_id: type_id.0,
             layout_fingerprint: 0,
             type_aliases: Vec::new(),
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
+                replication: Default::default(),
                 type_tag: 0,
                 ecs_offset: 0,
                 name: "Speed".to_string(),
                 aliases: Vec::new(),
             }],
             dynamic_fields: vec![DynamicFieldEntry {
+                replication: Default::default(),
                 kind: DynamicFieldKind::Scalar,
                 element_tag: 0,
                 key_tag: 0,
@@ -1168,7 +1171,7 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
                 bytes: label_default,
             }],
         })
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v8 field-map fixture"),
     ]));
 
     PendingScriptFields::register(&mut world);
@@ -1260,18 +1263,21 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
     counters_default.extend_from_slice(&20i32.to_le_bytes());
     world.insert_resource(FieldMapResource::from_entries(vec![
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            network_schema_id: 0,
             type_id: type_id.0,
             layout_fingerprint: 0,
             type_aliases: Vec::new(),
             blob_size: 12,
             blob_alignment: 4,
             fields: vec![FieldEntry {
+                replication: Default::default(),
                 type_tag: 9,
                 ecs_offset: 0,
                 name: "Position".to_string(),
                 aliases: Vec::new(),
             }],
             dynamic_fields: vec![DynamicFieldEntry {
+                replication: Default::default(),
                 kind: DynamicFieldKind::Array,
                 element_tag: DYNAMIC_TAG_I32,
                 key_tag: 0,
@@ -1288,7 +1294,7 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
                 bytes: counters_default,
             }],
         })
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v8 field-map fixture"),
     ]));
 
     let entity = world.spawn();
@@ -1393,6 +1399,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
     }
     world.insert_resource(FieldMapResource::from_entries(vec![
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            network_schema_id: 0,
             type_id: type_id.0,
             layout_fingerprint: 0,
             type_aliases: Vec::new(),
@@ -1401,6 +1408,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
             fields: Vec::new(),
             dynamic_fields: vec![
                 DynamicFieldEntry {
+                    replication: Default::default(),
                     kind: DynamicFieldKind::Array,
                     element_tag: DYNAMIC_TAG_VECTOR2,
                     key_tag: 0,
@@ -1412,6 +1420,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
                     value_layout: Vec::new(),
                 },
                 DynamicFieldEntry {
+                    replication: Default::default(),
                     kind: DynamicFieldKind::List,
                     element_tag: DYNAMIC_TAG_VECTOR3,
                     key_tag: 0,
@@ -1423,6 +1432,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
                     value_layout: Vec::new(),
                 },
                 DynamicFieldEntry {
+                    replication: Default::default(),
                     kind: DynamicFieldKind::Dictionary,
                     element_tag: 0,
                     key_tag: DYNAMIC_TAG_VECTOR2,
@@ -1434,6 +1444,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
                     value_layout: Vec::new(),
                 },
                 DynamicFieldEntry {
+                    replication: Default::default(),
                     kind: DynamicFieldKind::Set,
                     element_tag: DYNAMIC_TAG_VECTOR4,
                     key_tag: 0,
@@ -1465,7 +1476,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
                 },
             ],
         })
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v8 field-map fixture"),
     ]));
 
     let entity = world.spawn();
@@ -1574,7 +1585,11 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
 
     let type_name = "ScriptTestAssembly.AggregateLifecycleScript";
     let type_id = managed_script_type_id(type_name);
-    let entries = woven_field_map_entries(&assembly_dll);
+    let metadata = acacia_scripting_core::field_map::load_field_map(
+        &woven_metadata_dir(&assembly_dll).join("field_map.bin"),
+    )
+    .expect("field_map.bin emitted for the woven fixture must load");
+    let entries = metadata.script_types.clone();
     let field_entry = entries
         .iter()
         .find(|entry| entry.type_id == type_id.0)
@@ -1623,7 +1638,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     let mut world = World::new();
     insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
     world.insert_resource(ScriptTypeMap::new());
-    world.insert_resource(FieldMapResource::from_entries(entries.clone()));
+    world.insert_resource(FieldMapResource::from_metadata(metadata.clone()));
     acacia_scripting::systems::install_script_clone_observer(&mut world);
 
     let entity = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
@@ -1788,7 +1803,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     let mut loaded_world = World::new();
     insert_dispatcher(&mut loaded_world, proxy_dispatcher(runtime, &assembly_dll));
     loaded_world.insert_resource(ScriptTypeMap::new());
-    loaded_world.insert_resource(FieldMapResource::from_entries(entries));
+    loaded_world.insert_resource(FieldMapResource::from_metadata(metadata));
     acacia_node::register_node_runtime_components(&mut loaded_world);
     {
         let _world_scope =

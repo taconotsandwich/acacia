@@ -132,6 +132,7 @@ acacia-window = [
     "acacia-render",
     "internal-window",
 ]
+acacia-http = ["acacia-core"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }

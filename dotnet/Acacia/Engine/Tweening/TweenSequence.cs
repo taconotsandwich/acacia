@@ -118,7 +118,7 @@ public sealed class TweenSequence
         SequencePlayback? playback = _playback;
         if (playback != null)
         {
-            playback.RequestKill(cancel: false);
+            playback.RequestKill();
             return;
         }
 
@@ -158,9 +158,9 @@ public sealed class TweenSequence
         private int _index;
         private int _groupEnd;
         private float _intervalRemaining;
-        private bool _killed;
-        private bool _canceled;
-        private bool _completed;
+        private volatile bool _killed;
+        private volatile bool _canceled;
+        private volatile bool _completed;
 
         internal SequencePlayback(
             TweenSequence owner,
@@ -176,22 +176,33 @@ public sealed class TweenSequence
                 _ctRegistration = ct.Register(static state =>
                 {
                     var playback = (SequencePlayback)state!;
-                    playback.RequestKill(cancel: true);
+                    playback.RequestCancellation();
                 }, this);
             }
         }
 
         internal bool IsCompleted => _completed;
 
-        internal void RequestKill(bool cancel)
+        internal void RequestKill()
         {
             if (_completed)
                 return;
 
             _killed = true;
-            if (cancel)
-                _canceled = true;
+            KillRemainingHandles();
+        }
 
+        private void RequestCancellation()
+        {
+            if (_completed)
+                return;
+
+            _canceled = true;
+            _killed = true;
+        }
+
+        private void KillRemainingHandles()
+        {
             ITweenLifeProbe probe = TweenSequenceRunner.LifeProbe;
             var entries = _owner._entries;
             for (int i = _index; i < entries.Count; i++)
@@ -211,10 +222,12 @@ public sealed class TweenSequence
             if (_completed)
                 return;
 
-            // Killed mid-flight: nothing else to do; finalize so the runner
-            // drops us next tick.
+            // Cancellation callbacks only mark state. Perform native kills here on the
+            // engine thread before finalizing the canceled playback.
             if (_killed)
             {
+                if (_canceled)
+                    KillRemainingHandles();
                 EndPlayback();
                 return;
             }
@@ -292,6 +305,23 @@ public sealed class TweenSequence
                     _awaiter.TrySetCanceled(_ct);
                 else
                     _awaiter.TrySetResult(true);
+            }
+        }
+
+        internal void AbandonForPlayExit()
+        {
+            if (_completed)
+                return;
+
+            _completed = true;
+            try
+            {
+                _ctRegistration.Dispose();
+            }
+            finally
+            {
+                _ctRegistration = default;
+                _owner.OnPlaybackEnded(this);
             }
         }
     }
@@ -386,6 +416,33 @@ public static class TweenSequenceRunner
             _playbacks.RemoveRange(write, _playbacks.Count - write);
     }
 
+    internal static void ResetForPlayExit()
+    {
+        TweenSequence.SequencePlayback[] playbacks = _playbacks.ToArray();
+        _playbacks.Clear();
+
+        List<Exception>? failures = null;
+        List<TweenSequence.SequencePlayback>? retained = null;
+        foreach (TweenSequence.SequencePlayback playback in playbacks)
+        {
+            try
+            {
+                playback.AbandonForPlayExit();
+            }
+            catch (Exception ex)
+            {
+                (failures ??= new List<Exception>()).Add(ex);
+                (retained ??= new List<TweenSequence.SequencePlayback>()).Add(playback);
+            }
+        }
+
+        if (retained is not null)
+            _playbacks.AddRange(retained);
+
+        if (failures is not null)
+            throw new AggregateException("One or more tween playbacks could not be abandoned.", failures);
+    }
+
     /// <summary>Drop all enrolled playbacks without finalizing them. Test-only.</summary>
-    internal static void ClearForTesting() => _playbacks.Clear();
+    internal static void ClearForTesting() => ResetForPlayExit();
 }

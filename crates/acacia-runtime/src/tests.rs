@@ -17,6 +17,9 @@ use crate::world_boot::ensure_visible_world;
 
 const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
 
+mod support;
+use support::*;
+
 fn runtime_config_with_packages(packages: &[&str]) -> RuntimeConfig {
     RuntimeConfig {
         engine_packages: packages
@@ -49,11 +52,13 @@ fn runtime_3d_config() -> RuntimeConfig {
 }
 
 mod attach_batch;
+mod execution_lifecycle;
 mod managed_reference;
 mod native_plugins;
 mod pending_attach;
 mod pending_fields;
 mod pending_references;
+mod pending_transactions;
 mod platform;
 mod render_2d;
 mod render_pipeline;

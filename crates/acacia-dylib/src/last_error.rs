@@ -22,7 +22,7 @@ pub fn get_last_error() -> *const u8 {
         let b = cell.borrow();
         match b.as_ref() {
             Some(c) => c.as_ptr() as *const u8,
-            None => b"\0".as_ptr(),
+            None => c"".as_ptr().cast(),
         }
     })
 }

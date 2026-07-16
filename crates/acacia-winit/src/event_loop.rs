@@ -1,15 +1,18 @@
 use std::collections::{BTreeMap, HashMap};
+use std::ops::{Deref, DerefMut};
 use std::sync::{Arc, Mutex};
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::{Duration, Instant};
 #[cfg(target_arch = "wasm32")]
 use std::{cell::Cell, rc::Rc};
 
+#[cfg(any(not(target_os = "ios"), test))]
+use acacia_app::AppExit;
 #[cfg(target_arch = "wasm32")]
 use acacia_app::WebCanvasResizePolicy;
 #[cfg(test)]
 use acacia_app::WebRenderScaleMode;
-use acacia_app::{App, CursorLockMode, FullscreenMode, PlayerConfig, Time};
+use acacia_app::{App, CursorLockMode, FullscreenMode, PlayerConfig, ShutdownFailure, Time};
 use acacia_ecs::FixedTimestep;
 use acacia_gpu::device::GpuDevice;
 use acacia_gpu::surface::Surface;
@@ -44,8 +47,16 @@ use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId as WinitWindowI
 
 #[derive(Debug, thiserror::Error)]
 pub enum WinitError {
-    #[error("failed to create event loop: {0}")]
+    #[error("event loop failed: {0}")]
     EventLoop(#[from] winit::error::EventLoopError),
+    #[error("application shutdown failed: {0}")]
+    Shutdown(#[from] ShutdownFailure),
+    #[error("event loop failed: {event_loop}; application shutdown also failed: {shutdown}")]
+    EventLoopAndShutdown {
+        #[source]
+        event_loop: winit::error::EventLoopError,
+        shutdown: ShutdownFailure,
+    },
     #[error("failed to create window: {0}")]
     OsError(#[from] winit::error::OsError),
     #[error("GPU error: {0}")]
@@ -84,8 +95,75 @@ fn drain_window_commands_into_scratch(
     scratch.extend(commands.queue.drain(..));
 }
 
+#[cfg(any(not(target_os = "ios"), test))]
+fn requested_exit_code(app: &App) -> Option<i32> {
+    app.world
+        .get_resource::<AppExit>()
+        .and_then(AppExit::exit_code)
+}
+
+struct AppOwner {
+    app: Option<App>,
+    shutdown_failure: Option<ShutdownFailure>,
+    shutdown_failure_observed: bool,
+}
+
+impl AppOwner {
+    fn new(app: App) -> Self {
+        Self {
+            app: Some(app),
+            shutdown_failure: None,
+            shutdown_failure_observed: false,
+        }
+    }
+
+    fn shutdown(&mut self) {
+        let Some(mut app) = self.app.take() else {
+            return;
+        };
+
+        self.shutdown_failure = app.shutdown().err();
+    }
+
+    fn observe_shutdown_failure(&mut self) -> Option<ShutdownFailure> {
+        self.shutdown();
+        let failure = self.shutdown_failure.clone();
+        self.shutdown_failure_observed |= failure.is_some();
+        failure
+    }
+}
+
+impl Deref for AppOwner {
+    type Target = App;
+
+    fn deref(&self) -> &Self::Target {
+        self.app
+            .as_ref()
+            .expect("winit app accessed after shutdown")
+    }
+}
+
+impl DerefMut for AppOwner {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.app
+            .as_mut()
+            .expect("winit app accessed after shutdown")
+    }
+}
+
+impl Drop for AppOwner {
+    fn drop(&mut self) {
+        self.shutdown();
+        if !self.shutdown_failure_observed {
+            if let Some(failure) = &self.shutdown_failure {
+                tracing::error!(%failure, "application shutdown failed");
+            }
+        }
+    }
+}
+
 struct AcaciaApp {
-    app: App,
+    app: AppOwner,
     windows: BTreeMap<AcaciaWindowId, Arc<Window>>,
     native_window_ids: HashMap<WinitWindowId, AcaciaWindowId>,
     surfaces: BTreeMap<AcaciaWindowId, Surface<'static>>,
@@ -124,7 +202,7 @@ struct AcaciaApp {
 impl AcaciaApp {
     #[cfg(not(target_arch = "wasm32"))]
     fn new(
-        app: App,
+        app: AppOwner,
         input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
         event_proxy: EventLoopProxy<AcaciaEvent>,
     ) -> Self {
@@ -157,7 +235,7 @@ impl AcaciaApp {
 
     #[cfg(target_arch = "wasm32")]
     fn new_with_canvas(
-        app: App,
+        app: AppOwner,
         input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
         canvas: web_sys::HtmlCanvasElement,
         primary_surface: Surface<'static>,
@@ -749,9 +827,12 @@ impl AcaciaApp {
         self.app.update();
 
         #[cfg(target_arch = "wasm32")]
-        if let Err(err) = self.app.update_guarded() {
+        let update_failed = if let Err(err) = self.app.update_guarded() {
             set_web_runtime_error(format!("Acacia runtime update failed: {}", err.message));
-        }
+            true
+        } else {
+            false
+        };
 
         if let Some((texture_handle, frame)) = acquired_frame {
             if let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() {
@@ -777,6 +858,18 @@ impl AcaciaApp {
             if exit_after_capture {
                 event_loop.exit();
             }
+        }
+
+        #[cfg(target_arch = "wasm32")]
+        if update_failed {
+            event_loop.exit();
+            return;
+        }
+
+        #[cfg(not(target_os = "ios"))]
+        if requested_exit_code(&self.app).is_some() {
+            event_loop.exit();
+            return;
         }
 
         #[cfg(target_arch = "wasm32")]
@@ -1351,12 +1444,42 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             window.request_redraw();
         }
     }
+
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        self.app.shutdown();
+
+        #[cfg(target_arch = "wasm32")]
+        if let Some(failure) = self.app.observe_shutdown_failure() {
+            set_web_runtime_error(format!("Acacia application shutdown failed: {failure}"));
+        }
+    }
+}
+
+fn finish_event_loop_run(
+    app: &mut AppOwner,
+    event_loop_result: Result<(), winit::error::EventLoopError>,
+) -> Result<(), WinitError> {
+    let shutdown_failure = app.observe_shutdown_failure();
+
+    match (event_loop_result, shutdown_failure) {
+        (Ok(()), None) => Ok(()),
+        (Ok(()), Some(shutdown)) => Err(WinitError::Shutdown(shutdown)),
+        (Err(event_loop), None) => Err(WinitError::EventLoop(event_loop)),
+        (Err(event_loop), Some(shutdown)) => Err(WinitError::EventLoopAndShutdown {
+            event_loop,
+            shutdown,
+        }),
+    }
 }
 
 /// Runs the winit event loop. Takes ownership of the App.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run(app: App) -> Result<(), WinitError> {
-    let event_loop = EventLoop::<AcaciaEvent>::with_user_event().build()?;
+    let mut app = AppOwner::new(app);
+    let event_loop = match EventLoop::<AcaciaEvent>::with_user_event().build() {
+        Ok(event_loop) => event_loop,
+        Err(event_loop) => return finish_event_loop_run(&mut app, Err(event_loop)),
+    };
     run_with_event_loop(app, event_loop)
 }
 
@@ -1366,15 +1489,24 @@ pub fn run_web(
     canvas: web_sys::HtmlCanvasElement,
     primary_surface: Surface<'static>,
 ) -> Result<(), WinitError> {
-    let event_loop = EventLoop::<AcaciaEvent>::with_user_event().build()?;
+    let mut app = AppOwner::new(app);
+    let event_loop = match EventLoop::<AcaciaEvent>::with_user_event().build() {
+        Ok(event_loop) => event_loop,
+        Err(event_loop) => return finish_event_loop_run(&mut app, Err(event_loop)),
+    };
     run_with_event_loop_and_canvas(app, event_loop, canvas, primary_surface)
 }
 
 #[cfg(target_os = "android")]
 pub fn run_android(app: App, android_app: AndroidApp) -> Result<(), WinitError> {
-    let event_loop = EventLoop::<AcaciaEvent>::with_user_event()
+    let mut app = AppOwner::new(app);
+    let event_loop = match EventLoop::<AcaciaEvent>::with_user_event()
         .with_android_app(android_app)
-        .build()?;
+        .build()
+    {
+        Ok(event_loop) => event_loop,
+        Err(event_loop) => return finish_event_loop_run(&mut app, Err(event_loop)),
+    };
     run_with_event_loop(app, event_loop)
 }
 
@@ -1455,7 +1587,7 @@ pub fn prepare_android_assets(android_app: &AndroidApp) -> Option<std::path::Pat
     Some(data_dir)
 }
 
-fn prepare_app(mut app: App) -> (App, Arc<Mutex<Vec<RawInputEvent>>>) {
+fn prepare_app(app: &mut App) -> Arc<Mutex<Vec<RawInputEvent>>> {
     let input_queue = Arc::new(Mutex::new(Vec::<RawInputEvent>::new()));
 
     if let Some(input) = app.world.get_resource_mut::<InputResource>() {
@@ -1467,28 +1599,31 @@ fn prepare_app(mut app: App) -> (App, Arc<Mutex<Vec<RawInputEvent>>>) {
 
     app.schedule.initialize(&mut app.world);
 
-    (app, input_queue)
+    input_queue
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn run_with_event_loop(app: App, event_loop: EventLoop<AcaciaEvent>) -> Result<(), WinitError> {
-    let (app, input_queue) = prepare_app(app);
+fn run_with_event_loop(
+    mut app: AppOwner,
+    event_loop: EventLoop<AcaciaEvent>,
+) -> Result<(), WinitError> {
+    let input_queue = prepare_app(&mut app);
     let event_proxy = event_loop.create_proxy();
     event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
 
     let mut acacia_app = AcaciaApp::new(app, input_queue, event_proxy);
-    event_loop.run_app(&mut acacia_app)?;
-    Ok(())
+    let event_loop_result = event_loop.run_app(&mut acacia_app);
+    finish_event_loop_run(&mut acacia_app.app, event_loop_result)
 }
 
 #[cfg(target_arch = "wasm32")]
 fn run_with_event_loop_and_canvas(
-    app: App,
+    mut app: AppOwner,
     event_loop: EventLoop<AcaciaEvent>,
     canvas: web_sys::HtmlCanvasElement,
     primary_surface: Surface<'static>,
 ) -> Result<(), WinitError> {
-    let (app, input_queue) = prepare_app(app);
+    let input_queue = prepare_app(&mut app);
     let event_proxy = event_loop.create_proxy();
     event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
 
@@ -1503,6 +1638,133 @@ mod tests {
     use super::*;
     use acacia_input::control_path::DeviceId;
     use acacia_input::provider::{DeviceInfo, InputProvider};
+
+    #[test]
+    fn requested_exit_code_observes_the_first_published_request() {
+        let mut app = App::new();
+        let exit = AppExit::default();
+        app.add_resource(exit.clone());
+
+        assert_eq!(requested_exit_code(&app), None);
+        exit.request_with_code(23);
+        exit.request_with_code(-17);
+
+        assert_eq!(requested_exit_code(&app), Some(23));
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn app_owner_runs_shutdown_once_when_dropped() {
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let hook_calls = calls.clone();
+        let mut app = App::new();
+        app.add_shutdown_hook("count shutdown", move |_| {
+            hook_calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        });
+
+        drop(AppOwner::new(app));
+
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn app_owner_runs_shutdown_during_unwind() {
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let hook_calls = calls.clone();
+        let mut app = App::new();
+        app.add_shutdown_hook("count unwind shutdown", move |_| {
+            hook_calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        });
+
+        let unwind = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _app = AppOwner::new(app);
+            panic!("native event loop failed");
+        }));
+
+        assert!(unwind.is_err());
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn app_owner_drop_does_not_propagate_shutdown_hook_panic() {
+        let mut app = App::new();
+        app.add_shutdown_hook("panicking shutdown", |_| panic!("shutdown failed"));
+
+        let drop_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            drop(AppOwner::new(app));
+        }));
+
+        assert!(drop_result.is_ok());
+    }
+
+    #[test]
+    fn app_owner_caches_and_observes_shutdown_failure() {
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let hook_calls = calls.clone();
+        let mut app = App::new();
+        app.add_shutdown_hook("failing shutdown", move |_| {
+            hook_calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Err("shutdown failed".to_owned())
+        });
+        let mut owner = AppOwner::new(app);
+
+        owner.shutdown();
+        owner.shutdown();
+        let first = owner
+            .observe_shutdown_failure()
+            .expect("shutdown should fail");
+        let second = owner
+            .observe_shutdown_failure()
+            .expect("cached shutdown failure should remain observable");
+
+        assert_eq!(first, second);
+        assert_eq!(first.len(), 1);
+        assert_eq!(first.failures()[0].name(), "failing shutdown");
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn event_loop_completion_returns_shutdown_failure() {
+        let mut app = App::new();
+        app.add_shutdown_hook("failing shutdown", |_| Err("shutdown failed".to_owned()));
+        let mut owner = AppOwner::new(app);
+
+        let error = finish_event_loop_run(&mut owner, Ok(())).expect_err("shutdown should fail");
+
+        let WinitError::Shutdown(failure) = error else {
+            panic!("expected shutdown error");
+        };
+        assert_eq!(failure.failures()[0].name(), "failing shutdown");
+    }
+
+    #[test]
+    fn event_loop_failure_combines_with_shutdown_failure() {
+        let mut app = App::new();
+        app.add_shutdown_hook("failing shutdown", |_| Err("shutdown failed".to_owned()));
+        let mut owner = AppOwner::new(app);
+
+        let error = finish_event_loop_run(
+            &mut owner,
+            Err(winit::error::EventLoopError::RecreationAttempt),
+        )
+        .expect_err("both operations should fail");
+
+        let WinitError::EventLoopAndShutdown {
+            event_loop,
+            shutdown,
+        } = error
+        else {
+            panic!("expected combined event-loop and shutdown error");
+        };
+        assert!(matches!(
+            event_loop,
+            winit::error::EventLoopError::RecreationAttempt
+        ));
+        assert_eq!(shutdown.failures()[0].name(), "failing shutdown");
+    }
 
     fn paths(events: &[(String, ActionValue)]) -> Vec<&str> {
         events.iter().map(|(p, _)| p.as_str()).collect()

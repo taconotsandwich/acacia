@@ -106,6 +106,14 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
         }
     }
 
+    internal static void ResetForPlayExit()
+    {
+        lock (s_lock)
+        {
+            s_all.Clear();
+        }
+    }
+
     /// <summary>
     /// Compute this VCam's camera state. For Commit 2 this is a passthrough of the
     /// entity's world pose and the configured lens. The Body/Aim/Noise pipeline
@@ -142,9 +150,6 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     /// </summary>
     internal static void ClearRegistryForTests()
     {
-        lock (s_lock)
-        {
-            s_all.Clear();
-        }
+        ResetForPlayExit();
     }
 }

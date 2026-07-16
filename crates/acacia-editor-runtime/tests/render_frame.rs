@@ -22,6 +22,7 @@ format_version = 1
 id = "00000000-0000-0000-0000-0000000000c1"
 name = "Camera"
 order = 0
+dimension = "3d"
 
 [node.components.Camera3D]
 ClearMode = "SolidColor"
@@ -43,12 +44,14 @@ format_version = 1
 id = "00000000-0000-0000-0000-0000000000d0"
 name = "World"
 order = 0
+dimension = "3d"
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000d1"
 name = "Camera"
 order = 0
 parent = "00000000-0000-0000-0000-0000000000d0"
+dimension = "3d"
 
 [node.transform_3d]
 position = [0.0, 0.0, 3.0]
@@ -65,6 +68,7 @@ id = "00000000-0000-0000-0000-0000000000d2"
 name = "Box"
 order = 1
 parent = "00000000-0000-0000-0000-0000000000d0"
+dimension = "3d"
 
 [node.components.MeshFilter3D]
 Mesh = "00000000-0000-0000-0000-0000000000f0"
@@ -85,6 +89,7 @@ format_version = 1
 id = "00000000-0000-0000-0000-0000000000f2"
 name = "HUD Canvas"
 order = 0
+dimension = "general"
 
 [node.components.UICanvas]
 Document = "11111111-1111-4111-8111-111111111111"

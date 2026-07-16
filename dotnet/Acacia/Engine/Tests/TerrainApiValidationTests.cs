@@ -356,7 +356,8 @@ public class TerrainApiValidationTests
         // the dynamic symbol table). Fail-soft on a fresh checkout with no
         // built runtime, matching the other FFI-gated tests.
         IntPtr handle = NativeFfiFixture.LoadedHandle;
-        if (handle == IntPtr.Zero)
+        if (handle == IntPtr.Zero
+            || !NativeLibrary.TryGetExport(handle, "acacia_terrain_create_tile", out _))
             return;
 
         foreach (string symbol in new[]

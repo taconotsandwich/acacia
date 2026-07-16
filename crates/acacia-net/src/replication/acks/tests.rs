@@ -404,3 +404,133 @@ fn cmp_tick_handles_wraparound() {
     assert_eq!(cmp_tick(1, u32::MAX - 1), Ordering::Greater);
     assert_eq!(cmp_tick(u32::MAX - 1, 1), Ordering::Less);
 }
+
+#[test]
+fn forget_entity_prunes_every_entity_scoped_state() {
+    let target = Entity::new(1, 1);
+    let retained = Entity::new(2, 1);
+    let baseline_component = ComponentTypeId(1);
+    let pending_component = ComponentTypeId(2);
+    let cold_component = ComponentTypeId(3);
+    let hot_component = ComponentTypeId(4);
+    let in_flight_component = ComponentTypeId(5);
+    let oversized_component = ComponentTypeId(6);
+
+    let target_baseline = (target, baseline_component);
+    let retained_baseline = (retained, baseline_component);
+    let target_pending = (target, pending_component);
+    let retained_pending = (retained, pending_component);
+    let target_cold = (target, cold_component);
+    let retained_cold = (retained, cold_component);
+    let target_hot = (target, hot_component);
+    let retained_hot = (retained, hot_component);
+    let target_in_flight = (target, in_flight_component);
+    let retained_in_flight = (retained, in_flight_component);
+    let target_oversized = (target, oversized_component);
+    let retained_oversized = (retained, oversized_component);
+
+    let mut state = ConnectionAckState::new();
+    state
+        .baselines
+        .insert(target_baseline, vec![1, 2].into());
+    state
+        .baselines
+        .insert(retained_baseline, vec![3, 4].into());
+    state
+        .baselines
+        .insert(target_in_flight, vec![5].into());
+    state
+        .baselines
+        .insert(retained_in_flight, vec![6].into());
+
+    assert!(state.insert_pending(target_pending.0, target_pending.1, 10, vec![7; 3]));
+    assert!(state.insert_pending(retained_pending.0, retained_pending.1, 11, vec![8; 7]));
+    assert!(state.insert_pending(target_in_flight.0, target_in_flight.1, 12, vec![9; 5]));
+    assert!(state.insert_pending(
+        retained_in_flight.0,
+        retained_in_flight.1,
+        13,
+        vec![10; 11],
+    ));
+    assert_eq!(state.pending_snapshot_bytes(), 26);
+
+    state.initialize_membership([target_cold, retained_cold]);
+    state.requeue_dirty([target_hot, retained_hot]);
+    state.mark_dirty(target_in_flight);
+    state.mark_dirty(retained_in_flight);
+    state.mark_oversized(target_oversized);
+    state.mark_oversized(retained_oversized);
+
+    assert!(state.hot_dirty.contains(&target_hot));
+    assert!(state.hot_dirty.contains(&retained_hot));
+    assert!(state.cold_dirty.contains(&target_cold));
+    assert!(state.cold_dirty.contains(&retained_cold));
+    assert!(state.dirty_during_flight.contains(&target_in_flight));
+    assert!(state.dirty_during_flight.contains(&retained_in_flight));
+    assert!(state.is_oversized(target_oversized));
+    assert!(state.is_oversized(retained_oversized));
+
+    #[cfg(feature = "interest")]
+    {
+        let relevant = HashSet::from([target, retained]);
+        let (entered, became_unrestricted) = state.replace_relevancy(Some(&relevant));
+        assert_eq!(entered.into_iter().collect::<HashSet<_>>(), relevant);
+        assert!(!became_unrestricted);
+    }
+
+    state.forget_entity(target);
+
+    assert!(state
+        .baselines
+        .keys()
+        .all(|(entity, _component)| *entity != target));
+    assert!(state
+        .pending
+        .keys()
+        .all(|(entity, _component)| *entity != target));
+    assert!(state
+        .hot_dirty
+        .iter()
+        .all(|(entity, _component)| *entity != target));
+    assert!(state
+        .hot_order
+        .iter()
+        .all(|(entity, _component)| *entity != target));
+    assert!(state
+        .cold_dirty
+        .iter()
+        .all(|(entity, _component)| *entity != target));
+    assert!(state
+        .cold_order
+        .iter()
+        .all(|(entity, _component)| *entity != target));
+    assert!(state
+        .dirty_during_flight
+        .iter()
+        .all(|(entity, _component)| *entity != target));
+    assert!(state
+        .oversized
+        .iter()
+        .all(|(entity, _component)| *entity != target));
+
+    assert_eq!(state.baselines.len(), 2);
+    assert_eq!(state.baselines[&retained_baseline].as_ref(), [3, 4]);
+    assert_eq!(state.baselines[&retained_in_flight].as_ref(), [6]);
+    assert_eq!(state.pending.len(), 2);
+    assert_eq!(state.pending[&retained_pending].snapshot.as_ref(), [8; 7]);
+    assert_eq!(
+        state.pending[&retained_in_flight].snapshot.as_ref(),
+        [10; 11]
+    );
+    assert_eq!(state.pending_snapshot_bytes(), 18);
+    assert_eq!(
+        state.dirty_keys().collect::<HashSet<_>>(),
+        HashSet::from([retained_hot, retained_cold])
+    );
+    assert!(state.dirty_during_flight.contains(&retained_in_flight));
+    assert_eq!(state.oversized_len(), 1);
+    assert!(state.is_oversized(retained_oversized));
+
+    #[cfg(feature = "interest")]
+    assert_eq!(state.relevant_entities, Some(HashSet::from([retained])));
+}

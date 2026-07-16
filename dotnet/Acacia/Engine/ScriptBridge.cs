@@ -127,6 +127,26 @@ public static partial class ScriptBridge
         string operation,
         ulong gcHandle,
         Action body)
+        => GuardForDispatchPacketCore(
+            operation,
+            gcHandle,
+            new GuardedCallback(body));
+
+    internal static Exception? GuardForDispatchPacket<TState>(
+        string operation,
+        ulong gcHandle,
+        TState state,
+        Action<TState> body)
+        => GuardForDispatchPacketCore(
+            operation,
+            gcHandle,
+            new GuardedCallback<TState>(body, state));
+
+    private static Exception? GuardForDispatchPacketCore<TCallback>(
+        string operation,
+        ulong gcHandle,
+        TCallback callback)
+        where TCallback : struct, IGuardedCallback
     {
         ScriptThread.MarkCurrent();
         Exception? fatal = null;
@@ -136,7 +156,7 @@ public static partial class ScriptBridge
         {
             EntityFrameCache.Begin();
             TransformFrameCache.Begin();
-            body();
+            callback.Invoke();
             callbackSucceeded = true;
         }
         catch (Exception error) when (IsDispatchFatal(error))
@@ -219,7 +239,40 @@ public static partial class ScriptBridge
         return fatal;
     }
 
-    private static bool IsDispatchFatal(Exception error) =>
+    private interface IGuardedCallback
+    {
+        void Invoke();
+    }
+
+    private readonly struct GuardedCallback : IGuardedCallback
+    {
+        private readonly Action _body;
+
+        internal GuardedCallback(Action body)
+        {
+            ArgumentNullException.ThrowIfNull(body);
+            _body = body;
+        }
+
+        public void Invoke() => _body();
+    }
+
+    private readonly struct GuardedCallback<TState> : IGuardedCallback
+    {
+        private readonly Action<TState> _body;
+        private readonly TState _state;
+
+        internal GuardedCallback(Action<TState> body, TState state)
+        {
+            ArgumentNullException.ThrowIfNull(body);
+            _body = body;
+            _state = state;
+        }
+
+        public void Invoke() => _body(_state);
+    }
+
+    internal static bool IsDispatchFatal(Exception error) =>
         error is EngineAccessException or IScriptDispatchFatal ||
         error is ScriptPacketException { Fatal: true };
 

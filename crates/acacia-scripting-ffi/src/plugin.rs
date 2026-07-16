@@ -9,13 +9,16 @@ mod camera2d;
 #[path = "plugin/schedule.rs"]
 mod schedule;
 
-use acacia_scripting_core::dispatch::ScriptDispatcher;
+use acacia_scripting_core::dispatch::{ScriptDispatchScope, ScriptDispatcher};
 use acacia_scripting_core::managed_dispatch::{
     ManagedDispatchState, ManagedDispatchTransactionCleanup,
 };
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::time::TimeResource;
-use acacia_scripting_core::{ManagedLifecycleRegistry, ManagedScriptStore, ScriptReferenceTable};
+use acacia_scripting_core::{
+    ManagedLifecycleRegistry, ManagedScriptStore, PendingScriptFields, ScriptMutationJournal,
+    ScriptReferenceTable,
+};
 
 /// The scripting plugin. Registers the `ScriptDispatcher` resource and wires
 /// dispatch systems into the scheduler for each lifecycle phase.
@@ -37,6 +40,9 @@ impl Plugin for ScriptingPlugin {
         camera2d::install_projection_adapters();
 
         app.add_resource(ScriptDispatcher::new());
+        app.add_resource(ScriptDispatchScope::new(
+            crate::systems::run_script_dispatch_scope_dyn,
+        ));
         app.add_resource(ManagedDispatchState::default());
         app.add_resource(ManagedDispatchTransactionCleanup::new(
             crate::ffi::script::abort_expired_script_transactions,
@@ -52,6 +58,9 @@ impl Plugin for ScriptingPlugin {
         app.world
             .resource_mut::<SchedulePanicCleanup>()
             .register(crate::lifecycle_graph::abort_lifecycle_dispatch);
+        app.add_resource(ScriptMutationJournal::default());
+        crate::ffi::script::install_script_storage_mutation_observer(&mut app.world);
+        PendingScriptFields::register(&mut app.world);
         ScriptReferenceTable::register(&mut app.world);
         // Register the single despawn observer that fires managed script
         // teardown (OnDisable/OnDestroy) for every despawned entity, on every
@@ -70,6 +79,7 @@ impl Plugin for ScriptingPlugin {
         }
         schedule::install_script_schedule(app);
         crate::reconcile_managed_lifecycle_graph(app);
+        schedule::configure_network_schedule_order(app);
     }
 }
 
@@ -77,6 +87,7 @@ impl Plugin for ScriptingPlugin {
 mod tests {
     use super::*;
     use acacia_app::app::App;
+    use acacia_scripting_core::ScriptStorageMutationObserver;
 
     #[test]
     fn plugin_registers_dispatcher_resource() {
@@ -103,6 +114,23 @@ mod tests {
         let mut app = App::new();
         app.add_plugin(ScriptingPlugin);
         assert!(app.world.resource::<ScriptStorageEpoch>().get() > 0);
+    }
+
+    #[test]
+    fn plugin_registers_the_script_mutation_journal() {
+        let mut app = App::new();
+        app.add_plugin(ScriptingPlugin);
+        assert!(app.world.get_resource::<ScriptMutationJournal>().is_some());
+    }
+
+    #[test]
+    fn plugin_registers_the_script_storage_mutation_observer() {
+        let mut app = App::new();
+        app.add_plugin(ScriptingPlugin);
+        assert!(app
+            .world
+            .get_resource::<ScriptStorageMutationObserver>()
+            .is_some());
     }
 
     #[test]
@@ -133,6 +161,16 @@ mod tests {
         assert_eq!(
             ScriptReferenceTable::register(&mut app.world),
             acacia_core::ComponentTypeId::of::<ScriptReferenceTable>()
+        );
+    }
+
+    #[test]
+    fn plugin_registers_clone_safe_pending_script_storage() {
+        let mut app = App::new();
+        app.add_plugin(ScriptingPlugin);
+        assert_eq!(
+            PendingScriptFields::register(&mut app.world),
+            acacia_core::ComponentTypeId::of::<PendingScriptFields>()
         );
     }
 

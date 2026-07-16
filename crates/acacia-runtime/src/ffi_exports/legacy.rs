@@ -83,12 +83,12 @@ fn retain_render2d_exports() {
 
 #[cfg(feature = "acacia-physics2d")]
 fn retain_physics2d_exports() {
-    retain!(acacia_scripting::ffi::physics2d::acacia_entity_get_layers_2d);
-    retain!(acacia_scripting::ffi::physics2d::acacia_entity_set_layers_2d);
-    retain!(acacia_scripting::ffi::physics2d::acacia_collision_matrix_2d_get);
-    retain!(acacia_scripting::ffi::physics2d::acacia_collision_matrix_2d_set);
-    retain!(acacia_scripting::ffi::physics2d::acacia_collision_matrix_2d_enable);
-    retain!(acacia_scripting::ffi::physics2d::acacia_collision_matrix_2d_disable);
+    retain!(acacia_physics2d::ffi::acacia_entity_get_layers_2d);
+    retain!(acacia_physics2d::ffi::acacia_entity_set_layers_2d);
+    retain!(acacia_physics2d::ffi::acacia_collision_matrix_2d_get);
+    retain!(acacia_physics2d::ffi::acacia_collision_matrix_2d_set);
+    retain!(acacia_physics2d::ffi::acacia_collision_matrix_2d_enable);
+    retain!(acacia_physics2d::ffi::acacia_collision_matrix_2d_disable);
 }
 
 #[cfg(feature = "internal-particles")]

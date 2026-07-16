@@ -13,19 +13,15 @@
 
 #![cfg(feature = "authority")]
 
-#[cfg(feature = "insecure-skip-verify")]
-use std::net::SocketAddr;
-#[cfg(feature = "insecure-skip-verify")]
+use std::net::{SocketAddr, UdpSocket};
 use std::sync::Arc;
-#[cfg(feature = "insecure-skip-verify")]
 use std::time::{Duration, Instant};
 
-#[cfg(feature = "insecure-skip-verify")]
 use acacia_app::App;
 use acacia_ecs::{LocalTransform3D, World};
-#[cfg(feature = "insecure-skip-verify")]
 use acacia_net::{
-    core::plugin::TransportChoice, AuthHandler, AuthResult, Net, NetEvent, NetPlugin, RejectReason,
+    AuthHandler, AuthResult, ClientData, JoinTicketIdentity, Net, NetEvent, NetPlugin,
+    NetworkCredentials, QuicLocalDevelopmentIdentity, RejectReason, TransportConfig,
 };
 use acacia_net::{
     ConnectionId, Health, NetworkOwner, ValidationBaseline, ValidatorRegistry, Velocity,
@@ -208,39 +204,249 @@ fn velocity_over_cap_is_clamped() {
 // ---------------------------------------------------------------------------
 
 /// Always-reject auth handler used in the reject test.
-#[cfg(feature = "insecure-skip-verify")]
 struct AlwaysReject;
-#[cfg(feature = "insecure-skip-verify")]
 impl AuthHandler for AlwaysReject {
     fn authorize(&self, _addr: SocketAddr, _token: &[u8]) -> AuthResult {
         AuthResult::Reject(RejectReason::new("test policy: deny all"))
     }
 }
 
-#[cfg(feature = "insecure-skip-verify")]
+const TEST_JOIN_TICKET: [u8; 93] = [0x5A; 93];
+
+struct AcceptTestTicket;
+
+fn accepted_client_data() -> ClientData {
+    ClientData {
+        join_ticket: Some(JoinTicketIdentity {
+            nonce: [0x31; 16],
+            subject: [0x42; 16],
+            issued_at: 100,
+            expires_at: 200,
+            claims: b"tier=gold".to_vec(),
+        }),
+    }
+}
+
+impl AuthHandler for AcceptTestTicket {
+    fn authorize(&self, _addr: SocketAddr, token: &[u8]) -> AuthResult {
+        if token == TEST_JOIN_TICKET {
+            AuthResult::Accept(accepted_client_data())
+        } else {
+            AuthResult::Reject(RejectReason::new("invalid test join ticket"))
+        }
+    }
+}
+
+fn test_credentials() -> NetworkCredentials {
+    NetworkCredentials::join_ticket(TEST_JOIN_TICKET.to_vec()).expect("test credentials")
+}
+
 fn addr(port: u16) -> SocketAddr {
     format!("127.0.0.1:{port}").parse().unwrap()
 }
 
-// W9 S-C1: uses `QuicClientInsecure`; gate behind feature.
-#[cfg(feature = "insecure-skip-verify")]
+fn available_quic_addr() -> SocketAddr {
+    let socket = UdpSocket::bind("127.0.0.1:0").expect("reserve UDP address");
+    socket.local_addr().expect("reserved UDP address")
+}
+
+#[test]
+fn two_quic_clients_receive_distinct_authoritative_server_ids() {
+    let development =
+        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let server_addr = available_quic_addr();
+
+    let mut server = App::new();
+    server.add_plugin(
+        NetPlugin::new()
+            .transport(TransportConfig::quic_server_authenticated(
+                development.server_identity(),
+                Arc::new(AcceptTestTicket),
+            ))
+            .same_thread(),
+    );
+    server
+        .world
+        .resource::<Net>()
+        .start_server(server_addr)
+        .expect("start server");
+    server.run_once();
+
+    let mut first = App::new();
+    first.add_plugin(
+        NetPlugin::new()
+            .transport(TransportConfig::quic_client_authenticated(
+                development.client_trust(),
+                test_credentials(),
+            ))
+            .same_thread(),
+    );
+    first.run_once();
+    let first_local_link = first
+        .world
+        .resource::<Net>()
+        .start_client(server_addr)
+        .expect("connect first client");
+
+    let first_deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < first_deadline {
+        server.update();
+        first.update();
+        if first.world.read_events::<NetEvent>().is_some_and(|events| {
+            events
+                .iter()
+                .any(|event| matches!(event, NetEvent::Connected { .. }))
+        }) {
+            assert!(
+                first
+                    .world
+                    .resource::<Net>()
+                    .authoritative_client_id()
+                    .is_some(),
+                "client Connected must not publish before authoritative identity assignment"
+            );
+        }
+        if first
+            .world
+            .resource::<Net>()
+            .authoritative_client_id()
+            .is_some()
+            && server.world.resource::<Net>().connections().len() == 1
+        {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let first_authoritative = first
+        .world
+        .resource::<Net>()
+        .authoritative_client_id()
+        .expect("first client identity assignment");
+
+    let mut second = App::new();
+    second.add_plugin(
+        NetPlugin::new()
+            .transport(TransportConfig::quic_client_authenticated(
+                development.client_trust(),
+                test_credentials(),
+            ))
+            .same_thread(),
+    );
+    second.run_once();
+    let second_local_link = second
+        .world
+        .resource::<Net>()
+        .start_client(server_addr)
+        .expect("connect second client");
+
+    let second_deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < second_deadline {
+        server.update();
+        first.update();
+        second.update();
+        if second
+            .world
+            .resource::<Net>()
+            .authoritative_client_id()
+            .is_some()
+            && server.world.resource::<Net>().connections().len() == 2
+        {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+
+    let second_authoritative = second
+        .world
+        .resource::<Net>()
+        .authoritative_client_id()
+        .expect("second client identity assignment");
+    let server_connections = server.world.resource::<Net>().connections();
+
+    assert_eq!(first_local_link, second_local_link);
+    assert_ne!(first_authoritative, second_authoritative);
+    assert!(server_connections.contains(&first_authoritative));
+    assert!(server_connections.contains(&second_authoritative));
+    for connection in [first_authoritative, second_authoritative] {
+        let identity = server
+            .world
+            .resource::<Net>()
+            .authenticated_identity(connection)
+            .and_then(|data| data.join_ticket)
+            .expect("authenticated principal must precede Connected");
+        assert_eq!(identity.subject, [0x42; 16]);
+        assert_eq!(identity.claims, b"tier=gold");
+    }
+    assert_ne!(
+        second_authoritative, second_local_link,
+        "the second client's ownership id must not use its endpoint-local upstream handle"
+    );
+
+    server
+        .world
+        .resource::<Net>()
+        .disconnect(first_authoritative)
+        .unwrap();
+    let disconnect_deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < disconnect_deadline {
+        server.update();
+        first.update();
+        second.update();
+        if server
+            .world
+            .resource::<Net>()
+            .authenticated_identity(first_authoritative)
+            .is_none()
+        {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(
+        server
+            .world
+            .resource::<Net>()
+            .authenticated_identity(first_authoritative)
+            .is_none(),
+        "disconnected principals must be removed from the server map"
+    );
+    assert!(
+        server
+            .world
+            .resource::<Net>()
+            .authenticated_identity(second_authoritative)
+            .is_some(),
+        "disconnecting one client must preserve every other principal"
+    );
+}
+
 #[test]
 fn auth_reject_closes_connection_before_connected_event() {
+    let development =
+        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     // Server: real QUIC, AlwaysReject auth handler.
     let server_addr = addr(34568);
     let mut server = App::new();
     let server_plugin = NetPlugin::new()
-        .transport(TransportChoice::QuicListen(server_addr))
-        .auth(Arc::new(AlwaysReject))
+        .transport(TransportConfig::quic_server_authenticated(
+            development.server_identity(),
+            Arc::new(AlwaysReject),
+        ))
         .same_thread();
     server.add_plugin(server_plugin);
+    server
+        .world
+        .resource::<Net>()
+        .start_server(server_addr)
+        .expect("start server");
     server.run_once();
 
-    // Client: real QUIC, no auth. W9 S-C1: the server presents a
-    // generated self-signed cert; use the insecure client variant.
     let mut client = App::new();
     let client_plugin = NetPlugin::new()
-        .transport(TransportChoice::QuicClientInsecure)
+        .transport(TransportConfig::quic_client_authenticated(
+            development.client_trust(),
+            test_credentials(),
+        ))
         .same_thread();
     client.add_plugin(client_plugin);
     client.run_once();

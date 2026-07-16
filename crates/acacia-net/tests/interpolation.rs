@@ -28,7 +28,7 @@ use acacia_ecs::Component;
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::interpolation::buffer::SamplingParams;
-use acacia_net::replication::ReplicationPlugin;
+use acacia_net::replication::{NetworkEntityMappings, NetworkEntityRegistry, ReplicationPlugin};
 use acacia_net::{
     ChannelKind, ConnectionId, Interpolated, InterpolationConfig, InterpolationPlugin, Net,
     NetPlugin, RenderClock, Replicated, SnapshotBuffer,
@@ -139,6 +139,10 @@ fn make_server(fabric: &LoopbackFabric, port: u16) -> App {
     rep.replicate::<Position>();
     app.add_plugin(plugin);
     app.add_plugin(rep);
+    app.world
+        .resource::<Net>()
+        .start_server(addr(port))
+        .expect("start server");
     app.run_once();
     app
 }
@@ -182,7 +186,26 @@ fn pump_until(
     false
 }
 
+fn mapped_client_entity(server: &App, client: &App, server_entity: Entity) -> Option<Entity> {
+    let network_id = server
+        .world
+        .resource::<NetworkEntityRegistry>()
+        .id_for(server_entity)?;
+    let peer = client
+        .world
+        .resource::<Net>()
+        .connections()
+        .into_iter()
+        .next()?;
+    client
+        .world
+        .resource::<NetworkEntityMappings>()
+        .resolve(peer, network_id)
+}
+
 #[path = "interpolation/buffer.rs"]
 mod buffer;
+#[path = "interpolation/lifecycle.rs"]
+mod lifecycle;
 #[path = "interpolation/runtime.rs"]
 mod runtime;

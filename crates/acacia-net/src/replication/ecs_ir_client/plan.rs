@@ -1,0 +1,185 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use acacia_core::Entity;
+use acacia_scripting_core::script_packet::RetirementIdentity;
+use acacia_scripting_core::{DynamicScriptFields, PendingScriptFields, ScriptReferenceTable};
+
+use super::super::ecs_ir_wire::EcsIrScriptKey;
+use super::super::entity::{InboundEntityLeaseState, NetworkEntityId};
+use super::super::schema::MAX_SCRIPT_SCHEMA_ROWS;
+use super::super::script::PreparedScriptApply;
+use super::super::script_reference::NetworkReferenceMap;
+use super::EcsIrClientApplyError;
+
+pub(super) struct PreparedIncoming {
+    pub(super) key: EcsIrScriptKey,
+    pub(super) apply: PreparedScriptApply,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(super) struct ScriptOwnership {
+    pub(super) direct: BTreeSet<u64>,
+    pub(super) automatic: BTreeSet<u64>,
+}
+
+impl ScriptOwnership {
+    pub(super) fn len(&self) -> usize {
+        self.direct.len() + self.automatic.len()
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.direct.is_empty() && self.automatic.is_empty()
+    }
+
+    pub(super) fn contains(&self, script_type_id: u64) -> bool {
+        self.direct.contains(&script_type_id) || self.automatic.contains(&script_type_id)
+    }
+
+    pub(super) fn all(&self) -> impl Iterator<Item = u64> + '_ {
+        self.direct.iter().chain(&self.automatic).copied()
+    }
+
+    pub(super) fn validate(&self, entity: NetworkEntityId) -> Result<(), EcsIrClientApplyError> {
+        if self
+            .direct
+            .iter()
+            .any(|script_type_id| self.automatic.contains(script_type_id))
+        {
+            return Err(EcsIrClientApplyError::CommitInvariant(
+                "direct and automatic script ownership overlap",
+            ));
+        }
+        let actual = self.len();
+        if actual > MAX_SCRIPT_SCHEMA_ROWS {
+            return Err(EcsIrClientApplyError::EntityOwnedScriptLimit {
+                entity,
+                limit: MAX_SCRIPT_SCHEMA_ROWS,
+                actual,
+            });
+        }
+        Ok(())
+    }
+}
+
+pub(super) struct BatchPlan {
+    pub(super) spawns: Vec<SpawnPlan>,
+    pub(super) despawns: Vec<DespawnPlan>,
+    pub(super) entities: Vec<EntityPlan>,
+    pub(super) has_retirements: bool,
+    pub(super) reference_mapping_updates: Vec<ReferenceMappingUpdate>,
+    pub(super) reference_mapping_count: usize,
+    pub(super) ownership_updates: Vec<OwnershipUpdate>,
+    pub(super) owned_script_count: usize,
+}
+
+impl BatchPlan {
+    pub(super) fn take_client_commit(&mut self) -> ClientCommit {
+        ClientCommit {
+            reference_mapping_updates: std::mem::take(&mut self.reference_mapping_updates),
+            reference_mapping_count: self.reference_mapping_count,
+            ownership_updates: std::mem::take(&mut self.ownership_updates),
+            owned_script_count: self.owned_script_count,
+        }
+    }
+}
+
+pub(super) type ReferenceMappingUpdate = (NetworkEntityId, Option<NetworkReferenceMap>);
+pub(super) type OwnershipUpdate = (NetworkEntityId, Option<ScriptOwnership>);
+
+pub(super) struct ClientCommit {
+    pub(super) reference_mapping_updates: Vec<ReferenceMappingUpdate>,
+    pub(super) reference_mapping_count: usize,
+    pub(super) ownership_updates: Vec<OwnershipUpdate>,
+    pub(super) owned_script_count: usize,
+}
+
+pub(super) struct ClientReferenceMappingState<'a> {
+    pub(super) peer: Option<&'a BTreeMap<NetworkEntityId, NetworkReferenceMap>>,
+    pub(super) total: usize,
+}
+
+pub(super) struct ClientOwnershipState<'a> {
+    pub(super) peer: Option<&'a BTreeMap<NetworkEntityId, ScriptOwnership>>,
+    pub(super) total: usize,
+}
+
+pub(super) struct ClientReplicationState<'a> {
+    pub(super) references: ClientReferenceMappingState<'a>,
+    pub(super) ownership: ClientOwnershipState<'a>,
+}
+
+pub(super) struct SpawnPlan {
+    pub(super) network_id: NetworkEntityId,
+    pub(super) lease: SpawnLeasePlan,
+}
+
+pub(super) struct DespawnPlan {
+    pub(super) network_id: NetworkEntityId,
+    pub(super) entity: Entity,
+    pub(super) lease_state: InboundEntityLeaseState,
+    pub(super) physical_removed: bool,
+    pub(super) cleanup: Option<EntityPlan>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum SpawnLeasePlan {
+    Reserved(Entity),
+    ExistingPhysical(Entity),
+    NewPhysical,
+}
+
+pub(super) enum EntityTarget {
+    Existing(Entity),
+    Spawn {
+        network_id: NetworkEntityId,
+        existing: Option<Entity>,
+    },
+}
+
+pub(super) struct EntityPlan {
+    pub(super) network_id: NetworkEntityId,
+    pub(super) target: EntityTarget,
+    pub(super) storage_writes: Vec<ScriptStorageWrite>,
+    pub(super) dynamic: DynamicScriptFields,
+    pub(super) dynamic_changed: bool,
+    pub(super) pending: PendingScriptFields,
+    pub(super) pending_changed: bool,
+    pub(super) removals: Vec<RemovalPlan>,
+    pub(super) references: Option<ReferencePlan>,
+    pub(super) touched_scripts: Vec<TouchedScript>,
+}
+
+pub(super) struct EntityMutationInput {
+    pub(super) incoming: Vec<PreparedIncoming>,
+    pub(super) removals: Vec<EcsIrScriptKey>,
+    pub(super) current_network_references: NetworkReferenceMap,
+    pub(super) current_ownership: ScriptOwnership,
+    pub(super) release_all: bool,
+    pub(super) physical_despawn: bool,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct TouchedScript {
+    pub(super) script_type_id: u64,
+    pub(super) packet_layout_id: u64,
+    pub(super) attachment_identity: Option<u64>,
+    pub(super) removed: bool,
+}
+
+pub(super) struct ScriptStorageWrite {
+    pub(super) script_type_id: u64,
+    pub(super) fixed_fields: Vec<u8>,
+    pub(super) insert: bool,
+    pub(super) callback_mask: acacia_scripting_core::CallbackMask,
+}
+
+pub(super) struct RemovalPlan {
+    pub(super) script_type_id: u64,
+}
+
+pub(super) struct ReferencePlan {
+    pub(super) base: Option<(acacia_scripting_core::ReferenceOwnerId, u64, u64)>,
+    pub(super) staged: ScriptReferenceTable,
+    pub(super) remove_component: bool,
+    pub(super) retirements: Vec<RetirementIdentity>,
+}

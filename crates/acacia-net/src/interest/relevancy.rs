@@ -37,6 +37,8 @@ use acacia_ecs::World;
 
 use crate::core::net::ConnectionId;
 
+pub type RelevancyPredicate = Arc<dyn Fn(&World, Entity, ConnectionId) -> bool + Send + Sync>;
+
 /// Identifies a team. Opaque `u32` newtype; game code assigns the values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TeamId(pub u32);
@@ -75,7 +77,7 @@ pub enum NetworkRelevancy {
     /// LateUpdate system).
     ///
     /// `Arc<dyn Fn>` is non-negotiable per spec §Interest.
-    Custom(Arc<dyn Fn(&World, Entity, ConnectionId) -> bool + Send + Sync>),
+    Custom(RelevancyPredicate),
 }
 
 impl Clone for NetworkRelevancy {

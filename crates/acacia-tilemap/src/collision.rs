@@ -63,7 +63,7 @@ use acacia_ecs::transform2d::LocalTransform2D;
 use acacia_ecs::world::World;
 use acacia_ecs::Component;
 use acacia_physics2d::{Collider2D, Rigidbody2D};
-use acacia_render2d::camera2d::PixelsPerUnit;
+use acacia_render2d::PixelsPerUnit;
 use glam::{UVec2, Vec2};
 
 use crate::tilemap::{iso_grid_to_local, Projection, Tilemap};

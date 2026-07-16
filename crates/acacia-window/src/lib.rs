@@ -259,6 +259,10 @@ impl Windows {
         self.states.len()
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.states.is_empty()
+    }
+
     pub fn ids(&self) -> impl Iterator<Item = WindowId> + '_ {
         self.states.keys().copied()
     }

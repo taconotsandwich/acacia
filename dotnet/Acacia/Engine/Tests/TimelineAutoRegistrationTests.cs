@@ -43,6 +43,26 @@ public class TimelineAutoRegistrationTests
         Assert.NotSame(a, b);
     }
 
+    [Fact]
+    public void PlayExitResetDropsCustomRegistrationsAndRestoresBuiltins()
+    {
+        var customId = new TrackTypeId(60_001);
+        const string customName = "PlayExitCustom";
+
+        TimelineRegistry.Register(customName, customId, static () => new MethodCallBinder());
+        TimelineClipBuilderRegistry.Register(
+            customName,
+            static (id, start, duration, _, _) => new TimelineClip(id, start, duration));
+
+        TimelineRegistry.ResetForPlayExit();
+
+        Assert.False(TimelineRegistry.IsRegistered(customId));
+        Assert.False(TimelineRegistry.TryResolveTrackType(customName, out _));
+        Assert.False(TimelineClipBuilderRegistry.IsRegistered(customName));
+        foreach (BuiltinTrackTypeId id in Enum.GetValues<BuiltinTrackTypeId>())
+            Assert.True(TimelineRegistry.IsRegistered(id.AsHandle()));
+    }
+
     /// <summary>
     /// Invoke the generated <c>GeneratedTrackBinders.Register</c> method via reflection so this
     /// test does not need <c>internal</c> visibility into the generated class.

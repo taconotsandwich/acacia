@@ -9,9 +9,7 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     const REFERENCE_NAME: &str = "ScriptTestAssembly.LifecycleReference";
     const COMPLETE_OBSERVATION: i32 = (1 << 6) - 1;
 
-    let _managed_play_guard = MANAGED_PLAY_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
     crate::retain_managed_pinvoke_exports();
     let scripts_dir = build_managed_reference_scripts();
     let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())

@@ -96,5 +96,8 @@ pub(super) fn setup_world_with_dispatcher() -> World {
     world.insert_resource(ScriptStorageEpoch::default());
     world.insert_resource(ManagedScriptStore::new());
     world.insert_resource(ScriptTypeMap::new());
+    world.insert_resource(acacia_scripting_core::ScriptDispatchScope::new(
+        run_script_dispatch_scope_dyn,
+    ));
     world
 }

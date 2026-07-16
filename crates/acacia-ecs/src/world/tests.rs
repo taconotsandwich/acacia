@@ -33,6 +33,8 @@ fn world_with_components() -> World {
     world
 }
 
+#[path = "tests/deferred_hooks.rs"]
+mod deferred_hooks;
 #[path = "tests/dynamic.rs"]
 mod dynamic;
 #[path = "tests/entity.rs"]

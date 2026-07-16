@@ -15,3 +15,7 @@ mod registration;
 mod registration_sets;
 mod teardown;
 mod teardown_reentrant;
+mod teardown_retirement;
+mod teardown_transaction;
+mod terminal_mutation;
+mod transactional_attach;

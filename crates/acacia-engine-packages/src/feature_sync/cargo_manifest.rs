@@ -56,9 +56,24 @@ pub(super) fn read_cargo_dependencies(
     manifest: &toml::Value,
 ) -> Result<BTreeMap<String, CargoDependencyInfo>, String> {
     let mut dependencies = BTreeMap::new();
-    let Some(table) = manifest.get("dependencies").and_then(toml::Value::as_table) else {
-        return Ok(dependencies);
-    };
+    if let Some(table) = manifest.get("dependencies").and_then(toml::Value::as_table) {
+        merge_cargo_dependencies(path, table, &mut dependencies)?;
+    }
+    if let Some(targets) = manifest.get("target").and_then(toml::Value::as_table) {
+        for target in targets.values() {
+            if let Some(table) = target.get("dependencies").and_then(toml::Value::as_table) {
+                merge_cargo_dependencies(path, table, &mut dependencies)?;
+            }
+        }
+    }
+    Ok(dependencies)
+}
+
+fn merge_cargo_dependencies(
+    manifest_path: &Path,
+    table: &toml::map::Map<String, toml::Value>,
+    dependencies: &mut BTreeMap<String, CargoDependencyInfo>,
+) -> Result<(), String> {
     for (name, value) in table {
         let info = match value {
             toml::Value::String(_) => CargoDependencyInfo {
@@ -79,7 +94,8 @@ pub(super) fn read_cargo_dependencies(
                     .get("path")
                     .and_then(toml::Value::as_str)
                     .map(|value| {
-                        path.parent()
+                        manifest_path
+                            .parent()
                             .unwrap_or_else(|| Path::new(""))
                             .join(value)
                             .join("Cargo.toml")
@@ -88,13 +104,31 @@ pub(super) fn read_cargo_dependencies(
             other => {
                 return Err(format!(
                     "dependency {name} in {} has unsupported TOML value {other:?}",
-                    path.display()
+                    manifest_path.display()
                 ))
             }
         };
-        dependencies.insert(name.clone(), info);
+        if let Some(existing) = dependencies.get_mut(name) {
+            existing.optional &= info.optional;
+            existing.default_features |= info.default_features;
+            if let (Some(existing_path), Some(dependency_path)) = (&existing.path, &info.path) {
+                if existing_path != dependency_path {
+                    return Err(format!(
+                        "dependency {name} in {} uses multiple local paths: {} and {}",
+                        manifest_path.display(),
+                        existing_path.display(),
+                        dependency_path.display()
+                    ));
+                }
+            }
+            if existing.path.is_none() {
+                existing.path = info.path;
+            }
+        } else {
+            dependencies.insert(name.clone(), info);
+        }
     }
-    Ok(dependencies)
+    Ok(())
 }
 
 pub(super) fn read_target_feature_names(
@@ -145,4 +179,33 @@ pub(super) fn read_cargo_features_from_text(
         parsed.insert(name.clone(), entries);
     }
     Ok(parsed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn target_specific_dependencies_are_part_of_the_manifest_model() {
+        let manifest = r#"
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+acacia-net = { path = "../acacia-net", default-features = false, optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+acacia-net = { path = "../acacia-net", default-features = false, optional = true }
+"#
+        .parse::<toml::Value>()
+        .unwrap();
+        let dependencies =
+            read_cargo_dependencies(Path::new("crates/acacia-runtime/Cargo.toml"), &manifest)
+                .unwrap();
+        let net = dependencies.get("acacia-net").unwrap();
+
+        assert!(net.optional);
+        assert!(!net.default_features);
+        assert_eq!(
+            net.path.as_deref(),
+            Some(Path::new("crates/acacia-runtime/../acacia-net/Cargo.toml"))
+        );
+    }
 }

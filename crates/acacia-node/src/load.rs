@@ -787,6 +787,11 @@ fn load_parsed(
         }
         node_file
     };
+    #[cfg(not(feature = "scripting"))]
+    let mut node_file = node_file;
+
+    crate::policy::apply_node_load_policy(world, &mut node_file);
+
     #[cfg(feature = "scripting")]
     let prepared_reference_tables =
         prepare_reference_tables(world, registry, &mut node_file.nodes)?;
@@ -1182,6 +1187,11 @@ fn instantiate_node_file_internal(
         }
         node_file
     };
+    #[cfg(not(feature = "scripting"))]
+    let mut node_file = node_file;
+
+    crate::policy::apply_node_load_policy(world, &mut node_file);
+
     #[cfg(feature = "scripting")]
     let prepared_reference_tables =
         prepare_reference_tables(world, registry, &mut node_file.nodes)?;

@@ -169,7 +169,7 @@ fn all_plugins_late_update_marker_order_is_canonical() {
         });
     // net_flush is registered by NetPlugin; just assert presence.
     assert!(
-        observed.iter().any(|s| *s == "net_flush"),
+        observed.contains(&"net_flush"),
         "expected net_flush marker to fire; observed sequence: {observed:?}"
     );
 

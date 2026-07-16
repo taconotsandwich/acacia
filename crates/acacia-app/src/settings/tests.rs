@@ -50,6 +50,27 @@ impl SettingsProvider for TestConfig {
     }
 }
 
+#[derive(Clone, Default)]
+struct RejectingConfig;
+
+impl Resource for RejectingConfig {}
+
+impl SettingsProvider for RejectingConfig {
+    const KEY: &'static str = "rejecting";
+    const DISPLAY_NAME: &'static str = "Rejecting Settings";
+
+    fn from_toml_table(_table: &toml::Table) -> Result<Self, SettingsError> {
+        Err(SettingsError::InvalidValue {
+            field: "value".to_string(),
+            message: "rejected for testing".to_string(),
+        })
+    }
+
+    fn to_toml_table(&self) -> Result<toml::Table, SettingsError> {
+        Ok(toml::Table::new())
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 struct OtherConfig {
     pub flag: bool,
@@ -249,6 +270,43 @@ fn scan_settings_dir_skips_invalid_toml() {
     let result = scan_settings_dir(dir.path());
     assert_eq!(result.len(), 1);
     assert_eq!(result[0].key, "good");
+}
+
+#[test]
+fn load_all_settings_reports_invalid_toml() {
+    let dir = tempfile::tempdir().unwrap();
+    let settings_dir = SettingsScope::Project.directory(dir.path());
+    std::fs::create_dir_all(&settings_dir).unwrap();
+    std::fs::write(settings_dir.join("broken.acaciadata"), "not = [valid").unwrap();
+    let mut world = acacia_ecs::World::new();
+
+    let report = load_all_settings(&mut world, dir.path());
+
+    assert!(!report.is_success());
+    assert!(report.summary().contains("broken.acaciadata"));
+}
+
+#[test]
+fn load_all_settings_reports_provider_errors() {
+    let dir = tempfile::tempdir().unwrap();
+    let settings_dir = SettingsScope::Project.directory(dir.path());
+    std::fs::create_dir_all(&settings_dir).unwrap();
+    std::fs::write(
+        settings_dir.join("rejecting.acaciadata"),
+        "value = \"not-an-integer\"\n",
+    )
+    .unwrap();
+    let mut world = acacia_ecs::World::new();
+    let mut registry = SettingsRegistry::new();
+    registry.register::<RejectingConfig>();
+    world.insert_resource(registry);
+
+    let report = load_all_settings(&mut world, dir.path());
+
+    assert!(!report.is_success());
+    assert!(report
+        .summary()
+        .contains("Failed to load settings 'rejecting'"));
 }
 
 #[test]

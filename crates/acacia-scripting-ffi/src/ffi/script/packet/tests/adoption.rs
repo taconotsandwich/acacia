@@ -43,6 +43,7 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
         fixture.world.resource::<ScriptStorageEpoch>().get(),
         initial_epoch
     );
+    assert!(drain_mutations(&mut fixture.world).is_empty());
 
     let fetched = exchange(transaction_header(
         Opcode::FetchPrepared,
@@ -131,6 +132,13 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
     );
     let adoption_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
     assert!(adoption_epoch > initial_epoch);
+    assert_eq!(
+        drain_mutations(&mut fixture.world).fields,
+        vec![ScriptFieldMutation {
+            owner: fixture.owner_a,
+            field_id: 1,
+        }]
+    );
 
     let reference_owner = OwnerKey::reference(
         fixture.owner_a.entity_bits,
@@ -217,6 +225,13 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
     );
     let reference_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
     assert!(reference_epoch > adoption_epoch);
+    assert_eq!(
+        drain_mutations(&mut fixture.world).fields,
+        vec![ScriptFieldMutation {
+            owner: reference_owner,
+            field_id: 2,
+        }]
+    );
 
     let retirement_graph_revision = fixture
         .world
@@ -308,4 +323,11 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
     assert!(table.is_empty());
     assert_eq!(table.owner().get(), adoption.table_owner_id);
     assert!(fixture.world.resource::<ScriptStorageEpoch>().get() > reference_epoch);
+    assert_eq!(
+        drain_mutations(&mut fixture.world).fields,
+        vec![ScriptFieldMutation {
+            owner: fixture.owner_a,
+            field_id: 1,
+        }]
+    );
 }

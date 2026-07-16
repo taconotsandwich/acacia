@@ -107,7 +107,7 @@ pub use resource::{Resource, Resources};
 pub use schedule::{
     enable_profiling, take_frame_timings, ExecutionPlacement, FixedTimestep, FrameTimingData,
     IntoSystemConfig, Phase, PhaseExecutor, Schedule, ScheduleNodeKey, SystemConfig, SystemSet,
-    SystemTimingEntry,
+    SystemTimingEntry, DEFAULT_FIXED_DELTA_SECS,
 };
 pub use system::param::{EventReader, EventWriter, Query, Res, ResMut};
 pub use system::{FunctionSystem, IntoSystem, System, SystemParam};

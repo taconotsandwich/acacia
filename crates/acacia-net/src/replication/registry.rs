@@ -35,18 +35,16 @@ pub type EncodeFullFn = Arc<dyn Fn(*const u8) -> Vec<u8> + Send + Sync>;
 /// output of `encode_full` for the same `T` or empty (meaning "no baseline").
 pub(crate) type EncodeDeltaFn = Arc<dyn Fn(*const u8, &[u8]) -> Option<Vec<u8>> + Send + Sync>;
 
-/// Decode an incoming `full == true` payload into a fresh `T`, registering
-/// the corresponding component on `world` for `entity`.
-///
-/// Returns `Err` with a human-readable message on decode/apply failure.
-pub(crate) type ApplyFullFn =
-    Arc<dyn Fn(&mut acacia_ecs::World, Entity, &[u8]) -> Result<(), String> + Send + Sync>;
+pub(crate) type PreparedComponentApply = Box<dyn FnOnce(&mut acacia_ecs::World, Entity) + Send>;
 
-/// Apply a field-mask delta to the existing component on `world`. If the
-/// component is missing, returns `Err` (the server should have sent a full
-/// snapshot first).
-pub(crate) type ApplyDeltaFn =
-    Arc<dyn Fn(&mut acacia_ecs::World, Entity, &[u8]) -> Result<(), String> + Send + Sync>;
+pub(crate) type PrepareFullFn =
+    Arc<dyn Fn(&[u8]) -> Result<PreparedComponentApply, String> + Send + Sync>;
+
+pub(crate) type PrepareDeltaFn = Arc<
+    dyn Fn(&acacia_ecs::World, Entity, &[u8]) -> Result<PreparedComponentApply, String>
+        + Send
+        + Sync,
+>;
 
 /// Per-registered-type metadata.
 pub struct ReplicatedTypeRecord {
@@ -61,10 +59,8 @@ pub struct ReplicatedTypeRecord {
     pub encode_full: EncodeFullFn,
     /// Encode a field-mask delta of a `T` vs an existing baseline byte blob.
     pub(crate) encode_delta: EncodeDeltaFn,
-    /// Apply an incoming full snapshot (server -> client first observation).
-    pub(crate) apply_full: ApplyFullFn,
-    /// Apply an incoming field-mask delta to an existing component.
-    pub(crate) apply_delta: ApplyDeltaFn,
+    pub(crate) prepare_full: PrepareFullFn,
+    pub(crate) prepare_delta: PrepareDeltaFn,
 }
 
 /// Global registry: list of all replicated component types declared by the

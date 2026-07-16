@@ -71,7 +71,7 @@ pub fn generate_lods(base: &Mesh, cfg: &LodGenConfig) -> LodGroup {
 
     // Only indexed triangle meshes can be simplified.
     let base_triangles = base.indices.len() / 3;
-    if base.indices.is_empty() || base.indices.len() % 3 != 0 || base_triangles == 0 {
+    if base.indices.is_empty() || !base.indices.len().is_multiple_of(3) || base_triangles == 0 {
         return LodGroup::new(Vec::new());
     }
 
@@ -110,7 +110,9 @@ pub fn generate_lods(base: &Mesh, cfg: &LodGenConfig) -> LodGroup {
 
         // Skip levels that are degenerate or not strictly coarser than the
         // previous emitted level (this also drops duplicate results).
-        if simplified.len() < 3 || simplified.len() % 3 != 0 || simplified.len() >= prev_index_count
+        if simplified.len() < 3
+            || !simplified.len().is_multiple_of(3)
+            || simplified.len() >= prev_index_count
         {
             continue;
         }

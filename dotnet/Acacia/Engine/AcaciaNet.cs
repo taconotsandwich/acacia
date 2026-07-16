@@ -1,7 +1,5 @@
 // Public managed networking API. Sugar layer over `SessionManager.Default`
-// (see NetSession.cs); each call routes through the corresponding
-// `NetSession` instance method to keep the multi-session escape hatch in
-// scope.
+// (see NetSession.cs); each call routes through the world-owned session.
 //
 // Authoritative spec for the C ABI this binds against:
 //   crates/acacia-net/FFI_CONTRACT.md
@@ -11,6 +9,7 @@
 // (sibling W4c agent) emits concrete instantiations at user call sites.
 
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Acacia.Engine;
 
@@ -41,8 +40,6 @@ public enum NetworkTransportKind : byte
     Unspecified = 0,
     Quic = 1,
     WebSocket = 2,
-    HttpPolling = 3,
-    Loopback = 4,
 }
 
 /// <summary>Network endpoint with an explicit transport kind.</summary>
@@ -57,6 +54,13 @@ public readonly record struct NetworkEndpoint
     {
         if (transport == NetworkTransportKind.Unspecified)
             throw new ArgumentException("Network endpoint transport must be explicit.", nameof(transport));
+        if (transport is not NetworkTransportKind.Quic and not NetworkTransportKind.WebSocket)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(transport),
+                transport,
+                "Network endpoint transport must be QUIC or WebSocket.");
+        }
         if (string.IsNullOrWhiteSpace(host))
             throw new ArgumentException("Network endpoint host must not be empty.", nameof(host));
 
@@ -64,8 +68,8 @@ public readonly record struct NetworkEndpoint
         Host = host.Trim();
         Port = port;
         Path = NormalizePath(path);
-        Secure = secure;
-        Address = port == 0 ? Host : $"{Host}:{port}";
+        Secure = transport == NetworkTransportKind.Quic || secure;
+        Address = port == 0 ? Host : FormatHostAndPort(Host, port);
     }
 
     private NetworkEndpoint(
@@ -80,7 +84,7 @@ public readonly record struct NetworkEndpoint
         Host = host;
         Port = port;
         Path = NormalizePath(path);
-        Secure = secure;
+        Secure = transport == NetworkTransportKind.Quic || secure;
         Address = address;
     }
 
@@ -95,13 +99,27 @@ public readonly record struct NetworkEndpoint
     {
         if (string.IsNullOrWhiteSpace(address))
             throw new ArgumentException("QUIC endpoint address must not be empty.", nameof(address));
+
+        string trimmed = address.Trim();
+        if (!Uri.TryCreate("quic://" + trimmed, UriKind.Absolute, out Uri? uri)
+            || string.IsNullOrWhiteSpace(uri.Host)
+            || uri.Port is < 1 or > ushort.MaxValue
+            || (uri.AbsolutePath.Length > 0 && uri.AbsolutePath != "/")
+            || uri.Query.Length != 0
+            || uri.Fragment.Length != 0
+            || uri.UserInfo.Length != 0)
+        {
+            throw new ArgumentException(
+                "QUIC endpoint address must be host:port or [IPv6]:port.",
+                nameof(address));
+        }
         return new NetworkEndpoint(
             NetworkTransportKind.Quic,
-            host: address.Trim(),
-            port: 0,
+            host: uri.Host,
+            port: (ushort)uri.Port,
             path: "",
             secure: false,
-            address: address.Trim());
+            address: FormatHostAndPort(uri.Host, (ushort)uri.Port));
     }
 
     public static NetworkEndpoint Quic(string host, ushort port) =>
@@ -125,19 +143,11 @@ public readonly record struct NetworkEndpoint
         return WebSocket(uri.Host, (ushort)port, uri.AbsolutePath, uri.Scheme == "wss");
     }
 
-    public static NetworkEndpoint HttpPolling(
-        string host,
-        ushort port,
-        string path = "/",
-        bool secure = false) =>
-        new(NetworkTransportKind.HttpPolling, host, port, path, secure);
-
     public Uri ToUri()
     {
         return Transport switch
         {
             NetworkTransportKind.WebSocket => new UriBuilder(Secure ? "wss" : "ws", Host, Port, Path).Uri,
-            NetworkTransportKind.HttpPolling => new UriBuilder(Secure ? "https" : "http", Host, Port, Path).Uri,
             _ => throw new InvalidOperationException($"Network transport {Transport} does not have a URI form."),
         };
     }
@@ -149,12 +159,89 @@ public readonly record struct NetworkEndpoint
         string trimmed = path.Trim();
         return trimmed.StartsWith("/", StringComparison.Ordinal) ? trimmed : "/" + trimmed;
     }
+
+    internal static string FormatHostAndPort(string host, ushort port)
+    {
+        string trimmed = host.Trim();
+        if (trimmed.StartsWith("[", StringComparison.Ordinal)
+            && trimmed.EndsWith("]", StringComparison.Ordinal))
+        {
+            return $"{trimmed}:{port}";
+        }
+        return System.Net.IPAddress.TryParse(trimmed, out System.Net.IPAddress? address)
+            && address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
+                ? $"[{trimmed}]:{port}"
+                : $"{trimmed}:{port}";
+    }
+
+    internal static bool IsLoopbackHost(string host)
+    {
+        string normalized = host.Trim().TrimStart('[').TrimEnd(']');
+        return string.Equals(normalized, "localhost", StringComparison.OrdinalIgnoreCase)
+            || System.Net.IPAddress.TryParse(normalized, out System.Net.IPAddress? address)
+                && System.Net.IPAddress.IsLoopback(address);
+    }
+}
+
+internal static class NetworkCredentialPolicyDefaults
+{
+    internal static NetworkCredentialTransportPolicy ForWebSocket(
+        bool secure,
+        string host,
+        NetworkCredentialTransportPolicy? requested)
+    {
+        if (requested.HasValue)
+            return requested.Value;
+        return !secure && NetworkEndpoint.IsLoopbackHost(host)
+            ? NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment
+            : NetworkCredentialTransportPolicy.RequireEncryption;
+    }
 }
 
 /// <summary>Explicit client startup options.</summary>
 public sealed class NetworkClientOptions
 {
     public required NetworkEndpoint Endpoint { get; init; }
+    public required NetworkCredentials Credentials { get; init; }
+    public QuicClientTrust? QuicTrust { get; init; }
+    public NetworkCredentialTransportPolicy CredentialTransportPolicy { get; init; } =
+        NetworkCredentialTransportPolicy.RequireEncryption;
+
+    public static NetworkClientOptions Quic(
+        NetworkEndpoint endpoint,
+        QuicClientTrust trust,
+        NetworkCredentials credentials)
+    {
+        ArgumentNullException.ThrowIfNull(trust);
+        ArgumentNullException.ThrowIfNull(credentials);
+        if (endpoint.Transport != NetworkTransportKind.Quic)
+            throw new ArgumentException("Endpoint must use QUIC.", nameof(endpoint));
+        return new NetworkClientOptions
+        {
+            Endpoint = endpoint,
+            QuicTrust = trust,
+            Credentials = credentials,
+        };
+    }
+
+    public static NetworkClientOptions WebSocket(
+        NetworkEndpoint endpoint,
+        NetworkCredentials credentials,
+        NetworkCredentialTransportPolicy? credentialTransportPolicy = null)
+    {
+        ArgumentNullException.ThrowIfNull(credentials);
+        if (endpoint.Transport != NetworkTransportKind.WebSocket)
+            throw new ArgumentException("Endpoint must use WebSocket.", nameof(endpoint));
+        return new NetworkClientOptions
+        {
+            Endpoint = endpoint,
+            Credentials = credentials,
+            CredentialTransportPolicy = NetworkCredentialPolicyDefaults.ForWebSocket(
+                endpoint.Secure,
+                endpoint.Host,
+                credentialTransportPolicy),
+        };
+    }
 }
 
 /// <summary>Explicit server startup options.</summary>
@@ -165,26 +252,48 @@ public sealed class NetworkServerOptions
     public ushort Port { get; init; }
     public string Path { get; init; } = "/";
     public bool Secure { get; init; }
+    public QuicServerIdentity? QuicIdentity { get; init; }
+    public required JoinTicketAuthenticator Authenticator { get; init; }
+    public NetworkCredentialTransportPolicy CredentialTransportPolicy { get; init; } =
+        NetworkCredentialTransportPolicy.RequireEncryption;
 
-    public static NetworkServerOptions Quic(ushort port, string host = "[::]") => new()
-    {
-        Transport = NetworkTransportKind.Quic,
-        Host = host,
-        Port = port,
-    };
+    public static NetworkServerOptions Quic(
+        ushort port,
+        QuicServerIdentity identity,
+        JoinTicketAuthenticator authenticator,
+        string host = "[::]") => new()
+        {
+            Transport = NetworkTransportKind.Quic,
+            Host = host,
+            Port = port,
+            QuicIdentity = identity ?? throw new ArgumentNullException(nameof(identity)),
+            Authenticator = authenticator ?? throw new ArgumentNullException(nameof(authenticator)),
+        };
 
     public static NetworkServerOptions WebSocket(
         ushort port,
+        JoinTicketAuthenticator authenticator,
         string host = "127.0.0.1",
         string path = "/",
-        bool secure = false) => new()
+        bool secure = false,
+        NetworkCredentialTransportPolicy? credentialTransportPolicy = null)
     {
-        Transport = NetworkTransportKind.WebSocket,
-        Host = host,
-        Port = port,
-        Path = path,
-        Secure = secure,
-    };
+        ArgumentNullException.ThrowIfNull(authenticator);
+        string resolvedHost = string.IsNullOrWhiteSpace(host) ? "127.0.0.1" : host.Trim();
+        return new NetworkServerOptions
+        {
+            Transport = NetworkTransportKind.WebSocket,
+            Host = resolvedHost,
+            Port = port,
+            Path = path,
+            Secure = secure,
+            Authenticator = authenticator,
+            CredentialTransportPolicy = NetworkCredentialPolicyDefaults.ForWebSocket(
+                secure,
+                resolvedHost,
+                credentialTransportPolicy),
+        };
+    }
 }
 
 /// <summary>
@@ -264,9 +373,10 @@ public interface INetMessage
 /// User-facing networking API. Lifecycle (<c>StartServer</c>, <c>StartClient</c>,
 /// <c>StartHost</c>, <c>Stop</c>) plus typed message <c>Send</c> /
 /// <c>OnMessage</c> hooks. All operations route through the implicit
-/// <see cref="NetSession"/> exposed by <see cref="SessionManager.Default"/>;
-/// games that need multiple peers in-process construct their own
-/// <see cref="NetSession"/> via <see cref="NetSession.Create"/>.
+/// <see cref="NetSession"/> exposed by <see cref="SessionManager.Default"/>.
+/// <see cref="NetSession.Create"/> creates independent managed-transport peers;
+/// native QUIC state belongs to an engine world, with isolated native peers in
+/// the explicit <see cref="NetSession.CreateStandalone()"/> harness.
 /// </summary>
 public static class Network
 {
@@ -280,39 +390,112 @@ public static class Network
     public static void StartHost(NetworkServerOptions options) => SessionManager.Default.StartHost(options);
 
     /// <summary>Stop the active session, disconnecting all peers.</summary>
-    public static void Stop() => SessionManager.Default.Stop();
+    public static void Stop()
+    {
+        if (SessionManager.TryGetExistingDefault(out NetSession? session))
+            session.Stop();
+    }
 
     /// <summary>True while a listening server is active in the default session.</summary>
-    public static bool IsServer => SessionManager.Default.IsServer;
+    public static bool IsServer =>
+        SessionManager.TryGetExistingDefault(out NetSession? session) && session.IsServer;
 
     /// <summary>True while a client is active in the default session.</summary>
-    public static bool IsClient => SessionManager.Default.IsClient;
+    public static bool IsClient =>
+        SessionManager.TryGetExistingDefault(out NetSession? session) && session.IsClient;
 
     /// <summary>True while both server and client roles are active (host mode).</summary>
-    public static bool IsHost => SessionManager.Default.IsHost;
+    public static bool IsHost =>
+        SessionManager.TryGetExistingDefault(out NetSession? session) && session.IsHost;
 
     /// <summary>Snapshot of currently-known connection ids in the default session.</summary>
-    public static IReadOnlyCollection<ClientId> Connections => SessionManager.Default.Connections;
+    public static IReadOnlyCollection<ClientId> Connections =>
+        SessionManager.TryGetExistingDefault(out NetSession? session)
+            ? session.Connections
+            : Array.Empty<ClientId>();
+
+    /// <summary>Retrieves the validated join-ticket principal for an accepted client.</summary>
+    public static bool TryGetAuthenticatedIdentity(
+        ClientId client,
+        out JoinTicketIdentity? identity) =>
+        TryGetAuthenticatedIdentityFromExistingSession(client, out identity);
+
+    private static bool TryGetAuthenticatedIdentityFromExistingSession(
+        ClientId client,
+        out JoinTicketIdentity? identity)
+    {
+        if (SessionManager.TryGetExistingDefault(out NetSession? session))
+            return session.TryGetAuthenticatedIdentity(client, out identity);
+        identity = null;
+        return false;
+    }
+
+    /// <summary>Detail carried by the most recently observed transport error.</summary>
+    public static string LastErrorDetail =>
+        SessionManager.TryGetExistingDefault(out NetSession? session)
+            ? session.LastErrorDetail
+            : string.Empty;
+
+    /// <summary>Whether <see cref="LastErrorDetail"/> was truncated by the native ABI.</summary>
+    public static bool LastErrorDetailTruncated =>
+        SessionManager.TryGetExistingDefault(out NetSession? session)
+        && session.LastErrorDetailTruncated;
+
+    /// <summary>Lifecycle events dropped from the engine-facing bounded queue.</summary>
+    public static ulong EngineEventsDropped =>
+        SessionManager.TryGetExistingDefault(out NetSession? session)
+            ? session.EngineEventsDropped
+            : 0;
+
+    /// <summary>Lifecycle events dropped from the managed-facing bounded queue.</summary>
+    public static ulong ManagedEventsDropped =>
+        SessionManager.TryGetExistingDefault(out NetSession? session)
+            ? session.ManagedEventsDropped
+            : 0;
 
     /// <summary>Raised once per accepted remote peer.</summary>
     public static event Action<ClientId> ClientConnected
     {
-        add => SessionManager.Default.ClientConnected += value;
-        remove => SessionManager.Default.ClientConnected -= value;
+        add
+        {
+            using IDisposable admission = ManagedServiceStartGate.Enter();
+            SessionManager.Default.ClientConnected += value;
+        }
+        remove
+        {
+            if (SessionManager.TryGetExistingDefault(out NetSession? session))
+                session.ClientConnected -= value;
+        }
     }
 
     /// <summary>Raised once per peer-loss (graceful or otherwise).</summary>
     public static event Action<ClientId, DisconnectReason> ClientDisconnected
     {
-        add => SessionManager.Default.ClientDisconnected += value;
-        remove => SessionManager.Default.ClientDisconnected -= value;
+        add
+        {
+            using IDisposable admission = ManagedServiceStartGate.Enter();
+            SessionManager.Default.ClientDisconnected += value;
+        }
+        remove
+        {
+            if (SessionManager.TryGetExistingDefault(out NetSession? session))
+                session.ClientDisconnected -= value;
+        }
     }
 
     /// <summary>Raised whenever the transport surface reports an error.</summary>
     public static event Action<ClientId, NetError> ConnectionError
     {
-        add => SessionManager.Default.ConnectionError += value;
-        remove => SessionManager.Default.ConnectionError -= value;
+        add
+        {
+            using IDisposable admission = ManagedServiceStartGate.Enter();
+            SessionManager.Default.ConnectionError += value;
+        }
+        remove
+        {
+            if (SessionManager.TryGetExistingDefault(out NetSession? session))
+                session.ConnectionError -= value;
+        }
     }
 
     /// <summary>Send a typed message to a target group.</summary>
@@ -370,7 +553,10 @@ public static class Network
     /// <see cref="NetworkIdentity.IsOwner"/> check no longer crosses the
     /// FFI on every replicated entity per tick.</para>
     /// </remarks>
-    public static ClientId LocalClientId => SessionManager.Default.LocalClientId;
+    public static ClientId LocalClientId =>
+        SessionManager.TryGetExistingDefault(out NetSession? session)
+            ? session.LocalClientId
+            : ClientId.None;
 
     /// <summary>Send generated raw payload bytes to a single connection.</summary>
     public static uint SendRaw(ClientId targetClient, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) =>
@@ -386,13 +572,14 @@ public static class Network
 }
 
 // ---------------------------------------------------------------------------
-// Multi-session escape hatch. `Network.*` is sugar over `Default`.
+// World-owned default session. `Network.*` is sugar over `Default`.
 // ---------------------------------------------------------------------------
 
 internal static class SessionManager
 {
     private static NetSession? _default;
     private static readonly object _lock = new();
+    private static readonly List<NetSession> FailedAdministrativeSessions = new();
 
     public static NetSession Default
     {
@@ -407,6 +594,15 @@ internal static class SessionManager
         }
     }
 
+    internal static bool TryGetExistingDefault([NotNullWhen(true)] out NetSession? session)
+    {
+        lock (_lock)
+        {
+            session = _default;
+            return session is not null;
+        }
+    }
+
     /// <summary>For tests / teardown: replace the default session.</summary>
     internal static void ResetDefault(NetSession? replacement = null)
     {
@@ -415,6 +611,70 @@ internal static class SessionManager
             var existing = _default;
             existing?.Dispose();
             _default = replacement;
+        }
+    }
+
+    internal static bool ResetForPlayExit()
+    {
+        NetSession[] retained;
+        lock (_lock)
+        {
+            _default = null;
+            retained = FailedAdministrativeSessions.ToArray();
+            FailedAdministrativeSessions.Clear();
+        }
+
+        bool succeeded = true;
+        foreach (NetSession session in retained
+            .Concat(NetPump.TakeAllForPlayExit())
+            .Distinct())
+        {
+            if (!session.AbandonForPlayExit())
+            {
+                succeeded = false;
+                lock (_lock)
+                    FailedAdministrativeSessions.Add(session);
+            }
+        }
+        return succeeded;
+    }
+
+    internal static bool QuiesceManagedBackendsForPlayExit()
+    {
+        NetSession[] sessions;
+        lock (_lock)
+        {
+            IEnumerable<NetSession> tracked = FailedAdministrativeSessions
+                .Concat(NetPump.SnapshotForPlayExit());
+            if (_default is not null)
+                tracked = tracked.Append(_default);
+            sessions = tracked.Distinct().ToArray();
+        }
+        bool succeeded = true;
+        foreach (NetSession session in sessions)
+        {
+            try
+            {
+                succeeded &= session.QuiesceManagedBackendForPlayExit();
+            }
+            catch
+            {
+                succeeded = false;
+            }
+        }
+        return succeeded;
+    }
+
+    internal static bool CanBeginPlayGeneration
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _default is null
+                    && FailedAdministrativeSessions.Count == 0
+                    && NetPump.IsEmpty;
+            }
         }
     }
 }

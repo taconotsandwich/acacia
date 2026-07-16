@@ -254,7 +254,7 @@ pub(crate) fn indexed_handles_for_entity(
             };
             Some(
                 index
-                    .handles_for_entity(store, entity, enabled_only)
+                    .handles_for_entity(world, store, entity, enabled_only)
                     .unwrap_or_default(),
             )
         })

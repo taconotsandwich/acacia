@@ -112,6 +112,12 @@ pub struct SceneColorTarget {
 
 impl Resource for SceneColorTarget {}
 
+#[cfg(target_arch = "wasm32")]
+unsafe impl Send for SceneColorTarget {}
+
+#[cfg(target_arch = "wasm32")]
+unsafe impl Sync for SceneColorTarget {}
+
 impl SceneColorTarget {
     /// Create the pyramid texture, its build pipelines, and all cacheable
     /// bind groups. `scene_color_bg_layout` is

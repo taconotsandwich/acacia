@@ -10,8 +10,11 @@
 
 pub mod auth;
 pub mod channel;
+mod clock;
 pub mod codec;
 pub mod error;
+pub mod join_ticket;
+pub mod limits;
 pub mod message;
 pub mod net;
 pub mod plugin;

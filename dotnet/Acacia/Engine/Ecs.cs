@@ -35,6 +35,15 @@ internal static class Ecs
         return 0;
     }
 
+    internal static void ResetForPlayExit()
+    {
+        foreach (Type type in TypeIdByType.Keys)
+        {
+            if (type.Assembly.IsCollectible)
+                TypeIdByType.TryRemove(type, out _);
+        }
+    }
+
     /// <summary>Return whether the entity has raw ECS data of type <typeparamref name="T"/>.</summary>
     internal static bool HasData<T>(EntityRef entity) where T : unmanaged
     {

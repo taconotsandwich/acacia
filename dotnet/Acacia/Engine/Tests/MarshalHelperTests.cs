@@ -16,8 +16,13 @@ internal partial class MarshalHelperTestBehaviour : AcaciaScript
     public int Value { get; set; }
 }
 
-public class MarshalHelperTests
+public class MarshalHelperTests : IDisposable
 {
+    public void Dispose()
+    {
+        PlayModeRuntime.ResetManagedPlayForTests();
+    }
+
     [Fact]
     public void Alloc_And_GetBehaviour_RoundTrip()
     {
@@ -41,5 +46,19 @@ public class MarshalHelperTests
     public void Free_Zero_Does_Not_Throw()
     {
         MarshalHelper.Free(0);
+    }
+
+    [Fact]
+    public void PlayExitDrainsHandlesMissingFromActiveRegistry()
+    {
+        PlayModeRuntime.InvokeExit();
+        ulong handle = MarshalHelper.Alloc(new MarshalHelperTestBehaviour());
+
+        Assert.Equal(1, MarshalHelper.AllocatedCount);
+        PlayModeRuntime.InvokeExit();
+
+        Assert.Null(MarshalHelper.GetBehaviour(handle));
+        Assert.Equal(0, MarshalHelper.AllocatedCount);
+        Assert.Equal(0, PlayModeRuntime.ActiveGCHandleCount);
     }
 }

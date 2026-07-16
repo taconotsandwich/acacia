@@ -628,11 +628,11 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             "types");
 
         int schemaVersion = root.GetProperty("schemaVersion").GetInt32();
-        if (schemaVersion != 5)
+        if (schemaVersion != 6)
         {
             throw new WeaverException(
                 $"unsupported ECS field manifest schema version {schemaVersion}; the weaver targets " +
-                "schema version 5. The source generator and the weaver are out of step.");
+                "schema version 6. The source generator and the weaver are out of step.");
         }
 
         JsonElement typeList = root.GetProperty("types");
@@ -744,6 +744,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     "size",
                     "align",
                     "typeTag",
+                    "replicated",
+                    "predict",
                     "hasInitializer",
                     "defaultValue",
                     "aliases",
@@ -769,6 +771,9 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     fieldElement, "size", $"ECS fixed field '{fullName}.{name}'");
                 int align = ReadInt32Property(
                     fieldElement, "align", $"ECS fixed field '{fullName}.{name}'");
+                bool replicated = fieldElement.GetProperty("replicated").GetBoolean();
+                bool predict = fieldElement.GetProperty("predict").GetBoolean();
+                ValidateReplicationPolicy(fullName, name, isReferenceType, replicated, predict);
                 ManifestReferenceContract? referenceContract = ParseReferenceContract(
                     fieldElement.GetProperty("referenceContract"),
                     typeTag == SerializedReferenceRidTypeTag,
@@ -802,6 +807,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     size,
                     align,
                     typeTag,
+                    replicated,
+                    predict,
                     fieldElement.GetProperty("hasInitializer").GetBoolean(),
                     defaultValue,
                     referenceContract));
@@ -820,6 +827,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     "valueTag",
                     "elementTag",
                     "keyTag",
+                    "replicated",
+                    "predict",
                     "hasInitializer",
                     "defaultValue",
                     "aliases",
@@ -829,6 +838,9 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                     "valueLayout");
                 string name = fieldElement.GetProperty("name").GetString()
                     ?? throw new WeaverException($"ECS dynamic field in {fullName} is missing name.");
+                bool replicated = fieldElement.GetProperty("replicated").GetBoolean();
+                bool predict = fieldElement.GetProperty("predict").GetBoolean();
+                ValidateReplicationPolicy(fullName, name, isReferenceType, replicated, predict);
                 IReadOnlyList<string> memberPath = ReadMemberPath(
                     fieldElement, fullName, "dynamic field");
                 ValidateManifestMemberName(fullName, "dynamic field", name, memberPath);
@@ -849,6 +861,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                         fieldElement, "elementTag", $"ECS dynamic field '{fullName}.{name}'"),
                     ReadByteProperty(
                         fieldElement, "keyTag", $"ECS dynamic field '{fullName}.{name}'"),
+                    replicated,
+                    predict,
                     fieldElement.GetProperty("hasInitializer").GetBoolean(),
                     fieldElement.GetProperty("defaultValue").Clone(),
                     ReadAggregateLayout(
@@ -970,6 +984,25 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         return new ParsedManifest(types, referenceTypes);
     }
 
+    private static void ValidateReplicationPolicy(
+        string owner,
+        string field,
+        bool isReferenceType,
+        bool replicated,
+        bool predict)
+    {
+        if (predict && !replicated)
+        {
+            throw new WeaverException(
+                $"ECS field '{owner}.{field}' enables prediction without replication.");
+        }
+        if (isReferenceType && replicated)
+        {
+            throw new WeaverException(
+                $"ECS reference field '{owner}.{field}' cannot declare owner replication policy.");
+        }
+    }
+
     private static void RequireExactProperties(
         JsonElement element,
         string site,
@@ -986,13 +1019,13 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             if (!actual.Add(property.Name))
             {
                 throw new WeaverException(
-                    $"{site} repeats property '{property.Name}'; schema version 5 requires exact, " +
+                    $"{site} repeats property '{property.Name}'; schema version 6 requires exact, " +
                     "duplicate-free objects.");
             }
             if (!expected.Contains(property.Name))
             {
                 throw new WeaverException(
-                    $"{site} contains unexpected property '{property.Name}'; schema version 5 " +
+                    $"{site} contains unexpected property '{property.Name}'; schema version 6 " +
                     $"allows exactly: {string.Join(", ", expectedProperties)}.");
             }
         }
@@ -1093,7 +1126,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             pathElement.ValueKind != JsonValueKind.Array)
         {
             throw new WeaverException(
-                $"ECS {role} in {fullName} is missing memberPath; schema version 5 requires an " +
+                $"ECS {role} in {fullName} is missing memberPath; schema version 6 requires an " +
                 "exact CLR member path.");
         }
 
@@ -1164,7 +1197,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         if (!string.Equals(name, expected, StringComparison.Ordinal))
         {
             throw new WeaverException(
-                $"ECS {role} in {fullName} has name '{name}', but schema version 5 requires name " +
+                $"ECS {role} in {fullName} has name '{name}', but schema version 6 requires name " +
                 $"to equal its exact memberPath '{expected}'. The generated manifest and compiled " +
                 "assembly are out of step; rebuild.");
         }
@@ -1182,7 +1215,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             layoutElement.ValueKind != JsonValueKind.Array)
         {
             throw new WeaverException(
-                $"ECS dynamic field in {fullName} is missing {propertyName}; schema version 5 requires " +
+                $"ECS dynamic field in {fullName} is missing {propertyName}; schema version 6 requires " +
                 "all aggregate role layouts to be explicit arrays.");
         }
 
@@ -8548,12 +8581,14 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     private sealed record ManifestField(
         string Name, IReadOnlyList<string> MemberPath, IReadOnlyList<string> Aliases,
         int Size, int Align, byte Tag,
+        bool Replicated, bool Predict,
         bool HasInitializer, JsonElement DefaultValue,
         ManifestReferenceContract? ReferenceContract);
 
     private sealed record ManifestDynamicField(
         string Name, IReadOnlyList<string> MemberPath, IReadOnlyList<string> Aliases,
         int Kind, byte ValueTag, byte ElementTag, byte KeyTag,
+        bool Replicated, bool Predict,
         bool HasInitializer, JsonElement DefaultValue,
         IReadOnlyList<ManifestLayoutLeaf> ElementLayout,
         IReadOnlyList<ManifestLayoutLeaf> KeyLayout,

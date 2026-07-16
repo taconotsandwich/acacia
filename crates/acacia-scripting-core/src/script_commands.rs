@@ -14,6 +14,7 @@ pub use apply::apply_core_commands;
 #[derive(Debug)]
 pub enum CoreCommand {
     Despawn(Entity),
+    DespawnRecursive(Entity),
     SetParent {
         child: Entity,
         parent: Entity,
@@ -115,6 +116,10 @@ pub fn take_commands() -> Vec<CoreCommand> {
         drained.extend(commands.drain(..));
         drained
     })
+}
+
+pub fn clear_commands() {
+    COMMANDS.with(|commands| commands.borrow_mut().clear());
 }
 
 /// Push a domain-specific deferred world mutation that does not belong in

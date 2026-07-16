@@ -1,0 +1,170 @@
+use std::num::NonZeroU64;
+
+use acacia_core::Entity;
+use acacia_scripting_core::reference_table::ReferenceTableError;
+use thiserror::Error;
+
+use crate::core::net::ConnectionId;
+
+use super::super::entity::{NetworkEntityError, NetworkEntityId};
+use super::super::script::ScriptReplicationError;
+use super::super::script_reference::ScriptReferenceCompositionError;
+
+#[derive(Debug, Error)]
+pub enum EcsIrClientApplyError {
+    #[error("ECS IR sequence from peer {peer:?} replayed {actual} after {previous}")]
+    SequenceReplay {
+        peer: ConnectionId,
+        previous: NonZeroU64,
+        actual: NonZeroU64,
+    },
+    #[error("ECS IR sequence from peer {peer:?} has a gap: expected {expected}, got {actual}")]
+    SequenceGap {
+        peer: ConnectionId,
+        expected: NonZeroU64,
+        actual: NonZeroU64,
+    },
+    #[error("ECS IR sequence space for peer {peer:?} is exhausted")]
+    SequenceExhausted { peer: ConnectionId },
+    #[error("ECS IR client peer count exceeds the limit {limit}")]
+    PeerLimit { limit: usize },
+    #[error("ECS IR client network-reference entity count exceeds the per-peer limit {limit}")]
+    ReferenceEntityLimit { limit: usize },
+    #[error(
+        "ECS IR client network-reference mappings would use {actual}, exceeding the aggregate limit {limit}"
+    )]
+    ReferenceMappingLimit { limit: usize, actual: usize },
+    #[error("the installed script dispatch scope rejected the ECS IR operation")]
+    DispatchScopeRejected,
+    #[error("the installed script dispatch scope did not invoke the ECS IR operation")]
+    DispatchScopeInvocation,
+    #[error("ECS IR client managed mutation requires ScriptDispatchScope")]
+    MissingDispatchScope,
+    #[error("ECS IR client mutation cannot reenter active managed dispatch {serial}")]
+    ManagedDispatchReentry { serial: u64 },
+    #[error("ECS IR client requires NetworkEntityMappings")]
+    MissingMappings,
+    #[error("ECS IR client requires ScriptTypeMap")]
+    MissingScriptTypes,
+    #[error("ECS IR client requires FieldMapResource")]
+    MissingFieldMap,
+    #[error("ECS IR client requires ManagedScriptStore")]
+    MissingManagedScriptStore,
+    #[error("ECS IR client has active script ownership but no compiled cleanup schema")]
+    MissingCleanupSchema,
+    #[error(
+        "ECS IR cleanup schema changed after ownership was recorded: registration {compiled_registration}->{active_registration}, field map {compiled_field_map}->{active_field_map}"
+    )]
+    CleanupSchemaChanged {
+        compiled_registration: u64,
+        active_registration: u64,
+        compiled_field_map: u64,
+        active_field_map: u64,
+    },
+    #[error(
+        "script registration changed after catalog discovery: catalog {catalog}, active {active}"
+    )]
+    RegistrationRevisionMismatch { catalog: u64, active: u64 },
+    #[error("script snapshots are not strictly sorted at index {index}")]
+    NonCanonicalScriptOrder { index: usize },
+    #[error(
+        "script {script_type_id:#018x} on network entity {entity:?} is both updated and removed"
+    )]
+    ConflictingScriptMutation {
+        entity: NetworkEntityId,
+        script_type_id: u64,
+    },
+    #[error("network entity {0:?} is not mapped and is not spawned by this batch")]
+    UnknownNetworkEntity(NetworkEntityId),
+    #[error("network entity {0:?} is already mapped and cannot be spawned again")]
+    DuplicateSpawn(NetworkEntityId),
+    #[error("network entity {0:?} is reserved and cannot receive state without hydration")]
+    UnhydratedReservedEntity(NetworkEntityId),
+    #[error("network entity {network_id:?} resolves to dead local entity {entity:?}")]
+    DeadMappedEntity {
+        network_id: NetworkEntityId,
+        entity: Entity,
+    },
+    #[error("network entity {0:?} carries script state while being despawned")]
+    StateForDespawn(NetworkEntityId),
+    #[error(
+        "network script {script_type_id:#018x} collides with local script state on entity {entity:?}"
+    )]
+    LocalScriptCollision {
+        entity: NetworkEntityId,
+        script_type_id: u64,
+    },
+    #[error(
+        "script {script_type_id:#018x} on network entity {entity:?} is not directly owned by ECS IR"
+    )]
+    UnownedScriptRemoval {
+        entity: NetworkEntityId,
+        script_type_id: u64,
+    },
+    #[error("network entity {0:?} has no ECS IR script ownership state")]
+    MissingScriptOwnership(NetworkEntityId),
+    #[error(
+        "ECS IR client owned-script count would use {actual}, exceeding the aggregate limit {limit}"
+    )]
+    OwnedScriptLimit { limit: usize, actual: usize },
+    #[error(
+        "network entity {entity:?} owns {actual} scripts, exceeding the per-entity limit {limit}"
+    )]
+    EntityOwnedScriptLimit {
+        entity: NetworkEntityId,
+        limit: usize,
+        actual: usize,
+    },
+    #[error("script {script_type_id:#018x} has conflicting non-network pending storage")]
+    PendingStorageConflict { script_type_id: u64 },
+    #[error("script type {script_type_id:#018x} has no committed runtime metadata")]
+    MissingScriptMetadata { script_type_id: u64 },
+    #[error("script type {script_type_id:#018x} has no field-map metadata")]
+    MissingScriptFieldMap { script_type_id: u64 },
+    #[error("script type {script_type_id:#018x} has no valid packet layout metadata")]
+    MissingScriptPacketLayout { script_type_id: u64 },
+    #[error("script type {script_type_id:#018x} has inconsistent fixed storage metadata")]
+    FixedStorageMetadata { script_type_id: u64 },
+    #[error("script type {script_type_id:#018x} is missing fixed storage on {entity:?}")]
+    MissingFixedStorage {
+        entity: NetworkEntityId,
+        script_type_id: u64,
+    },
+    #[error("script type {script_type_id:#018x} dynamic field {field_name:?} has no default")]
+    MissingDynamicDefault {
+        script_type_id: u64,
+        field_name: String,
+    },
+    #[error("script {script_type_id:#018x} requires unknown script {required_type_id:#018x}")]
+    UnknownRequiredScript {
+        script_type_id: u64,
+        required_type_id: u64,
+    },
+    #[error("required script graph contains a cycle at {script_type_id:#018x}")]
+    RequiredScriptCycle { script_type_id: u64 },
+    #[error(
+        "script {script_type_id:#018x} requires missing script {required_type_id:#018x} after this batch"
+    )]
+    MissingRequiredScript {
+        script_type_id: u64,
+        required_type_id: u64,
+    },
+    #[error("script reference storage is missing for entity {0:?}")]
+    MissingReferenceTable(NetworkEntityId),
+    #[error("script reference retirement requires a managed dispatcher")]
+    MissingRetirementDispatcher,
+    #[error("script storage epoch is exhausted")]
+    StorageEpochExhausted,
+    #[error("ECS IR commit invariant failed: {0}")]
+    CommitInvariant(&'static str),
+    #[error("required scripting storage component {0} is not registered")]
+    MissingStorageComponent(&'static str),
+    #[error(transparent)]
+    NetworkEntity(#[from] NetworkEntityError),
+    #[error(transparent)]
+    Script(#[from] ScriptReplicationError),
+    #[error(transparent)]
+    ScriptReference(#[from] ScriptReferenceCompositionError),
+    #[error(transparent)]
+    ReferenceTable(#[from] ReferenceTableError),
+}

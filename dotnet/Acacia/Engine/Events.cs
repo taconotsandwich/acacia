@@ -4,6 +4,7 @@ namespace Acacia.Engine;
 public static class Events
 {
     private static readonly List<Action> _swapActions = new();
+    private static readonly List<Action> _clearActions = new();
     private static readonly List<WeakReference<AcaciaScript>> _scripts = new();
     private static readonly object _gate = new();
     private static int _registrationGeneration = 1;
@@ -101,13 +102,21 @@ public static class Events
     }
 
     internal static void ClearForTests()
+        => Clear();
+
+    internal static void Clear()
     {
+        Action[] clearActions;
         lock (_gate)
         {
+            clearActions = _clearActions.ToArray();
             _swapActions.Clear();
+            _clearActions.Clear();
             _scripts.Clear();
             _registrationGeneration++;
         }
+        foreach (Action clear in clearActions)
+            clear();
     }
 
     private static class EventTypeSlot<T>
@@ -123,6 +132,7 @@ public static class Events
             {
                 EventTypeSlot<T>.Generation = _registrationGeneration;
                 _swapActions.Add(EventBus<T>.SwapAndDispatch);
+                _clearActions.Add(EventBus<T>.Clear);
             }
         }
     }

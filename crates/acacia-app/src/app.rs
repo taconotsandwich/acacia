@@ -1,13 +1,17 @@
 use acacia_ecs::{Schedule, World};
 
 mod builder;
+mod exit;
 mod native_plugins;
 mod runtime;
+mod shutdown;
 
+pub use exit::AppExit;
 #[cfg(not(target_arch = "wasm32"))]
 pub use native_plugins::{DylibRegistry, DylibWatcher};
 pub use native_plugins::{PluginLibraryNotifier, PluginRegisterFn, PluginUnregisterFn};
 pub use runtime::TickPanic;
+pub use shutdown::{ShutdownFailure, ShutdownHookFailure, ShutdownHookFailureKind};
 
 /// The root engine object. Owns the World and Schedule, provides a builder
 /// API for adding plugins, systems, resources, and events.
@@ -17,5 +21,4 @@ pub struct App {
 }
 
 #[cfg(test)]
-#[path = "app/tests.rs"]
 mod tests;

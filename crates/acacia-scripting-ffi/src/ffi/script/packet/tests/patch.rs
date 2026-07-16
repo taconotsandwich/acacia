@@ -99,6 +99,13 @@ fn patch_script_and_reference_responses_are_exact_and_failures_are_atomic() {
     );
     let changed_epoch = patched.header().storage_epoch;
     assert!(changed_epoch > initial_epoch);
+    assert_eq!(
+        drain_mutations(&mut fixture.world).fields,
+        vec![ScriptFieldMutation {
+            owner: fixture.owner_a,
+            field_id: 3,
+        }]
+    );
 
     let no_op = exchange(patch_packet(fixture.owner_a, 2, 3, 2, &label, 541));
     let no_op_revision = no_op
@@ -146,6 +153,7 @@ fn patch_script_and_reference_responses_are_exact_and_failures_are_atomic() {
         fixture.world.resource::<ScriptStorageEpoch>().get(),
         changed_epoch
     );
+    assert!(drain_mutations(&mut fixture.world).is_empty());
 
     let reference_graph = fixture
         .world
@@ -176,6 +184,13 @@ fn patch_script_and_reference_responses_are_exact_and_failures_are_atomic() {
         .get(acacia_scripting_core::ReferenceId::new(reference_owner.reference_id).unwrap())
         .unwrap();
     assert_eq!(&entry.fixed()[..4], &42i32.to_le_bytes());
+    assert_eq!(
+        drain_mutations(&mut fixture.world).fields,
+        vec![ScriptFieldMutation {
+            owner: reference_owner,
+            field_id: 1,
+        }]
+    );
 
     let before_limit_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
     let before_limit_fixed = fixture.fixed_a();
@@ -206,4 +221,51 @@ fn patch_script_and_reference_responses_are_exact_and_failures_are_atomic() {
         fixture.world.resource::<ScriptStorageEpoch>().get(),
         before_limit_epoch
     );
+    assert!(drain_mutations(&mut fixture.world).is_empty());
+
+    let mut values = 1i32.to_le_bytes().to_vec();
+    values.extend_from_slice(&7i32.to_le_bytes());
+    let collection = exchange(patch_packet(fixture.owner_a, 2, 4, 1, &values, 546));
+    assert_eq!(collection.header().status, PacketStatus::Ok);
+    assert_eq!(
+        drain_mutations(&mut fixture.world).fields,
+        vec![ScriptFieldMutation {
+            owner: fixture.owner_a,
+            field_id: 4,
+        }]
+    );
+}
+
+#[test]
+fn mutations_for_two_script_types_on_one_entity_remain_isolated() {
+    let mut fixture = Fixture::new(true);
+    let owner_b = fixture.owner_b.unwrap();
+    let world_ptr = &mut fixture.world as *mut World;
+    let _guard = enter_world_ptr(world_ptr).unwrap();
+
+    let first_label = vec![1, 0, 0, 0, b'a'];
+    let second_label = vec![1, 0, 0, 0, b'b'];
+    assert_eq!(
+        exchange(patch_packet(fixture.owner_a, 1, 3, 1, &first_label, 547))
+            .header()
+            .status,
+        PacketStatus::Ok
+    );
+    assert_eq!(
+        exchange(patch_packet(owner_b, 1, 3, 1, &second_label, 548))
+            .header()
+            .status,
+        PacketStatus::Ok
+    );
+
+    let batch = drain_mutations(&mut fixture.world);
+    assert_eq!(batch.fields.len(), 2);
+    assert!(batch.fields.contains(&ScriptFieldMutation {
+        owner: fixture.owner_a,
+        field_id: 3,
+    }));
+    assert!(batch.fields.contains(&ScriptFieldMutation {
+        owner: owner_b,
+        field_id: 3,
+    }));
 }

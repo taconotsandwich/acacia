@@ -10,42 +10,31 @@
 //!
 //! [`ScriptingPlugin`]: crate::ScriptingPlugin
 
+use std::any::Any;
+use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+
 use acacia_core::Entity;
-use acacia_ecs::{Resource, World};
+use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_dispatch::{dispatch_controls, DispatchControlBatch};
 use acacia_scripting_core::script_teardown::{
-    collect_entity_script_teardown, fire_entity_reference_teardown,
+    collect_entity_script_teardown, fire_entity_reference_teardown, is_script_entity_retiring,
+    with_script_entity_retiring, ScriptTeardownObserverInstalled,
 };
-use std::any::Any;
-use std::collections::HashSet;
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
 use super::guards::DeferredDispatchGuard;
 use crate::lifecycle_graph::dispatch_lifecycle_teardown;
 
-#[derive(Default)]
-struct ScriptTeardownState {
-    retiring_entities: HashSet<Entity>,
-}
+mod state;
 
-impl Resource for ScriptTeardownState {}
+pub use state::{begin_managed_play_teardown, end_managed_play_teardown};
+pub(crate) use state::{
+    begin_script_retirement, clear_script_teardown_state, finish_script_retirement,
+    is_managed_play_teardown_active, is_script_retiring,
+};
 
 pub(crate) fn is_entity_retiring(world: &World, entity: Entity) -> bool {
-    world
-        .get_resource::<ScriptTeardownState>()
-        .is_some_and(|state| state.retiring_entities.contains(&entity))
-}
-
-fn mark_entity_retiring(world: &mut World, entity: Entity) {
-    let mut state = world
-        .remove_resource::<ScriptTeardownState>()
-        .unwrap_or_default();
-    state
-        .retiring_entities
-        .retain(|candidate| world.is_alive(*candidate));
-    state.retiring_entities.insert(entity);
-    world.insert_resource(state);
+    is_script_entity_retiring(world, entity)
 }
 
 /// Register the script-teardown despawn observer on `world`.
@@ -54,7 +43,14 @@ fn mark_entity_retiring(world: &mut World, entity: Entity) {
 /// world) calls this exactly once at setup, mirroring where the `ScriptDispatcher`
 /// resource is installed.
 pub fn install_script_teardown_observer(world: &mut World) {
+    if world
+        .get_resource::<ScriptTeardownObserverInstalled>()
+        .is_some()
+    {
+        return;
+    }
     world.register_despawn_observer(run_despawn_teardown);
+    world.insert_resource(ScriptTeardownObserverInstalled);
 }
 
 /// Fire managed script teardown for one entity that is about to be despawned.
@@ -79,47 +75,49 @@ pub fn install_script_teardown_observer(world: &mut World) {
 ///   further entities and re-enter this observer) runs in a clean context.
 fn run_despawn_teardown(world: &mut World, entity: Entity) {
     let entity_bits = ((entity.generation() as u64) << 32) | entity.index() as u64;
-    let revisions_before = world
-        .get_resource::<acacia_scripting_core::ManagedScriptStore>()
-        .map(acacia_scripting_core::ManagedScriptStore::revisions)
-        .unwrap_or_default();
-    mark_entity_retiring(world, entity);
-    let mut failure = None;
-    match world_ptr::enter_world_ptr(world as *mut World) {
-        Some(guard) => {
-            // Situation (b): no ambient dispatch context. Bracket the managed
-            // callbacks with a dispatch window + deferred mode, then flush.
-            {
-                let _deferred = DeferredDispatchGuard::enter();
+    with_script_entity_retiring(world, entity, |world| {
+        let different_world_is_active = world_ptr::has_active_world_ptr()
+            && !world_ptr::is_active_world_ptr(world as *const World);
+        if different_world_is_active
+            && acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback(world)
+        {
+            panic!(
+                "managed despawn teardown cannot run while a different World FFI context is active"
+            );
+        }
+        let revisions_before = world
+            .get_resource::<acacia_scripting_core::ManagedScriptStore>()
+            .map(acacia_scripting_core::ManagedScriptStore::revisions)
+            .unwrap_or_default();
+        let mut failure = None;
+        match world_ptr::enter_world_ptr(world as *mut World) {
+            Some(guard) => {
+                {
+                    let _deferred = DeferredDispatchGuard::enter();
+                    run_entity_teardown_payload(world, entity, entity_bits, &mut failure);
+                    preserve_first_panic(&mut failure, || {
+                        super::index::remove_indexed_entity(world, entity, revisions_before);
+                    });
+                }
+                drop(guard);
+                if failure.is_none() {
+                    preserve_first_panic(&mut failure, || {
+                        super::sequential::flush_script_commands(world);
+                    });
+                }
+            }
+            None => {
                 run_entity_teardown_payload(world, entity, entity_bits, &mut failure);
                 preserve_first_panic(&mut failure, || {
                     super::index::remove_indexed_entity(world, entity, revisions_before);
                 });
             }
-            // Close the dispatch window (clear the world pointer, exit deferred)
-            // before flushing so any despawns triggered by the flush re-enter
-            // this observer cleanly rather than nesting inside the window.
-            drop(guard);
-            if failure.is_none() {
-                preserve_first_panic(&mut failure, || {
-                    super::sequential::flush_script_commands(world);
-                });
-            }
         }
-        None => {
-            // Situation (a): already inside an FFI dispatch holding the world
-            // pointer under an exclusive borrow. Fire directly; re-entrant world
-            // access is blocked by that borrow, matching detach.
-            run_entity_teardown_payload(world, entity, entity_bits, &mut failure);
-            preserve_first_panic(&mut failure, || {
-                super::index::remove_indexed_entity(world, entity, revisions_before);
-            });
+        if let Some(payload) = failure {
+            crate::lifecycle_graph::abort_lifecycle_dispatch(world);
+            resume_unwind(payload);
         }
-    }
-    if let Some(payload) = failure {
-        crate::lifecycle_graph::abort_lifecycle_dispatch(world);
-        resume_unwind(payload);
-    }
+    });
 }
 
 fn run_entity_teardown_payload(
@@ -132,7 +130,12 @@ fn run_entity_teardown_payload(
         let teardown = collect_entity_script_teardown(world, entity);
         if !teardown.is_empty() {
             let (disable, destroy) = teardown.into_entries();
-            dispatch_lifecycle_teardown(world, disable, destroy);
+            let accepted = dispatch_lifecycle_teardown(world, disable, destroy);
+            if !accepted
+                && acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback(world)
+            {
+                panic!("managed script teardown dispatch was rejected");
+            }
         }
     });
     preserve_first_panic(failure, || {
@@ -151,10 +154,18 @@ fn run_entity_teardown_payload(
         }
     });
     preserve_first_panic(failure, || {
-        dispatch_controls(
+        if acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(world) {
+            return;
+        }
+        let accepted = dispatch_controls(
             world,
             &[DispatchControlBatch::EntityDestroyed { entity_bits }],
         );
+        if !accepted
+            && acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback(world)
+        {
+            panic!("managed entity-destroyed notification dispatch was rejected");
+        }
     });
 }
 

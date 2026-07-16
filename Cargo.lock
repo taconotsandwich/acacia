@@ -282,6 +282,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-dev-bundle",
  "acacia-engine-packages",
+ "libc",
  "serde_json",
  "tempfile",
  "toml 0.8.23",
@@ -472,6 +473,7 @@ dependencies = [
  "image 0.25.10",
  "tempfile",
  "toml 0.8.23",
+ "tracing",
  "uuid",
 ]
 
@@ -607,6 +609,25 @@ dependencies = [
  "tracing",
  "web-sys",
  "wgpu",
+]
+
+[[package]]
+name = "acacia-http"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-ecs",
+ "acacia-node",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "bytes",
+ "http",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -896,18 +917,22 @@ dependencies = [
  "criterion",
  "flume",
  "glam 0.30.10",
+ "hmac",
  "lz4_flex",
  "proptest",
  "quinn",
  "rcgen",
  "rustls",
  "serde",
+ "sha2",
  "thiserror 2.0.18",
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "web-time",
  "webpki-roots",
  "xxhash-rust",
+ "zeroize",
 ]
 
 [[package]]
@@ -1188,6 +1213,7 @@ name = "acacia-runtime"
 version = "0.1.0"
 dependencies = [
  "acacia-animation",
+ "acacia-api-desc",
  "acacia-app",
  "acacia-audio",
  "acacia-cloth",
@@ -1195,6 +1221,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-http",
  "acacia-image",
  "acacia-input",
  "acacia-light2d",
@@ -1220,6 +1247,7 @@ dependencies = [
  "acacia-video",
  "acacia-window",
  "acacia-winit",
+ "ctrlc",
  "glam 0.30.10",
  "js-sys",
  "serde",
@@ -1280,6 +1308,7 @@ dependencies = [
  "dashmap",
  "glam 0.30.10",
  "rayon",
+ "serde",
  "serde_json",
  "thiserror 2.0.18",
  "toml 0.8.23",
@@ -2536,6 +2565,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"
 dependencies = [
  "hybrid-array",
+ "zeroize",
 ]
 
 [[package]]
@@ -3345,6 +3375,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ctrlc"
+version = "3.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e0b1fab2ae45819af2d0731d60f2afe17227ebb1a1538a236da84c93e9a60162"
+dependencies = [
+ "dispatch2",
+ "nix",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "ctt"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3601,6 +3642,7 @@ dependencies = [
  "const-oid",
  "crypto-common",
  "ctutils",
+ "zeroize",
 ]
 
 [[package]]
@@ -7773,7 +7815,6 @@ dependencies = [
  "rustc-hash 2.1.2",
  "rustls",
  "rustls-pki-types",
- "rustls-platform-verifier",
  "slab",
  "thiserror 2.0.18",
  "tinyvec",

@@ -7,7 +7,7 @@
 
 use acacia_app::settings::SettingsError;
 use acacia_app::SettingsProvider;
-use acacia_ecs::Resource;
+use acacia_ecs::{FixedTimestep, Resource, DEFAULT_FIXED_DELTA_SECS};
 use glam::Vec2;
 use serde::{Deserialize, Serialize};
 
@@ -35,7 +35,7 @@ impl Default for Physics2DConfig {
     fn default() -> Self {
         Self {
             gravity: Vec2::new(0.0, -9.81),
-            fixed_timestep: 1.0 / 60.0,
+            fixed_timestep: DEFAULT_FIXED_DELTA_SECS,
             simulation_mode: SimulationMode::FixedUpdate,
             velocity_iterations: 4,
             position_iterations: 1,
@@ -53,6 +53,25 @@ impl Physics2DConfig {
             velocity_iterations: self.velocity_iterations.clamp(1, 64),
             position_iterations: self.position_iterations.clamp(1, 64),
         }
+    }
+
+    /// Resolve the delta for scheduler-driven 2D physics.
+    ///
+    /// When present, the ECS fixed clock is authoritative. The authored
+    /// value is retained as a fallback for standalone schedules; Script mode
+    /// continues to use the explicit `physics2d_simulate(dt)` argument.
+    pub(crate) fn fixed_update_delta(&self, clock: Option<&FixedTimestep>) -> f32 {
+        clock
+            .map(|clock| clock.fixed_delta_secs)
+            .filter(|delta| delta.is_finite() && *delta > 0.0)
+            .unwrap_or_else(|| {
+                let configured = self.fixed_timestep.clamp(1e-5, 0.1);
+                if configured.is_finite() {
+                    configured
+                } else {
+                    DEFAULT_FIXED_DELTA_SECS
+                }
+            })
     }
 }
 
@@ -160,7 +179,7 @@ mod tests {
     fn config_defaults() {
         let c = Physics2DConfig::default();
         assert_eq!(c.gravity, Vec2::new(0.0, -9.81));
-        assert!((c.fixed_timestep - 1.0 / 60.0).abs() < 1e-8);
+        assert_eq!(c.fixed_timestep, DEFAULT_FIXED_DELTA_SECS);
         assert_eq!(c.simulation_mode, SimulationMode::FixedUpdate);
     }
 

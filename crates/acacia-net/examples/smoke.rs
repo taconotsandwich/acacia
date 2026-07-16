@@ -6,12 +6,15 @@
 //! exits 0 when 10 round-trips have completed.
 
 use std::net::SocketAddr;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_ecs::Phase;
 use acacia_net::{
-    core::plugin::TransportChoice, ChannelKind, NetEvent, NetInbox, NetMessage, NetPlugin,
+    AuthHandler, AuthResult, ChannelKind, ClientData, NetEvent, NetInbox, NetMessage, NetPlugin,
+    NetworkCredentials, QuicClientTrust, QuicLocalDevelopmentIdentity, QuicServerIdentity,
+    RejectReason, TransportConfig,
 };
 use serde::{Deserialize, Serialize};
 
@@ -25,10 +28,27 @@ struct Pong {
     seq: u32,
 }
 
-fn server_app(addr: SocketAddr) -> App {
+const SMOKE_TICKET: [u8; 93] = [0x5A; 93];
+
+struct SmokeAuthenticator;
+
+impl AuthHandler for SmokeAuthenticator {
+    fn authorize(&self, _addr: SocketAddr, token: &[u8]) -> AuthResult {
+        if token == SMOKE_TICKET {
+            AuthResult::Accept(ClientData::default())
+        } else {
+            AuthResult::Reject(RejectReason::new("invalid smoke ticket"))
+        }
+    }
+}
+
+fn server_app(addr: SocketAddr, identity: QuicServerIdentity) -> App {
     let mut app = App::new();
     let plugin = NetPlugin::new()
-        .transport(TransportChoice::QuicListen(addr))
+        .transport(TransportConfig::quic_server_authenticated(
+            identity,
+            Arc::new(SmokeAuthenticator),
+        ))
         .same_thread();
     let pong_tx_handle = plugin.send::<Pong>(ChannelKind::ReliableOrdered);
     plugin.recv::<Ping>(ChannelKind::ReliableOrdered);
@@ -49,19 +69,22 @@ fn server_app(addr: SocketAddr) -> App {
         },
     );
 
+    app.world
+        .resource::<acacia_net::NetworkSession>()
+        .start_server(addr)
+        .expect("server start");
     // Tickle the schedule to install it.
     app.run_once();
     app
 }
 
-fn client_app(server: SocketAddr) -> (App, acacia_net::Sender<Ping>) {
+fn client_app(server: SocketAddr, trust: QuicClientTrust) -> (App, acacia_net::Sender<Ping>) {
     let mut app = App::new();
-    // W9 S-C1: the smoke server uses a generated self-signed cert; use the
-    // insecure verifier path explicitly (gated behind the
-    // `insecure-skip-verify` feature) rather than the default WebPKI roots
-    // verifier.
     let plugin = NetPlugin::new()
-        .transport(TransportChoice::QuicClientInsecure)
+        .transport(TransportConfig::quic_client_authenticated(
+            trust,
+            NetworkCredentials::join_ticket(SMOKE_TICKET.to_vec()).expect("smoke credentials"),
+        ))
         .same_thread();
     let ping_tx_handle = plugin.send::<Ping>(ChannelKind::ReliableOrdered);
     plugin.recv::<Pong>(ChannelKind::ReliableOrdered);
@@ -71,8 +94,8 @@ fn client_app(server: SocketAddr) -> (App, acacia_net::Sender<Ping>) {
     app.run_once();
 
     let _conn = {
-        let net = app.world.resource::<acacia_net::Net>();
-        net.connect(server).expect("client connect")
+        let session = app.world.resource::<acacia_net::NetworkSession>();
+        session.start_client(server).expect("client start")
     };
 
     (app, ping_tx)
@@ -82,11 +105,13 @@ fn main() {
     tracing_subscriber::fmt::try_init().ok();
 
     let server_addr: SocketAddr = "127.0.0.1:34567".parse().unwrap();
+    let development_identity =
+        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
 
-    let mut server = server_app(server_addr);
+    let mut server = server_app(server_addr, development_identity.server_identity());
     println!("server listening on {server_addr}");
 
-    let (mut client, ping_tx) = client_app(server_addr);
+    let (mut client, ping_tx) = client_app(server_addr, development_identity.client_trust());
     println!("client dialed {server_addr}");
 
     let deadline = Instant::now() + Duration::from_secs(10);

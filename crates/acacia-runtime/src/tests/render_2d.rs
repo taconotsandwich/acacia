@@ -198,16 +198,17 @@ fn runtime_render_package_plugins_are_split_from_render_pipeline() {
 }
 
 #[test]
-fn legacy_ffi_export_retention_is_split_from_runtime_entrypoint() {
+fn supplemental_ffi_export_retention_is_split_from_runtime_entrypoint() {
     let ffi_exports_src = include_str!("../ffi_exports.rs");
-    let legacy_src = include_str!("../ffi_exports/legacy.rs");
+    let supplemental_src = include_str!("../ffi_exports/supplemental.rs");
+    let generated_src = include_str!("../../../../bindings/output/ffi_retain.rs");
 
     assert!(
-        ffi_exports_src.contains("#[path = \"ffi_exports/legacy.rs\"]\nmod legacy;"),
-        "runtime FFI exports entrypoint must load legacy retainers through a focused module"
+        ffi_exports_src.contains("#[path = \"ffi_exports/supplemental.rs\"]\nmod supplemental;"),
+        "runtime FFI exports entrypoint must load supplemental retainers through a focused module"
     );
     assert!(
-        ffi_exports_src.contains("legacy::retain_legacy_ffi_exports();"),
+        ffi_exports_src.contains("supplemental::retain_supplemental_ffi_exports();"),
         "runtime FFI exports entrypoint must delegate hand-retained exports"
     );
     assert!(
@@ -220,15 +221,77 @@ fn legacy_ffi_export_retention_is_split_from_runtime_entrypoint() {
         "acacia_collision_matrix_2d_get",
         "acacia_particle_death_events_read",
         "acacia_terrain_create_tile",
-        "acacia_net_listen",
+        "acacia_get_last_error",
+        "acacia_clear_error",
+        "acacia_http_abi_v1",
+        "acacia_http_server_register_pump_callback",
+        "acacia_http_server_register_route",
+        "acacia_http_server_clear_routes",
+        "acacia_http_server_start",
+        "acacia_http_server_begin_stop",
+        "acacia_http_server_report_fatal_error",
+        "acacia_http_server_stop",
+        "acacia_http_server_set_ready",
+        "acacia_http_server_status",
+        "acacia_http_server_bound_address",
+        "acacia_http_server_stats",
+        "acacia_http_server_request_probe",
+        "acacia_http_server_request_copy",
+        "acacia_http_server_aborted_drain",
+        "acacia_http_server_complete",
+        "acacia_net_stop",
+        "acacia_net_authenticated_abi_v1",
+        "acacia_net_managed_validator_revoke_v1",
+        "acacia_net_authenticated_identity_v1",
+        "acacia_net_quic_listen_authenticated_v1",
+        "acacia_net_quic_host_authenticated_v1",
+        "acacia_net_quic_connect_webpki_authenticated_v1",
+        "acacia_net_quic_connect_custom_roots_authenticated_v1",
+        "acacia_net_quic_connect_pinned_certificate_authenticated_v1",
+        "acacia_net_quic_generate_local_development_identity",
+        "acacia_net_standalone_create_quic_server_authenticated_v1",
+        "acacia_net_standalone_create",
+        "acacia_net_standalone_tick",
+        "acacia_net_standalone_destroy",
+        "acacia_net_local_client_id",
     ] {
         assert!(
             !ffi_exports_src.contains(symbol),
-            "runtime FFI exports entrypoint must not own legacy symbol `{symbol}`"
+            "runtime FFI exports entrypoint must not own supplemental symbol `{symbol}`"
         );
         assert!(
-            legacy_src.contains(symbol),
-            "legacy FFI export module must own legacy symbol `{symbol}`"
+            supplemental_src.contains(symbol),
+            "current supplemental FFI export module must own supplemental symbol `{symbol}`"
         );
     }
+
+    for symbol in [
+        "acacia_net_session_status",
+        "acacia_net_ecs_ir_message_type_id",
+        "acacia_net_ecs_ir_set_session",
+        "acacia_net_ecs_ir_peer_connected",
+        "acacia_net_ecs_ir_peer_disconnected",
+        "acacia_net_ecs_ir_disconnect_lease",
+        "acacia_net_ecs_ir_disconnect_complete",
+        "acacia_net_ecs_ir_push_inbound",
+        "acacia_net_ecs_ir_outbound_next_len",
+        "acacia_net_ecs_ir_outbound_lease",
+        "acacia_net_ecs_ir_outbound_complete",
+    ] {
+        assert!(
+            !supplemental_src.contains(symbol),
+            "current supplemental FFI export module must not own generated symbol `{symbol}`"
+        );
+        assert!(
+            generated_src.contains(symbol),
+            "generated FFI export module must own modeled symbol `{symbol}`"
+        );
+    }
+}
+
+#[test]
+fn windows_runtime_uses_gnu_export_all_for_the_complete_ffi_surface() {
+    let build_src = include_str!("../../build.rs");
+    assert!(build_src.contains("-Wl,--export-all-symbols"));
+    assert!(!build_src.contains("/EXPORT:"));
 }

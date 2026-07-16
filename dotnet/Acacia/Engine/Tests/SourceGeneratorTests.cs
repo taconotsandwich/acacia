@@ -72,7 +72,7 @@ public class SourceGeneratorTests
                 generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument manifest = JsonDocument.Parse(ExtractGeneratedConstString(source, "Json"));
-        Assert.Equal(5, manifest.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(6, manifest.RootElement.GetProperty("schemaVersion").GetInt32());
         Assert.Empty(manifest.RootElement.GetProperty("referenceTypes").EnumerateArray());
         JsonElement type = Assert.Single(manifest.RootElement.GetProperty("types").EnumerateArray());
         Assert.Equal("Game.Marker", type.GetProperty("fullName").GetString());
@@ -96,6 +96,122 @@ public class SourceGeneratorTests
         Assert.DoesNotContain("GeneratedSerialize", serializer, StringComparison.Ordinal);
         Assert.DoesNotContain("GeneratedDeserialize", serializer, StringComparison.Ordinal);
         Assert.DoesNotContain("GeneratedTypeName", serializer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EcsFieldManifest_OwnsExactReplicationPolicy()
+    {
+        const string userCode = """
+            using System.Collections.Generic;
+            using Acacia.Engine;
+
+            namespace Game;
+
+            public partial class PlayerState : AcaciaScript
+            {
+                [Replicated] public int Health;
+                [Replicated(true)] public List<int> History = new();
+                public int LocalOnly;
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA015");
+        Assert.DoesNotContain(
+            outputCompilation.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        string source = Assert.Single(
+                result.GeneratedSources,
+                generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs")
+            .SourceText.ToString();
+        using JsonDocument manifest = JsonDocument.Parse(ExtractGeneratedConstString(source, "Json"));
+        Assert.Equal(6, manifest.RootElement.GetProperty("schemaVersion").GetInt32());
+        JsonElement type = Assert.Single(manifest.RootElement.GetProperty("types").EnumerateArray());
+        Dictionary<string, JsonElement> fixedFields = type.GetProperty("fixedFields")
+            .EnumerateArray()
+            .ToDictionary(field => field.GetProperty("name").GetString()!);
+        Assert.True(fixedFields["Health"].GetProperty("replicated").GetBoolean());
+        Assert.False(fixedFields["Health"].GetProperty("predict").GetBoolean());
+        Assert.False(fixedFields["LocalOnly"].GetProperty("replicated").GetBoolean());
+        Assert.False(fixedFields["LocalOnly"].GetProperty("predict").GetBoolean());
+        JsonElement history = Assert.Single(type.GetProperty("dynamicFields").EnumerateArray());
+        Assert.Equal("History", history.GetProperty("name").GetString());
+        Assert.True(history.GetProperty("replicated").GetBoolean());
+        Assert.True(history.GetProperty("predict").GetBoolean());
+    }
+
+    [Fact]
+    public void EcsFieldManifest_DerivedFieldHidesBaseReplicationPolicy()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace Game;
+
+            public abstract class BaseState : AcaciaScript
+            {
+                [Replicated] public int Value;
+            }
+
+            public partial class DerivedState : BaseState
+            {
+                public new float Value;
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA015");
+        Assert.DoesNotContain(
+            outputCompilation.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        string source = Assert.Single(
+                result.GeneratedSources,
+                generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs")
+            .SourceText.ToString();
+        using JsonDocument manifest = JsonDocument.Parse(ExtractGeneratedConstString(source, "Json"));
+        JsonElement type = Assert.Single(manifest.RootElement.GetProperty("types").EnumerateArray());
+        JsonElement field = Assert.Single(type.GetProperty("fixedFields").EnumerateArray());
+        Assert.Equal("Value", field.GetProperty("name").GetString());
+        Assert.Equal("f32", field.GetProperty("rustType").GetString());
+        Assert.False(field.GetProperty("replicated").GetBoolean());
+        Assert.False(field.GetProperty("predict").GetBoolean());
+    }
+
+    [Fact]
+    public void BehaviourRegistrationGenerator_RejectsReplicationOutsideNativeEcsStorage()
+    {
+        const string userCode = """
+            using System;
+            using Acacia.Engine;
+
+            namespace Game;
+
+            public partial class InvalidReplication : AcaciaScript
+            {
+                [Replicated] private int Hidden;
+                [NonSerialized, Replicated] public int Excluded;
+                [Replicated] public object Unsupported = new();
+                [Replicated] public static int Shared;
+            }
+            """;
+
+        RunBehaviourGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
+        Diagnostic[] replicationErrors = diagnostics
+            .Where(diagnostic => diagnostic.Id == "ACACIA015")
+            .ToArray();
+        Assert.Equal(4, replicationErrors.Length);
+        Assert.Contains(replicationErrors, diagnostic => diagnostic.GetMessage().Contains("Hidden"));
+        Assert.Contains(replicationErrors, diagnostic => diagnostic.GetMessage().Contains("Excluded"));
+        Assert.Contains(replicationErrors, diagnostic => diagnostic.GetMessage().Contains("Unsupported"));
+        Assert.Contains(replicationErrors, diagnostic => diagnostic.GetMessage().Contains("Shared"));
     }
 
     [Fact]
@@ -285,7 +401,7 @@ public class SourceGeneratorTests
             .SourceText.ToString();
         using JsonDocument manifest = JsonDocument.Parse(ExtractGeneratedConstString(source, "Json"));
         JsonElement root = manifest.RootElement;
-        Assert.Equal(5, root.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(6, root.GetProperty("schemaVersion").GetInt32());
 
         JsonElement[] referenceTypes = root.GetProperty("referenceTypes").EnumerateArray().ToArray();
         Assert.Equal(
@@ -1075,9 +1191,9 @@ value = "HandJoint"
         Assert.Contains("w.WriteString(message.Text);", source);
         // List<int> encoding uses bincode-compatible u64-LE length prefix.
         Assert.Contains("w.WriteSeqLen(__c);", source);
-        // Replicated-field-bearing script is registered for NetworkIdentity injection.
-        Assert.Contains("NetworkIdentityRequiredScriptIds", source);
-        Assert.Contains("MyGame.Player.PlayerState", source);
+        Assert.DoesNotContain("ReplicatedFieldEntry", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("NetworkIdentityRequiredScriptIds", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("MyGame.Player.PlayerState", source, StringComparison.Ordinal);
         // [ServerOnly] class is recorded so the runtime can mask callbacks on the wrong side.
         Assert.Contains("MyGame.Player.EnemyAI", source);
         Assert.Contains("public static byte ScriptSide(ulong scriptTypeId)", source);
@@ -1195,7 +1311,7 @@ value = "HandJoint"
             "public static uint NativeDispatchPacket(nint packetPtr, uint packetLen) =>",
             source);
         Assert.Contains("ScriptBridge.InvokeDispatchPacket(packetPtr, packetLen);", source);
-        Assert.Contains("return 4;", source);
+        Assert.Contains("return 5;", source);
         foreach (string removed in new[]
         {
             "NativeOnReferencesCollected",
@@ -1655,39 +1771,39 @@ value = "HandJoint"
             .SourceText.ToString();
         string ecsManifest = ExtractGeneratedConstString(ecsManifestSource, "Json");
 
-        Assert.Contains("\"schemaVersion\":5", ecsManifest);
-        Assert.Contains("\"name\":\"Speed\",\"rustType\":\"f32\",\"size\":4,\"align\":4,\"typeTag\":0,\"hasInitializer\":true,\"defaultValue\":3.5", ecsManifest);
-        Assert.Contains("\"name\":\"Lives\",\"rustType\":\"i32\",\"size\":4,\"align\":4,\"typeTag\":1,\"hasInitializer\":false,\"defaultValue\":0", ecsManifest);
-        Assert.Contains("\"name\":\"Enabled\",\"rustType\":\"u8\",\"size\":1,\"align\":1,\"typeTag\":2,\"hasInitializer\":true,\"defaultValue\":true", ecsManifest);
-        Assert.Contains("\"name\":\"Mode\",\"rustType\":\"i32\",\"size\":4,\"align\":4,\"typeTag\":1,\"hasInitializer\":true,\"defaultValue\":2", ecsManifest);
-        Assert.Contains("\"name\":\"Bias\",\"rustType\":\"i8\",\"size\":1,\"align\":1,\"typeTag\":14,\"hasInitializer\":true,\"defaultValue\":-7", ecsManifest);
-        Assert.Contains("\"name\":\"Capacity\",\"rustType\":\"u16\",\"size\":2,\"align\":2,\"typeTag\":15,\"hasInitializer\":true,\"defaultValue\":65000", ecsManifest);
-        Assert.Contains("\"name\":\"Marker\",\"rustType\":\"u16\",\"size\":2,\"align\":2,\"typeTag\":16,\"hasInitializer\":true,\"defaultValue\":937", ecsManifest);
-        Assert.Contains("\"name\":\"Signed\",\"rustType\":\"i8\",\"size\":1,\"align\":1,\"typeTag\":14,\"hasInitializer\":true,\"defaultValue\":-3", ecsManifest);
-        Assert.Contains("\"name\":\"Wide\",\"rustType\":\"u16\",\"size\":2,\"align\":2,\"typeTag\":15,\"hasInitializer\":true,\"defaultValue\":60000", ecsManifest);
-        Assert.Contains("\"name\":\"Position\",\"rustType\":\"[f32; 3]\",\"size\":12,\"align\":4,\"typeTag\":9,\"hasInitializer\":true,\"defaultValue\":[1.0,2.0,3.0]", ecsManifest);
-        Assert.Contains("\"name\":\"ZeroPosition\",\"rustType\":\"[f32; 2]\",\"size\":8,\"align\":4,\"typeTag\":8,\"hasInitializer\":true,\"defaultValue\":[0.0,0.0]", ecsManifest);
-        Assert.Contains("\"name\":\"Rotation\",\"rustType\":\"[f32; 4]\",\"size\":16,\"align\":4,\"typeTag\":11,\"hasInitializer\":true,\"defaultValue\":[0.0,0.0,0.0,1.0]", ecsManifest);
-        Assert.Contains("\"name\":\"ZeroRotation\",\"rustType\":\"[f32; 4]\",\"size\":16,\"align\":4,\"typeTag\":11,\"hasInitializer\":true,\"defaultValue\":[0.0,0.0,0.0,0.0]", ecsManifest);
-        Assert.Contains("\"name\":\"ImplicitZeroRotation\",\"rustType\":\"[f32; 4]\",\"size\":16,\"align\":4,\"typeTag\":11,\"hasInitializer\":false,\"defaultValue\":[0.0,0.0,0.0,0.0]", ecsManifest);
-        Assert.Contains("\"name\":\"EmptyAsset\",\"rustType\":\"[u8; 16]\",\"size\":16,\"align\":1,\"typeTag\":17,\"hasInitializer\":true,\"defaultValue\":null", ecsManifest);
-        Assert.Contains("\"name\":\"Label\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13,\"hasInitializer\":true,\"defaultValue\":\"player\"", ecsManifest);
-        Assert.Contains("\"name\":\"EmptyLabel\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13,\"hasInitializer\":true,\"defaultValue\":\"\"", ecsManifest);
-        Assert.Contains("\"name\":\"OptionalLabel\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13,\"hasInitializer\":false,\"defaultValue\":null", ecsManifest);
-        Assert.Contains("\"name\":\"ExplicitNullLabel\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13,\"hasInitializer\":true,\"defaultValue\":null", ecsManifest);
-        Assert.Contains("\"name\":\"NullArray\",\"kind\":1,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":false,\"defaultValue\":null", ecsManifest);
-        Assert.Contains("\"name\":\"ExplicitDefaultArray\",\"kind\":1,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":null", ecsManifest);
-        Assert.Contains("\"name\":\"EmptyArray\",\"kind\":1,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[]", ecsManifest);
-        Assert.Contains("\"name\":\"Checkpoints\",\"kind\":1,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[1,0,3]", ecsManifest);
-        Assert.Contains("\"name\":\"CollectionExpressionArray\",\"kind\":1,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[5,8,13]", ecsManifest);
-        Assert.Contains("\"name\":\"Letters\",\"kind\":1,\"elementTag\":16,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[65,122]", ecsManifest);
-        Assert.Contains("\"name\":\"NullList\",\"kind\":2,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":false,\"defaultValue\":null", ecsManifest);
-        Assert.Contains("\"name\":\"ExplicitNullList\",\"kind\":2,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":null", ecsManifest);
-        Assert.Contains("\"name\":\"EmptyList\",\"kind\":2,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[]", ecsManifest);
-        Assert.Contains("\"name\":\"Thresholds\",\"kind\":2,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[2,4,8]", ecsManifest);
-        Assert.Contains("\"name\":\"CollectionExpressionList\",\"kind\":2,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[3,6,9]", ecsManifest);
-        Assert.Contains("\"name\":\"CollectionExpressionSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[3,2]", ecsManifest);
-        Assert.Contains("\"name\":\"EmptyCollectionExpressionDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"hasInitializer\":true,\"defaultValue\":[]", ecsManifest);
+        Assert.Contains("\"schemaVersion\":6", ecsManifest);
+        Assert.Contains("\"name\":\"Speed\",\"rustType\":\"f32\",\"size\":4,\"align\":4,\"typeTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":3.5", ecsManifest);
+        Assert.Contains("\"name\":\"Lives\",\"rustType\":\"i32\",\"size\":4,\"align\":4,\"typeTag\":1,\"replicated\":false,\"predict\":false,\"hasInitializer\":false,\"defaultValue\":0", ecsManifest);
+        Assert.Contains("\"name\":\"Enabled\",\"rustType\":\"u8\",\"size\":1,\"align\":1,\"typeTag\":2,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":true", ecsManifest);
+        Assert.Contains("\"name\":\"Mode\",\"rustType\":\"i32\",\"size\":4,\"align\":4,\"typeTag\":1,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":2", ecsManifest);
+        Assert.Contains("\"name\":\"Bias\",\"rustType\":\"i8\",\"size\":1,\"align\":1,\"typeTag\":14,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":-7", ecsManifest);
+        Assert.Contains("\"name\":\"Capacity\",\"rustType\":\"u16\",\"size\":2,\"align\":2,\"typeTag\":15,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":65000", ecsManifest);
+        Assert.Contains("\"name\":\"Marker\",\"rustType\":\"u16\",\"size\":2,\"align\":2,\"typeTag\":16,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":937", ecsManifest);
+        Assert.Contains("\"name\":\"Signed\",\"rustType\":\"i8\",\"size\":1,\"align\":1,\"typeTag\":14,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":-3", ecsManifest);
+        Assert.Contains("\"name\":\"Wide\",\"rustType\":\"u16\",\"size\":2,\"align\":2,\"typeTag\":15,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":60000", ecsManifest);
+        Assert.Contains("\"name\":\"Position\",\"rustType\":\"[f32; 3]\",\"size\":12,\"align\":4,\"typeTag\":9,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[1.0,2.0,3.0]", ecsManifest);
+        Assert.Contains("\"name\":\"ZeroPosition\",\"rustType\":\"[f32; 2]\",\"size\":8,\"align\":4,\"typeTag\":8,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[0.0,0.0]", ecsManifest);
+        Assert.Contains("\"name\":\"Rotation\",\"rustType\":\"[f32; 4]\",\"size\":16,\"align\":4,\"typeTag\":11,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[0.0,0.0,0.0,1.0]", ecsManifest);
+        Assert.Contains("\"name\":\"ZeroRotation\",\"rustType\":\"[f32; 4]\",\"size\":16,\"align\":4,\"typeTag\":11,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[0.0,0.0,0.0,0.0]", ecsManifest);
+        Assert.Contains("\"name\":\"ImplicitZeroRotation\",\"rustType\":\"[f32; 4]\",\"size\":16,\"align\":4,\"typeTag\":11,\"replicated\":false,\"predict\":false,\"hasInitializer\":false,\"defaultValue\":[0.0,0.0,0.0,0.0]", ecsManifest);
+        Assert.Contains("\"name\":\"EmptyAsset\",\"rustType\":\"[u8; 16]\",\"size\":16,\"align\":1,\"typeTag\":17,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":null", ecsManifest);
+        Assert.Contains("\"name\":\"Label\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":\"player\"", ecsManifest);
+        Assert.Contains("\"name\":\"EmptyLabel\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":\"\"", ecsManifest);
+        Assert.Contains("\"name\":\"OptionalLabel\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13,\"replicated\":false,\"predict\":false,\"hasInitializer\":false,\"defaultValue\":null", ecsManifest);
+        Assert.Contains("\"name\":\"ExplicitNullLabel\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":null", ecsManifest);
+        Assert.Contains("\"name\":\"NullArray\",\"kind\":1,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":false,\"defaultValue\":null", ecsManifest);
+        Assert.Contains("\"name\":\"ExplicitDefaultArray\",\"kind\":1,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":null", ecsManifest);
+        Assert.Contains("\"name\":\"EmptyArray\",\"kind\":1,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[]", ecsManifest);
+        Assert.Contains("\"name\":\"Checkpoints\",\"kind\":1,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[1,0,3]", ecsManifest);
+        Assert.Contains("\"name\":\"CollectionExpressionArray\",\"kind\":1,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[5,8,13]", ecsManifest);
+        Assert.Contains("\"name\":\"Letters\",\"kind\":1,\"elementTag\":16,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[65,122]", ecsManifest);
+        Assert.Contains("\"name\":\"NullList\",\"kind\":2,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":false,\"defaultValue\":null", ecsManifest);
+        Assert.Contains("\"name\":\"ExplicitNullList\",\"kind\":2,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":null", ecsManifest);
+        Assert.Contains("\"name\":\"EmptyList\",\"kind\":2,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[]", ecsManifest);
+        Assert.Contains("\"name\":\"Thresholds\",\"kind\":2,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[2,4,8]", ecsManifest);
+        Assert.Contains("\"name\":\"CollectionExpressionList\",\"kind\":2,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[3,6,9]", ecsManifest);
+        Assert.Contains("\"name\":\"CollectionExpressionSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[3,2]", ecsManifest);
+        Assert.Contains("\"name\":\"EmptyCollectionExpressionDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[]", ecsManifest);
 
         string descriptorSource = Assert.Single(
                 result.GeneratedSources,
@@ -2213,16 +2329,16 @@ value = "HandJoint"
             .SourceText.ToString();
         string ecsManifest = ExtractGeneratedConstString(ecsManifestSource, "Json");
         Assert.Contains(
-            "\"name\":\"NullDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"hasInitializer\":false,\"defaultValue\":null",
+            "\"name\":\"NullDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,\"predict\":false,\"hasInitializer\":false,\"defaultValue\":null",
             ecsManifest);
         Assert.Contains(
-            "\"name\":\"DefaultDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"hasInitializer\":true,\"defaultValue\":null",
+            "\"name\":\"DefaultDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":null",
             ecsManifest);
         Assert.Contains(
-            "\"name\":\"EmptyDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"hasInitializer\":true,\"defaultValue\":[]",
+            "\"name\":\"EmptyDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[]",
             ecsManifest);
         Assert.Contains(
-            "\"name\":\"_scores\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"hasInitializer\":true,\"defaultValue\":[[\"beta\",2],[\"alpha\",1]]",
+            "\"name\":\"_scores\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[[\"beta\",2],[\"alpha\",1]]",
             ecsManifest);
         Assert.Contains(
             "\"name\":\"Nodes\",\"kind\":3,\"elementTag\":0,\"keyTag\":1,\"valueTag\":18",
@@ -2231,37 +2347,37 @@ value = "HandJoint"
             "\"name\":\"Cameras\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":18",
             ecsManifest);
         Assert.Contains(
-            "\"name\":\"OrdinalDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"hasInitializer\":true,\"defaultValue\":[[\"key\",4]]",
+            "\"name\":\"OrdinalDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[[\"key\",4]]",
             ecsManifest);
         Assert.Contains(
-            "\"name\":\"NullComparerDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"hasInitializer\":true,\"defaultValue\":[[\"key\",5]]",
+            "\"name\":\"NullComparerDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[[\"key\",5]]",
             ecsManifest);
         Assert.Contains(
-            "\"name\":\"IndexOverwrite\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"hasInitializer\":true,\"defaultValue\":[[\"key\",2]]",
+            "\"name\":\"IndexOverwrite\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[[\"key\",2]]",
             ecsManifest);
         Assert.Contains(
-            "\"name\":\"NullSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":false,\"defaultValue\":null",
+            "\"name\":\"NullSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":false,\"defaultValue\":null",
             ecsManifest);
         Assert.Contains(
-            "\"name\":\"DefaultSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":null",
+            "\"name\":\"DefaultSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":null",
             ecsManifest);
         Assert.Contains(
-            "\"name\":\"EmptySet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[]",
+            "\"name\":\"EmptySet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[]",
             ecsManifest);
         Assert.Contains(
-            "\"name\":\"DeduplicatedSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[3,2]",
+            "\"name\":\"DeduplicatedSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[3,2]",
             ecsManifest);
         Assert.Contains(
-            "\"name\":\"_modes\",\"kind\":4,\"elementTag\":15,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[2,1]",
+            "\"name\":\"_modes\",\"kind\":4,\"elementTag\":15,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[2,1]",
             ecsManifest);
         Assert.Contains(
             "\"name\":\"Scripts\",\"kind\":4,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0",
             ecsManifest);
         Assert.Contains(
-            "\"name\":\"DefaultComparerSet\",\"kind\":4,\"elementTag\":13,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[\"value\"]",
+            "\"name\":\"DefaultComparerSet\",\"kind\":4,\"elementTag\":13,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[\"value\"]",
             ecsManifest);
         Assert.Contains(
-            "\"name\":\"DefaultLiteralComparerSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[6]",
+            "\"name\":\"DefaultLiteralComparerSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"hasInitializer\":true,\"defaultValue\":[6]",
             ecsManifest);
         Assert.Contains(
             "\"name\":\"Points\",\"kind\":1,\"elementTag\":8,\"keyTag\":0,\"valueTag\":0",
@@ -3639,7 +3755,7 @@ value = "HandJoint"
         using JsonDocument document = JsonDocument.Parse(
             ExtractGeneratedConstString(manifestSource, "Json"));
         JsonElement root = document.RootElement;
-        Assert.Equal(5, root.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(6, root.GetProperty("schemaVersion").GetInt32());
         JsonElement type = Assert.Single(root.GetProperty("types").EnumerateArray());
 
         Dictionary<string, JsonElement> fixedFields = type.GetProperty("fixedFields")
@@ -4164,7 +4280,7 @@ value = "HandJoint"
             .SourceText.ToString();
         using JsonDocument document = JsonDocument.Parse(ExtractGeneratedConstString(source, "Json"));
         JsonElement root = document.RootElement;
-        Assert.Equal(5, root.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(6, root.GetProperty("schemaVersion").GetInt32());
         JsonElement type = Assert.Single(root.GetProperty("types").EnumerateArray());
         Assert.Equal(
             new[] { "RenameGame.LegacyScript" },

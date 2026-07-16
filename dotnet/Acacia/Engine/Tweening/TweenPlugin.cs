@@ -27,7 +27,7 @@ public static class TweenPlugin
             throw new InvalidOperationException(
                 NativeErrors.Describe("TweenPlugin.Initialize failed", status));
 
-        TweenCallbackRegistry.Clear();
+        TweenCallbackRegistry.ResetForPlayExit();
     }
 
     /// <summary>

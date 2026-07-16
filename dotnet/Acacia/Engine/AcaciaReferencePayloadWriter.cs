@@ -441,6 +441,12 @@ public sealed class AcaciaReferenceValueWriter
         _graph = graph;
     }
 
+    internal static AcaciaReferenceValueWriter CreateNonReference() => new();
+
+    private AcaciaReferenceValueWriter()
+    {
+    }
+
     private AcaciaReferenceValueWriter(bool canonical)
     {
         if (!canonical)
@@ -488,7 +494,13 @@ public sealed class AcaciaReferenceValueWriter
             return;
         }
 
-        ulong encoded = _graph!.EncodeReference(value);
+        if (_graph is null)
+        {
+            throw new InvalidOperationException(
+                "A non-reference value writer cannot encode serialized reference IDs.");
+        }
+
+        ulong encoded = _graph.EncodeReference(value);
         Span<byte> bytes = stackalloc byte[sizeof(ulong)];
         BinaryPrimitives.WriteUInt64LittleEndian(bytes, encoded);
         Append(bytes);
@@ -563,17 +575,20 @@ public sealed class AcaciaReferenceValueWriter
     internal void WriteSerializedBytes(ReadOnlySpan<byte> value) => Append(value);
 
     internal AcaciaReferenceValueWriter CreateNested() =>
-        _canonicalSlots is null
-            ? new AcaciaReferenceValueWriter(_graph!)
-            : new AcaciaReferenceValueWriter(canonical: true);
+        _canonicalSlots is not null
+            ? new AcaciaReferenceValueWriter(canonical: true)
+            : _graph is not null
+                ? new AcaciaReferenceValueWriter(_graph)
+                : CreateNonReference();
 
     internal void AppendNestedAggregate(AcaciaReferenceValueWriter nested)
     {
         ArgumentNullException.ThrowIfNull(nested);
-        if ((_canonicalSlots is null) != (nested._canonicalSlots is null))
+        if ((_canonicalSlots is null) != (nested._canonicalSlots is null) ||
+            (_graph is null) != (nested._graph is null))
         {
             throw new InvalidOperationException(
-                "An aggregate reference value writer cannot mix graph and canonical modes.");
+                "An aggregate reference value writer cannot mix encoding modes.");
         }
 
         if (_canonicalSlots is null)

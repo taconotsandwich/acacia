@@ -16,7 +16,7 @@ crate-type = ["rlib", "cdylib"]
 [features]
 # Game-layer modules.
 default = ["replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic"]
-replication = []
+replication = ["dep:acacia-scripting-core"]
 prediction = []
 # Interpolation depends on the replication wire types (`ReplicationMessage`,
 # `ReplicatedTypeId`, the `Replicated` trait) so it implies `replication`.
@@ -35,13 +35,11 @@ quic = ["dep:quinn", "dep:rustls", "dep:rcgen", "dep:webpki-roots", "dep:tokio"]
 tap = []
 compress = ["dep:lz4_flex"]
 
-# C ABI for the C# bridge (W4b). Pulls in `acacia-scripting-core` for the
-# shared `StatusCode` + thread-local error buffer + world-pointer
-# discipline so the network FFI plays the same way as every other engine
-# FFI. Off by default; C# host builds turn it on.
-# Pulls in the QUIC transport too: the FFI surface (acacia_net_listen /
-# acacia_net_connect) builds real QuicTransport instances.
-ffi = ["dep:acacia-scripting-core", "quic"]
+# C ABI for the C# bridge (W4b). The browser uses this core surface for its
+# ECS-IR bridge while its wire transport remains managed WebSocket.
+ffi = ["replication"]
+# Native managed hosts additionally expose the authenticated QUIC entrypoints.
+ffi-quic = ["ffi", "quic"]
 
 # W7: workspace-wide `server` feature gate. See the design notes
 # Build and Deployment section. Server builds elide client-only paths
@@ -51,10 +49,10 @@ ffi = ["dep:acacia-scripting-core", "quic"]
 server = []
 
 # W9 S-C1: opt-in "trust any TLS cert" verifier. OFF by default. The
-# default `QuicTransport::client()` uses the platform cert store (via
-# `rustls-platform-verifier`); only tests and harnesses that explicitly
-# need to dial a self-signed peer should enable this. Production builds
-# must never set it. See `FFI_CONTRACT.md` for the contract.
+# default QUIC client trust uses Mozilla's WebPKI root set; only tests and
+# harnesses that explicitly need to dial a self-signed peer should enable
+# this. Production builds must never set it. See `FFI_CONTRACT.md` for the
+# contract.
 insecure-skip-verify = ["quic"]
 
 [dependencies]
@@ -69,29 +67,34 @@ bincode = { workspace = true }
 bytes = { workspace = true }
 flume = { workspace = true }
 glam = { workspace = true }
+hmac = { workspace = true }
 lz4_flex = { workspace = true, optional = true }
 quinn = { workspace = true, optional = true }
 rcgen = { workspace = true, optional = true }
 rustls = { workspace = true, optional = true }
-# W9 S-C1: default TLS verifier uses Mozilla's WebPKI root store. This is
-# the no-config production fallback; users can override with their own
-# `rustls::ClientConfig` via `QuicConfig::with_custom_client_config` (or,
-# in tests, opt in to the `insecure-skip-verify` feature).
+# Mozilla roots used only by the explicit WebPKI client trust policy.
 webpki-roots = { version = "=1.0.8", optional = true }
 serde = { workspace = true }
+sha2 = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, optional = true, features = ["rt-multi-thread", "fs", "sync", "macros"] }
+tokio = { workspace = true, optional = true, features = ["rt-multi-thread", "fs", "sync", "macros", "time"] }
 tracing = { workspace = true }
 xxhash-rust = { workspace = true }
+zeroize = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-time = "=1.1.0"
 
 [dev-dependencies]
-criterion = { workspace = true }
-proptest = { workspace = true }
 serde = { workspace = true }
 tracing-subscriber = { workspace = true }
 # For tests/ffi.rs only; needed to drive the FFI surface with the
 # shared error buffer + world pointer the engine FFI uses.
 acacia-scripting-core = { path = "../acacia-scripting-core" }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+criterion = { workspace = true }
+proptest = { workspace = true }
 
 [[example]]
 name = "smoke"

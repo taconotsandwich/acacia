@@ -1,4 +1,97 @@
-use acacia_ecs::resource::Resource;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Mutex, MutexGuard,
+};
+
+use acacia_ecs::{resource::Resource, World};
+
+static MANAGED_PLAY_SERVICE_STARTS_BLOCKED: AtomicBool = AtomicBool::new(false);
+static MANAGED_PLAY_ACTIVE: AtomicBool = AtomicBool::new(false);
+static MANAGED_PLAY_SERVICE_START_GATE: Mutex<()> = Mutex::new(());
+
+pub struct ManagedPlayServiceStartAdmission {
+    _guard: MutexGuard<'static, ()>,
+}
+
+pub fn enter_managed_play_service_start() -> Result<ManagedPlayServiceStartAdmission, String> {
+    let guard = MANAGED_PLAY_SERVICE_START_GATE
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    if MANAGED_PLAY_SERVICE_STARTS_BLOCKED.load(Ordering::SeqCst) {
+        return Err("service starts are blocked during managed play administration".to_string());
+    }
+    Ok(ManagedPlayServiceStartAdmission { _guard: guard })
+}
+
+pub fn try_begin_managed_play_and_block_service_starts() -> Option<bool> {
+    let _guard = MANAGED_PLAY_SERVICE_START_GATE
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    if MANAGED_PLAY_ACTIVE
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return None;
+    }
+    let previously_blocked = MANAGED_PLAY_SERVICE_STARTS_BLOCKED.swap(true, Ordering::SeqCst);
+    Some(previously_blocked)
+}
+
+pub fn cancel_managed_play_start(previously_blocked: bool) {
+    let _guard = MANAGED_PLAY_SERVICE_START_GATE
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    MANAGED_PLAY_ACTIVE.store(false, Ordering::SeqCst);
+    MANAGED_PLAY_SERVICE_STARTS_BLOCKED.store(previously_blocked, Ordering::SeqCst);
+}
+
+pub fn block_managed_play_service_starts() {
+    let _guard = MANAGED_PLAY_SERVICE_START_GATE
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    MANAGED_PLAY_SERVICE_STARTS_BLOCKED.store(true, Ordering::SeqCst);
+}
+
+pub fn allow_managed_play_service_starts() {
+    let _guard = MANAGED_PLAY_SERVICE_START_GATE
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    MANAGED_PLAY_SERVICE_STARTS_BLOCKED.store(false, Ordering::SeqCst);
+}
+
+pub fn managed_play_service_starts_blocked() -> bool {
+    MANAGED_PLAY_SERVICE_STARTS_BLOCKED.load(Ordering::SeqCst)
+}
+
+pub fn finish_managed_play() {
+    let _guard = MANAGED_PLAY_SERVICE_START_GATE
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    MANAGED_PLAY_ACTIVE.store(false, Ordering::SeqCst);
+}
+
+pub fn managed_play_active() -> bool {
+    MANAGED_PLAY_ACTIVE.load(Ordering::SeqCst)
+}
+
+pub type ScriptDispatchScopeFn = fn(&mut World, &mut dyn FnMut(&mut World)) -> bool;
+
+#[derive(Clone, Copy)]
+pub struct ScriptDispatchScope {
+    run: ScriptDispatchScopeFn,
+}
+
+impl ScriptDispatchScope {
+    pub const fn new(run: ScriptDispatchScopeFn) -> Self {
+        Self { run }
+    }
+
+    pub fn run(self, world: &mut World, callback: &mut dyn FnMut(&mut World)) -> bool {
+        (self.run)(world, callback)
+    }
+}
+
+impl Resource for ScriptDispatchScope {}
 
 /// The one native-to-managed script crossing.
 ///
@@ -19,7 +112,11 @@ pub type ManagedPlayEnterFn = unsafe extern "C" fn(
 ) -> i32;
 
 /// Callback invoked when the runtime exits play mode.
-pub type ManagedPlayExitFn = unsafe extern "C" fn();
+pub type ManagedPlayExitFn = unsafe extern "C" fn() -> i32;
+
+pub type ManagedPlayBeginExitFn = unsafe extern "C" fn() -> i32;
+
+pub type ManagedPlayBeginGenerationFn = unsafe extern "C" fn() -> i32;
 
 /// Callback invoked by native code to free buffers allocated by play mode enter.
 pub type ManagedPlayFreeFn = unsafe extern "C" fn(ptr: *mut u8);
@@ -37,7 +134,9 @@ pub type ManagedApplyProjectRendererFn = unsafe extern "C" fn(source_kind: i32) 
 #[derive(Clone, Copy)]
 pub struct ManagedPlayDispatcher {
     pub enter: ManagedPlayEnterFn,
-    pub exit: Option<ManagedPlayExitFn>,
+    pub begin_generation: ManagedPlayBeginGenerationFn,
+    pub begin_exit: ManagedPlayBeginExitFn,
+    pub exit: ManagedPlayExitFn,
     pub free: ManagedPlayFreeFn,
     /// Present for CoreCLR/NativeAOT play sessions. Explicitly `None` only for
     /// hosts that do not own native project-renderer merging, such as web glue
@@ -48,8 +147,7 @@ pub struct ManagedPlayDispatcher {
 impl Resource for ManagedPlayDispatcher {}
 
 /// Holds managed-side callback function pointers. Set once during plugin
-/// initialisation by the managed runtime. All fields are `Option` so that
-/// individual lifecycle phases can be left unimplemented.
+/// initialisation by the managed runtime.
 pub struct ScriptDispatcher {
     /// The single reverse packet crossing for every phase and control event.
     pub dispatch_packet: Option<ManagedScriptDispatchPacketFn>,

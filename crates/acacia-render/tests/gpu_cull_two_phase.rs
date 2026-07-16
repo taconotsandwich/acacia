@@ -488,13 +488,12 @@ fn storage_buffer(
     bytes: &[u8],
     extra: wgpu::BufferUsages,
 ) -> wgpu::Buffer {
-    let queue_init = device.create_buffer(&wgpu::BufferDescriptor {
+    device.create_buffer(&wgpu::BufferDescriptor {
         label: Some(label),
         size: bytes.len() as u64,
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST | extra,
         mapped_at_creation: false,
-    });
-    queue_init
+    })
 }
 
 /// Read back `len` u32s from `buf` (offset 0).

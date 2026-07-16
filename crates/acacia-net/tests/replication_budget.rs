@@ -3,13 +3,14 @@
 use std::net::SocketAddr;
 
 use acacia_app::App;
-use acacia_core::ComponentTypeId;
+use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::Component;
 use acacia_net::core::codec::MAX_FRAME_BYTES;
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::replication::{
-    ReplicationAcks, ReplicationBudgets, ReplicationMessage, ReplicationPlugin,
+    NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationBudgets,
+    ReplicationMessage, ReplicationPlugin,
 };
 use acacia_net::{Net, NetPlugin, Replicated};
 use serde::{Deserialize, Serialize};
@@ -35,6 +36,10 @@ fn make_server(fabric: &LoopbackFabric, port: u16) -> App {
     replication.replicate::<BudgetValue>();
     app.add_plugin(net);
     app.add_plugin(replication);
+    app.world
+        .resource::<Net>()
+        .start_server(addr(port))
+        .expect("start server");
     app.run_once();
     app
 }
@@ -71,6 +76,23 @@ fn pump_until(
     false
 }
 
+fn mapped_client_entity(server: &App, client: &App, entity: Entity) -> Option<Entity> {
+    let network_id = server
+        .world
+        .resource::<NetworkEntityRegistry>()
+        .id_for(entity)?;
+    let peer = client
+        .world
+        .resource::<Net>()
+        .connections()
+        .into_iter()
+        .next()?;
+    client
+        .world
+        .resource::<NetworkEntityMappings>()
+        .resolve(peer, network_id)
+}
+
 #[test]
 fn temporary_frame_budget_defers_then_recovers_without_mutation() {
     let fabric = LoopbackFabric::new();
@@ -95,7 +117,6 @@ fn temporary_frame_budget_defers_then_recovers_without_mutation() {
             text: "x".repeat(128),
         },
     );
-    assert_eq!(client.world.spawn(), entity);
 
     for _ in 0..8 {
         server.update();
@@ -110,7 +131,7 @@ fn temporary_frame_budget_defers_then_recovers_without_mutation() {
         .unwrap();
     assert!(!state.is_oversized((entity, ComponentTypeId::of::<BudgetValue>())));
     assert!(state.pending_records().is_empty());
-    assert!(client.world.get_component::<BudgetValue>(entity).is_none());
+    assert!(mapped_client_entity(&server, &client, entity).is_none());
 
     server
         .world
@@ -120,13 +141,18 @@ fn temporary_frame_budget_defers_then_recovers_without_mutation() {
     assert!(pump_until(
         &mut server,
         &mut client,
-        |_server, client| client.world.get_component::<BudgetValue>(entity).is_some(),
+        |server, client| {
+            mapped_client_entity(server, client, entity)
+                .and_then(|entity| client.world.get_component::<BudgetValue>(entity))
+                .is_some()
+        },
         50,
     ));
+    let client_entity = mapped_client_entity(&server, &client, entity).unwrap();
     assert_eq!(
         client
             .world
-            .get_component::<BudgetValue>(entity)
+            .get_component::<BudgetValue>(client_entity)
             .unwrap()
             .text,
         "x".repeat(128)

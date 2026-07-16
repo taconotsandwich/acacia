@@ -11,6 +11,7 @@ pub(crate) fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
         data.extend_from_slice(&entry.type_id.to_le_bytes());
         assert_ne!(entry.layout_fingerprint, 0);
         data.extend_from_slice(&entry.layout_fingerprint.to_le_bytes());
+        data.extend_from_slice(&entry.network_schema_id.to_le_bytes());
         data.extend_from_slice(&(entry.type_aliases.len() as u16).to_le_bytes());
         for alias in &entry.type_aliases {
             data.extend_from_slice(&alias.to_le_bytes());
@@ -21,6 +22,7 @@ pub(crate) fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
 
         for field in &entry.fields {
             data.push(field.type_tag);
+            data.push(field.replication.wire_bits());
             data.extend_from_slice(&u16::MAX.to_le_bytes());
             data.extend_from_slice(&field.ecs_offset.to_le_bytes());
             let name_bytes = field.name.as_bytes();
@@ -35,6 +37,7 @@ pub(crate) fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             data.push(field.element_tag);
             data.push(field.key_tag);
             data.push(field.value_tag);
+            data.push(field.replication.wire_bits());
             data.extend_from_slice(&u16::MAX.to_le_bytes());
             let name_bytes = field.name.as_bytes();
             data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
@@ -139,6 +142,30 @@ pub(crate) fn call_field_map_load(path: &PathBuf) -> StatusCode {
     unsafe { acacia_field_map_load(bytes.as_ptr(), bytes.len() as i32) }
 }
 
+pub(crate) fn preloaded_named_field_map(
+    entries: &[FieldBlobEntry],
+    names: &[&str],
+) -> FieldMapResource {
+    assert_eq!(entries.len(), names.len());
+    let behaviors = entries
+        .iter()
+        .zip(names)
+        .map(|(entry, name)| (*name, entry.type_id))
+        .collect::<Vec<_>>();
+    let path = write_field_map(entries, &behaviors);
+    let field_map_bytes = std::fs::read(&path).expect("read field-map fixture");
+    let behavior_manifest_bytes =
+        std::fs::read(path.parent().unwrap().join("behavior_manifest.json"))
+            .expect("read behavior-manifest fixture");
+    let resource = acacia_scripting_core::field_map::parse_named_field_map(
+        &field_map_bytes,
+        &behavior_manifest_bytes,
+    )
+    .expect("parse paired script metadata fixture");
+    remove_field_map_pair(&path);
+    resource
+}
+
 pub(crate) fn field_map_layout(
     user_field_size: usize,
     requested_alignment: usize,
@@ -152,6 +179,7 @@ pub(crate) fn empty_blob_field_map(blob_size: u32, blob_alignment: u32) -> Field
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
+            network_schema_id: 0,
             type_aliases: vec![],
             blob_size,
             blob_alignment,

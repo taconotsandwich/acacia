@@ -4,30 +4,73 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
-lighting-2d = ["dep:acacia-light2d"]
-ui-integration = ["dep:acacia-ui"]
+default = ["render"]
+# GPU/window-independent asset primitives shared with simulation crates such
+# as `acacia-tilemap`. Kept explicit so headless consumers can document that
+# they intentionally depend on the data surface only.
+asset-data = []
+render = [
+    "asset-data",
+    "dep:acacia-ecs",
+    "dep:acacia-app",
+    "dep:acacia-render",
+    "dep:acacia-api-desc",
+    "dep:acacia-gpu",
+    "dep:acacia-image",
+    "dep:acacia-shader",
+    "dep:wgpu",
+    "dep:bytemuck",
+    "dep:tracing",
+]
+lighting-2d = ["render", "dep:acacia-light2d"]
+ui-integration = ["render", "dep:acacia-ui"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs" }
-acacia-app = { path = "../acacia-app" }
+acacia-ecs = { path = "../acacia-ecs", optional = true }
+acacia-app = { path = "../acacia-app", optional = true }
 acacia-loader = { path = "../acacia-loader" }
-acacia-render = { path = "../acacia-render" }
-acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-render = { path = "../acacia-render", optional = true }
+acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-node = { path = "../acacia-node" }
-acacia-gpu = { path = "../acacia-gpu" }
-acacia-shader = { path = "../acacia-shader" }
-acacia-image = { path = "../acacia-image" }
+acacia-gpu = { path = "../acacia-gpu", optional = true }
+acacia-shader = { path = "../acacia-shader", optional = true }
+acacia-image = { path = "../acacia-image", optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 glam.workspace = true
 serde.workspace = true
 toml.workspace = true
-tracing.workspace = true
-wgpu.workspace = true
-bytemuck.workspace = true
+tracing = { workspace = true, optional = true }
+wgpu = { workspace = true, optional = true }
+bytemuck = { workspace = true, optional = true }
 
 [dev-dependencies]
 proptest.workspace = true
 insta.workspace = true
 half.workspace = true
+
+[[test]]
+name = "draw_smoke"
+path = "tests/draw_smoke.rs"
+required-features = ["render"]
+
+[[test]]
+name = "full_app_integration"
+path = "tests/full_app_integration.rs"
+required-features = ["render"]
+
+[[test]]
+name = "graph_integration"
+path = "tests/graph_integration.rs"
+required-features = ["render"]
+
+[[test]]
+name = "pipeline_registration"
+path = "tests/pipeline_registration.rs"
+required-features = ["render"]
+
+[[test]]
+name = "light2d_mrt"
+path = "tests/light2d_mrt.rs"
+required-features = ["lighting-2d"]

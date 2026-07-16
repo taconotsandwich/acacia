@@ -9,6 +9,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 dashmap.workspace = true
 glam.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 rayon.workspace = true
 uuid.workspace = true

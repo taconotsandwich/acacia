@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Runtime.Loader;
 
 namespace Acacia.Engine;
 
@@ -10,6 +11,7 @@ namespace Acacia.Engine;
 public static class DataBridge
 {
     private static readonly Dictionary<AssetId, AcaciaData> _cache = new();
+    private static readonly Dictionary<AssetId, DataAssetSource> _sources = new();
     private static readonly Dictionary<ulong, DataTypeRegistration> _typesById = new();
     private static readonly Dictionary<string, DataTypeRegistration> _typesByName = new(StringComparer.Ordinal);
 
@@ -23,7 +25,10 @@ public static class DataBridge
         ArgumentNullException.ThrowIfNull(create);
         ArgumentNullException.ThrowIfNull(populate);
 
-        var registration = new DataTypeRegistration(create, populate);
+        var registration = new DataTypeRegistration(
+            create,
+            populate,
+            GameplayRegistrationOwner.Resolve(create, populate));
         _typesById[typeId] = registration;
         _typesByName[typeName] = registration;
     }
@@ -74,6 +79,7 @@ public static class DataBridge
         {
             special.Id = assetId;
             _cache[assetId] = special;
+            _sources[assetId] = new DataAssetSource(typeId, toml);
             return 0;
         }
 
@@ -86,6 +92,7 @@ public static class DataBridge
         instance.Id = assetId;
 
         _cache[assetId] = instance;
+        _sources[assetId] = new DataAssetSource(typeId, toml);
         return 0;
     }
 
@@ -104,6 +111,7 @@ public static class DataBridge
         {
             var assetId = ParseAssetId(ReadStrictUtf8(assetIdPtr, assetIdLen, nameof(assetIdPtr)));
             _cache.Remove(assetId);
+            _sources.Remove(assetId);
             return 0;
         }
         catch
@@ -137,6 +145,7 @@ public static class DataBridge
         ArgumentNullException.ThrowIfNull(asset);
         asset.Id = assetId;
         _cache[assetId] = asset;
+        _sources.Remove(assetId);
     }
 
     /// <summary>
@@ -170,6 +179,45 @@ public static class DataBridge
     internal static void ClearCache()
     {
         _cache.Clear();
+        _sources.Clear();
+    }
+
+    internal static void ReleaseGameplayAssembly(AssemblyLoadContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        foreach (ulong typeId in _typesById
+            .Where(pair => ReferenceEquals(pair.Value.Owner, context))
+            .Select(static pair => pair.Key)
+            .ToArray())
+        {
+            _typesById.Remove(typeId);
+        }
+        foreach (string typeName in _typesByName
+            .Where(pair => ReferenceEquals(pair.Value.Owner, context))
+            .Select(static pair => pair.Key)
+            .ToArray())
+        {
+            _typesByName.Remove(typeName);
+        }
+        foreach (AssetId assetId in _cache
+            .Where(pair => ReferenceEquals(
+                AssemblyLoadContext.GetLoadContext(pair.Value.GetType().Assembly),
+                context))
+            .Select(static pair => pair.Key)
+            .ToArray())
+        {
+            _cache.Remove(assetId);
+        }
+    }
+
+    internal static void RehydrateGameplayAssets()
+    {
+        foreach ((AssetId assetId, DataAssetSource source) in _sources.ToArray())
+        {
+            if (!_cache.ContainsKey(assetId))
+                _ = CacheDataAsset(assetId, source.TypeId, source.Toml);
+        }
     }
 
     internal static int ReloadCachedDataAsset(AssetId assetId, string toml)
@@ -179,8 +227,12 @@ public static class DataBridge
         if (!_cache.TryGetValue(assetId, out var instance)) return -1;
 
         var (typeName, fields) = TomlReader.Parse(toml);
+        ulong typeId = _sources.TryGetValue(assetId, out DataAssetSource source)
+            ? source.TypeId
+            : 0;
         if (TryReloadSpecialDataAsset(instance, typeName, fields))
         {
+            _sources[assetId] = new DataAssetSource(typeId, toml);
             return 0;
         }
 
@@ -188,6 +240,7 @@ public static class DataBridge
         if (registration == null) return -1;
 
         registration.Populate(instance, fields);
+        _sources[assetId] = new DataAssetSource(typeId, toml);
         return 0;
     }
 
@@ -260,5 +313,8 @@ public static class DataBridge
 
     private sealed record DataTypeRegistration(
         Func<AcaciaData> Create,
-        Action<AcaciaData, Dictionary<string, object>> Populate);
+        Action<AcaciaData, Dictionary<string, object>> Populate,
+        AssemblyLoadContext? Owner);
+
+    private readonly record struct DataAssetSource(ulong TypeId, string Toml);
 }

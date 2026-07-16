@@ -520,6 +520,7 @@ fn renamed_script_field_map() -> acacia_scripting_core::field_map::FieldMapResou
     let legacy_id = xxhash_rust::xxh64::xxh64(LEGACY_NAME.as_bytes(), 0);
     let mut field_map =
         FieldMapResource::from_entries(vec![canonical_field_blob(FieldBlobEntry {
+            network_schema_id: 0,
             type_id: current_id,
             layout_fingerprint: 0,
             type_aliases: vec![legacy_id],
@@ -552,12 +553,14 @@ fn serialized_reference_field_map() -> acacia_scripting_core::field_map::FieldMa
     let mut field_map = FieldMapResource::from_metadata(
         seal_field_map_metadata_layout_fingerprints(FieldMapMetadata {
             script_types: vec![FieldBlobEntry {
+                network_schema_id: 0,
                 type_id: SERIALIZED_REFERENCE_ROOT_SCRIPT_TYPE,
                 layout_fingerprint: 0,
                 type_aliases: Vec::new(),
                 blob_size: 8,
                 blob_alignment: 8,
                 fields: vec![FieldEntry {
+                    replication: Default::default(),
                     type_tag: FIELD_TAG_REFERENCE_RID,
                     ecs_offset: 0,
                     name: "Root".to_string(),
@@ -571,12 +574,14 @@ fn serialized_reference_field_map() -> acacia_scripting_core::field_map::FieldMa
                 full_name: "Game.Link".to_string(),
                 factory_eligible: true,
                 field_blob: FieldBlobEntry {
+                    network_schema_id: 0,
                     type_id: TYPE_ID,
                     layout_fingerprint: 0,
                     type_aliases: vec![0xa101],
                     blob_size: 8,
                     blob_alignment: 8,
                     fields: vec![FieldEntry {
+                        replication: Default::default(),
                         type_tag: FIELD_TAG_REFERENCE_RID,
                         ecs_offset: 0,
                         name: "Next".to_string(),
@@ -681,6 +686,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
         },
     ];
     let array = DynamicFieldEntry {
+        replication: Default::default(),
         kind: DynamicFieldKind::Array,
         element_tag: FIELD_TAG_REFERENCE_RID,
         key_tag: 0,
@@ -692,6 +698,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
         value_layout: Vec::new(),
     };
     let list = DynamicFieldEntry {
+        replication: Default::default(),
         kind: DynamicFieldKind::List,
         element_tag: DYNAMIC_TAG_AGGREGATE,
         key_tag: 0,
@@ -703,6 +710,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
         value_layout: Vec::new(),
     };
     let lookup = DynamicFieldEntry {
+        replication: Default::default(),
         kind: DynamicFieldKind::Dictionary,
         element_tag: 0,
         key_tag: DYNAMIC_TAG_I32,
@@ -714,6 +722,7 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
         value_layout: Vec::new(),
     };
     let set = DynamicFieldEntry {
+        replication: Default::default(),
         kind: DynamicFieldKind::Set,
         element_tag: DYNAMIC_TAG_AGGREGATE,
         key_tag: 0,
@@ -725,10 +734,12 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
         value_layout: Vec::new(),
     };
     let targets = DynamicFieldEntry {
+        replication: Default::default(),
         name: "Targets".to_string(),
         ..array.clone()
     };
     let aggregate_set = DynamicFieldEntry {
+        replication: Default::default(),
         name: "AggregateSet".to_string(),
         ..set.clone()
     };
@@ -746,12 +757,14 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
     let script_dynamic = vec![aggregate_set, targets];
     let metadata = FieldMapMetadata {
         script_types: vec![FieldBlobEntry {
+            network_schema_id: 0,
             type_id: REFERENCE_SCRIPT_TYPE,
             layout_fingerprint: 0,
             type_aliases: Vec::new(),
             blob_size: 8,
             blob_alignment: 8,
             fields: vec![FieldEntry {
+                replication: Default::default(),
                 type_tag: FIELD_TAG_REFERENCE_RID,
                 ecs_offset: 0,
                 name: "Root".to_string(),
@@ -766,12 +779,14 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
                 full_name: "Game.SurvivingReference".to_string(),
                 factory_eligible: true,
                 field_blob: FieldBlobEntry {
+                    network_schema_id: 0,
                     type_id: SURVIVING_REFERENCE_TYPE,
                     layout_fingerprint: 0,
                     type_aliases: vec![SURVIVING_REFERENCE_ALIAS],
                     blob_size: 8,
                     blob_alignment: 8,
                     fields: vec![FieldEntry {
+                        replication: Default::default(),
                         type_tag: FIELD_TAG_REFERENCE_RID,
                         ecs_offset: 0,
                         name: "Next".to_string(),
@@ -786,25 +801,41 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
                 full_name: "Game.OtherReference".to_string(),
                 factory_eligible: true,
                 field_blob: FieldBlobEntry {
+                    network_schema_id: 0,
                     type_id: OTHER_REFERENCE_TYPE,
                     layout_fingerprint: 0,
                     type_aliases: Vec::new(),
-                    blob_size: 0,
-                    blob_alignment: 1,
-                    fields: Vec::new(),
+                    blob_size: 8,
+                    blob_alignment: 8,
+                    fields: vec![FieldEntry {
+                        replication: Default::default(),
+                        type_tag: FIELD_TAG_REFERENCE_RID,
+                        ecs_offset: 0,
+                        name: "Next".to_string(),
+                        aliases: Vec::new(),
+                    }],
                     dynamic_fields: Vec::new(),
-                    default_blob: Vec::new(),
+                    default_blob: vec![0; 8],
                     dynamic_defaults: Vec::new(),
                 },
             },
         ],
-        reference_contracts: vec![ReferenceContract {
-            declared_type: "Game.SurvivingReference".to_string(),
-            implementers: vec![ReferenceImplementer {
-                full_name: "Game.SurvivingReference".to_string(),
-                type_id: SURVIVING_REFERENCE_TYPE,
-            }],
-        }],
+        reference_contracts: vec![
+            ReferenceContract {
+                declared_type: "Game.SurvivingReference".to_string(),
+                implementers: vec![ReferenceImplementer {
+                    full_name: "Game.SurvivingReference".to_string(),
+                    type_id: SURVIVING_REFERENCE_TYPE,
+                }],
+            },
+            ReferenceContract {
+                declared_type: "Game.OtherReference".to_string(),
+                implementers: vec![ReferenceImplementer {
+                    full_name: "Game.OtherReference".to_string(),
+                    type_id: OTHER_REFERENCE_TYPE,
+                }],
+            },
+        ],
         reference_bindings: vec![
             ReferenceBinding {
                 owner_kind: SerializedTypeOwnerKind::Reference,
@@ -879,6 +910,13 @@ fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::Field
                     aggregate_path: None,
                 },
                 contract_id: ReferenceContractId(0),
+            },
+            ReferenceBinding {
+                owner_kind: SerializedTypeOwnerKind::Reference,
+                owner_type_id: OTHER_REFERENCE_TYPE,
+                field_name: "Next".to_string(),
+                role: ReferenceFieldRole::Fixed,
+                contract_id: ReferenceContractId(1),
             },
         ],
     };
@@ -1986,7 +2024,7 @@ fn missing_type_repair_keeps_other_reference_failures_transactional() {
             2,
             crate::file::SerializedReferenceEntry::new(
                 OTHER_REFERENCE_TYPE,
-                Vec::new(),
+                0u64.to_le_bytes().to_vec(),
                 std::collections::BTreeMap::new(),
             )
             .unwrap(),
@@ -3204,12 +3242,14 @@ fn instantiate_remaps_node_ref_to_freshly_spawned_sibling() {
     // The script type "RefHolder" has a single node-ref field "TargetNode"
     // occupying a 16-byte UUID slot (tag 18), mirroring the C# generator.
     let entry = canonical_field_blob(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0xF00D_0001_u64, // arbitrary; only the name mapping is exercised here
         layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 16,
         blob_alignment: 1,
         fields: vec![FieldEntry {
+            replication: Default::default(),
             type_tag: FIELD_TAG_NODE_REF,
             ecs_offset: 0,
             name: "TargetNode".to_owned(),
@@ -3305,12 +3345,14 @@ fn instantiate_leaves_external_node_ref_untouched() {
     };
 
     let entry = canonical_field_blob(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0xF00D_0002_u64,
         layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 16,
         blob_alignment: 1,
         fields: vec![FieldEntry {
+            replication: Default::default(),
             type_tag: FIELD_TAG_NODE_REF,
             ecs_offset: 0,
             name: "TargetNode".to_owned(),
@@ -3386,6 +3428,7 @@ fn instantiate_remaps_node_ref_collection_elements() {
     // whose elements are node refs (kind = List, element tag 18), mirroring the
     // C# generator's classification of `List<Node>`.
     let entry = canonical_field_blob(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0xF00D_0003_u64,
         layout_fingerprint: 0,
         type_aliases: vec![],
@@ -3393,6 +3436,7 @@ fn instantiate_remaps_node_ref_collection_elements() {
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![DynamicFieldEntry {
+            replication: Default::default(),
             kind: DynamicFieldKind::List,
             element_tag: FIELD_TAG_NODE_REF,
             key_tag: 0,
@@ -3517,6 +3561,7 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
     };
 
     let dynamic = |name: &str, kind, element_tag, key_tag, value_tag| DynamicFieldEntry {
+        replication: Default::default(),
         kind,
         element_tag,
         key_tag,
@@ -3528,12 +3573,14 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
         value_layout: Vec::new(),
     };
     let entry = canonical_field_blob(FieldBlobEntry {
+        network_schema_id: 0,
         type_id: 0xF00D_0004,
         layout_fingerprint: 0,
         type_aliases: vec![],
         blob_size: 16,
         blob_alignment: 1,
         fields: vec![FieldEntry {
+            replication: Default::default(),
             type_tag: FIELD_TAG_NODE_REF,
             ecs_offset: 0,
             name: "Nested.Target".to_owned(),
@@ -3564,6 +3611,7 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
                 FIELD_TAG_ASSET_REF,
             ),
             DynamicFieldEntry {
+                replication: Default::default(),
                 kind: DynamicFieldKind::Array,
                 element_tag: DYNAMIC_TAG_AGGREGATE,
                 key_tag: 0,
@@ -3586,6 +3634,7 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
                 value_layout: Vec::new(),
             },
             DynamicFieldEntry {
+                replication: Default::default(),
                 kind: DynamicFieldKind::Set,
                 element_tag: DYNAMIC_TAG_AGGREGATE,
                 key_tag: 0,
@@ -3601,6 +3650,7 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
                 value_layout: Vec::new(),
             },
             DynamicFieldEntry {
+                replication: Default::default(),
                 kind: DynamicFieldKind::Dictionary,
                 element_tag: 0,
                 key_tag: DYNAMIC_TAG_AGGREGATE,

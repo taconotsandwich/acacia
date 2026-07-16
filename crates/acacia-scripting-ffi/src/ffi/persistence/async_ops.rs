@@ -24,6 +24,14 @@ fn save_async_ops() -> &'static Mutex<HashMap<u64, SaveAsyncOperation>> {
     OPS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+pub(super) fn discard_all_save_async_ops() -> Result<(), String> {
+    save_async_ops()
+        .lock()
+        .map_err(|_| "save async operation table poisoned".to_string())?
+        .clear();
+    Ok(())
+}
+
 fn insert_pending_save_async_op() -> u64 {
     let handle = acacia_scripting_core::ffi::async_ops::alloc_handle();
     save_async_ops()

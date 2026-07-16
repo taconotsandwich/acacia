@@ -200,9 +200,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
         commits.push((target, staged.table));
     }
     if changed {
-        world
-            .resource_mut::<ScriptStorageEpoch>()
-            .advance()
+        super::advance_packet_mutation_epoch(world)
             .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     }
     for (target, staged) in commits {

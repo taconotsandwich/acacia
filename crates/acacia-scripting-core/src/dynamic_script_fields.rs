@@ -17,6 +17,8 @@ use crate::field_map::{
 /// to `null` without an extra copy-out call.
 static NEXT_DYNAMIC_VERSION: AtomicU64 = AtomicU64::new(1);
 
+pub type DynamicDictionaryEntry = (Vec<u8>, Vec<u8>);
+
 fn next_dynamic_version() -> u64 {
     NEXT_DYNAMIC_VERSION.fetch_add(1, Ordering::Relaxed)
 }
@@ -339,7 +341,7 @@ impl DynamicScriptFields {
         key_tag: u8,
         value_tag: u8,
         entry_index: usize,
-    ) -> Result<Option<(Vec<u8>, Vec<u8>)>, HashCollectionError> {
+    ) -> Result<Option<DynamicDictionaryEntry>, HashCollectionError> {
         self.with_dictionary_entry(
             type_id,
             field_name,

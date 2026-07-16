@@ -67,6 +67,8 @@ internal static class TimelineClipBuilderRegistry
         return false;
     }
 
+    internal static void ResetForPlayExit() => Builders.Clear();
+
     /// <summary>Test helper: drop every registered builder. Production code should not call this.</summary>
-    internal static void ResetForTests() => Builders.Clear();
+    internal static void ResetForTests() => ResetForPlayExit();
 }

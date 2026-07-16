@@ -1035,12 +1035,14 @@ mod tests {
     fn alias_field_map() -> FieldMapResource {
         let mut map = FieldMapResource::from_entries(vec![
             acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                network_schema_id: 0,
                 type_id: 1,
                 layout_fingerprint: 0,
                 type_aliases: vec![],
                 blob_size: 4,
                 blob_alignment: 4,
                 fields: vec![FieldEntry {
+                    replication: Default::default(),
                     type_tag: 1,
                     ecs_offset: 0,
                     name: "New.Value".into(),

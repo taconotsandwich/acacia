@@ -381,6 +381,35 @@ public static class SaveSystem
             operation.TryComplete();
     }
 
+    internal static void TrackTypeForPlayExit<T>() where T : class, new()
+    {
+        PersistenceRegistry.RegisterGameplayReset(ClearDescriptorForPlayExit<T>);
+    }
+
+    internal static void ResetForPlayExit()
+    {
+        lock (AutoSaveGate)
+        {
+            s_autoSaveRunner = null;
+            s_autoSaveElapsed = 0f;
+        }
+
+        foreach ((ulong handle, NativeSaveOperation operation) in PendingNativeOperations.ToArray())
+        {
+            if (PendingNativeOperations.TryRemove(handle, out NativeSaveOperation? removed) &&
+                ReferenceEquals(removed, operation))
+            {
+                operation.AbandonForPlayExit();
+            }
+        }
+        SlotLocks.Clear();
+    }
+
+    private static void ClearDescriptorForPlayExit<T>() where T : class, new()
+    {
+        SaveSlot<T>.Descriptor = null;
+    }
+
     private static SaveDescriptor<T> DescriptorFor<T>() where T : class, new()
     {
         return SaveSlot<T>.Descriptor
@@ -710,9 +739,12 @@ public static class SaveSystem
 
     private sealed class NativeSaveOperation
     {
+        private readonly object _gate = new();
         private readonly TaskCompletionSource<NativeSaveResult> _completion =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly Action? _onFinished;
+        private Action? _onFinished;
+        private bool _terminal;
+        private bool _abandoned;
 
         public NativeSaveOperation(ulong handle, Action? onFinished)
         {
@@ -730,7 +762,15 @@ public static class SaveSystem
             }
             catch
             {
-                if (!_completion.Task.IsCompleted)
+                bool dispose;
+                lock (_gate)
+                {
+                    dispose = !_terminal;
+                    _terminal = true;
+                    _abandoned = true;
+                    _onFinished = null;
+                }
+                if (dispose)
                 {
                     PendingNativeOperations.TryRemove(Handle, out _);
                     _ = global::Acacia.Engine.NativeMethods.acacia_save_async_dispose(Handle);
@@ -741,13 +781,23 @@ public static class SaveSystem
 
         public void TryComplete()
         {
-            if (_completion.Task.IsCompleted)
-                return;
+            lock (_gate)
+            {
+                if (_terminal || _abandoned)
+                    return;
+            }
             if (!ReadNativeBoolByte(
                     global::Acacia.Engine.NativeMethods.acacia_save_async_is_complete(Handle),
                     "save async completion"))
             {
                 return;
+            }
+
+            lock (_gate)
+            {
+                if (_terminal || _abandoned)
+                    return;
+                _terminal = true;
             }
 
             try
@@ -761,7 +811,23 @@ public static class SaveSystem
             finally
             {
                 PendingNativeOperations.TryRemove(Handle, out _);
-                _onFinished?.Invoke();
+                Action? onFinished;
+                lock (_gate)
+                {
+                    onFinished = _abandoned ? null : _onFinished;
+                    _onFinished = null;
+                }
+                onFinished?.Invoke();
+            }
+        }
+
+        public void AbandonForPlayExit()
+        {
+            lock (_gate)
+            {
+                _abandoned = true;
+                _onFinished = null;
+                _terminal = true;
             }
         }
 

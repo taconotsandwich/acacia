@@ -1,4 +1,6 @@
+using System.Buffers.Binary;
 using System.Collections.Immutable;
+using System.Text;
 using Acacia.Engine;
 using Xunit;
 
@@ -50,10 +52,30 @@ internal sealed partial class PhysicsTransactionHandler : AcaciaScript,
 public sealed class ScriptReferenceTransactionPacketTests : IDisposable
 {
     private const uint FieldId = 7;
+    private const uint BoundaryFieldId = 8;
+    private const uint RoutingStringFieldId = 21;
+    private const uint RoutingListFieldId = 22;
+    private const uint RoutingRidFieldId = 23;
     private const ulong OwnerTypeId = 0x100;
     private const ulong OwnerLayoutId = 0x101;
+    private const ulong RoutingEntityBits = 0x190;
+    private const ulong RoutingTableOwnerId = 0x191;
+    private const ulong RoutingReferenceId = 0x20;
+    private static readonly ScriptOwnerKey BoundaryOwner =
+        ScriptOwnerKey.ForScript(0x180, 0x181, 0x182, 0x183);
+    private static readonly ScriptOwnerKey RoutingOwner = new(
+        ScriptOwnerKind.Reference,
+        RoutingEntityBits,
+        OwnerTypeId,
+        OwnerLayoutId,
+        RoutingTableOwnerId,
+        RoutingReferenceId);
 
-    public void Dispose() => ScriptOwnerCache.EvictAll();
+    public void Dispose()
+    {
+        ScriptReferenceHandleRegistry.ReleaseAllForAdministrativeExit();
+        ScriptOwnerCache.EvictAll();
+    }
 
     [Fact]
     public void Prepared_adoption_subset_binds_only_returned_nodes_and_clears_all_scratch()
@@ -117,6 +139,197 @@ public sealed class ScriptReferenceTransactionPacketTests : IDisposable
     }
 
     [Fact]
+    public void Callback_transaction_flushes_prior_writes_and_batches_later_writes_on_fresh_cache()
+    {
+        ScriptOwnerCache.EvictAll();
+        var exchange = new TransactionExchange([])
+        {
+            FetchEpoch = 101,
+            PrepareEpoch = 101,
+            FetchPreparedEpoch = 101,
+            CommitEpoch = 102,
+        };
+        var transport = new ScriptPacketTransport(exchange);
+        ScriptOwnerCache original = ScriptOwnerCache.For(BoundaryOwner, transport);
+        ScriptOwnerCache? refreshed = null;
+        int patchesBeforeTransaction = -1;
+        int patchesAfterTransaction = -1;
+        int patchesAfterLaterWrite = -1;
+        bool cacheWasRefreshed = false;
+
+        Exception? fatal = ScriptBridge.GuardForDispatchPacket(
+            "reference-boundary",
+            1,
+            () =>
+            {
+                original.WriteDynamic(BoundaryFieldId, [0x31]);
+                patchesBeforeTransaction = exchange.BoundaryPatchCount;
+
+                _ = ScriptReferenceTransaction.Execute(
+                    Owner(entityBits: 0x20f0),
+                    Mutation(0x20f0, CreateNodes(0)),
+                    transport);
+
+                patchesAfterTransaction = exchange.BoundaryPatchCount;
+                refreshed = ScriptOwnerCache.For(BoundaryOwner, transport);
+                cacheWasRefreshed = !ReferenceEquals(original, refreshed);
+                refreshed.WriteDynamic(BoundaryFieldId, [0x32]);
+                patchesAfterLaterWrite = exchange.BoundaryPatchCount;
+            });
+
+        Assert.Null(fatal);
+        Assert.Equal(0, patchesBeforeTransaction);
+        Assert.Equal(1, patchesAfterTransaction);
+        Assert.True(cacheWasRefreshed);
+        Assert.Equal(1, patchesAfterLaterWrite);
+        Assert.Equal(2, exchange.BoundaryPatchCount);
+        Assert.NotNull(refreshed);
+        Assert.Equal([0x32], refreshed.DynamicField(BoundaryFieldId).Bytes);
+        Assert.Equal(1, exchange.OpcodeCounts[ScriptPacketOpcode.Prepare]);
+        Assert.Equal(1, exchange.OpcodeCounts[ScriptPacketOpcode.FetchPrepared]);
+        Assert.Equal(1, exchange.OpcodeCounts[ScriptPacketOpcode.Commit]);
+    }
+
+    [Fact]
+    public void Callback_transaction_does_not_start_when_prior_write_boundary_fails()
+    {
+        ScriptOwnerCache.EvictAll();
+        var exchange = new TransactionExchange([])
+        {
+            RejectNextBoundaryPatch = true,
+            FetchEpoch = 101,
+            PrepareEpoch = 101,
+            FetchPreparedEpoch = 101,
+            CommitEpoch = 102,
+        };
+        var transport = new ScriptPacketTransport(exchange);
+        ScriptOwnerCache owner = ScriptOwnerCache.For(BoundaryOwner, transport);
+
+        ScriptPacketException fatal = Assert.IsType<ScriptPacketException>(
+            ScriptBridge.GuardForDispatchPacket(
+                "reference-boundary-failure",
+                1,
+                () =>
+                {
+                    owner.WriteDynamic(BoundaryFieldId, [0x31]);
+                    _ = ScriptReferenceTransaction.Execute(
+                        Owner(entityBits: 0x20f1),
+                        Mutation(0x20f1, CreateNodes(0)),
+                        transport);
+                }));
+
+        Assert.Equal(ScriptPacketStatus.RevisionConflict, fatal.Status);
+        Assert.True(fatal.Fatal);
+        Assert.Equal(1, exchange.BoundaryPatchCount);
+        Assert.Equal(1, exchange.OpcodeCounts[ScriptPacketOpcode.Fetch]);
+        Assert.False(exchange.OpcodeCounts.ContainsKey(ScriptPacketOpcode.Prepare));
+        Assert.False(exchange.OpcodeCounts.ContainsKey(ScriptPacketOpcode.FetchPrepared));
+        Assert.False(exchange.OpcodeCounts.ContainsKey(ScriptPacketOpcode.Commit));
+    }
+
+    [Fact]
+    public void ReferenceObjectDynamicRoutingUsesPatchForValuesAndMutationForRids()
+    {
+        ScriptThread.MarkCurrent();
+        ScriptOwnerCache.EvictAll();
+        var exchange = new CollectionRoutingExchange();
+        var transport = new ScriptPacketTransport(exchange);
+        using IDisposable shared = ScriptPacketTransport.PushSharedForTests(transport);
+        TestReference reference = CreateRoutingReference();
+
+        ScriptReferenceRuntime.WriteReferenceObjectDynamicString(
+            reference,
+            RoutingStringFieldId,
+            "Text",
+            "after");
+        ScriptReferenceRuntime.WriteWholeReferenceObjectList(
+            reference,
+            RoutingListFieldId,
+            "Values",
+            new List<int> { 3, 4, 5 },
+            elementTag: 1,
+            encodeElement: null,
+            decodeElement: null);
+
+        ScriptReferenceCapturedMutation? ridMutation = null;
+        ScriptReferenceCollectionStorageBackend ridBackend =
+            ScriptReferenceCollectionStorageBackend.ForTests(
+                reference,
+                mutation =>
+                {
+                    ridMutation = mutation;
+                    return RoutingTableOwnerId;
+                });
+        ridBackend.ReplaceWholeReferenceArray<TestReference>(
+            RoutingRidFieldId,
+            "Edges",
+            values: null);
+
+        Assert.Equal(
+            new uint[] { RoutingStringFieldId, RoutingListFieldId },
+            exchange.PatchedFieldIds);
+        Assert.All(
+            exchange.Fetches.Where(fetch => fetch.FieldId != RoutingRidFieldId),
+            fetch => Assert.Equal(ScriptFetchFlags.None, fetch.Flags));
+        Assert.Contains(
+            exchange.Fetches,
+            fetch => fetch.FieldId == RoutingRidFieldId &&
+                fetch.Flags == ScriptFetchFlags.ResolveReferences);
+        Assert.Equal(DynamicString("after"), exchange.FieldBytes(RoutingStringFieldId));
+        Assert.Equal(IntSequence(3, 4, 5), exchange.FieldBytes(RoutingListFieldId));
+
+        Assert.NotNull(ridMutation);
+        Assert.Equal(RoutingTableOwnerId, ridMutation.RequiredTableOwnerId);
+        Assert.Empty(ridMutation.Nodes);
+        ScriptReferenceCapturedPatch ridPatch = Assert.Single(ridMutation.Patches);
+        Assert.Equal(RoutingRidFieldId, ridPatch.FieldId);
+        Assert.Equal(IntSequence(), ridPatch.ExpectedPrevious.ToArray());
+        Assert.Equal(
+            new byte[] { 0xff, 0xff, 0xff, 0xff },
+            ridPatch.DetachedReplacement.ToArray());
+        Assert.False(exchange.OpcodeCounts.ContainsKey(ScriptPacketOpcode.Prepare));
+    }
+
+    [Fact]
+    public void ReferenceObjectNonRidEnumeratorInvalidatesBeforeCallbackPatchCommit()
+    {
+        ScriptThread.MarkCurrent();
+        ScriptOwnerCache.EvictAll();
+        var exchange = new CollectionRoutingExchange();
+        var transport = new ScriptPacketTransport(exchange);
+        using IDisposable shared = ScriptPacketTransport.PushSharedForTests(transport);
+        TestReference reference = CreateRoutingReference();
+        AcaciaScriptList<int> view = ScriptReferenceRuntime.CreateReferenceObjectListView<int>(
+            reference,
+            RoutingListFieldId,
+            "Values",
+            elementTag: 1,
+            encodeElement: null,
+            decodeElement: null,
+            managedScratch: null);
+        AcaciaScriptList<int>.Enumerator enumerator = view.GetEnumerator();
+        int patchesBeforeCallbackCommit = -1;
+        bool invalidatedBeforeCallbackCommit = false;
+
+        Exception? fatal = ScriptBridge.GuardForDispatchPacket(
+            "reference-object-list-version",
+            1,
+            () =>
+            {
+                view.Add(9);
+                patchesBeforeCallbackCommit = exchange.PatchedFieldIds.Count;
+                _ = Assert.Throws<InvalidOperationException>(() => enumerator.MoveNext());
+                invalidatedBeforeCallbackCommit = true;
+            });
+
+        Assert.Null(fatal);
+        Assert.True(invalidatedBeforeCallbackCommit);
+        Assert.Equal(0, patchesBeforeCallbackCommit);
+        Assert.Equal(new uint[] { RoutingListFieldId }, exchange.PatchedFieldIds);
+        Assert.Equal(IntSequence(1, 2, 9), exchange.FieldBytes(RoutingListFieldId));
+    }
+
+    [Fact]
     public void Definite_commit_error_aborts_and_releases_proposed_handles()
     {
         ScriptOwnerCache.EvictAll();
@@ -164,7 +377,14 @@ public sealed class ScriptReferenceTransactionPacketTests : IDisposable
         Assert.False(exchange.OpcodeCounts.ContainsKey(ScriptPacketOpcode.Abort));
         Assert.True(nodes[0].AcaciaReferenceAttachment.IsAttached);
         Assert.Equal(0, nodes[0].ClearCount);
+        Assert.Equal(1, ScriptReferenceHandleRegistry.TrackedHandleCountForTests);
         Assert.Throws<InvalidOperationException>(() => sibling.UpdateGraphRevision(2));
+
+        ScriptReferenceHandleRegistry.ReleaseAllForAdministrativeExit();
+
+        Assert.Equal(0, ScriptReferenceHandleRegistry.TrackedHandleCountForTests);
+        Assert.True(nodes[0].AcaciaReferenceAttachment.IsAttached);
+        Assert.Equal(0, nodes[0].ClearCount);
     }
 
     [Fact]
@@ -495,6 +715,40 @@ public sealed class ScriptReferenceTransactionPacketTests : IDisposable
             checked(0x400UL + (ulong)index)))
         .ToArray();
 
+    private static TestReference CreateRoutingReference()
+    {
+        var reference = new TestReference(OwnerTypeId, OwnerLayoutId);
+        reference.BindAcaciaReference(
+            RoutingEntityBits,
+            RoutingTableOwnerId,
+            RoutingReferenceId,
+            OwnerTypeId,
+            OwnerLayoutId);
+        return reference;
+    }
+
+    private static byte[] DynamicString(string value)
+    {
+        byte[] text = Encoding.UTF8.GetBytes(value);
+        byte[] payload = new byte[sizeof(int) + text.Length];
+        BinaryPrimitives.WriteInt32LittleEndian(payload, text.Length);
+        text.CopyTo(payload.AsSpan(sizeof(int)));
+        return payload;
+    }
+
+    private static byte[] IntSequence(params int[] values)
+    {
+        byte[] payload = new byte[sizeof(int) + values.Length * sizeof(int)];
+        BinaryPrimitives.WriteInt32LittleEndian(payload, values.Length);
+        for (int index = 0; index < values.Length; index++)
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(
+                payload.AsSpan(sizeof(int) + index * sizeof(int)),
+                values[index]);
+        }
+        return payload;
+    }
+
     private static ScriptReferenceCapturedMutation Mutation(
         ulong entityBits,
         IReadOnlyList<TestReference> nodes)
@@ -573,6 +827,181 @@ public sealed class ScriptReferenceTransactionPacketTests : IDisposable
                 layoutId);
     }
 
+    private sealed class CollectionRoutingExchange : IScriptPacketExchange
+    {
+        private readonly Dictionary<uint, RoutingField> _fields = new()
+        {
+            [RoutingStringFieldId] = new RoutingField(DynamicString("before"), 41),
+            [RoutingListFieldId] = new RoutingField(IntSequence(1, 2), 42),
+            [RoutingRidFieldId] = new RoutingField(IntSequence(), 43),
+        };
+        private ulong _ownerRevision = 40;
+        private ulong _storageEpoch = 200;
+
+        internal Dictionary<ScriptPacketOpcode, int> OpcodeCounts { get; } = new();
+
+        internal List<(uint FieldId, ScriptFetchFlags Flags)> Fetches { get; } = new();
+
+        internal List<uint> PatchedFieldIds { get; } = new();
+
+        internal byte[] FieldBytes(uint fieldId) => _fields[fieldId].Bytes.ToArray();
+
+        public uint Exchange(Span<byte> packet)
+        {
+            ScriptPacketHeader request = ScriptPacketWire.ReadHeader(packet);
+            OpcodeCounts[request.Opcode] = OpcodeCounts.GetValueOrDefault(request.Opcode) + 1;
+            return request.Opcode switch
+            {
+                ScriptPacketOpcode.Fetch => WriteFetch(packet, request),
+                ScriptPacketOpcode.PatchNonReference => WritePatch(packet, request),
+                _ => throw new InvalidOperationException(
+                    $"Unexpected collection-routing opcode {request.Opcode}."),
+            };
+        }
+
+        private uint WriteFetch(Span<byte> packet, ScriptPacketHeader request)
+        {
+            ScriptFetchQuery query = ScriptPacketWire.ReadFetchQuery(
+                packet.Slice(ScriptPacketWire.HeaderSize));
+            if (query.Owner != RoutingOwner || query.FieldCount != 1 || query.FieldIdsOffset == 0)
+                throw new InvalidOperationException("Unexpected collection-routing FETCH owner.");
+            uint fieldId = BinaryPrimitives.ReadUInt32LittleEndian(
+                packet.Slice(checked((int)query.FieldIdsOffset), sizeof(uint)));
+            if (!_fields.TryGetValue(fieldId, out RoutingField? field))
+                throw new InvalidOperationException("Unexpected collection-routing FETCH field.");
+            Fetches.Add((fieldId, query.Flags));
+
+            int dynamicOffset = ScriptPacketWire.Align8(
+                ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerSnapshotSize);
+            int dataOffset = ScriptPacketWire.Align8(
+                dynamicOffset + ScriptPacketWire.DynamicFieldSize);
+            int ownerNameOffset = ScriptPacketWire.Align8(dataOffset + field.Bytes.Length);
+            ReadOnlySpan<byte> ownerName = "RoutingReference"u8;
+            int usedBytes = ownerNameOffset + ownerName.Length;
+            packet[..usedBytes].Clear();
+            ScriptPacketWire.WriteOwnerSnapshot(
+                packet.Slice(ScriptPacketWire.HeaderSize),
+                new ScriptOwnerSnapshot(
+                    RoutingOwner,
+                    _ownerRevision,
+                    31,
+                    32,
+                    0,
+                    0,
+                    checked((uint)dynamicOffset),
+                    1,
+                    0,
+                    0,
+                    checked((uint)ownerNameOffset),
+                    checked((uint)ownerName.Length)));
+            ScriptPacketWire.WriteDynamicField(
+                packet.Slice(dynamicOffset),
+                new ScriptDynamicFieldRecord(
+                    fieldId,
+                    ScriptDynamicEncoding.Opaque,
+                    ScriptDynamicFieldFlags.None,
+                    field.Revision,
+                    checked((uint)dataOffset),
+                    checked((uint)field.Bytes.Length)));
+            field.Bytes.CopyTo(packet[dataOffset..]);
+            ownerName.CopyTo(packet[ownerNameOffset..]);
+            return WriteResponse(
+                packet,
+                request,
+                usedBytes,
+                ScriptPacketWire.HeaderSize,
+                dynamicOffset,
+                usedBytes - dynamicOffset);
+        }
+
+        private uint WritePatch(Span<byte> packet, ScriptPacketHeader request)
+        {
+            ScriptPatchOwnerRecord owner = ScriptPacketWire.ReadPatchOwner(
+                packet.Slice(ScriptPacketWire.HeaderSize));
+            if (owner.Owner != RoutingOwner || owner.PatchCount != 1 ||
+                owner.ExpectedOwnerRevision != _ownerRevision)
+            {
+                throw new InvalidOperationException("Unexpected collection-routing PATCH owner.");
+            }
+            ScriptMutationPatchRecord patch = ScriptPacketWire.ReadMutationPatch(
+                packet.Slice(checked((int)owner.PatchesOffset)));
+            if (!_fields.TryGetValue(patch.FieldId, out RoutingField? field) ||
+                patch.ExpectedFieldRevision != field.Revision ||
+                patch.Flags != ScriptMutationPatchFlags.None)
+            {
+                throw new InvalidOperationException("Unexpected collection-routing PATCH field.");
+            }
+
+            byte[] replacement = packet.Slice(
+                checked((int)patch.ValueOffset),
+                checked((int)patch.ValueLength)).ToArray();
+            if (!field.Bytes.AsSpan().SequenceEqual(replacement))
+            {
+                field = field with
+                {
+                    Bytes = replacement,
+                    Revision = checked(field.Revision + 1),
+                };
+                _fields[patch.FieldId] = field;
+                _ownerRevision = checked(_ownerRevision + 1);
+                _storageEpoch = checked(_storageEpoch + 1);
+            }
+            PatchedFieldIds.Add(patch.FieldId);
+
+            int resultsOffset = ScriptPacketWire.HeaderSize +
+                ScriptPacketWire.OwnerRevisionSize;
+            int usedBytes = resultsOffset + ScriptPacketWire.PatchResultSize;
+            packet[..usedBytes].Clear();
+            ScriptPacketWire.WriteOwnerRevision(
+                packet.Slice(ScriptPacketWire.HeaderSize),
+                new ScriptOwnerRevisionRecord(
+                    RoutingOwner,
+                    _ownerRevision,
+                    31,
+                    32,
+                    checked((uint)resultsOffset),
+                    1));
+            ScriptPacketWire.WritePatchResult(
+                packet.Slice(resultsOffset),
+                new ScriptPatchResultRecord(patch.FieldId, field.Revision));
+            return WriteResponse(
+                packet,
+                request,
+                usedBytes,
+                ScriptPacketWire.HeaderSize,
+                resultsOffset,
+                ScriptPacketWire.PatchResultSize);
+        }
+
+        private uint WriteResponse(
+            Span<byte> packet,
+            ScriptPacketHeader request,
+            int usedBytes,
+            int recordsOffset,
+            int payloadOffset,
+            int payloadLength)
+        {
+            ScriptPacketWire.WriteHeader(
+                packet,
+                new ScriptPacketHeader(
+                    request.Opcode,
+                    ScriptPacketFlags.Response,
+                    ScriptPacketStatus.Ok,
+                    checked((uint)usedBytes),
+                    checked((uint)usedBytes),
+                    1,
+                    checked((uint)recordsOffset),
+                    checked((uint)payloadOffset),
+                    checked((uint)payloadLength),
+                    request.RequestId,
+                    0,
+                    _storageEpoch));
+            return (uint)ScriptPacketStatus.Ok;
+        }
+
+        private sealed record RoutingField(byte[] Bytes, ulong Revision);
+    }
+
     private sealed class TransactionExchange : IScriptPacketExchange
     {
         internal const ulong TableOwnerId = 0x500;
@@ -580,6 +1009,10 @@ public sealed class ScriptReferenceTransactionPacketTests : IDisposable
         private const ulong DigestLow = 0x700;
         private const ulong DigestHigh = 0x701;
         private readonly uint[] _adoptedLocalIds;
+        private byte[] _boundaryBytes = [0x30];
+        private ulong _boundaryOwnerRevision = 30;
+        private ulong _boundaryFieldRevision = 40;
+        private ulong _boundaryStorageEpoch = 100;
 
         internal TransactionExchange(uint[] adoptedLocalIds)
         {
@@ -610,6 +1043,8 @@ public sealed class ScriptReferenceTransactionPacketTests : IDisposable
 
         internal bool ZeroCommitTableOwner { get; init; }
 
+        internal bool RejectNextBoundaryPatch { get; set; }
+
         internal ulong FetchEpoch { get; init; } = 100;
 
         internal ulong PrepareEpoch { get; init; } = 100;
@@ -628,6 +1063,8 @@ public sealed class ScriptReferenceTransactionPacketTests : IDisposable
 
         internal uint CommitHandleCount { get; private set; }
 
+        internal int BoundaryPatchCount { get; private set; }
+
         public uint Exchange(Span<byte> packet)
         {
             ScriptPacketHeader request = ScriptPacketWire.ReadHeader(packet);
@@ -636,7 +1073,10 @@ public sealed class ScriptReferenceTransactionPacketTests : IDisposable
                 throw new InvalidOperationException($"injected {request.Opcode} transport trap");
             return request.Opcode switch
             {
-                ScriptPacketOpcode.Fetch => WriteFetch(packet, request),
+                ScriptPacketOpcode.Fetch => IsBoundaryFetch(packet)
+                    ? WriteBoundaryFetch(packet, request)
+                    : WriteFetch(packet, request),
+                ScriptPacketOpcode.PatchNonReference => WriteBoundaryPatch(packet, request),
                 ScriptPacketOpcode.Prepare => WritePrepare(packet, request),
                 ScriptPacketOpcode.FetchPrepared => WritePrepared(packet, request),
                 ScriptPacketOpcode.Commit => WriteCommit(packet, request),
@@ -647,6 +1087,140 @@ public sealed class ScriptReferenceTransactionPacketTests : IDisposable
                     TransactionId),
                 _ => throw new InvalidOperationException($"Unexpected opcode {request.Opcode}."),
             };
+        }
+
+        private static bool IsBoundaryFetch(ReadOnlySpan<byte> packet)
+        {
+            ScriptFetchQuery query = ScriptPacketWire.ReadFetchQuery(
+                packet.Slice(ScriptPacketWire.HeaderSize));
+            return query.Owner == BoundaryOwner;
+        }
+
+        private uint WriteBoundaryFetch(Span<byte> packet, ScriptPacketHeader request)
+        {
+            ScriptFetchQuery query = ScriptPacketWire.ReadFetchQuery(
+                packet.Slice(ScriptPacketWire.HeaderSize));
+            if (query.Owner != BoundaryOwner || query.FieldCount != 1)
+                throw new InvalidOperationException("Unexpected boundary FETCH request.");
+            uint fieldId = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(
+                packet.Slice(checked((int)query.FieldIdsOffset), sizeof(uint)));
+            if (fieldId != BoundaryFieldId)
+                throw new InvalidOperationException("Unexpected boundary FETCH field.");
+
+            int dynamicOffset = ScriptPacketWire.Align8(
+                ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerSnapshotSize);
+            int dataOffset = ScriptPacketWire.Align8(
+                dynamicOffset + ScriptPacketWire.DynamicFieldSize);
+            int ownerNameOffset = ScriptPacketWire.Align8(dataOffset + _boundaryBytes.Length);
+            ReadOnlySpan<byte> ownerName = "BoundaryOwner"u8;
+            int usedBytes = ownerNameOffset + ownerName.Length;
+            packet[..usedBytes].Clear();
+            ScriptPacketWire.WriteOwnerSnapshot(
+                packet.Slice(ScriptPacketWire.HeaderSize),
+                new ScriptOwnerSnapshot(
+                    BoundaryOwner,
+                    _boundaryOwnerRevision,
+                    31,
+                    32,
+                    0,
+                    0,
+                    checked((uint)dynamicOffset),
+                    1,
+                    0,
+                    0,
+                    checked((uint)ownerNameOffset),
+                    checked((uint)ownerName.Length)));
+            ScriptPacketWire.WriteDynamicField(
+                packet.Slice(dynamicOffset),
+                new ScriptDynamicFieldRecord(
+                    BoundaryFieldId,
+                    ScriptDynamicEncoding.Opaque,
+                    ScriptDynamicFieldFlags.None,
+                    _boundaryFieldRevision,
+                    checked((uint)dataOffset),
+                    checked((uint)_boundaryBytes.Length)));
+            _boundaryBytes.CopyTo(packet[dataOffset..]);
+            ownerName.CopyTo(packet[ownerNameOffset..]);
+            return WriteResponseHeader(
+                packet,
+                request,
+                ScriptPacketStatus.Ok,
+                usedBytes,
+                1,
+                ScriptPacketWire.HeaderSize,
+                dynamicOffset,
+                usedBytes - dynamicOffset,
+                transactionId: 0,
+                storageEpoch: _boundaryStorageEpoch);
+        }
+
+        private uint WriteBoundaryPatch(Span<byte> packet, ScriptPacketHeader request)
+        {
+            ScriptPatchOwnerRecord owner = ScriptPacketWire.ReadPatchOwner(
+                packet.Slice(ScriptPacketWire.HeaderSize));
+            if (owner.Owner != BoundaryOwner || owner.PatchCount != 1 ||
+                owner.ExpectedOwnerRevision != _boundaryOwnerRevision)
+            {
+                throw new InvalidOperationException("Unexpected boundary PATCH owner.");
+            }
+            ScriptMutationPatchRecord mutation = ScriptPacketWire.ReadMutationPatch(
+                packet.Slice(checked((int)owner.PatchesOffset)));
+            if (mutation.FieldId != BoundaryFieldId ||
+                mutation.ExpectedFieldRevision != _boundaryFieldRevision ||
+                mutation.Flags != ScriptMutationPatchFlags.None)
+            {
+                throw new InvalidOperationException("Unexpected boundary PATCH field.");
+            }
+
+            BoundaryPatchCount++;
+            if (RejectNextBoundaryPatch)
+            {
+                RejectNextBoundaryPatch = false;
+                return WriteHeaderOnly(
+                    packet,
+                    request,
+                    ScriptPacketStatus.RevisionConflict,
+                    transactionId: 0);
+            }
+
+            byte[] value = packet.Slice(
+                checked((int)mutation.ValueOffset),
+                checked((int)mutation.ValueLength)).ToArray();
+            bool changed = !_boundaryBytes.AsSpan().SequenceEqual(value);
+            if (changed)
+            {
+                _boundaryBytes = value;
+                _boundaryFieldRevision++;
+                _boundaryOwnerRevision++;
+                _boundaryStorageEpoch++;
+            }
+
+            int resultsOffset = ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerRevisionSize;
+            int usedBytes = resultsOffset + ScriptPacketWire.PatchResultSize;
+            packet[..usedBytes].Clear();
+            ScriptPacketWire.WriteOwnerRevision(
+                packet.Slice(ScriptPacketWire.HeaderSize),
+                new ScriptOwnerRevisionRecord(
+                    BoundaryOwner,
+                    _boundaryOwnerRevision,
+                    31,
+                    32,
+                    checked((uint)resultsOffset),
+                    1));
+            ScriptPacketWire.WritePatchResult(
+                packet.Slice(resultsOffset),
+                new ScriptPatchResultRecord(BoundaryFieldId, _boundaryFieldRevision));
+            return WriteResponseHeader(
+                packet,
+                request,
+                ScriptPacketStatus.Ok,
+                usedBytes,
+                1,
+                ScriptPacketWire.HeaderSize,
+                resultsOffset,
+                usedBytes - resultsOffset,
+                transactionId: 0,
+                storageEpoch: _boundaryStorageEpoch);
         }
 
         private uint WriteFetch(Span<byte> packet, ScriptPacketHeader request)
@@ -781,6 +1355,7 @@ public sealed class ScriptReferenceTransactionPacketTests : IDisposable
             CommitHandleCount = body.HandleCount;
             if (CommitStatus != ScriptPacketStatus.Ok)
                 return WriteHeaderOnly(packet, request, CommitStatus, TransactionId);
+            _boundaryStorageEpoch = CommitEpoch;
             const int usedBytes = ScriptPacketWire.HeaderSize + ScriptPacketWire.CommitReceiptSize;
             packet[..usedBytes].Clear();
             ulong tableOwnerId = _adoptedLocalIds.Length == 0 || ZeroCommitTableOwner
@@ -849,7 +1424,8 @@ public sealed class ScriptReferenceTransactionPacketTests : IDisposable
             int recordsOffset,
             int payloadOffset,
             int payloadLength,
-            ulong transactionId)
+            ulong transactionId,
+            ulong? storageEpoch = null)
         {
             bool fatal = status is ScriptPacketStatus.RevisionConflict or
                 ScriptPacketStatus.AccessViolation or ScriptPacketStatus.Internal or
@@ -872,15 +1448,16 @@ public sealed class ScriptReferenceTransactionPacketTests : IDisposable
                     checked((uint)payloadLength),
                     request.RequestId,
                     transactionId,
-                    request.Opcode switch
+                    storageEpoch ?? (request.Opcode switch
                     {
                         ScriptPacketOpcode.Fetch => FetchEpoch,
                         ScriptPacketOpcode.Prepare => PrepareEpoch,
                         ScriptPacketOpcode.FetchPrepared => FetchPreparedEpoch,
                         ScriptPacketOpcode.Commit => CommitEpoch,
                         ScriptPacketOpcode.Abort => AbortEpoch,
+                        ScriptPacketOpcode.PatchNonReference => _boundaryStorageEpoch,
                         _ => 100,
-                    }));
+                    })));
             return (uint)status;
         }
     }

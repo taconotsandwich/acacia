@@ -74,6 +74,14 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
         }
     }
 
+    internal static void ResetForPlayExit()
+    {
+        lock (s_lock)
+        {
+            s_all.Clear();
+        }
+    }
+
     /// <summary>Compute this VCam's current 2D camera state.</summary>
     public CameraState2D Evaluate()
     {
@@ -97,9 +105,6 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
     /// <summary>Test-only hook to clear the process-wide registry.</summary>
     internal static void ClearRegistryForTests()
     {
-        lock (s_lock)
-        {
-            s_all.Clear();
-        }
+        ResetForPlayExit();
     }
 }

@@ -6,7 +6,9 @@
 // `EntryPointNotFoundException: Unable to find an entry point named
 // 'acacia_*' in shared library 'acacia_ffi'`.
 //
-// macOS and Windows export differently and do not need this flag.
+// Windows uses the GNU target so the PE linker can export the complete FFI
+// surface, including arbitrary statically linked plugin symbols, without a
+// generated MSVC .def inventory.
 //
 // Keyed on `CARGO_CFG_TARGET_OS` (the build *target*), not `cfg!(target_os)`:
 // build scripts are compiled for the host, so a `cfg!` check would emit this
@@ -14,9 +16,15 @@
 // MSVC flavors reject it and the bin link fails.
 fn main() {
     println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
-        println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-dynamic");
-        println!("cargo:rustc-link-arg=-Wl,--export-dynamic");
+    match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
+        Ok("linux") => {
+            println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-dynamic");
+            println!("cargo:rustc-link-arg=-Wl,--export-dynamic");
+        }
+        Ok("windows") => {
+            println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-all-symbols");
+        }
+        _ => {}
     }
 
     link_android_cxx_runtime();
@@ -60,7 +68,7 @@ fn link_android_cxx_runtime() {
 
 // RELEASE static linking for native plugins (the design notes). In a release
 // build the CLI compiles each native plugin as a `staticlib` and passes the
-// produced `.a`/`.lib` archives here via `ACACIA_PLUGIN_STATICLIBS` (paths
+// produced `.a` archives here via `ACACIA_PLUGIN_STATICLIBS` (paths
 // joined with the platform separator). Each archive is linked into the
 // `acacia-runtime` host binary and its `extern "C"` symbols are retained and
 // exported, so C# `[DllImport("plugin")]` resolves to the host process (the
@@ -123,9 +131,8 @@ fn link_static_native_plugins() {
                 println!("cargo:rustc-link-arg-bin=acacia-runtime={path}");
             }
             "windows" => {
-                // MSVC: `/INCLUDE` forces symbol retention; the archive is a normal
-                // input. x64 C symbols carry no extra decoration.
-                println!("cargo:rustc-link-arg-bin=acacia-runtime=/INCLUDE:_acacia_manifest");
+                // MinGW uses GNU ld syntax even though the output is PE/COFF.
+                println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,-u,_acacia_manifest");
                 println!("cargo:rustc-link-arg-bin=acacia-runtime={path}");
             }
             _ => {}

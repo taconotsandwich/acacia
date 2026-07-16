@@ -286,7 +286,7 @@ impl RevisionCounter {
         Revision::new(self.current)
     }
 
-    pub fn next(&mut self) -> Result<Revision, RevisionExhausted> {
+    pub fn next_revision(&mut self) -> Result<Revision, RevisionExhausted> {
         Ok(self.reserve(1)?.first())
     }
 
@@ -563,6 +563,7 @@ mod tests {
 
     fn fixed(name: &str, ecs_offset: u16, type_tag: u8, aliases: &[&str]) -> FieldEntry {
         FieldEntry {
+            replication: Default::default(),
             type_tag,
             ecs_offset,
             name: name.to_owned(),
@@ -572,6 +573,7 @@ mod tests {
 
     fn dynamic(name: &str, aliases: &[&str]) -> DynamicFieldEntry {
         DynamicFieldEntry {
+            replication: Default::default(),
             kind: DynamicFieldKind::Scalar,
             element_tag: 0,
             key_tag: 0,
@@ -587,13 +589,13 @@ mod tests {
     #[test]
     fn counter_starts_at_one_and_never_reuses_burned_values() {
         let mut counter = RevisionCounter::new();
-        assert_eq!(counter.next().unwrap(), Revision::FIRST);
+        assert_eq!(counter.next_revision().unwrap(), Revision::FIRST);
 
         let burned = counter.burn(3).unwrap();
         assert_eq!(burned.first().get(), 2);
         assert_eq!(burned.last().get(), 4);
         assert_eq!(burned.len(), 3);
-        assert_eq!(counter.next().unwrap().get(), 5);
+        assert_eq!(counter.next_revision().unwrap().get(), 5);
     }
 
     #[test]
@@ -603,8 +605,8 @@ mod tests {
 
         assert_eq!(counter.reserve(2), Err(RevisionExhausted));
         assert_eq!(counter.current(), Some(current));
-        assert_eq!(counter.next().unwrap().get(), u64::MAX);
-        assert_eq!(counter.next(), Err(RevisionExhausted));
+        assert_eq!(counter.next_revision().unwrap().get(), u64::MAX);
+        assert_eq!(counter.next_revision(), Err(RevisionExhausted));
     }
 
     #[test]

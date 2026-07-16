@@ -8,6 +8,18 @@ use acacia_project::manifest::ProjectManifest;
 use crate::error::BuildError as CliError;
 use crate::platform::{BuildProfile, TargetPlatform};
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BuildRole {
+    Client,
+    Server,
+}
+
+impl BuildRole {
+    pub fn is_server(self) -> bool {
+        matches!(self, Self::Server)
+    }
+}
+
 pub struct BuildContext {
     pub project_dir: PathBuf,
     pub manifest: ProjectManifest,
@@ -18,10 +30,10 @@ pub struct BuildContext {
     pub cache_dir: PathBuf,
     pub asset_dir: PathBuf,
     pub package_dirs: Vec<(String, PathBuf)>,
-    /// W7: when true, propagate `--features server` to the cargo
-    /// invocation that builds the Rust runtime. Set by the `--headless`
-    /// CLI flag. See the design notes Build and Deployment.
-    pub headless: bool,
+    /// Selects the client or dedicated-server product. The semantic project
+    /// package set stays intact; the package catalog selects a headless native
+    /// feature for each package so simulation data cannot disappear silently.
+    pub role: BuildRole,
     /// Output paths (data-dir-relative) for native plugin dylibs produced
     /// by `step_build_native_plugins`, keyed by manifest plugin name. Copied
     /// into `RuntimeManifest::native_plugins` by `step_write_runtime_manifest`.
@@ -43,22 +55,37 @@ impl BuildContext {
         profile: BuildProfile,
         target: TargetPlatform,
     ) -> Result<Self, CliError> {
-        Self::new_with_headless(project_dir, profile, target, false)
+        Self::new_for_role(project_dir, profile, target, BuildRole::Client)
     }
 
-    pub fn new_with_headless(
+    pub fn new_server(
         project_dir: &Path,
         profile: BuildProfile,
         target: TargetPlatform,
-        headless: bool,
+    ) -> Result<Self, CliError> {
+        Self::new_for_role(project_dir, profile, target, BuildRole::Server)
+    }
+
+    fn new_for_role(
+        project_dir: &Path,
+        profile: BuildProfile,
+        target: TargetPlatform,
+        role: BuildRole,
     ) -> Result<Self, CliError> {
         let manifest = ProjectManifest::load(project_dir)?;
         let engine_packages = manifest.resolve_engine_packages()?;
-        let build_dir = project_dir
+        let mut build_dir = project_dir
             .join("build")
             .join(target.as_str())
             .join(profile.cargo_profile());
-        let cache_dir = project_dir.join(".acacia-cache");
+        if role.is_server() {
+            build_dir.push("server");
+        }
+        let cache_dir = if role.is_server() {
+            project_dir.join(".acacia-cache/server")
+        } else {
+            project_dir.join(".acacia-cache")
+        };
         let asset_dir = project_dir.join("assets");
 
         Ok(Self {
@@ -71,11 +98,40 @@ impl BuildContext {
             cache_dir,
             asset_dir,
             package_dirs: Vec::new(),
-            headless,
+            role,
             native_plugin_outputs: std::collections::HashMap::new(),
             native_plugin_staticlibs: Vec::new(),
             native_plugin_statics: Vec::new(),
         })
+    }
+
+    pub fn product_name(&self) -> String {
+        if self.is_server() {
+            format!("{}Server", self.manifest.project.name)
+        } else {
+            self.manifest.project.name.clone()
+        }
+    }
+
+    pub fn is_server(&self) -> bool {
+        self.role.is_server()
+    }
+
+    pub fn linked_executable_path(&self) -> Option<PathBuf> {
+        let product_name = self.product_name();
+        let filename = match self.target {
+            TargetPlatform::Windows => format!("{product_name}.exe"),
+            TargetPlatform::Linux
+            | TargetPlatform::SteamOS
+            | TargetPlatform::Fedora
+            | TargetPlatform::Ubuntu
+            | TargetPlatform::MacOS => product_name,
+            TargetPlatform::Android
+            | TargetPlatform::Ios
+            | TargetPlatform::IosSimulator
+            | TargetPlatform::Web => return None,
+        };
+        Some(self.build_dir.join("linked").join(filename))
     }
 }
 

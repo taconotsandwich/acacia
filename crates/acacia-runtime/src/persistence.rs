@@ -2,7 +2,7 @@ use acacia_app::App;
 
 use crate::RuntimeConfig;
 
-pub(crate) fn configure_persistence(app: &mut App, config: &RuntimeConfig) {
+pub(crate) fn configure_persistence(app: &mut App, config: &RuntimeConfig) -> Result<(), String> {
     let app_name = if config.project_name.is_empty() {
         "acacia"
     } else {
@@ -20,7 +20,7 @@ pub(crate) fn configure_persistence(app: &mut App, config: &RuntimeConfig) {
                     .parse::<acacia_storage::PersistenceIntegrity>()
                     .map(|integrity| (encryption, integrity))
             });
-        match protection {
+        return match protection {
             Ok((
                 acacia_storage::PersistenceEncryption::None,
                 acacia_storage::PersistenceIntegrity::None,
@@ -30,14 +30,11 @@ pub(crate) fn configure_persistence(app: &mut App, config: &RuntimeConfig) {
                         app_name,
                         config.max_save_slots,
                     ));
+                Ok(())
             }
-            Ok(_) => {
-                tracing::warn!(
-                    "browser persistence protection is not supported; persistence backend disabled"
-                );
-            }
-            Err(err) => tracing::warn!("failed to configure browser persistence: {err}"),
-        }
+            Ok(_) => Err("browser persistence protection is not supported".to_string()),
+            Err(err) => Err(format!("failed to configure browser persistence: {err}")),
+        };
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -48,16 +45,16 @@ pub(crate) fn configure_persistence(app: &mut App, config: &RuntimeConfig) {
             protection,
         ),
         Ok(None) => acacia_storage::PersistenceManager::desktop(app_name, config.max_save_slots),
-        Err(err) => {
-            tracing::warn!("failed to configure persistence protection: {err}");
-            return;
-        }
+        Err(err) => return Err(format!("failed to configure persistence protection: {err}")),
     };
 
     #[cfg(not(target_arch = "wasm32"))]
     match manager {
-        Ok(manager) => app.world.insert_resource(manager),
-        Err(err) => tracing::warn!("failed to configure persistence backend: {err}"),
+        Ok(manager) => {
+            app.world.insert_resource(manager);
+            Ok(())
+        }
+        Err(err) => Err(format!("failed to configure persistence backend: {err}")),
     }
 }
 

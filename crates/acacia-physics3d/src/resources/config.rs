@@ -2,7 +2,7 @@ use acacia_app::{
     SettingsError, SettingsFieldDef, SettingsFieldType, SettingsProvider, SettingsRange,
     SettingsSchema, SettingsSection,
 };
-use acacia_ecs::Resource;
+use acacia_ecs::{FixedTimestep, Resource, DEFAULT_FIXED_DELTA_SECS};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -39,7 +39,7 @@ impl Default for Physics3DConfig {
     fn default() -> Self {
         Self {
             gravity: Vec3::new(0.0, -9.81, 0.0),
-            fixed_timestep: 1.0 / 60.0,
+            fixed_timestep: DEFAULT_FIXED_DELTA_SECS,
             velocity_iterations: 4,
             position_iterations: 1,
             max_velocity: 100.0,
@@ -71,6 +71,26 @@ impl Physics3DConfig {
             ccd_enabled: self.ccd_enabled,
             queries_hit_triggers: self.queries_hit_triggers,
         }
+    }
+
+    /// Resolve the delta for a scheduler-driven fixed update.
+    ///
+    /// The ECS clock owns simulation time whenever it is installed. The
+    /// authored physics value remains a fallback for standalone schedules
+    /// that run `FixedUpdate` without a [`FixedTimestep`] resource. Explicit
+    /// manual simulation APIs supply their own delta and do not use this.
+    pub(crate) fn fixed_update_delta(&self, clock: Option<&FixedTimestep>) -> f32 {
+        clock
+            .map(|clock| clock.fixed_delta_secs)
+            .filter(|delta| delta.is_finite() && *delta > 0.0)
+            .unwrap_or_else(|| {
+                let configured = self.fixed_timestep.clamp(1e-5, 0.1);
+                if configured.is_finite() {
+                    configured
+                } else {
+                    DEFAULT_FIXED_DELTA_SECS
+                }
+            })
     }
 }
 
@@ -335,7 +355,7 @@ mod tests {
     fn config_defaults() {
         let config = Physics3DConfig::default();
         assert_eq!(config.gravity, Vec3::new(0.0, -9.81, 0.0));
-        assert!((config.fixed_timestep - 1.0 / 60.0).abs() < f32::EPSILON);
+        assert_eq!(config.fixed_timestep, DEFAULT_FIXED_DELTA_SECS);
         assert_eq!(config.velocity_iterations, 4);
         assert_eq!(config.position_iterations, 1);
         assert!((config.linear_sleep_threshold - 0.01).abs() < f32::EPSILON);

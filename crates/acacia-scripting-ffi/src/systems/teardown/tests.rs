@@ -29,7 +29,7 @@ const ROOT_FATAL_MESSAGE: &str = "despawn teardown root fatal";
 enum Behavior {
     Idle,
     ObserveDeferredOrder,
-    FatalWithCleanupFailure,
+    Fatal,
 }
 
 thread_local! {
@@ -102,7 +102,7 @@ unsafe extern "C" fn teardown_dispatch(packet_ptr: *mut u8, packet_len: u32) -> 
         DESTROY_RELEASES.with(|count| count.set(count.get() + 1));
         match behavior {
             Behavior::ObserveDeferredOrder => queue_order_observation(entry),
-            Behavior::FatalWithCleanupFailure => queue_then_report_fatal(entry),
+            Behavior::Fatal => queue_then_report_fatal(entry),
             Behavior::Idle => {}
         }
     }
@@ -126,9 +126,6 @@ unsafe extern "C" fn teardown_dispatch(packet_ptr: *mut u8, packet_len: u32) -> 
         storage_epoch: request.storage_epoch,
     };
     if response.encode(packet).is_err() {
-        return u32::from(PacketStatus::Internal);
-    }
-    if behavior == Behavior::FatalWithCleanupFailure && entity_destroyed {
         return u32::from(PacketStatus::Internal);
     }
     u32::from(PacketStatus::Ok)
@@ -197,7 +194,7 @@ fn deferred_teardown_commands_run_after_native_script_cleanup() {
 
 #[test]
 fn fatal_teardown_completes_native_cleanup_and_preserves_root_panic() {
-    reset_test_state(Behavior::FatalWithCleanupFailure);
+    reset_test_state(Behavior::Fatal);
     let (mut world, entity, script_type) = setup_world();
     let rebuilds = world.resource::<ScriptDispatchIndex>().rebuild_count();
     let epoch_before = world.resource::<ScriptStorageEpoch>().get();
@@ -210,8 +207,8 @@ fn fatal_teardown_completes_native_cleanup_and_preserves_root_panic() {
     assert_eq!(destroy_releases(), 1, "Destroy must release exactly once");
     assert_eq!(
         entity_destroyed_calls(),
-        1,
-        "cleanup failure was not exercised"
+        0,
+        "a poisoned dispatcher must not receive cleanup notifications"
     );
     assert!(!world
         .resource::<ManagedScriptStore>()
@@ -226,15 +223,26 @@ fn fatal_teardown_completes_native_cleanup_and_preserves_root_panic() {
         .is_none());
     assert_eq!(
         world.resource::<ManagedDispatchState>().crossing_count(),
-        2,
-        "lifecycle root and cleanup-stage failure must both restore dispatch state"
+        1,
+        "the fatal lifecycle crossing must restore dispatch state"
     );
+    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&world));
     assert!(world.get_resource::<DeferredCleanupObservation>().is_none());
     assert!(script_commands::take_commands().is_empty());
     assert!(script_commands::take_world_commands().is_empty());
     assert!(crate::domain_commands::take_domain_commands().is_empty());
     assert!(!script_fatal::is_pending());
     assert!(world_ptr::current_world_address().is_none());
+    assert!(!dispatch_controls(
+        &mut world,
+        &[DispatchControlBatch::Empty(
+            ScriptDispatchControl::PumpEvents,
+        )],
+    ));
+    assert_eq!(PUMP_CALLS.with(Cell::get), 0);
+    assert_eq!(world.resource::<ManagedDispatchState>().crossing_count(), 1);
+
+    acacia_scripting_core::managed_dispatch::reset_managed_dispatch_after_play_exit(&mut world);
     assert!(dispatch_controls(
         &mut world,
         &[DispatchControlBatch::Empty(
@@ -248,7 +256,7 @@ fn fatal_teardown_completes_native_cleanup_and_preserves_root_panic() {
     );
     assert_eq!(
         world.resource::<ManagedDispatchState>().crossing_count(),
-        3,
+        2,
         "a clean dispatch after teardown must reuse the restored state"
     );
     reset_test_state(Behavior::Idle);

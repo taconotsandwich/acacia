@@ -34,6 +34,11 @@ internal static class TweenCallbackRegistry
 
     internal static int LiveCount => _callbacks.Count;
 
+    internal static void ResetForPlayExit()
+    {
+        _callbacks.Clear();
+    }
+
     internal static void Clear()
     {
         _callbacks.Clear();

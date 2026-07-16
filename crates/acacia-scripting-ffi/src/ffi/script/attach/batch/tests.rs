@@ -4,7 +4,8 @@ use std::sync::Mutex;
 use acacia_scripting_core::managed_dispatch::{ActiveManagedDispatchSerial, ManagedDispatchState};
 use acacia_scripting_core::script_packet::{
     DispatchControlRecord, DispatchLifecycleEntry, Opcode, PacketHeader, PacketStatus, PacketView,
-    ScriptDispatchControl, ScriptStorageEpoch, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    ScriptDispatchControl, ScriptStorageEpoch, PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE,
+    PACKET_HEADER_BYTES,
 };
 use acacia_scripting_core::{
     CallbackMask, FfiEntity, FfiGCHandle, FfiScriptTypeId, ManagedScriptStore, ScriptDispatcher,
@@ -65,16 +66,29 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
         PacketStatus::Ok
     };
     packet.fill(0);
+    let (flags, used_bytes, payload_offset, payload_length) = if fail {
+        let detail = b"fatal managed attach test response";
+        packet[PACKET_HEADER_BYTES..PACKET_HEADER_BYTES + detail.len()].copy_from_slice(detail);
+        let used_bytes = u32::try_from(PACKET_HEADER_BYTES + detail.len()).unwrap();
+        (
+            PACKET_FLAG_RESPONSE | PACKET_FLAG_FATAL,
+            used_bytes,
+            PACKET_HEADER_BYTES as u32,
+            detail.len() as u32,
+        )
+    } else {
+        (PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES as u32, 0, 0)
+    };
     PacketHeader {
         opcode: header.opcode,
-        flags: PACKET_FLAG_RESPONSE,
+        flags,
         status,
-        used_bytes: PACKET_HEADER_BYTES as u32,
-        required_bytes: PACKET_HEADER_BYTES as u32,
+        used_bytes,
+        required_bytes: used_bytes,
         record_count: 0,
         records_offset: 0,
-        payload_offset: 0,
-        payload_length: 0,
+        payload_offset,
+        payload_length,
         request_id: header.request_id,
         transaction_id: 0,
         storage_epoch: header.storage_epoch,
@@ -101,6 +115,11 @@ fn test_world(mask: CallbackMask) -> acacia_ecs::World {
     register_type(&mut types, TYPE_A, mask);
     register_type(&mut types, TYPE_B, mask);
     world.insert_resource(types);
+    let mut dispatcher = ScriptDispatcher::new();
+    dispatcher.dispatch_packet = Some(capture_dispatch);
+    world.insert_resource(dispatcher);
+    world.insert_resource(ManagedDispatchState::default());
+    world.insert_resource(ScriptStorageEpoch::default());
     crate::systems::index::ensure_dispatch_index(&mut world);
     world
 }
@@ -152,7 +171,9 @@ fn active_dispatch_rejects_nonempty_batch_before_staging() {
 
 #[test]
 fn first_store_attachment_updates_an_existing_empty_dispatch_index() {
-    let _guard = TEST_LOCK.lock().unwrap();
+    let _guard = TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut world = test_world(CallbackMask::NONE);
     let entity = world.spawn();
 
@@ -173,7 +194,9 @@ fn first_store_attachment_updates_an_existing_empty_dispatch_index() {
 
 #[test]
 fn reversed_required_scripts_stage_in_dependency_order() {
-    let _guard = TEST_LOCK.lock().unwrap();
+    let _guard = TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut world = test_world(CallbackMask::NONE);
     world
         .resource_mut::<ScriptTypeMap>()
@@ -201,7 +224,9 @@ fn reversed_required_scripts_stage_in_dependency_order() {
 
 #[test]
 fn missing_and_cyclic_requirements_leave_no_partial_storage() {
-    let _guard = TEST_LOCK.lock().unwrap();
+    let _guard = TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut missing_world = test_world(CallbackMask::NONE);
     missing_world
         .resource_mut::<ScriptTypeMap>()
@@ -250,14 +275,11 @@ fn missing_and_cyclic_requirements_leave_no_partial_storage() {
 }
 
 #[test]
-fn one_off_fatal_releases_once_and_evicts_native_and_packet_ownership() {
-    let _guard = TEST_LOCK.lock().unwrap();
+fn one_off_fatal_cleans_native_ownership_without_a_second_managed_crossing() {
+    let _guard = TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut world = test_world(CallbackMask(CallbackMask::CB_AWAKE));
-    let mut dispatcher = ScriptDispatcher::new();
-    dispatcher.dispatch_packet = Some(capture_dispatch);
-    world.insert_resource(dispatcher);
-    world.insert_resource(ManagedDispatchState::default());
-    world.insert_resource(ScriptStorageEpoch::default());
     let entity = world.spawn();
     let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
     FAIL_AWAKE.store(true, Ordering::Release);
@@ -294,7 +316,8 @@ fn one_off_fatal_releases_once_and_evicts_native_and_packet_ownership() {
         vec![
             ScriptDispatchControl::BindAttachment,
             ScriptDispatchControl::Awake,
-            ScriptDispatchControl::Destroy,
         ]
     );
+    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&world));
+    assert_eq!(world.resource::<ManagedDispatchState>().crossing_count(), 2);
 }

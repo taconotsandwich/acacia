@@ -65,8 +65,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn managed_abi_accepts_version_four() {
-        assert!(validate_managed_abi_version(4).is_ok());
+    fn managed_abi_accepts_version_five() {
+        assert!(validate_managed_abi_version(5).is_ok());
     }
 
     #[test]
@@ -76,7 +76,7 @@ mod tests {
         assert!(matches!(
             error,
             ScriptingError::ManagedLoadFailed(message)
-                if message == "managed ABI version mismatch: expected 4, got 1"
+                if message == "managed ABI version mismatch: expected 5, got 1"
         ));
     }
 }

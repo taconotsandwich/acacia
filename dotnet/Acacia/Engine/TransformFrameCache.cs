@@ -104,6 +104,13 @@ internal static class TransformFrameCache
         t_state = null;
     }
 
+    internal static void ResetForPlayExit()
+    {
+        t_state = null;
+        EndFailureForTests = null;
+        FlushOverrideForTests = null;
+    }
+
     internal static void DiscardCallback()
     {
         var state = t_state;

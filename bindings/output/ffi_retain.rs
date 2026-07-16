@@ -67,6 +67,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animator3d_set_vec3();
         #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_stop_montage();
+        fn acacia_application_quit();
         fn acacia_asset_add_catalog();
         fn acacia_asset_dependency_count_ref();
         fn acacia_asset_dependency_ref();
@@ -980,6 +981,28 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_nav_world_register_tiled();
         #[cfg(feature = "internal-navigation")]
         fn acacia_nav_world_unregister_tiled();
+        #[cfg(feature = "acacia-net")]
+        fn acacia_net_ecs_ir_disconnect_complete();
+        #[cfg(feature = "acacia-net")]
+        fn acacia_net_ecs_ir_disconnect_lease();
+        #[cfg(feature = "acacia-net")]
+        fn acacia_net_ecs_ir_message_type_id();
+        #[cfg(feature = "acacia-net")]
+        fn acacia_net_ecs_ir_outbound_complete();
+        #[cfg(feature = "acacia-net")]
+        fn acacia_net_ecs_ir_outbound_lease();
+        #[cfg(feature = "acacia-net")]
+        fn acacia_net_ecs_ir_outbound_next_len();
+        #[cfg(feature = "acacia-net")]
+        fn acacia_net_ecs_ir_peer_connected();
+        #[cfg(feature = "acacia-net")]
+        fn acacia_net_ecs_ir_peer_disconnected();
+        #[cfg(feature = "acacia-net")]
+        fn acacia_net_ecs_ir_push_inbound();
+        #[cfg(feature = "acacia-net")]
+        fn acacia_net_ecs_ir_set_session();
+        #[cfg(feature = "acacia-net")]
+        fn acacia_net_session_status();
         fn acacia_node_asset_instantiate();
         fn acacia_node_asset_load_ref();
         fn acacia_node_asset_root_dimension();
@@ -1267,10 +1290,15 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-storage")]
         fn acacia_save_write_async();
         fn acacia_script_attach();
+        fn acacia_script_collect_handles();
         fn acacia_script_detach();
         fn acacia_script_exchange();
+        fn acacia_script_overlay_begin();
+        fn acacia_script_overlay_end();
         fn acacia_script_register_type();
         fn acacia_script_registration_begin();
+        fn acacia_script_registration_commit();
+        fn acacia_script_report_engine_access_fatal();
         fn acacia_script_set_enabled();
         fn acacia_script_set_execution_order();
         fn acacia_script_set_lifecycle_descriptor();
@@ -1648,6 +1676,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animator3d_set_vec3 as *const () as usize);
     #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_stop_montage as *const () as usize);
+    black_box(acacia_application_quit as *const () as usize);
     black_box(acacia_asset_add_catalog as *const () as usize);
     black_box(acacia_asset_dependency_count_ref as *const () as usize);
     black_box(acacia_asset_dependency_ref as *const () as usize);
@@ -2561,6 +2590,28 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_nav_world_register_tiled as *const () as usize);
     #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_world_unregister_tiled as *const () as usize);
+    #[cfg(feature = "acacia-net")]
+    black_box(acacia_net_ecs_ir_disconnect_complete as *const () as usize);
+    #[cfg(feature = "acacia-net")]
+    black_box(acacia_net_ecs_ir_disconnect_lease as *const () as usize);
+    #[cfg(feature = "acacia-net")]
+    black_box(acacia_net_ecs_ir_message_type_id as *const () as usize);
+    #[cfg(feature = "acacia-net")]
+    black_box(acacia_net_ecs_ir_outbound_complete as *const () as usize);
+    #[cfg(feature = "acacia-net")]
+    black_box(acacia_net_ecs_ir_outbound_lease as *const () as usize);
+    #[cfg(feature = "acacia-net")]
+    black_box(acacia_net_ecs_ir_outbound_next_len as *const () as usize);
+    #[cfg(feature = "acacia-net")]
+    black_box(acacia_net_ecs_ir_peer_connected as *const () as usize);
+    #[cfg(feature = "acacia-net")]
+    black_box(acacia_net_ecs_ir_peer_disconnected as *const () as usize);
+    #[cfg(feature = "acacia-net")]
+    black_box(acacia_net_ecs_ir_push_inbound as *const () as usize);
+    #[cfg(feature = "acacia-net")]
+    black_box(acacia_net_ecs_ir_set_session as *const () as usize);
+    #[cfg(feature = "acacia-net")]
+    black_box(acacia_net_session_status as *const () as usize);
     black_box(acacia_node_asset_instantiate as *const () as usize);
     black_box(acacia_node_asset_load_ref as *const () as usize);
     black_box(acacia_node_asset_root_dimension as *const () as usize);
@@ -2848,10 +2899,15 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-storage")]
     black_box(acacia_save_write_async as *const () as usize);
     black_box(acacia_script_attach as *const () as usize);
+    black_box(acacia_script_collect_handles as *const () as usize);
     black_box(acacia_script_detach as *const () as usize);
     black_box(acacia_script_exchange as *const () as usize);
+    black_box(acacia_script_overlay_begin as *const () as usize);
+    black_box(acacia_script_overlay_end as *const () as usize);
     black_box(acacia_script_register_type as *const () as usize);
     black_box(acacia_script_registration_begin as *const () as usize);
+    black_box(acacia_script_registration_commit as *const () as usize);
+    black_box(acacia_script_report_engine_access_fatal as *const () as usize);
     black_box(acacia_script_set_enabled as *const () as usize);
     black_box(acacia_script_set_execution_order as *const () as usize);
     black_box(acacia_script_set_lifecycle_descriptor as *const () as usize);

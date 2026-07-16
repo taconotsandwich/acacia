@@ -8,7 +8,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::Active;
+use acacia_ecs::{Active, FixedTimestep};
 
 use crate::components::{Joint2D, Rigidbody2D};
 use crate::events::JointBreakEvent2D;
@@ -66,8 +66,9 @@ pub fn joint_break_check_2d(
     mut routing: ResMut<Physics2DRoutingCache>,
     mut worlds: ResMut<PhysicsWorlds2D>,
     config: Res<Physics2DConfig>,
+    fixed_timestep: Option<Res<FixedTimestep>>,
 ) {
-    let dt = config.validated().fixed_timestep;
+    let dt = config.fixed_update_delta(fixed_timestep.as_deref());
     if dt <= 0.0 {
         return;
     }

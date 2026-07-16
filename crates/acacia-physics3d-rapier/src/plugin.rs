@@ -159,7 +159,9 @@ mod tests {
 
     use super::Physics3DPlugin;
     use crate::backend::RapierBackend3D;
-    use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
+    use acacia_ecs::{
+        FixedTimestep, GlobalTransform3D, LocalTransform3D, DEFAULT_FIXED_DELTA_SECS,
+    };
     use acacia_physics3d::{
         BodyType, CharacterController3D, Collider3D, ColliderProps3D, CollisionMatrix3D,
         DebugDrawBuffer3D, ForceBuffer3D, Physics3DConfig, PhysicsDebugConfig3D, PhysicsWorld3D,
@@ -553,6 +555,59 @@ mod tests {
             transform.position.x > 0.0,
             "Body should move in +X due to force, x was {}",
             transform.position.x
+        );
+    }
+
+    #[test]
+    fn fixed_update_uses_the_authoritative_clock_for_one_second() {
+        let mut app = make_app();
+        app.add_resource(FixedTimestep {
+            fixed_delta_secs: DEFAULT_FIXED_DELTA_SECS,
+            delta_secs: DEFAULT_FIXED_DELTA_SECS,
+            max_iterations: 1,
+            ..FixedTimestep::new()
+        });
+        app.world.resource_mut::<Physics3DConfig>().fixed_timestep = 1.0 / 120.0;
+
+        let entity = app.world.spawn();
+        app.world.insert(
+            entity,
+            Rigidbody3D {
+                gravity_scale: 0.0,
+                ..Rigidbody3D::default()
+            },
+        );
+        app.world.insert(entity, Collider3D::sphere(0.5));
+        app.world.insert(entity, make_transform(Vec3::ZERO));
+        app.world.insert(entity, make_global_transform(Vec3::ZERO));
+
+        app.update();
+        app.world
+            .resource_mut::<PhysicsWorld3D>()
+            .set_velocity(entity, Vec3::X);
+
+        for _ in 0..60 {
+            app.update();
+        }
+
+        let physics_world = app.world.resource::<PhysicsWorld3D>();
+        let simulated_x = physics_world
+            .body_pose(entity)
+            .expect("body should remain in the physics world")
+            .0
+            .x;
+        assert!(
+            (simulated_x - 1.0).abs() < 1e-3,
+            "60 canonical ticks should simulate one second, got x={simulated_x}"
+        );
+        assert_eq!(
+            physics_world
+                .backend_as_any()
+                .downcast_ref::<RapierBackend3D>()
+                .expect("rapier backend")
+                .integration_parameters
+                .dt,
+            DEFAULT_FIXED_DELTA_SECS
         );
     }
 

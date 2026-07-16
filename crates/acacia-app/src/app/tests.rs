@@ -3,6 +3,9 @@ use acacia_ecs::{system::param::ResMut, Event, Phase, Resource};
 use super::*;
 use crate::plugin::{Plugin, PluginGroup};
 
+mod exit;
+mod shutdown;
+
 struct Counter {
     value: u32,
 }

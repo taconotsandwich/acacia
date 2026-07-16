@@ -1,4 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::{
+    fs::{File, OpenOptions},
+    path::{Path, PathBuf},
+};
 
 use crate::platform::TargetPlatform;
 
@@ -68,6 +71,8 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                 ))
             })?;
 
+        let artifact_lock =
+            acquire_native_plugin_build_lock(&crate_dir, ctx.target, profile_subdir)?;
         let mut command = std::process::Command::new("cargo");
         if use_static {
             // `cargo rustc --crate-type staticlib` overrides the crate's
@@ -90,6 +95,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                 .arg("--crate-type")
                 .arg("staticlib");
             super::cargo_jobs::append_explicit_jobs(&mut command);
+            configure_native_plugin_server_build(&mut command, &parsed, ctx.is_server());
             command
                 .arg("--")
                 .arg("-Ccodegen-units=1")
@@ -104,6 +110,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                 command.arg("--release");
             }
             super::cargo_jobs::append_explicit_jobs(&mut command);
+            configure_native_plugin_server_build(&mut command, &parsed, ctx.is_server());
         }
         configure_runtime_build_env(ctx.target, &mut command)?;
         let output = command.output().map_err(|e| {
@@ -125,7 +132,14 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                     archive.display()
                 )));
             }
-            let abs = std::fs::canonicalize(&archive).unwrap_or(archive);
+            let snapshot = snapshot_native_plugin_artifact(
+                &archive,
+                &ctx.build_dir
+                    .join("native-plugins")
+                    .join(key)
+                    .join(&filename),
+            )?;
+            let abs = std::fs::canonicalize(&snapshot).unwrap_or(snapshot);
             staticlibs.push(abs);
             statics.push(key.clone());
             eprintln!("  built native plugin '{key}' as staticlib ({filename})");
@@ -133,21 +147,93 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             let src =
                 native_plugin_dylib_output_path(&crate_dir, pkg_name, ctx.target, profile_subdir);
             let filename = dylib_filename_for_target(pkg_name, ctx.target);
-            std::fs::copy(&src, plugins_out.join(&filename)).map_err(|e| {
-                CliError::Other(format!(
-                    "native plugin '{key}': failed to copy {} -> plugins/{filename}: {e}",
-                    src.display()
-                ))
-            })?;
+            snapshot_native_plugin_artifact(&src, &plugins_out.join(&filename))
+                .map_err(|error| CliError::Other(format!("native plugin '{key}': {error}")))?;
             outputs.insert(key.clone(), format!("plugins/{filename}"));
             eprintln!("  built native plugin '{key}' -> plugins/{filename}");
         }
+        drop(artifact_lock);
     }
 
     ctx.native_plugin_outputs = outputs;
     ctx.native_plugin_staticlibs = staticlibs;
     ctx.native_plugin_statics = statics;
     Ok(())
+}
+
+pub(super) fn acquire_native_plugin_build_lock(
+    crate_dir: &Path,
+    target: TargetPlatform,
+    profile: &str,
+) -> Result<File, CliError> {
+    let target_dir = crate_dir.join("target");
+    std::fs::create_dir_all(&target_dir)?;
+    let lock_path = target_dir.join(format!(
+        ".acacia-native-plugin-{}-{profile}.lock",
+        target.rust_target()
+    ));
+    let lock_file = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(&lock_path)?;
+    lock_file.lock().map_err(|error| {
+        CliError::Other(format!(
+            "failed to lock native plugin build at {}: {error}",
+            lock_path.display()
+        ))
+    })?;
+    Ok(lock_file)
+}
+
+pub(super) fn snapshot_native_plugin_artifact(
+    source: &Path,
+    destination: &Path,
+) -> Result<PathBuf, CliError> {
+    if !source.is_file() {
+        return Err(CliError::Other(format!(
+            "native plugin artifact not found at {}",
+            source.display()
+        )));
+    }
+    if let Some(parent) = destination.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::copy(source, destination).map_err(|error| {
+        CliError::Other(format!(
+            "failed to snapshot native plugin artifact {} -> {}: {error}",
+            source.display(),
+            destination.display()
+        ))
+    })?;
+    Ok(destination.to_path_buf())
+}
+
+pub(super) fn configure_native_plugin_server_build(
+    command: &mut std::process::Command,
+    manifest: &toml::Value,
+    server: bool,
+) {
+    if !server {
+        return;
+    }
+
+    // Build scripts can use this unconditionally. A plugin that declares the
+    // standard `server` feature opts into a dependency-stripped build: its
+    // defaults are disabled and the server feature must include every shared
+    // capability it needs. Role-neutral plugins need not declare the feature.
+    command.env("ACACIA_SERVER", "1");
+    let has_server_feature = manifest
+        .get("features")
+        .and_then(toml::Value::as_table)
+        .is_some_and(|features| features.contains_key("server"));
+    if has_server_feature {
+        command
+            .arg("--no-default-features")
+            .arg("--features")
+            .arg("server");
+    }
 }
 
 pub(super) fn native_plugin_dylib_output_path(
@@ -194,10 +280,8 @@ pub(super) fn dylib_filename_for_target(crate_name: &str, target: TargetPlatform
 }
 
 /// Platform-specific filename of a Rust `staticlib` archive for `crate_name`.
-/// `cargo rustc --crate-type staticlib` writes `lib<name>.a` on Unix-like
-/// targets and, for the `x86_64-pc-windows-gnu` (MinGW) target this build uses,
-/// also `lib<name>.a` (the GNU archive convention, not MSVC's `<name>.lib`),
-/// with `-` replaced by `_`.
+/// `cargo rustc --crate-type staticlib` writes `lib<name>.a` on Unix-like and
+/// Windows-GNU targets.
 pub(super) fn staticlib_filename_for_target(crate_name: &str, target: TargetPlatform) -> String {
     let lib_name = crate_name.replace('-', "_");
     match target {

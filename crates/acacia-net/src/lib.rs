@@ -89,13 +89,30 @@ pub mod rpc;
 
 // -- Re-exports for the common surface --------------------------------------
 
-pub use crate::core::auth::{AuthHandler, AuthResult, ClientData, RejectReason};
+pub use crate::core::auth::{
+    AuthHandler, AuthResult, ClientData, NetworkCredentials, NetworkCredentialsError, RejectReason,
+};
 pub use crate::core::channel::ChannelKind;
 pub use crate::core::error::{DisconnectReason, NetError};
+pub use crate::core::join_ticket::{
+    JoinTicketAuthenticator, JoinTicketConfigError, JoinTicketIdentity, JoinTicketSigningKey,
+    JoinTicketValidationError, JoinTicketValidationOptions, MAX_JOIN_TICKET_AUDIENCE_BYTES,
+    MAX_JOIN_TICKET_BYTES, MAX_JOIN_TICKET_CLAIMS_BYTES, MAX_JOIN_TICKET_REPLAY_CAPACITY,
+};
+pub use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 pub use crate::core::message::{MessageTypeId, NetInbox, NetIncoming, NetMessage};
-pub use crate::core::net::{ConnectionId, Net, NetEvent, NetStats};
+pub use crate::core::net::{
+    ConnectionId, Net, NetEvent, NetStats, NetworkSession, SessionGeneration, SessionRole,
+    SessionState, SessionStatus,
+};
 pub use crate::core::plugin::NetPlugin;
 pub use crate::core::sender::Sender;
+#[cfg(feature = "quic")]
+pub use crate::core::transport::quic::{
+    QuicClientTrust, QuicConfigError, QuicEndpointConfig, QuicLocalDevelopmentIdentity,
+    QuicServerIdentity,
+};
+pub use crate::core::transport::TransportConfig;
 
 #[cfg(feature = "authority")]
 pub use crate::authority::{
@@ -142,7 +159,9 @@ pub use crate::interpolation::{
 // collision between replication's apply system and interpolation's ingest
 // system; see `replication/applied.rs`).
 #[cfg(feature = "replication")]
-pub use crate::replication::{AppliedMessage, ReplicationApplied};
+pub use crate::replication::{
+    AppliedMessage, EcsIrReplicationPlugin, EcsIrReplicationStatus, ReplicationApplied,
+};
 
 #[cfg(feature = "prediction")]
 pub use crate::prediction::{

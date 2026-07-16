@@ -8,6 +8,7 @@ pub mod merge;
 pub mod node_instance;
 pub mod operation;
 pub mod plugin;
+mod policy;
 #[cfg(feature = "scripting")]
 mod reference_persistence;
 pub mod registry;
@@ -50,8 +51,10 @@ pub use plugin::{
     mark_node_entities, mark_node_entity, mark_node_subtree, node_dimension,
     register_layers_node_descriptor, register_node_runtime_components,
     remove_loaded_node_owner_subtree, save_world_node, unload_node, validate_dimension_edge_kinds,
-    LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeDimension, NodeMarker, NodePlugin,
+    InvalidDimensionEdgeKinds, LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeDimension,
+    NodeMarker, NodePlugin,
 };
+pub use policy::NodeLoadPolicy;
 pub use registry::{
     default_descriptor_key_for_component, default_descriptor_ref_for_component, AssetDependencyFn,
     DefaultFn, DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry, SerializeFn,

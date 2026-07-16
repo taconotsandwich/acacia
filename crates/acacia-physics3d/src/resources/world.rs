@@ -262,7 +262,7 @@ impl PhysicsWorld3D {
     /// Drain and return all pending joint broken events since the last call.
     pub fn drain_joint_broken_events(&mut self) -> Vec<JointBrokenEvent3D> {
         let mut drained = Vec::with_capacity(self.pending_joint_broken_events.len());
-        drained.extend(self.pending_joint_broken_events.drain(..));
+        drained.append(&mut self.pending_joint_broken_events);
         drained
     }
 

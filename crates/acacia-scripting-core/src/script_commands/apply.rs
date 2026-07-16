@@ -9,7 +9,16 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
             CoreCommand::Despawn(entity) => {
                 // Managed script teardown fires via the World despawn observer,
                 // inside `despawn`, before the entity's storage is removed.
-                world.despawn(entity);
+                if !crate::script_teardown::is_entity_retiring(world, entity) {
+                    world.despawn(entity);
+                }
+            }
+            CoreCommand::DespawnRecursive(entity) => {
+                // Managed script teardown fires via the World despawn observer,
+                // once per entity in the subtree.
+                if !crate::script_teardown::is_entity_retiring(world, entity) {
+                    world.despawn_recursive(entity);
+                }
             }
             CoreCommand::SetParent { child, parent } => {
                 if world.validate_parent_assignment(child, parent).is_ok()

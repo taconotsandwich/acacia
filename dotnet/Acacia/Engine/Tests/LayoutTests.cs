@@ -43,6 +43,22 @@ public class LayoutTests
     }
 
     [Fact]
+    public void NetworkEvent_Layout_Matches_Rust()
+    {
+        Assert.Equal(288, Marshal.SizeOf<FfiNetEvent>());
+        Assert.Equal(40, Marshal.OffsetOf<FfiNetEvent>(nameof(FfiNetEvent.DetailLen)).ToInt32());
+        Assert.Equal(48, Marshal.OffsetOf<FfiNetEvent>(nameof(FfiNetEvent.Detail)).ToInt32());
+    }
+
+    [Fact]
+    public void NetworkSessionStatus_Layout_Matches_Rust()
+    {
+        Assert.Equal(32, Marshal.SizeOf<FfiSessionStatus>());
+        Assert.Equal(8, Marshal.OffsetOf<FfiSessionStatus>(nameof(FfiSessionStatus.Generation)).ToInt32());
+        Assert.Equal(24, Marshal.OffsetOf<FfiSessionStatus>(nameof(FfiSessionStatus.FfiEventsDropped)).ToInt32());
+    }
+
+    [Fact]
     public void Transform_Position_Offset_Is_0()
     {
         Assert.Equal(0, Marshal.OffsetOf<FfiTransform3D>("Position").ToInt32());

@@ -220,11 +220,9 @@ pub(crate) fn save_node_with_root_policy(
         let refs = SerializedReferenceTable::new();
 
         // Persist node instance data if the entity is a node instance root.
-        let instance = if let Some(inst) = world.get_component::<NodeInstance>(entity) {
-            Some(inst.source_path.clone())
-        } else {
-            None
-        };
+        let instance = world
+            .get_component::<NodeInstance>(entity)
+            .map(|inst| inst.source_path.clone());
 
         nodes.push(NodeData {
             id: uuid,
@@ -891,6 +889,7 @@ fn dynamic_role_identity(
     dynamic_toml_to_binary(
         value,
         &DynamicFieldEntry {
+            replication: Default::default(),
             kind: DynamicFieldKind::Scalar,
             element_tag: 0,
             key_tag: 0,
@@ -1330,6 +1329,7 @@ mod tests {
     #[cfg(feature = "scripting")]
     fn dynamic_field(kind: DynamicFieldKind, name: &str) -> DynamicFieldEntry {
         DynamicFieldEntry {
+            replication: Default::default(),
             kind,
             element_tag: 0,
             key_tag: 0,
@@ -1354,6 +1354,7 @@ mod tests {
 
         let script_type_id = ScriptTypeId(0xD1A0_0001);
         let field_entry = canonical_field_blob(FieldBlobEntry {
+            network_schema_id: 0,
             type_id: script_type_id.0,
             layout_fingerprint: 0,
             type_aliases: vec![],
@@ -1598,18 +1599,21 @@ mod tests {
 
         let script_type_id = ScriptTypeId(0xA11CE);
         let field_entry = canonical_field_blob(FieldBlobEntry {
+            network_schema_id: 0,
             type_id: script_type_id.0,
             layout_fingerprint: 0,
             type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
+                replication: Default::default(),
                 type_tag: 0,
                 ecs_offset: 0,
                 name: "New.Speed".to_string(),
                 aliases: vec!["Old.Speed".to_string()],
             }],
             dynamic_fields: vec![DynamicFieldEntry {
+                replication: Default::default(),
                 kind: DynamicFieldKind::Scalar,
                 element_tag: 0,
                 key_tag: 0,
@@ -1759,12 +1763,14 @@ mod tests {
                 "mismatched-size" => {
                     let type_id = 0xBAD5_7100;
                     let entry = canonical_field_blob(FieldBlobEntry {
+                        network_schema_id: 0,
                         type_id,
                         layout_fingerprint: 0,
                         type_aliases: vec![],
                         blob_size: 4,
                         blob_alignment: 4,
                         fields: vec![FieldEntry {
+                            replication: Default::default(),
                             type_tag: 0,
                             ecs_offset: 0,
                             name: "Value".to_string(),
@@ -1818,6 +1824,7 @@ mod tests {
         let pending_type_id = 0xBAD5_7200;
         let carrier_type_id = ScriptTypeId(0xBAD5_7201);
         let pending_entry = canonical_field_blob(FieldBlobEntry {
+            network_schema_id: 0,
             type_id: pending_type_id,
             layout_fingerprint: 0,
             type_aliases: vec![],
@@ -1825,6 +1832,7 @@ mod tests {
             blob_alignment: 1,
             fields: vec![],
             dynamic_fields: vec![DynamicFieldEntry {
+                replication: Default::default(),
                 kind: DynamicFieldKind::Scalar,
                 element_tag: 0,
                 key_tag: 0,
@@ -1839,6 +1847,7 @@ mod tests {
             dynamic_defaults: vec![],
         });
         let carrier_entry = canonical_field_blob(FieldBlobEntry {
+            network_schema_id: 0,
             type_id: carrier_type_id.0,
             layout_fingerprint: 0,
             type_aliases: vec![],
@@ -1899,12 +1908,14 @@ mod tests {
         world.assign_id(entity);
         let script_type_id = ScriptTypeId(0xBAD5_7001);
         let field_entry = canonical_field_blob(FieldBlobEntry {
+            network_schema_id: 0,
             type_id: script_type_id.0,
             layout_fingerprint: 0,
             type_aliases: vec![],
             blob_size: 8,
             blob_alignment: 8,
             fields: vec![FieldEntry {
+                replication: Default::default(),
                 type_tag: FIELD_TAG_REFERENCE_RID,
                 ecs_offset: 0,
                 name: "Target".to_string(),
@@ -1953,16 +1964,19 @@ mod tests {
     fn save_active_aggregate_and_list_keep_unknowns_at_live_values_only() {
         let fields = vec![
             DynamicFieldEntry {
+                replication: Default::default(),
                 value_tag: DYNAMIC_TAG_AGGREGATE,
                 value_layout: aggregate_layout("Id"),
                 ..dynamic_field(DynamicFieldKind::Scalar, "Profile")
             },
             DynamicFieldEntry {
+                replication: Default::default(),
                 element_tag: DYNAMIC_TAG_AGGREGATE,
                 element_layout: aggregate_layout("Id"),
                 ..dynamic_field(DynamicFieldKind::List, "Items")
             },
             DynamicFieldEntry {
+                replication: Default::default(),
                 element_tag: DYNAMIC_TAG_AGGREGATE,
                 element_layout: aggregate_layout("Id"),
                 ..dynamic_field(DynamicFieldKind::List, "Removed")
@@ -2011,12 +2025,14 @@ mod tests {
     fn save_active_dictionary_and_set_match_unknowns_by_live_identity() {
         let fields = vec![
             DynamicFieldEntry {
+                replication: Default::default(),
                 key_tag: DYNAMIC_TAG_I32,
                 value_tag: DYNAMIC_TAG_AGGREGATE,
                 value_layout: aggregate_layout("Amount"),
                 ..dynamic_field(DynamicFieldKind::Dictionary, "Map")
             },
             DynamicFieldEntry {
+                replication: Default::default(),
                 element_tag: DYNAMIC_TAG_AGGREGATE,
                 element_layout: aggregate_layout("Id"),
                 ..dynamic_field(DynamicFieldKind::Set, "Set")
@@ -2129,18 +2145,21 @@ mod tests {
 
         let type_id = 0xC10E_u64;
         let field_entry = canonical_field_blob(FieldBlobEntry {
+            network_schema_id: 0,
             type_id,
             layout_fingerprint: 0,
             type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
+                replication: Default::default(),
                 type_tag: 0,
                 ecs_offset: 0,
                 name: "speed".to_string(),
                 aliases: vec![],
             }],
             dynamic_fields: vec![DynamicFieldEntry {
+                replication: Default::default(),
                 kind: DynamicFieldKind::Scalar,
                 element_tag: 0,
                 key_tag: 0,
@@ -2211,12 +2230,14 @@ mod tests {
         let type_id = 0xA11A5_u64;
         let mut field_map =
             FieldMapResource::from_entries(vec![canonical_field_blob(FieldBlobEntry {
+                network_schema_id: 0,
                 type_id,
                 layout_fingerprint: 0,
                 type_aliases: vec![xxhash_rust::xxh64::xxh64(b"OldEnemyAI", 0)],
                 blob_size: 4,
                 blob_alignment: 4,
                 fields: vec![FieldEntry {
+                    replication: Default::default(),
                     type_tag: 0,
                     ecs_offset: 0,
                     name: "New.Speed".into(),

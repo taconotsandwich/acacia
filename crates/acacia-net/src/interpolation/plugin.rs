@@ -4,7 +4,6 @@
 //!
 //! ```ignore
 //! let net = NetPlugin::new()
-//!     .transport(TransportChoice::QuicClient)
 //!     .same_thread();
 //! // Client needs to receive the replication wire type so the
 //! // interpolation ingest can drain it.
@@ -46,6 +45,8 @@ use crate::interpolation::systems::{
 };
 use crate::replication::plugin::Replicated;
 
+type BufferInstaller = Box<dyn FnOnce(&mut App) + Send>;
+
 /// Plugin builder. Add via `app.add_plugin(plugin)` after `NetPlugin`.
 ///
 /// Default [`InterpolationConfig`] is the spec defaults (`delay = 1`,
@@ -55,7 +56,7 @@ pub struct InterpolationPlugin {
     types: Mutex<Vec<InterpolatedTypeRecord>>,
     /// Pending [`SnapshotBuffer`] inserters. Each one captures a
     /// concrete `T` and installs the resource on `build`.
-    buffer_installers: Mutex<Vec<Box<dyn FnOnce(&mut App) + Send>>>,
+    buffer_installers: Mutex<Vec<BufferInstaller>>,
 }
 
 impl InterpolationPlugin {
@@ -110,6 +111,13 @@ impl Plugin for InterpolationPlugin {
         // very first frame.
         app.add_resource(self.config);
         app.add_resource(RenderClock::new());
+        if app
+            .world
+            .get_resource::<crate::replication::entity::NetworkEntityMappings>()
+            .is_none()
+        {
+            app.add_resource(crate::replication::entity::NetworkEntityMappings::new());
+        }
         let mut registry = InterpolationRegistry::new();
         let types: Vec<InterpolatedTypeRecord> = self
             .types
@@ -123,7 +131,7 @@ impl Plugin for InterpolationPlugin {
         app.add_resource(registry);
 
         // Type-specific buffer resources.
-        let installers: Vec<Box<dyn FnOnce(&mut App) + Send>> = self
+        let installers: Vec<BufferInstaller> = self
             .buffer_installers
             .lock()
             .expect("InterpolationPlugin buffer poisoned")
@@ -246,13 +254,19 @@ where
         },
     );
 
-    // forget_entity: drop the per-entity slot in the buffer. Used by
-    // explicit cleanup paths.
+    let forget_snapshot: ForgetEntityFn =
+        std::sync::Arc::new(|world: &mut acacia_ecs::World, entity| {
+            if let Some(buf) = world.get_resource_mut::<SnapshotBuffer<T>>() {
+                buf.remove(entity);
+            }
+        });
+
     let forget_entity: ForgetEntityFn =
         std::sync::Arc::new(|world: &mut acacia_ecs::World, entity| {
             if let Some(buf) = world.get_resource_mut::<SnapshotBuffer<T>>() {
                 buf.remove(entity);
             }
+            world.remove_component::<T>(entity);
         });
 
     let _ = PhantomData::<T>;
@@ -262,6 +276,7 @@ where
         ingest_full,
         ingest_current,
         apply_sample,
+        forget_snapshot,
         forget_entity,
     }
 }

@@ -89,8 +89,10 @@ fn rejected_commit_is_abortable_and_preserves_world_handles_revisions_and_epoch(
         fixture.world.resource::<ScriptStorageEpoch>().get(),
         initial_epoch
     );
+    assert!(drain_mutations(&mut fixture.world).is_empty());
     let aborted = exchange(transaction_header(Opcode::Abort, 453, transaction_id, 64));
     assert_eq!(aborted.header().status, PacketStatus::Ok);
+    assert!(drain_mutations(&mut fixture.world).is_empty());
 }
 
 #[test]

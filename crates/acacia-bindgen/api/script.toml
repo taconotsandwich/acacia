@@ -8,10 +8,55 @@ params = [
 doc = "Exchange one bounded little-endian script/reference data-plane packet in place."
 
 [[functions]]
+name = "acacia_script_report_engine_access_fatal"
+returns = "void"
+params = [
+    { name = "entity_bits", type = "u64" },
+    { name = "script_type_id", type = "u64" },
+    { name = "violation", type = "u32" },
+    { name = "message_ptr", type = "*const u8" },
+    { name = "message_len", type = "i32" },
+]
+skip_csharp = true
+doc = "Report a managed engine-access violation to the native script fatal channel."
+
+[[functions]]
+name = "acacia_script_overlay_begin"
+returns = "void"
+params = []
+skip_csharp = true
+doc = "Begin the native command overlay for one managed script callback."
+
+[[functions]]
+name = "acacia_script_overlay_end"
+returns = "void"
+params = []
+skip_csharp = true
+doc = "Commit the native command overlay for one managed script callback."
+
+[[functions]]
+name = "acacia_script_collect_handles"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_handles", type = "*mut u64" },
+    { name = "capacity", type = "i32" },
+    { name = "out_count", type = "*mut i32", web_single_value = true },
+]
+skip_csharp = true
+doc = "Collect live managed script handles attached to an entity in dispatch order."
+
+[[functions]]
 name = "acacia_script_registration_begin"
 returns = "StatusCode"
 params = []
 doc = "Begin a fresh transactional managed script registration set."
+
+[[functions]]
+name = "acacia_script_registration_commit"
+returns = "StatusCode"
+params = []
+doc = "Validate and commit the active registration set against script metadata installed in the world."
 
 [[functions]]
 name = "acacia_script_register_type"

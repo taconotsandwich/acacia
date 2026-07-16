@@ -11,6 +11,7 @@ fn build_fixture() -> std::path::PathBuf {
     let output = std::process::Command::new(cargo)
         .arg("build")
         .current_dir(&fixture_dir)
+        .env_remove("CARGO_TARGET_DIR")
         .output()
         .expect("failed to run cargo build");
 
@@ -66,7 +67,7 @@ fn load_native_plugins_loads_and_notifies() {
             unregister: None,
         });
 
-    load_native_plugins(&mut app, data_dir.path(), &map);
+    load_native_plugins(&mut app, data_dir.path(), &map).unwrap();
 
     assert!(
         app.world

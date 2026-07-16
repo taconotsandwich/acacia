@@ -239,6 +239,7 @@
     <Compile Remove="NetBackend.cs" />
     <Compile Remove="NetSession.cs" />
     <Compile Remove="NetworkingAttributes.cs" />
+    <Compile Remove="QuicTls.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH'))">
     <Compile Remove="Cloth3D.cs" />

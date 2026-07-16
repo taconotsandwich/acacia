@@ -455,7 +455,7 @@ impl InputResource {
             }
             self.scratch
                 .events
-                .extend(self.scratch.synthetic_events.drain(..));
+                .append(&mut self.scratch.synthetic_events);
         }
 
         // 5. Translate raw events into raw device state

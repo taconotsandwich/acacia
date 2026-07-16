@@ -55,7 +55,7 @@ fn small_packet_after_large_packet_crosses_only_small_capacity() {
 }
 
 #[test]
-fn caught_fatal_preserves_state_and_next_dispatch_advances_serials() {
+fn caught_fatal_preserves_state_and_poison_rejects_later_dispatch() {
     let mut world = world();
     FATAL_RESPONSE.with(|fatal| fatal.set(true));
 
@@ -78,34 +78,16 @@ fn caught_fatal_preserves_state_and_next_dispatch_advances_serials() {
     assert_eq!(world.resource::<ManagedDispatchState>().crossing_count(), 1);
 
     FATAL_RESPONSE.with(|fatal| fatal.set(false));
-    dispatch_phase(
+    assert!(!dispatch_phase(
         &mut world,
         ScriptDispatchPhase::Update,
         0.0,
         &[phase_entry(1)],
-    );
+    ));
     assert!(!crate::script_fatal::is_pending());
 
-    assert_eq!(world.resource::<ManagedDispatchState>().crossing_count(), 2);
-    CAPTURE.with(|capture| {
-        let capture = capture.borrow();
-        assert_eq!(
-            capture
-                .headers
-                .iter()
-                .map(|header| header.request_id)
-                .collect::<Vec<_>>(),
-            vec![1, 2]
-        );
-        assert_eq!(
-            capture
-                .phases
-                .iter()
-                .map(|(phase, _)| phase.dispatch_serial)
-                .collect::<Vec<_>>(),
-            vec![1, 2]
-        );
-    });
+    assert_eq!(world.resource::<ManagedDispatchState>().crossing_count(), 1);
+    CAPTURE.with(|capture| assert_eq!(capture.borrow().headers.len(), 1));
     assert!(world
         .get_resource::<ActiveManagedDispatchSerial>()
         .is_none());

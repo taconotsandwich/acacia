@@ -140,6 +140,20 @@ public class TimelineBlendCoordinatorTests
     }
 
     [Fact]
+    public void PlayExitResetDropsPendingBlendWithoutApplyingBinder()
+    {
+        TimelineBlendCoordinator.ResetForTests();
+        var binder = new RecordingVec3Binder();
+        TimelineBlendCoordinator.PostVec3(default, TestPath, Vector3.One, 1f, binder);
+
+        TimelineBlendCoordinator.ResetForPlayExit();
+        TimelineBlendCoordinator.Flush();
+
+        Assert.Equal(0, TimelineBlendCoordinator.PendingPoolCount);
+        Assert.Equal(0, binder.ApplyCount);
+    }
+
+    [Fact]
     public void DifferentPropertyPaths_BlendIndependently()
     {
         TimelineBlendCoordinator.ResetForTests();

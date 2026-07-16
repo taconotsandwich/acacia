@@ -1,7 +1,7 @@
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::marker::PhantomData;
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::sync::{Mutex, MutexGuard, OnceLock, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use acacia_ecs::world::World;
 
@@ -11,6 +11,7 @@ thread_local! {
 }
 
 static WORLD_BORROWS: OnceLock<Mutex<HashMap<usize, BorrowState>>> = OnceLock::new();
+static CLAIMED_WORLDS: OnceLock<RwLock<HashSet<usize>>> = OnceLock::new();
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum BorrowState {
@@ -99,6 +100,64 @@ pub struct ScriptWorldContextGuard {
     _not_send: PhantomData<*mut ()>,
 }
 
+pub struct ClaimedWorldPtr {
+    ptr: *mut World,
+    context_installed: bool,
+    _not_send: PhantomData<*mut ()>,
+}
+
+impl ClaimedWorldPtr {
+    pub fn try_clear_context(&mut self) -> bool {
+        if !self.context_installed {
+            return true;
+        }
+        let _claims = claimed_worlds_read();
+        let cleared = WORLD_CONTEXT.try_with(|ctx| {
+            let mut ctx = ctx.borrow_mut();
+            if ctx.world != self.ptr || !ctx.can_clear() {
+                return false;
+            }
+            if world_borrows()
+                .get(&world_key(self.ptr))
+                .is_some_and(|state| !matches!(state, BorrowState::Unborrowed))
+            {
+                return false;
+            }
+            ctx.world = std::ptr::null_mut();
+            true
+        });
+        let cleared = cleared.unwrap_or(true);
+        if cleared {
+            self.context_installed = false;
+        }
+        cleared
+    }
+}
+
+impl Drop for ClaimedWorldPtr {
+    fn drop(&mut self) {
+        let mut claims = claimed_worlds_write();
+        if self.context_installed {
+            let _ = WORLD_CONTEXT.try_with(|ctx| {
+                let mut ctx = ctx.borrow_mut();
+                debug_assert_eq!(
+                    ctx.world, self.ptr,
+                    "claimed world pointer guard found a different world"
+                );
+                debug_assert!(
+                    ctx.can_clear(),
+                    "claimed world pointer dropped while a borrow is active"
+                );
+                if ctx.world == self.ptr && ctx.can_clear() {
+                    ctx.world = std::ptr::null_mut();
+                }
+            });
+        }
+        claims.remove(&world_key(self.ptr));
+        self.context_installed = false;
+    }
+}
+
 impl Drop for ScriptWorldContextGuard {
     fn drop(&mut self) {
         if !self.active {
@@ -130,8 +189,15 @@ impl Drop for ScriptWorldContextGuard {
 /// currently in progress. Existing callers may ignore the return value; failed
 /// sets leave the current context unchanged.
 pub fn set_world_ptr(world: *mut World) -> bool {
+    let claims = claimed_worlds_read();
+    if !world.is_null() && claims.contains(&world_key(world)) {
+        return false;
+    }
     WORLD_CONTEXT.with(|ctx| {
         let mut ctx = ctx.borrow_mut();
+        if world.is_null() && !ctx.world.is_null() && claims.contains(&world_key(ctx.world)) {
+            return false;
+        }
         if !ctx.can_set(world) {
             return false;
         }
@@ -142,11 +208,15 @@ pub fn set_world_ptr(world: *mut World) -> bool {
 
 /// Clear the thread-local World pointer. Call after the dispatch window ends.
 ///
-/// Returns `false` if a borrow is currently active. Existing callers may ignore
-/// the return value; failed clears leave the current context unchanged.
+/// Returns `false` if a borrow or an owning claim is currently active. Existing
+/// callers may ignore the return value; failed clears leave the context unchanged.
 pub fn clear_world_ptr() -> bool {
+    let claims = claimed_worlds_read();
     WORLD_CONTEXT.with(|ctx| {
         let mut ctx = ctx.borrow_mut();
+        if !ctx.world.is_null() && claims.contains(&world_key(ctx.world)) {
+            return false;
+        }
         if !ctx.can_clear() {
             return false;
         }
@@ -169,6 +239,10 @@ pub fn enter_world_ptr(world: *mut World) -> Option<ScriptWorldContextGuard> {
         return None;
     }
 
+    let claims = claimed_worlds_read();
+    if claims.contains(&world_key(world)) {
+        return None;
+    }
     WORLD_CONTEXT.with(|ctx| {
         let mut ctx = ctx.borrow_mut();
         if !ctx.can_set(world) || !ctx.world.is_null() {
@@ -183,10 +257,70 @@ pub fn enter_world_ptr(world: *mut World) -> Option<ScriptWorldContextGuard> {
     })
 }
 
+/// Exclusively claim a World address until the returned guard is dropped.
+///
+/// # Safety
+///
+/// `world` must remain valid and exclusively owned until `try_clear_context`
+/// succeeds. Keep the guard alive while destroying the World so the address
+/// stays reserved, then drop the guard. Never drop it during an active
+/// `with_world` or `with_world_mut` borrow.
+pub unsafe fn claim_world_ptr(world: *mut World) -> Option<ClaimedWorldPtr> {
+    if world.is_null() {
+        return None;
+    }
+    let mut claims = claimed_worlds_write();
+    if !claims.insert(world_key(world)) {
+        return None;
+    }
+    let installed = WORLD_CONTEXT.with(|ctx| {
+        let mut ctx = ctx.borrow_mut();
+        if !ctx.can_set(world) || !ctx.world.is_null() {
+            return false;
+        }
+        ctx.world = world;
+        true
+    });
+    if !installed {
+        claims.remove(&world_key(world));
+        return None;
+    }
+    Some(ClaimedWorldPtr {
+        ptr: world,
+        context_installed: true,
+        _not_send: PhantomData,
+    })
+}
+
+pub fn is_active_world_ptr(world: *const World) -> bool {
+    if world.is_null() {
+        return false;
+    }
+    WORLD_CONTEXT.with(|context| std::ptr::eq(context.borrow().world, world.cast_mut()))
+}
+
+pub fn has_active_world_ptr() -> bool {
+    WORLD_CONTEXT.with(|context| !context.borrow().world.is_null())
+}
+
 fn world_borrows() -> MutexGuard<'static, HashMap<usize, BorrowState>> {
     WORLD_BORROWS
         .get_or_init(|| Mutex::new(HashMap::new()))
         .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn claimed_worlds_read() -> RwLockReadGuard<'static, HashSet<usize>> {
+    CLAIMED_WORLDS
+        .get_or_init(|| RwLock::new(HashSet::new()))
+        .read()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn claimed_worlds_write() -> RwLockWriteGuard<'static, HashSet<usize>> {
+    CLAIMED_WORLDS
+        .get_or_init(|| RwLock::new(HashSet::new()))
+        .write()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 

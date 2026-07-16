@@ -1,5 +1,8 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world;
+use acacia_scripting_core::script_teardown::{
+    is_script_attachment_retiring, is_script_entity_retiring,
+};
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{FfiEntity, ManagedScriptStore, StatusCode};
 
@@ -55,6 +58,9 @@ pub unsafe extern "C" fn acacia_script_collect_handles(
             set_last_error("entity is not alive");
             return Err(StatusCode::EntityDead);
         }
+        if is_script_entity_retiring(world, e) {
+            return Ok(Vec::new());
+        }
 
         if let Some(handles) = crate::systems::indexed_handles_for_entity(world, e, false) {
             return Ok(handles);
@@ -77,6 +83,16 @@ pub unsafe extern "C" fn acacia_script_collect_handles(
             let Some(entry) = store.get(e, *script_type_id) else {
                 continue;
             };
+            if crate::systems::is_script_retiring(world, e, *script_type_id)
+                || is_script_attachment_retiring(
+                    world,
+                    e,
+                    *script_type_id,
+                    entry.attachment_identity(),
+                )
+            {
+                continue;
+            }
             let slot = entry.slot();
             // A zero handle is a pending/neutralized placeholder, never a live
             // managed instance — skip it exactly as dispatch and teardown do.

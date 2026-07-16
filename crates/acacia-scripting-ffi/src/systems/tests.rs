@@ -13,6 +13,7 @@ use acacia_scripting_core::script_packet::{
 };
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
+use acacia_scripting_core::{FfiBool, FfiEntity, FfiScriptTypeId, StatusCode};
 use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
 
 use super::slots::ScriptDispatchScratch;
@@ -189,8 +190,17 @@ fn mock_dispatch_controls(view: &PacketView<'_>) -> WireResult<()> {
                     }
                 }
             }
+            ScriptDispatchControl::Destroy => {
+                let entries = view.records::<DispatchLifecycleEntry>(
+                    control.entries_offset,
+                    control.entry_count,
+                    "test lifecycle entries",
+                )?;
+                for entry in entries {
+                    mock_on_destroy(entry.gc_handle, entry.entity_bits);
+                }
+            }
             ScriptDispatchControl::Awake
-            | ScriptDispatchControl::Destroy
             | ScriptDispatchControl::RetireReferences
             | ScriptDispatchControl::PumpEvents
             | ScriptDispatchControl::Collision3D
@@ -225,6 +235,8 @@ thread_local! {
     static LATE_COUNT: Cell<u32> = const { Cell::new(0) };
     static ENABLE_COUNT: Cell<u32> = const { Cell::new(0) };
     static DISABLE_COUNT: Cell<u32> = const { Cell::new(0) };
+    static DESTROY_COUNT: Cell<u32> = const { Cell::new(0) };
+    static CONTROL_ORDER: RefCell<Vec<ScriptDispatchControl>> = const { RefCell::new(Vec::new()) };
     static FRAME_BEGIN_COUNT: Cell<u32> = const { Cell::new(0) };
     static FRAME_END_COUNT: Cell<u32> = const { Cell::new(0) };
     static FRAME_DEPTH: Cell<u32> = const { Cell::new(0) };
@@ -238,6 +250,8 @@ fn reset_counts() {
     LATE_COUNT.with(|c| c.set(0));
     ENABLE_COUNT.with(|c| c.set(0));
     DISABLE_COUNT.with(|c| c.set(0));
+    DESTROY_COUNT.with(|c| c.set(0));
+    CONTROL_ORDER.with(|order| order.borrow_mut().clear());
     FRAME_BEGIN_COUNT.with(|c| c.set(0));
     FRAME_END_COUNT.with(|c| c.set(0));
     FRAME_DEPTH.with(|c| c.set(0));
@@ -274,6 +288,10 @@ fn enable_count() -> u32 {
 
 fn disable_count() -> u32 {
     DISABLE_COUNT.with(|c| c.get())
+}
+
+fn destroy_count() -> u32 {
+    DESTROY_COUNT.with(|c| c.get())
 }
 
 fn frame_begin_count() -> u32 {
@@ -323,11 +341,19 @@ fn hook_count_late(_gc: u64, _entity: u64, _dt: f32) {
 fn mock_on_enable(_gc: u64, _entity: u64) {
     record_callback_frame_presence();
     ENABLE_COUNT.with(|c| c.set(c.get() + 1));
+    CONTROL_ORDER.with(|order| order.borrow_mut().push(ScriptDispatchControl::Enable));
 }
 
 fn mock_on_disable(_gc: u64, _entity: u64) {
     record_callback_frame_presence();
     DISABLE_COUNT.with(|c| c.set(c.get() + 1));
+    CONTROL_ORDER.with(|order| order.borrow_mut().push(ScriptDispatchControl::Disable));
+}
+
+fn mock_on_destroy(_gc: u64, _entity: u64) {
+    record_callback_frame_presence();
+    DESTROY_COUNT.with(|c| c.set(c.get() + 1));
+    CONTROL_ORDER.with(|order| order.borrow_mut().push(ScriptDispatchControl::Destroy));
 }
 
 fn mock_frame_begin() {
@@ -356,3 +382,5 @@ mod fixtures;
 mod reentry;
 #[path = "tests/storage.rs"]
 mod storage;
+#[path = "tests/transactional.rs"]
+mod transactional;

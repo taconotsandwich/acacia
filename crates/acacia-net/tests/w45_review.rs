@@ -24,10 +24,14 @@ use acacia_net::authority::{net_authority_handle_disconnect, register_default_va
 use acacia_net::core::net::NetEvent;
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
+use acacia_net::interest::relevancy::RelevancyPredicate;
 use acacia_net::interest::{InterestConfig, InterestTracker, NetworkRelevancy, TeamId};
-use acacia_net::replication::{ReplicationAcks, ReplicationPlugin};
+use acacia_net::replication::{
+    NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationPlugin,
+};
 use acacia_net::{
-    ConnectionId, Net, NetPlugin, NetworkOwner, Replicated, ValidationBaseline, ValidatorRegistry,
+    ConnectionId, Net, NetPlugin, NetworkCredentials, NetworkOwner, QuicLocalDevelopmentIdentity,
+    Replicated, TransportConfig, ValidationBaseline, ValidatorRegistry,
 };
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -89,8 +93,7 @@ fn custom_predicate_outside_radius_is_evaluated() {
     tracker.track_entity(e, Vec3::new(1000.0, 0.0, 0.0));
 
     // A Custom predicate that returns true regardless of distance.
-    let always_visible: Arc<dyn Fn(&World, Entity, ConnectionId) -> bool + Send + Sync> =
-        Arc::new(|_world, _entity, _conn| true);
+    let always_visible: RelevancyPredicate = Arc::new(|_world, _entity, _conn| true);
     tracker
         .rules_mut()
         .set_entity_override(e, NetworkRelevancy::Custom(always_visible));
@@ -118,8 +121,7 @@ fn custom_predicate_outside_radius_false_means_invisible() {
     tracker.add_client(c);
     tracker.set_view_origin(c, Vec3::ZERO);
     tracker.track_entity(e, Vec3::new(1000.0, 0.0, 0.0));
-    let never_visible: Arc<dyn Fn(&World, Entity, ConnectionId) -> bool + Send + Sync> =
-        Arc::new(|_world, _entity, _conn| false);
+    let never_visible: RelevancyPredicate = Arc::new(|_world, _entity, _conn| false);
     tracker
         .rules_mut()
         .set_entity_override(e, NetworkRelevancy::Custom(never_visible));
@@ -307,6 +309,11 @@ fn replication_gates_through_interest_tracker() {
     // logic only needs has_client/client_set to return).
     let tracker = InterestTracker::new(InterestConfig::new(200.0));
     server.world.insert_resource(tracker);
+    server
+        .world
+        .resource::<Net>()
+        .start_server(make_addr(7301))
+        .expect("start server");
     server.run_once();
 
     // Client.
@@ -354,23 +361,15 @@ fn replication_gates_through_interest_tracker() {
         // No track_entity / no set_view_origin => set is empty.
     }
 
-    // Pre-spawn matching entity on the client.
-    let client_entity = client.world.spawn();
-    assert_eq!(client_entity, server_entity);
-
     // Pump the loopback for a few ticks and confirm the client never
-    // receives the InterestProbe (it's gated by interest, set is empty).
+    // materializes the entity (it's gated by interest, set is empty).
     for _ in 0..20 {
         server.update();
         client.update();
     }
     assert!(
-        client
-            .world
-            .get_component::<InterestProbe>(client_entity)
-            .is_none(),
-        "interest-gated client must not receive entities outside its set; got {:?}",
-        client.world.get_component::<InterestProbe>(client_entity)
+        client.world.resource::<NetworkEntityMappings>().is_empty(),
+        "interest-gated client must not materialize entities outside its set"
     );
 }
 
@@ -378,19 +377,14 @@ fn replication_gates_through_interest_tracker() {
 // 4) AuthRejected reason surfaces on the client.
 // ---------------------------------------------------------------------------
 
-#[cfg(feature = "insecure-skip-verify")]
 struct RejectWithReason(&'static str);
 
-#[cfg(feature = "insecure-skip-verify")]
 impl acacia_net::AuthHandler for RejectWithReason {
     fn authorize(&self, _addr: SocketAddr, _token: &[u8]) -> acacia_net::AuthResult {
         acacia_net::AuthResult::Reject(acacia_net::RejectReason::new(self.0))
     }
 }
 
-// W9 S-C1: the client uses `QuicClientInsecure` so this test only
-// compiles + runs with `--features insecure-skip-verify`.
-#[cfg(feature = "insecure-skip-verify")]
 #[test]
 fn auth_reject_reason_surfaces_on_client_disconnect() {
     use std::time::{Duration, Instant};
@@ -400,20 +394,30 @@ fn auth_reject_reason_surfaces_on_client_disconnect() {
     // string surfaced by our quinn-close-frame plumbing.
     let server_addr: SocketAddr = "127.0.0.1:34569".parse().unwrap();
     let reason_msg = "test policy: explicit reject reason";
+    let development =
+        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
 
     let mut server = App::new();
     let server_plugin = NetPlugin::new()
-        .transport(TransportChoice::QuicListen(server_addr))
-        .auth(Arc::new(RejectWithReason(reason_msg)))
+        .transport(TransportConfig::quic_server_authenticated(
+            development.server_identity(),
+            Arc::new(RejectWithReason(reason_msg)),
+        ))
         .same_thread();
     server.add_plugin(server_plugin);
+    server
+        .world
+        .resource::<Net>()
+        .start_server(server_addr)
+        .expect("start server");
     server.run_once();
 
     let mut client = App::new();
-    // W9 S-C1: server uses a generated self-signed cert; opt in to the
-    // insecure verifier for this test only.
     let client_plugin = NetPlugin::new()
-        .transport(TransportChoice::QuicClientInsecure)
+        .transport(TransportConfig::quic_client_authenticated(
+            development.client_trust(),
+            NetworkCredentials::join_ticket(vec![0xA5; 93]).expect("test credentials"),
+        ))
         .same_thread();
     client.add_plugin(client_plugin);
     client.run_once();
@@ -477,6 +481,11 @@ fn replication_without_interest_tracker_ships_to_all() {
     rep.replicate::<InterestProbe>();
     server.add_plugin(plugin);
     server.add_plugin(rep);
+    server
+        .world
+        .resource::<Net>()
+        .start_server(make_addr(7311))
+        .expect("start server");
     server.run_once();
 
     let mut client = App::new();
@@ -511,24 +520,39 @@ fn replication_without_interest_tracker_ships_to_all() {
     server
         .world
         .insert(server_entity, InterestProbe { value: 99 });
-    let client_entity = client.world.spawn();
-    assert_eq!(client_entity, server_entity);
 
     // Without an InterestTracker resource on the server, the client must
     // still receive the component.
-    let mut delivered = false;
+    let mut delivered = None;
     for _ in 0..20 {
         server.update();
         client.update();
-        if let Some(p) = client.world.get_component::<InterestProbe>(client_entity) {
-            if p.value == 99 {
-                delivered = true;
-                break;
-            }
+        let Some(network_id) = server
+            .world
+            .resource::<NetworkEntityRegistry>()
+            .id_for(server_entity)
+        else {
+            continue;
+        };
+        let client_peer = client.world.resource::<Net>().connections()[0];
+        let Some(client_entity) = client
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(client_peer, network_id)
+        else {
+            continue;
+        };
+        if client
+            .world
+            .get_component::<InterestProbe>(client_entity)
+            .is_some_and(|probe| probe.value == 99)
+        {
+            delivered = Some(client_entity);
+            break;
         }
     }
     assert!(
-        delivered,
+        delivered.is_some(),
         "replication must ship to every connection when no InterestTracker is present"
     );
 }

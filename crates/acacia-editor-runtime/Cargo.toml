@@ -30,6 +30,7 @@ default = [
     "editor-package-acacia-navigation2d",
     "editor-package-acacia-navigation3d",
     "editor-package-acacia-net",
+    "editor-package-acacia-http",
     "editor-package-acacia-storage",
     "editor-package-acacia-behavior",
     "editor-package-acacia-collections",
@@ -143,6 +144,7 @@ editor-package-acacia-window = [
     "dep:acacia-window",
     "acacia-runtime/acacia-window",
 ]
+editor-package-acacia-http = ["acacia-runtime/acacia-http"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
@@ -184,6 +186,7 @@ acacia-window = { path = "../acacia-window", optional = true }
 glam = { workspace = true }
 image = { workspace = true }
 toml.workspace = true
+tracing.workspace = true
 uuid = { workspace = true }
 
 [dev-dependencies]

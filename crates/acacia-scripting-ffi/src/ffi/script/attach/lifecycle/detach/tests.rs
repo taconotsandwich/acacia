@@ -165,6 +165,37 @@ fn bound_world_detach_releases_borrow_before_teardown_callbacks() {
 }
 
 #[test]
+fn managed_play_reservation_fences_bound_detach_and_authorizes_administrative_detach() {
+    let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    reset_callback(false);
+    let (mut world, entity) = test_world();
+    crate::systems::begin_managed_play_teardown(&mut world, &[(entity, TYPE_ID)])
+        .expect("reserve managed play teardown target");
+    assert!(set_world_ptr(&mut world));
+
+    assert_eq!(
+        detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true),
+        StatusCode::ScriptNotFound
+    );
+    assert!(clear_world_ptr());
+    assert_eq!(
+        detach_from_world(
+            &mut world,
+            FfiEntity::from(entity),
+            FfiScriptTypeId(TYPE_ID.0),
+            true,
+        ),
+        StatusCode::Ok
+    );
+    crate::systems::end_managed_play_teardown(&mut world);
+
+    assert!(!world
+        .resource::<ManagedScriptStore>()
+        .contains(entity, TYPE_ID));
+    assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 1);
+}
+
+#[test]
 fn detach_flushes_destroy_commands_after_native_cleanup() {
     let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_callback(false);
@@ -251,7 +282,7 @@ fn reload_detach_preserves_neutralized_native_fields() {
 }
 
 #[test]
-fn active_dispatch_rejects_detach_before_storage_mutation() {
+fn active_dispatch_hides_retiring_attachment_until_deferred_detach_completes() {
     let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_callback(false);
     let (mut world, entity) = test_world();
@@ -266,21 +297,29 @@ fn active_dispatch_rejects_detach_before_storage_mutation() {
             FfiScriptTypeId(TYPE_ID.0),
             true,
         ),
-        StatusCode::InternalError
+        StatusCode::Ok
     );
     assert_eq!(world.resource::<ActiveManagedDispatchSerial>().get(), 7);
     assert_eq!(
         world
             .resource::<ManagedScriptStore>()
             .get(entity, TYPE_ID)
-            .expect("rejected detach keeps script")
+            .expect("deferred detach keeps script until the active callback completes")
             .slot()
             .gc_handle,
         GC_HANDLE
     );
     assert_eq!(
         crate::systems::indexed_handles_for_entity(&world, entity, false),
-        Some(vec![GC_HANDLE])
+        Some(Vec::new())
     );
     assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 0);
+
+    world.remove_resource::<ActiveManagedDispatchSerial>();
+    acacia_scripting_core::managed_dispatch::flush_deferred_controls(&mut world);
+
+    assert!(!world
+        .resource::<ManagedScriptStore>()
+        .contains(entity, TYPE_ID));
+    assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 1);
 }

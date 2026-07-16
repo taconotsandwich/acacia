@@ -48,6 +48,7 @@ public sealed class MethodCallBinder : ITrackBinder
     private static readonly ConcurrentDictionary<string, Type?> NameIndex
         = new(StringComparer.Ordinal);
 
+    private static readonly object IndexGate = new();
     private static int _indexedAssemblyCount;
 
 #pragma warning disable CA2255   // ModuleInitializer is the right tool: the engine assembly
@@ -64,42 +65,44 @@ public sealed class MethodCallBinder : ITrackBinder
 
     private static void IndexAssembly(Assembly asm)
     {
-        Type[] types;
-        try { types = asm.GetTypes(); }
-        catch (ReflectionTypeLoadException ex)
+        lock (IndexGate)
         {
-            types = ex.Types.Where(static t => t is not null).Cast<Type>().ToArray();
-        }
-        catch
-        {
-            // Defensive: dynamic assemblies sometimes refuse GetTypes. Skipping them is fine;
-            // they cannot host hand-authored game components anyway.
-            return;
-        }
-
-        foreach (var t in types)
-        {
-            if (t.IsAbstract) continue;
-            if (!typeof(Component).IsAssignableFrom(t)) continue;
-
-            // Index by short name; collisions store null so callers know to use the FQN.
-            NameIndex.AddOrUpdate(
-                t.Name,
-                addValue: t,
-                updateValueFactory: static (_, existing) => ReferenceEquals(existing, null) ? null : null);
-
-            // Index by full name (always unambiguous in well-formed builds; collisions still
-            // collapse to null defensively).
-            if (t.FullName is { Length: > 0 } fqn)
+            Type[] types;
+            try { types = asm.GetTypes(); }
+            catch (ReflectionTypeLoadException ex)
             {
-                NameIndex.AddOrUpdate(
-                    fqn,
-                    addValue: t,
-                    updateValueFactory: static (_, existing) =>
-                        ReferenceEquals(existing, null) ? null : null);
+                types = ex.Types.Where(static t => t is not null).Cast<Type>().ToArray();
             }
+            catch
+            {
+                // Defensive: dynamic assemblies sometimes refuse GetTypes. Skipping them is fine;
+                // they cannot host hand-authored game components anyway.
+                return;
+            }
+
+            foreach (var t in types)
+            {
+                if (t.IsAbstract) continue;
+                if (!typeof(Component).IsAssignableFrom(t)) continue;
+
+                // Index by short name; collisions store null so callers know to use the FQN.
+                NameIndex.AddOrUpdate(
+                    t.Name,
+                    addValue: t,
+                    updateValueFactory: (_, existing) => ReferenceEquals(existing, t) ? existing : null);
+
+                // Index by full name (always unambiguous in well-formed builds; collisions still
+                // collapse to null defensively).
+                if (t.FullName is { Length: > 0 } fqn)
+                {
+                    NameIndex.AddOrUpdate(
+                        fqn,
+                        addValue: t,
+                        updateValueFactory: (_, existing) => ReferenceEquals(existing, t) ? existing : null);
+                }
+            }
+            Interlocked.Increment(ref _indexedAssemblyCount);
         }
-        Interlocked.Increment(ref _indexedAssemblyCount);
     }
 #pragma warning restore CA2255
 
@@ -109,10 +112,32 @@ public sealed class MethodCallBinder : ITrackBinder
     /// <summary>Test helper: rebuild the type index from the currently loaded assemblies.</summary>
     internal static void RebuildIndexForTests()
     {
-        NameIndex.Clear();
-        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
-            IndexAssembly(asm);
+        lock (IndexGate)
+        {
+            NameIndex.Clear();
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+                IndexAssembly(asm);
+        }
     }
+
+    internal static void ResetForPlayExit()
+    {
+        lock (IndexGate)
+        {
+            Cache.Clear();
+            NameIndex.Clear();
+            Interlocked.Exchange(ref _indexedAssemblyCount, 0);
+
+            foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                if (!asm.IsCollectible)
+                    IndexAssembly(asm);
+            }
+        }
+    }
+
+    internal static bool IsTypeIndexedForTests(Type type) =>
+        NameIndex.Values.Any(indexed => ReferenceEquals(indexed, type));
 
     /// <summary>Test helper: count of indexed assemblies. Surface for sanity checks.</summary>
     internal static int IndexedAssemblyCount => _indexedAssemblyCount;

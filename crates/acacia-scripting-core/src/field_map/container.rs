@@ -17,17 +17,19 @@ use super::types::{
     AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole,
     FieldBlobEntry, FieldEntry, FieldMapMetadata, ReferenceBinding, ReferenceContract,
     ReferenceContractId, ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry,
-    SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR,
-    DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64,
-    DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32,
-    DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
-    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID, VERSION,
+    ReplicationPolicy, SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL,
+    DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32,
+    DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
+    DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3,
+    DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID,
+    MAX_REFERENCE_RID, VERSION,
 };
 
 pub(crate) const MAGIC: &[u8; 4] = b"ACSF";
 const MAX_FIELD_BLOB_SIZE: u32 = u16::MAX as u32 + 17;
 const RESERVED_SCRIPT_METADATA_PATH: &str = "__acacia";
 const NO_REFERENCE_CONTRACT: u16 = u16::MAX;
+type AggregateLayout = (Vec<AggregateLeaf>, Vec<(String, ReferenceContractId)>);
 
 /// Load `field_map.bin` from the given path.
 /// Returns empty metadata if the file does not exist.
@@ -157,6 +159,18 @@ fn validate_layout_fingerprints(metadata: &FieldMapMetadata) -> io::Result<()> {
             signature,
             &mut signatures,
         )?;
+        let computed_network_schema_id = super::canonical_network_schema_id_with_contracts(
+            entry,
+            &metadata.reference_contracts,
+            &metadata.reference_bindings,
+        )
+        .map_err(invalid_data)?;
+        if entry.network_schema_id != computed_network_schema_id {
+            return Err(invalid_data(format!(
+                "field-map type {:#018x} ships network schema ID {:#018x}, computed {computed_network_schema_id:#018x}",
+                entry.type_id, entry.network_schema_id
+            )));
+        }
     }
     for entry in &metadata.reference_types {
         let (computed, signature) =
@@ -269,6 +283,7 @@ fn read_field_blob_entry(
             "field-map type {type_id:#018x} uses reserved layout fingerprint zero"
         )));
     }
+    let network_schema_id = read_u64_le(cursor)?;
     let type_alias_count = read_u16_le(cursor)? as usize;
     let mut type_aliases = Vec::with_capacity(type_alias_count);
     for _ in 0..type_alias_count {
@@ -295,6 +310,7 @@ fn read_field_blob_entry(
         let mut tag = [0u8; 1];
         cursor.read_exact(&mut tag)?;
         let type_tag = tag[0];
+        let replication = read_replication_policy(cursor, owner_kind, type_id)?;
         let contract_id = read_contract_id(cursor, type_tag, contracts.len(), "fixed field")?;
         let ecs_offset = read_u16_le(cursor)?;
         let name = read_string(cursor)?;
@@ -310,6 +326,7 @@ fn read_field_blob_entry(
         }
         fields.push(FieldEntry {
             type_tag,
+            replication,
             ecs_offset,
             name,
             aliases,
@@ -325,6 +342,7 @@ fn read_field_blob_entry(
         let kind = DynamicFieldKind::from_u8(kind[0])?;
         let mut tags = [0u8; 3];
         cursor.read_exact(&mut tags)?;
+        let replication = read_replication_policy(cursor, owner_kind, type_id)?;
         let direct_reference_tag = direct_dynamic_reference_tag(kind, tags)?;
         let contract_id = read_contract_id(
             cursor,
@@ -385,6 +403,7 @@ fn read_field_blob_entry(
 
         let field = DynamicFieldEntry {
             kind,
+            replication,
             element_tag: tags[0],
             key_tag: tags[1],
             value_tag: tags[2],
@@ -457,9 +476,10 @@ fn read_field_blob_entry(
         });
     }
 
-    Ok(FieldBlobEntry {
+    let entry = FieldBlobEntry {
         type_id,
         layout_fingerprint,
+        network_schema_id,
         type_aliases,
         blob_size,
         blob_alignment,
@@ -467,7 +487,24 @@ fn read_field_blob_entry(
         dynamic_fields,
         default_blob,
         dynamic_defaults,
-    })
+    };
+    Ok(entry)
+}
+
+fn read_replication_policy(
+    cursor: &mut io::Cursor<&[u8]>,
+    owner_kind: SerializedTypeOwnerKind,
+    type_id: u64,
+) -> io::Result<ReplicationPolicy> {
+    let mut bits = [0u8; 1];
+    cursor.read_exact(&mut bits)?;
+    let policy = ReplicationPolicy::from_wire_bits(bits[0])?;
+    if owner_kind == SerializedTypeOwnerKind::Reference && policy.replicated {
+        return Err(invalid_data(format!(
+            "reference type {type_id:#018x} cannot declare owner replication policy"
+        )));
+    }
+    Ok(policy)
 }
 
 fn direct_dynamic_reference_tag(kind: DynamicFieldKind, tags: [u8; 3]) -> io::Result<Option<u8>> {
@@ -620,7 +657,7 @@ fn validate_fixed_layout(
             "field-map blob alignment {blob_alignment} is less than required fixed layout alignment {required_blob_alignment}"
         )));
     }
-    if blob_size % blob_alignment != 0 {
+    if !blob_size.is_multiple_of(blob_alignment) {
         return Err(invalid_data(format!(
             "field-map blob size {blob_size} is not a multiple of blob alignment {blob_alignment}"
         )));
@@ -1558,7 +1595,7 @@ fn invalid_dynamic_scalar(tag: u8, reason: &str) -> io::Error {
 fn read_aggregate_layout(
     cursor: &mut io::Cursor<&[u8]>,
     contract_count: usize,
-) -> io::Result<(Vec<AggregateLeaf>, Vec<(String, ReferenceContractId)>)> {
+) -> io::Result<AggregateLayout> {
     let leaf_count = read_u16_le(cursor)? as usize;
     let mut leaves = Vec::with_capacity(leaf_count);
     let mut references = Vec::new();

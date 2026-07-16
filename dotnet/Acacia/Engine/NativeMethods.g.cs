@@ -841,6 +841,27 @@ internal static partial class NativeMethods
     }
 
 #endif
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_quit")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_application_quit_native(int exit_code);
+
+    internal static StatusCode acacia_application_quit(int exit_code)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_application_quit_native(exit_code);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_application_quit_native(exit_code);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_application_quit", __ffiStart);
+        }
+    }
+
     /// <summary>Load an asset by key string. Returns a handle via out_handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15728,6 +15749,28 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_registration_begin", __ffiStart);
+        }
+    }
+
+    /// <summary>Validate and commit the active registration set against script metadata installed in the world.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_registration_commit")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_registration_commit_native();
+
+    internal static StatusCode acacia_script_registration_commit()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_registration_commit_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_registration_commit_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_registration_commit", __ffiStart);
         }
     }
 

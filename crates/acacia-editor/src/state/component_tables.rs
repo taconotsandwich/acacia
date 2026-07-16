@@ -223,6 +223,7 @@ mod tests {
         );
 
         let dictionary_field = DynamicFieldEntry {
+            replication: Default::default(),
             kind: DynamicFieldKind::Dictionary,
             element_tag: 0,
             key_tag: DYNAMIC_TAG_STRING,
@@ -271,6 +272,7 @@ mod tests {
             toml_null_marker()
         );
         let reference_set_field = DynamicFieldEntry {
+            replication: Default::default(),
             kind: DynamicFieldKind::Set,
             element_tag: FIELD_TAG_NODE_REF,
             key_tag: 0,

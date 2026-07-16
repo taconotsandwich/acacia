@@ -5,7 +5,9 @@ use clap::{Parser, Subcommand};
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_build::TargetPlatform;
 #[cfg(feature = "build")]
-use acacia_build::{cmd_build, validate_dlc};
+use acacia_build::{cmd_build, validate_dlc, BuildRole};
+#[cfg(any(feature = "build", feature = "run"))]
+use acacia_cli::error::CliError;
 use acacia_cli::merge_tool::cmd_merge_tool;
 use acacia_cli::migrate::cmd_migrate_rename_materials;
 use acacia_cli::new_project::cmd_new;
@@ -15,7 +17,7 @@ use acacia_editor_cli::{cmd_editor, EditorAction};
 #[cfg(feature = "import")]
 use acacia_import_cli::{cmd_import, cmd_import_model};
 #[cfg(feature = "run")]
-use acacia_run::cmd_run;
+use acacia_run::{cmd_run, cmd_run_server};
 
 #[derive(Parser)]
 #[command(name = "acacia", about = "Acacia game engine CLI")]
@@ -41,17 +43,9 @@ enum Commands {
         #[arg(long)]
         target: Option<String>,
 
-        /// Build a headless / server target. Sets the workspace-wide
-        /// `server` Cargo feature so client-only paths
-        /// (`#[cfg(not(feature = "server"))]`) drop out of the binary.
-        /// See the design notes Build and Deployment.
-        ///
-        /// Boolean flag with no value: presence enables, absence
-        /// disables. For listen-server / host builds use this flag
-        /// *plus* the runtime `[networking] listen_server = true`
-        /// config; do not introduce `--headless=false`.
-        #[arg(long, default_value_t = false)]
-        headless: bool,
+        /// Build the dedicated server instead of the normal client project.
+        #[arg(long)]
+        server: bool,
 
         /// Path to a DLC catalog to validate. Requires --validate-against.
         #[arg(long)]
@@ -62,7 +56,7 @@ enum Commands {
         validate_against: Option<PathBuf>,
     },
 
-    /// Build an Acacia project and deploy it to a connected device.
+    /// Build and run an Acacia project.
     ///
     /// Android assembles a debug APK, installs it over `adb`, and launches the
     /// NativeActivity. iOS Simulator builds the generated Xcode project,
@@ -77,9 +71,13 @@ enum Commands {
         #[arg(long, default_value = "dev")]
         profile: String,
 
-        /// Target platform. Currently supports `android` and `ios-sim`.
-        #[arg(long, default_value = "android")]
-        target: String,
+        /// Target platform. Defaults to Android, or the host with --server.
+        #[arg(long)]
+        target: Option<String>,
+
+        /// Run the dedicated server instead of the normal client project.
+        #[arg(long)]
+        server: bool,
 
         /// After launch, wait this many seconds, assert the app is still alive,
         /// then terminate it. Intended for verifier smoke runs.
@@ -271,6 +269,21 @@ enum PkgAction {
     },
 }
 
+#[cfg(any(feature = "build", feature = "run"))]
+fn default_server_target() -> Result<TargetPlatform, CliError> {
+    if let Some(target) = TargetPlatform::detect_native_host() {
+        return Ok(target);
+    }
+
+    let os_target = TargetPlatform::detect_host();
+    Err(CliError::Other(format!(
+        "default server target '{}' is {}, but this host is {}; pass --target explicitly to cross-build it",
+        os_target.package_token(),
+        os_target.architecture(),
+        std::env::consts::ARCH
+    )))
+}
+
 fn main() {
     let cli = Cli::parse();
 
@@ -280,7 +293,7 @@ fn main() {
             project,
             profile,
             target,
-            headless,
+            server,
             dlc,
             validate_against,
         } => {
@@ -315,9 +328,21 @@ fn main() {
                             std::process::exit(1);
                         }
                     },
+                    None if server => match default_server_target() {
+                        Ok(target) => target,
+                        Err(error) => {
+                            eprintln!("error: {error}");
+                            std::process::exit(1);
+                        }
+                    },
                     None => TargetPlatform::detect_host(),
                 };
-                cmd_build(&project, profile, target, headless).map_err(Into::into)
+                let role = if server {
+                    BuildRole::Server
+                } else {
+                    BuildRole::Client
+                };
+                cmd_build(&project, profile, target, role).map_err(Into::into)
             }
         }
 
@@ -326,6 +351,7 @@ fn main() {
             project,
             profile,
             target,
+            server,
             smoke_seconds,
         } => {
             let profile = match profile.parse() {
@@ -335,14 +361,34 @@ fn main() {
                     std::process::exit(1);
                 }
             };
-            let target = match target.parse() {
-                Ok(t) => t,
-                Err(e) => {
-                    eprintln!("error: {e}");
-                    std::process::exit(1);
-                }
+            let target = match target {
+                Some(target) => match target.parse() {
+                    Ok(target) => target,
+                    Err(e) => {
+                        eprintln!("error: {e}");
+                        std::process::exit(1);
+                    }
+                },
+                None if server => match default_server_target() {
+                    Ok(target) => target,
+                    Err(error) => {
+                        eprintln!("error: {error}");
+                        std::process::exit(1);
+                    }
+                },
+                None => TargetPlatform::Android,
             };
-            cmd_run(&project, profile, target, smoke_seconds).map_err(Into::into)
+            if server {
+                if smoke_seconds.is_some() {
+                    Err(CliError::Other(
+                        "--smoke-seconds is only available for device runs".to_string(),
+                    ))
+                } else {
+                    cmd_run_server(&project, profile, target).map_err(Into::into)
+                }
+            } else {
+                cmd_run(&project, profile, target, smoke_seconds).map_err(Into::into)
+            }
         }
 
         Commands::New {
@@ -451,5 +497,53 @@ mod tests {
         // The old `import-fbx` name was folded into `import-model` (no alias), so
         // it must no longer parse as a known subcommand.
         assert!(Cli::try_parse_from(["acacia", "import-fbx", "model.fbx"]).is_err());
+    }
+
+    #[test]
+    #[cfg(all(feature = "build", feature = "run"))]
+    fn build_server_flag_replaces_headless_flag() {
+        let cli = Cli::try_parse_from(["acacia", "build", "--server"]).unwrap();
+        match cli.command {
+            Commands::Build { server, .. } => assert!(server),
+            _ => panic!("expected build command"),
+        }
+
+        assert!(Cli::try_parse_from(["acacia", "build", "--headless"]).is_err());
+    }
+
+    #[test]
+    #[cfg(all(feature = "build", feature = "run"))]
+    fn run_keeps_client_default_and_accepts_server_mode() {
+        let cli = Cli::try_parse_from(["acacia", "run"]).unwrap();
+        match cli.command {
+            Commands::Run { target, server, .. } => {
+                assert_eq!(target, None);
+                assert!(!server);
+            }
+            _ => panic!("expected run command"),
+        }
+
+        let cli = Cli::try_parse_from(["acacia", "run", "--server"]).unwrap();
+        match cli.command {
+            Commands::Run { target, server, .. } => {
+                assert_eq!(target, None);
+                assert!(server);
+            }
+            _ => panic!("expected run command"),
+        }
+    }
+
+    #[test]
+    #[cfg(all(feature = "build", feature = "run"))]
+    fn default_server_target_requires_the_host_architecture() {
+        let os_target = TargetPlatform::detect_host();
+        let resolved = default_server_target();
+        if os_target.is_native_host() {
+            assert_eq!(resolved.unwrap(), os_target);
+        } else {
+            let error = resolved.unwrap_err().to_string();
+            assert!(error.contains(os_target.architecture()));
+            assert!(error.contains(std::env::consts::ARCH));
+        }
     }
 }

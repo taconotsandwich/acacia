@@ -8,13 +8,56 @@
 
 use std::net::SocketAddr;
 
-/// Opaque per-connection data attached on `AuthResult::Accept`. Game code
-/// can read it back through `NetEvent::Connected` (Tentative; surface
-/// shape decided in W4-W5 once a real game-side consumer exists).
+use thiserror::Error;
+use zeroize::Zeroizing;
+
+use crate::core::join_ticket::{
+    JoinTicketAuthenticator, JoinTicketIdentity, MAX_JOIN_TICKET_BYTES, MIN_JOIN_TICKET_BYTES,
+};
+
+/// The only credential kind accepted by the ACJT v1 admission protocol.
+pub const JOIN_TICKET_CREDENTIAL_KIND: u8 = 1;
+
+#[derive(Debug, Error, Clone, PartialEq, Eq)]
+pub enum NetworkCredentialsError {
+    #[error("join ticket must contain {MIN_JOIN_TICKET_BYTES}..={MAX_JOIN_TICKET_BYTES} bytes")]
+    InvalidJoinTicketLength,
+}
+
+/// Owned client admission credential. The byte allocation is wiped on drop
+/// and its debug representation is permanently redacted.
+#[derive(Clone)]
+pub struct NetworkCredentials {
+    join_ticket: Zeroizing<Vec<u8>>,
+}
+
+impl NetworkCredentials {
+    pub fn join_ticket(ticket: impl Into<Vec<u8>>) -> Result<Self, NetworkCredentialsError> {
+        let ticket = Zeroizing::new(ticket.into());
+        if !(MIN_JOIN_TICKET_BYTES..=MAX_JOIN_TICKET_BYTES).contains(&ticket.len()) {
+            return Err(NetworkCredentialsError::InvalidJoinTicketLength);
+        }
+        Ok(Self {
+            join_ticket: ticket,
+        })
+    }
+
+    pub fn as_join_ticket(&self) -> &[u8] {
+        self.join_ticket.as_slice()
+    }
+}
+
+impl std::fmt::Debug for NetworkCredentials {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("NetworkCredentials(JoinTicket, <redacted>)")
+    }
+}
+
+/// Validated identity metadata produced by server admission. Transport code
+/// never derives this data from a client-selected connection identifier.
 #[derive(Debug, Clone, Default)]
 pub struct ClientData {
-    pub display_name: Option<String>,
-    pub session_token: Option<Vec<u8>>,
+    pub join_ticket: Option<JoinTicketIdentity>,
 }
 
 /// Reason the auth handler rejected a connection.
@@ -43,11 +86,13 @@ pub trait AuthHandler: Send + Sync + 'static {
     fn authorize(&self, addr: SocketAddr, token: &[u8]) -> AuthResult;
 }
 
-/// The default handler that accepts every connection.
-pub struct AcceptAll;
-
-impl AuthHandler for AcceptAll {
-    fn authorize(&self, _addr: SocketAddr, _token: &[u8]) -> AuthResult {
-        AuthResult::Accept(ClientData::default())
+impl AuthHandler for JoinTicketAuthenticator {
+    fn authorize(&self, _addr: SocketAddr, token: &[u8]) -> AuthResult {
+        match self.try_validate(token) {
+            Ok(identity) => AuthResult::Accept(ClientData {
+                join_ticket: Some(identity),
+            }),
+            Err(_) => AuthResult::Reject(RejectReason::new("invalid join ticket")),
+        }
     }
 }

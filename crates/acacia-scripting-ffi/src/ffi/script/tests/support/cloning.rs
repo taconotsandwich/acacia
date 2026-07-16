@@ -10,11 +10,13 @@ pub(crate) fn speed_field_map_with_aliases(type_aliases: Vec<u64>) -> FieldMapRe
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
+            network_schema_id: 0,
             type_aliases,
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
                 type_tag: 0,
+                replication: Default::default(),
                 ecs_offset: 0,
                 name: "speed".to_string(),
                 aliases: vec![],

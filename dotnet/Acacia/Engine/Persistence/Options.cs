@@ -98,6 +98,20 @@ public static class Options
         return PersistenceRegistry.GetOptions<T>().TypeId;
     }
 
+    internal static void TrackTypeForPlayExit<T>() where T : class, new()
+    {
+        PersistenceRegistry.RegisterGameplayReset(ClearForPlayExit<T>);
+    }
+
+    private static void ClearForPlayExit<T>() where T : class, new()
+    {
+        lock (OptionsSlot<T>.Gate)
+        {
+            OptionsSlot<T>.Instance = null;
+            OptionsSlot<T>.Changed = null;
+        }
+    }
+
     private static unsafe bool TryLoad<T>(
         PersistenceRegistry.OptionsEntry<T> descriptor,
         out T options)

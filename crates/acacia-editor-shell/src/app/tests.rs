@@ -2,7 +2,10 @@ use super::inspector_helpers::{
     array_path_from_field_key, component_array_op_from, inspector_row_stamp, layer_mask_bit_set,
     reparent_mark_status,
 };
-use super::play_session::{play_chrome_state, play_session_state_label, PlayChromeState};
+use super::play_session::{
+    play_chrome_state, play_cleanup_failure, play_failure_state, play_session_state_label,
+    PlayChromeState,
+};
 use super::selection_helpers::{
     active_after_selection, compute_selection, viewport_selection_toggle,
 };
@@ -1273,6 +1276,37 @@ fn play_step_gates_separate_running_from_paused() {
             "clock-step and manual-step must not both be live ({state:?})"
         );
     }
+}
+
+#[test]
+fn play_failures_remain_stoppable_while_backend_cleanup_is_pending() {
+    let cleanup_pending = play_failure_state(true);
+    assert_eq!(cleanup_pending, PlaySessionState::Stopping);
+    assert!(cleanup_pending.can_stop());
+    assert!(!cleanup_pending.can_enter());
+    assert!(!play_should_step_state(cleanup_pending));
+
+    let ownership_released = play_failure_state(false);
+    assert_eq!(ownership_released, PlaySessionState::Failed);
+    assert!(!ownership_released.can_stop());
+    assert!(ownership_released.can_enter());
+}
+
+#[test]
+fn play_cleanup_failures_preserve_backend_errors_and_ownership_mismatch() {
+    assert_eq!(
+        play_cleanup_failure(
+            "exit-play",
+            Some("managed drain timed out".to_string()),
+            true,
+        ),
+        Some("exit-play cleanup failed: managed drain timed out".to_string())
+    );
+    assert_eq!(
+        play_cleanup_failure("enter-play", None, true),
+        Some("enter-play cleanup did not release the runtime session".to_string())
+    );
+    assert_eq!(play_cleanup_failure("exit-play", None, false), None);
 }
 
 #[test]
@@ -5747,7 +5781,8 @@ fn cancelled_panel_drags_funnel_through_clear_panel_drag() {
 }
 
 /// INVARIANT (finding E24): a panel body that switches between an empty state
-/// and a list via `if` cannot get its size from a VerticalLayout -- BOTH
+/// and non-empty content via `if` cannot get its size from a VerticalLayout --
+/// BOTH
 /// layout shapes fail. A conditional (`if`) direct layout child never receives
 /// its stretch height (Slint solves the layout without the conditional's
 /// subtree), and hosting the conditionals inside a layout-sized stretchy
@@ -5804,7 +5839,7 @@ fn conditional_panel_bodies_keep_an_unconditional_stretchy_host() {
         );
         assert!(
             flat.contains(&host),
-            "{name}: the empty-state/list conditionals must sit inside an \
+            "{name}: the empty-state/content conditionals must sit inside an \
              unconditional body host with concrete geometry off root \
              (finding E24); expected structure:\n{host}"
         );
@@ -6015,10 +6050,13 @@ fn tooltip_layer_watchdog_clears_dead_publishers() {
     let bump_pos = watchdog
         .find("Tooltips.tooltip-claim += 1;")
         .expect("the watchdog must invalidate the dead reporter's claim");
+    let owner_clear_pos = watchdog
+        .find("Tooltips.tooltip-owner = \"\";")
+        .expect("the watchdog must clear the dead reporter's owner tag");
     assert!(
-        bump_pos < clear_pos,
-        "the claim bump must precede the text clear so a stale my-claim can \
-         never match and republish between the two writes"
+        bump_pos < owner_clear_pos && owner_clear_pos < clear_pos,
+        "the claim bump must precede owner/text clearing so a stale my-claim \
+         can never match and republish between the writes"
     );
 
     // 150ms refresh beats vs the watchdog tick: at least two beats must fit,
@@ -6030,8 +6068,8 @@ fn tooltip_layer_watchdog_clears_dead_publishers() {
     );
 }
 
-/// INVARIANT (finding X4): every ListView (or, for the scrollbar-less asset
-/// panes, row-count-keyed proxy) that hosts a per-row/per-tile TooltipBubble
+/// INVARIANT (finding X4): every scrolling row/tile view that hosts a
+/// per-row/per-tile TooltipBubble
 /// must clear the shared tooltip claim when its content set can change under a
 /// live hover (scroll, recycle, or a row/tile being added or removed) -- a
 /// delegate destroyed mid-hover never fires its own `changed shown` hide
@@ -6043,8 +6081,8 @@ fn tooltip_layer_watchdog_clears_dead_publishers() {
 /// it does not linger over the native menu) -- deleting every real guard
 /// still leaves those context-menu clears behind, satisfying a floor on the
 /// substring alone. So this anchors on the guard's own handler instead
-/// (`changed viewport-y => { ... }` for scrollable ListViews, `changed
-/// item-count => { ... }` for the scrollbar-less asset panes, `changed
+/// (`changed viewport-y => { ... }` for scroll motion, `changed item-count =>
+/// { ... }` for asset-pane content changes, `changed
 /// rows => { ... }` for wholesale model swaps under a stationary hover)
 /// and only counts a clear that lands within a few lines of one of those
 /// openers, mirroring how `list_views_have_a_wheel_scroll_workaround`
@@ -6079,7 +6117,7 @@ fn per_row_tooltip_lists_clear_the_claim_on_content_change() {
         (
             "panels/log.slint",
             include_str!("../../ui/panels/log.slint"),
-            1,
+            2,
         ),
         (
             "panels/tasks.slint",
@@ -6151,6 +6189,59 @@ fn per_row_tooltip_lists_clear_the_claim_on_content_change() {
             !src.contains("TooltipBubble"),
             "{name} now hosts a TooltipBubble -- it needs a scroll/content-change tooltip-\
              claim guard (finding X4) alongside it, matching the other panels"
+        );
+    }
+}
+
+#[test]
+fn log_row_tooltip_invalidation_is_owned_and_revokes_the_live_claim() {
+    let tooltip_src = include_str!("../../ui/tooltip.slint");
+    assert!(
+        tooltip_src.contains("in-out property <string> tooltip-owner;")
+            && tooltip_src.contains("in property <string> owner;")
+            && tooltip_src.contains("Tooltips.tooltip-owner = root.owner;"),
+        "TooltipBubble must publish a stable owner alongside its claim"
+    );
+    let bubble_start = tooltip_src
+        .find("export component TooltipBubble")
+        .expect("TooltipBubble must exist");
+    let bubble_end = tooltip_src[bubble_start..]
+        .find("\nexport component")
+        .map(|offset| bubble_start + offset)
+        .expect("TooltipBubble must be followed by another export");
+    let bubble = &tooltip_src[bubble_start..bubble_end];
+    assert_eq!(
+        bubble.matches("Tooltips.tooltip-owner = \"\";").count(),
+        1,
+        "the current TooltipBubble claimant must clear its owner tag on hide"
+    );
+
+    let log_src = include_str!("../../ui/panels/log.slint");
+    assert!(
+        log_src.contains("owner: \"log-row\";"),
+        "every log-row TooltipBubble must publish the log-row owner tag"
+    );
+
+    for anchor in ["changed rows => {", "changed viewport-y => {"] {
+        let start = log_src
+            .find(anchor)
+            .unwrap_or_else(|| panic!("log panel is missing `{anchor}`"));
+        let guard = &log_src[start..(start + 400).min(log_src.len())];
+        let owner_check = guard
+            .find("Tooltips.tooltip-owner == \"log-row\"")
+            .unwrap_or_else(|| panic!("`{anchor}` must gate on log-row ownership"));
+        let claim_bump = guard
+            .find("Tooltips.tooltip-claim += 1;")
+            .unwrap_or_else(|| panic!("`{anchor}` must revoke the live claim"));
+        let owner_clear = guard
+            .find("Tooltips.tooltip-owner = \"\";")
+            .unwrap_or_else(|| panic!("`{anchor}` must clear stale ownership"));
+        let text_clear = guard
+            .find("Tooltips.tooltip-text = \"\";")
+            .unwrap_or_else(|| panic!("`{anchor}` must clear the stale paint"));
+        assert!(
+            owner_check < claim_bump && claim_bump < owner_clear && owner_clear < text_clear,
+            "`{anchor}` must check ownership, revoke the claim, then clear owner and text"
         );
     }
 }

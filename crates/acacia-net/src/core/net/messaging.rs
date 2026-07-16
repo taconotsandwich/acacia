@@ -1,0 +1,180 @@
+use std::any::TypeId;
+
+use crate::core::channel::ChannelKind;
+use crate::core::error::NetError;
+use crate::core::message::{MessageTypeId, NetMessage};
+use crate::core::runtime::NetCommand;
+#[cfg(feature = "ffi")]
+use crate::core::runtime::RawInboxQueue;
+use crate::core::sender::Sender;
+
+use super::{encode_raw_frame, ConnectionId, NetworkSession, Registration};
+
+impl NetworkSession {
+    /// Open an outbound sender for type `T` on the given channel kind.
+    ///
+    /// Late-open is the plugin-composition path: plugins that add their own
+    /// messages call this after `NetPlugin::build`. Returns
+    /// `NetError::Conflict` if `T` was already opened with a different
+    /// kind.
+    pub fn open_sender<T: NetMessage>(&self, kind: ChannelKind) -> Result<Sender<T>, NetError> {
+        self.register(TypeId::of::<T>(), T::type_id(), kind, true, false)?;
+        Ok(Sender::new(self.runtime.clone(), kind))
+    }
+
+    /// Declare that this app receives messages of type `T` on the given
+    /// channel kind. Inbound messages are surfaced via `Res<NetInbox<T>>`.
+    ///
+    /// **W3 limitation:** this records the registration on the `Net`
+    /// resource so conflict detection works, but it does NOT install the
+    /// `NetInbox<T>` resource into the `World` (this method has no `&mut
+    /// World`). Use `NetPlugin::recv::<T>()` at plugin construction to get
+    /// a working inbox. Late-open of recv-only types is a W4 follow-up
+    /// once a plugin-composition use case lands.
+    pub fn open_recv<T: NetMessage>(&self, kind: ChannelKind) -> Result<(), NetError> {
+        self.register(TypeId::of::<T>(), T::type_id(), kind, false, true)?;
+        // The runtime would also need a decoder closure for T -- which
+        // requires the inbox storage, see W4.
+        let _ = self.runtime.register_decoder::<T>();
+        Ok(())
+    }
+
+    pub(crate) fn register(
+        &self,
+        rust_id: TypeId,
+        wire_id: MessageTypeId,
+        kind: ChannelKind,
+        want_sender: bool,
+        want_recv: bool,
+    ) -> Result<(), NetError> {
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        // Cross-namespace conflict: another registration (typed or raw)
+        // already pinned this wire id to a different channel.
+        if let Some(existing) = st.by_wire_channel.get(&wire_id) {
+            if *existing != kind {
+                return Err(NetError::Conflict);
+            }
+        }
+        match st.by_rust_type.get_mut(&rust_id) {
+            Some(existing) => {
+                if existing.kind != kind {
+                    return Err(NetError::Conflict);
+                }
+                if want_sender {
+                    existing.has_sender = true;
+                }
+                if want_recv {
+                    existing.has_recv = true;
+                }
+            }
+            None => {
+                st.by_rust_type.insert(
+                    rust_id,
+                    Registration {
+                        kind,
+                        has_sender: want_sender,
+                        has_recv: want_recv,
+                    },
+                );
+                st.by_wire_type.insert(wire_id, rust_id);
+            }
+        }
+        st.by_wire_channel.insert(wire_id, kind);
+        Ok(())
+    }
+
+    /// Raw-namespace counterpart of [`Net::register`]. Used by the C ABI
+    /// for C# types that have no Rust `T`. Only the `by_wire_channel`
+    /// map is touched; `by_rust_type` is reserved for typed
+    /// registrations.
+    pub(crate) fn register_raw_wire(
+        &self,
+        wire_id: MessageTypeId,
+        kind: ChannelKind,
+    ) -> Result<(), NetError> {
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(existing) = st.by_wire_channel.get(&wire_id) {
+            if *existing != kind {
+                return Err(NetError::Conflict);
+            }
+        }
+        st.by_wire_channel.insert(wire_id, kind);
+        Ok(())
+    }
+
+    /// Send a pre-encoded payload addressed to `type_id`/`channel`.
+    ///
+    /// The C ABI uses this so C# code can ship bincode bytes its source
+    /// generator produced without any Rust-side `T`. The caller must have
+    /// previously called [`Net::register_raw_send`] (or
+    /// [`Net::register_raw_recv`]) with the same `(type_id, channel)`
+    /// pair so the channel-kind conflict detector and Rust-side wire
+    /// registrations stay coherent.
+    ///
+    /// Frame layout matches [`crate::core::codec`] exactly so a peer
+    /// using the typed `Sender<T>` decodes interchangeably with one using
+    /// `send_raw`.
+    pub fn send_raw(
+        &self,
+        conn: ConnectionId,
+        type_id: MessageTypeId,
+        channel: ChannelKind,
+        payload: &[u8],
+    ) -> Result<(), NetError> {
+        let bytes = encode_raw_frame(type_id, channel, payload)?;
+        self.runtime.send(NetCommand::Send {
+            conn,
+            channel,
+            bytes,
+        })
+    }
+
+    /// Broadcast variant of [`Net::send_raw`].
+    pub fn broadcast_raw(
+        &self,
+        type_id: MessageTypeId,
+        channel: ChannelKind,
+        payload: &[u8],
+    ) -> Result<(), NetError> {
+        let bytes = encode_raw_frame(type_id, channel, payload)?;
+        self.runtime.send(NetCommand::Broadcast { channel, bytes })
+    }
+
+    /// Register a raw-bytes outbound message keyed by `MessageTypeId`.
+    /// The C ABI calls this when a C# `[NetMessage]` is registered for
+    /// sending. Updates the channel-conflict map on the `Net` resource
+    /// so a subsequent typed `open_sender::<T>` with the same id + a
+    /// different channel kind fails with `NetError::Conflict`.
+    pub fn register_raw_send(
+        &self,
+        type_id: MessageTypeId,
+        channel: ChannelKind,
+    ) -> Result<(), NetError> {
+        self.register_raw_wire(type_id, channel)
+    }
+
+    /// Register a raw-bytes inbound inbox keyed by `MessageTypeId`.
+    /// Returns a shared queue handle the C ABI can drain on each tick.
+    ///
+    /// The queue stores `(from, channel, payload_bytes)` triples in
+    /// receive order. Drain semantics match [`crate::NetInbox`]: a single
+    /// consumer per type.
+    #[cfg(feature = "ffi")]
+    pub(crate) fn register_raw_recv(
+        &self,
+        type_id: MessageTypeId,
+        channel: ChannelKind,
+    ) -> Result<RawInboxQueue, NetError> {
+        self.register_raw_wire(type_id, channel)?;
+        let queue = self.runtime.new_raw_inbox();
+        self.runtime.attach_raw_inbox(type_id, queue.clone());
+        Ok(queue)
+    }
+
+    /// True if any inbox (typed or raw) is currently registered for
+    /// `type_id`. Used by the C ABI to short-circuit double-registration.
+    #[cfg(feature = "ffi")]
+    pub fn has_raw_inbox(&self, type_id: MessageTypeId) -> bool {
+        self.runtime.has_inbox(type_id)
+    }
+}

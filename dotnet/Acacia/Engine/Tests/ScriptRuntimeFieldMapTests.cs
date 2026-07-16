@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Reflection.Emit;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -93,6 +94,23 @@ public sealed class ScriptRuntimeFieldMapTests
         Assert.Same(
             typeof(ScriptRuntime).Assembly,
             GameplayAssemblyLoader.ResolveHostAssemblyOverrideForTesting(requested));
+    }
+
+    [Fact]
+    public void GameplayAssemblyLoaderNeverReusesCollectibleDependencies()
+    {
+        AssemblyBuilder collectible = AssemblyBuilder.DefineDynamicAssembly(
+            new AssemblyName($"AcaciaCollectibleDependency{Guid.NewGuid():N}"),
+            AssemblyBuilderAccess.RunAndCollect);
+        _ = collectible.DefineDynamicModule("Main");
+
+        Assert.True(collectible.IsCollectible);
+        Assert.Null(GameplayAssemblyLoader.FindReusableLoadedAssemblyForTesting(
+            collectible.GetName()));
+        Assert.Same(
+            typeof(ScriptRuntime).Assembly,
+            GameplayAssemblyLoader.FindReusableLoadedAssemblyForTesting(
+                typeof(ScriptRuntime).Assembly.GetName()));
     }
 #endif
 

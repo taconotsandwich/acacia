@@ -1,0 +1,8 @@
+ffi_group = "Other"
+
+[[functions]]
+name = "acacia_application_quit"
+returns = "StatusCode"
+params = [
+    { name = "exit_code", type = "i32" },
+]

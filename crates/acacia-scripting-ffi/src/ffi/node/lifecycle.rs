@@ -1,5 +1,6 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 fn validate_runtime_destroy_node(
@@ -24,19 +25,31 @@ fn validate_runtime_destroy_node(
     StatusCode::Ok
 }
 
+fn destroy_runtime_node(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {
+    if crate::systems::is_entity_retiring(world, entity) {
+        return;
+    }
+    if script_commands::is_deferred() {
+        script_commands::push_command(CoreCommand::DespawnRecursive(entity));
+    } else {
+        world.despawn_recursive(entity);
+    }
+}
+
 /// Destroy a runtime node and its descendants.
 #[no_mangle]
 pub extern "C" fn acacia_node_destroy(entity: FfiEntity) -> StatusCode {
     match with_world_mut(|world| {
         let entity = acacia_core::Entity::from(entity);
+        if crate::systems::is_entity_retiring(world, entity) {
+            return StatusCode::Ok;
+        }
         let status = validate_runtime_destroy_node(world, entity);
         if status != StatusCode::Ok {
             return status;
         }
 
-        // Managed script teardown fires via the World despawn observer, once per
-        // node as `despawn_recursive` despawns the subtree.
-        world.despawn_recursive(entity);
+        destroy_runtime_node(world, entity);
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -89,11 +102,13 @@ pub unsafe extern "C" fn acacia_node_destroy_batch(
         let mut first_error = StatusCode::Ok;
         for (i, entity) in entities.iter().copied().enumerate() {
             let entity = acacia_core::Entity::from(entity);
-            let status = validate_runtime_destroy_node(world, entity);
+            let status = if crate::systems::is_entity_retiring(world, entity) {
+                StatusCode::Ok
+            } else {
+                validate_runtime_destroy_node(world, entity)
+            };
             if status == StatusCode::Ok {
-                // Managed script teardown fires via the World despawn observer,
-                // once per node as the subtree is despawned.
-                world.despawn_recursive(entity);
+                destroy_runtime_node(world, entity);
             }
 
             if let Some(statuses) = status_slice.as_mut() {
@@ -125,15 +140,16 @@ pub extern "C" fn acacia_node_destroy_deferred(
 
     match with_world_mut(|world| {
         let entity = acacia_core::Entity::from(entity);
+        if crate::systems::is_entity_retiring(world, entity) {
+            return StatusCode::Ok;
+        }
         let status = validate_runtime_destroy_node(world, entity);
         if status != StatusCode::Ok {
             return status;
         }
 
         if delay_seconds <= 0.0 {
-            // Managed script teardown fires via the World despawn observer, once
-            // per node as the subtree is despawned.
-            world.despawn_recursive(entity);
+            destroy_runtime_node(world, entity);
             return StatusCode::Ok;
         }
 

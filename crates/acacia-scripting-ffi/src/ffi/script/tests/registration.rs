@@ -163,6 +163,7 @@ fn field_map_load_rejects_nonempty_metadata_before_script_registration() {
     let entry = acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: type_id.0,
         layout_fingerprint: 0,
+        network_schema_id: 0,
         type_aliases: vec![],
         blob_size: 12,
         blob_alignment: 16,
@@ -193,6 +194,7 @@ fn field_map_load_after_register_updates_layout() {
     let entry = acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: type_id.0,
         layout_fingerprint: 0,
+        network_schema_id: 0,
         type_aliases: vec![],
         blob_size: 32,
         blob_alignment: 32,

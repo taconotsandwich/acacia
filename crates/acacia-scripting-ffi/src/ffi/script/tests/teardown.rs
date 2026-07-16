@@ -20,7 +20,7 @@ fn despawn_without_destroy_callback_still_releases_script_and_notifies_managed_o
     set_world_ptr(&mut world as *mut World);
 
     assert_eq!(
-        register_type_with_callback_mask(TYPE_ID, CallbackMask::CB_ON_DISABLE),
+        register_default_type_with_callback_mask(TYPE_ID, CallbackMask::CB_ON_DISABLE),
         StatusCode::Ok
     );
     let entity = acacia_entity_create();

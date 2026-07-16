@@ -110,6 +110,7 @@ default = [
     "editor-package-acacia-navigation2d",
     "editor-package-acacia-navigation3d",
     "editor-package-acacia-net",
+    "editor-package-acacia-http",
     "editor-package-acacia-storage",
     "editor-package-acacia-behavior",
     "editor-package-acacia-collections",
@@ -293,4 +294,9 @@ editor-package-acacia-import-fbx = [
 editor-package-acacia-import-obj = [
     "editor-package-acacia-render3d",
     "acacia-import/acacia-import-obj",
+]
+editor-package-acacia-http = [
+    "acacia-editor?/editor-package-acacia-http",
+    "acacia-editor-manifest/editor-package-acacia-http",
+    "acacia-editor-runtime/editor-package-acacia-http",
 ]

@@ -23,6 +23,9 @@ use crate::world::World;
 // Fixed timestep configuration (read by the scheduler)
 // ---------------------------------------------------------------------------
 
+/// Canonical engine fixed-step duration: 60 authoritative ticks per second.
+pub const DEFAULT_FIXED_DELTA_SECS: f32 = 1.0 / 60.0;
+
 /// Resource that drives the FixedUpdate multi-iteration loop.
 ///
 /// Insert this into the `World` before the first frame. The scheduler reads
@@ -30,7 +33,7 @@ use crate::world::World;
 /// resource or equivalent) and runs the FixedUpdate phase 0..N times based on
 /// the accumulated time.
 pub struct FixedTimestep {
-    /// Duration of one fixed step in seconds (default: 1/50 = 0.02).
+    /// Duration of one fixed step in seconds (default: 1/60).
     pub fixed_delta_secs: f32,
     /// Maximum number of FixedUpdate iterations per frame to prevent the
     /// "spiral of death" when the game falls behind real time.
@@ -49,7 +52,7 @@ pub struct FixedTimestep {
 impl FixedTimestep {
     pub fn new() -> Self {
         Self {
-            fixed_delta_secs: 1.0 / 50.0,
+            fixed_delta_secs: DEFAULT_FIXED_DELTA_SECS,
             max_iterations: 8,
             accumulator: 0.0,
             delta_secs: 0.0,

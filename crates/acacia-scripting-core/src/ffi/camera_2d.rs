@@ -87,9 +87,11 @@ pub unsafe extern "C" fn acacia_camera2d_get(
         }
         // Safety: Camera2DLayout's layout matches the registered Camera2D
         // component (verified by `bindings/output/layout_assertions.rs`).
-        let ptr = match world.iter_component_by_id(tid) {
-            v => v.into_iter().find(|(ent, _)| *ent == e).map(|(_, p)| p),
-        };
+        let ptr = world
+            .iter_component_by_id(tid)
+            .into_iter()
+            .find(|(ent, _)| *ent == e)
+            .map(|(_, ptr)| ptr);
         let Some(ptr) = ptr else {
             set_last_error("entity has no Camera2D");
             return StatusCode::ComponentNotFound;

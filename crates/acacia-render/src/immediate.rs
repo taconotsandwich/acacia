@@ -94,7 +94,7 @@ impl ImmediateDrawQueue {
     /// Drain all queued vertices, resetting the queue for the next frame.
     pub fn drain(&mut self) -> Vec<ImmediateVertex> {
         let mut drained = Vec::with_capacity(self.vertices.len());
-        drained.extend(self.vertices.drain(..));
+        drained.append(&mut self.vertices);
         drained
     }
 

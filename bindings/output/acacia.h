@@ -464,6 +464,32 @@ typedef struct acacia_nav_mesh_stats_ffi {
     acacia_vec3 bounds_max;
 } acacia_nav_mesh_stats_ffi;
 
+typedef struct acacia_ffi_session_status {
+    uint8_t role;
+    uint8_t state;
+    uint8_t _pad0_0;
+    uint8_t _pad0_1;
+    uint8_t _pad0_2;
+    uint8_t _pad0_3;
+    uint8_t _pad0_4;
+    uint8_t _pad0_5;
+    uint64_t generation;
+    uint64_t engine_events_dropped;
+    uint64_t ffi_events_dropped;
+} acacia_ffi_session_status;
+
+typedef struct acacia_ffi_replication_bridge_lease {
+    uint64_t lease_id;
+    uint64_t peer;
+    int32_t payload_len;
+    uint32_t _reserved;
+} acacia_ffi_replication_bridge_lease;
+
+typedef struct acacia_ffi_replication_bridge_disconnect_lease {
+    uint64_t request_id;
+    uint64_t peer;
+} acacia_ffi_replication_bridge_disconnect_lease;
+
 typedef struct acacia_particle_emitter {
     acacia_asset_ref_t effect;
     uint64_t seed;
@@ -761,6 +787,7 @@ acacia_status_code acacia_animator2d_resume(acacia_entity entity);
 acacia_status_code acacia_animator2d_set_speed(acacia_entity entity, float speed);
 acacia_status_code acacia_animator2d_just_finished(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_animator2d_current_frame(acacia_entity entity, int32_t* out);
+acacia_status_code acacia_application_quit(int32_t exit_code);
 acacia_status_code acacia_asset_load(const uint8_t* key_ptr, int32_t key_len, uint64_t* out_handle);
 acacia_status_code acacia_asset_load_ref(const uint8_t* asset_id_ptr, uint64_t* out_handle);
 int32_t acacia_asset_type_name_ref(const uint8_t* asset_id_ptr, uint8_t* out_ptr, int32_t out_len);
@@ -1293,6 +1320,17 @@ acacia_status_code acacia_nav_debug_set_overlay_alpha(float alpha);
 acacia_status_code acacia_nav_debug_get_overlay_alpha(float* out_alpha);
 int32_t acacia_nav_debug_loaded_agent_types(uint32_t* out_ids, uint32_t out_capacity);
 uint8_t acacia_nav_debug_get_stats(uint32_t agent_type_id, acacia_nav_mesh_stats_ffi* out_stats);
+uint32_t acacia_net_session_status(acacia_ffi_session_status* out_status);
+uint64_t acacia_net_ecs_ir_message_type_id(void);
+uint32_t acacia_net_ecs_ir_set_session(uint8_t role, uint64_t generation);
+uint32_t acacia_net_ecs_ir_peer_connected(uint64_t peer);
+uint32_t acacia_net_ecs_ir_peer_disconnected(uint64_t peer);
+uint32_t acacia_net_ecs_ir_disconnect_lease(acacia_ffi_replication_bridge_disconnect_lease* out_lease);
+uint32_t acacia_net_ecs_ir_disconnect_complete(uint64_t request_id, uint8_t accepted);
+uint32_t acacia_net_ecs_ir_push_inbound(uint64_t peer, const uint8_t* payload_ptr, int32_t payload_len);
+uint32_t acacia_net_ecs_ir_outbound_next_len(int32_t* out_len);
+uint32_t acacia_net_ecs_ir_outbound_lease(acacia_ffi_replication_bridge_lease* out_lease, uint8_t* payload_ptr, int32_t payload_capacity);
+uint32_t acacia_net_ecs_ir_outbound_complete(uint64_t lease_id, uint8_t accepted);
 acacia_entity acacia_node_create_with_dimension(uint8_t dimension);
 acacia_status_code acacia_node_get_dimension(acacia_entity entity, uint8_t* out_dimension);
 uint8_t acacia_node_is_node(acacia_entity entity);
@@ -1433,7 +1471,12 @@ acacia_status_code acacia_rigidbody2d_get_angular_velocity(acacia_entity entity,
 acacia_status_code acacia_rigidbody2d_set_angular_velocity(acacia_entity entity, float velocity);
 acacia_status_code acacia_rigidbody2d_wake_up(acacia_entity entity);
 uint32_t acacia_script_exchange(uint8_t* packet_ptr, uint32_t packet_len);
+void acacia_script_report_engine_access_fatal(uint64_t entity_bits, uint64_t script_type_id, uint32_t violation, const uint8_t* message_ptr, int32_t message_len);
+void acacia_script_overlay_begin(void);
+void acacia_script_overlay_end(void);
+acacia_status_code acacia_script_collect_handles(acacia_entity entity, uint64_t* out_handles, int32_t capacity, int32_t* out_count);
 acacia_status_code acacia_script_registration_begin(void);
+acacia_status_code acacia_script_registration_commit(void);
 acacia_status_code acacia_script_register_type(acacia_script_type_id type_id, uint64_t layout_fingerprint, const uint8_t* name_ptr, int32_t name_len, uint8_t callback_mask);
 acacia_status_code acacia_script_attach(acacia_entity entity, acacia_script_type_id type_id, acacia_g_c_handle gc_handle);
 acacia_status_code acacia_script_detach(acacia_entity entity, acacia_script_type_id type_id);

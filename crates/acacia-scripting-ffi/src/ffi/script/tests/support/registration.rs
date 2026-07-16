@@ -4,11 +4,13 @@ pub(crate) fn fixed_i32_field_map_entry(name: &str, field_name: &str) -> FieldBl
     acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: xxhash_rust::xxh64::xxh64(name.as_bytes(), 0),
         layout_fingerprint: 0,
+        network_schema_id: 0,
         type_aliases: Vec::new(),
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
             type_tag: DYNAMIC_TAG_I32,
+            replication: Default::default(),
             ecs_offset: 0,
             name: field_name.to_owned(),
             aliases: Vec::new(),

@@ -76,26 +76,35 @@ pub(super) fn attach_script_requests(
         }
     }
 
-    finish_staged_attachments(world, staged, panic_cleanup);
-    Ok(())
+    finish_staged_attachments(world, staged, panic_cleanup)
+        .map_err(|status| (0, status))
 }
 
 pub(super) fn finish_staged_attachments(
     world: &mut acacia_ecs::World,
     staged: Vec<AttachDispatch>,
     panic_cleanup: AttachPanicCleanup,
-) {
+) -> Result<(), StatusCode> {
     let result = catch_unwind(AssertUnwindSafe(|| dispatch_attached_batch(world, &staged)));
-    if let Err(payload) = result {
-        abort_lifecycle_dispatch(world);
-        if matches!(panic_cleanup, AttachPanicCleanup::ReleaseManaged) {
-            let _ = catch_unwind(AssertUnwindSafe(|| {
-                release_managed_attachments(world, &staged)
-            }));
+    match result {
+        Ok(true) => Ok(()),
+        Ok(false) => {
             abort_lifecycle_dispatch(world);
+            rollback_attached_storage(world, &staged);
+            set_last_error("managed script attach lifecycle dispatch was rejected");
+            Err(StatusCode::InternalError)
         }
-        rollback_attached_storage(world, &staged);
-        resume_unwind(payload);
+        Err(payload) => {
+            abort_lifecycle_dispatch(world);
+            if matches!(panic_cleanup, AttachPanicCleanup::ReleaseManaged) {
+                let _ = catch_unwind(AssertUnwindSafe(|| {
+                    release_managed_attachments(world, &staged)
+                }));
+                abort_lifecycle_dispatch(world);
+            }
+            rollback_attached_storage(world, &staged);
+            resume_unwind(payload);
+        }
     }
 }
 
@@ -174,9 +183,9 @@ fn has_live_script(
         .is_some_and(|entry| entry.slot().gc_handle != 0)
 }
 
-fn dispatch_attached_batch(world: &mut acacia_ecs::World, staged: &[AttachDispatch]) {
+fn dispatch_attached_batch(world: &mut acacia_ecs::World, staged: &[AttachDispatch]) -> bool {
     if staged.is_empty() {
-        return;
+        return true;
     }
     let attachments = staged
         .iter()
@@ -206,7 +215,7 @@ fn dispatch_attached_batch(world: &mut acacia_ecs::World, staged: &[AttachDispat
     let enable = lifecycle_wave(staged, ScriptDispatchControl::Enable, |item| {
         item.graph_enable
     });
-    dispatch_lifecycle_transition(world, leading_controls, &[awake, enable]);
+    dispatch_lifecycle_transition(world, leading_controls, &[awake, enable])
 }
 
 fn lifecycle_wave(
@@ -276,6 +285,7 @@ fn rollback_attached_storage(world: &mut acacia_ecs::World, staged: &[AttachDisp
                 world,
                 dispatch.bits,
                 dispatch.script_type_id,
+                dispatch.attachment_identity,
             )
         })) {
             Ok(Ok(_)) => {}

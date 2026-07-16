@@ -1,6 +1,6 @@
 use acacia_app::App;
 
-struct ManagedNativeRuntimeResource {
+pub(super) struct ManagedNativeRuntimeResource {
     _runtime: acacia_scripting::hosting::nativeaot::NativeAotRuntime,
 }
 
@@ -10,48 +10,97 @@ pub(super) fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) 
     let Some((runtime_result, source)) = open_native_runtime(scripts_dir) else {
         return false;
     };
-
-    let result = (|| -> Result<(), acacia_scripting::hosting::runtime::ScriptingError> {
-        let runtime = runtime_result?;
-        let (dispatcher, data_dispatcher) = {
-            let Some(_world_guard) = acacia_scripting::ffi::world_ptr::enter_world_ptr(
-                &mut app.world as *mut acacia_ecs::World,
-            ) else {
-                return Err(acacia_scripting::hosting::runtime::ScriptingError::LoadFailed(-1));
-            };
-            runtime.initialize()?
-        };
-        let play_dispatcher = runtime.play_dispatcher();
-        app.world.insert_resource(dispatcher);
-        app.world.insert_resource(data_dispatcher);
-        app.world.insert_resource(play_dispatcher);
-        // Wire the managed plugin-library (un)register hooks into the app so
-        // `load_dylib_plugin` can notify the C# DllImport resolver. The hook
-        // types are byte-identical aliases of `acacia_app`'s, so they assign
-        // without a cast. Only the NativeAOT host wires this; the CoreCLR path
-        // is out of scope for this commit.
-        let (register, unregister) = runtime.plugin_library_hooks();
-        app.world
-            .insert_resource(acacia_app::app::PluginLibraryNotifier {
-                register,
-                unregister,
-            });
-        app.world
-            .insert_resource(ManagedNativeRuntimeResource { _runtime: runtime });
-        acacia_scripting::reconcile_managed_lifecycle_graph(app);
-        Ok(())
-    })();
-
-    match result {
-        Ok(()) => {
-            tracing::info!("loaded NativeAOT scripts from {source}");
-            true
+    let runtime = match runtime_result {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            tracing::error!("failed to load NativeAOT scripts: {error}");
+            return false;
         }
-        Err(err) => {
-            tracing::error!("failed to load NativeAOT scripts: {err}");
-            false
-        }
+    };
+    if let Err(error) = runtime.validate_abi() {
+        tracing::error!("failed to validate NativeAOT scripts: {error}");
+        return false;
     }
+    let owner = match super::play::begin_managed_play_session() {
+        Ok(owner) => owner,
+        Err(error) => {
+            tracing::error!("failed to begin NativeAOT managed play session: {error}");
+            return false;
+        }
+    };
+    app.world
+        .insert_resource(super::play::ManagedPlaySessionOwner(owner));
+    super::play::register_packaged_managed_play_shutdown(app);
+
+    let play_dispatcher = runtime.play_dispatcher();
+    let (register, unregister) = runtime.plugin_library_hooks();
+    app.world.insert_resource(play_dispatcher);
+    app.world
+        .insert_resource(ManagedNativeRuntimeResource { _runtime: runtime });
+
+    let Some(_world_guard) =
+        acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut app.world as *mut acacia_ecs::World)
+    else {
+        app.world
+            .remove_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>();
+        app.world.remove_resource::<ManagedNativeRuntimeResource>();
+        super::play::cancel_managed_play_session_start(&mut app.world, owner);
+        tracing::error!("failed to load NativeAOT scripts: world pointer is unavailable");
+        return false;
+    };
+    if let Err(error) = super::play::activate_managed_play_generation(&app.world) {
+        drop(_world_guard);
+        let cleanup = super::play::teardown_managed_play(&mut app.world);
+        if cleanup.is_ok() {
+            app.world
+                .remove_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>();
+            app.world.remove_resource::<ManagedNativeRuntimeResource>();
+        }
+        tracing::error!(
+            "failed to activate NativeAOT managed play generation: {error}{}",
+            cleanup
+                .err()
+                .map(|cleanup_error| format!("; cleanup failed: {cleanup_error}"))
+                .unwrap_or_default()
+        );
+        return false;
+    }
+
+    let initialization = app
+        .world
+        .resource::<ManagedNativeRuntimeResource>()
+        ._runtime
+        .initialize();
+    drop(_world_guard);
+    let (dispatcher, data_dispatcher) = match initialization {
+        Ok(dispatchers) => dispatchers,
+        Err(error) => {
+            let cleanup = super::play::teardown_managed_play(&mut app.world);
+            if cleanup.is_ok() {
+                app.world
+                    .remove_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>();
+                app.world.remove_resource::<ManagedNativeRuntimeResource>();
+            }
+            tracing::error!(
+                "failed to initialize NativeAOT scripts: {error}{}",
+                cleanup
+                    .err()
+                    .map(|cleanup_error| format!("; cleanup failed: {cleanup_error}"))
+                    .unwrap_or_default()
+            );
+            return false;
+        }
+    };
+    app.world.insert_resource(dispatcher);
+    app.world.insert_resource(data_dispatcher);
+    app.world
+        .insert_resource(acacia_app::app::PluginLibraryNotifier {
+            register,
+            unregister,
+        });
+    acacia_scripting::reconcile_managed_lifecycle_graph(app);
+    tracing::info!("loaded NativeAOT scripts from {source}");
+    true
 }
 
 type NativeRuntimeLoad = (

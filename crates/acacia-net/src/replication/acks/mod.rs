@@ -13,6 +13,11 @@
 //! laggard. The per-connection baseline is the only correct source for
 //! "what does this client think `Health` looks like right now".
 
+mod cursor;
+mod removals;
+
+pub use cursor::ClientAckCursor;
+
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
@@ -81,6 +86,7 @@ pub struct ConnectionAckState {
     cold_order: VecDeque<(Entity, ComponentTypeId)>,
     dirty_during_flight: HashSet<(Entity, ComponentTypeId)>,
     oversized: HashSet<(Entity, ComponentTypeId)>,
+    removals: removals::RemovalState,
     heartbeat_due_tick: Option<u32>,
     prefer_hot: bool,
     membership_initialized: bool,
@@ -103,6 +109,7 @@ impl Default for ConnectionAckState {
             cold_order: VecDeque::new(),
             dirty_during_flight: HashSet::new(),
             oversized: HashSet::new(),
+            removals: removals::RemovalState::default(),
             heartbeat_due_tick: None,
             prefer_hot: true,
             membership_initialized: false,
@@ -426,6 +433,7 @@ impl ConnectionAckState {
         self.dirty_during_flight
             .retain(|key| membership.contains(key));
         self.oversized.retain(|key| membership.contains(key));
+        self.removals.retain_membership(membership);
     }
 
     #[cfg(feature = "interest")]
@@ -493,6 +501,32 @@ impl ConnectionAckState {
             }
         }
     }
+
+    pub fn forget_entity(&mut self, entity: Entity) {
+        self.baselines
+            .retain(|(entry_entity, _), _| *entry_entity != entity);
+        self.pending
+            .retain(|(entry_entity, _), _| *entry_entity != entity);
+        self.recount_pending_snapshot_bytes();
+        self.hot_dirty
+            .retain(|(entry_entity, _)| *entry_entity != entity);
+        self.hot_order
+            .retain(|(entry_entity, _)| *entry_entity != entity);
+        self.cold_dirty
+            .retain(|(entry_entity, _)| *entry_entity != entity);
+        self.cold_order
+            .retain(|(entry_entity, _)| *entry_entity != entity);
+        self.dirty_during_flight
+            .retain(|(entry_entity, _)| *entry_entity != entity);
+        self.oversized
+            .retain(|(entry_entity, _)| *entry_entity != entity);
+        self.removals.forget_entity(entity);
+        #[cfg(feature = "interest")]
+        if let Some(relevant_entities) = &mut self.relevant_entities {
+            relevant_entities.remove(&entity);
+        }
+        self.debug_assert_pending_accounting();
+    }
 }
 
 /// Per-connection ack state. Server-side resource.
@@ -533,12 +567,6 @@ impl ReplicationAcks {
         }
     }
 
-    pub(crate) fn remove_membership(&mut self, key: (Entity, ComponentTypeId)) {
-        for state in self.by_conn.values_mut() {
-            state.remove_membership(key);
-        }
-    }
-
     #[cfg(feature = "interest")]
     pub(crate) fn replace_connection_relevancy(
         &mut self,
@@ -567,32 +595,6 @@ impl Default for ReplicationAcks {
 }
 
 impl Resource for ReplicationAcks {}
-
-// ---------------------------------------------------------------------------
-// Client-side cursor
-// ---------------------------------------------------------------------------
-
-/// Client-side tracker: the highest tick observed in an incoming
-/// `ReplicationMessage`, and the highest tick already acked back to the
-/// server. The client sends one `ReplicationAck` per frame whenever the
-/// received cursor exceeds the acked cursor.
-#[derive(Default)]
-pub struct ClientAckCursor {
-    pub last_received_tick: u32,
-    pub last_acked_tick: u32,
-    /// Connection the next ack should target. For W4 we only support a
-    /// single upstream server connection per client, so the latest sender
-    /// wins.
-    pub pending_ack_to: Option<ConnectionId>,
-}
-
-impl ClientAckCursor {
-    pub(crate) fn new() -> Self {
-        Self::default()
-    }
-}
-
-impl Resource for ClientAckCursor {}
 
 #[cfg(test)]
 mod tests;

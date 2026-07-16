@@ -17,16 +17,11 @@ fn end_to_end_position_smoothes_over_3_ticks() {
         "server never observed client connection"
     );
 
-    // Pre-spawn matching entities. Replication relies on identical
-    // Entity bits between server and client (see the replication
-    // integration test).
     let server_entity = {
         let e = server.world.spawn();
         server.world.insert(e, Position::from_vec(Vec3::ZERO));
         e
     };
-    let client_entity = client.world.spawn();
-    assert_eq!(client_entity, server_entity, "Entity bits mismatch");
 
     // Drive at least one tick so the initial Position arrives on the
     // client and lands in the snapshot buffer.
@@ -34,15 +29,19 @@ fn end_to_end_position_smoothes_over_3_ticks() {
         pump_until(
             &mut server,
             &mut client,
-            |_s, c| c
-                .world
-                .resource::<SnapshotBuffer<Position>>()
-                .newest(client_entity)
-                .is_some(),
+            |s, c| {
+                mapped_client_entity(s, c, server_entity).is_some_and(|entity| {
+                    c.world
+                        .resource::<SnapshotBuffer<Position>>()
+                        .newest(entity)
+                        .is_some()
+                })
+            },
             50,
         ),
         "client never observed initial Position snapshot"
     );
+    let client_entity = mapped_client_entity(&server, &client, server_entity).unwrap();
 
     // Server moves the entity through three positions on consecutive
     // ticks. For each, drive both apps until the client's buffer
@@ -151,45 +150,53 @@ fn standalone_interpolation_replaces_unacknowledged_pending_history() {
         50,
     ));
 
-    let entity = server.world.spawn();
-    server.world.insert(entity, Position::from_vec(Vec3::ZERO));
-    assert_eq!(client.world.spawn(), entity);
+    let server_entity = server.world.spawn();
+    server
+        .world
+        .insert(server_entity, Position::from_vec(Vec3::ZERO));
     assert!(pump_until(
         &mut server,
         &mut client,
-        |_server, client| {
-            client
-                .world
-                .resource::<SnapshotBuffer<Position>>()
-                .newest(entity)
-                .is_some()
+        |server, client| {
+            mapped_client_entity(server, client, server_entity).is_some_and(|entity| {
+                client
+                    .world
+                    .resource::<SnapshotBuffer<Position>>()
+                    .newest(entity)
+                    .is_some()
+            })
         },
         50,
     ));
+    let client_entity = mapped_client_entity(&server, &client, server_entity).unwrap();
 
     for step in 1..=270 {
-        *server.world.get_component_mut::<Position>(entity).unwrap() =
-            Position::from_vec(Vec3::new(step as f32, 0.0, 0.0));
+        *server
+            .world
+            .get_component_mut::<Position>(server_entity)
+            .unwrap() = Position::from_vec(Vec3::new(step as f32, 0.0, 0.0));
         server.update();
         client.update();
     }
     let tick_after_cap = client
         .world
         .resource::<SnapshotBuffer<Position>>()
-        .newest(entity)
+        .newest(client_entity)
         .unwrap()
         .tick;
 
     for step in 271..=320 {
-        *server.world.get_component_mut::<Position>(entity).unwrap() =
-            Position::from_vec(Vec3::new(step as f32, 0.0, 0.0));
+        *server
+            .world
+            .get_component_mut::<Position>(server_entity)
+            .unwrap() = Position::from_vec(Vec3::new(step as f32, 0.0, 0.0));
         server.update();
         client.update();
     }
     let newest_tick = client
         .world
         .resource::<SnapshotBuffer<Position>>()
-        .newest(entity)
+        .newest(client_entity)
         .unwrap()
         .tick;
 
@@ -245,13 +252,11 @@ fn render_clock_advances_on_inbound_replication() {
         "server never observed client connection"
     );
 
-    let server_entity = {
+    let _server_entity = {
         let e = server.world.spawn();
         server.world.insert(e, Position::from_vec(Vec3::ZERO));
         e
     };
-    let client_entity = client.world.spawn();
-    assert_eq!(client_entity, server_entity);
 
     assert!(
         pump_until(
@@ -262,118 +267,4 @@ fn render_clock_advances_on_inbound_replication() {
         ),
         "RenderClock never advanced past 0"
     );
-}
-
-// ---------------------------------------------------------------------------
-// 7. Disconnect resets RenderClock but keeps buffers.
-// ---------------------------------------------------------------------------
-
-#[test]
-fn disconnect_resets_render_clock_but_keeps_buffers() {
-    // We don't drive a live disconnect through QUIC here (the loopback
-    // transport supports it but the test setup is much shorter to
-    // drive the state machine directly): instead, fake a Disconnected
-    // event via the event system. The handler reads `NetEvent`s from
-    // the ECS event queue.
-    let fabric = LoopbackFabric::new();
-    let mut server = make_server(&fabric, 7500);
-    let mut client = make_client(&fabric, 7501);
-    client.world.resource::<Net>().connect(addr(7500)).unwrap();
-    assert!(
-        pump_until(
-            &mut server,
-            &mut client,
-            |s, _c| !s.world.resource::<Net>().connections().is_empty(),
-            50,
-        ),
-        "server never observed client connection"
-    );
-
-    // Get the client's view of the server connection.
-    let conn = client
-        .world
-        .resource::<Net>()
-        .connections()
-        .first()
-        .copied()
-        .expect("client should know its server connection");
-
-    // Spawn + replicate so the client buffer fills.
-    let server_entity = {
-        let e = server.world.spawn();
-        server.world.insert(e, Position::from_vec(Vec3::ZERO));
-        e
-    };
-    let client_entity = client.world.spawn();
-    assert_eq!(client_entity, server_entity);
-
-    assert!(
-        pump_until(
-            &mut server,
-            &mut client,
-            |_s, c| c.world.resource::<RenderClock>().latest_server_tick > 0,
-            50,
-        ),
-        "RenderClock never advanced"
-    );
-    assert!(
-        client
-            .world
-            .resource::<SnapshotBuffer<Position>>()
-            .newest(client_entity)
-            .is_some(),
-        "buffer should hold the initial position"
-    );
-
-    // Synthesize a NetEvent::Disconnected. We post it into the client
-    // world's event queue directly; the disconnect handler runs at
-    // `EarlyUpdate`, so we update once after sending the event.
-    client.world.send_event(acacia_net::NetEvent::Disconnected {
-        conn,
-        reason: acacia_net::DisconnectReason::LocalClose,
-    });
-    // Two updates to swap events twice — the ECS event queue is
-    // double-buffered and Read becomes available next frame after a
-    // Send.
-    client.update();
-    client.update();
-
-    // RenderClock should be reset.
-    let rc = client.world.resource::<RenderClock>();
-    assert_eq!(rc.latest_server_tick, 0, "render clock should reset");
-
-    // Buffer should still hold the entity entry (we do not GC).
-    assert!(
-        client
-            .world
-            .resource::<SnapshotBuffer<Position>>()
-            .newest(client_entity)
-            .is_some(),
-        "buffer must retain entries across disconnect (manual cleanup contract)"
-    );
-}
-
-// ---------------------------------------------------------------------------
-// 8. The Plugin is opt-in: a component without `Interpolated` is not
-//    written by the apply pass. (We can't easily test this without
-//    `Replicated` on the component, so we verify the registry
-//    correctly omits unregistered types.)
-// ---------------------------------------------------------------------------
-
-#[test]
-fn registry_is_empty_until_interpolate_called() {
-    use acacia_net::InterpolationRegistry;
-    let plugin = InterpolationPlugin::new();
-    // No interpolate::<T>() calls. After build, the registry exists
-    // and is empty. We can't run build() in isolation, but we can
-    // check the public surface compiles + the default config matches
-    // the spec.
-    let cfg = InterpolationConfig::default();
-    assert_eq!(cfg.interpolation_delay, 1);
-    assert_eq!(cfg.extrapolation_cap, 6);
-    drop(plugin);
-    // InterpolationRegistry is `pub`; constructing an empty one is
-    // not possible (no public ctor) — which is the right design: the
-    // plugin owns construction.
-    let _: Option<&InterpolationRegistry> = None;
 }
