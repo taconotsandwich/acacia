@@ -4,6 +4,7 @@ pub mod canvas_state;
 pub mod geometry_cache;
 pub mod integration;
 pub mod plugin;
+pub mod presentation;
 pub mod systems;
 
 pub use acacia_ui_core::{css_loader, document, document_loader, dom, html_parser, transition};
@@ -19,6 +20,10 @@ pub use canvas_state::{
 };
 pub use integration::{ResolvedUiImage, UiImageResolveContext, UiImageResolver, UiImageResolvers};
 pub use plugin::UiPlugin;
+pub use presentation::{
+    action_id_for_node, set_presentation_class, set_presentation_style, set_presentation_text,
+    ui_action_id, UiPresentationStyleProperty,
+};
 pub use systems::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};
 
 #[cfg(test)]

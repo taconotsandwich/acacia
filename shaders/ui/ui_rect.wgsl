@@ -101,31 +101,26 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let px = fwidth(d_outer);
     var alpha = 1.0 - smoothstep(-px, px, d_outer);
 
-    // Border ring: subtract the inner rounded rect so the interior stays clear.
     let bw = in.border_widths; // [top, right, bottom, left]
-    if (bw.x + bw.y + bw.z + bw.w > 0.0) {
-        // Inner rect spans (left, top) .. (size - right, size - bottom).
-        let inner_origin = vec2<f32>(bw.w, bw.x);
-        let inner_size = vec2<f32>(
-            max(in.size.x - bw.y - bw.w, 0.0),
-            max(in.size.y - bw.x - bw.z, 0.0),
-        );
-        // Per-corner inner radius: outer minus the larger adjacent border width,
-        // floored at zero (exact for a uniform border, safe otherwise).
-        let inner_radii = vec4<f32>(
-            max(in.corner_radii.x - max(bw.x, bw.w), 0.0), // top-left     (top,left)
-            max(in.corner_radii.y - max(bw.x, bw.y), 0.0), // top-right    (top,right)
-            max(in.corner_radii.z - max(bw.z, bw.y), 0.0), // bottom-right (bottom,right)
-            max(in.corner_radii.w - max(bw.z, bw.w), 0.0), // bottom-left  (bottom,left)
-        );
-        var inner_alpha = 0.0;
-        if (inner_size.x > 0.0 && inner_size.y > 0.0) {
-            let d_inner = sdf_rounded_rect(p - inner_origin, inner_size, inner_radii);
-            let px_i = fwidth(d_inner);
-            inner_alpha = 1.0 - smoothstep(-px_i, px_i, d_inner);
-        }
-        alpha = alpha * (1.0 - inner_alpha);
-    }
+    let inner_origin = vec2<f32>(bw.w, bw.x);
+    let inner_size = vec2<f32>(
+        max(in.size.x - bw.y - bw.w, 0.0),
+        max(in.size.y - bw.x - bw.z, 0.0),
+    );
+    let inner_radii = vec4<f32>(
+        max(in.corner_radii.x - max(bw.x, bw.w), 0.0),
+        max(in.corner_radii.y - max(bw.x, bw.y), 0.0),
+        max(in.corner_radii.z - max(bw.z, bw.y), 0.0),
+        max(in.corner_radii.w - max(bw.z, bw.w), 0.0),
+    );
+    let d_inner = sdf_rounded_rect(p - inner_origin, inner_size, inner_radii);
+    let px_i = max(fwidth(d_inner), 0.0001);
+    let resolved_inner_alpha = 1.0 - smoothstep(-px_i, px_i, d_inner);
+    let has_inner_rect = inner_size.x > 0.0 && inner_size.y > 0.0;
+    let inner_alpha = select(0.0, resolved_inner_alpha, has_inner_rect);
+    let border_alpha = alpha * (1.0 - inner_alpha);
+    let has_border = bw.x + bw.y + bw.z + bw.w > 0.0;
+    alpha = select(alpha, border_alpha, has_border);
 
     return encode_target(vec4<f32>(in.color.rgb, in.color.a * alpha));
 }

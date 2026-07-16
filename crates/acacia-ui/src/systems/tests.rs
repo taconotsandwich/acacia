@@ -1588,7 +1588,7 @@ fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
 /// Build a headless world hosting a single overlay canvas from `html`, with the
 /// input/window resources native controls need, then resolve styles, lay out,
 /// and shape text so hit-testing and control geometry are ready.
-fn input_canvas(html: &str, width: u32, height: u32) -> (World, acacia_core::Entity) {
+pub(super) fn input_canvas(html: &str, width: u32, height: u32) -> (World, acacia_core::Entity) {
     let doc = crate::parse_ui_document(html);
     let state = build_canvas_state_from_doc(
         &doc,
@@ -1638,7 +1638,7 @@ fn input_canvas(html: &str, width: u32, height: u32) -> (World, acacia_core::Ent
     (world, entity)
 }
 
-fn node_index(world: &World, entity: acacia_core::Entity, selector: &str) -> u32 {
+pub(super) fn node_index(world: &World, entity: acacia_core::Entity, selector: &str) -> u32 {
     world
         .get_resource::<UiDocumentStore>()
         .unwrap()
@@ -1675,7 +1675,7 @@ fn key_frame(world: &mut World, position: [f32; 2], keys: &[&str]) {
     ui_input_system(world);
 }
 
-fn canvas(world: &World, entity: acacia_core::Entity) -> &UICanvasState {
+pub(super) fn canvas(world: &World, entity: acacia_core::Entity) -> &UICanvasState {
     world
         .get_resource::<UiDocumentStore>()
         .unwrap()

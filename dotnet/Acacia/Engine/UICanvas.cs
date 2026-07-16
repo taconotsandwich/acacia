@@ -33,10 +33,14 @@ public enum CanvasScreenMatchMode : byte
 /// </summary>
 public sealed class UICanvas : Component
 {
+    private UiPresentation? _presentation;
+
     internal UICanvas(EntityRef entity)
     {
         Entity = entity;
     }
+
+    public UiPresentation Presentation => _presentation ??= new UiPresentation(Entity);
 
     /// <summary>
     /// Add a UICanvas component to an entity at runtime. The document asset is

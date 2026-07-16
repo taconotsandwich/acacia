@@ -157,6 +157,7 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
         flex_wrap: convert_flex_wrap(&style.flex_wrap),
         justify_content: convert_justify_content(&style.justify_content),
         align_items: convert_align_items(&style.align_items),
+        align_self: style.align_self.as_ref().and_then(convert_align_items),
 
         flex_grow: style.flex_grow,
         flex_shrink: style.flex_shrink,

@@ -1,3 +1,4 @@
+mod clock;
 mod options;
 mod saves;
 mod toml_bridge;

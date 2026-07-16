@@ -2,7 +2,7 @@ use std::path::Path;
 
 use super::managed_metadata::reset_metadata_assembly_list;
 use super::managed_msbuild::msbuild_property_arg;
-use super::managed_source_generator::inject_source_generator_targets;
+use super::managed_source_generator::{inject_source_generator_targets, msbuild_absolute_path};
 use super::CliError;
 
 pub(super) fn build_coreclr_project(
@@ -15,6 +15,10 @@ pub(super) fn build_coreclr_project(
 ) -> Result<(), CliError> {
     std::fs::create_dir_all(output_dir)?;
     reset_metadata_assembly_list(metadata_assembly_list)?;
+    let metadata_assembly_list = msbuild_absolute_path(metadata_assembly_list)?;
+    let directory_build_props = directory_build_props
+        .map(msbuild_absolute_path)
+        .transpose()?;
 
     // The script csproj only needs to reference Acacia.Engine -- we silently
     // attach the source generator here so the user's project doesn't have
@@ -35,7 +39,7 @@ pub(super) fn build_coreclr_project(
             "AcaciaMetadataAssemblyList",
             &metadata_assembly_list.to_string_lossy(),
         ));
-    if let Some(props) = directory_build_props {
+    if let Some(props) = directory_build_props.as_deref() {
         command.arg(msbuild_property_arg(
             "DirectoryBuildPropsPath",
             &props.to_string_lossy(),
@@ -100,6 +104,10 @@ pub(super) fn publish_coreclr_self_contained(
     }
     std::fs::create_dir_all(output_dir)?;
     reset_metadata_assembly_list(metadata_assembly_list)?;
+    let metadata_assembly_list = msbuild_absolute_path(metadata_assembly_list)?;
+    let directory_build_props = directory_build_props
+        .map(msbuild_absolute_path)
+        .transpose()?;
 
     // Attach the Acacia source generator (GeneratedRuntimeBootstrap + the ECS
     // field manifest the metadata extractor needs), exactly as the dev CoreCLR build
@@ -124,7 +132,7 @@ pub(super) fn publish_coreclr_self_contained(
             "AcaciaMetadataAssemblyList",
             &metadata_assembly_list.to_string_lossy(),
         ));
-    if let Some(props) = directory_build_props {
+    if let Some(props) = directory_build_props.as_deref() {
         command.arg(msbuild_property_arg(
             "DirectoryBuildPropsPath",
             &props.to_string_lossy(),

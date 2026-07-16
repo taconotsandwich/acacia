@@ -166,7 +166,7 @@ fn coreclr_source_generator_restore_is_isolated_from_entry_restore() {
 }
 
 #[test]
-fn browser_publish_cache_cleanup_removes_only_browser_wasm_slices() {
+fn browser_publish_cache_cleanup_removes_project_scoped_browser_wasm_slices() {
     let dir = tempfile::tempdir().unwrap();
     let scripts_dir = dir.path().join("assets/scripts");
     std::fs::create_dir_all(&scripts_dir).unwrap();
@@ -180,17 +180,20 @@ fn browser_publish_cache_cleanup_removes_only_browser_wasm_slices() {
     let normal_obj = scripts_dir.join("obj/Debug/net10.0/ref");
     let cache_browser_bin = dir
         .path()
-        .join(".acacia-cache/scripts/bin/Debug/net10.0/browser-wasm");
+        .join(".acacia-cache/scripts/bin/GameAssembly/Debug/net10.0/browser-wasm");
     let cache_normal_bin = dir
         .path()
-        .join(".acacia-cache/scripts/bin/Debug/net10.0/native");
+        .join(".acacia-cache/scripts/bin/GameAssembly/Debug/net10.0/native");
     let cache_browser_obj = dir
         .path()
-        .join(".acacia-cache/scripts/obj/Debug/net10.0/browser-wasm");
+        .join(".acacia-cache/scripts/obj/GameAssembly/Debug/net10.0/browser-wasm");
     let cache_browser_relink = cache_browser_obj.join("wasm/for-publish");
     let cache_normal_obj = dir
         .path()
-        .join(".acacia-cache/scripts/obj/Debug/net10.0/ref");
+        .join(".acacia-cache/scripts/obj/GameAssembly/Debug/net10.0/ref");
+    let release_browser_obj = dir
+        .path()
+        .join(".acacia-cache/scripts/obj/GameAssembly/Release/net10.0/browser-wasm");
     std::fs::create_dir_all(&browser_bin).unwrap();
     std::fs::create_dir_all(&normal_bin).unwrap();
     std::fs::create_dir_all(&browser_relink).unwrap();
@@ -199,6 +202,7 @@ fn browser_publish_cache_cleanup_removes_only_browser_wasm_slices() {
     std::fs::create_dir_all(&cache_normal_bin).unwrap();
     std::fs::create_dir_all(&cache_browser_relink).unwrap();
     std::fs::create_dir_all(&cache_normal_obj).unwrap();
+    std::fs::create_dir_all(&release_browser_obj).unwrap();
     std::fs::write(browser_bin.join("Acacia.Engine.dll"), "stale").unwrap();
     std::fs::write(normal_bin.join("keep.dll"), "keep").unwrap();
     std::fs::write(browser_relink.join("pinvoke-table.h"), "stale").unwrap();
@@ -209,19 +213,19 @@ fn browser_publish_cache_cleanup_removes_only_browser_wasm_slices() {
     std::fs::write(cache_browser_relink.join("pinvoke-table.h"), "stale").unwrap();
     std::fs::write(cache_browser_obj.join("keep.txt"), "keep").unwrap();
     std::fs::write(cache_normal_obj.join("keep.txt"), "keep").unwrap();
+    std::fs::write(release_browser_obj.join("keep.txt"), "keep").unwrap();
 
     clean_browser_wasm_publish_cache(dir.path(), &csproj, "Debug").unwrap();
 
     assert!(!browser_bin.exists());
-    assert!(browser_obj.join("keep.txt").exists());
-    assert!(!browser_relink.exists());
+    assert!(!browser_obj.exists());
     assert!(normal_bin.join("keep.dll").exists());
     assert!(normal_obj.join("keep.txt").exists());
     assert!(!cache_browser_bin.exists());
-    assert!(cache_browser_obj.join("keep.txt").exists());
-    assert!(!cache_browser_relink.exists());
+    assert!(!cache_browser_obj.exists());
     assert!(cache_normal_bin.join("keep.dll").exists());
     assert!(cache_normal_obj.join("keep.txt").exists());
+    assert!(release_browser_obj.join("keep.txt").exists());
 }
 
 #[test]
@@ -587,4 +591,36 @@ fn host_runtime_build_lock_covers_the_shared_profile_artifact() {
     assert!(second.try_lock().is_err());
     drop(first);
     second.try_lock().unwrap();
+}
+
+#[test]
+fn headless_runtime_features_drop_client_only_packages() {
+    let packages = acacia_engine_packages::resolve_engine_packages([
+        "acacia-render2d",
+        "acacia-ui",
+        "acacia-audio",
+        "acacia-physics2d",
+        "acacia-net",
+    ])
+    .unwrap();
+
+    let features = runtime_cargo_features_for_build(&packages, true, TargetPlatform::Linux);
+
+    assert!(features.contains(&"server".to_string()));
+    assert!(features.contains(&"acacia-core".to_string()));
+    assert!(features.contains(&"acacia-physics2d".to_string()));
+    assert!(features.contains(&"acacia-net".to_string()));
+    for excluded in [
+        "acacia-input",
+        "acacia-render",
+        "acacia-render2d",
+        "acacia-ui",
+        "acacia-audio",
+        "acacia-window",
+    ] {
+        assert!(
+            !features.contains(&excluded.to_string()),
+            "headless runtime features should not include {excluded}: {features:?}"
+        );
+    }
 }

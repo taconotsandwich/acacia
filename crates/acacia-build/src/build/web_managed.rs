@@ -40,6 +40,8 @@ pub(super) fn build_web_csharp_project(
         Some(&browser_exports_cs),
         Some(&browser_engine_dll),
     )?;
+    let directory_build_props_arg = msbuild_absolute_path(directory_build_props)?;
+    let metadata_assembly_list_arg = msbuild_absolute_path(metadata_assembly_list)?;
     let host_js_arg = msbuild_absolute_path(&host_js)?;
     let bridge_c_arg = msbuild_absolute_path(&bridge_c)?;
     let package_defines = managed_engine_package_defines(ctx);
@@ -70,11 +72,11 @@ pub(super) fn build_web_csharp_project(
         ))
         .arg(msbuild_property_arg(
             "AcaciaMetadataAssemblyList",
-            &metadata_assembly_list.to_string_lossy(),
+            &metadata_assembly_list_arg.to_string_lossy(),
         ))
         .arg(msbuild_property_arg(
             "DirectoryBuildPropsPath",
-            &directory_build_props.to_string_lossy(),
+            &directory_build_props_arg.to_string_lossy(),
         ))
         .arg(format!("-p:AcaciaWebBridgeC={}", bridge_c_arg.display()))
         .output();

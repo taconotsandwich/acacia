@@ -1,5 +1,6 @@
 use super::*;
 use acacia_ecs::world::World;
+use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 
 fn setup() -> World {
@@ -30,6 +31,47 @@ fn default_ffi_canvas() -> FfiUiCanvas {
         depth_test: 1,
         face_camera: 0,
     }
+}
+
+fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32) {
+    let canvas = world.spawn();
+    let mut data = default_ffi_canvas();
+    data.document_id = [9; 16];
+    assert_eq!(
+        unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas), &data) },
+        StatusCode::Ok
+    );
+
+    let loader = acacia_ui::UIDocumentLoader;
+    let mut context = LoadContext::new(acacia_core::AssetId::new());
+    let document = loader
+        .load(
+            br#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
+            &mut context,
+        )
+        .unwrap();
+    let state = acacia_ui::systems::build_canvas_state_from_doc(
+        &document,
+        None,
+        acacia_ui::RenderMode::ScreenSpaceOverlay,
+        acacia_ui::CanvasScaleMode::ConstantPixelSize,
+        acacia_window::PRIMARY_WINDOW_ID,
+        0,
+        None,
+        None,
+        [960.0, 540.0],
+        acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+        0.5,
+        100.0,
+        [1.0, 1.0],
+        true,
+        false,
+    );
+    let child = state.dom.query_selector("#child").unwrap();
+    world
+        .resource_mut::<acacia_ui::UiDocumentStore>()
+        .insert(canvas, state);
+    (canvas, child)
 }
 
 #[test]
@@ -165,5 +207,85 @@ fn canvas_remove_no_component() {
     let status = unsafe { acacia_ui_canvas_remove(ffi_e) };
     assert_eq!(status, StatusCode::ComponentNotFound);
 
+    clear_world_ptr();
+}
+
+#[test]
+fn presentation_updates_mounted_authored_elements() {
+    let mut world = setup();
+    set_world_ptr(&mut world as *mut World);
+    let (canvas, _) = mount_test_document(&mut world);
+    let canvas = FfiEntity::from(canvas);
+    let element = b"label";
+    let value = b"Hero";
+
+    assert_eq!(acacia_ui_presentation_is_mounted(canvas), 1);
+    assert_eq!(
+        unsafe {
+            acacia_ui_presentation_set_text(
+                canvas,
+                element.as_ptr(),
+                element.len() as i32,
+                value.as_ptr(),
+                value.len() as i32,
+            )
+        },
+        StatusCode::Ok
+    );
+    let state = world
+        .resource::<acacia_ui::UiDocumentStore>()
+        .get(acacia_core::Entity::from(canvas))
+        .unwrap();
+    let label = state.dom.query_selector("#label").unwrap();
+    assert_eq!(
+        state.dom.nodes[label as usize].text_content.as_deref(),
+        Some("Hero")
+    );
+
+    let missing = b"missing";
+    assert_eq!(
+        unsafe {
+            acacia_ui_presentation_set_text(
+                canvas,
+                missing.as_ptr(),
+                missing.len() as i32,
+                value.as_ptr(),
+                value.len() as i32,
+            )
+        },
+        StatusCode::InvalidHandle
+    );
+    clear_world_ptr();
+}
+
+#[test]
+fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
+    let mut world = setup();
+    set_world_ptr(&mut world as *mut World);
+    let (canvas, child) = mount_test_document(&mut world);
+    world
+        .resource_mut::<acacia_ui::UiEventQueue>()
+        .push(acacia_ui::UiEvent {
+            event_type: acacia_ui::UiEventType::Click,
+            canvas,
+            dom_index: child,
+            position: [12.0, 24.0],
+            delta: [0.0, 0.0],
+            button: 0,
+        });
+
+    let mut events = [FfiUiActionEvent::default(); 4];
+    let count = unsafe {
+        acacia_ui_presentation_actions_read(
+            FfiEntity::from(canvas),
+            events.as_mut_ptr(),
+            events.len() as i32,
+        )
+    };
+    assert_eq!(count, 1);
+    assert_eq!(events[0].action_id, acacia_ui::ui_action_id("play"));
+    assert_eq!(events[0].event_type, acacia_ui::UiEventType::Click as u8);
+    assert_eq!(events[0].x, 12.0);
+    assert_eq!(events[0].y, 24.0);
     clear_world_ptr();
 }

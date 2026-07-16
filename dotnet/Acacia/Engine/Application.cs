@@ -16,6 +16,9 @@ public static class Application
     /// <summary>Request the application to quit.</summary>
     public static void Quit(int exitCode = 0)
     {
+        if (OperatingSystem.IsBrowser())
+            return;
+
         StatusCode status = NativeMethods.acacia_application_quit(exitCode);
         if (status != StatusCode.Ok)
         {

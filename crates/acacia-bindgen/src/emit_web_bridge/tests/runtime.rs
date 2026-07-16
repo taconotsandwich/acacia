@@ -300,6 +300,90 @@ assert(rustHeap[packetPtr + 159] === 0x5a, "response tail was not copied back");
         }
     }
 
+    #[test]
+    fn js_play_enter_reacquires_views_after_managed_and_rust_memory_growth() {
+        let model = ApiModel::load_str(
+            r#"
+            [[types]]
+            name = "i32"
+            kind = "primitive"
+        "#,
+        )
+        .unwrap();
+
+        let mut script = emit_web_bridge_js(&model);
+        script.push_str(
+            r#"
+const assert = (condition, message) => { if (!condition) throw new Error(message); };
+const rustMemory = new WebAssembly.Memory({ initial: 1 });
+const managedMemory = new WebAssembly.Memory({ initial: 1 });
+let nextManaged = 1024;
+let managedResponseFreed = 0;
+let rustResponseFreed = 0;
+const module = {
+  HEAPU8: new Uint8Array(managedMemory.buffer),
+  _malloc(size) { const ptr = nextManaged; nextManaged += Number(size); return ptr; },
+  _free(_ptr) {},
+};
+const responsePtr = 4096;
+const response = Uint8Array.of(9, 8, 7, 6);
+const managed = {
+  BrowserManagedVersion() { return 5; },
+  BrowserInitializeForAcaciaHost() { return 0; },
+  BrowserDispatchPacket() { return 0; },
+  BrowserPlayEnter(_bufPtr, _bufLen, outPtrPtr, outLenPtr) {
+managedMemory.grow(1);
+module.HEAPU8 = new Uint8Array(managedMemory.buffer);
+module.HEAPU8.set(response, responsePtr);
+const view = new DataView(managedMemory.buffer);
+view.setUint32(outPtrPtr, responsePtr, true);
+view.setInt32(outLenPtr, response.length, true);
+return 3;
+  },
+  BrowserPlayBeginGeneration() { return 0; },
+  BrowserPlayBeginExit() { return 0; },
+  BrowserPlayExit() {},
+  BrowserPlayFree(ptr) { managedResponseFreed = ptr; },
+  BrowserDataLoad() { return 0; },
+  BrowserDataEvict() { return 0; },
+  BrowserDataReload() { return 0; },
+};
+const rustResponsePtr = 8192;
+const rust = {
+  memory: rustMemory,
+  acacia_web_bridge_alloc(size, align) {
+assert(size === response.length, `response allocation size ${size}`);
+assert(align === 1, `response allocation alignment ${align}`);
+rustMemory.grow(1);
+return rustResponsePtr;
+  },
+  acacia_web_bridge_free(ptr, size, align) {
+assert(ptr === rustResponsePtr, `response free pointer ${ptr}`);
+assert(size === response.length, `response free size ${size}`);
+assert(align === 1, `response free alignment ${align}`);
+rustResponseFreed++;
+  },
+};
+installAcaciaManagedBridge({ Module: module }, managed, rust);
+const inputPtr = 128;
+const outPtrPtr = 256;
+const outLenPtr = 260;
+new Uint8Array(rustMemory.buffer).set(Uint8Array.of(1, 2, 3), inputPtr);
+const created = globalThis.__acaciaManagedPlayEnter(inputPtr, 3, outPtrPtr, outLenPtr);
+assert(created === 3, `created count ${created}`);
+const rustView = new DataView(rustMemory.buffer);
+assert(rustView.getUint32(outPtrPtr, true) === rustResponsePtr, "Rust response pointer");
+assert(rustView.getInt32(outLenPtr, true) === response.length, "Rust response length");
+const actual = new Uint8Array(rustMemory.buffer, rustResponsePtr, response.length);
+assert(actual.every((value, index) => value === response[index]), "Rust response bytes");
+assert(managedResponseFreed === responsePtr, "managed response was freed");
+globalThis.__acaciaManagedPlayFree(rustResponsePtr);
+assert(rustResponseFreed === 1, "Rust response was freed");
+"#,
+        );
+        run_js_module(&script);
+    }
+
     fn js_function_spec<'a>(js: &'a str, symbol: &str) -> &'a str {
         let start = js
             .find(&format!("\"{symbol}\""))

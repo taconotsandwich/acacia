@@ -181,7 +181,7 @@ impl TargetPlatform {
             },
             Self::Web => PlatformProfile {
                 name: "web".to_string(),
-                texture_format: TextureFormatOverride::Etc2,
+                texture_format: TextureFormatOverride::Original,
                 max_texture_size: 4096,
             },
         }
@@ -468,6 +468,6 @@ mod tests {
     fn platform_profile_web() {
         let profile = TargetPlatform::Web.platform_profile();
         assert_eq!(profile.name, "web");
-        assert_eq!(profile.texture_format, TextureFormatOverride::Etc2);
+        assert_eq!(profile.texture_format, TextureFormatOverride::Original);
     }
 }

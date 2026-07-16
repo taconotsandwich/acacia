@@ -1,7 +1,12 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+use std::{cell::Cell, rc::Rc};
+
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use crossbeam_channel::Receiver;
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+use wasm_bindgen::{closure::Closure, JsCast};
 
 use crate::command::AudioCommand;
 use crate::config::AudioConfig;
@@ -23,6 +28,12 @@ pub fn audio_has_error() -> bool {
 /// handle so output cannot stop when the setup thread exits.
 pub struct AudioOutputStream {
     _stream: cpal::Stream,
+}
+
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+struct WebAudioOutputLifetime {
+    _output: Rc<AudioOutputStream>,
+    _activation_listeners: Vec<Closure<dyn FnMut(web_sys::Event)>>,
 }
 
 impl std::fmt::Debug for AudioOutputStream {
@@ -183,6 +194,7 @@ impl AudioOutputStream {
             Err(err) => return Err(format!("failed to build audio output stream: {err}")),
         };
 
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
         stream
             .play()
             .map_err(|e| format!("failed to start audio stream: {e}"))?;
@@ -197,8 +209,58 @@ impl AudioOutputStream {
     /// narrow process-lifetime ownership model that keeps playback alive after
     /// plugin setup returns.
     pub fn install_process_lifetime(self) {
+        #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+        {
+            install_web_process_lifetime(self);
+            return;
+        }
+
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
         let _ = Box::leak(Box::new(self));
     }
+}
+
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+fn install_web_process_lifetime(output: AudioOutputStream) {
+    let output = Rc::new(output);
+    let resumed = Rc::new(Cell::new(false));
+    let mut activation_listeners = Vec::new();
+
+    if let Some(window) = web_sys::window() {
+        for event_name in ["pointerdown", "keydown"] {
+            let output_for_event = Rc::clone(&output);
+            let resumed_for_event = Rc::clone(&resumed);
+            let listener =
+                Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
+                    match output_for_event._stream.play() {
+                        Ok(()) => {
+                            if !resumed_for_event.replace(true) {
+                                web_sys::console::info_1(
+                                    &"web audio output activated by user input".into(),
+                                );
+                            }
+                        }
+                        Err(err) => {
+                            web_sys::console::error_1(
+                                &format!("failed to activate web audio output: {err}").into(),
+                            );
+                            AUDIO_ERROR_FLAG.store(true, Ordering::Release);
+                        }
+                    }
+                });
+            if window
+                .add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref())
+                .is_ok()
+            {
+                activation_listeners.push(listener);
+            }
+        }
+    }
+
+    let _ = Box::leak(Box::new(WebAudioOutputLifetime {
+        _output: output,
+        _activation_listeners: activation_listeners,
+    }));
 }
 
 impl Drop for AudioOutputStream {

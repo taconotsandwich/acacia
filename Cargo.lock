@@ -144,6 +144,8 @@ dependencies = [
  "thiserror 2.0.18",
  "toml 0.8.23",
  "uuid",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
@@ -1413,6 +1415,7 @@ dependencies = [
  "dirs",
  "hmac",
  "insta",
+ "js-sys",
  "serde",
  "sha2",
  "tempfile",
@@ -3208,6 +3211,8 @@ dependencies = [
  "objc2-core-audio-types",
  "objc2-core-foundation",
  "objc2-foundation 0.3.2",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
  "web-sys",
  "windows 0.62.2",
  "windows-core 0.62.2",

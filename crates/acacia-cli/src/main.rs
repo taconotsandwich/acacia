@@ -60,7 +60,8 @@ enum Commands {
     ///
     /// Android assembles a debug APK, installs it over `adb`, and launches the
     /// NativeActivity. iOS Simulator builds the generated Xcode project,
-    /// installs the `.app`, and launches it via `simctl`.
+    /// installs the `.app`, and launches it via `simctl`. Web serves the bundle
+    /// on localhost and opens it in the default browser.
     #[cfg(feature = "run")]
     Run {
         /// Path to the project directory.
@@ -72,6 +73,7 @@ enum Commands {
         profile: String,
 
         /// Target platform. Defaults to Android, or the host with --server.
+        /// Also supports `ios-sim` and `web`.
         #[arg(long)]
         target: Option<String>,
 
@@ -83,6 +85,14 @@ enum Commands {
         /// then terminate it. Intended for verifier smoke runs.
         #[arg(long)]
         smoke_seconds: Option<u64>,
+
+        /// Local port for Web Build & Run. Omit or pass 0 for an available port.
+        #[arg(long)]
+        web_port: Option<u16>,
+
+        /// Serve a Web target without opening the default browser.
+        #[arg(long, default_value_t = false)]
+        no_open: bool,
     },
 
     /// Create a new Acacia project.
@@ -353,6 +363,8 @@ fn main() {
             target,
             server,
             smoke_seconds,
+            web_port,
+            no_open,
         } => {
             let profile = match profile.parse() {
                 Ok(p) => p,
@@ -387,7 +399,8 @@ fn main() {
                     cmd_run_server(&project, profile, target).map_err(Into::into)
                 }
             } else {
-                cmd_run(&project, profile, target, smoke_seconds).map_err(Into::into)
+                cmd_run(&project, profile, target, smoke_seconds, web_port, !no_open)
+                    .map_err(Into::into)
             }
         }
 

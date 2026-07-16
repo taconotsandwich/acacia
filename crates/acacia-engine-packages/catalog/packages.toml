@@ -656,3 +656,14 @@ requires = ["acacia-platform-build"]
 crates = []
 runtime_features = []
 editor_features = []
+
+[[packages]]
+id = "acacia-platform-web"
+display_name = "Web Platform"
+description = "Browser-WASM export, WebGPU host integration, and local Build & Run serving."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+crates = []
+runtime_features = []
+editor_features = []

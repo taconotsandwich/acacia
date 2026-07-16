@@ -15,23 +15,40 @@ pub(super) fn clean_browser_wasm_publish_cache(
         return Ok(());
     };
 
-    let local_bin = script_project_dir.join("bin").join(configuration);
-    remove_browser_wasm_dirs_below(&local_bin)?;
-    let cache_bin = project_root
-        .join(".acacia-cache")
-        .join("scripts")
-        .join("bin")
-        .join(configuration);
-    remove_browser_wasm_dirs_below(&cache_bin)?;
+    remove_browser_wasm_dirs_for_configuration(&script_project_dir.join("bin"), configuration)?;
+    remove_browser_wasm_dirs_for_configuration(
+        &project_root.join(".acacia-cache/scripts/bin"),
+        configuration,
+    )?;
+    remove_browser_wasm_dirs_for_configuration(&script_project_dir.join("obj"), configuration)?;
+    remove_browser_wasm_dirs_for_configuration(
+        &project_root.join(".acacia-cache/scripts/obj"),
+        configuration,
+    )?;
 
-    let local_obj = script_project_dir.join("obj").join(configuration);
-    remove_browser_wasm_relink_outputs_below(&local_obj)?;
-    let cache_obj = project_root
-        .join(".acacia-cache")
-        .join("scripts")
-        .join("obj")
-        .join(configuration);
-    remove_browser_wasm_relink_outputs_below(&cache_obj)?;
+    Ok(())
+}
+
+fn remove_browser_wasm_dirs_for_configuration(
+    root: &Path,
+    configuration: &str,
+) -> Result<(), CliError> {
+    if !root.exists() {
+        return Ok(());
+    }
+
+    for entry in std::fs::read_dir(root)? {
+        let path = entry?.path();
+        if !path.is_dir() {
+            continue;
+        }
+
+        if path.file_name() == Some(OsStr::new(configuration)) {
+            remove_browser_wasm_dirs_below(&path)?;
+        } else {
+            remove_browser_wasm_dirs_for_configuration(&path, configuration)?;
+        }
+    }
 
     Ok(())
 }
@@ -51,30 +68,6 @@ fn remove_browser_wasm_dirs_below(root: &Path) -> Result<(), CliError> {
             std::fs::remove_dir_all(&path)?;
         } else {
             remove_browser_wasm_dirs_below(&path)?;
-        }
-    }
-
-    Ok(())
-}
-
-fn remove_browser_wasm_relink_outputs_below(root: &Path) -> Result<(), CliError> {
-    if !root.exists() {
-        return Ok(());
-    }
-
-    for entry in std::fs::read_dir(root)? {
-        let path = entry?.path();
-        if !path.is_dir() {
-            continue;
-        }
-
-        if path.file_name() == Some(OsStr::new("browser-wasm")) {
-            let relink_output = path.join("wasm").join("for-publish");
-            if relink_output.exists() {
-                std::fs::remove_dir_all(relink_output)?;
-            }
-        } else {
-            remove_browser_wasm_relink_outputs_below(&path)?;
         }
     }
 

@@ -45,6 +45,20 @@ fields = [
     { name = "face_camera", type = "u8" },
 ]
 
+[[types]]
+name = "FfiUiActionEvent"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "action_id", type = "u64" },
+    { name = "event_type", type = "u8" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "dx", type = "f32" },
+    { name = "dy", type = "f32" },
+    { name = "button", type = "u8" },
+]
+
 [[functions]]
 name = "acacia_ui_canvas_get"
 returns = "StatusCode"
@@ -79,3 +93,71 @@ params = [
     { name = "entity", type = "Entity" },
 ]
 doc = "Remove the UICanvas component from an entity."
+
+[[functions]]
+name = "acacia_ui_presentation_is_mounted"
+returns = "u8"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+]
+doc = "Return whether a UICanvas has a mounted runtime document instance."
+
+[[functions]]
+name = "acacia_ui_presentation_set_text"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "value_ptr", type = "*const u8" },
+    { name = "value_len", type = "i32" },
+]
+doc = "Set runtime text on a stable authored UI element id."
+
+[[functions]]
+name = "acacia_ui_presentation_set_style"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "property", type = "u8" },
+    { name = "value_ptr", type = "*const u8" },
+    { name = "value_len", type = "i32" },
+]
+doc = "Set an approved runtime presentation style on a stable authored UI element id."
+
+[[functions]]
+name = "acacia_ui_presentation_set_class"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_id_ptr", type = "*const u8" },
+    { name = "element_id_len", type = "i32" },
+    { name = "class_ptr", type = "*const u8" },
+    { name = "class_len", type = "i32" },
+    { name = "enabled", type = "u8" },
+]
+doc = "Toggle an authored CSS class on a stable authored UI element id."
+
+[[functions]]
+name = "acacia_ui_presentation_actions_read"
+returns = "i32"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "out_events", type = "*mut FfiUiActionEvent" },
+    { name = "out_capacity", type = "i32" },
+]
+doc = "Read semantic data-action events for one mounted UICanvas."
+
+[[functions]]
+name = "acacia_ui_presentation_hit_test_window"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "out_hit", type = "*mut u8", web_single_value = true },
+    { name = "out_action_id", type = "*mut u64", web_single_value = true },
+]
+doc = "Hit-test a mounted UICanvas in logical window coordinates and return its semantic action id."

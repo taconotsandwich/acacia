@@ -75,6 +75,40 @@ pub enum AlignItems {
     Baseline,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum LineHeight {
+    Normal,
+    Number(f32),
+    Px(f32),
+    Percent(f32),
+}
+
+impl LineHeight {
+    pub fn resolve(self, font_size: f32) -> f32 {
+        match self {
+            Self::Normal => font_size * 1.2,
+            Self::Number(value) => font_size * value,
+            Self::Px(value) => value,
+            Self::Percent(value) => font_size * value / 100.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZIndex {
+    Auto,
+    Integer(i32),
+}
+
+impl ZIndex {
+    pub fn paint_order(self) -> i32 {
+        match self {
+            Self::Auto => 0,
+            Self::Integer(value) => value,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FlexWrap {
     NoWrap,
@@ -267,6 +301,8 @@ pub enum CssProperty {
     FlexDirection(FlexDirection),
     JustifyContent(JustifyContent),
     AlignItems(AlignItems),
+    AlignSelf(Option<AlignItems>),
+    Flex(f32, f32, LengthPercentageAuto),
     FlexGrow(f32),
     FlexShrink(f32),
     FlexBasis(LengthPercentageAuto),
@@ -343,7 +379,7 @@ pub enum CssProperty {
     FontFamily(String),
     FontSize(LengthPercentage),
     FontWeight(u16),
-    LineHeight(f32),
+    LineHeight(LineHeight),
 
     TextAlign(TextAlign),
     Overflow(Overflow),
@@ -357,6 +393,7 @@ pub enum CssProperty {
     GridRow(GridLine),
 
     Position(Position),
+    ZIndex(ZIndex),
     Top(LengthPercentageAuto),
     Right(LengthPercentageAuto),
     Bottom(LengthPercentageAuto),

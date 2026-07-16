@@ -1,9 +1,8 @@
 use std::collections::BTreeMap;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use super::{PersistenceError, PersistenceManager};
+use super::{clock::now_unix_seconds, PersistenceError, PersistenceManager};
 
 const OPTIONS_KEY: &str = "options.toml";
 
@@ -81,13 +80,6 @@ fn write_options_document(
 
 fn type_id_key(type_id: u32) -> String {
     type_id.to_string()
-}
-
-fn now_unix_seconds() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_secs() as i64)
-        .unwrap_or_default()
 }
 
 #[cfg(test)]

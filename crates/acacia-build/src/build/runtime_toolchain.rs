@@ -19,6 +19,10 @@ pub(super) fn configure_runtime_build_env(
         {
             configure_windows_runtime_build_env(command)
         }
+        TargetPlatform::Linux
+        | TargetPlatform::SteamOS
+        | TargetPlatform::Fedora
+        | TargetPlatform::Ubuntu => configure_linux_runtime_build_env(command),
         _ => Ok(()),
     }
 }
@@ -39,6 +43,88 @@ fn host_rust_target_environment() -> &'static str {
     } else {
         ""
     }
+}
+
+/// Wire a GNU Linux cross toolchain into runtime builds made from a non-Linux host.
+fn configure_linux_runtime_build_env(command: &mut std::process::Command) -> Result<(), CliError> {
+    if cfg!(target_os = "linux") {
+        return Ok(());
+    }
+
+    let gcc = resolve_linux_cross_tool("gcc")?;
+    let gxx = resolve_linux_cross_tool("g++")?;
+    let ar = resolve_linux_cross_tool("ar")?;
+    command.env("CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER", &gcc);
+    command.env("CC_x86_64_unknown_linux_gnu", &gcc);
+    command.env("CXX_x86_64_unknown_linux_gnu", &gxx);
+    command.env("AR_x86_64_unknown_linux_gnu", &ar);
+    apply_linux_cross_defaults(
+        command,
+        std::env::var_os("CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS"),
+        std::env::var_os("PKG_CONFIG_ALLOW_CROSS"),
+    );
+    Ok(())
+}
+
+fn apply_linux_cross_defaults(
+    command: &mut std::process::Command,
+    inherited_rustflags: Option<std::ffi::OsString>,
+    inherited_pkg_config_allow_cross: Option<std::ffi::OsString>,
+) {
+    if inherited_rustflags.is_none() {
+        // The workspace's native Linux default uses mold. A GNU cross compiler
+        // on macOS does not ship a target-prefixed mold executable, while bfd is
+        // part of the required cross toolchain.
+        command.env(
+            "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS",
+            "-C link-arg=-fuse-ld=bfd",
+        );
+    }
+    if inherited_pkg_config_allow_cross.is_none() {
+        command.env("PKG_CONFIG_ALLOW_CROSS", "1");
+    }
+}
+
+fn resolve_linux_cross_tool(tool: &str) -> Result<PathBuf, CliError> {
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|paths| std::env::split_paths(&paths).collect())
+        .unwrap_or_default();
+    for extra in [
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        "/opt/homebrew/opt/x86_64-unknown-linux-gnu/bin",
+        "/usr/local/opt/x86_64-unknown-linux-gnu/bin",
+        "/usr/bin",
+    ] {
+        dirs.push(PathBuf::from(extra));
+    }
+
+    if let Some(path) = find_linux_cross_tool(tool, dirs) {
+        return Ok(path);
+    }
+
+    let names = linux_cross_tool_names(tool);
+    Err(CliError::Other(format!(
+        "Linux cross-build requires a GNU x86_64 toolchain: neither `{}` nor `{}` was found. On macOS, install it with `brew tap messense/macos-cross-toolchains` followed by `brew install messense/macos-cross-toolchains/x86_64-unknown-linux-gnu`.",
+        names[0], names[1]
+    )))
+}
+
+fn find_linux_cross_tool(tool: &str, dirs: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
+    let names = linux_cross_tool_names(tool);
+    dirs.into_iter().find_map(|dir| {
+        names
+            .iter()
+            .map(|name| dir.join(name))
+            .find(|candidate| candidate.is_file())
+    })
+}
+
+fn linux_cross_tool_names(tool: &str) -> [String; 2] {
+    [
+        format!("x86_64-linux-gnu-{tool}"),
+        format!("x86_64-unknown-linux-gnu-{tool}"),
+    ]
 }
 
 /// Wire the Android NDK cross toolchain into the runtime `cargo build`.
@@ -214,4 +300,65 @@ fn android_prebuilt_bin_dir(ndk: &Path) -> Option<PathBuf> {
         .collect();
     dirs.sort();
     dirs.pop().map(|path| path.join("bin"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn linux_cross_tool_resolver_accepts_both_common_prefixes() {
+        for prefix in ["x86_64-linux-gnu", "x86_64-unknown-linux-gnu"] {
+            let temp = tempfile::tempdir().unwrap();
+            let tool = temp.path().join(format!("{prefix}-gcc"));
+            std::fs::write(&tool, []).unwrap();
+
+            assert_eq!(
+                find_linux_cross_tool("gcc", [temp.path().to_path_buf()]),
+                Some(tool)
+            );
+        }
+    }
+
+    #[test]
+    fn linux_cross_tool_resolver_rejects_missing_tools() {
+        let temp = tempfile::tempdir().unwrap();
+        assert_eq!(
+            find_linux_cross_tool("gcc", [temp.path().to_path_buf()]),
+            None
+        );
+    }
+
+    #[test]
+    fn linux_cross_defaults_use_bfd_and_enable_pkg_config() {
+        let mut command = std::process::Command::new("cargo");
+        apply_linux_cross_defaults(&mut command, None, None);
+
+        let env: std::collections::HashMap<_, _> = command
+            .get_envs()
+            .map(|(key, value)| (key.to_os_string(), value.map(ToOwned::to_owned)))
+            .collect();
+        assert_eq!(
+            env.get(std::ffi::OsStr::new(
+                "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS"
+            )),
+            Some(&Some(std::ffi::OsString::from("-C link-arg=-fuse-ld=bfd")))
+        );
+        assert_eq!(
+            env.get(std::ffi::OsStr::new("PKG_CONFIG_ALLOW_CROSS")),
+            Some(&Some(std::ffi::OsString::from("1")))
+        );
+    }
+
+    #[test]
+    fn linux_cross_defaults_preserve_explicit_overrides() {
+        let mut command = std::process::Command::new("cargo");
+        apply_linux_cross_defaults(
+            &mut command,
+            Some(std::ffi::OsString::from("custom-rustflags")),
+            Some(std::ffi::OsString::from("0")),
+        );
+
+        assert_eq!(command.get_envs().count(), 0);
+    }
 }

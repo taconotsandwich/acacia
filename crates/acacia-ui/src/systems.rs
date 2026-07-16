@@ -5,6 +5,7 @@ use acacia_ui_paint::UiScreenCameraAuthoringPreview;
 use acacia_window::WindowId;
 
 use crate::canvas_state::{UiEvent, UiEventQueue, UiEventType};
+use crate::dom::DomTree;
 
 mod canvas_sync;
 mod controls;
@@ -15,12 +16,44 @@ mod paint;
 mod style;
 mod text;
 
+fn for_each_child_in_paint_order(dom: &DomTree, parent: u32, mut visit: impl FnMut(u32)) {
+    let children = &dom.nodes[parent as usize].children;
+    let Some(&first) = children.first() else {
+        return;
+    };
+    let first_order = dom.nodes[first as usize]
+        .computed_style
+        .z_index
+        .paint_order();
+    if children.iter().skip(1).all(|child| {
+        dom.nodes[*child as usize]
+            .computed_style
+            .z_index
+            .paint_order()
+            == first_order
+    }) {
+        for &child in children {
+            visit(child);
+        }
+        return;
+    }
+
+    let mut ordered = children.clone();
+    ordered.sort_by_key(|child| {
+        dom.nodes[*child as usize]
+            .computed_style
+            .z_index
+            .paint_order()
+    });
+    for child in ordered {
+        visit(child);
+    }
+}
+
 #[cfg(test)]
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
 #[cfg(test)]
 use crate::canvas_state::{UICanvasState, UiDocumentStore, UiFontAssets};
-#[cfg(test)]
-use crate::dom::DomTree;
 #[cfg(test)]
 use crate::geometry_cache::{GeometryCache, NodeGeometry};
 #[cfg(test)]
@@ -167,3 +200,7 @@ pub(super) fn push_ui_event(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[path = "systems/tests/stacking.rs"]
+mod stacking_tests;

@@ -146,8 +146,8 @@ export component BuildPanel inherits Rectangle {
                     && !EditorBridge.is-building
                     && !EditorBridge.is-playing;
                 tooltip: EditorBridge.build-run-supported
-                    ? "Build, deploy, and launch on a connected device"
-                    : "Build & Run is only available for Android";
+                    ? "Build and launch the selected target"
+                    : "Build & Run is unavailable for this target";
                 clicked => {
                     EditorBridge.start-build(true);
                 }

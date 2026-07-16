@@ -1,9 +1,8 @@
 use std::collections::BTreeMap;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use super::{PersistenceError, PersistenceManager};
+use super::{clock::now_unix_seconds, PersistenceError, PersistenceManager};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct SaveDocument {
@@ -107,13 +106,6 @@ fn parse_slot_key(key: &str) -> Option<u32> {
     let tail = key.strip_prefix("saves/slot_")?;
     let number = tail.strip_suffix(".toml")?;
     number.parse().ok()
-}
-
-fn now_unix_seconds() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_secs() as i64)
-        .unwrap_or_default()
 }
 
 #[cfg(test)]

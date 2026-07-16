@@ -1,5 +1,6 @@
 use std::{
     cell::{Cell, RefCell},
+    collections::BTreeSet,
     rc::Rc,
     sync::{Arc, Mutex},
 };
@@ -113,6 +114,15 @@ pub(super) struct WebCanvasMetrics {
 }
 
 #[cfg(target_arch = "wasm32")]
+type TouchSlots = Rc<RefCell<[Option<i32>; MAX_FINGERS]>>;
+
+#[cfg(target_arch = "wasm32")]
+type TouchPositions = Rc<RefCell<[[f32; 2]; MAX_FINGERS]>>;
+
+#[cfg(target_arch = "wasm32")]
+type HeldControls = Rc<RefCell<BTreeSet<&'static str>>>;
+
+#[cfg(target_arch = "wasm32")]
 impl WebInputBridge {
     pub(super) fn install(
         canvas: &web_sys::HtmlCanvasElement,
@@ -125,6 +135,9 @@ impl WebInputBridge {
         // The listeners run on the single-threaded JS event loop, so `RefCell`
         // is sufficient — no contention is possible.
         let touch_slots = Rc::new(RefCell::new([None; MAX_FINGERS]));
+        let touch_positions = Rc::new(RefCell::new([[0.0; 2]; MAX_FINGERS]));
+        let pressed_buttons = Rc::new(RefCell::new(BTreeSet::new()));
+        let pressed_keys = Rc::new(RefCell::new(BTreeSet::new()));
         install_pointer_listener(
             canvas,
             "pointermove",
@@ -132,6 +145,8 @@ impl WebInputBridge {
             input_queue.clone(),
             window.clone(),
             touch_slots.clone(),
+            touch_positions.clone(),
+            pressed_buttons.clone(),
             &mut listeners,
         );
         install_pointer_listener(
@@ -141,6 +156,8 @@ impl WebInputBridge {
             input_queue.clone(),
             window.clone(),
             touch_slots.clone(),
+            touch_positions.clone(),
+            pressed_buttons.clone(),
             &mut listeners,
         );
         install_pointer_listener(
@@ -150,6 +167,8 @@ impl WebInputBridge {
             input_queue.clone(),
             window.clone(),
             touch_slots.clone(),
+            touch_positions.clone(),
+            pressed_buttons.clone(),
             &mut listeners,
         );
         install_pointer_listener(
@@ -158,17 +177,40 @@ impl WebInputBridge {
             PointerDispatch::Cancel,
             input_queue.clone(),
             window.clone(),
-            touch_slots,
+            touch_slots.clone(),
+            touch_positions.clone(),
+            pressed_buttons.clone(),
             &mut listeners,
         );
         install_keyboard_listener(
+            canvas,
             "keydown",
             true,
             input_queue.clone(),
             window.clone(),
+            pressed_keys.clone(),
             &mut listeners,
         );
-        install_keyboard_listener("keyup", false, input_queue, window, &mut listeners);
+        install_keyboard_listener(
+            canvas,
+            "keyup",
+            false,
+            input_queue.clone(),
+            window.clone(),
+            pressed_keys.clone(),
+            &mut listeners,
+        );
+        install_prevent_default_listener(canvas, "contextmenu", &mut listeners);
+        install_blur_listener(
+            canvas,
+            input_queue,
+            window,
+            touch_slots,
+            touch_positions,
+            pressed_buttons,
+            pressed_keys,
+            &mut listeners,
+        );
 
         Self {
             _listeners: listeners,
@@ -193,7 +235,9 @@ fn install_pointer_listener(
     dispatch: PointerDispatch,
     input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
     window: Arc<Window>,
-    touch_slots: Rc<RefCell<[Option<i32>; MAX_FINGERS]>>,
+    touch_slots: TouchSlots,
+    touch_positions: TouchPositions,
+    pressed_buttons: HeldControls,
     listeners: &mut Vec<Closure<dyn FnMut(web_sys::Event)>>,
 ) {
     let canvas_for_event = canvas.clone();
@@ -203,6 +247,10 @@ fn install_pointer_listener(
         };
 
         event.prevent_default();
+        if matches!(dispatch, PointerDispatch::Press) {
+            let _ = canvas_for_event.focus();
+            let _ = canvas_for_event.set_pointer_capture(pointer.pointer_id());
+        }
         let position = canvas_pointer_position(&canvas_for_event, pointer);
         let is_touch = matches!(pointer.pointer_type().as_str(), "touch" | "pen");
 
@@ -219,6 +267,7 @@ fn install_pointer_listener(
                 PointerDispatch::Position => {}
                 PointerDispatch::Press => {
                     if let Some(button) = pointer_button_name(pointer.button()) {
+                        pressed_buttons.borrow_mut().insert(button);
                         queue_input(
                             &input_queue,
                             format!("Mouse/{button}"),
@@ -228,6 +277,7 @@ fn install_pointer_listener(
                 }
                 PointerDispatch::Release => {
                     if let Some(button) = pointer_button_name(pointer.button()) {
+                        pressed_buttons.borrow_mut().remove(button);
                         queue_input(
                             &input_queue,
                             format!("Mouse/{button}"),
@@ -236,7 +286,8 @@ fn install_pointer_listener(
                     }
                 }
                 PointerDispatch::Cancel => {
-                    for button in ["LeftButton", "MiddleButton", "RightButton"] {
+                    let buttons = std::mem::take(&mut *pressed_buttons.borrow_mut());
+                    for button in buttons {
                         queue_input(
                             &input_queue,
                             format!("Mouse/{button}"),
@@ -264,6 +315,7 @@ fn install_pointer_listener(
                 kind == TouchKind::Began,
             ) {
                 let pressure = Some(pointer.pressure());
+                touch_positions.borrow_mut()[slot] = position;
                 emit_touch_control_events(slot, kind, position, pressure, |control_path, value| {
                     queue_input(&input_queue, control_path.to_string(), value);
                 });
@@ -271,6 +323,10 @@ fn install_pointer_listener(
                     slots[slot] = None;
                 }
             }
+        }
+
+        if matches!(dispatch, PointerDispatch::Release | PointerDispatch::Cancel) {
+            let _ = canvas_for_event.release_pointer_capture(pointer.pointer_id());
         }
 
         window.request_redraw();
@@ -287,10 +343,12 @@ fn install_pointer_listener(
 
 #[cfg(target_arch = "wasm32")]
 fn install_keyboard_listener(
+    canvas: &web_sys::HtmlCanvasElement,
     event_name: &'static str,
     pressed: bool,
     input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
     window: Arc<Window>,
+    pressed_keys: HeldControls,
     listeners: &mut Vec<Closure<dyn FnMut(web_sys::Event)>>,
 ) {
     let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
@@ -302,6 +360,11 @@ fn install_keyboard_listener(
         };
 
         event.prevent_default();
+        if pressed {
+            pressed_keys.borrow_mut().insert(name);
+        } else {
+            pressed_keys.borrow_mut().remove(name);
+        }
         queue_input(
             &input_queue,
             format!("Keyboard/{name}"),
@@ -310,19 +373,104 @@ fn install_keyboard_listener(
         window.request_redraw();
     });
 
-    let Some(document) = web_sys::window().and_then(|window| window.document()) else {
-        eprintln!(
-            "failed to install web keyboard input listener for {event_name}: document not found"
-        );
-        return;
-    };
     if let Err(err) =
-        document.add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref())
+        canvas.add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref())
     {
         eprintln!("failed to install web keyboard input listener for {event_name}: {err:?}");
         return;
     }
     listeners.push(listener);
+}
+
+#[cfg(target_arch = "wasm32")]
+fn install_prevent_default_listener(
+    canvas: &web_sys::HtmlCanvasElement,
+    event_name: &'static str,
+    listeners: &mut Vec<Closure<dyn FnMut(web_sys::Event)>>,
+) {
+    let listener = Closure::<dyn FnMut(web_sys::Event)>::new(|event: web_sys::Event| {
+        event.prevent_default();
+    });
+    if let Err(err) =
+        canvas.add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref())
+    {
+        eprintln!("failed to install web {event_name} listener: {err:?}");
+        return;
+    }
+    listeners.push(listener);
+}
+
+#[cfg(target_arch = "wasm32")]
+#[allow(clippy::too_many_arguments)]
+fn install_blur_listener(
+    canvas: &web_sys::HtmlCanvasElement,
+    input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+    render_window: Arc<Window>,
+    touch_slots: TouchSlots,
+    touch_positions: TouchPositions,
+    pressed_buttons: HeldControls,
+    pressed_keys: HeldControls,
+    listeners: &mut Vec<Closure<dyn FnMut(web_sys::Event)>>,
+) {
+    let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
+        for key in std::mem::take(&mut *pressed_keys.borrow_mut()) {
+            queue_input(
+                &input_queue,
+                format!("Keyboard/{key}"),
+                ActionValue::Bool(false),
+            );
+        }
+        for button in std::mem::take(&mut *pressed_buttons.borrow_mut()) {
+            queue_input(
+                &input_queue,
+                format!("Mouse/{button}"),
+                ActionValue::Bool(false),
+            );
+        }
+
+        let active_touches = {
+            let slots = touch_slots.borrow();
+            let positions = touch_positions.borrow();
+            slots
+                .iter()
+                .enumerate()
+                .filter_map(|(slot, pointer)| pointer.map(|_| (slot, positions[slot])))
+                .collect::<Vec<_>>()
+        };
+        *touch_slots.borrow_mut() = [None; MAX_FINGERS];
+        for (slot, position) in active_touches {
+            emit_touch_control_events(
+                slot,
+                TouchKind::Canceled,
+                position,
+                Some(0.0),
+                |control_path, value| {
+                    queue_input(&input_queue, control_path.to_string(), value);
+                },
+            );
+        }
+        render_window.request_redraw();
+    });
+
+    let mut installed = false;
+    match canvas.add_event_listener_with_callback("blur", listener.as_ref().unchecked_ref()) {
+        Ok(()) => installed = true,
+        Err(err) => eprintln!("failed to install web canvas blur listener: {err:?}"),
+    }
+
+    match web_sys::window() {
+        Some(browser_window) => match browser_window
+            .add_event_listener_with_callback("blur", listener.as_ref().unchecked_ref())
+        {
+            Ok(()) => installed = true,
+            Err(err) => eprintln!("failed to install web window blur listener: {err:?}"),
+        },
+        None => eprintln!("failed to install web window blur listener: browser window not found"),
+    }
+
+    if installed {
+        listeners.push(listener);
+    }
 }
 
 #[cfg(target_arch = "wasm32")]

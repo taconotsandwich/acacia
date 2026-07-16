@@ -42,6 +42,23 @@ public static partial class ScriptRuntime
         TryLoadFieldMap();
     }
 
+    public static void CommitScriptRegistration()
+    {
+        if (!_registrationBatchStarted && s_factoriesById.Count == 0)
+            return;
+
+        var status = NativeMethods.acacia_script_registration_commit();
+        _registrationBatchStarted = false;
+        if (status != StatusCode.Ok)
+        {
+            throw new InvalidOperationException(
+                NativeErrors.Describe(
+                    "Failed to commit script registration against installed ECS metadata",
+                    status));
+        }
+        _fieldMapLoaded = true;
+    }
+
     public static void TryLoadFieldMap()
     {
         if (_fieldMapLoaded)

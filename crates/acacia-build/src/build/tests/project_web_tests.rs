@@ -167,8 +167,12 @@ fn web_bundle_browser_policy_adopts_viewport() {
 
     let html = std::fs::read_to_string(dir.path().join("index.html")).unwrap();
     let main = std::fs::read_to_string(dir.path().join("main.js")).unwrap();
-    assert!(html.contains("width: 100vw;"));
-    assert!(html.contains("height: 100vh;"));
+    assert!(html.contains("width: 100%;"));
+    assert!(html.contains("height: 100%;"));
+    assert!(html.contains("viewport-fit=cover"));
+    assert!(html.contains("interactive-widget=resizes-content"));
+    assert!(html.contains("overscroll-behavior: none;"));
+    assert!(html.contains("touch-action: none;"));
     assert!(html.contains(r#"<link rel="icon" href="data:,">"#));
     assert!(html.contains(r#"<canvas id="acacia-canvas" tabindex="0"></canvas>"#));
     assert!(html.contains(r#"<script type="module" src="./main.js?v="#));
@@ -188,7 +192,8 @@ fn web_bundle_browser_policy_adopts_viewport() {
     assert!(main.contains(r#"cache: "no-store""#));
     assert!(main.contains("installAcaciaErrorHandlers();"));
     assert!(main.contains("await ensureWebGpuAvailable();"));
-    assert!(main.contains(r#"gpu.requestAdapter({ powerPreference: "high-performance" })"#));
+    assert!(main.contains("const adapter = await gpu.requestAdapter();"));
+    assert!(!main.contains("powerPreference"));
     assert!(main.contains("globalThis.__acaciaShowError = showAcaciaError;"));
     assert!(!main.contains("__acaciaManagedSyncToEcs"));
     assert!(!main.contains("__acaciaManagedSyncFromEcs"));
@@ -480,7 +485,7 @@ fn web_bundle_manual_policy_leaves_css_size_unset() {
     write_web_bundle_files(dir.path(), "web-game", &config).unwrap();
 
     let html = std::fs::read_to_string(dir.path().join("index.html")).unwrap();
-    assert!(!html.contains("width: 100vw;"));
+    assert!(!html.contains("width: 100%;\n      height: 100%;\n      outline: none;"));
     assert!(!html.contains("width: 640px;"));
     assert!(html
         .contains(r#"<canvas id="acacia-canvas" tabindex="0" width="640" height="360"></canvas>"#));

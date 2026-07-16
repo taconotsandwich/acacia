@@ -1,6 +1,7 @@
 mod support;
 
 mod attachment;
+mod browser_registration;
 mod clone_basic;
 mod clone_pending;
 mod lifecycle_attach;
