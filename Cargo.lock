@@ -149,6 +149,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-behavior"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "thiserror 2.0.18",
+]
+
+[[package]]
 name = "acacia-bindgen"
 version = "0.1.0"
 dependencies = [

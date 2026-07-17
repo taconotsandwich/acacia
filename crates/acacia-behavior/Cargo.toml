@@ -1,0 +1,11 @@
+[package]
+name = "acacia-behavior"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+thiserror.workspace = true
+
