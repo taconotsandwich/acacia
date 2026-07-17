@@ -163,6 +163,7 @@ pub(super) fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorB
     target.set_graph_wire_rows(source.get_graph_wire_rows());
     target.set_graph_group_rows(source.get_graph_group_rows());
     target.set_graph_note_rows(source.get_graph_note_rows());
+    target.set_graph_property_rows(source.get_graph_property_rows());
     target.set_graph_create_rows(source.get_graph_create_rows());
     target.set_graph_pan_x(source.get_graph_pan_x());
     target.set_graph_pan_y(source.get_graph_pan_y());

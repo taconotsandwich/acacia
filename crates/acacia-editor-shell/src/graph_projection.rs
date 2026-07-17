@@ -182,6 +182,42 @@ pub(crate) struct GraphNoteProjection {
     pub(crate) selected: bool,
 }
 
+/// Flat data model for one node property row, mirroring `GraphPropertyRow` in
+/// `theme.slint`. Slint models cannot nest, so -- exactly like
+/// `GraphPortProjection`/`GraphPortRow` -- every row carries its own absolute
+/// surface-space geometry instead of hanging off its node. Classification and
+/// value text reuse the same predicates and formatting the HTML `property_row`
+/// emitter uses, so the two surfaces agree (and the by-text setters parse the
+/// value strings back). This commit only builds the model; nothing renders it.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct GraphPropertyProjection {
+    pub(crate) node: NodeId,
+    /// Descriptor key of the property; the commit callback's target (later commit).
+    pub(crate) property: String,
+    pub(crate) label: String,
+    /// Absolute surface-space geometry of the row. The row height is the constant
+    /// `PROPERTY_ROW_HEIGHT`, so it is not carried per row.
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) width: f32,
+    /// "text" | "slider" | "bool" | "enum" | "vector" | "color".
+    pub(crate) control_kind: &'static str,
+    /// Whole-value text for text/slider; the current enum label for enum; empty
+    /// for bool/vector/color (whose state rides `checked`/the channel texts).
+    pub(crate) value: String,
+    pub(crate) checked: bool,
+    /// 0 for scalars; 2/3/4 for a vector; 4 for a color's channels.
+    pub(crate) component_count: i32,
+    pub(crate) value_x: String,
+    pub(crate) value_y: String,
+    pub(crate) value_z: String,
+    pub(crate) value_w: String,
+    /// Swatch fill as straight `[r, g, b, a]` bytes, transparent (`[0,0,0,0]`)
+    /// unless the row is a color. Same clamp/round as `color_swatch_hex`.
+    pub(crate) swatch: [u8; 4],
+    pub(crate) is_color: bool,
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct GraphHtmlProjection {
     pub(crate) markup: String,
@@ -197,6 +233,10 @@ pub(crate) struct GraphHtmlProjection {
     pub(crate) wires: Vec<GraphWireProjection>,
     pub(crate) groups: Vec<GraphGroupProjection>,
     pub(crate) notes: Vec<GraphNoteProjection>,
+    /// Flat property rows across every node, ordered ascending by node id then by
+    /// property index (nodes are id-sorted and each node's map iterates in key
+    /// order), matching the ordering the other row vectors use.
+    pub(crate) properties: Vec<GraphPropertyProjection>,
 }
 
 pub(crate) struct GraphNodeViewContext<'a> {
@@ -366,6 +406,7 @@ impl GraphHtmlProjector {
         let mut port_anchors = BTreeMap::new();
         let mut node_views = Vec::with_capacity(nodes.len());
         let mut port_views = Vec::new();
+        let mut property_views = Vec::new();
 
         for node in nodes {
             let layout = node_layout(node, origin);
@@ -408,6 +449,7 @@ impl GraphHtmlProjector {
                 &mut port_anchors,
                 &mut port_views,
             );
+            property_views.extend(node_property_rows(node, layout));
         }
 
         let mut decoration_html = String::new();
@@ -554,6 +596,7 @@ impl GraphHtmlProjector {
             wires: wire_views,
             groups: group_views,
             notes: note_views,
+            properties: property_views,
         })
     }
 }
@@ -999,18 +1042,25 @@ fn component_fields_control(id: &str, key: &DescriptorKey, value: &GraphValue) -
     html
 }
 
-/// Pack a `[f64; 4]` color (0..1 per channel) into an 8-digit `#rrggbbaa` hex for
-/// the display-only swatch. Out-of-range channels clamp; the alpha nibble keeps
-/// translucent colors readable without a separate opacity control.
-fn color_swatch_hex(color: &[f64; 4]) -> String {
+/// Quantize a `[f64; 4]` color (0..1 per channel) into straight `[r, g, b, a]`
+/// bytes. Out-of-range channels clamp. Shared by the HTML swatch hex and the
+/// native `GraphPropertyRow` swatch so the two surfaces round identically.
+fn swatch_rgba(color: &[f64; 4]) -> [u8; 4] {
     let channel = |value: f64| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
-    format!(
-        "#{:02x}{:02x}{:02x}{:02x}",
+    [
         channel(color[0]),
         channel(color[1]),
         channel(color[2]),
         channel(color[3]),
-    )
+    ]
+}
+
+/// Pack a `[f64; 4]` color (0..1 per channel) into an 8-digit `#rrggbbaa` hex for
+/// the display-only swatch. Out-of-range channels clamp; the alpha nibble keeps
+/// translucent colors readable without a separate opacity control.
+fn color_swatch_hex(color: &[f64; 4]) -> String {
+    let [r, g, b, a] = swatch_rgba(color);
+    format!("#{r:02x}{g:02x}{b:02x}{a:02x}")
 }
 
 fn validate_node_projection(node: &GraphNode, html: &str) -> Result<(), String> {
@@ -1048,7 +1098,20 @@ fn validate_node_projection(node: &GraphNode, html: &str) -> Result<(), String> 
     Ok(())
 }
 
-fn node_layout(node: &GraphNode, origin: [f32; 2]) -> GraphRect {
+/// Vertical offset, within a node, at which its property panel begins. Pinned to
+/// the exact expression `node_layout` reserves for the header plus the port stack
+/// (header height + an 18px gap + the taller of the input/output columns), so a
+/// property row's absolute `y` always lands inside the node rect the rows are
+/// drawn over.
+///
+/// This deliberately follows `node_layout` -- the geometry authority for the node
+/// rect -- and NOT the HTML `render_node`, which drifts here: `render_node` places
+/// its property panel with the TOTAL port count and a 10px gap
+/// (`NODE_HEADER_HEIGHT + 10 + node.ports.len() * PORT_ROW_HEIGHT`), whereas
+/// `node_layout` (and this) use `max(inputs, outputs)` and an 18px gap. This commit
+/// adds only the native data model; `render_node` and the raster are untouched, so
+/// the two intentionally disagree until a later commit removes the raster.
+fn property_panel_top(node: &GraphNode) -> f32 {
     let inputs = node
         .ports
         .iter()
@@ -1060,12 +1123,108 @@ fn node_layout(node: &GraphNode, origin: [f32; 2]) -> GraphRect {
         .filter(|port| port.direction == PortDirection::Output)
         .count();
     let port_rows = inputs.max(outputs).max(1) as f32;
+    NODE_HEADER_HEIGHT + 18.0 + port_rows * PORT_ROW_HEIGHT
+}
+
+/// Flat property rows for one node, in stable property-map order (its `BTreeMap`
+/// iterates ascending by descriptor key). Geometry is absolute surface space: the
+/// row insets the node rect by 8px on each side and steps down by
+/// `PROPERTY_ROW_HEIGHT` below `property_panel_top`. Pure and unit-testable; the
+/// push side merely copies fields onto `GraphPropertyRow`.
+fn node_property_rows(node: &GraphNode, layout: GraphRect) -> Vec<GraphPropertyProjection> {
+    let top = property_panel_top(node);
+    let x = layout.x + 8.0;
+    let width = layout.width - 16.0;
+    node.properties
+        .iter()
+        .enumerate()
+        .map(|(index, (key, value))| {
+            let y = layout.y + top + index as f32 * PROPERTY_ROW_HEIGHT;
+            classify_property_row(node.id, key, value, x, y, width)
+        })
+        .collect()
+}
+
+/// Classify one property into its native control row, reusing the exact predicates
+/// and formatting the HTML `property_row` emitter uses so both surfaces agree:
+/// `Bool` -> "bool" (state on `checked`); a `0..=1` `F64` -> "slider" and any other
+/// `F64` -> "text" (the same `(0.0..=1.0).contains` slider predicate); `Enum` ->
+/// "enum" carrying the current option's short label; the `component_layout` kinds
+/// (Vec2/3/4, Rect, Color) -> "vector" or, for Color, "color" with a swatch and
+/// four channel texts; every other value -> "text". Value/channel texts come from
+/// `graph_value_text`/`f64::to_string` so the by-text setters parse them back.
+fn classify_property_row(
+    node: NodeId,
+    key: &DescriptorKey,
+    value: &GraphValue,
+    x: f32,
+    y: f32,
+    width: f32,
+) -> GraphPropertyProjection {
+    let mut row = GraphPropertyProjection {
+        node,
+        property: key.as_str().to_string(),
+        label: descriptor_label(key).to_string(),
+        x,
+        y,
+        width,
+        control_kind: "text",
+        value: String::new(),
+        checked: false,
+        component_count: 0,
+        value_x: String::new(),
+        value_y: String::new(),
+        value_z: String::new(),
+        value_w: String::new(),
+        swatch: [0, 0, 0, 0],
+        is_color: false,
+    };
+    match value {
+        GraphValue::Bool(checked) => {
+            row.control_kind = "bool";
+            row.checked = *checked;
+        }
+        GraphValue::F64(scalar) if (0.0..=1.0).contains(scalar) => {
+            row.control_kind = "slider";
+            row.value = graph_value_text(value);
+        }
+        GraphValue::Enum(current) => {
+            row.control_kind = "enum";
+            row.value = descriptor_label(current).to_string();
+        }
+        _ if component_layout(value).is_some() => {
+            let (labels, is_color) = component_layout(value).unwrap();
+            row.control_kind = if is_color { "color" } else { "vector" };
+            row.component_count = labels.len() as i32;
+            row.is_color = is_color;
+            // Full-precision f64 text per channel, exactly like
+            // `component_fields_control`, so an untouched channel round-trips
+            // byte-for-byte through the by-text component setter.
+            for (component, item) in component_values(value).unwrap_or(&[]).iter().enumerate() {
+                let text = item.to_string();
+                match component {
+                    0 => row.value_x = text,
+                    1 => row.value_y = text,
+                    2 => row.value_z = text,
+                    3 => row.value_w = text,
+                    _ => {}
+                }
+            }
+            if let GraphValue::Color(color) = value {
+                row.swatch = swatch_rgba(color);
+            }
+        }
+        _ => {
+            row.control_kind = "text";
+            row.value = graph_value_text(value);
+        }
+    }
+    row
+}
+
+fn node_layout(node: &GraphNode, origin: [f32; 2]) -> GraphRect {
     let height = node.authored_size.map(|size| size[1]).unwrap_or_else(|| {
-        NODE_HEADER_HEIGHT
-            + 18.0
-            + port_rows * PORT_ROW_HEIGHT
-            + node.properties.len() as f32 * PROPERTY_ROW_HEIGHT
-            + 8.0
+        property_panel_top(node) + node.properties.len() as f32 * PROPERTY_ROW_HEIGHT + 8.0
     });
     GraphRect {
         x: node.position[0] + origin[0],
@@ -2086,6 +2245,178 @@ mod tests {
         assert!(GRAPH_EDITOR_CSS.contains(".graph-enum-field"));
         assert!(!projection.markup.contains("gradient"));
         assert!(!projection.markup.contains("transition"));
+    }
+
+    #[test]
+    fn node_property_rows_step_below_the_port_stack_in_stable_order() {
+        let mut graph = rich_graph();
+        {
+            let node = &mut graph.nodes[0];
+            node.properties.clear();
+            node.properties
+                .insert(DescriptorKey::new("a.one").unwrap(), GraphValue::F64(4.5));
+            node.properties
+                .insert(DescriptorKey::new("a.two").unwrap(), GraphValue::Bool(true));
+            node.properties.insert(
+                DescriptorKey::new("a.three").unwrap(),
+                GraphValue::String("hi".to_string()),
+            );
+        }
+        let node = &graph.nodes[0];
+        let layout = node_layout(node, [0.0, 0.0]);
+        let rows = node_property_rows(node, layout);
+
+        // One row per property, in ascending descriptor-key order (BTreeMap order):
+        // "a.one" < "a.three" < "a.two".
+        assert_eq!(rows.len(), 3);
+        assert_eq!(
+            rows.iter()
+                .map(|row| row.property.as_str())
+                .collect::<Vec<_>>(),
+            ["a.one", "a.three", "a.two"],
+        );
+        for row in &rows {
+            assert_eq!(row.node, node.id);
+        }
+
+        // The first row clears the port stack: it sits at exactly the panel top
+        // node_layout reserves. Consecutive rows step by one PROPERTY_ROW_HEIGHT.
+        let top = property_panel_top(node);
+        assert_eq!(rows[0].y, layout.y + top);
+        for pair in rows.windows(2) {
+            assert_eq!(pair[1].y - pair[0].y, PROPERTY_ROW_HEIGHT);
+        }
+        // x/width inset the node rect by 8px on each edge.
+        assert_eq!(rows[0].x, layout.x + 8.0);
+        assert_eq!(rows[0].width, layout.width - 16.0);
+    }
+
+    #[test]
+    fn property_row_control_kind_matches_each_graph_value_kind() {
+        let node = NodeId::new();
+        let key = DescriptorKey::new("k.prop").unwrap();
+        // The slider predicate is the same `(0.0..=1.0).contains` the HTML emitter
+        // uses: a unit-range F64 (including the 0.0/1.0 bounds) is a slider; any
+        // other F64 is plain text. Every non-F64 scalar is also text.
+        let cases: &[(GraphValue, &str)] = &[
+            (GraphValue::Bool(true), "bool"),
+            (GraphValue::F64(0.5), "slider"),
+            (GraphValue::F64(0.0), "slider"),
+            (GraphValue::F64(1.0), "slider"),
+            (GraphValue::F64(4.5), "text"),
+            (GraphValue::F64(-0.25), "text"),
+            (GraphValue::I64(7), "text"),
+            (GraphValue::U64(9), "text"),
+            (GraphValue::String("hi".to_string()), "text"),
+            (
+                GraphValue::Enum(DescriptorKey::new("k.mode.linear").unwrap()),
+                "enum",
+            ),
+            (GraphValue::Vec2([1.0, 2.0]), "vector"),
+            (GraphValue::Vec3([1.0, 2.0, 3.0]), "vector"),
+            (GraphValue::Vec4([1.0, 2.0, 3.0, 4.0]), "vector"),
+            (GraphValue::Rect([1.0, 2.0, 3.0, 4.0]), "vector"),
+            (GraphValue::Color([0.1, 0.2, 0.3, 0.4]), "color"),
+        ];
+        for (value, expected) in cases {
+            let row = classify_property_row(node, &key, value, 0.0, 0.0, 100.0);
+            assert_eq!(&row.control_kind, expected, "kind for {value:?}");
+        }
+    }
+
+    #[test]
+    fn scalar_property_rows_carry_the_expected_value_text() {
+        let node = NodeId::new();
+        let key = DescriptorKey::new("k.prop").unwrap();
+        // Slider and text rows carry the whole-value text `graph_value_text` renders;
+        // an enum row carries the current option's short label; a bool row leaves the
+        // text empty and rides `checked`.
+        let slider = classify_property_row(node, &key, &GraphValue::F64(0.5), 0.0, 0.0, 100.0);
+        assert_eq!(slider.value, "0.5");
+        let text = classify_property_row(node, &key, &GraphValue::I64(7), 0.0, 0.0, 100.0);
+        assert_eq!(text.value, "7");
+        let enum_value = GraphValue::Enum(DescriptorKey::new("k.mode.linear").unwrap());
+        let enum_row = classify_property_row(node, &key, &enum_value, 0.0, 0.0, 100.0);
+        assert_eq!(enum_row.value, "linear");
+        let toggle = classify_property_row(node, &key, &GraphValue::Bool(true), 0.0, 0.0, 100.0);
+        assert!(toggle.checked);
+        assert_eq!(toggle.value, "");
+        // A non-color, non-multi row leaves the swatch fully transparent.
+        assert_eq!(text.swatch, [0, 0, 0, 0]);
+        assert!(!text.is_color);
+    }
+
+    #[test]
+    fn color_property_row_carries_swatch_and_four_channels() {
+        let node = NodeId::new();
+        let key = DescriptorKey::new("k.tint").unwrap();
+        let value = GraphValue::Color([1.0, 0.0, 0.5, 1.0]);
+        let row = classify_property_row(node, &key, &value, 0.0, 0.0, 100.0);
+        assert_eq!(row.control_kind, "color");
+        assert!(row.is_color);
+        assert_eq!(row.component_count, 4);
+        // Non-transparent swatch, quantized like the HTML swatch hex: r=255, g=0,
+        // b=128 (0.5 rounds up), a=255.
+        assert_eq!(row.swatch, [255, 0, 128, 255]);
+        assert_ne!(row.swatch[3], 0);
+        // The four channel texts match component_values exactly.
+        let channels = component_values(&value).unwrap();
+        assert_eq!(row.value_x, channels[0].to_string());
+        assert_eq!(row.value_y, channels[1].to_string());
+        assert_eq!(row.value_z, channels[2].to_string());
+        assert_eq!(row.value_w, channels[3].to_string());
+    }
+
+    #[test]
+    fn vector_property_row_channels_round_trip_through_the_component_setter() {
+        let node = NodeId::new();
+        let key = DescriptorKey::new("k.offset").unwrap();
+        let components = [1.5f64, -2.0, 3.25];
+        let value = GraphValue::Vec3(components);
+        let row = classify_property_row(node, &key, &value, 0.0, 0.0, 100.0);
+        assert_eq!(row.control_kind, "vector");
+        assert_eq!(row.component_count, 3);
+        assert!(!row.is_color);
+        // A Vec3 fills three channel texts and leaves the fourth empty.
+        assert_eq!(row.value_w, "");
+        // Each channel text parses back to its exact component via the same
+        // `text.trim().parse::<f64>()` the by-text component setter
+        // (`parse_graph_value_component_text`) uses, so an untouched field commits
+        // an unchanged value.
+        for (text, expected) in [&row.value_x, &row.value_y, &row.value_z]
+            .into_iter()
+            .zip(components)
+        {
+            assert_eq!(text.trim().parse::<f64>().unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn projection_property_rows_span_every_node_in_ascending_node_order() {
+        let mut graph = rich_graph();
+        assert!(graph.nodes.len() >= 2, "fixture needs multiple nodes");
+        for node in &mut graph.nodes {
+            node.properties.clear();
+            node.properties
+                .insert(DescriptorKey::new("k.value").unwrap(), GraphValue::F64(0.5));
+        }
+        let projection = GraphHtmlProjector::default()
+            .project(&graph, &HashSet::new())
+            .unwrap();
+        // One row per node property, ordered ascending by node id (nodes are
+        // id-sorted before projection) then property index -- the same ordering the
+        // other row vectors carry.
+        assert_eq!(projection.properties.len(), graph.nodes.len());
+        let mut expected_ids = graph.nodes.iter().map(|node| node.id).collect::<Vec<_>>();
+        expected_ids.sort();
+        assert_eq!(
+            projection
+                .properties
+                .iter()
+                .map(|row| row.node)
+                .collect::<Vec<_>>(),
+            expected_ids,
+        );
     }
 
     #[test]

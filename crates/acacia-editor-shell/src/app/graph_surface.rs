@@ -33,7 +33,7 @@ use crate::graph_projection::{
 };
 use crate::{
     EditorBridge, GraphCreateRow, GraphEnumRow, GraphGroupRow, GraphGuideRow, GraphNodeRow,
-    GraphNoteRow, GraphPortRow, GraphWireRow, MainWindow,
+    GraphNoteRow, GraphPortRow, GraphPropertyRow, GraphWireRow, MainWindow,
 };
 
 use super::dock_floating::for_each_floating_window;
@@ -779,6 +779,38 @@ fn push_graph_projection(
             })
             .collect(),
     ));
+    // Flat property-row data model (Commit 4): populated on every sync, consumed by
+    // a later commit. The swatch is straight `[r, g, b, a]` bytes; transparent
+    // (alpha 0) for every non-color row.
+    bridge.set_graph_property_rows(vec_model(
+        projection
+            .properties
+            .iter()
+            .map(|property| GraphPropertyRow {
+                node_id: SharedString::from(property.node.to_string()),
+                property_id: SharedString::from(property.property.as_str()),
+                label: SharedString::from(property.label.as_str()),
+                x: property.x,
+                y: property.y,
+                width: property.width,
+                control_kind: SharedString::from(property.control_kind),
+                value: SharedString::from(property.value.as_str()),
+                checked: property.checked,
+                component_count: property.component_count,
+                value_x: SharedString::from(property.value_x.as_str()),
+                value_y: SharedString::from(property.value_y.as_str()),
+                value_z: SharedString::from(property.value_z.as_str()),
+                value_w: SharedString::from(property.value_w.as_str()),
+                swatch: slint::Color::from_argb_u8(
+                    property.swatch[3],
+                    property.swatch[0],
+                    property.swatch[1],
+                    property.swatch[2],
+                ),
+                is_color: property.is_color,
+            })
+            .collect(),
+    ));
 }
 
 fn clear_graph_surface(bridge: &EditorBridge) {
@@ -794,6 +826,7 @@ fn clear_graph_surface(bridge: &EditorBridge) {
     bridge.set_graph_wire_rows(vec_model(Vec::<GraphWireRow>::new()));
     bridge.set_graph_group_rows(vec_model(Vec::<GraphGroupRow>::new()));
     bridge.set_graph_note_rows(vec_model(Vec::<GraphNoteRow>::new()));
+    bridge.set_graph_property_rows(vec_model(Vec::<GraphPropertyRow>::new()));
     // Reset the minimap content bounds to the empty sentinel so a stale extent
     // never lingers on the next document open.
     bridge.set_graph_content_x(0.0);
