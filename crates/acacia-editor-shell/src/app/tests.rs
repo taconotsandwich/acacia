@@ -5785,6 +5785,91 @@ fn graph_drag_preview_snaps_transiently_without_committing() {
     );
 }
 
+/// The on-node rows (ports + property rows) must ride the live node drag. Because
+/// mid-drag never reprojects (that would rebuild the for-loop items and drop the
+/// drag TouchArea's pointer capture), the node body follows the snapped preview
+/// while the rows -- placed from static model geometry -- would otherwise stay at
+/// their resting spots until release. The fix stamps the grabbed node's surface
+/// position on pointer-down and applies the same snapped surface delta to each row,
+/// keyed per node-id so only the grabbed node's rows travel.
+#[test]
+fn graph_port_and_property_rows_follow_the_live_node_drag() {
+    let panel = include_str!("../../ui/panels/graph.slint");
+
+    // The delta is derived from the same snapped preview the node body follows
+    // (snap-authored + origin), zeroed while nothing is grabbed.
+    assert!(
+        panel.contains(
+            "EditorBridge.graph-snap-authored-x + EditorBridge.graph-origin-x - root.drag-start-sx"
+        ),
+        "the follow delta must measure the snapped surface offset the body follows"
+    );
+    assert!(
+        panel.contains(
+            "EditorBridge.graph-snap-authored-y + EditorBridge.graph-origin-y - root.drag-start-sy"
+        ),
+        "the follow delta must measure the snapped surface offset on both axes"
+    );
+
+    // Pointer-down stamps the grabbed node's resting surface position. Bounded to
+    // the same down branch the defer-selection invariant scans.
+    let drag_start = panel
+        .find("// Keep pointer-down entirely local.")
+        .expect("Graph drag must document its pointer-capture boundary");
+    let release = panel[drag_start..]
+        .find("} else if (root.drag-node-id == node.id")
+        .map(|offset| drag_start + offset)
+        .expect("Graph drag must have a release branch");
+    let pointer_down = &panel[drag_start..release];
+    assert!(
+        pointer_down.contains("root.drag-start-sx = node.x;"),
+        "pointer-down must stamp the grabbed node's resting surface x"
+    );
+    assert!(
+        pointer_down.contains("root.drag-start-sy = node.y;"),
+        "pointer-down must stamp the grabbed node's resting surface y"
+    );
+
+    // The port loop applies the delta to x and y, keyed on port.node-id so only the
+    // grabbed node's ports travel. Bounded from the port overlay to the property
+    // rows.
+    let port_start = panel
+        .find("// Ports sit above node drag handles.")
+        .expect("the port overlay must be present");
+    let port_end = panel[port_start..]
+        .find("// Native node property rows")
+        .map(|offset| port_start + offset)
+        .expect("the property rows must follow the port overlay");
+    let port_loop = &panel[port_start..port_end];
+    assert!(
+        port_loop.contains("root.drag-node-id == port.node-id ? root.drag-delta-sx : 0"),
+        "the port cell x must follow the drag delta keyed on port.node-id"
+    );
+    assert!(
+        port_loop.contains("root.drag-node-id == port.node-id ? root.drag-delta-sy : 0"),
+        "the port cell y must follow the drag delta keyed on port.node-id"
+    );
+
+    // The property loop applies the same delta, keyed on prop.node-id. Bounded from
+    // the property rows marker to the row-separator inside the row body.
+    let prop_start = panel
+        .find("// Native node property rows")
+        .expect("the property rows must be present");
+    let prop_end = panel[prop_start..]
+        .find("// Row separator along the bottom edge.")
+        .map(|offset| prop_start + offset)
+        .expect("the property row body must declare its separator");
+    let prop_loop = &panel[prop_start..prop_end];
+    assert!(
+        prop_loop.contains("root.drag-node-id == prop.node-id ? root.drag-delta-sx : 0"),
+        "the property row x must follow the drag delta keyed on prop.node-id"
+    );
+    assert!(
+        prop_loop.contains("root.drag-node-id == prop.node-id ? root.drag-delta-sy : 0"),
+        "the property row y must follow the drag delta keyed on prop.node-id"
+    );
+}
+
 /// The drag-to-connect gesture obeys the same capture invariant as the node
 /// drag: a press on a port arms only local state, the moved handler streams the
 /// preview without touching the bridge, and the connection is committed solely

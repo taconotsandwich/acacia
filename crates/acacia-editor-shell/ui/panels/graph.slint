@@ -97,6 +97,29 @@ export component GraphPanel inherits Rectangle {
     property <bool> drag-moved: false;
     property <bool> drag-select-additive: false;
 
+    // On-node row follow. Mid-drag NEVER reprojects (a reprojection would rebuild
+    // the for-loop items and destroy the drag TouchArea's pointer capture), so the
+    // node body and header slide with the snapped preview while the ports and
+    // property rows -- placed straight from static model geometry -- would sit at
+    // their resting spots until the release commit reprojects and snaps them into
+    // place. drag-start-sx/sy stamp the grabbed node's projected surface position
+    // at press; drag-delta-sx/sy is the live surface-space offset the body has
+    // travelled since. It reads 0 at press (snap-authored is seeded to
+    // node.x - origin in the down branch, so snap-authored + origin == node.x ==
+    // drag-start) and then tracks the SNAPPED preview the moved handler streams --
+    // exactly the position the node body follows. The row loops add it keyed per
+    // node-id, so only the grabbed node's rows travel and every other node holds
+    // still. Wires stay put mid-drag by design: their path commands are baked
+    // Rust-side and rebuild on the release reprojection.
+    property <float> drag-start-sx: 0;
+    property <float> drag-start-sy: 0;
+    property <float> drag-delta-sx: root.drag-node-id == ""
+        ? 0
+        : EditorBridge.graph-snap-authored-x + EditorBridge.graph-origin-x - root.drag-start-sx;
+    property <float> drag-delta-sy: root.drag-node-id == ""
+        ? 0
+        : EditorBridge.graph-snap-authored-y + EditorBridge.graph-origin-y - root.drag-start-sy;
+
     // Group/note/edge press, recorded locally by the nav TouchArea. Nodes and
     // ports own their own TouchAreas above nav, so nav only ever presses a
     // group/note/edge here (or empty canvas, which arms the marquee instead). The
@@ -975,6 +998,12 @@ export component GraphPanel inherits Rectangle {
                             // un-dragged release; graph-move-node selects the
                             // moved node inside the same service refresh.
                             root.drag-node-id = node.id;
+                            // Stamp the grabbed node's resting surface position so
+                            // the on-node rows (ports + property rows) can follow the
+                            // same snapped preview the body follows; drag-delta-sx/sy
+                            // measure their offset from here.
+                            root.drag-start-sx = node.x;
+                            root.drag-start-sy = node.y;
                             // Seed the snapped-authored preview to the node's
                             // resting authored position and clear any stale guides;
                             // the moved handler refreshes both as the drag streams.
@@ -1102,8 +1131,13 @@ export component GraphPanel inherits Rectangle {
                         self.tip-ready = false;
                     }
                 }
-                x: root.pan-x + port.x * root.zoom * 1px;
-                y: root.pan-y + port.y * root.zoom * 1px;
+                // Follow the grabbed node's live drag: mid-drag never reprojects, so
+                // the port cell adds the body's snapped surface offset (drag-delta)
+                // when this port belongs to the dragged node, else it stays put.
+                x: root.pan-x + (port.x
+                    + (root.drag-node-id == port.node-id ? root.drag-delta-sx : 0)) * root.zoom * 1px;
+                y: root.pan-y + (port.y
+                    + (root.drag-node-id == port.node-id ? root.drag-delta-sy : 0)) * root.zoom * 1px;
                 width: Math.max(10px, port.width * root.zoom * 1px);
                 height: Math.max(10px, port.height * root.zoom * 1px);
                 // Circle whose visual state layers by priority: a pending arm (or
@@ -1272,8 +1306,13 @@ export component GraphPanel inherits Rectangle {
                 width: 100%;
                 height: 100%;
                 for prop in EditorBridge.graph-property-rows: prop-row := Rectangle {
-                    x: root.pan-x + prop.x * root.zoom * 1px;
-                    y: root.pan-y + prop.y * root.zoom * 1px;
+                    // Same live-drag follow as the ports above: mid-drag never
+                    // reprojects, so a property row on the grabbed node rides the
+                    // body's snapped surface offset (drag-delta), keyed on node-id.
+                    x: root.pan-x + (prop.x
+                        + (root.drag-node-id == prop.node-id ? root.drag-delta-sx : 0)) * root.zoom * 1px;
+                    y: root.pan-y + (prop.y
+                        + (root.drag-node-id == prop.node-id ? root.drag-delta-sy : 0)) * root.zoom * 1px;
                     width: prop.width * root.zoom * 1px;
                     height: GraphMetrics.property-row-height * root.zoom;
 
