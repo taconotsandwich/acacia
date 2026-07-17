@@ -40,6 +40,8 @@
 
 #[cfg(feature = "render")]
 pub mod atlas_upload;
+#[cfg(feature = "render")]
+mod camera_viewport;
 #[cfg(feature = "physics-2d")]
 pub mod collision;
 #[cfg(feature = "render")]

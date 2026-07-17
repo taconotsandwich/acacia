@@ -12,12 +12,11 @@
 //! the camera, not as a parent of decorations.
 
 use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Component, Resource};
 use glam::Vec2;
 
-use crate::camera2d::Camera2D;
+use crate::camera_selection::active_camera2d_with_transform;
 use crate::sort::ParallaxLayer;
 
 /// World-space offset applied to a parallax-tagged sprite at instance-emit
@@ -37,40 +36,16 @@ impl Resource for ParallaxOffsetScratch {}
 /// Picks the active 2D camera's world position and writes `ParallaxOffset`
 /// for every entity that has both `ParallaxLayer` and `GlobalTransform2D`.
 ///
-/// Active-camera selection mirrors the 3D side: highest `Camera2D.priority`
-/// wins; ties broken by entity-iteration order. With no Camera2D entity in
-/// the world the system early-returns without touching components.
+/// Active-camera selection uses highest priority, then lowest entity index.
+/// With no Camera2D entity in the world the system early-returns without
+/// touching components.
 pub fn parallax_offset_system(world: &mut World) {
-    let camera_tid = ComponentTypeId::of::<Camera2D>();
-    let transform_tid = ComponentTypeId::of::<GlobalTransform2D>();
     let parallax_tid = ComponentTypeId::of::<ParallaxLayer>();
 
-    let mut camera_position: Option<(Vec2, i32)> = None;
-    for table in world.archetypes().tables_iter() {
-        if !(table.has_component(camera_tid) && table.has_component(transform_tid)) {
-            continue;
-        }
-        for &entity in table.entities() {
-            let Some(cam) = world.get_component::<Camera2D>(entity).copied() else {
-                continue;
-            };
-            if !cam.enabled {
-                continue;
-            }
-            let Some(transform) = world.get_component::<GlobalTransform2D>(entity).copied() else {
-                continue;
-            };
-            if camera_position
-                .map(|(_, prio)| cam.priority > prio)
-                .unwrap_or(true)
-            {
-                camera_position = Some((transform.position, cam.priority));
-            }
-        }
-    }
-    let Some((cam_pos, _)) = camera_position else {
+    let Some((_, _, camera_transform)) = active_camera2d_with_transform(world) else {
         return;
     };
+    let cam_pos = camera_transform.position;
 
     let mut targets = world
         .get_resource_mut::<ParallaxOffsetScratch>()
@@ -100,6 +75,8 @@ mod tests {
     use super::*;
     use acacia_ecs::transform2d::GlobalTransform2D;
     use acacia_ecs::world::World;
+
+    use crate::camera2d::Camera2D;
 
     fn make_global(pos: Vec2) -> GlobalTransform2D {
         GlobalTransform2D {

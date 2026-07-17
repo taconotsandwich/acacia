@@ -25,6 +25,8 @@ pub mod camera2d;
 #[cfg(feature = "render")]
 pub mod camera2d_serde;
 #[cfg(feature = "render")]
+pub mod camera_selection;
+#[cfg(feature = "render")]
 pub mod frame_prep;
 #[cfg(feature = "render")]
 pub mod instance;
@@ -78,6 +80,10 @@ pub use camera2d::{
     active_camera2d_background, active_camera2d_clear_color, screen_to_world, srgb_to_linear,
     sync_camera2d_projection_system, viewport_rect, viewport_rect_from_transform, world_to_screen,
     Camera2D, ScreenSize, DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_ZOOM,
+};
+#[cfg(feature = "render")]
+pub use camera_selection::{
+    active_camera2d, active_camera2d_with_transform, select_active_camera2d,
 };
 #[cfg(feature = "render")]
 pub use frame_prep::{
@@ -142,3 +148,6 @@ pub use units::{PixelsPerUnit, DEFAULT_PIXELS_PER_UNIT};
 pub use view_uniform::{build_view_projection, SpriteViewBuffer};
 #[cfg(feature = "render")]
 pub use visibility::VisibilityBitset2D;
+
+#[cfg(all(test, feature = "render"))]
+mod camera_selection_regression;

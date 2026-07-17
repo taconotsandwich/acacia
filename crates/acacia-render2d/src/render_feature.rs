@@ -33,9 +33,10 @@ use glam::Vec2;
 use crate::animation::Animator2D;
 use crate::atlas_upload::SpriteAtlasTextures;
 use crate::camera2d::{
-    active_camera2d_background, active_camera2d_clear_color, viewport_rect, Camera2D,
-    PixelsPerUnit, ScreenSize,
+    active_camera2d_background, active_camera2d_clear_color, viewport_rect, PixelsPerUnit,
+    ScreenSize,
 };
+use crate::camera_selection::active_camera2d_with_transform;
 use crate::instance::{
     pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16, SpriteInstance,
 };
@@ -104,7 +105,7 @@ pub(crate) struct SpriteCollectScratch {
 /// Collect all visible sprites from the world into a sorted draw list.
 ///
 /// Steps:
-/// 1. Pick the active `Camera2D` (highest priority) and compute its
+/// 1. Pick the active `Camera2D` (highest priority, then lower entity index) and compute its
 ///    viewport rect.
 /// 2. Build a `(AssetId → atlas_index)` map across the frame, ordered by
 ///    sorted `AssetId` for determinism. Caps at 16M atlases per frame.
@@ -134,7 +135,6 @@ pub(crate) fn collect_sprites_into(
     scratch.atlas_index_by_id.clear();
     scratch.sprites_with_entity.clear();
 
-    let camera_tid = TypedComponentTypeId::<Camera2D>::of();
     let transform_tid = TypedComponentTypeId::<GlobalTransform2D>::of();
     let renderer_tid = TypedComponentTypeId::<SpriteRenderer2D>::of();
 
@@ -197,35 +197,11 @@ pub(crate) fn collect_sprites_into(
         canonical.get()
     };
 
-    // 1. Active camera (highest priority).
-    let mut active_camera: Option<(Camera2D, Vec2)> = None;
-    for table in world.archetypes().tables_iter() {
-        if !(table.has_component(camera_tid.raw()) && table.has_component(transform_tid.raw())) {
-            continue;
-        }
-        for &entity in table.entities() {
-            let Some(cam) = world.get_component_with_id(entity, camera_tid).copied() else {
-                continue;
-            };
-            if !cam.enabled {
-                continue;
-            }
-            let Some(transform) = world.get_component_with_id(entity, transform_tid).copied()
-            else {
-                continue;
-            };
-            if active_camera
-                .as_ref()
-                .map(|(c, _)| cam.priority > c.priority)
-                .unwrap_or(true)
-            {
-                active_camera = Some((cam, transform.position));
-            }
-        }
-    }
-    let Some((cam2d, cam_pos)) = active_camera else {
+    // 1. Active camera (highest priority, then lowest entity index).
+    let Some((_, cam2d, camera_transform)) = active_camera2d_with_transform(world) else {
         return;
     };
+    let cam_pos = camera_transform.position;
     let viewport = viewport_rect(&cam2d, cam_pos, &screen, &ppu);
 
     // 2. Collect candidate entities first; we need the full set to build the

@@ -1,0 +1,198 @@
+use std::cmp::Ordering;
+
+use acacia_core::{AssetId, ComponentTypeId, Entity};
+use acacia_ecs::{GlobalTransform2D, World};
+use acacia_loader::Handle;
+use glam::Vec2;
+
+use crate::animation::Animator2D;
+use crate::camera2d::{active_camera2d_background, Camera2D, PixelsPerUnit, ScreenSize};
+use crate::camera_selection::{active_camera2d_with_transform, compare_camera2d_candidates};
+use crate::parallax::{parallax_offset_system, ParallaxOffset};
+use crate::render_feature::collect_sprites;
+use crate::renderer::SpriteRenderer2D;
+use crate::sort::{IsometricSort, ParallaxLayer, YSort};
+use crate::sprite_asset::{Sprite, TextureAtlas};
+use crate::view_uniform::active_sprite_view_data;
+use crate::Rect2;
+
+#[derive(acacia_ecs::Component)]
+struct DifferentCameraArchetype;
+
+struct CameraFixture {
+    world: World,
+    lower: Entity,
+    higher: Entity,
+    lower_position: Vec2,
+    lower_background: [f32; 4],
+}
+
+fn transform(position: Vec2) -> GlobalTransform2D {
+    GlobalTransform2D {
+        position,
+        ..GlobalTransform2D::default()
+    }
+}
+
+fn camera(position_color: [f32; 4], priority: i32) -> Camera2D {
+    Camera2D {
+        background_color: position_color,
+        priority,
+        ..Camera2D::default()
+    }
+}
+
+fn equal_priority_camera_fixture() -> CameraFixture {
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<DifferentCameraArchetype>("DifferentCameraArchetype");
+    world.register_component::<SpriteRenderer2D>("SpriteRenderer2D");
+    world.register_component::<Animator2D>("Animator2D");
+    world.register_component::<ParallaxOffset>("ParallaxOffset");
+    world.register_component::<ParallaxLayer>("ParallaxLayer");
+    world.register_component::<YSort>("YSort");
+    world.register_component::<IsometricSort>("IsometricSort");
+    world.insert_resource(ScreenSize {
+        width: 200,
+        height: 100,
+    });
+    world.insert_resource(PixelsPerUnit(10.0));
+
+    let lower_position = Vec2::new(2.0, 3.0);
+    let lower_background = [0.1, 0.2, 0.3, 1.0];
+    let lower = world.spawn();
+    world.add_component(lower, camera(lower_background, 7));
+    world.add_component(lower, transform(lower_position));
+    world.add_component(lower, DifferentCameraArchetype);
+
+    let higher = world.spawn();
+    world.add_component(higher, camera([0.8, 0.7, 0.6, 1.0], 7));
+    world.add_component(higher, transform(Vec2::new(50.0, 60.0)));
+
+    assert!(lower.index() < higher.index());
+    CameraFixture {
+        world,
+        lower,
+        higher,
+        lower_position,
+        lower_background,
+    }
+}
+
+fn camera_iteration_order(world: &World) -> Vec<Entity> {
+    let camera = ComponentTypeId::of::<Camera2D>();
+    let transform = ComponentTypeId::of::<GlobalTransform2D>();
+    world
+        .archetypes()
+        .tables_iter()
+        .filter(|table| table.has_component(camera) && table.has_component(transform))
+        .flat_map(|table| table.entities().iter().copied())
+        .collect()
+}
+
+fn loaded_sprite() -> Handle<Sprite> {
+    let atlas = Handle::<TextureAtlas>::new(AssetId::new());
+    atlas.set_loading();
+    atlas.set_loaded(TextureAtlas {
+        width: 64,
+        height: 64,
+        ..TextureAtlas::default()
+    });
+    let sprite = Handle::<Sprite>::new(AssetId::new());
+    sprite.set_loading();
+    sprite.set_loaded(Sprite::from_atlas(
+        atlas,
+        Rect2::new(Vec2::ZERO, Vec2::splat(64.0)),
+        Vec2::splat(0.5),
+        100.0,
+    ));
+    sprite
+}
+
+#[test]
+fn camera_candidate_order_prefers_priority_then_lower_index() {
+    let low_index = Entity::new(2, 1);
+    let high_index = Entity::new(9, 1);
+    let priority_7 = camera([0.0; 4], 7);
+    let priority_8 = camera([0.0; 4], 8);
+
+    assert_eq!(
+        compare_camera2d_candidates(low_index, &priority_7, high_index, &priority_7),
+        Ordering::Greater
+    );
+    assert_eq!(
+        compare_camera2d_candidates(high_index, &priority_8, low_index, &priority_7),
+        Ordering::Greater
+    );
+}
+
+#[test]
+fn equal_priority_cameras_keep_render2d_consumers_in_sync_across_archetypes() {
+    let CameraFixture {
+        mut world,
+        lower,
+        higher,
+        lower_position,
+        lower_background,
+    } = equal_priority_camera_fixture();
+
+    assert_eq!(camera_iteration_order(&world), vec![higher, lower]);
+    assert_eq!(
+        active_camera2d_with_transform(&world).map(|(entity, _, _)| entity),
+        Some(lower)
+    );
+    assert_eq!(active_camera2d_background(&world), Some(lower_background));
+
+    let screen = *world.resource::<ScreenSize>();
+    let ppu = *world.resource::<PixelsPerUnit>();
+    let (view, _) = active_sprite_view_data(&world, &screen, &ppu).expect("sprite view");
+    assert_eq!(view.entity, Some(lower));
+
+    let sprite = world.spawn();
+    world.add_component(sprite, SpriteRenderer2D::new(loaded_sprite()));
+    world.add_component(sprite, transform(lower_position));
+    assert_eq!(collect_sprites(&world).sprites.len(), 1);
+
+    let parallax = world.spawn();
+    world.add_component(
+        parallax,
+        ParallaxLayer {
+            scroll_factor: Vec2::new(0.5, 0.25),
+        },
+    );
+    world.add_component(parallax, transform(Vec2::ZERO));
+    parallax_offset_system(&mut world);
+    assert_eq!(
+        world
+            .get_component::<ParallaxOffset>(parallax)
+            .map(|offset| offset.0),
+        Some(lower_position * Vec2::new(0.5, 0.25))
+    );
+}
+
+#[cfg(feature = "lighting-2d")]
+#[test]
+fn equal_priority_light2d_viewport_agrees_across_archetypes() {
+    use acacia_ecs::{IntoSystem, System};
+    use acacia_light2d::{Light2DActive, Light2DViewport};
+
+    let CameraFixture {
+        mut world,
+        lower,
+        higher,
+        lower_position,
+        ..
+    } = equal_priority_camera_fixture();
+    assert_eq!(camera_iteration_order(&world), vec![higher, lower]);
+    world.insert_resource(Light2DActive);
+    world.insert_resource(Light2DViewport::default());
+
+    let mut system = crate::light2d_viewport::prepare_light2d_viewport_system.into_system();
+    system.initialize(&mut world);
+    system.run(&mut world);
+
+    let viewport = world.resource::<Light2DViewport>();
+    assert_eq!(viewport.cam_uniform[0], lower_position.x);
+    assert_eq!(viewport.cam_uniform[1], lower_position.y);
+}

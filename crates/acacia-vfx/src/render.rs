@@ -55,8 +55,6 @@ use std::collections::{HashMap, HashSet};
 use acacia_app::App;
 use acacia_core::{AssetRef, ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;
-#[cfg(feature = "particles2d")]
-use acacia_ecs::GlobalTransform2D;
 use acacia_ecs::{GlobalTransform3D, Phase};
 use acacia_gpu::GpuDevice;
 use acacia_loader::AssetServer;
@@ -65,7 +63,9 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{Camera3D, CurrentRenderCamera};
 #[cfg(feature = "particles2d")]
-use acacia_render2d::{build_view_projection, Camera2D, PixelsPerUnit, ScreenSize};
+use acacia_render2d::{
+    active_camera2d_with_transform, build_view_projection, Camera2D, PixelsPerUnit, ScreenSize,
+};
 use bytemuck::{Pod, Zeroable};
 #[cfg(feature = "particles2d")]
 use glam::Vec2;
@@ -888,37 +888,11 @@ fn active_camera(world: &World) -> Option<(Camera3D, GlobalTransform3D)> {
     best
 }
 
-/// Pick the active 2D camera using the same highest-priority rule as the sprite
-/// renderer.
+/// Pick the active 2D camera using the same priority and entity-index rule as
+/// the sprite renderer.
 #[cfg(feature = "particles2d")]
 fn active_camera_2d(world: &World) -> Option<(Camera2D, Vec2)> {
-    let camera_tid = ComponentTypeId::of::<Camera2D>();
-    let transform_tid = ComponentTypeId::of::<GlobalTransform2D>();
-    let mut best: Option<(Camera2D, Vec2)> = None;
-    for table in world.archetypes().tables_iter() {
-        if !(table.has_component(camera_tid) && table.has_component(transform_tid)) {
-            continue;
-        }
-        for &entity in table.entities() {
-            let Some(cam) = world.get_component::<Camera2D>(entity).copied() else {
-                continue;
-            };
-            if !cam.enabled {
-                continue;
-            }
-            let Some(xf) = world.get_component::<GlobalTransform2D>(entity).copied() else {
-                continue;
-            };
-            if best
-                .as_ref()
-                .map(|(c, _)| cam.priority > c.priority)
-                .unwrap_or(true)
-            {
-                best = Some((cam, xf.position));
-            }
-        }
-    }
-    best
+    active_camera2d_with_transform(world).map(|(_, camera, transform)| (camera, transform.position))
 }
 
 /// Build the [`VfxViewUniform`] for a camera. Extracts the camera's world-space
