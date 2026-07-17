@@ -39,4 +39,3 @@ pub enum LeafKind {
     Task = 1,
     Action = 2,
 }
-
