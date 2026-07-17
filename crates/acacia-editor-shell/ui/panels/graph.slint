@@ -182,6 +182,19 @@ export component GraphPanel inherits Rectangle {
     property <length> create-screen-x: root.width / 2;
     property <length> create-screen-y: root.canvas-height / 2;
 
+    // Canvas-refocus pulse. The create/enum popovers live at the panel root, outside
+    // the `canvas` subtree, so a Slint id declared inside the canvas (its key scope,
+    // `focus-scope`) is unreachable by name from their close handlers. Each close site
+    // instead bumps the request counter after re-homing the window root; a Timer next
+    // to the canvas FocusScope runs while request != served and hands keyboard focus
+    // back to the canvas, so F/Space/Delete stay live the moment a popover closes.
+    // A `changed` callback on a mirror property was tried first and never fired live:
+    // nothing else read the mirror, and Slint evaluates bindings lazily, so the bump
+    // never propagated. The Timer's `running` binding reads both counters whenever
+    // bindings re-evaluate, which is what keeps the pulse observable.
+    property <int> canvas-refocus-request: 0;
+    property <int> canvas-refocus-served: 0;
+
     // Canvas-local pointer position captured when a context menu opens, so the
     // menu's own entries (e.g. Create Node) can act at the click point after the
     // native menu closes -- a MenuItem's activated handler cannot see the
@@ -279,10 +292,14 @@ export component GraphPanel inherits Rectangle {
         // Closing destroys the search FlatField before its deferred `changed
         // has-focus` blur can run, so the field's set-text-focus(false) +
         // restore-root-focus() never fire and the shared text-input-focused gate
-        // latches true (menu accelerators die, canvas keys go dead). Re-home focus
-        // on the window root -- its `changed has-focus` clears the gate -- exactly
-        // as the inspector's reference/component pickers do on close.
+        // latches true (menu accelerators die, canvas keys go dead). The pair
+        // re-homes the window root -- its `changed has-focus` clears the gate,
+        // exactly as the inspector's reference/component pickers do on close --
+        // THEN pulses the canvas refocus request so key focus returns to the canvas
+        // scope, keeping F/Space/Delete live instead of parking dead on the keyless
+        // window root (see `canvas-refocus-request`).
         EditorBridge.focus-window-root();
+        root.canvas-refocus-request += 1;
     }
 
     // Commit the highlighted palette entry (the Enter / implicit-accept path).
@@ -706,6 +723,20 @@ export component GraphPanel inherits Rectangle {
                     } else {
                         reject
                     }
+                }
+            }
+
+            // Serves the canvas-refocus pulse (see canvas-refocus-request): armed
+            // while a bump is unserved, the single tick reclaims keyboard focus for
+            // the canvas FocusScope and stamps the counter served, disarming itself
+            // until the next popover close. This element can name `focus-scope`
+            // (sibling scope) where the root-level close sites cannot.
+            Timer {
+                interval: 1ms;
+                running: root.canvas-refocus-request != root.canvas-refocus-served;
+                triggered => {
+                    root.canvas-refocus-served = root.canvas-refocus-request;
+                    focus-scope.focus();
                 }
             }
 
@@ -1734,13 +1765,16 @@ export component GraphPanel inherits Rectangle {
             height: 100%;
             // Click-outside close. The popover's create-nav FocusScope holds keyboard
             // focus on its search field while open; tearing it down leaves window focus
-            // parked on nothing (canvas F/Space/Delete keys die until the next click), so
-            // re-home the window root as the scrim closes, mirroring the popover's other
-            // closes. Clearing the pending port matches the canvas Escape close site.
+            // parked on nothing (canvas F/Space/Delete keys die until the next click). The
+            // pair re-homes the window root as the scrim closes (mirroring the popover's
+            // other closes), THEN returns key focus to the canvas scope so F/Space/Delete
+            // stay live -- the user clicked ON the canvas, so it should be key-live at
+            // once. Clearing the pending port matches the canvas Escape close site.
             clicked => {
                 root.create-open = false;
                 EditorBridge.graph-pending-port-id = "";
                 EditorBridge.focus-window-root();
+                root.canvas-refocus-request += 1;
             }
         }
         Rectangle {
@@ -1820,11 +1854,14 @@ export component GraphPanel inherits Rectangle {
                     }
                     // Escape abandons the popover without creating anything. Closing
                     // tears this field down before its deferred blur restores focus, so
-                    // re-home the window root here too (clears the latched
-                    // text-input-focused gate), matching create-node's close.
+                    // the pair re-homes the window root here too (clears the latched
+                    // text-input-focused gate), matching create-node's close, THEN returns
+                    // key focus to the canvas scope so F/Space/Delete stay live after the
+                    // close instead of parking dead on the keyless window root.
                     cancelled => {
                         root.create-open = false;
                         EditorBridge.focus-window-root();
+                        root.canvas-refocus-request += 1;
                     }
                 }
                 FlatButton {
@@ -1910,11 +1947,14 @@ export component GraphPanel inherits Rectangle {
             height: 100%;
             // Click-outside close. The popover's enum-nav FocusScope holds keyboard
             // focus while open; tearing it down leaves window focus parked on nothing
-            // (canvas F/Space/Delete keys die until the next click), so re-home the
-            // window root as the scrim closes, mirroring the create popover's closes.
+            // (canvas F/Space/Delete keys die until the next click). The pair re-homes the
+            // window root as the scrim closes (mirroring the create popover's closes), THEN
+            // returns key focus to the canvas scope so F/Space/Delete stay live -- the user
+            // clicked ON the canvas, so it should be key-live at once.
             clicked => {
                 EditorBridge.graph-enum-field-open = false;
                 EditorBridge.focus-window-root();
+                root.canvas-refocus-request += 1;
             }
         }
         Rectangle {
@@ -1968,10 +2008,13 @@ export component GraphPanel inherits Rectangle {
                         return accept;
                     } else if (event.text == Key.Escape) {
                         EditorBridge.graph-enum-field-open = false;
-                        // enum-nav (the popover's focus holder) is torn down on close,
-                        // so re-home the window root or focus is left parked on
-                        // nothing and the canvas keys go dead until the next click.
+                        // enum-nav (the popover's focus holder) is torn down on close, so
+                        // the pair re-homes the window root -- or focus is left parked on
+                        // nothing and the canvas keys go dead until the next click -- THEN
+                        // returns key focus to the canvas scope so F/Space/Delete stay live
+                        // after the close instead of parking dead on the keyless root.
                         EditorBridge.focus-window-root();
+                        root.canvas-refocus-request += 1;
                         return accept;
                     }
                     return reject;

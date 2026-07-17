@@ -6432,9 +6432,25 @@ fn graph_create_search_filters_transiently_and_creates_through_the_existing_path
 /// re-home the window root -- `EditorBridge.focus-window-root()` in Slint, or
 /// `window.invoke_give_root_focus()` for the Rust-owned enum close -- so the root
 /// scope's `changed has-focus` clears the gate, mirroring the inspector's
-/// reference/component pickers. The sole exception is the canvas FocusScope's own
-/// Escape branch: it fires only while that live scope holds focus, so a re-home
-/// there would merely steal canvas focus.
+/// reference/component pickers.
+///
+/// The window root itself handles no keys, so a re-home alone parks focus dead on
+/// it: the canvas F/Space/Delete keys stay unresponsive until the next click. Every
+/// Slint-side close site therefore PAIRS the re-home with a canvas-refocus pulse, in
+/// that order -- `focus-window-root()` first to clear the latch / re-arm the chain,
+/// then a `root.canvas-refocus-request += 1;` bump. The canvas FocusScope
+/// (`focus-scope`) is scoped to the `canvas` subtree and cannot be named from these
+/// root-level close handlers, so the sites cannot call `focus-scope.focus()` directly;
+/// they bump the root pulse instead, and a Timer beside the FocusScope (armed while
+/// request != served) calls focus-scope.focus() and stamps the counter served,
+/// handing key focus back to the canvas so the shortcuts stay live after the close.
+/// The Timer is load-bearing: a `changed` callback on a mirror property was tried
+/// first and never fired live -- nothing read the mirror, and Slint evaluates
+/// bindings lazily, so the bump never propagated. The Timer's `running` binding is
+/// what keeps the pulse observed. The sole exception is the canvas FocusScope's own
+/// Escape branch: it fires only while that live scope holds focus, so it must NOT
+/// re-home (that would merely steal canvas focus). The Rust-owned enum-select close
+/// cannot reach the pulse either, so it re-homes only.
 #[test]
 fn graph_popover_close_paths_restore_window_focus() {
     let panel = include_str!("../../ui/panels/graph.slint");
@@ -6450,6 +6466,57 @@ fn graph_popover_close_paths_restore_window_focus() {
         });
         &tail[..end]
     }
+
+    // A Slint-side close site must re-home the window root and THEN return key focus
+    // to the canvas scope -- `focus-window-root()` before the `canvas-refocus-request`
+    // bump -- or the canvas keys park dead on the keyless window root after the close.
+    // The close sites live at the panel root, outside the `canvas` subtree, so they
+    // cannot name the canvas-scoped `focus-scope` directly; they bump the root refocus
+    // pulse instead, which the canvas FocusScope mirrors and reacts to with self.focus().
+    fn returns_key_focus_to_canvas(site: &str, label: &str) {
+        let rehome = site
+            .find("EditorBridge.focus-window-root();")
+            .unwrap_or_else(|| {
+                panic!("{label} must re-home the window root via EditorBridge.focus-window-root()")
+            });
+        let refocus = site
+            .find("root.canvas-refocus-request += 1;")
+            .unwrap_or_else(|| {
+                panic!(
+                    "{label} must return key focus to the canvas by bumping \
+                 root.canvas-refocus-request so F/Space/Delete stay live after the close"
+                )
+            });
+        assert!(
+            rehome < refocus,
+            "{label} must call focus-window-root() BEFORE bumping canvas-refocus-request -- \
+             re-home the root to clear the latch, then pulse key focus back to the canvas"
+        );
+    }
+
+    // The shared indirection: `focus-scope` is scoped to the `canvas` subtree, so the
+    // root-level close sites cannot name it. They bump the root `canvas-refocus-request`
+    // pulse; a Timer beside the FocusScope runs while the bump is unserved, reclaims
+    // key focus for the canvas, and stamps the counter served. NOT a `changed` mirror:
+    // that variant never fired live because nothing observed the lazily-bound mirror.
+    assert!(
+        panel.contains("property <int> canvas-refocus-request:"),
+        "graph.slint must declare the canvas-refocus-request pulse the close sites bump"
+    );
+    assert!(
+        panel.contains("property <int> canvas-refocus-served:"),
+        "graph.slint must declare the canvas-refocus-served stamp the pulse Timer writes"
+    );
+    let refocus_serve = between(
+        panel,
+        "running: root.canvas-refocus-request != root.canvas-refocus-served;",
+        "}",
+    );
+    assert!(
+        refocus_serve.contains("root.canvas-refocus-served = root.canvas-refocus-request;")
+            && refocus_serve.contains("focus-scope.focus();"),
+        "the refocus Timer must stamp the pulse served and hand key focus to focus-scope"
+    );
 
     // (1) create-node(kind): the row-click / `+` button / Enter commit path closes
     // the popover, destroying the focused search FlatField.
@@ -6467,6 +6534,7 @@ fn graph_popover_close_paths_restore_window_focus() {
         "create-node must re-home window focus after closing -- the destroyed search \
              FlatField never blurs, so text-input-focused would latch true"
     );
+    returns_key_focus_to_canvas(create_node, "create-node");
 
     // The search field block hosts the open path and the cancelled (Escape) close.
     let search_field = between(panel, "search-field := FlatField", "FlatButton {");
@@ -6492,6 +6560,7 @@ fn graph_popover_close_paths_restore_window_focus() {
             && cancelled.contains("EditorBridge.focus-window-root();"),
         "the search field cancelled handler must re-home window focus on close"
     );
+    returns_key_focus_to_canvas(cancelled, "the search field cancelled handler");
 
     // (4a) create scrim: a click outside the create popover closes it. Mirrors the
     // enum scrim -- a full-size TouchArea sitting BEFORE the popover Rectangle (the
@@ -6525,6 +6594,7 @@ fn graph_popover_close_paths_restore_window_focus() {
              window-root re-home (the search field never blurs, so text-input-focused \
              would latch true)"
     );
+    returns_key_focus_to_canvas(create_scrim, "the create scrim's click-outside close");
 
     // (4b) enum scrim: a click outside the enum popover closes it (the enum-nav
     // FocusScope holds focus, so it too parks on nothing without a re-home).
@@ -6538,6 +6608,7 @@ fn graph_popover_close_paths_restore_window_focus() {
             && enum_scrim.contains("EditorBridge.focus-window-root();"),
         "the enum scrim's click-outside close must re-home window focus"
     );
+    returns_key_focus_to_canvas(enum_scrim, "the enum scrim's click-outside close");
 
     // (5) enum-nav Escape branch: bounded to the enum-nav FocusScope, above its rows.
     let enum_nav = between(
@@ -6557,6 +6628,7 @@ fn graph_popover_close_paths_restore_window_focus() {
             && enum_escape.contains("EditorBridge.focus-window-root();"),
         "the enum-nav Escape close must re-home window focus"
     );
+    returns_key_focus_to_canvas(enum_escape, "the enum-nav Escape close");
 
     // Documented exception: the canvas FocusScope's Escape branch fires only while
     // that live scope holds focus, so it must NOT re-home (that would steal canvas
