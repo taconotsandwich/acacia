@@ -135,6 +135,21 @@ export component GraphPanel inherits Rectangle {
     // the same way a real wire does.
     property <float> wire-preview-tan: Math.clamp(Math.abs(root.wire-cursor-x - root.wire-from-x) * 0.5, 48, 180);
     property <float> wire-preview-sign: root.wire-from-dir == "output" ? 1 : -1;
+    // Drag-to-connect drop resolution, published by the port loop below as the
+    // wire cursor streams. wire-hover-port-id is the port the cursor is inside
+    // (empty over empty canvas); wire-hover-compatible mirrors the same
+    // type/topology gate the preview tints with (different node, opposite
+    // direction, matching data type). The port rect the loop tests is the exact
+    // one graph-hit-test uses, so the release path can gate the connect
+    // Slint-side without a bridge round trip and always agree with the service.
+    property <string> wire-hover-port-id;
+    property <bool> wire-hover-compatible: false;
+    // Transient rejection flash. On an incompatible drop the release path stamps
+    // the refused port's id here; wire-reject-timer clears it a few hundred ms
+    // later, so each port cell can ring itself in the error token for one beat.
+    // Only the type/topology mismatch the Slint side can already see lands here;
+    // capacity and other service-side refusals stay silent (out of scope).
+    property <string> wire-reject-port-id;
 
     // Marquee (rubber-band) selection. Pure Slint-local state; nothing crosses
     // the bridge until release. Armed on a left press over EMPTY canvas (a press
@@ -1054,6 +1069,31 @@ export component GraphPanel inherits Rectangle {
                     && port.node-id != root.wire-from-node
                     && port.direction != root.wire-from-dir
                     && port.type-key == root.wire-from-type;
+                // While a wire drag is live, publish the port the cursor is inside
+                // (and its compatibility) up to root so the release path can gate
+                // the connect without touching the bridge. The rect tested here is
+                // byte-for-byte the one graph-hit-test classifies against --
+                // project() derives this row's geometry and element_rects from the
+                // same GraphRect, and ports never overlap and outrank every other
+                // kind -- so this Slint-side target always matches the service's.
+                property <bool> wire-cursor-over: root.wire-drag-active
+                    && root.wire-cursor-x >= port.x
+                    && root.wire-cursor-x <= port.x + port.width
+                    && root.wire-cursor-y >= port.y
+                    && root.wire-cursor-y <= port.y + port.height;
+                changed wire-cursor-over => {
+                    if (self.wire-cursor-over) {
+                        root.wire-hover-port-id = port.id;
+                        root.wire-hover-compatible = self.wire-compatible;
+                    } else if (root.wire-hover-port-id == port.id) {
+                        root.wire-hover-port-id = "";
+                        root.wire-hover-compatible = false;
+                    }
+                }
+                // True for the beat this port spends flashing after refusing an
+                // incompatible drop (release path stamps root.wire-reject-port-id,
+                // wire-reject-timer clears it).
+                property <bool> wire-rejected: root.wire-reject-port-id == port.id;
                 // Set true once the pointer has dwelt long enough to reveal the
                 // type tooltip; reset the moment the hover ends.
                 property <bool> tip-ready: false;
@@ -1075,10 +1115,16 @@ export component GraphPanel inherits Rectangle {
                     : port.connected
                         ? port.tint
                         : Theme.field-bg;
-                border-width: port-touch.has-hover || self.wire-compatible ? 2px : 1.5px;
-                border-color: port-touch.has-hover || port.selected
-                    || self.wire-compatible || self.wire-source
-                    ? Theme.accent : port.tint;
+                // A rejected drop rings the port in the error token for a beat; it
+                // outranks the hover/compat accent so the refusal reads at a glance.
+                // The animate block below eases the ring in and back out, so the
+                // flash is a brief pulse rather than a hard flip.
+                border-width: self.wire-rejected ? 3px
+                    : port-touch.has-hover || self.wire-compatible ? 2px : 1.5px;
+                border-color: self.wire-rejected ? Theme.error-text
+                    : port-touch.has-hover || port.selected
+                        || self.wire-compatible || self.wire-source
+                        ? Theme.accent : port.tint;
                 border-radius: self.width / 2;
                 // Dim ports that cannot receive the wire so the valid targets read
                 // instantly; the source and every compatible port stay solid.
@@ -1131,16 +1177,26 @@ export component GraphPanel inherits Rectangle {
                             && (event.kind == PointerEventKind.up
                                 || event.kind == PointerEventKind.cancel)) {
                             if (event.kind == PointerEventKind.up && root.wire-drag-active) {
-                                // Drag-to-connect: classify the port under the
-                                // release point and ask the service to connect. The
-                                // service is the sole validity gate (opposite
-                                // direction, matching data type, spare capacity), so
-                                // an incompatible or empty drop is simply rejected.
-                                // All committing happens on THIS release.
-                                EditorBridge.graph-hit-test(root.wire-cursor-x, root.wire-cursor-y);
-                                if (EditorBridge.graph-hover-kind == "port") {
+                                // Drag-to-connect resolves against the port the wire
+                                // cursor is over -- root.wire-hover-port-id, published
+                                // by the port loop from the exact rect graph-hit-test
+                                // classifies against, with wire-hover-compatible
+                                // mirroring the same type/topology gate the preview
+                                // tints with. The service still owns the final
+                                // capacity check, but a type/topology mismatch is
+                                // decided here and never crosses the bridge: instead
+                                // of silently doing nothing it flashes the port. All
+                                // committing happens on THIS release.
+                                if (root.wire-hover-compatible) {
+                                    // Compatible target: commit the connection.
                                     EditorBridge.graph-connect-ports(
-                                        root.wire-from-port, EditorBridge.graph-hover-id);
+                                        root.wire-from-port, root.wire-hover-port-id);
+                                } else if (root.wire-hover-port-id != ""
+                                    && root.wire-hover-port-id != root.wire-from-port) {
+                                    // Dropped on an incompatible port (not the source
+                                    // itself, which stays a silent cancel): arm the
+                                    // transient reject flash and commit nothing.
+                                    root.wire-reject-port-id = root.wire-hover-port-id;
                                 }
                                 root.wire-drag-active = false;
                                 root.wire-drag-armed = false;
@@ -1911,5 +1967,15 @@ export component GraphPanel inherits Rectangle {
                 }
             }
         }
+    }
+
+    // Clears the drag-to-connect rejection flash. Driven purely by the property:
+    // an incompatible drop stamps wire-reject-port-id, which arms this timer; the
+    // single tick clears it (stopping the timer) so the port's red ring is a
+    // brief pulse. A fresh rejection simply re-arms the binding.
+    wire-reject-timer := Timer {
+        interval: 240ms;
+        running: root.wire-reject-port-id != "";
+        triggered => { root.wire-reject-port-id = ""; }
     }
 }

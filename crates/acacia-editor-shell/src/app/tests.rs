@@ -5840,6 +5840,74 @@ fn graph_wire_drag_commits_connection_only_on_release() {
     );
 }
 
+/// Drag-to-connect commits only when the Slint-side compatibility gate accepts
+/// the drop target. Dropping a wire on an incompatible port (a type/topology
+/// mismatch -- e.g. a color output onto a float input) must NOT cross the
+/// bridge: it stamps the transient wire-reject-port-id flash and commits
+/// nothing, closing the silent-rejection gap. Capacity and other service-side
+/// refusals stay silent by design -- only the mismatch the Slint side can
+/// already see (mirrored from the preview's wire-compatible tint) is flashed.
+#[test]
+fn graph_wire_drag_gates_connect_on_compatibility_and_flashes_rejects() {
+    let panel = include_str!("../../ui/panels/graph.slint");
+
+    // Bound the scan to the drag-to-connect release sub-branch: from its marker
+    // comment to the sub-threshold (click-then-click) release branch.
+    let start = panel
+        .find("// Drag-to-connect resolves against the port")
+        .expect("the drag-to-connect release branch must document its gate");
+    let end = panel[start..]
+        .find("} else if (event.kind == PointerEventKind.up) {")
+        .map(|offset| start + offset)
+        .expect("the sub-threshold release branch must follow the drag-to-connect one");
+    let region = &panel[start..end];
+
+    // The connect crosses the bridge exactly once in this branch, and only from
+    // behind the compatibility gate -- never on an unconditional port drop.
+    assert_eq!(
+        region.matches("EditorBridge.graph-connect-ports(").count(),
+        1,
+        "the drag-to-connect branch must commit at most one connection"
+    );
+    let gate = region
+        .find("if (root.wire-hover-compatible) {")
+        .expect("the connect must sit behind the wire-hover-compatible gate");
+    let connect = region
+        .find("EditorBridge.graph-connect-ports(")
+        .expect("the drag-to-connect branch must commit through the service gate");
+    assert!(
+        gate < connect,
+        "graph-connect-ports must be gated by the compatibility check, not fire on any port drop"
+    );
+
+    // The reject branch is purely local feedback: it stamps the transient flash
+    // id on the dropped port and touches nothing on the bridge (no commit, no
+    // reprojection, no hit-test) -- the whole point of a Slint-local fix.
+    let reject_start = region
+        .find("} else if (root.wire-hover-port-id != \"\"")
+        .expect("an incompatible drop must have a reject branch");
+    let reject = &region[reject_start..];
+    assert!(
+        reject.contains("root.wire-reject-port-id = root.wire-hover-port-id;"),
+        "the reject branch must arm the transient flash on the dropped port"
+    );
+    assert!(
+        !reject.contains("EditorBridge"),
+        "the reject branch must stay Slint-local -- no bridge calls on an incompatible drop"
+    );
+
+    // The flash is transient (a timer clears wire-reject-port-id so the ring is a
+    // brief pulse) and rendered as a ring in the theme error token.
+    assert!(
+        panel.contains("triggered => { root.wire-reject-port-id = \"\"; }"),
+        "a timer must clear the transient reject flash"
+    );
+    assert!(
+        panel.contains("self.wire-rejected ? Theme.error-text"),
+        "a rejected port must ring in the theme error token"
+    );
+}
+
 /// The marquee gesture obeys the same capture invariant as the node and wire
 /// drags: a press over empty canvas arms only local state, the moved handler
 /// tracks the band without crossing the bridge, and the set selection is
