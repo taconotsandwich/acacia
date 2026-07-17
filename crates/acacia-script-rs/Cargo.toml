@@ -32,3 +32,7 @@ uuid = { workspace = true }
 # The parallel-runner tests query the size of the same global rayon pool the
 # schedule executor dispatches on, to guard the real-overlap rendezvous assert.
 rayon = { workspace = true }
+# The deserialize-thunk integration test stages authored `#[field]` values as
+# the TLV wire bytes the runtime actually feeds the thunk, encoded with the same
+# codec the pack/staging path uses.
+acacia-scripting-core = { path = "../acacia-scripting-core" }
