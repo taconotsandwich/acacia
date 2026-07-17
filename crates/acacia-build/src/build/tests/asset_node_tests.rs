@@ -398,6 +398,107 @@ Speed = 4.0
         error.to_string().contains("without compiled field_map.bin"),
         "unexpected error: {error}"
     );
+    assert!(
+        error.to_string().contains("Game.Player"),
+        "error should name the offending managed script: {error}"
+    );
+}
+
+#[test]
+fn pack_native_only_scripted_node_without_field_map() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"[project]
+name = "native-pack"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    // A native (`<crate>::<Type>`) script with no C# csproj / field_map.bin.
+    std::fs::write(
+        project_dir.join("assets/worlds/main.acacia"),
+        r#"[node_file]
+id = "10000000-0000-0000-0000-000000000001"
+name = "native"
+format_version = 1
+
+[[node]]
+id = "20000000-0000-0000-0000-000000000001"
+name = "root"
+order = 0
+
+[node.scripts."my_game::Enemy"]
+speed = 9.0
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_pack_nodes(&ctx).expect("native-only scripted world packs without field_map.bin");
+
+    let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();
+    let roundtrip = acacia_node::binary::read_binary(&packed).unwrap();
+    let script = roundtrip.nodes[0].scripts["my_game::Enemy"]
+        .as_table()
+        .unwrap();
+    assert_eq!(script["speed"].as_float(), Some(9.0));
+}
+
+#[test]
+fn pack_mixed_managed_and_native_scripted_node_requires_field_map() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"[project]
+name = "mixed-pack"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    // One node carrying BOTH a native and a managed script: the managed entry
+    // still requires the compiled field map.
+    std::fs::write(
+        project_dir.join("assets/worlds/main.acacia"),
+        r#"[node_file]
+id = "10000000-0000-0000-0000-000000000001"
+name = "mixed"
+format_version = 1
+
+[[node]]
+id = "20000000-0000-0000-0000-000000000001"
+name = "root"
+order = 0
+
+[node.scripts."my_game::Enemy"]
+speed = 9.0
+
+[node.scripts."Game.Player"]
+Health = 100
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let error = step_pack_nodes(&ctx).expect_err("mixed managed+native worlds need compiled metadata");
+    assert!(
+        error.to_string().contains("without compiled field_map.bin"),
+        "unexpected error: {error}"
+    );
+    assert!(
+        error.to_string().contains("Game.Player"),
+        "error should name the offending managed script: {error}"
+    );
 }
 
 #[test]
