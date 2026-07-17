@@ -1195,6 +1195,15 @@ pub(crate) struct GraphHit {
 /// otherwise. Ports and nodes deliberately outrank the wire so grabbing a port
 /// that straddles a node edge is never stolen by a wire routed behind it. Same
 /// surface coordinate space as `graph_wire_at`; unit-testable without any UI.
+///
+/// Within a kind, overlapping rects resolve to the one painted on top. The
+/// Slint model pushes each kind's rows in ascending-id order (see the
+/// `sort_by_key(|.| .id)` passes in `project`) and a Slint `for` paints in
+/// model order, so the greatest-id row paints last and lands topmost. Node,
+/// group and note passes therefore pick the *greatest*-id covering rect, so a
+/// click lands on what the user sees, not on whatever is buried underneath.
+/// Ports keep first-match: they are the highest-priority kind and never
+/// overlap within a node, so their order is immaterial and cheaper left as-is.
 pub(crate) fn graph_hit_at(
     element_rects: &BTreeMap<GraphElementId, GraphRect>,
     wires: &[GraphWireProjection],
@@ -1206,7 +1215,7 @@ pub(crate) fn graph_hit_at(
     }) {
         return GraphHit { kind: "port", id };
     }
-    if let Some(id) = first_rect_hit(element_rects, point, |element| match element {
+    if let Some(id) = topmost_rect_hit(element_rects, point, |element| match element {
         GraphElementId::Node(id) => Some(id.to_string()),
         _ => None,
     }) {
@@ -1218,13 +1227,13 @@ pub(crate) fn graph_hit_at(
             id: edge.to_string(),
         };
     }
-    if let Some(id) = first_rect_hit(element_rects, point, |element| match element {
+    if let Some(id) = topmost_rect_hit(element_rects, point, |element| match element {
         GraphElementId::Group(id) => Some(id.to_string()),
         _ => None,
     }) {
         return GraphHit { kind: "group", id };
     }
-    if let Some(id) = first_rect_hit(element_rects, point, |element| match element {
+    if let Some(id) = topmost_rect_hit(element_rects, point, |element| match element {
         GraphElementId::Note(id) => Some(id.to_string()),
         _ => None,
     }) {
@@ -1233,9 +1242,9 @@ pub(crate) fn graph_hit_at(
     GraphHit::default()
 }
 
-/// The first element (in stable id order) of the selected kind whose rect covers
-/// the point. Iterating the `BTreeMap` keeps the choice deterministic when
-/// same-kind rects overlap, matching the rest of the projection's stability.
+/// The first element (in ascending id order) of the selected kind whose rect
+/// covers the point. Used only for the port pass, where ports never overlap
+/// within a node, so first-match is deterministic and paint order is moot.
 fn first_rect_hit<F>(
     element_rects: &BTreeMap<GraphElementId, GraphRect>,
     point: [f32; 2],
@@ -1245,6 +1254,25 @@ where
     F: FnMut(&GraphElementId) -> Option<String>,
 {
     element_rects.iter().find_map(|(element, rect)| {
+        let id = select(element)?;
+        rect_contains(rect, point).then_some(id)
+    })
+}
+
+/// The topmost element of the selected kind whose rect covers the point: the
+/// greatest-id covering rect, found by scanning the `BTreeMap` in descending
+/// order. Greatest id = last pushed to the Slint model = last painted = drawn
+/// on top (see `graph_hit_at`), so this returns the element the user sees when
+/// same-kind rects overlap. Deterministic, matching the projection's stability.
+fn topmost_rect_hit<F>(
+    element_rects: &BTreeMap<GraphElementId, GraphRect>,
+    point: [f32; 2],
+    mut select: F,
+) -> Option<String>
+where
+    F: FnMut(&GraphElementId) -> Option<String>,
+{
+    element_rects.iter().rev().find_map(|(element, rect)| {
         let id = select(element)?;
         rect_contains(rect, point).then_some(id)
     })
@@ -2581,6 +2609,38 @@ mod tests {
         let note_hit = graph_hit_at(&rects, &wires, [205.0, 205.0]);
         assert_eq!(note_hit.kind, "note");
         assert_eq!(note_hit.id, note_id.to_string());
+    }
+
+    #[test]
+    fn graph_hit_at_resolves_overlapping_nodes_to_topmost() {
+        use uuid::Uuid;
+
+        // Two nodes covering a shared point. The greater id is pushed last to
+        // the Slint model and painted on top, so a click in the overlap must
+        // land on it -- not on the smaller-id node buried underneath. Ids are
+        // pinned so `front > behind` is guaranteed regardless of `NodeId::new`.
+        let behind = NodeId::from_uuid(Uuid::from_u128(1));
+        let front = NodeId::from_uuid(Uuid::from_u128(2));
+        assert!(front > behind, "front must sort after behind");
+
+        let overlap = GraphRect {
+            x: 100.0,
+            y: 100.0,
+            width: 60.0,
+            height: 40.0,
+        };
+        let mut rects = BTreeMap::new();
+        rects.insert(GraphElementId::Node(behind), overlap);
+        rects.insert(GraphElementId::Node(front), overlap);
+        let wires: Vec<GraphWireProjection> = Vec::new();
+
+        let hit = graph_hit_at(&rects, &wires, [120.0, 120.0]);
+        assert_eq!(hit.kind, "node");
+        assert_eq!(
+            hit.id,
+            front.to_string(),
+            "overlap must resolve to the topmost (greatest-id) node, not the one below"
+        );
     }
 
     #[test]
