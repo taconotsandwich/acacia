@@ -306,6 +306,15 @@ export struct GraphNodeRow {
     width: float,
     height: float,
     selected: bool,
+    // Index range of this node's rows in the flat graph-port-rows / graph-property-rows
+    // models: the projection fills those vectors grouped per node, so each node owns a
+    // contiguous slice [start, start + count). The Slint node subtree renders exactly
+    // its own ports/props by indexing that slice (graph-port-rows[port-start + i]),
+    // which is what makes a topmost node cleanly occlude an earlier overlapping one.
+    port-start: int,
+    port-count: int,
+    prop-start: int,
+    prop-count: int,
 }
 
 export struct GraphPortRow {

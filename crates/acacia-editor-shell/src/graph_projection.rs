@@ -42,6 +42,17 @@ pub(crate) struct GraphNodeProjection {
     pub(crate) kind: String,
     pub(crate) rect: GraphRect,
     pub(crate) selected: bool,
+    /// Half-open range `[port_start, port_start + port_count)` of this node's rows
+    /// in the flat `ports` vector. The projection fills `ports` grouped per node in
+    /// ascending-id order, so each node owns a contiguous slice; the Slint side
+    /// renders exactly this node's ports inside its own subtree by indexing that
+    /// slice, so a topmost node cleanly occludes an earlier one.
+    pub(crate) port_start: usize,
+    pub(crate) port_count: usize,
+    /// Half-open range of this node's rows in the flat `properties` vector, filled
+    /// contiguously per node exactly like `port_start`/`port_count`.
+    pub(crate) prop_start: usize,
+    pub(crate) prop_count: usize,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -190,13 +201,9 @@ impl GraphProjector {
             let layout = node_layout(node, origin);
             let node_selected = selected.contains(&GraphElementId::Node(node.id));
             element_rects.insert(GraphElementId::Node(node.id), layout);
-            node_views.push(GraphNodeProjection {
-                id: node.id,
-                title: descriptor_label(&node.kind.key).to_string(),
-                kind: node.kind.key.to_string(),
-                rect: layout,
-                selected: node_selected,
-            });
+            // Record where this node's rows begin, then collect them, so the node
+            // view carries the contiguous slice range the Slint subtree indexes.
+            let port_start = port_views.len();
             collect_port_geometry(
                 node,
                 layout,
@@ -206,7 +213,21 @@ impl GraphProjector {
                 &mut port_anchors,
                 &mut port_views,
             );
+            let port_count = port_views.len() - port_start;
+            let prop_start = property_views.len();
             property_views.extend(node_property_rows(node, layout));
+            let prop_count = property_views.len() - prop_start;
+            node_views.push(GraphNodeProjection {
+                id: node.id,
+                title: descriptor_label(&node.kind.key).to_string(),
+                kind: node.kind.key.to_string(),
+                rect: layout,
+                selected: node_selected,
+                port_start,
+                port_count,
+                prop_start,
+                prop_count,
+            });
         }
 
         let mut group_views = Vec::with_capacity(graph.groups.len());
@@ -1447,6 +1468,74 @@ mod tests {
                 .collect::<Vec<_>>(),
             expected_ids,
         );
+    }
+
+    #[test]
+    fn node_projection_slices_partition_the_port_and_property_vectors() {
+        let mut graph = rich_graph();
+        assert!(graph.nodes.len() >= 2, "fixture needs multiple nodes");
+        // Seed exactly one property on every node so the property slices are exercised
+        // deterministically (the raw fixture nodes carry an uneven property count); the
+        // ports come from the fixture as-is.
+        for node in &mut graph.nodes {
+            node.properties.clear();
+            node.properties
+                .insert(DescriptorKey::new("k.value").unwrap(), GraphValue::F64(0.5));
+        }
+        let projection = GraphProjector::default()
+            .project(&graph, &HashSet::new())
+            .unwrap();
+
+        // The per-node port/property slices tile each flat vector exactly -- the
+        // contract the Slint node subtree relies on to render exactly its own rows by
+        // index range (graph-port-rows[port-start + i]).
+        let mut port_cursor = 0usize;
+        let mut prop_cursor = 0usize;
+        for node in &projection.nodes {
+            // Contiguous and in node order: each slice starts where the previous ended
+            // (the first at 0).
+            assert_eq!(
+                node.port_start, port_cursor,
+                "port slices must be contiguous"
+            );
+            assert_eq!(
+                node.prop_start, prop_cursor,
+                "property slices must be contiguous"
+            );
+            // Every row inside a node's slice carries that node's id.
+            for port in &projection.ports[node.port_start..node.port_start + node.port_count] {
+                assert_eq!(
+                    port.node, node.id,
+                    "a port in a node's slice must carry its id"
+                );
+            }
+            for prop in &projection.properties[node.prop_start..node.prop_start + node.prop_count] {
+                assert_eq!(
+                    prop.node, node.id,
+                    "a property in a node's slice must carry its id"
+                );
+            }
+            port_cursor += node.port_count;
+            prop_cursor += node.prop_count;
+        }
+        // The slices cover each flat vector with nothing left over: the last slice's
+        // end is exactly the vector length, and the counts sum to the totals.
+        assert_eq!(
+            port_cursor,
+            projection.ports.len(),
+            "port slices must cover the vector"
+        );
+        assert_eq!(
+            prop_cursor,
+            projection.properties.len(),
+            "property slices must cover the vector"
+        );
+        assert_eq!(
+            projection.properties.len(),
+            projection.nodes.len(),
+            "one seeded property per node"
+        );
+        assert!(!projection.ports.is_empty(), "fixture must exercise ports");
     }
 
     #[test]

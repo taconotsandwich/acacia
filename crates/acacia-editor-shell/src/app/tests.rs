@@ -5785,88 +5785,83 @@ fn graph_drag_preview_snaps_transiently_without_committing() {
     );
 }
 
-/// The on-node rows (ports + property rows) must ride the live node drag. Because
-/// mid-drag never reprojects (that would rebuild the for-loop items and drop the
-/// drag TouchArea's pointer capture), the node body follows the snapped preview
-/// while the rows -- placed from static model geometry -- would otherwise stay at
-/// their resting spots until release. The fix stamps the grabbed node's surface
-/// position on pointer-down and applies the same snapped surface delta to each row,
-/// keyed per node-id so only the grabbed node's rows travel.
+/// Overlapping nodes must occlude cleanly: a topmost node fully covers an earlier
+/// one it overlaps, instead of the occluded node's ports and property controls
+/// painting through the node above. The fix renders each node's ports and property
+/// rows INSIDE that node's own body subtree (integer repeaters indexing the node's
+/// contiguous slice of the flat port/property models), so paint and input both
+/// follow model order -- agreeing with the Rust topmost_rect_hit greatest-id rule.
+/// That also makes commit 52a90eee's per-row drag-follow delta redundant: children
+/// positioned node-relatively ride the body's snapped position for free.
 #[test]
-fn graph_port_and_property_rows_follow_the_live_node_drag() {
+fn graph_node_subtrees_render_their_own_ports_and_property_rows() {
     let panel = include_str!("../../ui/panels/graph.slint");
 
-    // The delta is derived from the same snapped preview the node body follows
-    // (snap-authored + origin), zeroed while nothing is grabbed.
+    // The main-canvas node subtree spans from the node repeater to the alignment
+    // guides that follow it (the minimap's own node repeater sits after the guides,
+    // so this window excludes it).
+    let node_start = panel
+        .find("for node in EditorBridge.graph-node-rows: Rectangle {")
+        .expect("the node repeater must be present");
+    let node_end = panel[node_start..]
+        .find("// Alignment guides")
+        .map(|offset| node_start + offset)
+        .expect("the alignment guides must follow the node subtree");
+    let node_block = &panel[node_start..node_end];
+
+    // Ports render inside the node subtree, one iteration per row of THIS node's
+    // slice, indexed off node.port-start and placed node-relatively so they follow
+    // the body.
     assert!(
-        panel.contains(
-            "EditorBridge.graph-snap-authored-x + EditorBridge.graph-origin-x - root.drag-start-sx"
-        ),
-        "the follow delta must measure the snapped surface offset the body follows"
+        node_block.contains("for i in node.port-count: port-cell := Rectangle {"),
+        "each node subtree must render its own ports by count"
     );
     assert!(
-        panel.contains(
-            "EditorBridge.graph-snap-authored-y + EditorBridge.graph-origin-y - root.drag-start-sy"
-        ),
-        "the follow delta must measure the snapped surface offset on both axes"
+        node_block.contains("EditorBridge.graph-port-rows[node.port-start + i]"),
+        "the port cell must index this node's contiguous graph-port-rows slice"
+    );
+    assert!(
+        node_block.contains("(port.x - node.x)") && node_block.contains("(port.y - node.y)"),
+        "ports must be positioned node-relatively so they follow the body live"
     );
 
-    // Pointer-down stamps the grabbed node's resting surface position. Bounded to
-    // the same down branch the defer-selection invariant scans.
-    let drag_start = panel
-        .find("// Keep pointer-down entirely local.")
-        .expect("Graph drag must document its pointer-capture boundary");
-    let release = panel[drag_start..]
-        .find("} else if (root.drag-node-id == node.id")
-        .map(|offset| drag_start + offset)
-        .expect("Graph drag must have a release branch");
-    let pointer_down = &panel[drag_start..release];
+    // Property rows render inside the same subtree, indexed off node.prop-start and
+    // placed node-relatively.
     assert!(
-        pointer_down.contains("root.drag-start-sx = node.x;"),
-        "pointer-down must stamp the grabbed node's resting surface x"
+        node_block.contains("for i in node.prop-count: prop-row := Rectangle {"),
+        "each node subtree must render its own property rows by count"
     );
     assert!(
-        pointer_down.contains("root.drag-start-sy = node.y;"),
-        "pointer-down must stamp the grabbed node's resting surface y"
+        node_block.contains("EditorBridge.graph-property-rows[node.prop-start + i]"),
+        "the property row must index this node's contiguous graph-property-rows slice"
+    );
+    assert!(
+        node_block.contains("(prop.x - node.x)") && node_block.contains("(prop.y - node.y)"),
+        "property rows must be positioned node-relatively so they follow the body live"
     );
 
-    // The port loop applies the delta to x and y, keyed on port.node-id so only the
-    // grabbed node's ports travel. Bounded from the port overlay to the property
-    // rows.
-    let port_start = panel
-        .find("// Ports sit above node drag handles.")
-        .expect("the port overlay must be present");
-    let port_end = panel[port_start..]
-        .find("// Native node property rows")
-        .map(|offset| port_start + offset)
-        .expect("the property rows must follow the port overlay");
-    let port_loop = &panel[port_start..port_end];
+    // Ports are declared before the property rows so the controls paint above both
+    // the ports and the full-node drag handle (declaration order == paint order).
+    let port_loop = node_block
+        .find("for i in node.port-count:")
+        .expect("the port loop must be in the node subtree");
+    let prop_loop = node_block
+        .find("for i in node.prop-count:")
+        .expect("the property loop must be in the node subtree");
     assert!(
-        port_loop.contains("root.drag-node-id == port.node-id ? root.drag-delta-sx : 0"),
-        "the port cell x must follow the drag delta keyed on port.node-id"
-    );
-    assert!(
-        port_loop.contains("root.drag-node-id == port.node-id ? root.drag-delta-sy : 0"),
-        "the port cell y must follow the drag delta keyed on port.node-id"
+        port_loop < prop_loop,
+        "ports must be declared before the property rows in the node subtree"
     );
 
-    // The property loop applies the same delta, keyed on prop.node-id. Bounded from
-    // the property rows marker to the row-separator inside the row body.
-    let prop_start = panel
-        .find("// Native node property rows")
-        .expect("the property rows must be present");
-    let prop_end = panel[prop_start..]
-        .find("// Row separator along the bottom edge.")
-        .map(|offset| prop_start + offset)
-        .expect("the property row body must declare its separator");
-    let prop_loop = &panel[prop_start..prop_end];
+    // The restructure retires commit 52a90eee's per-row drag-follow machinery:
+    // node-relative children ride the body's snapped position structurally.
     assert!(
-        prop_loop.contains("root.drag-node-id == prop.node-id ? root.drag-delta-sx : 0"),
-        "the property row x must follow the drag delta keyed on prop.node-id"
+        !panel.contains("drag-delta-sx") && !panel.contains("drag-delta-sy"),
+        "the per-row drag-follow delta must be gone (children follow the body structurally)"
     );
     assert!(
-        prop_loop.contains("root.drag-node-id == prop.node-id ? root.drag-delta-sy : 0"),
-        "the property row y must follow the drag delta keyed on prop.node-id"
+        !panel.contains("drag-start-sx") && !panel.contains("drag-start-sy"),
+        "the drag-start stamps that seeded the delta must be gone"
     );
 }
 

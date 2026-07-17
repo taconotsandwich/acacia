@@ -263,6 +263,10 @@ fn push_graph_projection(
                 width: node.rect.width,
                 height: node.rect.height,
                 selected: node.selected,
+                port_start: node.port_start as i32,
+                port_count: node.port_count as i32,
+                prop_start: node.prop_start as i32,
+                prop_count: node.prop_count as i32,
             })
             .collect(),
     ));
