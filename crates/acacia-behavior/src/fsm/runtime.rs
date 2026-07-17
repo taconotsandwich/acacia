@@ -158,6 +158,7 @@ impl FsmRuntime {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn region(&self) -> RegionId {
         self.region
     }
@@ -170,10 +171,12 @@ impl FsmRuntime {
         self.previous_state
     }
 
+    #[cfg(test)]
     pub(crate) fn active_body(&self) -> Option<RegionId> {
         self.active_body
     }
 
+    #[cfg(test)]
     pub(crate) fn reported_status(&self) -> LayerStatus {
         self.reported_status
     }

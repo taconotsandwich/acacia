@@ -3,20 +3,24 @@ use acacia_core::Entity;
 use acacia_scripting_core::ffi::{access, world_ptr};
 
 use super::{BehaviorInstance, BehaviorOwner, BehaviorPlugin, BehaviorRuntimeSet};
-use crate::{BehaviorVm, LayerStatus, LeafResult, VmYield};
+use crate::{BehaviorGraph, BehaviorVm, LayerStatus, LeafResult, VmYield};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 struct LeafSideEffect(u32);
 
-fn step(entity: Entity, id: super::BehaviorInstanceId) -> VmYield {
+fn begin_tick(entity: Entity, id: super::BehaviorInstanceId) -> VmYield {
     access::write_component::<BehaviorRuntimeSet, _>(entity, |set| {
         set.get_mut(id)
             .expect("live behavior instance")
             .vm_mut()
-            .step()
-            .expect("VM step")
+            .begin_tick(0.016)
+            .expect("VM tick")
     })
     .expect("world-bound behavior component")
+}
+
+fn condition_vm() -> BehaviorVm {
+    BehaviorVm::new(BehaviorGraph::from_runtime_bytes(&condition_graph()).expect("condition graph"))
 }
 
 #[test]
@@ -29,20 +33,20 @@ fn leaf_can_mutate_ecs_between_suspended_vm_steps() {
     let mut runtimes = BehaviorRuntimeSet::default();
     let id = runtimes.insert(BehaviorInstance::new(
         BehaviorOwner::new(entity, 2, 3),
-        BehaviorVm::probe_condition(7),
+        condition_vm(),
     ));
     app.world.add_component(entity, runtimes);
     app.world.add_component(entity, LeafSideEffect::default());
 
     let _world = world_ptr::enter_world_ptr(&mut app.world as *mut _).expect("world context");
 
-    let request = step(entity, id);
-    assert!(matches!(request, VmYield::Leaf(request) if request.index == 7));
+    let request = begin_tick(entity, id);
+    assert!(matches!(request, VmYield::Leaf(request) if request.index == 0));
 
     access::write_component::<LeafSideEffect, _>(entity, |effect| effect.0 += 1)
         .expect("leaf-side ECS mutation after VM yielded");
 
-    access::write_component::<BehaviorRuntimeSet, _>(entity, |set| {
+    let completed = access::write_component::<BehaviorRuntimeSet, _>(entity, |set| {
         set.get_mut(id)
             .expect("same behavior instance")
             .vm_mut()
@@ -51,7 +55,7 @@ fn leaf_can_mutate_ecs_between_suspended_vm_steps() {
     })
     .expect("resume world access");
 
-    assert_eq!(step(entity, id), VmYield::Complete(LayerStatus::Success));
+    assert_eq!(completed, VmYield::Complete(LayerStatus::Success));
     assert_eq!(
         access::read_component::<LeafSideEffect, _>(entity, |effect| *effect),
         Ok(LeafSideEffect(1))
@@ -62,9 +66,9 @@ fn leaf_can_mutate_ecs_between_suspended_vm_steps() {
 fn stale_instance_id_cannot_reach_reused_slot() {
     let owner = BehaviorOwner::new(Entity::new(4, 1), 5, 6);
     let mut runtimes = BehaviorRuntimeSet::default();
-    let stale = runtimes.insert(BehaviorInstance::new(owner, BehaviorVm::dormant()));
+    let stale = runtimes.insert(BehaviorInstance::new(owner, condition_vm()));
     assert!(runtimes.remove(stale).is_some());
-    let replacement = runtimes.insert(BehaviorInstance::new(owner, BehaviorVm::dormant()));
+    let replacement = runtimes.insert(BehaviorInstance::new(owner, condition_vm()));
 
     assert_ne!(stale, replacement);
     assert!(runtimes.get(stale).is_none());
@@ -77,9 +81,9 @@ fn owner_teardown_removes_only_matching_instances() {
     let first_owner = BehaviorOwner::new(entity, 10, 11);
     let second_owner = BehaviorOwner::new(entity, 10, 12);
     let mut runtimes = BehaviorRuntimeSet::default();
-    let first = runtimes.insert(BehaviorInstance::new(first_owner, BehaviorVm::dormant()));
-    let second = runtimes.insert(BehaviorInstance::new(first_owner, BehaviorVm::dormant()));
-    let survivor = runtimes.insert(BehaviorInstance::new(second_owner, BehaviorVm::dormant()));
+    let first = runtimes.insert(BehaviorInstance::new(first_owner, condition_vm()));
+    let second = runtimes.insert(BehaviorInstance::new(first_owner, condition_vm()));
+    let survivor = runtimes.insert(BehaviorInstance::new(second_owner, condition_vm()));
 
     assert_eq!(runtimes.remove_owner(first_owner), 2);
     assert!(runtimes.get(first).is_none());
@@ -96,7 +100,7 @@ fn entity_clones_do_not_inherit_live_behavior_instances() {
     let mut runtimes = BehaviorRuntimeSet::default();
     runtimes.insert(BehaviorInstance::new(
         BehaviorOwner::new(source, 20, 21),
-        BehaviorVm::dormant(),
+        condition_vm(),
     ));
     app.world.add_component(source, runtimes);
 
@@ -116,4 +120,29 @@ fn entity_clones_do_not_inherit_live_behavior_instances() {
         .world
         .get_component::<BehaviorRuntimeSet>(cloned)
         .is_none());
+}
+
+fn condition_graph() -> Vec<u8> {
+    let mut bytes = b"ACBG".to_vec();
+    bytes.extend_from_slice(&1_u16.to_le_bytes());
+    bytes.extend_from_slice(&0_u16.to_le_bytes());
+    bytes.push(0);
+    write_string(&mut bytes, "Root");
+    bytes.extend_from_slice(&1_u32.to_le_bytes());
+    write_string(&mut bytes, "Root");
+    bytes.push(1);
+    bytes.push(crate::BtNodeKind::Condition as u8);
+    bytes.push(1);
+    write_string(&mut bytes, "Ready");
+    bytes.push(crate::ParallelPolicy::RequireOne as u8);
+    bytes.push(crate::AbortPolicy::None as u8);
+    bytes.extend_from_slice(&(-1_i32).to_le_bytes());
+    bytes.extend_from_slice(&0_f32.to_le_bytes());
+    bytes.extend_from_slice(&0_u32.to_le_bytes());
+    bytes
+}
+
+fn write_string(bytes: &mut Vec<u8>, value: &str) {
+    bytes.extend_from_slice(&(value.len() as u32).to_le_bytes());
+    bytes.extend_from_slice(value.as_bytes());
 }

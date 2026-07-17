@@ -15,4 +15,4 @@ pub use graph::{
 };
 pub use model::{AbortPolicy, BtNodeKind, LayerStatus, LeafKind, ParallelPolicy, RegionKind};
 pub use snapshot::{ActiveDelayTimer, BehaviorSnapshot, BtNodeStatus, StateChange};
-pub use vm::{BehaviorVm, LeafRequest, LeafResult, VmError, VmYield};
+pub use vm::{BehaviorVm, LeafRequest, LeafResult, VmError, VmStateChange, VmYield};
