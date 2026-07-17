@@ -70,3 +70,50 @@ fn stale_instance_id_cannot_reach_reused_slot() {
     assert!(runtimes.get(stale).is_none());
     assert!(runtimes.get(replacement).is_some());
 }
+
+#[test]
+fn owner_teardown_removes_only_matching_instances() {
+    let entity = Entity::new(8, 1);
+    let first_owner = BehaviorOwner::new(entity, 10, 11);
+    let second_owner = BehaviorOwner::new(entity, 10, 12);
+    let mut runtimes = BehaviorRuntimeSet::default();
+    let first = runtimes.insert(BehaviorInstance::new(first_owner, BehaviorVm::dormant()));
+    let second = runtimes.insert(BehaviorInstance::new(first_owner, BehaviorVm::dormant()));
+    let survivor = runtimes.insert(BehaviorInstance::new(second_owner, BehaviorVm::dormant()));
+
+    assert_eq!(runtimes.remove_owner(first_owner), 2);
+    assert!(runtimes.get(first).is_none());
+    assert!(runtimes.get(second).is_none());
+    assert!(runtimes.get(survivor).is_some());
+    assert_eq!(runtimes.len(), 1);
+}
+
+#[test]
+fn entity_clones_do_not_inherit_live_behavior_instances() {
+    let mut app = App::new();
+    app.add_plugin(BehaviorPlugin);
+    let source = app.world.spawn();
+    let mut runtimes = BehaviorRuntimeSet::default();
+    runtimes.insert(BehaviorInstance::new(
+        BehaviorOwner::new(source, 20, 21),
+        BehaviorVm::dormant(),
+    ));
+    app.world.add_component(source, runtimes);
+
+    let cloned = app
+        .world
+        .clone_entity_recursive(source, None, None)
+        .expect("cloned entity");
+
+    assert_eq!(
+        app.world
+            .get_component::<BehaviorRuntimeSet>(source)
+            .expect("source runtimes")
+            .len(),
+        1
+    );
+    assert!(app
+        .world
+        .get_component::<BehaviorRuntimeSet>(cloned)
+        .is_none());
+}
