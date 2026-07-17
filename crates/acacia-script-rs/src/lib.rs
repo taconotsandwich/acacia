@@ -73,7 +73,9 @@ pub mod teardown;
 
 // The authored-`#[field]` deserialization support the `#[script]` derive emits
 // paths into. An implementation detail (surfaced only through `__private`), so
-// it carries no stability guarantee.
+// it carries no stability guarantee. Authoring-only: the host consumes each
+// record's deserialize *thunk*, never this module directly.
+#[cfg(feature = "authoring")]
 mod fields;
 
 // The single panic-isolating callback-dispatch primitive shared by attach, the
@@ -90,6 +92,14 @@ mod test_support;
 #[cfg(test)]
 mod equivalence;
 
+// The producer machinery, gated behind the default-on `authoring` feature.
+// This module carries the `#[used]` linkme distributed slice every `#[script]`
+// registers into, so exactly one side of the plugin/host boundary may compile
+// it: the plugin keeps default features, while the host runtime links this
+// crate `default-features = false`. Otherwise a statically linked plugin and
+// the host would both define the slice in the merged executable, and linkme's
+// duplicate-slice guard aborts the process on first manifest read.
+#[cfg(feature = "authoring")]
 #[doc(hidden)]
 #[path = "export.rs"]
 pub mod __private;
@@ -97,6 +107,7 @@ pub mod __private;
 // The author-facing macros. `#[script]` marks a struct as a Rust script and
 // auto-registers it; `export_scripts!()` emits the plugin's `_acacia_scripts_v1`
 // symbol. Both funnel their generated paths through `__private`.
+#[cfg(feature = "authoring")]
 pub use acacia_script_rs_derive::{export_scripts, script};
 
 pub use abi::{

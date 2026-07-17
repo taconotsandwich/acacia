@@ -7,6 +7,7 @@ pub mod dynamic_script_fields;
 pub mod error_buffer;
 pub mod ffi;
 pub mod field_map;
+pub mod field_tlv;
 pub mod generated;
 pub mod host_marker;
 pub mod managed_control_dispatch;
@@ -32,6 +33,7 @@ pub mod types;
 
 pub use authored_fields::{AuthoredFieldError, AuthoredScriptFields};
 pub use dispatch::{ScriptDispatchScope, ScriptDispatchScopeFn, ScriptDispatcher};
+pub use field_tlv::{decode_fields, encode_fields, AuthoredValue, TlvError};
 
 // Re-exported so leaf script crates (e.g. `acacia-script-rs`) can name the
 // vector/quat types that authored `#[field]` values deserialize into without

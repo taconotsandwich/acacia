@@ -50,6 +50,29 @@ use crate::plugin::NodeDimension;
 /// Node-key alias for the instance root inside the `structural` maps.
 pub const SELF_KEY: &str = "self";
 
+/// The `::` token that separates a native (Rust) script name's crate and type
+/// segments (`<crate>::<Type>`). Managed (C#) names use a `.` instead.
+const NATIVE_SCRIPT_SEPARATOR: &str = "::";
+
+/// Language discriminator for a script-entry name.
+///
+/// A script table key is authored as either a native (Rust) name or a managed
+/// (C#) name, and the two front-ends key the shared identity hash space with
+/// disjoint separators. This is airtight in both directions:
+///
+/// - **Native (Rust)** names are validated by `acacia_script_rs::identity` to be
+///   exactly two `::`-separated Rust-identifier segments (`<crate>::<Type>`),
+///   and that validator *rejects* any name containing the C# `.` separator. So a
+///   valid native name always contains `::`.
+/// - **Managed (C#)** names are the reflected `Type.FullName`, whose segments are
+///   `.`-joined identifiers; a C# type full name can never contain `::`.
+///
+/// Hence "contains `::`" cleanly partitions native from managed names, and this
+/// crate can route the two without depending on the higher-level script crates.
+pub fn is_native_script_name(name: &str) -> bool {
+    name.contains(NATIVE_SCRIPT_SEPARATOR)
+}
+
 /// Resolves a source `source_path` to its [`NodeFile`]. Keeps `acacia-node`
 /// free of any filesystem / asset-system dependency: callers supply the lookup.
 pub trait NodeInstanceResolver {
@@ -761,7 +784,7 @@ fn expand_body(
                     deep_merge(&mut root_node.components, c);
                 }
                 if let Some(s) = delta.section_for(is_root, node.id, "scripts") {
-                    deep_merge(&mut root_node.scripts, s);
+                    merge_scripts_section(&mut root_node.scripts, s);
                 }
                 if let Some(refs) = delta.value_for(is_root, node.id, "refs") {
                     root_node.refs = refs.clone().try_into()?;
@@ -815,7 +838,7 @@ fn expand_body(
             deep_merge(&mut expanded.components, c);
         }
         if let Some(s) = delta.section_for(is_root, node.id, "scripts") {
-            deep_merge(&mut expanded.scripts, s);
+            merge_scripts_section(&mut expanded.scripts, s);
         }
         if let Some(refs) = delta.value_for(is_root, node.id, "refs") {
             expanded.refs = refs.clone().try_into()?;
@@ -926,6 +949,46 @@ fn deep_merge(base: &mut toml::Table, overlay: &toml::Table) {
             }
             _ => {
                 base.insert(key.clone(), value.clone());
+            }
+        }
+    }
+}
+
+/// Overlay an instance override's `scripts` section onto a prototype node's
+/// `scripts` table, routing each entry by its authored name's language.
+///
+/// - **Managed (C#)** entries keep the existing recursive [`deep_merge`]
+///   behavior byte-for-byte: field-map canonicalization already flattened their
+///   field keys, so the schema-driven overlay stays authoritative.
+/// - **Native (Rust)** entries take a schema-less, top-level key-wise overlay:
+///   the instance's value for each top-level field key replaces the prototype's,
+///   and field keys present only in the prototype survive. Native fields are
+///   typed at attach time from the plugin's own blob, so no C# field map is
+///   needed here. There are no historical/alias names for native scripts in v1,
+///   so the script name is matched exactly.
+///
+/// For a scripts section that contains only managed entries this is identical to
+/// `deep_merge`.
+fn merge_scripts_section(base: &mut toml::Table, overlay: &toml::Table) {
+    for (name, overlay_value) in overlay {
+        match (
+            is_native_script_name(name),
+            base.get_mut(name),
+            overlay_value,
+        ) {
+            // Native script present on both sides: shallow, top-level key-wise merge.
+            (true, Some(toml::Value::Table(base_fields)), toml::Value::Table(overlay_fields)) => {
+                for (key, value) in overlay_fields {
+                    base_fields.insert(key.clone(), value.clone());
+                }
+            }
+            // Managed script present on both sides: recursive overlay (unchanged).
+            (false, Some(toml::Value::Table(base_child)), toml::Value::Table(overlay_child)) => {
+                deep_merge(base_child, overlay_child);
+            }
+            // New entry, or a non-table on either side: replace wholesale.
+            _ => {
+                base.insert(name.clone(), overlay_value.clone());
             }
         }
     }
@@ -1196,6 +1259,278 @@ mod tests {
         let mut n = node(id, "instance", None);
         n.instance = Some(path.to_string());
         n
+    }
+
+    /// Build an instance override whose root `scripts` section carries one
+    /// entry `name` with the given field table.
+    fn script_override(name: &str, fields: toml::Table) -> toml::Table {
+        toml::Table::from_iter([(
+            "scripts".into(),
+            toml::Value::Table(toml::Table::from_iter([(
+                name.into(),
+                toml::Value::Table(fields),
+            )])),
+        )])
+    }
+
+    #[test]
+    fn is_native_script_name_partitions_by_separator() {
+        // Native (Rust) `<crate>::<Type>` names always carry `::`.
+        assert!(is_native_script_name("my_game::Player"));
+        assert!(is_native_script_name("a::B"));
+        // Managed (C#) `Namespace.Type` names never do.
+        assert!(!is_native_script_name("Game.Player"));
+        assert!(!is_native_script_name("Player"));
+        assert!(!is_native_script_name("A.B.C.D"));
+    }
+
+    #[test]
+    fn native_script_override_replaces_top_level_keys_shallowly() {
+        // Prototype native script with a scalar and a nested-table field.
+        let mut source_root = node(0x10, "Root", None);
+        source_root.scripts.insert(
+            "game::Enemy".into(),
+            toml::Value::Table(table(&[
+                ("speed", 5.into()),
+                ("health", 100.into()),
+                (
+                    "config",
+                    toml::Value::Table(table(&[("x", 0.into()), ("y", 0.into())])),
+                ),
+            ])),
+        );
+        let source = NodeFile {
+            header: header(),
+            nodes: vec![source_root],
+        };
+
+        // Instance overrides `speed` and `config`; leaves `health` untouched.
+        let mut inst = instance_of("p", 0xF0);
+        inst.overrides = Some(script_override(
+            "game::Enemy",
+            table(&[
+                ("speed", 9.into()),
+                ("config", toml::Value::Table(table(&[("x", 1.into())]))),
+            ]),
+        ));
+
+        let result =
+            expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
+        let script = result.nodes[0].scripts["game::Enemy"].as_table().unwrap();
+        assert_eq!(script["speed"].as_integer(), Some(9));
+        // Prototype-only top-level key survives.
+        assert_eq!(script["health"].as_integer(), Some(100));
+        // Nested table is replaced wholesale (shallow), NOT deep-merged: the
+        // prototype's `y` is gone because the instance's `config` value wins.
+        let config = script["config"].as_table().unwrap();
+        assert_eq!(config["x"].as_integer(), Some(1));
+        assert!(
+            !config.contains_key("y"),
+            "native override must replace the nested table wholesale, got {config:?}"
+        );
+    }
+
+    #[test]
+    fn native_script_instance_without_override_preserves_prototype() {
+        let mut source_root = node(0x10, "Root", None);
+        source_root.scripts.insert(
+            "game::Enemy".into(),
+            toml::Value::Table(table(&[("speed", 5.into())])),
+        );
+        let source = NodeFile {
+            header: header(),
+            nodes: vec![source_root],
+        };
+        let inst = instance_of("p", 0xF0);
+
+        let result =
+            expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
+        let script = result.nodes[0].scripts["game::Enemy"].as_table().unwrap();
+        assert_eq!(script["speed"].as_integer(), Some(5));
+    }
+
+    #[test]
+    fn mixed_language_node_routes_each_entry_by_language() {
+        // A single prototype node carrying BOTH a managed and a native script,
+        // each with a nested-table field.
+        let mut source_root = node(0x10, "Root", None);
+        source_root.scripts.insert(
+            "Game.Managed".into(),
+            toml::Value::Table(table(&[(
+                "cfg",
+                toml::Value::Table(table(&[("a", 1.into()), ("b", 2.into())])),
+            )])),
+        );
+        source_root.scripts.insert(
+            "game::Native".into(),
+            toml::Value::Table(table(&[(
+                "cfg",
+                toml::Value::Table(table(&[("a", 1.into()), ("b", 2.into())])),
+            )])),
+        );
+        let source = NodeFile {
+            header: header(),
+            nodes: vec![source_root],
+        };
+
+        // Override the nested `cfg.a` on both, via the raw (no-field-map) path.
+        let mut scripts = toml::Table::new();
+        scripts.insert(
+            "Game.Managed".into(),
+            toml::Value::Table(table(&[(
+                "cfg",
+                toml::Value::Table(table(&[("a", 9.into())])),
+            )])),
+        );
+        scripts.insert(
+            "game::Native".into(),
+            toml::Value::Table(table(&[(
+                "cfg",
+                toml::Value::Table(table(&[("a", 9.into())])),
+            )])),
+        );
+        let mut inst = instance_of("p", 0xF0);
+        inst.overrides = Some(toml::Table::from_iter([(
+            "scripts".into(),
+            toml::Value::Table(scripts),
+        )]));
+
+        let result =
+            expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
+        let scripts = &result.nodes[0].scripts;
+        // Managed entry: nested table DEEP-merged (b survives).
+        let managed_cfg = scripts["Game.Managed"]["cfg"].as_table().unwrap();
+        assert_eq!(managed_cfg["a"].as_integer(), Some(9));
+        assert_eq!(managed_cfg["b"].as_integer(), Some(2));
+        // Native entry: nested table SHALLOW-replaced (b is gone).
+        let native_cfg = scripts["game::Native"]["cfg"].as_table().unwrap();
+        assert_eq!(native_cfg["a"].as_integer(), Some(9));
+        assert!(!native_cfg.contains_key("b"));
+    }
+
+    #[test]
+    fn expand_all_instances_merges_native_scripts_without_field_map() {
+        let mut source_root = node(0x10, "Root", None);
+        source_root.scripts.insert(
+            "game::Enemy".into(),
+            toml::Value::Table(table(&[("speed", 5.into()), ("health", 100.into())])),
+        );
+        let source = NodeFile {
+            header: header(),
+            nodes: vec![source_root],
+        };
+        let mut inst = instance_of("proto.acacia", 0xF0);
+        inst.overrides = Some(script_override(
+            "game::Enemy",
+            table(&[("speed", 9.into())]),
+        ));
+        let world = NodeFile {
+            header: header(),
+            nodes: vec![inst],
+        };
+        let mut resolver = MapResolver(HashMap::from([("proto.acacia".into(), source)]));
+
+        let (expanded, _) = expand_all_instances(world, &mut resolver).unwrap();
+        let script = expanded.nodes[0].scripts["game::Enemy"].as_table().unwrap();
+        assert_eq!(script["speed"].as_integer(), Some(9));
+        assert_eq!(script["health"].as_integer(), Some(100));
+    }
+
+    #[cfg(feature = "scripting")]
+    #[test]
+    fn field_map_path_passes_native_scripts_through_verbatim_and_shallow() {
+        // The C# field map does not know native (`::`) scripts; they must survive
+        // canonicalization verbatim and take the shallow native merge, while a
+        // managed script on the same node still canonicalizes + deep-merges.
+        let field_map = alias_field_map();
+        let mut source_root = node(0x10, "Root", None);
+        source_root
+            .scripts
+            .insert("Game.Script".into(), aliased_script(1));
+        source_root.scripts.insert(
+            "game::Native".into(),
+            toml::Value::Table(table(&[
+                ("speed", 5.into()),
+                (
+                    "cfg",
+                    toml::Value::Table(table(&[("a", 1.into()), ("b", 2.into())])),
+                ),
+            ])),
+        );
+        let source = NodeFile {
+            header: header(),
+            nodes: vec![source_root],
+        };
+
+        let mut instance = instance_of("source.acacia", 0xF0);
+        let mut scripts = toml::Table::new();
+        // Managed override authored with the historical field alias.
+        scripts.insert(
+            "Game.Script".into(),
+            toml::Value::Table(table(&[("Old.Value", 9.into())])),
+        );
+        // Native override touches only `cfg.a`.
+        scripts.insert(
+            "game::Native".into(),
+            toml::Value::Table(table(&[(
+                "cfg",
+                toml::Value::Table(table(&[("a", 9.into())])),
+            )])),
+        );
+        instance.overrides = Some(toml::Table::from_iter([(
+            "scripts".into(),
+            toml::Value::Table(scripts),
+        )]));
+        let world = NodeFile {
+            header: header(),
+            nodes: vec![instance],
+        };
+        let mut resolver = MapResolver(HashMap::from([("source.acacia".into(), source)]));
+
+        let (expanded, _) =
+            expand_all_instances_with_field_map(world, &mut resolver, &field_map).unwrap();
+        let scripts = &expanded.nodes[0].scripts;
+        // Managed: canonicalized to `New.Value` and deep-merged.
+        let managed = scripts["Game.Script"].as_table().unwrap();
+        assert_eq!(managed["New.Value"].as_integer(), Some(9));
+        assert!(!managed.contains_key("Old.Value"));
+        // Native: verbatim name, scalar overridden, nested `cfg` replaced shallowly.
+        let native = scripts["game::Native"].as_table().unwrap();
+        assert_eq!(native["speed"].as_integer(), Some(5));
+        let cfg = native["cfg"].as_table().unwrap();
+        assert_eq!(cfg["a"].as_integer(), Some(9));
+        assert!(!cfg.contains_key("b"));
+    }
+
+    #[test]
+    fn merged_native_script_round_trips_through_binary() {
+        let mut source_root = node(0x10, "Root", None);
+        source_root.scripts.insert(
+            "game::Enemy".into(),
+            toml::Value::Table(table(&[("speed", 5.into()), ("health", 100.into())])),
+        );
+        let source = NodeFile {
+            header: header(),
+            nodes: vec![source_root],
+        };
+        let mut inst = instance_of("p", 0xF0);
+        inst.overrides = Some(script_override(
+            "game::Enemy",
+            table(&[("speed", 9.into())]),
+        ));
+
+        let result =
+            expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
+        let expanded = NodeFile {
+            header: header(),
+            nodes: result.nodes,
+        };
+
+        let bytes = crate::binary::write_binary(&expanded).unwrap();
+        let restored = crate::binary::read_binary(&bytes).unwrap();
+        let script = restored.nodes[0].scripts["game::Enemy"].as_table().unwrap();
+        assert_eq!(script["speed"].as_integer(), Some(9));
+        assert_eq!(script["health"].as_integer(), Some(100));
     }
 
     #[test]

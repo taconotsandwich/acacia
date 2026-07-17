@@ -39,8 +39,8 @@ pub use node_instance::{
     expand_all_instances_with_field_map, expand_project_node_instances_with_field_map,
 };
 pub use node_instance::{
-    expand_all_instances, expand_instance, remap_descendant_id, ExpandedNodeMeta, ExpandedSubtree,
-    InstanceRootMeta, NodeInstanceResolver, OverrideDelta,
+    expand_all_instances, expand_instance, is_native_script_name, remap_descendant_id,
+    ExpandedNodeMeta, ExpandedSubtree, InstanceRootMeta, NodeInstanceResolver, OverrideDelta,
 };
 pub use operation::{NodeLoadOpState, NodeLoadOperation};
 #[cfg(feature = "console")]

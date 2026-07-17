@@ -13,6 +13,7 @@ use std::alloc::{alloc, dealloc, Layout};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_ecs::{Entity, World};
+use acacia_scripting_core::{encode_fields, AuthoredValue};
 use acacia_script_rs::{
     combine, export_scripts, script, Awake, Callback, ComponentIds, FieldKind, FixedUpdate,
     LateUpdate, NativeScriptRegistry, NodeRef, OnDestroy, OnDisable, OnEnable, ScriptCtx,
@@ -323,9 +324,14 @@ fn deserialize_thunk_applies_authored_fields() {
     assert_eq!(mv.ticks, 0);
 
     // A script with `#[field]`s: the authored values are read onto the instance,
-    // and the non-`#[field]` member is left at its Default.
+    // and the non-`#[field]` member is left at its Default. The runtime feeds the
+    // thunk the TLV wire bytes the pack/staging path produces, not TOML text, so
+    // the payload is authored as TLV here too.
     let holder = registry.get(id_of(&derived("Holder"))).unwrap();
-    let payload = b"label = 7\nname = \"knob\"\n";
+    let payload = encode_fields(&[
+        ("label".to_string(), AuthoredValue::Integer(7)),
+        ("name".to_string(), AuthoredValue::Str("knob".to_string())),
+    ]);
     let mut h = Holder::default();
     // SAFETY: live instance; `payload` is valid for its length.
     let status = unsafe {
@@ -341,8 +347,12 @@ fn deserialize_thunk_applies_authored_fields() {
     assert!(h.target.is_unset(), "an unauthored reference stays unset");
     assert!(!h._internal, "a non-#[field] member stays Default");
 
-    // A wrong-typed authored value is a hard field-type mismatch.
-    let bad = b"label = \"not a number\"\n";
+    // A wrong-typed authored value (a string where `label: u32` is expected) is a
+    // hard field-type mismatch, even though the TLV itself decodes cleanly.
+    let bad = encode_fields(&[(
+        "label".to_string(),
+        AuthoredValue::Str("not a number".to_string()),
+    )]);
     let mut h2 = Holder::default();
     // SAFETY: live instance; `bad` is valid for its length.
     let status =

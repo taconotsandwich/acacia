@@ -54,6 +54,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     let mut outputs = std::collections::HashMap::new();
     let mut staticlibs = Vec::new();
     let mut statics = Vec::new();
+    let mut inline_plugin = None;
     for (key, dep) in &ctx.manifest.native_plugins {
         let crate_dir = ctx.project_dir.join(&dep.path);
 
@@ -70,6 +71,32 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                     crate_dir.display()
                 ))
             })?;
+
+        // Inline route (host client release/dist, single Rust-script plugin):
+        // skip the standalone staticlib and let `step_compile_runtime` compile
+        // the plugin inside the generated host crate's cargo graph, where fat
+        // LTO strips the duplicated engine closure the force-loaded archive would
+        // otherwise carry. Still record the plugin as static so the runtime
+        // manifest lists it and the boot probe reaches its `_acacia_scripts_v1`
+        // in the host image; leave `staticlibs` empty so nothing is force-loaded.
+        let inline = use_static
+            && !ctx.is_server()
+            && super::runtime::runtime_uses_host_target(ctx.target, false)
+            && super::inline_host::plugin_declares_rust_scripts(&parsed);
+        if inline {
+            let plugin_crate_dir =
+                std::fs::canonicalize(&crate_dir).unwrap_or_else(|_| crate_dir.clone());
+            inline_plugin = Some(super::inline_host::InlineStaticPlugin {
+                key: key.clone(),
+                pkg_name: pkg_name.to_string(),
+                crate_dir: plugin_crate_dir,
+            });
+            statics.push(key.clone());
+            eprintln!(
+                "  inlining native plugin '{key}' into the host cargo graph (release static, single Rust-script plugin)"
+            );
+            continue;
+        }
 
         let artifact_lock =
             acquire_native_plugin_build_lock(&crate_dir, ctx.target, profile_subdir)?;
@@ -158,6 +185,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     ctx.native_plugin_outputs = outputs;
     ctx.native_plugin_staticlibs = staticlibs;
     ctx.native_plugin_statics = statics;
+    ctx.inline_static_plugin = inline_plugin;
     Ok(())
 }
 

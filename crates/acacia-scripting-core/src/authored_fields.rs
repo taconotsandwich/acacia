@@ -1,13 +1,17 @@
 //! Strict, typed reading of a Rust script's authored `#[field]` values.
 //!
 //! When a `.acacia` node file carries `[node.scripts."<crate>::<Type>"]` tables,
-//! the node loader stages each script's field sub-table as the UTF-8 bytes of a
-//! serialized TOML table (the `[__acacia]` metadata stripped, the `enabled` flag
-//! carried separately) into
+//! the pack and staging pipeline serializes each script's field sub-table to the
+//! compact binary [TLV encoding](crate::field_tlv) (the `[__acacia]` metadata
+//! stripped, the `enabled` flag carried separately) and stages those bytes into
 //! [`PendingScriptFields`](crate::pending_script_fields::PendingScriptFields).
 //! The Rust-script attach router (in `acacia-script-rs`) hands those bytes to a
 //! script type's deserialize thunk, which reads each declared `#[field]` out of
 //! this view and assigns it onto a freshly-constructed instance.
+//!
+//! Decoding here uses [`crate::field_tlv::decode_fields`] alone and never parses
+//! TOML: TOML is an authoring-time surface, and the shipping runtime reads typed
+//! bytes like every other engine payload.
 //!
 //! This is the Rust-native counterpart of the managed (C#) field-map path
 //! ([`crate::field_map`]): same *observable* semantics, but it materializes typed
@@ -29,13 +33,16 @@
 //! vectors `Vec2`/`Vec3`/`Vec4`/`Quat`. Reference and collection fields are a
 //! later ("v1b") increment.
 
+use std::collections::HashMap;
+
 use glam::{Quat, Vec2, Vec3, Vec4};
-use toml::Value;
+
+use crate::field_tlv::{decode_fields, AuthoredValue};
 
 /// Why reading an authored script field failed.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AuthoredFieldError {
-    /// The staged blob was not decodable as a UTF-8 TOML table.
+    /// The staged blob was not a decodable binary field payload.
     InvalidPayload(String),
     /// An authored field's value did not match its declared Rust type.
     TypeMismatch {
@@ -54,7 +61,7 @@ impl std::fmt::Display for AuthoredFieldError {
             Self::InvalidPayload(reason) => {
                 write!(
                     f,
-                    "authored script fields are not a valid TOML table: {reason}"
+                    "authored script fields are not a valid payload: {reason}"
                 )
             }
             Self::TypeMismatch {
@@ -77,46 +84,46 @@ impl std::error::Error for AuthoredFieldError {}
 /// then read by key through the typed `read_*` accessors.
 #[derive(Debug, Clone, Default)]
 pub struct AuthoredScriptFields {
-    table: toml::Table,
+    fields: HashMap<String, AuthoredValue>,
 }
 
 impl AuthoredScriptFields {
-    /// Parse a staged field blob (UTF-8 TOML table text). An empty blob is a
-    /// valid, empty table (a script authored with no field values).
+    /// Parse a staged field blob (a [TLV payload](crate::field_tlv)). An empty
+    /// blob is a valid, empty table (a script authored with no field values).
     pub fn parse(bytes: &[u8]) -> Result<Self, AuthoredFieldError> {
-        if bytes.is_empty() {
-            return Ok(Self::default());
-        }
-        let text = std::str::from_utf8(bytes)
-            .map_err(|e| AuthoredFieldError::InvalidPayload(format!("not valid UTF-8: {e}")))?;
-        let table = text
-            .parse::<toml::Table>()
-            .map_err(|e| AuthoredFieldError::InvalidPayload(e.to_string()))?;
-        Ok(Self { table })
+        let entries =
+            decode_fields(bytes).map_err(|e| AuthoredFieldError::InvalidPayload(e.to_string()))?;
+        Ok(Self {
+            fields: entries.into_iter().collect(),
+        })
     }
 
     /// Whether the table has no entries.
     pub fn is_empty(&self) -> bool {
-        self.table.is_empty()
+        self.fields.is_empty()
     }
 
     /// Number of authored entries (including keys no `#[field]` reads).
     pub fn len(&self) -> usize {
-        self.table.len()
+        self.fields.len()
     }
 
     /// Whether `key` was authored.
     pub fn contains(&self, key: &str) -> bool {
-        self.table.contains_key(key)
+        self.fields.contains_key(key)
+    }
+
+    fn get(&self, key: &str) -> Option<&AuthoredValue> {
+        self.fields.get(key)
     }
 
     // ---- Booleans / text --------------------------------------------------
 
     /// Read a `bool` field.
     pub fn read_bool(&self, key: &str) -> Result<Option<bool>, AuthoredFieldError> {
-        match self.table.get(key) {
+        match self.get(key) {
             None => Ok(None),
-            Some(Value::Boolean(b)) => Ok(Some(*b)),
+            Some(AuthoredValue::Bool(b)) => Ok(Some(*b)),
             Some(other) => Err(self.mismatch(
                 key,
                 "bool",
@@ -127,9 +134,9 @@ impl AuthoredScriptFields {
 
     /// Read a `String` field.
     pub fn read_string(&self, key: &str) -> Result<Option<String>, AuthoredFieldError> {
-        match self.table.get(key) {
+        match self.get(key) {
             None => Ok(None),
-            Some(Value::String(s)) => Ok(Some(s.clone())),
+            Some(AuthoredValue::Str(s)) => Ok(Some(s.clone())),
             Some(other) => Err(self.mismatch(
                 key,
                 "String",
@@ -140,9 +147,9 @@ impl AuthoredScriptFields {
 
     /// Read a `char` field: a single-character string, or an integer code point.
     pub fn read_char(&self, key: &str) -> Result<Option<char>, AuthoredFieldError> {
-        match self.table.get(key) {
+        match self.get(key) {
             None => Ok(None),
-            Some(Value::String(s)) => {
+            Some(AuthoredValue::Str(s)) => {
                 let mut chars = s.chars();
                 match (chars.next(), chars.next()) {
                     (Some(c), None) => Ok(Some(c)),
@@ -153,7 +160,7 @@ impl AuthoredScriptFields {
                     )),
                 }
             }
-            Some(Value::Integer(n)) => u32::try_from(*n)
+            Some(AuthoredValue::Integer(n)) => u32::try_from(*n)
                 .ok()
                 .and_then(char::from_u32)
                 .map(Some)
@@ -198,7 +205,7 @@ impl AuthoredScriptFields {
             .map(|n| n as i32))
     }
 
-    /// Read an `i64` field (the full TOML integer range).
+    /// Read an `i64` field (the full authored integer range).
     pub fn read_i64(&self, key: &str) -> Result<Option<i64>, AuthoredFieldError> {
         self.read_bounded_int(key, "i64", i64::MIN, i64::MAX)
     }
@@ -226,16 +233,16 @@ impl AuthoredScriptFields {
             .map(|n| n as u32))
     }
 
-    /// Read a `u64` field: a non-negative TOML integer, or - for values above
-    /// `i64::MAX` that TOML cannot express as an integer literal - a decimal
+    /// Read a `u64` field: a non-negative integer, or - for values above
+    /// `i64::MAX` that a signed integer literal cannot express - a decimal
     /// string. Mirrors the managed path's large-`u64` escape hatch.
     pub fn read_u64(&self, key: &str) -> Result<Option<u64>, AuthoredFieldError> {
-        match self.table.get(key) {
+        match self.get(key) {
             None => Ok(None),
-            Some(Value::Integer(n)) => u64::try_from(*n).map(Some).map_err(|_| {
+            Some(AuthoredValue::Integer(n)) => u64::try_from(*n).map(Some).map_err(|_| {
                 self.mismatch(key, "u64", format!("value {n} is out of range for u64"))
             }),
-            Some(Value::String(s)) => s.trim().parse::<u64>().map(Some).map_err(|_| {
+            Some(AuthoredValue::Str(s)) => s.trim().parse::<u64>().map(Some).map_err(|_| {
                 self.mismatch(key, "u64", format!("string {s:?} is not a u64 in decimal"))
             }),
             Some(other) => Err(self.mismatch(
@@ -270,28 +277,28 @@ impl AuthoredScriptFields {
 
     // ---- Vectors ----------------------------------------------------------
 
-    /// Read a `Vec2` field: a TOML array of exactly 2 finite numbers.
+    /// Read a `Vec2` field: an array of exactly 2 finite numbers.
     pub fn read_vec2(&self, key: &str) -> Result<Option<Vec2>, AuthoredFieldError> {
         Ok(self
             .read_number_array::<2>(key, "Vec2")?
             .map(Vec2::from_array))
     }
 
-    /// Read a `Vec3` field: a TOML array of exactly 3 finite numbers.
+    /// Read a `Vec3` field: an array of exactly 3 finite numbers.
     pub fn read_vec3(&self, key: &str) -> Result<Option<Vec3>, AuthoredFieldError> {
         Ok(self
             .read_number_array::<3>(key, "Vec3")?
             .map(Vec3::from_array))
     }
 
-    /// Read a `Vec4` field: a TOML array of exactly 4 finite numbers.
+    /// Read a `Vec4` field: an array of exactly 4 finite numbers.
     pub fn read_vec4(&self, key: &str) -> Result<Option<Vec4>, AuthoredFieldError> {
         Ok(self
             .read_number_array::<4>(key, "Vec4")?
             .map(Vec4::from_array))
     }
 
-    /// Read a `Quat` field: a TOML array of exactly 4 finite numbers `[x,y,z,w]`.
+    /// Read a `Quat` field: an array of exactly 4 finite numbers `[x,y,z,w]`.
     pub fn read_quat(&self, key: &str) -> Result<Option<Quat>, AuthoredFieldError> {
         Ok(self
             .read_number_array::<4>(key, "Quat")?
@@ -300,7 +307,7 @@ impl AuthoredScriptFields {
 
     // ---- Shared strict primitives ----------------------------------------
 
-    /// A TOML integer within `[min, max]`, else a mismatch.
+    /// An integer within `[min, max]`, else a mismatch.
     fn read_bounded_int(
         &self,
         key: &str,
@@ -308,9 +315,9 @@ impl AuthoredScriptFields {
         min: i64,
         max: i64,
     ) -> Result<Option<i64>, AuthoredFieldError> {
-        match self.table.get(key) {
+        match self.get(key) {
             None => Ok(None),
-            Some(Value::Integer(n)) => {
+            Some(AuthoredValue::Integer(n)) => {
                 if *n >= min && *n <= max {
                     Ok(Some(*n))
                 } else {
@@ -329,16 +336,16 @@ impl AuthoredScriptFields {
         }
     }
 
-    /// A TOML float or integer, finite, as `f64`.
+    /// A float or integer, finite, as `f64`.
     fn read_finite_float(
         &self,
         key: &str,
         expected: &'static str,
     ) -> Result<Option<f64>, AuthoredFieldError> {
-        let n = match self.table.get(key) {
+        let n = match self.get(key) {
             None => return Ok(None),
-            Some(Value::Float(f)) => *f,
-            Some(Value::Integer(i)) => *i as f64,
+            Some(AuthoredValue::Float(f)) => *f,
+            Some(AuthoredValue::Integer(i)) => *i as f64,
             Some(other) => {
                 return Err(self.mismatch(
                     key,
@@ -354,15 +361,15 @@ impl AuthoredScriptFields {
         }
     }
 
-    /// A TOML array of exactly `N` finite numbers, narrowed to `f32`.
+    /// An array of exactly `N` finite numbers, narrowed to `f32`.
     fn read_number_array<const N: usize>(
         &self,
         key: &str,
         expected: &'static str,
     ) -> Result<Option<[f32; N]>, AuthoredFieldError> {
-        let array = match self.table.get(key) {
+        let array = match self.get(key) {
             None => return Ok(None),
-            Some(Value::Array(a)) => a,
+            Some(AuthoredValue::Array(a)) => a,
             Some(other) => {
                 return Err(self.mismatch(
                     key,
@@ -381,8 +388,8 @@ impl AuthoredScriptFields {
         let mut out = [0.0f32; N];
         for (i, element) in array.iter().enumerate() {
             let n = match element {
-                Value::Float(f) => *f,
-                Value::Integer(v) => *v as f64,
+                AuthoredValue::Float(f) => *f,
+                AuthoredValue::Integer(v) => *v as f64,
                 other => {
                     return Err(self.mismatch(
                         key,
@@ -410,16 +417,16 @@ impl AuthoredScriptFields {
     }
 }
 
-/// The TOML kind name of a value, for error messages.
-fn kind_of(value: &Value) -> &'static str {
+/// The kind name of a value, for error messages.
+fn kind_of(value: &AuthoredValue) -> &'static str {
     match value {
-        Value::String(_) => "a string",
-        Value::Integer(_) => "an integer",
-        Value::Float(_) => "a float",
-        Value::Boolean(_) => "a boolean",
-        Value::Datetime(_) => "a datetime",
-        Value::Array(_) => "an array",
-        Value::Table(_) => "a table",
+        AuthoredValue::Str(_) => "a string",
+        AuthoredValue::Integer(_) => "an integer",
+        AuthoredValue::Float(_) => "a float",
+        AuthoredValue::Bool(_) => "a boolean",
+        AuthoredValue::Datetime(_) => "a datetime",
+        AuthoredValue::Array(_) => "an array",
+        AuthoredValue::Table(_) => "a table",
     }
 }
 

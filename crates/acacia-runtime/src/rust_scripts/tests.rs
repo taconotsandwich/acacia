@@ -109,7 +109,8 @@ fn native_script_plugin_boots_attaches_updates_and_tears_down() {
 
     // Wire: registers `Ticker`, mints its ECS column, installs the four lifecycle
     // systems + the teardown observer. No C# host here, so ForeignClaims is empty.
-    wire_native_rust_scripts(&mut app).expect("wiring a valid script plugin should succeed");
+    // No static plugin in this dylib-vehicle test, so the static-source list is empty.
+    wire_native_rust_scripts(&mut app, &[]).expect("wiring a valid script plugin should succeed");
 
     // Author a `Ticker` on an entity, exactly as a node loader stages authored
     // script fields.
@@ -170,9 +171,29 @@ fn plain_plugin_is_not_script_bearing_and_wiring_is_a_noop() {
         "a plugin without `_acacia_scripts_v1` must not be detected as script-bearing"
     );
     // Absence of the payload is a plain plugin, not an error: wiring is a no-op.
-    wire_native_rust_scripts(&mut app).expect("wiring with no script plugin is a clean no-op");
+    wire_native_rust_scripts(&mut app, &[]).expect("wiring with no script plugin is a clean no-op");
     // Idempotent: a second call is still Ok.
-    wire_native_rust_scripts(&mut app).expect("wiring stays a no-op on repeat");
+    wire_native_rust_scripts(&mut app, &[]).expect("wiring stays a no-op on repeat");
+}
+
+/// A build that declares a static plugin name but whose host image carries no
+/// `_acacia_scripts_v1` (a plain static plugin, or none linked into the test
+/// process) wires to a clean, idempotent no-op: the host-image probe is optional,
+/// exactly like the dylib probe. This guards the restructured collection path -
+/// which no longer early-returns just because there is no `DylibRegistry` (a
+/// pure-static boot has none) - so it must reach and safely no-op the static
+/// source instead of the old "no registry, stop" behaviour that left static
+/// plugins' scripts dormant.
+#[test]
+fn static_plugin_name_without_host_scripts_symbol_is_a_noop() {
+    let mut app = App::new();
+    // No DylibRegistry (no dylib ever loaded), a declared static plugin name, and
+    // no `_acacia_scripts_v1` in the test image: the static probe returns Ok(None),
+    // so wiring is a clean, idempotent no-op.
+    wire_native_rust_scripts(&mut app, &["ghost_plugin".to_string()])
+        .expect("a static name with no host scripts symbol must be a clean no-op");
+    wire_native_rust_scripts(&mut app, &["ghost_plugin".to_string()])
+        .expect("static-source wiring stays a no-op on repeat");
 }
 
 /// A cross-language id collision is a hard boot error that names both offenders.
@@ -204,7 +225,7 @@ fn cross_language_id_collision_is_a_hard_boot_error() {
     );
     app.world.insert_resource(types);
 
-    let err = wire_native_rust_scripts(&mut app)
+    let err = wire_native_rust_scripts(&mut app, &[])
         .expect_err("a cross-language id collision must be a hard boot error");
     assert!(
         err.contains(TICKER),

@@ -97,16 +97,28 @@ mod wiring {
         )
     }
 
-    /// Wire every loaded native plugin's Rust scripts into `app` (install-once).
+    /// Wire every native plugin's Rust scripts into `app` (install-once).
     ///
-    /// Probes each loaded plugin for `_acacia_scripts_v1`; for the plugins that
-    /// carry it, registers their manifests into one host-side registry
-    /// (all-or-nothing - any ABI mismatch, malformed manifest, Rust-vs-Rust
+    /// Probes two manifest sources for the `_acacia_scripts_v1` payload and, for
+    /// the plugins that carry it, registers their manifests into one host-side
+    /// registry (all-or-nothing - any ABI mismatch, malformed manifest, Rust-vs-Rust
     /// duplicate, or cross-language collision returns a hard error naming the
     /// offender), mints an ECS blob column per script type, and installs the four
     /// lifecycle systems plus the teardown observer. A no-op when no plugin carries
     /// scripts, or when already wired.
-    pub(crate) fn wire_native_rust_scripts(app: &mut App) -> Result<(), String> {
+    ///
+    /// The two sources are:
+    /// 1. Every dynamically loaded plugin in the [`DylibRegistry`] (dev dylibs and
+    ///    release dynamic plugins), probed via `symbol_value`.
+    /// 2. A release/dist force-linked static plugin, named in `static_plugin_names`
+    ///    (empty for dev/editor builds). Its objects are linked straight into the
+    ///    host executable - there is no dylib and no `DylibRegistry` entry - so its
+    ///    payload symbol is probed out of the host image itself, the way the managed
+    ///    `@main` resolver reaches a static plugin's FFI exports.
+    pub(crate) fn wire_native_rust_scripts(
+        app: &mut App,
+        static_plugin_names: &[String],
+    ) -> Result<(), String> {
         // Install-once: a second call - or a later reload arrival - is a no-op.
         if app
             .world
@@ -116,21 +128,18 @@ mod wiring {
             return Ok(());
         }
 
-        // Names of every loaded native plugin.
-        let names: Vec<String> = match app.world.get_resource::<DylibRegistry>() {
-            Some(registry) => registry
+        // Collect every script payload getter from both manifest sources.
+        let mut getters: Vec<(String, ScriptsManifestFn)> = Vec::new();
+
+        // Source 1 - dynamically loaded plugins (dev dylibs and release dynamic
+        // plugins) held in the `DylibRegistry`. A pure-static boot never creates
+        // that resource, so its absence is simply "no dynamic plugins", not a
+        // reason to stop: the static source below may still carry scripts.
+        if let Some(registry) = app.world.get_resource::<DylibRegistry>() {
+            let names: Vec<String> = registry
                 .loaded_libraries()
                 .map(|meta| meta.name.clone())
-                .collect(),
-            None => return Ok(()), // no native plugins loaded at all
-        };
-
-        // Probe each plugin for the optional `_acacia_scripts_v1` payload getter.
-        let mut getters: Vec<(String, ScriptsManifestFn)> = Vec::new();
-        {
-            let Some(registry) = app.world.get_resource::<DylibRegistry>() else {
-                return Ok(());
-            };
+                .collect();
             for name in &names {
                 // SAFETY: when present, the symbol has the `ScriptsManifestFn` type per
                 // the ABI; absence yields `Ok(None)` (a plain, script-less plugin).
@@ -147,6 +156,35 @@ mod wiring {
                 }
             }
         }
+
+        // Source 2 - a release/dist force-linked static plugin. The CLI links at
+        // most one native plugin's objects straight into the host executable (the
+        // `use_static` path requires exactly one), so its `_acacia_scripts_v1` lives
+        // in this process image, not in any dlopen'd library, and never appears in
+        // the `DylibRegistry`. Reach it the way the managed `@main` resolver reaches
+        // a static plugin's FFI exports: probe the host image itself. Skipped when
+        // `static_plugin_names` is empty (dev/editor builds load dynamic dylibs).
+        if let Some(name) = static_plugin_names.first() {
+            // SAFETY: when present, `_acacia_scripts_v1` in the host image has exactly
+            // the `ScriptsManifestFn` type per the script-plugin ABI; absence yields
+            // `Ok(None)` (a static plugin that carries no Rust scripts). A pure
+            // presence probe, never a call. At most one static plugin exists per
+            // binary, so the single host-image scripts symbol maps to it.
+            match unsafe {
+                acacia_dylib::main_program_symbol_value::<ScriptsManifestFn>(
+                    SCRIPTS_MANIFEST_SYMBOL,
+                )
+            } {
+                Ok(Some(getter)) => getters.push((name.clone(), getter)),
+                Ok(None) => {}
+                Err(err) => {
+                    return Err(format!(
+                        "failed to probe host image for static native plugin '{name}' Rust scripts: {err}"
+                    ))
+                }
+            }
+        }
+
         if getters.is_empty() {
             return Ok(()); // no plugin carries Rust scripts
         }
@@ -388,7 +426,10 @@ pub(crate) fn plugin_bears_scripts(_app: &acacia_app::App, _lib_name: &str) -> b
 }
 
 #[cfg(not(feature = "scripting-rs"))]
-pub(crate) fn wire_native_rust_scripts(_app: &mut acacia_app::App) -> Result<(), String> {
+pub(crate) fn wire_native_rust_scripts(
+    _app: &mut acacia_app::App,
+    _static_plugin_names: &[String],
+) -> Result<(), String> {
     Ok(())
 }
 

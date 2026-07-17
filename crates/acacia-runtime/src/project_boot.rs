@@ -126,7 +126,9 @@ fn boot_project_from_data_dir(app: &mut App, data_dir: &std::path::Path) {
     // failure. A clean no-op when the `scripting-rs` feature is off or no plugin
     // carries scripts. Runs after both plugin-load passes so every plugin is
     // present, and before script attach so the columns exist first.
-    if let Err(err) = crate::rust_scripts::wire_native_rust_scripts(app) {
+    if let Err(err) =
+        crate::rust_scripts::wire_native_rust_scripts(app, &config.static_native_plugins)
+    {
         if handle_startup_error(app, format!("failed to wire native Rust scripts: {err}")) {
             return;
         }

@@ -105,16 +105,23 @@ fn stage_reload_pending_script_fields(
         let mut scripts = Vec::with_capacity(node.scripts.len());
         for (script_name, value) in &node.scripts {
             let (bytes, enabled) = match value.as_table() {
-                Some(script_table) => (
-                    toml::to_string(&script_fields_without_metadata(script_table))
-                        .map_err(|err| {
-                            PlayError::backend(format!(
-                                "failed to serialize reload fields for script '{script_name}': {err}"
-                            ))
-                        })?
-                        .into_bytes(),
-                    script_table_enabled(script_table),
-                ),
+                Some(script_table) => {
+                    let fields = script_fields_without_metadata(script_table);
+                    let bytes = if acacia_node::is_native_script_name(script_name) {
+                        // Native (Rust) fields reload as compact TLV, matching the
+                        // packer and loader; attach never parses TOML for them.
+                        acacia_scripting_core::field_tlv::encode_toml_table(&fields)
+                    } else {
+                        toml::to_string(&fields)
+                            .map_err(|err| {
+                                PlayError::backend(format!(
+                                    "failed to serialize reload fields for script '{script_name}': {err}"
+                                ))
+                            })?
+                            .into_bytes()
+                    };
+                    (bytes, script_table_enabled(script_table))
+                }
                 None => (
                     toml::to_string(value)
                         .map_err(|err| {

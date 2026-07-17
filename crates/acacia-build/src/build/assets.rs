@@ -224,11 +224,22 @@ fn pack_node_file(
     };
     let (tree_file, _) = expansion
         .map_err(|e| CliError::Other(format!("failed to expand {}: {e}", source_path.display())))?;
-    if field_map.is_none() && tree_file.nodes.iter().any(|node| !node.scripts.is_empty()) {
-        return Err(CliError::Other(format!(
-            "cannot pack scripted node file {} without compiled field_map.bin; compile the project scripts first",
-            source_path.display()
-        )));
+    // Only *managed* (C#) scripts need the compiled field_map.bin to pack.
+    // Native (Rust) `<crate>::<Type>` scripts carry schema-less TOML that is
+    // typed at attach time from the plugin blob, so a C#-free project packs them
+    // without any managed artifacts.
+    if field_map.is_none() {
+        let managed_script = tree_file.nodes.iter().find_map(|node| {
+            node.scripts
+                .keys()
+                .find(|name| !acacia_node::is_native_script_name(name))
+        });
+        if let Some(managed_script) = managed_script {
+            return Err(CliError::Other(format!(
+                "cannot pack node file {} with managed (C#) script '{managed_script}' without compiled field_map.bin; compile the project scripts first (native `<crate>::<Type>` scripts pack without it)",
+                source_path.display()
+            )));
+        }
     }
     let mut out_path = ctx
         .build_dir
