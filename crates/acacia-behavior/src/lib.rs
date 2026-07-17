@@ -14,4 +14,5 @@ pub use graph::{
     Region, RegionBody, RegionId, StateId,
 };
 pub use model::{AbortPolicy, BtNodeKind, LayerStatus, LeafKind, ParallelPolicy, RegionKind};
+pub use snapshot::{ActiveDelayTimer, BehaviorSnapshot, BtNodeStatus, StateChange};
 pub use vm::{BehaviorVm, LeafRequest, LeafResult, VmError, VmYield};
