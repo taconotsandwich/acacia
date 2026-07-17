@@ -30,6 +30,13 @@ pub(super) struct RuntimeBuildReceipt {
 }
 
 pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
+    // Inline single-plugin host build (host client release/dist, one Rust-script
+    // plugin): the plugin is compiled inside a generated host crate's cargo graph
+    // rather than force-loaded as a prebuilt staticlib. See `inline_host`.
+    if let Some(plugin) = &ctx.inline_static_plugin {
+        return super::inline_host::compile_inline_host_runtime(ctx, plugin);
+    }
+
     let target_triple = ctx.target.rust_target();
     eprintln!(
         "step 12/14: compiling Rust runtime for {}{}...",

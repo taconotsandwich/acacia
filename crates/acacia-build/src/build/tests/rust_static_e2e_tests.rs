@@ -1,10 +1,10 @@
 // Gated end-to-end coverage for the C#-free Rust-script static-link pipeline.
 //
 // This drives a real desktop `--profile dist` build (a nested cargo runtime
-// build plus a force-linked static native plugin), so it is `#[ignore]`d and
-// additionally gated on `ACACIA_RUST_STATIC_PROJECT_DIR`. `cargo test -p
-// acacia-build` therefore stays fast by default; run it explicitly against a
-// scaffolded project:
+// build that statically incorporates the single native plugin), so it is
+// `#[ignore]`d and additionally gated on `ACACIA_RUST_STATIC_PROJECT_DIR`.
+// `cargo test -p acacia-build` therefore stays fast by default; run it
+// explicitly against a scaffolded project:
 //
 //   ACACIA_RUST_STATIC_PROJECT_DIR=/path/to/project \
 //     cargo test -p acacia-build -- --ignored rust_static_scripts
@@ -13,14 +13,19 @@
 // and `[engine.packages]` that include `acacia-platform-build`, the host platform
 // package, and `acacia-script-rs` but NOT `acacia-script-cs`. It must declare
 // exactly ONE `[native_plugins]` entry whose crate exposes a `#[script]`, so the
-// `dist` build takes the single-plugin static-link path.
+// `dist` build takes the single-plugin static path.
 //
-// Together the assertions lock the four decoupling fixes against regression:
+// On a host client build that path now *inlines* the plugin: it is compiled as
+// a path dependency inside a generated `acacia-runtime-host` crate's cargo graph
+// (see `inline_host`) rather than force-loaded as a prebuilt staticlib. The
+// assertions below are mechanism-agnostic -- they hold for both the inline host
+// route and the staticlib route a cross-compile still uses -- and lock the four
+// decoupling fixes against regression:
 //   - pure-Rust node files pack with no `field_map.bin` (build/assets.rs),
 //   - native scripts expand without the C# field map (acacia-node),
-//   - the sole plugin is force-linked (no dylib staged) with its
-//     `_acacia_scripts_v1` manifest getter surviving the dist strip in the host
-//     executable's export trie (acacia-runtime's boot-time `dlsym` probe), and
+//   - the sole plugin ships with no dylib staged, its `_acacia_scripts_v1`
+//     manifest getter surviving the dist strip in the host executable's export
+//     trie (acacia-runtime's boot-time `dlsym` probe), and
 //   - no managed metadata is produced anywhere for a C#-free project.
 
 /// End-to-end: a C#-free `--profile dist` build of a single-plugin project stages
@@ -50,9 +55,11 @@ fn rust_static_scripts_pack_and_link_without_managed_artifacts() {
     let project_dir =
         std::fs::canonicalize(&project_dir).unwrap_or_else(|_| PathBuf::from(&project_dir));
 
-    // `Dist` selects the size-tuned shipping profile, where a single native
-    // plugin is compiled as a `staticlib` and force-linked into the host
-    // executable (release static linking).
+    // `Dist` selects the size-tuned shipping profile. A single native plugin on
+    // a host client build is compiled inside the generated host crate's cargo
+    // graph (inline single-plugin release static); a cross-compile instead
+    // force-links a prebuilt `staticlib`. Either way no dylib is staged and the
+    // plugin's `_acacia_scripts_v1` getter lands in the host export trie.
     cmd_build(&project_dir, BuildProfile::Dist, host, BuildRole::Client)
         .expect("C#-free Rust-static dist build should succeed");
 

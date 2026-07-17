@@ -28,6 +28,8 @@ mod context;
 mod engine_paths;
 #[path = "build/fs.rs"]
 mod fs;
+#[path = "build/inline_host.rs"]
+mod inline_host;
 #[path = "build/managed.rs"]
 mod managed;
 #[path = "build/managed_coreclr.rs"]

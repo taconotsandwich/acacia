@@ -47,6 +47,12 @@ pub struct BuildContext {
     /// statically linked plugins, written to `RuntimeManifest::static_native_plugins`
     /// so the runtime registers them with the C# resolver under `@main`.
     pub native_plugin_statics: Vec<String>,
+    /// Set by `step_build_native_plugins` when the single `use_static` plugin is
+    /// a Rust-script plugin on a host client release/dist build: instead of a
+    /// force-loaded staticlib, it is compiled inside a CLI-generated host crate's
+    /// cargo graph (see `inline_host`). `step_compile_runtime` reroutes to that
+    /// path when this is `Some`, and `native_plugin_staticlibs` stays empty.
+    pub(super) inline_static_plugin: Option<super::inline_host::InlineStaticPlugin>,
     /// Explicit `--managed-mode` CLI override for the managed scripting runtime.
     /// Takes precedence over `[scripting].runtime` when set (see
     /// `crate::platform::resolve_requested_runtime`); `None` falls back to the
@@ -122,6 +128,7 @@ impl BuildContext {
             native_plugin_outputs: std::collections::HashMap::new(),
             native_plugin_staticlibs: Vec::new(),
             native_plugin_statics: Vec::new(),
+            inline_static_plugin: None,
             managed_mode_override: None,
         })
     }
