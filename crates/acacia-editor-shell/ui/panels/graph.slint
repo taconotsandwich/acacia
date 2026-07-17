@@ -84,12 +84,14 @@ export component GraphPanel inherits Rectangle {
     property <length> pan-origin-x: 0px;
     property <length> pan-origin-y: 0px;
 
-    // Native property-row controls paint above the canvas nav TouchArea. Until the
-    // next commit wires their commit callbacks they stay purely visual: this flag
-    // is threaded into every control's `interactive` in so their TouchAreas are
-    // disabled and never swallow a pan/marquee/select gesture from the surface
-    // below. The next commit flips it on together with the commit wiring.
-    property <bool> graph-body-interactive: false;
+    // Native property-row controls paint above the canvas nav TouchArea, and are
+    // interactive exactly in the render-disabled / warming fallback -- the same
+    // `!graph-frame-ready` world their bodies render in. When the HTML raster is
+    // authoritative (`graph-frame-ready`) the native controls are not even
+    // instantiated and the raster owns every property edit through
+    // graph-html-pointer, so this stays false to keep the two input worlds
+    // disjoint. Threaded into every control's `interactive` in.
+    property <bool> graph-body-interactive: !EditorBridge.graph-frame-ready;
 
     property <string> drag-node-id;
     property <length> drag-anchor-x: 0px;
@@ -98,6 +100,20 @@ export component GraphPanel inherits Rectangle {
     property <length> drag-dy: 0px;
     property <bool> drag-moved: false;
     property <bool> drag-select-additive: false;
+
+    // Native group/note/edge press, recorded locally by the nav TouchArea while the
+    // HTML raster is absent (`!graph-frame-ready`). Nodes and ports own their own
+    // TouchAreas above nav, so in the native world nav only ever presses a
+    // group/note/edge here (or empty canvas, which arms the marquee instead). The
+    // press stays purely local -- like the node drag and marquee, the selection is
+    // committed on an un-dragged release only, so the capture invariant holds. In
+    // the raster world these stay empty and the nav dispatch routes graph-html-
+    // pointer byte-identically instead.
+    property <string> native-down-kind;
+    property <string> native-down-id;
+    property <length> native-down-x: 0px;
+    property <length> native-down-y: 0px;
+    property <bool> native-down-moved: false;
 
     // Drag-to-connect gesture. A press on a port arms a POTENTIAL wire drag
     // (wire-drag-armed) without committing anything; once the pointer crosses the
@@ -740,6 +756,20 @@ export component GraphPanel inherits Rectangle {
                                 root.marquee-cursor-x = self.mouse-x;
                                 root.marquee-cursor-y = self.mouse-y;
                                 root.marquee-additive = event.modifiers.shift;
+                            } else if (!EditorBridge.graph-frame-ready) {
+                                // Native world: the raster is gone, so a
+                                // group/note/edge press must NOT route through
+                                // graph-html-pointer. Record the classified target
+                                // locally (never the graph-html-down-target bridge
+                                // prop's job here) and commit the native selection on
+                                // an un-dragged release. This stays purely local --
+                                // no dispatch, no commit -- so the capture invariant
+                                // holds exactly as the node drag and marquee do.
+                                root.native-down-kind = EditorBridge.graph-hover-kind;
+                                root.native-down-id = EditorBridge.graph-hover-id;
+                                root.native-down-x = self.mouse-x;
+                                root.native-down-y = self.mouse-y;
+                                root.native-down-moved = false;
                             } else {
                                 EditorBridge.graph-html-pointer(
                                     "down",
@@ -794,6 +824,25 @@ export component GraphPanel inherits Rectangle {
                             }
                             root.marquee-armed = false;
                             root.marquee-active = false;
+                        } else if (root.native-down-kind != "") {
+                            // Native group/note/edge release: this is the ONLY commit
+                            // site -- the down and moved branches stayed local. Fire
+                            // the native selection on an un-dragged LEFT up only,
+                            // carrying the release-time shift so an additive click
+                            // unions, exactly as on_graph_html_pointer's select branch
+                            // does. A dragged release or a cancel drops the pending
+                            // target without selecting. Then clear it.
+                            if (event.kind == PointerEventKind.up
+                                && event.button == PointerEventButton.left
+                                && !root.native-down-moved) {
+                                EditorBridge.graph-select-element(
+                                    root.native-down-kind,
+                                    root.native-down-id,
+                                    event.modifiers.shift);
+                            }
+                            root.native-down-kind = "";
+                            root.native-down-id = "";
+                            root.native-down-moved = false;
                         } else if (event.button == PointerEventButton.left) {
                             // Carry the shift modifier so a raster click-select on a
                             // node body is additive, matching the header handle.
@@ -839,6 +888,18 @@ export component GraphPanel inherits Rectangle {
                                 || self.mouse-y - root.marquee-press-y > 4px
                                 || self.mouse-y - root.marquee-press-y < -4px)) {
                             root.marquee-active = true;
+                        }
+                    } else if (root.native-down-kind != "") {
+                        // Native group/note/edge press dragged past the click
+                        // threshold: mark it moved so the release skips the un-dragged
+                        // selection (group/note dragging is not a native gesture yet).
+                        // Pure local state -- no raster dispatch, honouring the capture
+                        // invariant like the marquee and node drags.
+                        if (self.mouse-x - root.native-down-x > 2px
+                            || self.mouse-x - root.native-down-x < -2px
+                            || self.mouse-y - root.native-down-y > 2px
+                            || self.mouse-y - root.native-down-y < -2px) {
+                            root.native-down-moved = true;
                         }
                     } else {
                         EditorBridge.graph-html-pointer(
@@ -947,7 +1008,15 @@ export component GraphPanel inherits Rectangle {
                     x: 0;
                     y: 0;
                     width: 100%;
-                    height: Math.min(parent.height, GraphMetrics.node-header-height * root.zoom);
+                    // Native world: the drag handle covers the FULL node so a body
+                    // click selects and a body drag moves, with the property controls
+                    // painted above it (declared later) capturing their own clicks.
+                    // Raster world: the raster owns body clicks through nav ->
+                    // graph-html-pointer, so the handle stays header-only there,
+                    // byte-identical to before.
+                    height: EditorBridge.graph-frame-ready
+                        ? Math.min(parent.height, GraphMetrics.node-header-height * root.zoom)
+                        : parent.height;
                     mouse-cursor: root.drag-node-id == node.id ? MouseCursor.grabbing : MouseCursor.grab;
                     pointer-event(event) => {
                         if (event.button == PointerEventButton.left
@@ -1262,9 +1331,12 @@ export component GraphPanel inherits Rectangle {
                         label-font-size: Theme.font-caption * root.zoom;
                     }
 
-                    // Control by kind. Every control is inert this commit via the
-                    // `interactive` gate, so it keeps its enabled look but never
-                    // swallows a canvas gesture from the nav TouchArea below it.
+                    // Control by kind. Each control is interactive in the native
+                    // world (`graph-body-interactive`); its commit routes through the
+                    // by-text setters via graph-commit-property, and the FlatFields
+                    // carry the kit's commit-stamp so a reprojection-pushed value
+                    // re-seeds the field (the Inspector's discipline) and a blur never
+                    // commits stale text after a delegate is reused across rows.
                     if prop.control-kind == "text": FlatField {
                         x: prop-row.ctl-left;
                         y: prop-row.ctl-y;
@@ -1272,7 +1344,14 @@ export component GraphPanel inherits Rectangle {
                         control-height: prop-row.ctl-height;
                         text-size: Theme.font-caption * root.zoom;
                         text: prop.value;
+                        commit-stamp: prop.node-id + "\n" + prop.property-id;
                         interactive: root.graph-body-interactive;
+                        // Enter and blur-commit both fire `accepted`; Escape reverts
+                        // via the kit default. Scalar -> whole-value commit (-1).
+                        accepted(value) => {
+                            EditorBridge.graph-commit-property(
+                                prop.node-id, prop.property-id, -1, value);
+                        }
                     }
                     if prop.control-kind == "slider": FlatSlider {
                         x: prop-row.ctl-left;
@@ -1283,6 +1362,13 @@ export component GraphPanel inherits Rectangle {
                         maximum: 1;
                         value: prop.value.to-float();
                         interactive: root.graph-body-interactive;
+                        // One commit per gesture on release / inline edit. Format the
+                        // clamped value to fixed decimals so the f64 by-text parser
+                        // round-trips it. Whole-value commit (-1).
+                        edited(v) => {
+                            EditorBridge.graph-commit-property(
+                                prop.node-id, prop.property-id, -1, v.to-fixed(6));
+                        }
                     }
                     if prop.control-kind == "bool": MonoCheck {
                         x: prop-row.ctl-left;
@@ -1291,10 +1377,17 @@ export component GraphPanel inherits Rectangle {
                         box-size: 16px * root.zoom;
                         checked: prop.checked;
                         interactive: root.graph-body-interactive;
+                        // The by-text bool parser accepts "true"/"false"; mirror the
+                        // raster toggle's text form. Whole-value commit (-1).
+                        toggled(value) => {
+                            EditorBridge.graph-commit-property(
+                                prop.node-id, prop.property-id, -1, value ? "true" : "false");
+                        }
                     }
-                    // Enum: a ComboField-STYLED inert button (composed from kit
-                    // primitives, not the live ComboField whose popup lands next
-                    // commit) -- the current label plus a chevron in a field box.
+                    // Enum: a ComboField-STYLED button (composed from kit primitives)
+                    // -- the current label plus a chevron in a field box. Clicking it
+                    // opens the existing enum popover, which then commits through
+                    // graph-enum-field-select unchanged.
                     if prop.control-kind == "enum": Rectangle {
                         x: prop-row.ctl-left;
                         y: prop-row.ctl-y;
@@ -1319,6 +1412,20 @@ export component GraphPanel inherits Rectangle {
                                 tint: Theme.text;
                                 icon-size: Theme.icon-size-sm * root.zoom;
                                 y-nudge: Theme.baseline-nudge;
+                            }
+                        }
+                        // Interactive only in the native world. Anchor the dropdown at
+                        // the button's bottom-left in SURFACE coords (ctl-left 86,
+                        // ctl-y 4 + ctl-height 22 = +26 below the row top), the same
+                        // bottom-left the raster field's rect anchors on.
+                        if root.graph-body-interactive: TouchArea {
+                            mouse-cursor: MouseCursor.pointer;
+                            clicked => {
+                                EditorBridge.graph-open-enum(
+                                    prop.node-id,
+                                    prop.property-id,
+                                    prop.x + 86,
+                                    prop.y + 26);
                             }
                         }
                     }
@@ -1346,7 +1453,13 @@ export component GraphPanel inherits Rectangle {
                         text-size: Theme.font-caption * root.zoom;
                         alignment: center;
                         text: prop.value-x;
+                        commit-stamp: prop.node-id + "\n" + prop.property-id;
                         interactive: root.graph-body-interactive;
+                        // Per-channel commit: component index 0.
+                        accepted(value) => {
+                            EditorBridge.graph-commit-property(
+                                prop.node-id, prop.property-id, 0, value);
+                        }
                     }
                     if (prop.control-kind == "vector" || prop.control-kind == "color")
                         && prop.component-count >= 2: FlatField {
@@ -1357,7 +1470,12 @@ export component GraphPanel inherits Rectangle {
                         text-size: Theme.font-caption * root.zoom;
                         alignment: center;
                         text: prop.value-y;
+                        commit-stamp: prop.node-id + "\n" + prop.property-id;
                         interactive: root.graph-body-interactive;
+                        accepted(value) => {
+                            EditorBridge.graph-commit-property(
+                                prop.node-id, prop.property-id, 1, value);
+                        }
                     }
                     if (prop.control-kind == "vector" || prop.control-kind == "color")
                         && prop.component-count >= 3: FlatField {
@@ -1368,7 +1486,12 @@ export component GraphPanel inherits Rectangle {
                         text-size: Theme.font-caption * root.zoom;
                         alignment: center;
                         text: prop.value-z;
+                        commit-stamp: prop.node-id + "\n" + prop.property-id;
                         interactive: root.graph-body-interactive;
+                        accepted(value) => {
+                            EditorBridge.graph-commit-property(
+                                prop.node-id, prop.property-id, 2, value);
+                        }
                     }
                     if (prop.control-kind == "vector" || prop.control-kind == "color")
                         && prop.component-count >= 4: FlatField {
@@ -1379,7 +1502,12 @@ export component GraphPanel inherits Rectangle {
                         text-size: Theme.font-caption * root.zoom;
                         alignment: center;
                         text: prop.value-w;
+                        commit-stamp: prop.node-id + "\n" + prop.property-id;
                         interactive: root.graph-body-interactive;
+                        accepted(value) => {
+                            EditorBridge.graph-commit-property(
+                                prop.node-id, prop.property-id, 3, value);
+                        }
                     }
                 }
             }

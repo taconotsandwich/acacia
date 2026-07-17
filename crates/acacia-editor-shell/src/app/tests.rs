@@ -5956,6 +5956,252 @@ fn graph_hit_test_handler_publishes_hover_without_committing() {
     );
 }
 
+/// Build a live service with an open single-node graph whose node carries the
+/// given properties, and return the node id. Mirrors `open_graph_pan_fixture` but
+/// seeds real authored properties so the native node-body commit path can be
+/// driven against them.
+fn open_graph_property_fixture(
+    filename: &str,
+    node_props: &[(&str, acacia_graph::GraphValue)],
+) -> (EditorService, tempfile::TempDir, acacia_graph::NodeId) {
+    use acacia_graph::{
+        descriptor, GraphDocument, GraphId, GraphNode, GraphSourceDocument, NodeId,
+    };
+
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("project");
+    let (mut service, _project) = EditorService::create_project(&project_dir, None).unwrap();
+    let rel = format!("assets/graphs/{filename}.acaciadata");
+    let source_file = project_dir.join(&rel);
+    std::fs::create_dir_all(source_file.parent().unwrap()).unwrap();
+
+    let node_id = NodeId::new();
+    let mut node = GraphNode {
+        id: node_id,
+        kind: descriptor("test.editor.node").unwrap(),
+        kind_version: 1,
+        position: [40.0, 40.0],
+        authored_size: Some([200.0, 120.0]),
+        parent: None,
+        properties: Default::default(),
+        ports: Vec::new(),
+        extensions: Default::default(),
+    };
+    for (key, value) in node_props {
+        node.properties
+            .insert(descriptor(key).unwrap().key, value.clone());
+    }
+    let mut document =
+        GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
+    document.nodes.push(node);
+    let canonical = GraphSourceDocument::from_graph(document).unwrap();
+    std::fs::write(&source_file, canonical.source_bytes()).unwrap();
+
+    service.refresh_assets();
+    let asset_id = service
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == rel)
+        .expect("the graph source must register as an asset")
+        .id
+        .clone();
+    service.select_asset(&asset_id);
+    assert!(
+        service.graph_snapshot().is_some(),
+        "selecting the graph asset must open a session"
+    );
+    (service, temp, node_id)
+}
+
+/// Read a node's current authored property value from the live snapshot.
+fn graph_node_property(
+    service: &EditorService,
+    node: acacia_graph::NodeId,
+    property: &str,
+) -> acacia_graph::GraphValue {
+    let snapshot = service.graph_snapshot().unwrap();
+    snapshot
+        .document
+        .node(node)
+        .expect("the fixture node must be present")
+        .properties
+        .get(&acacia_graph::descriptor(property).unwrap().key)
+        .expect("the property must be authored")
+        .clone()
+}
+
+/// The native node-body commit callback (`graph-commit-property`) routes by the
+/// component sign to the two by-text setters: a negative component is a whole-value
+/// edit, a non-negative component splices a single channel. Driving the extracted
+/// router against a live service proves both arms land the intended transaction on
+/// the intended shape -- the same router the raster html-pointer/-key branches now
+/// share, so the two input worlds are one code path.
+#[test]
+fn graph_commit_property_routes_by_component_sign() {
+    use acacia_graph::GraphValue;
+
+    let (mut service, _temp, node) = open_graph_property_fixture(
+        "commit",
+        &[
+            ("test.editor.scalar", GraphValue::F64(0.5)),
+            ("test.editor.vec3", GraphValue::Vec3([1.0, 2.0, 3.0])),
+        ],
+    );
+    let node = node.to_string();
+
+    // component < 0 -> whole-value setter (set_graph_node_property_by_text).
+    let result = super::graph_actions::commit_graph_property_by_component(
+        &mut service,
+        &node,
+        "test.editor.scalar",
+        -1,
+        "0.75",
+    );
+    assert!(
+        result.is_success(),
+        "the scalar whole-value commit must land"
+    );
+    assert_eq!(
+        graph_node_property(&service, node.parse().unwrap(), "test.editor.scalar"),
+        GraphValue::F64(0.75)
+    );
+
+    // component >= 0 -> per-channel setter (set_graph_node_property_component_by_text).
+    // Only channel 1 changes; the others are supplied unchanged. If this routed to
+    // the whole-value setter instead, parsing "9" as a 3-component Vec3 would fail
+    // and the value would not change -- so [1, 9, 3] proves the per-channel route.
+    let result = super::graph_actions::commit_graph_property_by_component(
+        &mut service,
+        &node,
+        "test.editor.vec3",
+        1,
+        "9",
+    );
+    assert!(result.is_success(), "the per-channel commit must land");
+    assert_eq!(
+        graph_node_property(&service, node.parse().unwrap(), "test.editor.vec3"),
+        GraphValue::Vec3([1.0, 9.0, 3.0])
+    );
+}
+
+/// The native enum button callback (`graph-open-enum`) runs the pure option query
+/// and opens the existing enum popover anchored at the passed surface point -- it
+/// never commits (the single transaction is the row select that follows). The live
+/// arm proves the query the handler runs yields options for an authored enum; the
+/// scan arm proves the handler wiring (query -> non-empty -> open at the anchor,
+/// no run_command).
+#[test]
+fn graph_open_enum_handler_queries_options_and_opens_popover() {
+    use acacia_graph::{descriptor, GraphValue};
+
+    // Live: the query the handler runs returns the enum's options (at least the
+    // node's current value, flagged selected).
+    let (service, _temp, node) = open_graph_property_fixture(
+        "enum",
+        &[(
+            "test.editor.mode",
+            GraphValue::Enum(descriptor("test.editor.mode.linear").unwrap().key),
+        )],
+    );
+    let options = service.graph_node_property_options(&node.to_string(), "test.editor.mode");
+    assert!(
+        options.iter().any(|option| option.selected),
+        "the option query must surface the node's current enum value"
+    );
+
+    // Scan: the handler is a non-committing query-then-open, anchored at the passed
+    // surface coords.
+    let actions = include_str!("graph_actions.rs");
+    let start = actions
+        .find("bridge.on_graph_open_enum")
+        .expect("graph-open-enum handler must be wired");
+    let rest = &actions[start + "bridge.on_graph_open_enum".len()..];
+    let end = rest.find("bridge.on_").unwrap_or(rest.len());
+    let body = &rest[..end];
+    assert!(
+        body.contains("graph_node_property_options"),
+        "graph-open-enum must query the option set through the pure read-only query"
+    );
+    assert!(
+        body.contains("open_graph_enum_popover") && body.contains("[surface_x, surface_y]"),
+        "graph-open-enum must open the popover anchored at the passed surface point"
+    );
+    assert!(
+        !body.contains("run_command"),
+        "graph-open-enum must not commit (the row select is the sole transaction)"
+    );
+}
+
+/// INVARIANT: in the native (`!graph-frame-ready`) world the nav TouchArea selects
+/// a group/note/edge without ever touching the raster `graph-html-pointer` path.
+/// The down branch records the classified target locally (no dispatch, no commit),
+/// and the native selection commits solely on an un-dragged release -- the same
+/// capture invariant the node drag and marquee hold. When the raster is
+/// authoritative (`graph-frame-ready`) the existing `graph-html-pointer` dispatch
+/// stays byte-identical.
+#[test]
+fn graph_native_nav_selects_group_note_edge_only_on_release() {
+    let panel = include_str!("../../ui/panels/graph.slint");
+
+    // The native down branch: from its boundary marker to the raster-else dispatch.
+    // It records the target locally and must not dispatch graph-html-pointer nor
+    // commit a selection on press.
+    let native_down = panel
+        .find("// Native world: the raster is gone")
+        .expect("the nav down handler must document its native branch");
+    let native_down_end = panel[native_down..]
+        .find("} else {")
+        .map(|offset| native_down + offset)
+        .expect("the native down branch must precede the raster-else dispatch");
+    let down = &panel[native_down..native_down_end];
+    assert!(
+        down.contains("root.native-down-kind = EditorBridge.graph-hover-kind;"),
+        "the native down branch must record the classified target locally"
+    );
+    assert!(
+        !down.contains("EditorBridge.graph-html-pointer("),
+        "the native down branch must not dispatch the raster pointer path"
+    );
+    assert!(
+        !down.contains("EditorBridge.graph-select-element("),
+        "the native down branch must not commit a selection on press"
+    );
+
+    // The native release branch: it is the sole site of the native selection.
+    let native_up = panel
+        .find("// Native group/note/edge release:")
+        .expect("the nav up handler must document its native release branch");
+    let native_up_end = panel[native_up..]
+        .find("} else if (event.button == PointerEventButton.left) {")
+        .map(|offset| native_up + offset)
+        .expect("the native release branch must precede the raster release branch");
+    let up = &panel[native_up..native_up_end];
+    assert!(
+        up.contains("EditorBridge.graph-select-element(")
+            && up.contains("root.native-down-kind")
+            && up.contains("event.modifiers.shift"),
+        "the native release must fire the additive-aware selection from the recorded target"
+    );
+    assert!(
+        up.contains("event.kind == PointerEventKind.up") && up.contains("!root.native-down-moved"),
+        "the native selection must fire only on an un-dragged up (the capture invariant)"
+    );
+
+    // The raster dispatch survives for the frame-ready world: the raster-else block
+    // immediately after the native down branch still dispatches graph-html-pointer,
+    // so the marquee scan's anchor and the raster path stay intact this commit.
+    let raster_else = &panel[native_down_end..];
+    assert!(
+        raster_else.contains("EditorBridge.graph-html-pointer(")
+            && raster_else[..raster_else
+                .find("scroll-event")
+                .unwrap_or(raster_else.len())]
+                .contains("\"down\""),
+        "the raster down dispatch must remain for the frame-ready world"
+    );
+}
+
 /// INVARIANT: the create popover's search is a transient re-projection, and node
 /// creation still routes solely through the existing create-node commit path.
 ///

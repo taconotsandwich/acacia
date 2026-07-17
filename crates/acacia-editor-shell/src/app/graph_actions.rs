@@ -8,6 +8,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use acacia_editor::host::EditorHost;
+use acacia_editor::service::{EditorCommandResult, EditorService};
 use slint::{ComponentHandle, SharedString};
 
 use crate::{EditorBridge, MainWindow};
@@ -354,20 +355,14 @@ pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
                 interaction.property.as_deref(),
                 interaction.value.as_deref(),
             ) {
-                let component = interaction.component;
-                run_command(&host, &window, |service| match component {
-                    Some(component) => {
-                        service
-                            .set_graph_node_property_component_by_text(
-                                node, property, component, value,
-                            )
-                            .0
-                    }
-                    None => {
-                        service
-                            .set_graph_node_property_by_text(node, property, value)
-                            .0
-                    }
+                // Encode the raster's optional component in the native sign
+                // convention (`None` -> -1 whole value) and route through the shared
+                // setter, so the raster and native commit paths are one code path.
+                let component = interaction
+                    .component
+                    .map_or(-1, |component| component as i32);
+                run_command(&host, &window, |service| {
+                    commit_graph_property_by_component(service, node, property, component, value)
                 });
                 return;
             }
@@ -411,20 +406,11 @@ pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
                 interaction.property.as_deref(),
                 interaction.value.as_deref(),
             ) {
-                let component = interaction.component;
-                run_command(&host, &window, |service| match component {
-                    Some(component) => {
-                        service
-                            .set_graph_node_property_component_by_text(
-                                node, property, component, value,
-                            )
-                            .0
-                    }
-                    None => {
-                        service
-                            .set_graph_node_property_by_text(node, property, value)
-                            .0
-                    }
+                let component = interaction
+                    .component
+                    .map_or(-1, |component| component as i32);
+                run_command(&host, &window, |service| {
+                    commit_graph_property_by_component(service, node, property, component, value)
                 });
             }
         }
@@ -461,6 +447,82 @@ pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
             });
         }
     });
+
+    bridge.on_graph_commit_property({
+        let weak = window.as_weak();
+        let host = Rc::clone(host);
+        move |node, property, component, text| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            // Route by component sign to the two by-text setters -- the identical
+            // pair the raster html-pointer/-key commit branches drive, so the native
+            // and raster worlds land the same transaction. One command per commit,
+            // reprojecting through the shared refresh like every sibling handler.
+            run_command(&host, &window, |service| {
+                commit_graph_property_by_component(
+                    service,
+                    node.as_str(),
+                    property.as_str(),
+                    component,
+                    text.as_str(),
+                )
+            });
+        }
+    });
+
+    bridge.on_graph_open_enum({
+        let weak = window.as_weak();
+        let host = Rc::clone(host);
+        move |node, property, surface_x, surface_y| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            // Native twin of the raster enum_field branch: query the (pure,
+            // read-only) option set and open the dropdown anchored at the button's
+            // bottom-left surface point. An empty option set (non-enum or unknown id)
+            // never opens, so a stray click is inert. No command, no reprojection --
+            // the single committed transaction is the row select that follows.
+            let options = host
+                .borrow()
+                .service()
+                .graph_node_property_options(node.as_str(), property.as_str());
+            if !options.is_empty() {
+                open_graph_enum_popover(
+                    &window.global::<EditorBridge>(),
+                    node.as_str(),
+                    property.as_str(),
+                    [surface_x, surface_y],
+                    &options,
+                );
+            }
+        }
+    });
+}
+
+/// Route a graph node-property commit by component sign: a negative `component` is
+/// a whole-value edit (`set_graph_node_property_by_text`, for scalar / text / bool
+/// / slider / enum controls), a non-negative `component` targets that channel of a
+/// multi-component value (`set_graph_node_property_component_by_text`, for vector /
+/// color channels). Shared by the native property-row commit callback and the
+/// raster html-pointer/-key commit branches so every input world hits the identical
+/// service setters.
+pub(super) fn commit_graph_property_by_component(
+    service: &mut EditorService,
+    node: &str,
+    property: &str,
+    component: i32,
+    text: &str,
+) -> EditorCommandResult {
+    if component < 0 {
+        service
+            .set_graph_node_property_by_text(node, property, text)
+            .0
+    } else {
+        service
+            .set_graph_node_property_component_by_text(node, property, component as usize, text)
+            .0
+    }
 }
 
 /// Surface-space anchor for the enum dropdown. Prefers the field's own layout
