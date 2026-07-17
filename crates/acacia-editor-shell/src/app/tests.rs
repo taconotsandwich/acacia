@@ -6498,12 +6498,49 @@ fn graph_popover_close_paths_restore_window_focus() {
         "the search field cancelled handler must re-home window focus on close"
     );
 
-    // (4) enum scrim: a click outside the popover closes it (the enum-nav FocusScope
-    // holds focus, so it too parks on nothing without a re-home).
-    let scrim = between(panel, "Full-panel scrim:", "Rectangle {");
+    // (4a) create scrim: a click outside the create popover closes it. Mirrors the
+    // enum scrim -- a full-size TouchArea sitting BEFORE the popover Rectangle (the
+    // top-most sibling wins hit-testing, so the popover paints over it and absorbs
+    // its own clicks), re-homing window focus so the destroyed search field cannot
+    // latch text-input-focused.
+    let create_block = between(
+        panel,
+        "if root.create-open: Rectangle {",
+        "// Enum-value dropdown.",
+    );
+    let create_scrim_at = create_block
+        .find("Full-panel scrim:")
+        .expect("the create popover must carry a full-panel click-outside scrim");
+    let create_popover_at = create_block
+        .find("clip: true;")
+        .expect("the create popover Rectangle must clip");
     assert!(
-        scrim.contains("EditorBridge.graph-enum-field-open = false;")
-            && scrim.contains("EditorBridge.focus-window-root();"),
+        create_scrim_at < create_popover_at,
+        "the create scrim TouchArea must precede the popover Rectangle"
+    );
+    let create_scrim = &create_block[create_scrim_at..create_popover_at];
+    assert!(
+        create_scrim.contains("TouchArea {") && create_scrim.contains("width: 100%;"),
+        "the create scrim must be a full-size TouchArea"
+    );
+    assert!(
+        create_scrim.contains("root.create-open = false;")
+            && create_scrim.contains("EditorBridge.focus-window-root();"),
+        "the create scrim's click-outside close must pair create-open = false with a \
+             window-root re-home (the search field never blurs, so text-input-focused \
+             would latch true)"
+    );
+
+    // (4b) enum scrim: a click outside the enum popover closes it (the enum-nav
+    // FocusScope holds focus, so it too parks on nothing without a re-home).
+    let enum_scrim = between(
+        panel,
+        "if EditorBridge.graph-enum-field-open: Rectangle {",
+        "enum-nav := FocusScope",
+    );
+    assert!(
+        enum_scrim.contains("EditorBridge.graph-enum-field-open = false;")
+            && enum_scrim.contains("EditorBridge.focus-window-root();"),
         "the enum scrim's click-outside close must re-home window focus"
     );
 
