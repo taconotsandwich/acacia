@@ -157,11 +157,6 @@ impl DockState {
         self.tree.is_selected(registry::ASSET_PREVIEW) || self.is_floating(registry::ASSET_PREVIEW)
     }
 
-    #[cfg(feature = "editor-package-acacia-graph")]
-    pub fn is_graph_visible(&self) -> bool {
-        self.tree.is_selected(registry::GRAPH) || self.is_floating(registry::GRAPH)
-    }
-
     pub fn selected_hierarchy_context(&self) -> Option<&'static str> {
         self.layout
             .leaves

@@ -1,19 +1,12 @@
 //! Graph snapshot -> shell projection adapter.
 //!
-//! Kept deliberately narrow: the service owns the authoring session and the
-//! HTML projector owns view templates; this module only turns their read-only
-//! result into Slint rows. No DOM state is ever converted back into Graph source.
+//! Kept deliberately narrow: the service owns the authoring session; this module
+//! only turns its read-only snapshot into the Slint row models the native graph
+//! panel paints. No panel state is ever converted back into Graph source.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashSet};
-use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::Arc;
-#[cfg(all(
-    feature = "editor-package-acacia-render",
-    feature = "editor-package-acacia-ui"
-))]
-use std::time::Duration;
 
 use acacia_core::AssetId;
 use acacia_editor::graph_authoring::{
@@ -21,15 +14,13 @@ use acacia_editor::graph_authoring::{
 };
 use acacia_editor::host::EditorHost;
 use acacia_editor::service::EditorService;
-use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
-use acacia_graph::{DescriptorKey, GraphElementId, PortDirection};
+use acacia_graph::{GraphElementId, PortDirection};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::graph_projection::{
-    graph_bounds, graph_drag_snap, graph_elements_in_rect, graph_hit_at, graph_wire_at,
-    rank_graph_create_options, AuthoredGraphViewProvider, GraphCreateCandidate, GraphGuide,
-    GraphHit, GraphHtmlProjection, GraphHtmlProjector, GraphRect, GraphSnap, GraphWireProjection,
-    GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID,
+    graph_bounds, graph_drag_snap, graph_elements_in_rect, graph_hit_at, rank_graph_create_options,
+    GraphCreateCandidate, GraphGuide, GraphHit, GraphProjection, GraphProjector, GraphRect,
+    GraphSnap, GraphWireProjection, GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID,
 };
 use crate::{
     EditorBridge, GraphCreateRow, GraphEnumRow, GraphGroupRow, GraphGuideRow, GraphNodeRow,
@@ -38,57 +29,12 @@ use crate::{
 
 use super::dock_floating::for_each_floating_window;
 use super::surface_sync::copy_bridge_view_state;
-use crate::dock::bind::DockState;
-#[cfg(all(
-    feature = "editor-package-acacia-render",
-    feature = "editor-package-acacia-ui"
-))]
-use crate::viewport_contract::ViewportRenderer;
-
-#[cfg(all(
-    feature = "editor-package-acacia-render",
-    feature = "editor-package-acacia-ui"
-))]
-struct GraphHtmlRenderState {
-    renderer: ViewportRenderer,
-    markup: String,
-    pending_frames: u8,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(super) struct GraphHtmlInteraction {
-    pub(super) target_role: Option<String>,
-    pub(super) target_id: Option<String>,
-    pub(super) node_id: Option<String>,
-    pub(super) property: Option<String>,
-    /// 0-based component index when the committed field is one sub-input of a
-    /// multi-component property; `None` for whole-value controls.
-    pub(super) component: Option<usize>,
-    pub(super) value: Option<String>,
-    /// True when the clicked control is a projected enum field; the pointer handler
-    /// opens the enum dropdown for it instead of committing.
-    pub(super) enum_field: bool,
-    /// Surface-space rect `[x, y, width, height]` of the enum field, used to anchor
-    /// the dropdown. `None` unless `enum_field` is set.
-    pub(super) field_rect: Option<[f32; 4]>,
-    pub(super) clicked: bool,
-    pub(super) text_focused: bool,
-}
-
-#[cfg(all(
-    feature = "editor-package-acacia-render",
-    feature = "editor-package-acacia-ui"
-))]
-thread_local! {
-    static GRAPH_HTML_RENDERER: RefCell<Option<Rc<RefCell<GraphHtmlRenderState>>>> = const { RefCell::new(None) };
-}
 
 /// Owned copy of the last projection's hit geometry, kept thread-local so pure
-/// pointer queries (`graph_wire_at_normalized`, `graph_hit_at_surface`) never
+/// pointer queries (`graph_hit_at_surface`, `graph_elements_in_rect_surface`) never
 /// borrow the service. Carries the element rects (nodes/ports/groups/notes/edges)
-/// and wires; the surface size converts a normalized point into surface space.
+/// and wires, both already in surface space.
 struct GraphHitProjection {
-    surface_size: [u32; 2],
     element_rects: BTreeMap<GraphElementId, GraphRect>,
     wires: Vec<GraphWireProjection>,
 }
@@ -181,12 +127,11 @@ pub(super) fn reconcile_graph_origin_shift(
 }
 
 pub(super) fn sync_graph_surface(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
-    let (snapshot, panel_snapshot, create_source, clipboard_has_fragment) = {
+    let (snapshot, create_source, clipboard_has_fragment) = {
         let host = host.borrow();
         let service = host.service();
         (
             service.graph_snapshot(),
-            service.snapshot(),
             service.graph_node_create_options(),
             service.has_graph_clipboard(),
         )
@@ -194,7 +139,7 @@ pub(super) fn sync_graph_surface(window: &MainWindow, host: &Rc<RefCell<EditorHo
     // The read-only borrow above is dropped before `sync_graph_projection` re-borrows
     // the host mutably, so the origin-shift compensation can persist through the
     // session viewport without a double borrow.
-    sync_graph_projection(window, host, snapshot.as_ref(), &panel_snapshot);
+    sync_graph_projection(window, host, snapshot.as_ref());
     // Cache the unfiltered options and re-push the popover rows ranked against the
     // popover's current filter (an empty filter reproduces the categorized source
     // order). Keeping the source in Rust lets the transient filter handler re-rank
@@ -212,282 +157,20 @@ pub(super) fn sync_graph_surface(window: &MainWindow, host: &Rc<RefCell<EditorHo
     });
 }
 
-/// Start the optional ordinary-HTML raster backend. The Slint graph geometry is
-/// always available as a render-disabled fallback; this renderer becomes the
-/// visual source of truth when the project's editor build includes UI+render.
-pub(super) fn start_graph_surface_renderer(
-    window: &MainWindow,
-    dock: &Rc<RefCell<DockState>>,
-    host: &Rc<RefCell<EditorHost>>,
-) -> Option<slint::Timer> {
-    #[cfg(not(all(
-        feature = "editor-package-acacia-render",
-        feature = "editor-package-acacia-ui"
-    )))]
-    {
-        let _ = (window, dock, host);
-        None
-    }
-
-    #[cfg(all(
-        feature = "editor-package-acacia-render",
-        feature = "editor-package-acacia-ui"
-    ))]
-    {
-        let state = Rc::new(RefCell::new(GraphHtmlRenderState {
-            renderer: ViewportRenderer::new(1024, 720),
-            markup: String::new(),
-            pending_frames: 0,
-        }));
-        GRAPH_HTML_RENDERER.with(|slot| *slot.borrow_mut() = Some(Rc::clone(&state)));
-        sync_graph_surface(window, host);
-
-        let timer = slint::Timer::default();
-        let weak = window.as_weak();
-        let dock = Rc::clone(dock);
-        timer.start(
-            slint::TimerMode::Repeated,
-            Duration::from_millis(33),
-            move || {
-                let Some(window) = weak.upgrade() else {
-                    return;
-                };
-                if !dock.borrow().is_graph_visible() {
-                    return;
-                }
-
-                let mut state = state.borrow_mut();
-                if state.pending_frames == 0 && !state.renderer.has_pending_readback() {
-                    return;
-                }
-                if !state.renderer.gpu_ready() {
-                    state.pending_frames = 0;
-                    return;
-                }
-
-                let completed = if state.renderer.has_pending_readback() {
-                    state.renderer.poll_pending_frame()
-                } else {
-                    state.pending_frames = state.pending_frames.saturating_sub(1);
-                    let _ = state.renderer.render_runtime();
-                    None
-                };
-                let Some(bytes) = completed else {
-                    return;
-                };
-                let width = state.renderer.width();
-                let height = state.renderer.height();
-                drop(state);
-                let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
-                    &bytes, width, height,
-                );
-                let bridge = window.global::<EditorBridge>();
-                bridge.set_graph_frame(slint::Image::from_rgba8(buffer));
-                bridge.set_graph_frame_ready(true);
-                let source = window.global::<EditorBridge>();
-                for_each_floating_window(|floating| {
-                    copy_bridge_view_state(&source, &floating.global::<EditorBridge>());
-                });
-            },
-        );
-        Some(timer)
-    }
-}
-
-fn queue_html_projection(window: &MainWindow, projection: &GraphHtmlProjection) {
-    #[cfg(not(all(
-        feature = "editor-package-acacia-render",
-        feature = "editor-package-acacia-ui"
-    )))]
-    {
-        let _ = (window, projection);
-    }
-
-    #[cfg(all(
-        feature = "editor-package-acacia-render",
-        feature = "editor-package-acacia-ui"
-    ))]
-    GRAPH_HTML_RENDERER.with(|slot| {
-        let renderer = slot.borrow().as_ref().cloned();
-        let Some(renderer) = renderer else {
-            return;
-        };
-        let mut renderer = renderer.borrow_mut();
-        if renderer.markup == projection.markup {
-            return;
-        }
-        renderer.markup.clone_from(&projection.markup);
-        renderer.renderer.reload_ui_document_surface(
-            acacia_core::AssetId::from_stable_name("acacia://editor/graph/canvas-node"),
-            acacia_ui::parse_ui_document(&projection.markup),
-            projection.surface_size,
-        );
-        renderer.pending_frames = 8;
-        window.global::<EditorBridge>().set_graph_frame_ready(false);
-        window
-            .global::<EditorBridge>()
-            .set_graph_html_text_focused(false);
-    });
-}
-
-fn clear_queued_html_surface() {
-    #[cfg(all(
-        feature = "editor-package-acacia-render",
-        feature = "editor-package-acacia-ui"
-    ))]
-    GRAPH_HTML_RENDERER.with(|slot| {
-        if let Some(renderer) = slot.borrow().as_ref() {
-            let mut renderer = renderer.borrow_mut();
-            renderer.markup.clear();
-            renderer.pending_frames = 0;
-        }
-    });
-}
-
-pub(super) fn dispatch_graph_html_pointer(
-    kind: &str,
-    normalized: [f32; 2],
-    held: bool,
-) -> GraphHtmlInteraction {
-    #[cfg(not(all(
-        feature = "editor-package-acacia-render",
-        feature = "editor-package-acacia-ui"
-    )))]
-    let mut interaction = {
-        let _ = (kind, normalized, held);
-        GraphHtmlInteraction::default()
-    };
-
-    #[cfg(all(
-        feature = "editor-package-acacia-render",
-        feature = "editor-package-acacia-ui"
-    ))]
-    let mut interaction = GRAPH_HTML_RENDERER.with(|slot| {
-        let renderer = slot.borrow().as_ref().cloned();
-        let Some(renderer) = renderer else {
-            return GraphHtmlInteraction::default();
-        };
-        let mut renderer = renderer.borrow_mut();
-        let width = renderer.renderer.width() as f32;
-        let height = renderer.renderer.height() as f32;
-        let inside = (0.0..=1.0).contains(&normalized[0]) && (0.0..=1.0).contains(&normalized[1]);
-        let position = [normalized[0] * width, normalized[1] * height];
-        let mut frame = acacia_ui::UiCanvasInputFrame {
-            canvas_position: inside.then_some(position),
-            event_position: position,
-            pointer_held: held,
-            ..acacia_ui::UiCanvasInputFrame::default()
-        };
-        match kind {
-            "down" => frame.pointer_down = Some(0),
-            "up" => frame.pointer_up = Some(0),
-            "cancel" => {
-                frame.canvas_position = None;
-                frame.pointer_up = Some(0);
-            }
-            _ => {}
-        }
-        let interaction = renderer.renderer.dispatch_ui_document_surface_input(frame);
-        renderer.pending_frames = renderer.pending_frames.max(2);
-        GraphHtmlInteraction {
-            target_role: interaction.target_role,
-            target_id: interaction.target_id,
-            node_id: interaction.node_id,
-            property: interaction.property,
-            component: interaction.component,
-            value: interaction.value,
-            enum_field: interaction.enum_field,
-            field_rect: interaction.field_rect,
-            clicked: interaction.clicked,
-            text_focused: interaction.text_focused,
-        }
-    });
-
-    if kind == "up" && interaction.target_id.is_none() {
-        if let Some(edge) = graph_wire_at_normalized(normalized) {
-            interaction.target_role = Some("edge".to_string());
-            interaction.target_id = Some(edge.to_string());
-            interaction.clicked = true;
-        }
-    }
-    interaction
-}
-
-pub(super) fn dispatch_graph_html_key(key: &str) -> GraphHtmlInteraction {
-    #[cfg(not(all(
-        feature = "editor-package-acacia-render",
-        feature = "editor-package-acacia-ui"
-    )))]
-    {
-        let _ = key;
-        GraphHtmlInteraction::default()
-    }
-
-    #[cfg(all(
-        feature = "editor-package-acacia-render",
-        feature = "editor-package-acacia-ui"
-    ))]
-    {
-        GRAPH_HTML_RENDERER.with(|slot| {
-            let renderer = slot.borrow().as_ref().cloned();
-            let Some(renderer) = renderer else {
-                return GraphHtmlInteraction::default();
-            };
-            let mut renderer = renderer.borrow_mut();
-            let mut frame = acacia_ui::UiCanvasInputFrame::default();
-            match key {
-                "Backspace" => frame.edit_keys.backspace = true,
-                "Delete" => frame.edit_keys.delete = true,
-                "ArrowLeft" => frame.edit_keys.left = true,
-                "ArrowRight" => frame.edit_keys.right = true,
-                "Home" => frame.edit_keys.home = true,
-                "End" => frame.edit_keys.end = true,
-                text => frame.committed_text.push_str(text),
-            }
-            let interaction = renderer.renderer.dispatch_ui_document_surface_input(frame);
-            renderer.pending_frames = renderer.pending_frames.max(2);
-            GraphHtmlInteraction {
-                target_role: interaction.target_role,
-                target_id: interaction.target_id,
-                node_id: interaction.node_id,
-                property: interaction.property,
-                component: interaction.component,
-                value: interaction.value,
-                enum_field: interaction.enum_field,
-                field_rect: interaction.field_rect,
-                clicked: interaction.clicked,
-                text_focused: interaction.text_focused,
-            }
-        })
-    }
-}
-
-#[cfg(test)]
 pub(super) fn project_graph_snapshot(
     snapshot: &GraphEditorSnapshot,
-) -> Result<GraphHtmlProjection, String> {
-    project_graph_snapshot_with_project(snapshot, None)
-}
-
-fn project_graph_snapshot_with_project(
-    snapshot: &GraphEditorSnapshot,
-    panel_snapshot: Option<&EditorPanelSnapshot>,
-) -> Result<GraphHtmlProjection, String> {
+) -> Result<GraphProjection, String> {
     let selected = snapshot
         .view
         .selection
         .iter()
         .copied()
         .collect::<HashSet<_>>();
-    let mut projector = GraphHtmlProjector::default();
-    if let Some(panel_snapshot) = panel_snapshot {
-        register_project_graph_views(&mut projector, panel_snapshot)?;
-    }
-    projector.project(&snapshot.document, &selected)
+    GraphProjector::default().project(&snapshot.document, &selected)
 }
 
 /// Project the open graph, compensate the session pan for any projection-origin
-/// shift, and push the result to the bridge (plus the pure hit/raster surfaces).
+/// shift, and push the result to the bridge (plus the pure hit surface).
 ///
 /// Split out of `sync_graph_surface` so the read-only snapshot borrow is already
 /// dropped by the time `reconcile_graph_origin_shift` needs the mutable service
@@ -497,25 +180,21 @@ fn sync_graph_projection(
     window: &MainWindow,
     host: &Rc<RefCell<EditorHost>>,
     snapshot: Option<&GraphEditorSnapshot>,
-    panel_snapshot: &EditorPanelSnapshot,
 ) {
     let bridge = window.global::<EditorBridge>();
     let Some(snapshot) = snapshot else {
         clear_graph_surface(&bridge);
         clear_graph_hit_projection();
-        clear_queued_html_surface();
         return;
     };
-    let projection = match project_graph_snapshot_with_project(snapshot, Some(panel_snapshot)) {
+    let projection = match project_graph_snapshot(snapshot) {
         Ok(projection) => projection,
         Err(error) => {
             bridge.set_graph_has_document(true);
-            bridge.set_graph_frame_ready(false);
             bridge.set_graph_diagnostic_label(SharedString::from(format!(
                 "Graph view projection failed: {error}"
             )));
             clear_graph_hit_projection();
-            clear_queued_html_surface();
             return;
         }
     };
@@ -528,135 +207,12 @@ fn sync_graph_projection(
     };
     push_graph_projection(&bridge, snapshot, &projection, pan);
     set_graph_hit_projection(&projection);
-    queue_html_projection(window, &projection);
-}
-
-/// Register project-authored node templates. A UIDocument opts in with one
-/// asset label per node kind: `graph-view:<descriptor-key>`. This keeps the
-/// node view independently authorable through the existing UIDocument tools;
-/// packages can ship the same assets in their project template without a
-/// shell-specific Rust widget registration path.
-fn register_project_graph_views(
-    projector: &mut GraphHtmlProjector,
-    snapshot: &EditorPanelSnapshot,
-) -> Result<(), String> {
-    for asset in &snapshot.assets {
-        for label in &asset.labels {
-            let Some(kind_text) = label.strip_prefix("graph-view:") else {
-                continue;
-            };
-            let kind = DescriptorKey::new(kind_text).map_err(|error| {
-                format!(
-                    "UIDocument asset '{}' has invalid Graph view label '{}': {error}",
-                    asset.path, label
-                )
-            })?;
-            let (source_file, markup) = read_graph_view_source(snapshot, asset)?;
-            let linked_css =
-                read_graph_view_stylesheets(&snapshot.project_path, &source_file, &markup)?;
-            let provider = AuthoredGraphViewProvider::from_uidocument(&markup, linked_css)
-                .map_err(|error| format!("Graph view '{}': {error}", asset.path))?;
-            projector
-                .views_mut()
-                .register(kind, Arc::new(provider))
-                .map_err(|error| format!("{error}; conflicting asset '{}'.", asset.path))?;
-        }
-    }
-    Ok(())
-}
-
-fn read_graph_view_source(
-    snapshot: &EditorPanelSnapshot,
-    asset: &AssetEntry,
-) -> Result<(PathBuf, String), String> {
-    let source = asset
-        .path
-        .split_once('#')
-        .map(|(file, _)| file)
-        .unwrap_or(&asset.path);
-    let extension = Path::new(source)
-        .extension()
-        .and_then(|value| value.to_str());
-    if asset.kind != "UIDocument" && !matches!(extension, Some("html" | "htm")) {
-        return Err(format!(
-            "Asset '{}' uses a graph-view label but is not a UIDocument.",
-            asset.path
-        ));
-    }
-    let source_file = project_source_file(&snapshot.project_path, source).ok_or_else(|| {
-        format!(
-            "Graph view UIDocument source '{}' was not found inside the project.",
-            source
-        )
-    })?;
-    let markup = std::fs::read_to_string(&source_file)
-        .map_err(|error| format!("Failed to read {}: {error}", source_file.display()))?;
-    Ok((source_file, markup))
-}
-
-fn project_source_file(project_path: &str, source: &str) -> Option<PathBuf> {
-    let root = Path::new(project_path).canonicalize().ok()?;
-    for candidate in [root.join(source), root.join("assets").join(source)] {
-        if let Ok(canonical) = candidate.canonicalize() {
-            if canonical.starts_with(&root) && canonical.is_file() {
-                return Some(canonical);
-            }
-        }
-    }
-    None
-}
-
-fn read_graph_view_stylesheets(
-    project_path: &str,
-    document: &Path,
-    markup: &str,
-) -> Result<Vec<String>, String> {
-    let hrefs = acacia_editor::ui_document::linked_stylesheet_hrefs(markup)
-        .map_err(|error| format!("Failed to read Graph view stylesheet links: {error}"))?;
-    if hrefs.is_empty() {
-        return Ok(Vec::new());
-    }
-    let project_root = Path::new(project_path)
-        .canonicalize()
-        .map_err(|error| format!("Failed to resolve project root '{project_path}': {error}"))?;
-    let document_dir = document.parent().ok_or_else(|| {
-        format!(
-            "Graph view '{}' has no parent directory.",
-            document.display()
-        )
-    })?;
-    hrefs
-        .into_iter()
-        .map(|href| {
-            if href.contains("://") || Path::new(&href).is_absolute() {
-                return Err(format!(
-                    "Graph view stylesheet '{href}' must be project-local."
-                ));
-            }
-            let path = document_dir.join(&href).canonicalize().map_err(|error| {
-                format!(
-                    "Graph view stylesheet '{href}' linked by '{}' was not found: {error}",
-                    document.display()
-                )
-            })?;
-            if !path.starts_with(&project_root)
-                || path.extension().and_then(|value| value.to_str()) != Some("css")
-            {
-                return Err(format!(
-                    "Graph view stylesheet '{}' must resolve to a project-local .css file.",
-                    path.display()
-                ));
-            }
-            std::fs::read_to_string(&path)
-                .map_err(|error| format!("Failed to read {}: {error}", path.display()))
-        })
-        .collect()
 }
 
 fn push_graph_projection(
     bridge: &EditorBridge,
     snapshot: &GraphEditorSnapshot,
-    projection: &GraphHtmlProjection,
+    projection: &GraphProjection,
     pan: [f32; 2],
 ) {
     bridge.set_graph_has_document(true);
@@ -819,8 +375,6 @@ fn clear_graph_surface(bridge: &EditorBridge) {
     bridge.set_graph_domain_label(SharedString::new());
     bridge.set_graph_status_label(SharedString::new());
     bridge.set_graph_diagnostic_label(SharedString::new());
-    bridge.set_graph_frame_ready(false);
-    bridge.set_graph_html_text_focused(false);
     bridge.set_graph_node_rows(vec_model(Vec::<GraphNodeRow>::new()));
     bridge.set_graph_port_rows(vec_model(Vec::<GraphPortRow>::new()));
     bridge.set_graph_wire_rows(vec_model(Vec::<GraphWireRow>::new()));
@@ -845,10 +399,9 @@ fn clear_graph_surface(bridge: &EditorBridge) {
     bridge.set_graph_pending_port_id(SharedString::new());
 }
 
-fn set_graph_hit_projection(projection: &GraphHtmlProjection) {
+fn set_graph_hit_projection(projection: &GraphProjection) {
     GRAPH_HIT_PROJECTION.with(|slot| {
         *slot.borrow_mut() = Some(GraphHitProjection {
-            surface_size: projection.surface_size,
             element_rects: projection.element_rects.clone(),
             wires: projection.wires.clone(),
         });
@@ -857,24 +410,6 @@ fn set_graph_hit_projection(projection: &GraphHtmlProjection) {
 
 fn clear_graph_hit_projection() {
     GRAPH_HIT_PROJECTION.with(|slot| *slot.borrow_mut() = None);
-}
-
-fn graph_wire_at_normalized(normalized: [f32; 2]) -> Option<acacia_graph::EdgeId> {
-    if !(0.0..=1.0).contains(&normalized[0]) || !(0.0..=1.0).contains(&normalized[1]) {
-        return None;
-    }
-    GRAPH_HIT_PROJECTION.with(|slot| {
-        let projection = slot.borrow();
-        let projection = projection.as_ref()?;
-        graph_wire_at(
-            &projection.wires,
-            [
-                normalized[0] * projection.surface_size[0] as f32,
-                normalized[1] * projection.surface_size[1] as f32,
-            ],
-            7.0,
-        )
-    })
 }
 
 /// Classify the element under a surface-space graph point using the last pushed
@@ -1075,7 +610,6 @@ fn vec_model<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> {
 mod tests {
     use super::*;
     use acacia_core::AssetId;
-    use acacia_editor::state::EditorState;
     use acacia_graph::GraphSourceDocument;
     use std::path::PathBuf;
 
@@ -1096,17 +630,12 @@ mod tests {
     }
 
     #[test]
-    fn snapshot_projection_keeps_stable_rows_and_html_contract_together() {
+    fn snapshot_projection_keeps_stable_rows() {
         let snapshot = snapshot();
         let projection = project_graph_snapshot(&snapshot).unwrap();
         assert_eq!(projection.nodes.len(), snapshot.document.nodes.len());
         assert_eq!(projection.ports.len(), 3);
         assert_eq!(projection.wires.len(), snapshot.document.edges.len());
-        for node in &projection.nodes {
-            assert!(projection
-                .markup
-                .contains(&format!("data-acacia-id=\"{}\"", node.id)));
-        }
     }
 
     #[test]
@@ -1116,79 +645,5 @@ mod tests {
         let status = graph_status(&snapshot);
         assert!(status.contains("last-good output retained"));
         assert!(status.contains("bad edge"));
-    }
-
-    #[test]
-    fn labeled_project_uidocument_registers_an_authored_node_view() {
-        let project = tempfile::tempdir().unwrap();
-        let ui_dir = project.path().join("assets/ui");
-        std::fs::create_dir_all(&ui_dir).unwrap();
-        std::fs::write(
-            ui_dir.join("shader-node.css"),
-            ".project-node { color: #eeeeee; }",
-        )
-        .unwrap();
-        std::fs::write(
-            ui_dir.join("shader-node.html"),
-            r#"<html>
-                <head><link rel="stylesheet" href="shader-node.css"></link></head>
-                <body><article data-acacia-id="node" data-graph-role="node" class="project-node">
-                    <label data-acacia-id="title" data-graph-bind-text="node.title"></label>
-                    <div data-acacia-id="outputs" data-graph-slot="outputs"></div>
-                    <slider data-acacia-id="factor" data-graph-property="factor"></slider>
-                </article></body>
-            </html>"#,
-        )
-        .unwrap();
-        let mut state = EditorState::default();
-        state.set_project(
-            "Graph View Test",
-            project.path().display().to_string(),
-            "ready",
-        );
-        state.set_assets(vec![AssetEntry::new(
-            "view",
-            "shader-node.html",
-            "UIDocument",
-            "assets/ui/shader-node.html",
-        )
-        .with_labels(vec!["graph-view:acacia.test.node.source".to_string()])]);
-
-        let projection = project_graph_snapshot_with_project(&snapshot(), Some(&state.snapshot()))
-            .expect("labeled UIDocument should register as the source-node view");
-        assert!(projection.markup.contains("project-node graph-node"));
-        assert!(projection.markup.contains(">source</label>"));
-        assert!(projection.markup.contains("value=\"0.5\""));
-        assert!(projection
-            .markup
-            .contains(".project-node { color: #eeeeee; }"));
-    }
-
-    #[test]
-    fn duplicate_project_view_labels_report_the_conflicting_kind() {
-        let project = tempfile::tempdir().unwrap();
-        let ui_dir = project.path().join("assets/ui");
-        std::fs::create_dir_all(&ui_dir).unwrap();
-        let template = r#"<html><body><section data-acacia-id="node" data-graph-role="node"></section></body></html>"#;
-        std::fs::write(ui_dir.join("one.html"), template).unwrap();
-        std::fs::write(ui_dir.join("two.html"), template).unwrap();
-        let label = vec!["graph-view:acacia.test.node.source".to_string()];
-        let mut state = EditorState::default();
-        state.set_project(
-            "Graph View Test",
-            project.path().display().to_string(),
-            "ready",
-        );
-        state.set_assets(vec![
-            AssetEntry::new("one", "one.html", "UIDocument", "assets/ui/one.html")
-                .with_labels(label.clone()),
-            AssetEntry::new("two", "two.html", "UIDocument", "assets/ui/two.html")
-                .with_labels(label),
-        ]);
-
-        let error =
-            project_graph_snapshot_with_project(&snapshot(), Some(&state.snapshot())).unwrap_err();
-        assert!(error.contains("provider conflict"), "{error}");
-        assert!(error.contains("acacia.test.node.source"), "{error}");
     }
 }

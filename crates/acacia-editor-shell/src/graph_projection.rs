@@ -1,16 +1,14 @@
-//! Editor-only projection of an authored Graph model into ordinary Acacia HTML.
+//! Editor-only projection of an authored Graph model into the flat row models the
+//! native Slint graph surface renders: node/port/wire/group/note geometry, the
+//! hit rects behind them, and the per-node property rows.
 //!
-//! Graph semantics are expressed through `data-graph-role` and stable
-//! `data-acacia-id` attributes. Providers may use any element accepted by the
-//! UI document parser; there is deliberately no runtime `<graph-node>` widget
+//! The projection is pure with respect to the Graph source: stable ids and
+//! surface-space coordinates are derived from the `GraphDocument` on every call
+//! and never written back. There is deliberately no runtime `<graph-node>` widget
 //! or source-mutation surface.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::{Arc, LazyLock};
 
-use acacia_editor::ui_document::{
-    embedded_style_blocks, parse_ui_document, render_ui_element, UiDocumentElement,
-};
 use acacia_graph::{
     DescriptorKey, EdgeId, GraphDocument, GraphElementId, GraphNode, GraphValue, GroupId, NodeId,
     NoteId, PortDirection, PortId,
@@ -25,94 +23,6 @@ const MIN_SURFACE_WIDTH: f32 = 1024.0;
 const MIN_SURFACE_HEIGHT: f32 = 720.0;
 const MAX_SURFACE_EXTENT: f32 = 4096.0;
 
-// Multi-component property fields tile the same span a single `.graph-field`
-// occupies, side by side inside the one 30px property row. `LEFT`/`RIGHT` mirror
-// the single-field span for the default node (`.graph-field` left:86px; right:0
-// inside a `NODE_WIDTH - 16` properties panel), so a Vec/Color/Rect row keeps the
-// exact geometry of a scalar row. Fixed px (rather than the scalar's `right:0`)
-// keeps the sub-fields an even grid; an authored-size node still lays them out
-// against the default span.
-const COMPONENT_FIELD_LEFT: f32 = 86.0;
-const COMPONENT_FIELD_RIGHT: f32 = NODE_WIDTH - 16.0;
-const COMPONENT_FIELD_GAP: f32 = 2.0;
-const COMPONENT_SWATCH_WIDTH: f32 = 14.0;
-const COMPONENT_SWATCH_GAP: f32 = 4.0;
-
-/// Editor theme hexes mirrored into the projected HTML surface. Each constant is
-/// the exact value of the matching Slint `Theme` token in `ui/theme.slint`;
-/// `graph_css_tokens_match_editor_theme` pins the two sides together so neither
-/// can drift without the other.
-mod tok {
-    pub const WINDOW_BG: &str = "#050505";
-    pub const PANEL_BG: &str = "#0a0a0a";
-    pub const HEADER_BG: &str = "#111111";
-    pub const BORDER: &str = "#343434";
-    pub const SOFT_BORDER: &str = "#202020";
-    pub const LOUD_BORDER: &str = "#505050";
-    pub const FIELD_BG: &str = "#0c0c0c";
-    pub const TEXT: &str = "#eeeeee";
-    pub const DIM_TEXT: &str = "#9a9a9a";
-    pub const ACCENT: &str = "#ffffff";
-    pub const HOVER_BG: &str = "#181818";
-    // Group cards use the toolbar surface tint (`Theme.toolbar-bg`).
-    pub const GROUP_BG: &str = "#080808";
-}
-
-/// Exact editor theme values mirrored into the HTML surface. These are kept in
-/// one string so the rendered nodes and surrounding Slint dock use the same
-/// visual language: near-black flat surfaces, one-pixel neutral borders, 2px
-/// corners, compact spacing, and a monochrome accent. Every hex is assembled
-/// from `tok::*` so no color can diverge from the Slint theme unnoticed.
-static GRAPH_EDITOR_CSS: LazyLock<String> = LazyLock::new(|| {
-    format!(
-        r#"
-html, body {{ width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background-color: {window_bg}; color: {text}; font-family: "JetBrains Mono"; font-size: 11px; }}
-.graph-root {{ position: relative; width: 100%; height: 100%; background-color: {window_bg}; }}
-.graph-node {{ position: absolute; width: 216px; min-height: 74px; overflow: visible; background-color: {panel_bg}; border-width: 1px; border-color: {border}; border-radius: 2px; color: {text}; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.7); }}
-.graph-node:hover {{ border-color: {loud_border}; }}
-.graph-node.selected {{ border-color: {accent}; }}
-.graph-node-header {{ position: absolute; left: 0; top: 0; width: 100%; height: 28px; padding-left: 8px; padding-right: 8px; background-color: {header_bg}; border-bottom-width: 1px; border-bottom-color: {border}; color: {text}; font-size: 11px; display: flex; align-items: center; justify-content: space-between; }}
-.graph-node-title {{ color: {text}; font-size: 11px; font-weight: 700; }}
-.graph-node-kind {{ color: {dim_text}; font-size: 10px; font-weight: 400; text-align: right; }}
-.graph-port {{ position: absolute; width: 12px; height: 12px; padding: 0; background-color: {field_bg}; border-width: 1px; border-color: {dim_text}; border-radius: 6px; }}
-.graph-port:hover {{ background-color: {hover_bg}; border-color: {text}; }}
-.graph-port.input {{ left: -7px; }}
-.graph-port.output {{ right: -7px; }}
-.graph-port.connected {{ background-color: {text}; }}
-.graph-port-label {{ position: absolute; height: 20px; color: {dim_text}; font-size: 10px; }}
-.graph-port-label.input {{ left: 10px; text-align: left; }}
-.graph-port-label.output {{ right: 10px; text-align: right; }}
-.graph-properties {{ position: absolute; left: 8px; right: 8px; border-top-width: 1px; border-top-color: {soft_border}; }}
-.graph-property {{ position: relative; width: 100%; height: 30px; border-bottom-width: 1px; border-bottom-color: {soft_border}; }}
-.graph-property-label {{ position: absolute; left: 0; top: 0; width: 82px; height: 100%; color: {dim_text}; font-size: 10px; }}
-.graph-field {{ position: absolute; left: 86px; right: 0; top: 4px; height: 22px; background-color: {field_bg}; border-width: 1px; border-color: {border}; border-radius: 2px; color: {text}; font-family: "JetBrains Mono"; font-size: 10px; }}
-.graph-field:hover {{ background-color: {hover_bg}; border-color: {loud_border}; }}
-.graph-enum-field {{ padding-left: 6px; padding-right: 6px; text-align: left; }}
-.graph-component-field {{ position: absolute; top: 4px; height: 22px; background-color: {field_bg}; border-width: 1px; border-color: {border}; border-radius: 2px; color: {text}; font-family: "JetBrains Mono"; font-size: 10px; text-align: center; }}
-.graph-component-field:hover {{ background-color: {hover_bg}; border-color: {loud_border}; }}
-.graph-swatch {{ position: absolute; top: 6px; width: 14px; height: 18px; background-color: {field_bg}; border-width: 1px; border-color: {loud_border}; border-radius: 2px; }}
-.graph-note {{ position: absolute; overflow: hidden; padding: 8px; background-color: {header_bg}; border-width: 1px; border-color: {loud_border}; border-radius: 2px; color: {text}; }}
-.graph-note-title {{ color: {text}; font-size: 11px; font-weight: 700; }}
-.graph-note-body {{ color: {dim_text}; font-size: 10px; line-height: 1.4; }}
-.graph-group {{ position: absolute; background-color: {group_bg}; border-width: 1px; border-color: {border}; border-radius: 2px; color: {dim_text}; }}
-.graph-group-bar {{ position: absolute; left: 0; top: 0; width: 100%; height: 20px; background-color: {panel_bg}; border-bottom-width: 1px; border-bottom-color: {soft_border}; color: {dim_text}; font-size: 10px; }}
-.graph-empty {{ position: absolute; left: 0; right: 0; top: 44%; text-align: center; color: {dim_text}; font-size: 11px; }}
-"#,
-        window_bg = tok::WINDOW_BG,
-        panel_bg = tok::PANEL_BG,
-        header_bg = tok::HEADER_BG,
-        border = tok::BORDER,
-        soft_border = tok::SOFT_BORDER,
-        loud_border = tok::LOUD_BORDER,
-        field_bg = tok::FIELD_BG,
-        text = tok::TEXT,
-        dim_text = tok::DIM_TEXT,
-        accent = tok::ACCENT,
-        hover_bg = tok::HOVER_BG,
-        group_bg = tok::GROUP_BG,
-    )
-});
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct GraphRect {
     pub(crate) x: f32,
@@ -121,10 +31,10 @@ pub(crate) struct GraphRect {
     pub(crate) height: f32,
 }
 
-/// Geometry and labels the Slint shell needs for hit targets and lightweight
-/// overlays around the actual HTML-rendered graph surface. These rows never
-/// become an alternate authoring model: their stable ids and coordinates are
-/// derived from the `GraphDocument` on every projection.
+/// Geometry and labels the native Slint graph surface paints one node from, and
+/// the hit target behind it. These rows never become an alternate authoring
+/// model: their stable ids and coordinates are derived from the `GraphDocument`
+/// on every projection.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct GraphNodeProjection {
     pub(crate) id: NodeId,
@@ -147,7 +57,7 @@ pub(crate) struct GraphPortProjection {
     /// `data_type.key`; see `port_tint`.
     pub(crate) tint: [u8; 3],
     /// True when this port is an endpoint of at least one edge. Sourced from an
-    /// order-independent set so the projected markup stays stable.
+    /// order-independent set so the projected rows stay stable.
     pub(crate) connected: bool,
     pub(crate) type_key: String,
     pub(crate) type_label: String,
@@ -185,10 +95,9 @@ pub(crate) struct GraphNoteProjection {
 /// Flat data model for one node property row, mirroring `GraphPropertyRow` in
 /// `theme.slint`. Slint models cannot nest, so -- exactly like
 /// `GraphPortProjection`/`GraphPortRow` -- every row carries its own absolute
-/// surface-space geometry instead of hanging off its node. Classification and
-/// value text reuse the same predicates and formatting the HTML `property_row`
-/// emitter uses, so the two surfaces agree (and the by-text setters parse the
-/// value strings back). This commit only builds the model; nothing renders it.
+/// surface-space geometry instead of hanging off its node. `classify_property_row`
+/// derives the control kind and value text so the native field controls render and
+/// the by-text setters parse the value strings back.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct GraphPropertyProjection {
     pub(crate) node: NodeId,
@@ -213,21 +122,18 @@ pub(crate) struct GraphPropertyProjection {
     pub(crate) value_z: String,
     pub(crate) value_w: String,
     /// Swatch fill as straight `[r, g, b, a]` bytes, transparent (`[0,0,0,0]`)
-    /// unless the row is a color. Same clamp/round as `color_swatch_hex`.
+    /// unless the row is a color. Clamped and rounded by `swatch_rgba`.
     pub(crate) swatch: [u8; 4],
     pub(crate) is_color: bool,
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct GraphHtmlProjection {
-    pub(crate) markup: String,
+pub(crate) struct GraphProjection {
     pub(crate) surface_size: [u32; 2],
     pub(crate) origin: [f32; 2],
     pub(crate) element_rects: BTreeMap<GraphElementId, GraphRect>,
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) port_anchors: BTreeMap<PortId, [f32; 2]>,
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) wire_path: String,
     pub(crate) nodes: Vec<GraphNodeProjection>,
     pub(crate) ports: Vec<GraphPortProjection>,
     pub(crate) wires: Vec<GraphWireProjection>,
@@ -239,141 +145,15 @@ pub(crate) struct GraphHtmlProjection {
     pub(crate) properties: Vec<GraphPropertyProjection>,
 }
 
-pub(crate) struct GraphNodeViewContext<'a> {
-    pub(crate) node: &'a GraphNode,
-    pub(crate) position: [f32; 2],
-    pub(crate) size: [f32; 2],
-    pub(crate) selected: bool,
-    /// Ports (across the whole document) that terminate at least one edge, used
-    /// to mark connected ports in every provider's rendered markup.
-    pub(crate) connected_ports: &'a HashSet<PortId>,
-}
-
-/// Package-owned editor view provider. Returning HTML rather than a widget
-/// subclass is what makes arbitrary Acacia HTML elements authorable in nodes.
-pub(crate) trait GraphViewProvider: Send + Sync {
-    fn render_node(&self, context: &GraphNodeViewContext<'_>) -> Result<String, String>;
-
-    fn stylesheet(&self) -> &str {
-        ""
-    }
-}
-
-/// A project-authored Graph node view loaded from an ordinary UIDocument.
-///
-/// The source document remains a normal authoring asset. Projection clones its
-/// sole body subtree, namespaces every stable element id by the owning Graph
-/// node, resolves read-only bindings, and injects the model's ports into the
-/// authored input/output slots. None of these ephemeral changes are written
-/// back to the UIDocument or Graph source.
-#[derive(Debug)]
-pub(crate) struct AuthoredGraphViewProvider {
-    root: UiDocumentElement,
-    stylesheet: String,
-}
-
-impl AuthoredGraphViewProvider {
-    pub(crate) fn from_uidocument(
-        markup: &str,
-        linked_stylesheets: impl IntoIterator<Item = String>,
-    ) -> Result<Self, String> {
-        let document = parse_ui_document(markup)
-            .map_err(|error| format!("Graph view UIDocument is invalid: {error}"))?;
-        let body = document
-            .children
-            .iter()
-            .find(|element| element.tag.eq_ignore_ascii_case("body"))
-            .ok_or_else(|| "Graph view UIDocument has no <body>.".to_string())?;
-        if body.children.len() != 1 {
-            return Err(format!(
-                "Graph view UIDocument body must contain exactly one template root; found {}.",
-                body.children.len()
-            ));
-        }
-        let root = body.children[0].clone();
-        if graph_attr(&root, "data-graph-role") != Some("node") {
-            return Err(format!(
-                "Graph view template root '{}' must declare data-graph-role=\"node\".",
-                root.id
-            ));
-        }
-        let node_roles = graph_role_count(&root, "node");
-        if node_roles != 1 {
-            return Err(format!(
-                "Graph view template must contain exactly one data-graph-role=\"node\"; found {node_roles}."
-            ));
-        }
-
-        let mut stylesheet = embedded_style_blocks(markup)
-            .into_iter()
-            .map(|block| block.css)
-            .collect::<Vec<_>>();
-        stylesheet.extend(
-            linked_stylesheets
-                .into_iter()
-                .filter(|css| !css.trim().is_empty()),
-        );
-        Ok(Self {
-            root,
-            stylesheet: stylesheet.join("\n"),
-        })
-    }
-}
-
-impl GraphViewProvider for AuthoredGraphViewProvider {
-    fn render_node(&self, context: &GraphNodeViewContext<'_>) -> Result<String, String> {
-        let mut root = self.root.clone();
-        project_authored_element(&mut root, context, true)?;
-        inject_authored_ports(&mut root, context.node, context.connected_ports);
-        Ok(render_ui_element(&root))
-    }
-
-    fn stylesheet(&self) -> &str {
-        &self.stylesheet
-    }
-}
-
 #[derive(Default)]
-pub(crate) struct GraphViewRegistry {
-    providers: HashMap<DescriptorKey, Arc<dyn GraphViewProvider>>,
-}
+pub(crate) struct GraphProjector {}
 
-impl GraphViewRegistry {
-    pub(crate) fn register(
-        &mut self,
-        kind: DescriptorKey,
-        provider: Arc<dyn GraphViewProvider>,
-    ) -> Result<(), String> {
-        if self.providers.contains_key(&kind) {
-            return Err(format!(
-                "Graph view provider conflict for node kind '{kind}'"
-            ));
-        }
-        self.providers.insert(kind, provider);
-        Ok(())
-    }
-
-    fn get(&self, kind: &DescriptorKey) -> Option<&Arc<dyn GraphViewProvider>> {
-        self.providers.get(kind)
-    }
-}
-
-#[derive(Default)]
-pub(crate) struct GraphHtmlProjector {
-    views: GraphViewRegistry,
-    fallback: DefaultGraphViewProvider,
-}
-
-impl GraphHtmlProjector {
-    pub(crate) fn views_mut(&mut self) -> &mut GraphViewRegistry {
-        &mut self.views
-    }
-
+impl GraphProjector {
     pub(crate) fn project(
         &self,
         graph: &GraphDocument,
         selected: &HashSet<GraphElementId>,
-    ) -> Result<GraphHtmlProjection, String> {
+    ) -> Result<GraphProjection, String> {
         let bounds = graph_bounds(graph);
         let origin = [GRAPH_MARGIN - bounds.x, GRAPH_MARGIN - bounds.y];
         let surface_width = (bounds.width + GRAPH_MARGIN * 2.0)
@@ -386,8 +166,8 @@ impl GraphHtmlProjector {
             .ceil() as u32;
 
         // Edge-order independent: a port is connected if it terminates any edge.
-        // Built once before the node loop so both the raster markup and the row
-        // projections observe the same stable connectivity.
+        // Built once before the node loop so every port row observes the same
+        // stable connectivity.
         let mut connected_ports = HashSet::new();
         for edge in &graph.edges {
             if let Some(port) = edge.from.port {
@@ -400,8 +180,6 @@ impl GraphHtmlProjector {
 
         let mut nodes = graph.nodes.iter().collect::<Vec<_>>();
         nodes.sort_by_key(|node| node.id);
-        let mut node_html = String::new();
-        let mut view_stylesheets = BTreeMap::<DescriptorKey, String>::new();
         let mut element_rects = BTreeMap::new();
         let mut port_anchors = BTreeMap::new();
         let mut node_views = Vec::with_capacity(nodes.len());
@@ -411,27 +189,6 @@ impl GraphHtmlProjector {
         for node in nodes {
             let layout = node_layout(node, origin);
             let node_selected = selected.contains(&GraphElementId::Node(node.id));
-            let context = GraphNodeViewContext {
-                node,
-                position: [layout.x, layout.y],
-                size: [layout.width, layout.height],
-                selected: node_selected,
-                connected_ports: &connected_ports,
-            };
-            let provider = self
-                .views
-                .get(&node.kind.key)
-                .map(Arc::as_ref)
-                .unwrap_or(&self.fallback);
-            if !provider.stylesheet().trim().is_empty() {
-                view_stylesheets
-                    .entry(node.kind.key.clone())
-                    .or_insert_with(|| provider.stylesheet().to_string());
-            }
-            let rendered = provider.render_node(&context)?;
-            validate_node_projection(node, &rendered)?;
-            node_html.push_str(&rendered);
-            node_html.push('\n');
             element_rects.insert(GraphElementId::Node(node.id), layout);
             node_views.push(GraphNodeProjection {
                 id: node.id,
@@ -452,7 +209,6 @@ impl GraphHtmlProjector {
             property_views.extend(node_property_rows(node, layout));
         }
 
-        let mut decoration_html = String::new();
         let mut group_views = Vec::with_capacity(graph.groups.len());
         let mut groups = graph.groups.iter().collect::<Vec<_>>();
         groups.sort_by_key(|group| group.id);
@@ -461,16 +217,6 @@ impl GraphHtmlProjector {
             let y = group.bounds[1] + origin[1];
             let width = group.bounds[2];
             let height = group.bounds[3];
-            decoration_html.push_str(&format!(
-                "<section class=\"graph-group\" data-acacia-id=\"{}\" data-graph-role=\"group\" style=\"left:{}px;top:{}px;width:{}px;height:{}px\"><header class=\"graph-group-bar\" data-acacia-id=\"{}/title\">{}</header></section>\n",
-                group.id,
-                css_number(x),
-                css_number(y),
-                css_number(width),
-                css_number(height),
-                group.id,
-                escape_text(&group.title.to_ascii_uppercase()),
-            ));
             let rect = GraphRect {
                 x,
                 y,
@@ -492,18 +238,6 @@ impl GraphHtmlProjector {
         for note in notes {
             let x = note.position[0] + origin[0];
             let y = note.position[1] + origin[1];
-            decoration_html.push_str(&format!(
-                "<article class=\"graph-note\" data-acacia-id=\"{}\" data-graph-role=\"note\" style=\"left:{}px;top:{}px;width:{}px;height:{}px\"><header class=\"graph-note-title\" data-acacia-id=\"{}/header\">{}</header><p class=\"graph-note-body\" data-acacia-id=\"{}/text\">{}</p></article>\n",
-                note.id,
-                css_number(x),
-                css_number(y),
-                css_number(note.size[0]),
-                css_number(note.size[1]),
-                note.id,
-                escape_text(note.title.as_deref().unwrap_or("Note")),
-                note.id,
-                escape_text(&note.text),
-            ));
             let rect = GraphRect {
                 x,
                 y,
@@ -527,14 +261,12 @@ impl GraphHtmlProjector {
             .map(|port| (port.id, port.tint))
             .collect::<HashMap<PortId, [u8; 3]>>();
         let mut wire_views = Vec::with_capacity(graph.edges.len());
-        let mut wire_paths = Vec::with_capacity(graph.edges.len());
         let mut edges = graph.edges.iter().collect::<Vec<_>>();
         edges.sort_by_key(|edge| edge.id);
         for edge in edges {
             if let (Some(from), Some(to)) = (edge.from.port, edge.to.port) {
                 if let (Some(start), Some(end)) = (port_anchors.get(&from), port_anchors.get(&to)) {
                     let path = graph_wire_segment(*start, *end);
-                    wire_paths.push(path.clone());
                     wire_views.push(GraphWireProjection {
                         id: edge.id,
                         path,
@@ -555,42 +287,12 @@ impl GraphHtmlProjector {
                 }
             }
         }
-        let wire_path = wire_paths.join(" ");
 
-        let empty = if graph.nodes.is_empty() {
-            "<p class=\"graph-empty\" data-acacia-id=\"graph-empty\">Press Space or use + to create a node.</p>"
-        } else {
-            ""
-        };
-        let view_css = view_stylesheets
-            .values()
-            .map(String::as_str)
-            .collect::<Vec<_>>()
-            .join("\n");
-        let markup = format!(
-            "<!doctype html><html><head><style>{editor_css}\n{view_css}</style></head><body><main class=\"graph-root\" data-acacia-id=\"graph-root\" data-graph-role=\"graph\" style=\"width:{surface_width}px;height:{surface_height}px\">{decoration_html}{node_html}{empty}</main></body></html>",
-            editor_css = &*GRAPH_EDITOR_CSS,
-        );
-        let (_, diagnostics) =
-            acacia_ui::document_loader::parse_ui_document_with_diagnostics(&markup);
-        if !diagnostics.is_empty() {
-            return Err(format!(
-                "Graph HTML projection contains unsupported CSS: {}",
-                diagnostics
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>()
-                    .join("; ")
-            ));
-        }
-
-        Ok(GraphHtmlProjection {
-            markup,
+        Ok(GraphProjection {
             surface_size: [surface_width, surface_height],
             origin,
             element_rects,
             port_anchors,
-            wire_path,
             nodes: node_views,
             ports: port_views,
             wires: wire_views,
@@ -601,375 +303,6 @@ impl GraphHtmlProjector {
     }
 }
 
-#[derive(Default)]
-struct DefaultGraphViewProvider;
-
-impl GraphViewProvider for DefaultGraphViewProvider {
-    fn render_node(&self, context: &GraphNodeViewContext<'_>) -> Result<String, String> {
-        let node = context.node;
-        let selected_class = if context.selected { " selected" } else { "" };
-        let title = descriptor_label(&node.kind.key);
-        let port_rows = node.ports.len().max(1) as f32;
-        let property_top = NODE_HEADER_HEIGHT + 10.0 + port_rows * PORT_ROW_HEIGHT;
-        let mut ports = node.ports.iter().collect::<Vec<_>>();
-        ports.sort_by_key(|port| (port.order, port.id));
-        let mut input_index = 0usize;
-        let mut output_index = 0usize;
-        let mut port_html = String::new();
-        for port in ports {
-            let (side, row) = match port.direction {
-                PortDirection::Input => {
-                    let row = input_index;
-                    input_index += 1;
-                    ("input", row)
-                }
-                PortDirection::Output => {
-                    let row = output_index;
-                    output_index += 1;
-                    ("output", row)
-                }
-            };
-            let top = NODE_HEADER_HEIGHT + 10.0 + row as f32 * PORT_ROW_HEIGHT;
-            let label = descriptor_label(&port.definition.key);
-            let tint = tint_hex(port_tint(&port.data_type.key));
-            let connected = context.connected_ports.contains(&port.id);
-            let connected_class = if connected { " connected" } else { "" };
-            // Inline the tint ring on every port and the tint fill on connected
-            // ports; CSS classes cannot reference a per-port color.
-            let fill = if connected {
-                format!(";background-color:{tint}")
-            } else {
-                String::new()
-            };
-            port_html.push_str(&format!(
-                "<button class=\"graph-port {side}{connected_class}\" data-acacia-id=\"{}\" data-graph-role=\"port\" data-graph-port-direction=\"{side}\" style=\"top:{}px;border-color:{tint}{fill}\"></button><label class=\"graph-port-label {side}\" data-acacia-id=\"{}/label\" style=\"top:{}px\">{}</label>",
-                port.id,
-                css_number(top + 4.0),
-                port.id,
-                css_number(top),
-                escape_text(label),
-            ));
-        }
-
-        let mut property_html = String::new();
-        for (index, (key, value)) in node.properties.iter().enumerate() {
-            property_html.push_str(&property_row(node.id, index, key, value));
-        }
-        Ok(format!(
-            "<section class=\"graph-node{selected_class}\" data-acacia-id=\"{}\" data-graph-role=\"node\" data-graph-node-kind=\"{}\" style=\"left:{}px;top:{}px;width:{}px;height:{}px\"><header class=\"graph-node-header\" data-acacia-id=\"{}/header\" data-graph-role=\"drag-handle\"><label class=\"graph-node-title\" data-acacia-id=\"{}/title\">{}</label><small class=\"graph-node-kind\" data-acacia-id=\"{}/kind\">{}</small></header>{port_html}<panel class=\"graph-properties\" data-acacia-id=\"{}/properties\" data-graph-slot=\"body\" style=\"top:{}px\">{property_html}</panel></section>",
-            node.id,
-            escape_attr(node.kind.key.as_str()),
-            css_number(context.position[0]),
-            css_number(context.position[1]),
-            css_number(context.size[0]),
-            css_number(context.size[1]),
-            node.id,
-            node.id,
-            escape_text(title),
-            node.id,
-            escape_text(&node.kind.key.as_str().to_ascii_uppercase()),
-            node.id,
-            css_number(property_top),
-        ))
-    }
-}
-
-fn graph_attr<'a>(element: &'a UiDocumentElement, name: &str) -> Option<&'a str> {
-    element
-        .attrs
-        .iter()
-        .find(|(key, _)| key.eq_ignore_ascii_case(name))
-        .map(|(_, value)| value.as_str())
-}
-
-fn set_graph_attr(element: &mut UiDocumentElement, name: &str, value: impl Into<String>) {
-    let value = value.into();
-    if let Some((_, current)) = element
-        .attrs
-        .iter_mut()
-        .find(|(key, _)| key.eq_ignore_ascii_case(name))
-    {
-        *current = value;
-    } else {
-        element.attrs.push((name.to_string(), value));
-    }
-}
-
-fn graph_role_count(element: &UiDocumentElement, role: &str) -> usize {
-    usize::from(graph_attr(element, "data-graph-role") == Some(role))
-        + element
-            .children
-            .iter()
-            .map(|child| graph_role_count(child, role))
-            .sum::<usize>()
-}
-
-fn project_authored_element(
-    element: &mut UiDocumentElement,
-    context: &GraphNodeViewContext<'_>,
-    is_root: bool,
-) -> Result<(), String> {
-    if let Some(binding) = graph_attr(element, "data-graph-bind-text").map(str::to_string) {
-        element.text = resolve_graph_binding(context.node, &binding)?;
-    }
-
-    let attribute_bindings = element
-        .attrs
-        .iter()
-        .filter_map(|(name, binding)| {
-            name.strip_prefix("data-graph-bind-attr:")
-                .map(|target| (target.to_string(), binding.clone()))
-        })
-        .collect::<Vec<_>>();
-    for (target, binding) in attribute_bindings {
-        let value = resolve_graph_binding(context.node, &binding)?;
-        set_graph_attr(element, &target, value);
-    }
-
-    if let Some(property) = graph_attr(element, "data-graph-property").map(str::to_string) {
-        let value = context
-            .node
-            .properties
-            .iter()
-            .find(|(key, _)| key.as_str() == property)
-            .map(|(_, value)| value)
-            .ok_or_else(|| {
-                format!(
-                    "Graph view element '{}' binds missing property '{}' on node kind '{}'.",
-                    element.id, property, context.node.kind.key
-                )
-            })?;
-        set_graph_attr(element, "value", graph_value_text(value));
-        if let GraphValue::Bool(checked) = value {
-            set_graph_attr(element, "checked", checked.to_string());
-        }
-    }
-
-    let source_id = element.id.clone();
-    let projected_id = if is_root {
-        context.node.id.to_string()
-    } else {
-        format!("{}/{}", context.node.id, source_id)
-    };
-    element.id.clone_from(&projected_id);
-    set_graph_attr(element, "data-acacia-id", projected_id);
-
-    for child in &mut element.children {
-        project_authored_element(child, context, false)?;
-    }
-
-    if is_root {
-        let mut classes = graph_attr(element, "class").unwrap_or_default().to_string();
-        for class in [
-            "graph-node",
-            context.selected.then_some("selected").unwrap_or(""),
-        ] {
-            if !class.is_empty() && !classes.split_ascii_whitespace().any(|item| item == class) {
-                if !classes.is_empty() {
-                    classes.push(' ');
-                }
-                classes.push_str(class);
-            }
-        }
-        set_graph_attr(element, "class", classes);
-        set_graph_attr(
-            element,
-            "data-graph-node-kind",
-            context.node.kind.key.as_str(),
-        );
-        let authored_style = graph_attr(element, "style").unwrap_or_default().trim();
-        let separator = (!authored_style.is_empty() && !authored_style.ends_with(';'))
-            .then_some(';')
-            .unwrap_or_default();
-        set_graph_attr(
-            element,
-            "style",
-            format!(
-                "{authored_style}{separator}position:absolute;left:{}px;top:{}px;width:{}px;height:{}px",
-                css_number(context.position[0]),
-                css_number(context.position[1]),
-                css_number(context.size[0]),
-                css_number(context.size[1]),
-            ),
-        );
-    }
-    Ok(())
-}
-
-fn resolve_graph_binding(node: &GraphNode, binding: &str) -> Result<String, String> {
-    match binding {
-        "node.id" => Ok(node.id.to_string()),
-        "node.kind" => Ok(node.kind.key.to_string()),
-        "node.title" => Ok(descriptor_label(&node.kind.key).to_string()),
-        _ => {
-            let property = binding
-                .strip_prefix("node.")
-                .or_else(|| binding.strip_prefix("property."));
-            let Some(property) = property else {
-                return Err(format!("Unsupported Graph view binding '{binding}'."));
-            };
-            node.properties
-                .iter()
-                .find(|(key, _)| key.as_str() == property)
-                .map(|(_, value)| graph_value_text(value))
-                .ok_or_else(|| {
-                    format!(
-                        "Graph view binding '{binding}' targets a missing property on node kind '{}'.",
-                        node.kind.key
-                    )
-                })
-        }
-    }
-}
-
-fn inject_authored_ports(
-    root: &mut UiDocumentElement,
-    node: &GraphNode,
-    connected_ports: &HashSet<PortId>,
-) {
-    let mut ports = node.ports.iter().collect::<Vec<_>>();
-    ports.sort_by_key(|port| (port.order, port.id));
-    let mut input_index = 0usize;
-    let mut output_index = 0usize;
-    let mut inputs = Vec::new();
-    let mut outputs = Vec::new();
-    for port in ports {
-        let (side, row, target) = match port.direction {
-            PortDirection::Input => {
-                let row = input_index;
-                input_index += 1;
-                ("input", row, &mut inputs)
-            }
-            PortDirection::Output => {
-                let row = output_index;
-                output_index += 1;
-                ("output", row, &mut outputs)
-            }
-        };
-        let top = NODE_HEADER_HEIGHT + 10.0 + row as f32 * PORT_ROW_HEIGHT;
-        let port_id = port.id.to_string();
-        let tint = tint_hex(port_tint(&port.data_type.key));
-        let connected = connected_ports.contains(&port.id);
-        let connected_class = if connected { " connected" } else { "" };
-        // Mirror the default provider: tint ring inline on every port, tint fill
-        // inline on connected ones (CSS can't key off a per-port color).
-        let fill = if connected {
-            format!(";background-color:{tint}")
-        } else {
-            String::new()
-        };
-        target.push(UiDocumentElement {
-            id: port_id.clone(),
-            tag: "button".to_string(),
-            attrs: vec![
-                (
-                    "class".to_string(),
-                    format!("graph-port {side}{connected_class}"),
-                ),
-                ("data-acacia-id".to_string(), port_id.clone()),
-                ("data-graph-role".to_string(), "port".to_string()),
-                ("data-graph-port-direction".to_string(), side.to_string()),
-                (
-                    "style".to_string(),
-                    format!("top:{}px;border-color:{tint}{fill}", css_number(top + 4.0)),
-                ),
-            ],
-            text: String::new(),
-            children: Vec::new(),
-        });
-        let label_id = format!("{}/label", port.id);
-        target.push(UiDocumentElement {
-            id: label_id.clone(),
-            tag: "label".to_string(),
-            attrs: vec![
-                ("class".to_string(), format!("graph-port-label {side}")),
-                ("data-acacia-id".to_string(), label_id),
-                ("style".to_string(), format!("top:{}px", css_number(top))),
-            ],
-            text: descriptor_label(&port.definition.key).to_string(),
-            children: Vec::new(),
-        });
-    }
-
-    inject_graph_slot(root, "inputs", inputs);
-    inject_graph_slot(root, "outputs", outputs);
-}
-
-fn inject_graph_slot(root: &mut UiDocumentElement, slot: &str, children: Vec<UiDocumentElement>) {
-    if children.is_empty() {
-        return;
-    }
-    if let Some(target) = find_graph_slot_mut(root, slot) {
-        target.children.extend(children);
-    } else {
-        root.children.extend(children);
-    }
-}
-
-fn find_graph_slot_mut<'a>(
-    element: &'a mut UiDocumentElement,
-    slot: &str,
-) -> Option<&'a mut UiDocumentElement> {
-    if graph_attr(element, "data-graph-slot") == Some(slot) {
-        return Some(element);
-    }
-    element
-        .children
-        .iter_mut()
-        .find_map(|child| find_graph_slot_mut(child, slot))
-}
-
-fn property_row(node: NodeId, index: usize, key: &DescriptorKey, value: &GraphValue) -> String {
-    let id = format!("{node}/property/{}", key.as_str());
-    let label = descriptor_label(key);
-    let control = match value {
-        GraphValue::Bool(checked) => format!(
-            "<toggle class=\"graph-field\" data-acacia-id=\"{}/control\" data-graph-property=\"{}\" checked=\"{}\"></toggle>",
-            escape_attr(&id),
-            escape_attr(key.as_str()),
-            checked,
-        ),
-        GraphValue::F64(value) if (0.0..=1.0).contains(value) => format!(
-            "<slider class=\"graph-field\" data-acacia-id=\"{}/control\" data-graph-property=\"{}\" min=\"0\" max=\"1\" value=\"{}\"></slider>",
-            escape_attr(&id),
-            escape_attr(key.as_str()),
-            value,
-        ),
-        // An enum renders as a raster field (not a committing text input): a
-        // `<button>` never takes text focus, so its click routes to the popover-open
-        // path instead of committing its unchanged value. It shows the current
-        // option's short label plus a plain chevron glyph, carries the current value
-        // for the interaction descriptor, and is tagged `data-graph-enum` so the
-        // shell opens the dropdown rather than treating it as a value edit.
-        GraphValue::Enum(current) => format!(
-            "<button class=\"graph-field graph-enum-field\" data-acacia-id=\"{}/control\" data-graph-property=\"{}\" data-graph-enum=\"1\" value=\"{}\">{} \u{25be}</button>",
-            escape_attr(&id),
-            escape_attr(key.as_str()),
-            escape_attr(current.as_str()),
-            escape_text(descriptor_label(current)),
-        ),
-        _ if component_layout(value).is_some() => component_fields_control(&id, key, value),
-        _ => format!(
-            "<input class=\"graph-field\" data-acacia-id=\"{}/control\" data-graph-property=\"{}\" value=\"{}\">{}</input>",
-            escape_attr(&id),
-            escape_attr(key.as_str()),
-            escape_attr(&graph_value_text(value)),
-            escape_text(&graph_value_text(value)),
-        ),
-    };
-    format!(
-        "<div class=\"graph-property\" data-acacia-id=\"{}\" data-graph-role=\"property\" style=\"top:{}px\"><label class=\"graph-property-label\" data-acacia-id=\"{}/label\">{}</label>{control}</div>",
-        escape_attr(&id),
-        css_number(index as f32 * PROPERTY_ROW_HEIGHT),
-        escape_attr(&id),
-        escape_text(label),
-    )
-}
-
-/// Per-component tooltip labels for the multi-component value kinds, or `None`
-/// for scalar/string/bool values that keep the single-control rendering. The
-/// slice length is the sub-field count. Color also reports `true` so its row
-/// gains a display-only swatch before the fields.
 fn component_layout(value: &GraphValue) -> Option<(&'static [&'static str], bool)> {
     match value {
         GraphValue::Vec2(_) => Some((&["x", "y"], false)),
@@ -994,57 +327,8 @@ fn component_values(value: &GraphValue) -> Option<&[f64]> {
     }
 }
 
-/// One 30px row of side-by-side numeric sub-fields for a multi-component value.
-/// Each field carries `data-graph-component="i"` (0-based) so an input-commit
-/// routes to the single-component setter, and its per-axis name rides a `title`
-/// tooltip (the 114px field span is too narrow for an inline glyph). A Color row
-/// leads with a display-only swatch tinted by the current color (plain inline
-/// background-color, never a gradient; a real picker is a later commit).
-fn component_fields_control(id: &str, key: &DescriptorKey, value: &GraphValue) -> String {
-    let (labels, is_color) = match component_layout(value) {
-        Some(layout) => layout,
-        None => return String::new(),
-    };
-    let values = component_values(value).unwrap_or(&[]);
-    let mut html = String::new();
-    let mut fields_left = COMPONENT_FIELD_LEFT;
-    if is_color {
-        if let GraphValue::Color(color) = value {
-            html.push_str(&format!(
-                "<div class=\"graph-swatch\" data-acacia-id=\"{}/swatch\" style=\"left:{}px;background-color:{}\"></div>",
-                escape_attr(id),
-                css_number(COMPONENT_FIELD_LEFT),
-                color_swatch_hex(color),
-            ));
-        }
-        fields_left = COMPONENT_FIELD_LEFT + COMPONENT_SWATCH_WIDTH + COMPONENT_SWATCH_GAP;
-    }
-    let count = labels.len() as f32;
-    let field_width =
-        ((COMPONENT_FIELD_RIGHT - fields_left) - (count - 1.0) * COMPONENT_FIELD_GAP) / count;
-    for (component, (axis, item)) in labels.iter().zip(values.iter()).enumerate() {
-        let left = fields_left + component as f32 * (field_width + COMPONENT_FIELD_GAP);
-        // Full-precision f64 text, matching how `graph_value_text` renders each
-        // component of the joined single-field value, so an untouched field
-        // round-trips byte-for-byte.
-        let text = item.to_string();
-        html.push_str(&format!(
-            "<input class=\"graph-component-field\" data-acacia-id=\"{}/control/{component}\" data-graph-property=\"{}\" data-graph-component=\"{component}\" title=\"{}\" style=\"left:{}px;width:{}px\" value=\"{}\">{}</input>",
-            escape_attr(id),
-            escape_attr(key.as_str()),
-            escape_attr(axis),
-            css_number(left),
-            css_number(field_width),
-            escape_attr(&text),
-            escape_text(&text),
-        ));
-    }
-    html
-}
-
 /// Quantize a `[f64; 4]` color (0..1 per channel) into straight `[r, g, b, a]`
-/// bytes. Out-of-range channels clamp. Shared by the HTML swatch hex and the
-/// native `GraphPropertyRow` swatch so the two surfaces round identically.
+/// bytes for the property row's display-only swatch. Out-of-range channels clamp.
 fn swatch_rgba(color: &[f64; 4]) -> [u8; 4] {
     let channel = |value: f64| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
     [
@@ -1055,62 +339,9 @@ fn swatch_rgba(color: &[f64; 4]) -> [u8; 4] {
     ]
 }
 
-/// Pack a `[f64; 4]` color (0..1 per channel) into an 8-digit `#rrggbbaa` hex for
-/// the display-only swatch. Out-of-range channels clamp; the alpha nibble keeps
-/// translucent colors readable without a separate opacity control.
-fn color_swatch_hex(color: &[f64; 4]) -> String {
-    let [r, g, b, a] = swatch_rgba(color);
-    format!("#{r:02x}{g:02x}{b:02x}{a:02x}")
-}
-
-fn validate_node_projection(node: &GraphNode, html: &str) -> Result<(), String> {
-    let wrapped = format!("<html><body>{html}</body></html>");
-    let document = acacia_ui::parse_ui_document(&wrapped);
-    let node_id = node.id.to_string();
-    let roots = document
-        .dom
-        .nodes
-        .iter()
-        .filter(|candidate| {
-            candidate.attribute("data-graph-role") == Some("node")
-                && candidate.attribute("data-acacia-id") == Some(node_id.as_str())
-        })
-        .count();
-    if roots != 1 {
-        return Err(format!(
-            "Graph view for node {} must contain exactly one root with data-graph-role=node and its stable data-acacia-id",
-            node.id
-        ));
-    }
-    for port in &node.ports {
-        let port_id = port.id.to_string();
-        let matches = document.dom.nodes.iter().filter(|candidate| {
-            candidate.attribute("data-graph-role") == Some("port")
-                && candidate.attribute("data-acacia-id") == Some(port_id.as_str())
-        });
-        if matches.count() != 1 {
-            return Err(format!(
-                "Graph view for node {} must project port {} exactly once",
-                node.id, port.id
-            ));
-        }
-    }
-    Ok(())
-}
-
-/// Vertical offset, within a node, at which its property panel begins. Pinned to
-/// the exact expression `node_layout` reserves for the header plus the port stack
-/// (header height + an 18px gap + the taller of the input/output columns), so a
-/// property row's absolute `y` always lands inside the node rect the rows are
-/// drawn over.
-///
-/// This deliberately follows `node_layout` -- the geometry authority for the node
-/// rect -- and NOT the HTML `render_node`, which drifts here: `render_node` places
-/// its property panel with the TOTAL port count and a 10px gap
-/// (`NODE_HEADER_HEIGHT + 10 + node.ports.len() * PORT_ROW_HEIGHT`), whereas
-/// `node_layout` (and this) use `max(inputs, outputs)` and an 18px gap. This commit
-/// adds only the native data model; `render_node` and the raster are untouched, so
-/// the two intentionally disagree until a later commit removes the raster.
+/// Vertical offset (from the node's top) at which the property panel begins. It
+/// clears the taller of the input/output port stacks so property rows never
+/// overlap ports.
 fn property_panel_top(node: &GraphNode) -> f32 {
     let inputs = node
         .ports
@@ -1145,10 +376,9 @@ fn node_property_rows(node: &GraphNode, layout: GraphRect) -> Vec<GraphPropertyP
         .collect()
 }
 
-/// Classify one property into its native control row, reusing the exact predicates
-/// and formatting the HTML `property_row` emitter uses so both surfaces agree:
+/// Classify one property into its native control row:
 /// `Bool` -> "bool" (state on `checked`); a `0..=1` `F64` -> "slider" and any other
-/// `F64` -> "text" (the same `(0.0..=1.0).contains` slider predicate); `Enum` ->
+/// `F64` -> "text" (the `(0.0..=1.0).contains` slider predicate); `Enum` ->
 /// "enum" carrying the current option's short label; the `component_layout` kinds
 /// (Vec2/3/4, Rect, Color) -> "vector" or, for Color, "color" with a swatch and
 /// four channel texts; every other value -> "text". Value/channel texts come from
@@ -1197,9 +427,8 @@ fn classify_property_row(
             row.control_kind = if is_color { "color" } else { "vector" };
             row.component_count = labels.len() as i32;
             row.is_color = is_color;
-            // Full-precision f64 text per channel, exactly like
-            // `component_fields_control`, so an untouched channel round-trips
-            // byte-for-byte through the by-text component setter.
+            // Full-precision f64 text per channel so an untouched channel
+            // round-trips byte-for-byte through the by-text component setter.
             for (component, item) in component_values(value).unwrap_or(&[]).iter().enumerate() {
                 let text = item.to_string();
                 match component {
@@ -1902,8 +1131,8 @@ const TINT_PALETTE: [[u8; 3]; 8] = [
 
 /// Deterministic FNV-1a over the data-type key selects a palette entry. Hand-
 /// rolled (not `DefaultHasher`) so the mapping is stable across runs, platforms,
-/// and toolchains and the projected markup never churns. This is also the seam
-/// for a future authored-color override (`GraphTypeDescriptor.color`).
+/// and toolchains and the projected port/wire tints never churn. This is also the
+/// seam for a future authored-color override (`GraphTypeDescriptor.color`).
 fn port_tint(key: &DescriptorKey) -> [u8; 3] {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in key.as_str().as_bytes() {
@@ -1911,10 +1140,6 @@ fn port_tint(key: &DescriptorKey) -> [u8; 3] {
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     }
     TINT_PALETTE[(hash % 8) as usize]
-}
-
-fn tint_hex(tint: [u8; 3]) -> String {
-    format!("#{:02x}{:02x}{:02x}", tint[0], tint[1], tint[2])
 }
 
 fn descriptor_label(key: &DescriptorKey) -> &str {
@@ -1962,19 +1187,6 @@ fn css_number(value: f32) -> String {
         text.pop();
     }
     text
-}
-
-fn escape_text(value: &str) -> String {
-    value
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-}
-
-fn escape_attr(value: &str) -> String {
-    escape_text(value)
-        .replace('"', "&quot;")
-        .replace('\'', "&#39;")
 }
 
 #[cfg(test)]
@@ -2066,188 +1278,6 @@ mod tests {
     }
 
     #[test]
-    fn default_projection_uses_editor_theme_and_ordinary_html_controls() {
-        let graph = rich_graph();
-        let projection = GraphHtmlProjector::default()
-            .project(&graph, &HashSet::new())
-            .unwrap();
-
-        for token in [
-            "background-color: #050505",
-            "background-color: #0a0a0a",
-            "border-width: 1px",
-            "border-color: #343434",
-            "border-radius: 2px",
-            "JetBrains Mono",
-            "<section",
-            "<header",
-            "<button",
-            "<label",
-            "<panel",
-            "data-graph-role=\"node\"",
-            "data-graph-role=\"port\"",
-        ] {
-            assert!(projection.markup.contains(token), "missing {token}");
-        }
-        assert!(!projection.markup.contains("gradient"));
-        assert!(!projection.markup.contains("#3a6ea5"));
-        assert!(!projection.wire_path.is_empty());
-        assert_eq!(projection.port_anchors.len(), 3);
-        assert!(projection.surface_size[0] >= MIN_SURFACE_WIDTH as u32);
-        assert!(projection.surface_size[1] >= MIN_SURFACE_HEIGHT as u32);
-        assert!(projection.origin[0].is_finite() && projection.origin[1].is_finite());
-    }
-
-    #[test]
-    fn multi_component_property_rows_emit_tagged_numeric_fields() {
-        let node = NodeId::new();
-        let key = DescriptorKey::new("test.prop").unwrap();
-        // (value, sub-field count, whether a leading swatch precedes the fields).
-        let cases: [(GraphValue, usize, bool); 5] = [
-            (GraphValue::Vec2([1.0, 2.0]), 2, false),
-            (GraphValue::Vec3([1.0, 2.0, 3.0]), 3, false),
-            (GraphValue::Vec4([1.0, 2.0, 3.0, 4.0]), 4, false),
-            (GraphValue::Rect([1.0, 2.0, 3.0, 4.0]), 4, false),
-            (GraphValue::Color([0.1, 0.2, 0.3, 0.4]), 4, true),
-        ];
-        for (value, count, has_swatch) in cases {
-            let html = property_row(node, 0, &key, &value);
-            for component in 0..count {
-                assert!(
-                    html.contains(&format!("data-graph-component=\"{component}\"")),
-                    "{value:?} is missing component {component}"
-                );
-            }
-            assert!(
-                !html.contains(&format!("data-graph-component=\"{count}\"")),
-                "{value:?} emitted an extra component field"
-            );
-            assert_eq!(
-                html.matches("class=\"graph-component-field\"").count(),
-                count,
-                "{value:?} field count"
-            );
-            assert_eq!(
-                html.contains("class=\"graph-swatch\""),
-                has_swatch,
-                "{value:?} swatch presence"
-            );
-            // Every sub-field carries the property key so a commit routes back to
-            // the right property, and the row is still a single 30px property row.
-            assert!(html.contains("data-graph-property=\"test.prop\""));
-            assert!(html.contains("data-graph-role=\"property\""));
-            // The swatch tint is a plain inline color, never a gradient.
-            assert!(!html.contains("gradient"));
-        }
-    }
-
-    #[test]
-    fn color_property_row_swatch_uses_current_color_hex() {
-        let node = NodeId::new();
-        let key = DescriptorKey::new("tint").unwrap();
-        let html = property_row(node, 0, &key, &GraphValue::Color([1.0, 0.0, 0.5, 1.0]));
-        // 8-digit rgba hex of the current color as a plain inline background-color:
-        // r=255, g=0, b=128 (0.5 rounds up), a=255.
-        assert!(html.contains("background-color:#ff0080ff"), "{html}");
-        assert!(html.contains("class=\"graph-swatch\""));
-        // The four numeric fields still accompany the swatch.
-        assert_eq!(html.matches("class=\"graph-component-field\"").count(), 4);
-    }
-
-    #[test]
-    fn scalar_property_rows_keep_single_control_rendering() {
-        let node = NodeId::new();
-        let key = DescriptorKey::new("amount").unwrap();
-        // A plain float keeps the single graph-field input, no component tags.
-        let float = property_row(node, 0, &key, &GraphValue::F64(4.5));
-        assert!(float.contains("class=\"graph-field\""));
-        assert!(!float.contains("data-graph-component"));
-        assert!(!float.contains("graph-component-field"));
-        // A 0..1 float still renders the slider; a bool still the toggle.
-        let slider = property_row(node, 0, &key, &GraphValue::F64(0.5));
-        assert!(slider.contains("<slider"));
-        assert!(!slider.contains("data-graph-component"));
-        let toggle = property_row(node, 0, &key, &GraphValue::Bool(true));
-        assert!(toggle.contains("<toggle"));
-        assert!(!toggle.contains("data-graph-component"));
-        // A string keeps the single text input.
-        let string = property_row(node, 0, &key, &GraphValue::String("hi".to_string()));
-        assert!(string.contains("class=\"graph-field\""));
-        assert!(!string.contains("data-graph-component"));
-    }
-
-    #[test]
-    fn color_property_projection_has_swatch_without_gradient_or_transition() {
-        // Reuse a known-projectable document and add a color property so the whole
-        // surface (CSS + markup) is asserted, not just the row fragment.
-        let mut graph = rich_graph();
-        graph.nodes[0].properties.insert(
-            DescriptorKey::new("test.editor.tint").unwrap(),
-            GraphValue::Color([1.0, 0.0, 0.5, 1.0]),
-        );
-        let projection = GraphHtmlProjector::default()
-            .project(&graph, &HashSet::new())
-            .unwrap();
-
-        assert!(projection.markup.contains("class=\"graph-swatch\""));
-        assert!(projection.markup.contains("background-color:#ff0080ff"));
-        assert!(projection.markup.contains("data-graph-component=\"3\""));
-        // The inline swatch color is plain: the surface still bans gradients and
-        // CSS transitions.
-        assert!(!projection.markup.contains("gradient"));
-        assert!(!projection.markup.contains("transition"));
-    }
-
-    #[test]
-    fn enum_property_row_is_a_tagged_field_not_a_committing_input() {
-        let node = NodeId::new();
-        let key = DescriptorKey::new("test.editor.mode").unwrap();
-        let value = GraphValue::Enum(DescriptorKey::new("test.editor.mode.linear").unwrap());
-        let html = property_row(node, 0, &key, &value);
-        // The enum value renders as a raster field tagged with the enum role, carrying
-        // the property key and the current descriptor value.
-        assert!(html.contains("data-graph-enum=\"1\""));
-        assert!(html.contains("class=\"graph-field graph-enum-field\""));
-        assert!(html.contains("data-graph-property=\"test.editor.mode\""));
-        assert!(html.contains("value=\"test.editor.mode.linear\""));
-        // The current option's short label is shown.
-        assert!(html.contains("linear"));
-        // It is a <button> (which does not take text focus), never an <input> that
-        // would commit its unchanged value on click.
-        assert!(html.contains("<button"));
-        assert!(!html.contains("<input"));
-        // Still one 30px property row, with no gradients or transitions.
-        assert!(html.contains("data-graph-role=\"property\""));
-        assert!(!html.contains("gradient"));
-        assert!(!html.contains("transition"));
-    }
-
-    #[test]
-    fn enum_property_projection_emits_enum_field_without_committing_input() {
-        // Add an enum property to a known-projectable document so the whole surface
-        // (CSS + markup) is asserted, not just the row fragment.
-        let mut graph = rich_graph();
-        graph.nodes[0].properties.insert(
-            DescriptorKey::new("test.editor.mode").unwrap(),
-            GraphValue::Enum(DescriptorKey::new("test.editor.mode.linear").unwrap()),
-        );
-        let projection = GraphHtmlProjector::default()
-            .project(&graph, &HashSet::new())
-            .unwrap();
-
-        assert!(projection.markup.contains("data-graph-enum=\"1\""));
-        assert!(projection.markup.contains("graph-enum-field"));
-        assert!(projection
-            .markup
-            .contains("value=\"test.editor.mode.linear\""));
-        // The CSS declares the enum-field rule, and the surface still bans gradients
-        // and CSS transitions.
-        assert!(GRAPH_EDITOR_CSS.contains(".graph-enum-field"));
-        assert!(!projection.markup.contains("gradient"));
-        assert!(!projection.markup.contains("transition"));
-    }
-
-    #[test]
     fn node_property_rows_step_below_the_port_stack_in_stable_order() {
         let mut graph = rich_graph();
         {
@@ -2295,9 +1325,9 @@ mod tests {
     fn property_row_control_kind_matches_each_graph_value_kind() {
         let node = NodeId::new();
         let key = DescriptorKey::new("k.prop").unwrap();
-        // The slider predicate is the same `(0.0..=1.0).contains` the HTML emitter
-        // uses: a unit-range F64 (including the 0.0/1.0 bounds) is a slider; any
-        // other F64 is plain text. Every non-F64 scalar is also text.
+        // The slider predicate is `(0.0..=1.0).contains`: a unit-range F64
+        // (including the 0.0/1.0 bounds) is a slider; any other F64 is plain text.
+        // Every non-F64 scalar is also text.
         let cases: &[(GraphValue, &str)] = &[
             (GraphValue::Bool(true), "bool"),
             (GraphValue::F64(0.5), "slider"),
@@ -2355,7 +1385,7 @@ mod tests {
         assert_eq!(row.control_kind, "color");
         assert!(row.is_color);
         assert_eq!(row.component_count, 4);
-        // Non-transparent swatch, quantized like the HTML swatch hex: r=255, g=0,
+        // Non-transparent swatch, quantized by `swatch_rgba`: r=255, g=0,
         // b=128 (0.5 rounds up), a=255.
         assert_eq!(row.swatch, [255, 0, 128, 255]);
         assert_ne!(row.swatch[3], 0);
@@ -2400,7 +1430,7 @@ mod tests {
             node.properties
                 .insert(DescriptorKey::new("k.value").unwrap(), GraphValue::F64(0.5));
         }
-        let projection = GraphHtmlProjector::default()
+        let projection = GraphProjector::default()
             .project(&graph, &HashSet::new())
             .unwrap();
         // One row per node property, ordered ascending by node id (nodes are
@@ -2420,240 +1450,26 @@ mod tests {
     }
 
     #[test]
-    fn graph_css_tokens_match_editor_theme() {
-        // Both ends of the token bridge: the Slint theme declares each color and
-        // the projected CSS is assembled from the mirrored `tok` constants. If a
-        // hex moves on one side without the other, one of these assertions fails.
-        let theme = include_str!("../ui/theme.slint");
-        let css: &str = &GRAPH_EDITOR_CSS;
-        for (slint_prop, hex) in [
-            ("window-bg", tok::WINDOW_BG),
-            ("panel-bg", tok::PANEL_BG),
-            ("header-bg", tok::HEADER_BG),
-            ("border", tok::BORDER),
-            ("soft-border", tok::SOFT_BORDER),
-            ("loud-border", tok::LOUD_BORDER),
-            ("field-bg", tok::FIELD_BG),
-            ("text", tok::TEXT),
-            ("dim-text", tok::DIM_TEXT),
-            ("accent", tok::ACCENT),
-            ("hover-bg", tok::HOVER_BG),
-            ("toolbar-bg", tok::GROUP_BG),
-        ] {
-            let declaration = format!("{slint_prop}: {hex};");
-            assert!(
-                theme.contains(&declaration),
-                "theme.slint no longer declares `{declaration}`"
-            );
-            assert!(
-                css.contains(hex),
-                "projected CSS never uses {slint_prop} ({hex})"
-            );
-        }
-    }
-
-    struct ArbitraryHtmlProvider;
-
-    impl GraphViewProvider for ArbitraryHtmlProvider {
-        fn render_node(&self, context: &GraphNodeViewContext<'_>) -> Result<String, String> {
-            let node = context.node;
-            let mut ports = String::new();
-            for port in &node.ports {
-                ports.push_str(&format!(
-                    "<custom-port data-acacia-id=\"{}\" data-graph-role=\"port\"></custom-port>",
-                    port.id
-                ));
-            }
-            Ok(format!(
-                "<article data-acacia-id=\"{}\" data-graph-role=\"node\"><nav data-acacia-id=\"{}/nav\"></nav><video data-acacia-id=\"{}/video\"></video><custom-widget data-acacia-id=\"{}/custom\">{ports}</custom-widget></article>",
-                node.id, node.id, node.id, node.id
-            ))
-        }
-    }
-
-    #[test]
-    fn provider_can_author_any_html_element_the_ui_parser_accepts() {
-        let graph = rich_graph();
-        let mut projector = GraphHtmlProjector::default();
-        for node in &graph.nodes {
-            projector
-                .views_mut()
-                .register(node.kind.key.clone(), Arc::new(ArbitraryHtmlProvider))
-                .unwrap();
-        }
-        let projection = projector.project(&graph, &HashSet::new()).unwrap();
-        for tag in [
-            "<article",
-            "<nav",
-            "<video",
-            "<custom-widget",
-            "<custom-port",
-        ] {
-            assert!(
-                projection.markup.contains(tag),
-                "missing arbitrary tag {tag}"
-            );
-        }
-        let parsed = acacia_ui::parse_ui_document(&projection.markup);
-        assert!(parsed.dom.nodes.iter().any(|node| node.tag == "video"));
-        assert!(parsed
-            .dom
-            .nodes
-            .iter()
-            .any(|node| node.tag == "custom-widget"));
-    }
-
-    #[test]
-    fn authored_uidocument_provider_namespaces_ids_binds_values_and_injects_ports() {
-        let graph = rich_graph();
-        let authored_kind = graph.nodes[0].kind.key.clone();
-        let node_id = graph.nodes[0].id;
-        let provider = AuthoredGraphViewProvider::from_uidocument(
-            r#"<html>
-                <head><style>.authored-node { background-color: #101010; }</style></head>
-                <body>
-                    <article data-acacia-id="node" data-graph-role="node" class="authored-node">
-                        <nav data-acacia-id="header" data-graph-role="drag-handle">
-                            <label data-acacia-id="title" data-graph-bind-text="node.title"></label>
-                        </nav>
-                        <video data-acacia-id="preview"></video>
-                        <custom-widget data-acacia-id="content">
-                            <div data-acacia-id="outputs" data-graph-slot="outputs"></div>
-                        </custom-widget>
-                        <slider data-acacia-id="factor" data-graph-property="factor"></slider>
-                    </article>
-                </body>
-            </html>"#,
-            [".package-extra { color: #eeeeee; }".to_string()],
-        )
-        .unwrap();
-        let mut projector = GraphHtmlProjector::default();
-        projector
-            .views_mut()
-            .register(authored_kind, Arc::new(provider))
-            .unwrap();
-
-        let projection = projector.project(&graph, &HashSet::new()).unwrap();
-        for fragment in [
-            &format!("<article data-acacia-id=\"{node_id}\""),
-            &format!("data-acacia-id=\"{node_id}/header\""),
-            &format!("data-acacia-id=\"{node_id}/preview\""),
-            &format!("data-acacia-id=\"{node_id}/content\""),
-            "<video",
-            "<custom-widget",
-            ">source</label>",
-            "value=\"0.5\"",
-            ".authored-node { background-color: #101010; }",
-            ".package-extra { color: #eeeeee; }",
-        ] {
-            assert!(projection.markup.contains(fragment), "missing {fragment}");
-        }
-        for port in &graph.nodes[0].ports {
-            assert!(projection
-                .markup
-                .contains(&format!("data-acacia-id=\"{}\"", port.id)));
-        }
-        assert!(!projection.markup.contains("data-acacia-id=\"node\""));
-    }
-
-    #[test]
-    fn authored_uidocument_provider_requires_one_semantic_root() {
-        let error = AuthoredGraphViewProvider::from_uidocument(
-            r#"<html><body>
-                <section data-acacia-id="one" data-graph-role="node"></section>
-                <section data-acacia-id="two" data-graph-role="node"></section>
-            </body></html>"#,
-            Vec::new(),
-        )
-        .unwrap_err();
-        assert!(error.contains("exactly one template root"), "{error}");
-    }
-
-    struct MissingRolesProvider;
-
-    impl GraphViewProvider for MissingRolesProvider {
-        fn render_node(&self, context: &GraphNodeViewContext<'_>) -> Result<String, String> {
-            Ok(format!(
-                "<section data-acacia-id=\"{}\"></section>",
-                context.node.id
-            ))
-        }
-    }
-
-    #[test]
-    fn projection_rejects_templates_that_drop_graph_semantics() {
-        let graph = rich_graph();
-        let mut projector = GraphHtmlProjector::default();
-        projector
-            .views_mut()
-            .register(
-                graph.nodes[0].kind.key.clone(),
-                Arc::new(MissingRolesProvider),
-            )
-            .unwrap();
-        let error = projector.project(&graph, &HashSet::new()).unwrap_err();
-        assert!(error.contains("data-graph-role=node"), "{error}");
-    }
-
-    #[test]
     fn projection_is_stable_when_source_node_and_edge_order_changes() {
         let graph = rich_graph();
-        let first = GraphHtmlProjector::default()
+        let first = GraphProjector::default()
             .project(&graph, &HashSet::new())
             .unwrap();
         let mut reordered = graph;
         reordered.nodes.reverse();
         reordered.edges.reverse();
-        let second = GraphHtmlProjector::default()
+        let second = GraphProjector::default()
             .project(&reordered, &HashSet::new())
             .unwrap();
-        assert_eq!(first.markup, second.markup);
-        assert_eq!(first.wire_path, second.wire_path);
-    }
-
-    #[test]
-    fn selected_node_uses_the_same_white_accent_as_editor_chrome() {
-        let graph = rich_graph();
-        let selected = HashSet::from([GraphElementId::Node(graph.nodes[0].id)]);
-        let projection = GraphHtmlProjector::default()
-            .project(&graph, &selected)
-            .unwrap();
-        assert!(projection.markup.contains("graph-node selected"));
-        assert!(projection
-            .markup
-            .contains(".graph-node.selected { border-color: #ffffff; }"));
-    }
-
-    #[test]
-    fn header_kind_and_group_bar_labels_are_uppercased_in_rust() {
-        // The engine parser has no text-transform, so the uppercase treatment is
-        // applied in Rust before the markup is emitted. Pin both surfaces.
-        let graph = rich_graph();
-        let projection = GraphHtmlProjector::default()
-            .project(&graph, &HashSet::new())
-            .unwrap();
-
-        for node in &graph.nodes {
-            let upper = escape_text(&node.kind.key.as_str().to_ascii_uppercase());
-            assert!(
-                projection.markup.contains(&format!(">{upper}</small>")),
-                "kind label for node {} is not uppercased",
-                node.id
-            );
-        }
-
-        for group in &graph.groups {
-            let upper = escape_text(&group.title.to_ascii_uppercase());
-            let expected = format!(
-                "class=\"graph-group-bar\" data-acacia-id=\"{}/title\">{}</header>",
-                group.id, upper
-            );
-            assert!(
-                projection.markup.contains(&expected),
-                "group bar for {} missing or not uppercased",
-                group.id
-            );
-        }
+        // Every row vector is id-sorted before projection, so permuting the source
+        // order leaves the projected geometry identical element for element.
+        assert_eq!(first.nodes, second.nodes);
+        assert_eq!(first.ports, second.ports);
+        assert_eq!(first.wires, second.wires);
+        assert_eq!(first.groups, second.groups);
+        assert_eq!(first.notes, second.notes);
+        assert_eq!(first.properties, second.properties);
+        assert_eq!(first.element_rects, second.element_rects);
     }
 
     #[test]
@@ -2666,7 +1482,7 @@ mod tests {
     fn edge_geometry_is_addressable_by_stable_edge_id() {
         let graph = rich_graph();
         let edge: EdgeId = graph.edges[0].id;
-        let projection = GraphHtmlProjector::default()
+        let projection = GraphProjector::default()
             .project(&graph, &HashSet::new())
             .unwrap();
         assert!(projection
@@ -2675,7 +1491,7 @@ mod tests {
     }
 
     #[test]
-    fn manipulator_rows_share_ids_and_geometry_with_the_html_projection() {
+    fn manipulator_rows_share_ids_and_geometry_with_the_projection() {
         let graph = rich_graph();
         let selected = HashSet::from([
             GraphElementId::Node(graph.nodes[0].id),
@@ -2684,7 +1500,7 @@ mod tests {
             GraphElementId::Group(graph.groups[0].id),
             GraphElementId::Note(graph.notes[0].id),
         ]);
-        let projection = GraphHtmlProjector::default()
+        let projection = GraphProjector::default()
             .project(&graph, &selected)
             .unwrap();
 
@@ -2717,7 +1533,7 @@ mod tests {
     #[test]
     fn cubic_wire_hit_test_selects_nearby_wire_only() {
         let graph = rich_graph();
-        let projection = GraphHtmlProjector::default()
+        let projection = GraphProjector::default()
             .project(&graph, &HashSet::new())
             .unwrap();
         let wire = &projection.wires[0];
@@ -2778,7 +1594,7 @@ mod tests {
             }
         }
 
-        let projection = GraphHtmlProjector::default()
+        let projection = GraphProjector::default()
             .project(&graph, &HashSet::new())
             .unwrap();
         let wire = projection
@@ -2793,7 +1609,7 @@ mod tests {
     #[test]
     fn connected_ports_marked_and_stable() {
         let graph = rich_graph();
-        let first = GraphHtmlProjector::default()
+        let first = GraphProjector::default()
             .project(&graph, &HashSet::new())
             .unwrap();
 
@@ -2802,17 +1618,15 @@ mod tests {
         assert!(first.ports.iter().any(|port| port.connected));
         assert!(first.ports.iter().any(|port| !port.connected));
 
-        // Permuting source node/edge order must not change any connected flag,
-        // and the rendered markup (with the additive `connected` class) stays
-        // byte-identical.
+        // Permuting source node/edge order must not change any connected flag.
         let mut reordered = graph;
         reordered.nodes.reverse();
         reordered.edges.reverse();
-        let second = GraphHtmlProjector::default()
+        let second = GraphProjector::default()
             .project(&reordered, &HashSet::new())
             .unwrap();
 
-        let flags = |projection: &GraphHtmlProjection| {
+        let flags = |projection: &GraphProjection| {
             let mut rows = projection
                 .ports
                 .iter()
@@ -2822,13 +1636,13 @@ mod tests {
             rows
         };
         assert_eq!(flags(&first), flags(&second));
-        assert_eq!(first.markup, second.markup);
+        assert_eq!(first.ports, second.ports);
     }
 
     #[test]
     fn graph_hit_at_orders_port_over_node_over_wire_and_reports_empty() {
         let graph = rich_graph();
-        let projection = GraphHtmlProjector::default()
+        let projection = GraphProjector::default()
             .project(&graph, &HashSet::new())
             .unwrap();
         let mut rects = projection.element_rects.clone();

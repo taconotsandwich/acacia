@@ -185,9 +185,6 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     sync_viewport_context_from_dock(&window, &dock, &host, &viewport_frame_requests);
 
-    #[cfg(feature = "editor-package-acacia-graph")]
-    let graph_surface_timer = graph_surface::start_graph_surface_renderer(&window, &dock, &host);
-
     // Live path: drive the headless engine renderer on a repeating timer. Each
     // tick resizes the offscreen target to the on-screen panel (reported via the
     // bridge), applies the editor camera (driven by the viewport input callbacks),
@@ -283,7 +280,5 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
         handle.cancel();
     }
     drop(viewport_timer);
-    #[cfg(feature = "editor-package-acacia-graph")]
-    drop(graph_surface_timer);
     Ok(())
 }

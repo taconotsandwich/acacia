@@ -5881,15 +5881,15 @@ fn graph_marquee_commits_selection_only_on_release() {
         "the release branch must commit the set selection through the service gate"
     );
 
-    // Moved region: from the marquee-drag marker to the raster-move fallback. It
+    // Moved region: from the marquee-drag marker to the scroll-event handler. It
     // tracks the band only; it never crosses the bridge.
     let moved_start = panel
         .find("// Marquee drag:")
         .expect("the marquee must have a moved handler");
     let moved_end = panel[moved_start..]
-        .find("EditorBridge.graph-html-pointer(")
+        .find("scroll-event(event) => {")
         .map(|offset| moved_start + offset)
-        .expect("the raster-move fallback must follow the marquee drag branch");
+        .expect("the scroll-event handler must follow the marquee drag branch");
     let moved = &panel[moved_start..moved_end];
     assert!(
         !moved.contains("EditorBridge.graph-marquee-select("),
@@ -6133,72 +6133,66 @@ fn graph_open_enum_handler_queries_options_and_opens_popover() {
     );
 }
 
-/// INVARIANT: in the native (`!graph-frame-ready`) world the nav TouchArea selects
-/// a group/note/edge without ever touching the raster `graph-html-pointer` path.
-/// The down branch records the classified target locally (no dispatch, no commit),
-/// and the native selection commits solely on an un-dragged release -- the same
-/// capture invariant the node drag and marquee hold. When the raster is
-/// authoritative (`graph-frame-ready`) the existing `graph-html-pointer` dispatch
-/// stays byte-identical.
+/// INVARIANT: the nav TouchArea records a group/note/edge press purely locally and
+/// commits the selection only on an un-dragged release -- the same capture
+/// invariant the node drag and marquee hold. Native rendering is the panel's only
+/// pipeline, so the HTML raster pointer/key path and its frame-ready gate are gone.
 #[test]
 fn graph_native_nav_selects_group_note_edge_only_on_release() {
     let panel = include_str!("../../ui/panels/graph.slint");
 
-    // The native down branch: from its boundary marker to the raster-else dispatch.
-    // It records the target locally and must not dispatch graph-html-pointer nor
-    // commit a selection on press.
+    // The down branch records the classified target locally: it must not commit a
+    // selection on press. Bounded to nav's pointer-up branch.
     let native_down = panel
-        .find("// Native world: the raster is gone")
-        .expect("the nav down handler must document its native branch");
+        .find("// Group/note/edge press: record the classified target")
+        .expect("the nav down handler must document its group/note/edge branch");
     let native_down_end = panel[native_down..]
-        .find("} else {")
+        .find("} else if (event.kind == PointerEventKind.up")
         .map(|offset| native_down + offset)
-        .expect("the native down branch must precede the raster-else dispatch");
+        .expect("the down branch must precede the pointer-up branch");
     let down = &panel[native_down..native_down_end];
     assert!(
         down.contains("root.native-down-kind = EditorBridge.graph-hover-kind;"),
-        "the native down branch must record the classified target locally"
-    );
-    assert!(
-        !down.contains("EditorBridge.graph-html-pointer("),
-        "the native down branch must not dispatch the raster pointer path"
+        "the down branch must record the classified target locally"
     );
     assert!(
         !down.contains("EditorBridge.graph-select-element("),
-        "the native down branch must not commit a selection on press"
+        "the down branch must not commit a selection on press"
     );
 
-    // The native release branch: it is the sole site of the native selection.
+    // The release branch: it is the sole site of the group/note/edge selection.
     let native_up = panel
-        .find("// Native group/note/edge release:")
-        .expect("the nav up handler must document its native release branch");
+        .find("// Group/note/edge release:")
+        .expect("the nav up handler must document its release branch");
     let native_up_end = panel[native_up..]
-        .find("} else if (event.button == PointerEventButton.left) {")
+        .find("} else if (event.kind == PointerEventKind.move)")
         .map(|offset| native_up + offset)
-        .expect("the native release branch must precede the raster release branch");
+        .expect("the release branch must precede the idle-move branch");
     let up = &panel[native_up..native_up_end];
     assert!(
         up.contains("EditorBridge.graph-select-element(")
             && up.contains("root.native-down-kind")
             && up.contains("event.modifiers.shift"),
-        "the native release must fire the additive-aware selection from the recorded target"
+        "the release must fire the additive-aware selection from the recorded target"
     );
     assert!(
         up.contains("event.kind == PointerEventKind.up") && up.contains("!root.native-down-moved"),
-        "the native selection must fire only on an un-dragged up (the capture invariant)"
+        "the selection must fire only on an un-dragged up (the capture invariant)"
     );
 
-    // The raster dispatch survives for the frame-ready world: the raster-else block
-    // immediately after the native down branch still dispatches graph-html-pointer,
-    // so the marquee scan's anchor and the raster path stay intact this commit.
-    let raster_else = &panel[native_down_end..];
+    // The HTML raster pointer/key path and its frame-ready gate are gone: native
+    // rendering is the panel's only pipeline.
     assert!(
-        raster_else.contains("EditorBridge.graph-html-pointer(")
-            && raster_else[..raster_else
-                .find("scroll-event")
-                .unwrap_or(raster_else.len())]
-                .contains("\"down\""),
-        "the raster down dispatch must remain for the frame-ready world"
+        !panel.contains("EditorBridge.graph-html-pointer("),
+        "the raster pointer dispatch must be gone"
+    );
+    assert!(
+        !panel.contains("EditorBridge.graph-html-key("),
+        "the raster key dispatch must be gone"
+    );
+    assert!(
+        !panel.contains("graph-frame-ready"),
+        "the frame-ready gate must be gone"
     );
 }
 

@@ -152,8 +152,6 @@ pub(super) fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorB
     target.set_graph_domain_label(source.get_graph_domain_label());
     target.set_graph_status_label(source.get_graph_status_label());
     target.set_graph_diagnostic_label(source.get_graph_diagnostic_label());
-    target.set_graph_frame(source.get_graph_frame());
-    target.set_graph_frame_ready(source.get_graph_frame_ready());
     target.set_graph_surface_width(source.get_graph_surface_width());
     target.set_graph_surface_height(source.get_graph_surface_height());
     target.set_graph_origin_x(source.get_graph_origin_x());
@@ -176,7 +174,6 @@ pub(super) fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorB
     target.set_graph_content_width(source.get_graph_content_width());
     target.set_graph_content_height(source.get_graph_content_height());
     target.set_graph_pending_port_id(source.get_graph_pending_port_id());
-    target.set_graph_html_text_focused(source.get_graph_html_text_focused());
     // The snap toggle is a persistent view setting, so mirror it. The transient
     // preview props (snap-authored x/y + guide rows) are per-drag and per-window,
     // like the hover props, so they are deliberately NOT mirrored.

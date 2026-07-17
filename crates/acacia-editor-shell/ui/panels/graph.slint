@@ -53,10 +53,10 @@ component GridDots inherits Rectangle {
     }
 }
 
-// Editor-only Graph authoring surface. The image, when present, is produced by
-// the ordinary Acacia HTML renderer from the package-owned view template. Slint
-// only supplies dock chrome and stable-id manipulators around it; it never edits
-// the mounted DOM or serializes Graph source.
+// Editor-only Graph authoring surface. Node bodies, ports, wires and property
+// controls are painted natively from the projected row models; Slint owns the
+// whole surface. It never serializes Graph source -- every edit travels back
+// through an explicit EditorBridge callback.
 export component GraphPanel inherits Rectangle {
     property <length> toolbar-height: Theme.toolbar-height;
     property <length> status-height: Theme.row-height;
@@ -84,14 +84,10 @@ export component GraphPanel inherits Rectangle {
     property <length> pan-origin-x: 0px;
     property <length> pan-origin-y: 0px;
 
-    // Native property-row controls paint above the canvas nav TouchArea, and are
-    // interactive exactly in the render-disabled / warming fallback -- the same
-    // `!graph-frame-ready` world their bodies render in. When the HTML raster is
-    // authoritative (`graph-frame-ready`) the native controls are not even
-    // instantiated and the raster owns every property edit through
-    // graph-html-pointer, so this stays false to keep the two input worlds
-    // disjoint. Threaded into every control's `interactive` in.
-    property <bool> graph-body-interactive: !EditorBridge.graph-frame-ready;
+    // Native property-row controls paint above the canvas nav TouchArea and own
+    // every property edit. Native rendering is the panel's only pipeline, so this
+    // is always true. Threaded into every control's `interactive` in.
+    property <bool> graph-body-interactive: true;
 
     property <string> drag-node-id;
     property <length> drag-anchor-x: 0px;
@@ -101,14 +97,11 @@ export component GraphPanel inherits Rectangle {
     property <bool> drag-moved: false;
     property <bool> drag-select-additive: false;
 
-    // Native group/note/edge press, recorded locally by the nav TouchArea while the
-    // HTML raster is absent (`!graph-frame-ready`). Nodes and ports own their own
-    // TouchAreas above nav, so in the native world nav only ever presses a
+    // Group/note/edge press, recorded locally by the nav TouchArea. Nodes and
+    // ports own their own TouchAreas above nav, so nav only ever presses a
     // group/note/edge here (or empty canvas, which arms the marquee instead). The
     // press stays purely local -- like the node drag and marquee, the selection is
-    // committed on an un-dragged release only, so the capture invariant holds. In
-    // the raster world these stay empty and the nav dispatch routes graph-html-
-    // pointer byte-identically instead.
+    // committed on an un-dragged release only, so the capture invariant holds.
     property <string> native-down-kind;
     property <string> native-down-id;
     property <length> native-down-x: 0px;
@@ -538,19 +531,9 @@ export component GraphPanel inherits Rectangle {
                 }
             }
 
-            if EditorBridge.graph-frame-ready: Image {
-                x: root.pan-x;
-                y: root.pan-y;
-                width: EditorBridge.graph-surface-width * root.zoom * 1px;
-                height: EditorBridge.graph-surface-height * root.zoom * 1px;
-                source: EditorBridge.graph-frame;
-                image-fit: fill;
-            }
-
-            // Group/note fallback while the HTML raster is warming up (and in
-            // render-disabled editor builds). This uses the same projected
-            // geometry and theme, not an independent persisted representation.
-            if !EditorBridge.graph-frame-ready: Rectangle {
+            // Group/note bodies, painted natively from the projected geometry and
+            // theme (not an independent persisted representation).
+            Rectangle {
                 width: 100%;
                 height: 100%;
                 for group in EditorBridge.graph-group-rows: Rectangle {
@@ -608,9 +591,8 @@ export component GraphPanel inherits Rectangle {
                 }
             }
 
-            // Wires are stable-id overlays because SVG is intentionally not a
-            // special runtime HTML element. Paths scale in the same coordinate
-            // space as the HTML raster.
+            // Wires are stable-id Path overlays that scale and pan in the same
+            // authored (viewbox) coordinate space as the node bodies.
             for wire in EditorBridge.graph-wire-rows: Path {
                 // Inert until commit 7's hit-test drives graph-hovered-wire-id.
                 property <bool> hovered: EditorBridge.graph-hovered-wire-id == wire.id;
@@ -679,18 +661,7 @@ export component GraphPanel inherits Rectangle {
                     EditorBridge.graph-edit-context-active = self.has-focus;
                 }
                 key-pressed(event) => {
-                    if (EditorBridge.graph-html-text-focused) {
-                        EditorBridge.graph-html-key(
-                            event.text == Key.Backspace ? "Backspace"
-                            : event.text == Key.Delete ? "Delete"
-                            : event.text == Key.LeftArrow ? "ArrowLeft"
-                            : event.text == Key.RightArrow ? "ArrowRight"
-                            : event.text == Key.Home ? "Home"
-                            : event.text == Key.End ? "End"
-                            : event.text == Key.Return ? "Enter"
-                            : event.text);
-                        accept
-                    } else if (event.text == Key.Delete || event.text == Key.Backspace) {
+                    if (event.text == Key.Delete || event.text == Key.Backspace) {
                         EditorBridge.graph-delete-selection();
                         accept
                     } else if (event.text == "f" || event.text == "F") {
@@ -735,19 +706,17 @@ export component GraphPanel inherits Rectangle {
                             root.pan-origin-y = root.pan-y;
                         } else if (event.button == PointerEventButton.left) {
                             // Down-target disambiguation: classify the press point
-                            // with the synchronous hit-test (a pure transient
-                            // query -- no commit, no reprojection, so the capture
-                            // invariant holds) and record it. A press on EMPTY
-                            // canvas arms a marquee; a press on a node/port/wire
-                            // (or a raster control inside a node's rect) is left to
-                            // the existing raster click-through so its clicks are
-                            // never stolen. Node and port drags own their own
-                            // TouchAreas above nav, so nav never sees those presses.
+                            // with the synchronous hit-test (a pure transient query
+                            // -- no commit, no reprojection, so the capture invariant
+                            // holds). A press on EMPTY canvas arms a marquee; a press
+                            // on a group/note/edge is recorded locally and committed
+                            // as a selection only on an un-dragged release. Nodes and
+                            // ports own their own TouchAreas above nav, so nav never
+                            // sees those presses.
                             EditorBridge.graph-hit-test(
                                 (self.mouse-x - root.pan-x) / root.zoom / 1px,
                                 (self.mouse-y - root.pan-y) / root.zoom / 1px);
-                            EditorBridge.graph-html-down-target = EditorBridge.graph-hover-kind;
-                            if (EditorBridge.graph-html-down-target == ""
+                            if (EditorBridge.graph-hover-kind == ""
                                 && !root.wire-drag-active) {
                                 root.marquee-armed = true;
                                 root.marquee-active = false;
@@ -756,28 +725,17 @@ export component GraphPanel inherits Rectangle {
                                 root.marquee-cursor-x = self.mouse-x;
                                 root.marquee-cursor-y = self.mouse-y;
                                 root.marquee-additive = event.modifiers.shift;
-                            } else if (!EditorBridge.graph-frame-ready) {
-                                // Native world: the raster is gone, so a
-                                // group/note/edge press must NOT route through
-                                // graph-html-pointer. Record the classified target
-                                // locally (never the graph-html-down-target bridge
-                                // prop's job here) and commit the native selection on
-                                // an un-dragged release. This stays purely local --
-                                // no dispatch, no commit -- so the capture invariant
-                                // holds exactly as the node drag and marquee do.
+                            } else {
+                                // Group/note/edge press: record the classified target
+                                // locally and commit the native selection on an
+                                // un-dragged release. This stays purely local -- no
+                                // dispatch, no commit -- so the capture invariant holds
+                                // exactly as the node drag and marquee do.
                                 root.native-down-kind = EditorBridge.graph-hover-kind;
                                 root.native-down-id = EditorBridge.graph-hover-id;
                                 root.native-down-x = self.mouse-x;
                                 root.native-down-y = self.mouse-y;
                                 root.native-down-moved = false;
-                            } else {
-                                EditorBridge.graph-html-pointer(
-                                    "down",
-                                    (self.mouse-x - root.pan-x)
-                                        / (EditorBridge.graph-surface-width * root.zoom * 1px),
-                                    (self.mouse-y - root.pan-y)
-                                        / (EditorBridge.graph-surface-height * root.zoom * 1px),
-                                    true);
                             }
                         }
                     } else if (event.kind == PointerEventKind.up
@@ -825,13 +783,12 @@ export component GraphPanel inherits Rectangle {
                             root.marquee-armed = false;
                             root.marquee-active = false;
                         } else if (root.native-down-kind != "") {
-                            // Native group/note/edge release: this is the ONLY commit
-                            // site -- the down and moved branches stayed local. Fire
-                            // the native selection on an un-dragged LEFT up only,
-                            // carrying the release-time shift so an additive click
-                            // unions, exactly as on_graph_html_pointer's select branch
-                            // does. A dragged release or a cancel drops the pending
-                            // target without selecting. Then clear it.
+                            // Group/note/edge release: this is the ONLY commit site
+                            // -- the down and moved branches stayed local. Fire the
+                            // native selection on an un-dragged LEFT up only, carrying
+                            // the release-time shift so an additive click unions. A
+                            // dragged release or a cancel drops the pending target
+                            // without selecting. Then clear it.
                             if (event.kind == PointerEventKind.up
                                 && event.button == PointerEventButton.left
                                 && !root.native-down-moved) {
@@ -843,17 +800,6 @@ export component GraphPanel inherits Rectangle {
                             root.native-down-kind = "";
                             root.native-down-id = "";
                             root.native-down-moved = false;
-                        } else if (event.button == PointerEventButton.left) {
-                            // Carry the shift modifier so a raster click-select on a
-                            // node body is additive, matching the header handle.
-                            EditorBridge.graph-html-select-additive = event.modifiers.shift;
-                            EditorBridge.graph-html-pointer(
-                                event.kind == PointerEventKind.cancel ? "cancel" : "up",
-                                (self.mouse-x - root.pan-x)
-                                    / (EditorBridge.graph-surface-width * root.zoom * 1px),
-                                (self.mouse-y - root.pan-y)
-                                    / (EditorBridge.graph-surface-height * root.zoom * 1px),
-                                false);
                         }
                     } else if (event.kind == PointerEventKind.move) {
                         // Idle hover only: `moved` fires solely while grabbed, so
@@ -890,25 +836,17 @@ export component GraphPanel inherits Rectangle {
                             root.marquee-active = true;
                         }
                     } else if (root.native-down-kind != "") {
-                        // Native group/note/edge press dragged past the click
-                        // threshold: mark it moved so the release skips the un-dragged
-                        // selection (group/note dragging is not a native gesture yet).
-                        // Pure local state -- no raster dispatch, honouring the capture
-                        // invariant like the marquee and node drags.
+                        // Group/note/edge press dragged past the click threshold: mark
+                        // it moved so the release skips the un-dragged selection
+                        // (group/note dragging is not a native gesture yet). Pure local
+                        // state -- honouring the capture invariant like the marquee and
+                        // node drags.
                         if (self.mouse-x - root.native-down-x > 2px
                             || self.mouse-x - root.native-down-x < -2px
                             || self.mouse-y - root.native-down-y > 2px
                             || self.mouse-y - root.native-down-y < -2px) {
                             root.native-down-moved = true;
                         }
-                    } else {
-                        EditorBridge.graph-html-pointer(
-                            "move",
-                            (self.mouse-x - root.pan-x)
-                                / (EditorBridge.graph-surface-width * root.zoom * 1px),
-                            (self.mouse-y - root.pan-y)
-                                / (EditorBridge.graph-surface-height * root.zoom * 1px),
-                            self.pressed);
                     }
                 }
                 scroll-event(event) => {
@@ -923,9 +861,8 @@ export component GraphPanel inherits Rectangle {
                 }
             }
 
-            // Native fallback nodes plus stable-id selection/drag handles over
-            // either backend. The HTML raster stays visually authoritative when
-            // present; these overlays are transparent except for selection.
+            // Node bodies plus stable-id selection/drag handles. These are the
+            // authoritative node visuals, transparent except for selection chrome.
             for node in EditorBridge.graph-node-rows: Rectangle {
                 // While dragging, follow the snapped authored position published by
                 // the preview handler (surface = authored + origin). Off-drag it
@@ -940,17 +877,16 @@ export component GraphPanel inherits Rectangle {
                     : node.y) * root.zoom * 1px;
                 width: node.width * root.zoom * 1px;
                 height: node.height * root.zoom * 1px;
-                background: EditorBridge.graph-frame-ready ? transparent : Theme.panel-bg;
+                background: Theme.panel-bg;
                 border-width: node.selected || root.drag-node-id == node.id ? 2px : 1px;
                 border-color: node.selected || root.drag-node-id == node.id
                     ? Theme.accent
-                    : (EditorBridge.graph-frame-ready ? transparent : Theme.border);
+                    : Theme.border;
                 border-radius: Theme.panel-radius;
                 // Selection glow. Slint synthesises the drop shadow from this
-                // rectangle's geometry regardless of its (transparent) fill, so
-                // the selected node blooms a soft white halo over the opaque
-                // raster without needing a background of its own. The crisp 2px
-                // accent border above stays as the hard selection edge.
+                // rectangle's geometry, so the selected node blooms a soft white
+                // halo around its body. The crisp 2px accent border above stays as
+                // the hard selection edge.
                 drop-shadow-color: node.selected ? #ffffff55 : transparent;
                 drop-shadow-blur: node.selected ? 10px : 0px;
                 drop-shadow-offset-x: 0px;
@@ -960,7 +896,7 @@ export component GraphPanel inherits Rectangle {
                     easing: ease-out;
                 }
 
-                if !EditorBridge.graph-frame-ready: Rectangle {
+                Rectangle {
                     x: 0;
                     y: 0;
                     width: 100%;
@@ -974,10 +910,10 @@ export component GraphPanel inherits Rectangle {
                     }
                     // Header done RIGHT: a single-line elided title with the kind as
                     // a dim, right-aligned tail -- never wrapping, never overflowing
-                    // the node, which is the reviewed defect the raster header has.
-                    // The 0.62 / 0.38 split mirrors the create-popover rows so the
-                    // title always yields room to the kind tail (both elide). Text
-                    // scales with the canvas zoom, like the node geometry around it.
+                    // the node. The 0.62 / 0.38 split mirrors the create-popover rows
+                    // so the title always yields room to the kind tail (both elide).
+                    // Text scales with the canvas zoom, like the node geometry around
+                    // it.
                     Text {
                         x: 8px * root.zoom;
                         width: Math.max(0px, (parent.width - 16px * root.zoom) * 0.62);
@@ -1008,15 +944,10 @@ export component GraphPanel inherits Rectangle {
                     x: 0;
                     y: 0;
                     width: 100%;
-                    // Native world: the drag handle covers the FULL node so a body
-                    // click selects and a body drag moves, with the property controls
-                    // painted above it (declared later) capturing their own clicks.
-                    // Raster world: the raster owns body clicks through nav ->
-                    // graph-html-pointer, so the handle stays header-only there,
-                    // byte-identical to before.
-                    height: EditorBridge.graph-frame-ready
-                        ? Math.min(parent.height, GraphMetrics.node-header-height * root.zoom)
-                        : parent.height;
+                    // The drag handle covers the FULL node so a body click selects
+                    // and a body drag moves, with the property controls painted above
+                    // it (declared later) capturing their own clicks.
+                    height: parent.height;
                     mouse-cursor: root.drag-node-id == node.id ? MouseCursor.grabbing : MouseCursor.grab;
                     pointer-event(event) => {
                         if (event.button == PointerEventButton.left
@@ -1137,17 +1068,13 @@ export component GraphPanel inherits Rectangle {
                 height: Math.max(10px, port.height * root.zoom * 1px);
                 // Circle whose visual state layers by priority: a pending arm (or
                 // the live drag's source port) fills accent, else a connected port
-                // fills its type tint, else it rests transparent so the raster's
-                // tinted ring shows through (solid field-bg only when the frame is
-                // render-disabled). The border prefers the accent for
-                // hover/selected/drag-compatible over the tint.
+                // fills its type tint, else it rests with the field-bg. The border
+                // prefers the accent for hover/selected/drag-compatible over the tint.
                 background: EditorBridge.graph-pending-port-id == port.id || self.wire-source
                     ? Theme.accent
                     : port.connected
                         ? port.tint
-                        : EditorBridge.graph-frame-ready
-                            ? transparent
-                            : Theme.field-bg;
+                        : Theme.field-bg;
                 border-width: port-touch.has-hover || self.wire-compatible ? 2px : 1.5px;
                 border-color: port-touch.has-hover || port.selected
                     || self.wire-compatible || self.wire-source
@@ -1161,7 +1088,7 @@ export component GraphPanel inherits Rectangle {
                     duration: 90ms;
                     easing: ease-out;
                 }
-                if !EditorBridge.graph-frame-ready: Text {
+                Text {
                     x: port.direction == "input" ? 14px : -102px;
                     y: -4px;
                     width: 98px;
@@ -1278,17 +1205,14 @@ export component GraphPanel inherits Rectangle {
             }
 
             // Native node property rows -- the node body, painted above the node
-            // rectangles and their ports in the render-disabled / warming fallback.
-            // Slint models cannot nest, so each row carries its own ABSOLUTE surface
-            // geometry (x/y/width) and is placed with the same pan + surface * zoom
-            // transform the node rows use; every inner metric multiplies by zoom so
-            // the whole node body reads coherently across the 0.3x-3x range. Real kit
-            // widgets only (FlatField / FlatSlider / MonoCheck / AlignedText+chevron),
-            // parametrized by control-height / text-size / box-size to scale. VISUAL
-            // this commit: `graph-body-interactive` is false, so no control grabs a
-            // pointer and no commit callback is wired -- the interaction wiring is the
-            // next commit.
-            if !EditorBridge.graph-frame-ready: Rectangle {
+            // rectangles and their ports. Slint models cannot nest, so each row
+            // carries its own ABSOLUTE surface geometry (x/y/width) and is placed
+            // with the same pan + surface * zoom transform the node rows use; every
+            // inner metric multiplies by zoom so the whole node body reads coherently
+            // across the 0.3x-3x range. Real kit widgets only (FlatField / FlatSlider
+            // / MonoCheck / AlignedText+chevron), parametrized by control-height /
+            // text-size / box-size to scale.
+            Rectangle {
                 width: 100%;
                 height: 100%;
                 for prop in EditorBridge.graph-property-rows: prop-row := Rectangle {
@@ -1297,10 +1221,10 @@ export component GraphPanel inherits Rectangle {
                     width: prop.width * root.zoom * 1px;
                     height: GraphMetrics.property-row-height * root.zoom;
 
-                    // Control column geometry, mirroring the CSS raster: the label
-                    // spans the left 82 surface-px and the control runs from 86px to
-                    // the right edge; a color row's channel fields lead with a 14px
-                    // swatch + 4px gap. Everything scales with the canvas zoom.
+                    // Control column geometry: the label spans the left 82 surface-px
+                    // and the control runs from 86px to the right edge; a color row's
+                    // channel fields lead with a 14px swatch + 4px gap. Everything
+                    // scales with the canvas zoom.
                     property <length> ctl-left: 86px * root.zoom;
                     property <length> ctl-width: Math.max(0px, self.width - self.ctl-left);
                     property <length> ctl-height: 22px * root.zoom;
@@ -1314,7 +1238,7 @@ export component GraphPanel inherits Rectangle {
                     property <length> tile-width:
                         (self.tiles-width - (self.tile-count - 1) * self.tile-gap) / self.tile-count;
 
-                    // Row separator, matching `.graph-property { border-bottom }`.
+                    // Row separator along the bottom edge.
                     Rectangle {
                         y: parent.height - 1px;
                         width: 100%;
@@ -1331,8 +1255,8 @@ export component GraphPanel inherits Rectangle {
                         label-font-size: Theme.font-caption * root.zoom;
                     }
 
-                    // Control by kind. Each control is interactive in the native
-                    // world (`graph-body-interactive`); its commit routes through the
+                    // Control by kind. Each control is interactive
+                    // (`graph-body-interactive`); its commit routes through the
                     // by-text setters via graph-commit-property, and the FlatFields
                     // carry the kit's commit-stamp so a reprojection-pushed value
                     // re-seeds the field (the Inspector's discipline) and a blur never
@@ -1377,8 +1301,8 @@ export component GraphPanel inherits Rectangle {
                         box-size: 16px * root.zoom;
                         checked: prop.checked;
                         interactive: root.graph-body-interactive;
-                        // The by-text bool parser accepts "true"/"false"; mirror the
-                        // raster toggle's text form. Whole-value commit (-1).
+                        // The by-text bool parser accepts "true"/"false". Whole-value
+                        // commit (-1).
                         toggled(value) => {
                             EditorBridge.graph-commit-property(
                                 prop.node-id, prop.property-id, -1, value ? "true" : "false");
@@ -1414,10 +1338,9 @@ export component GraphPanel inherits Rectangle {
                                 y-nudge: Theme.baseline-nudge;
                             }
                         }
-                        // Interactive only in the native world. Anchor the dropdown at
-                        // the button's bottom-left in SURFACE coords (ctl-left 86,
-                        // ctl-y 4 + ctl-height 22 = +26 below the row top), the same
-                        // bottom-left the raster field's rect anchors on.
+                        // Anchor the dropdown at the button's bottom-left in SURFACE
+                        // coords (ctl-left 86, ctl-y 4 + ctl-height 22 = +26 below the
+                        // row top).
                         if root.graph-body-interactive: TouchArea {
                             mouse-cursor: MouseCursor.pointer;
                             clicked => {
@@ -1429,8 +1352,8 @@ export component GraphPanel inherits Rectangle {
                             }
                         }
                     }
-                    // Color rows lead with a display-only swatch, matching
-                    // `.graph-swatch` (14x18 surface-px, tinted by the row swatch).
+                    // Color rows lead with a display-only swatch (14x18 surface-px,
+                    // tinted by the row swatch).
                     if prop.is-color: Rectangle {
                         x: prop-row.ctl-left;
                         y: (prop-row.height - 18px * root.zoom) / 2;
@@ -1541,7 +1464,7 @@ export component GraphPanel inherits Rectangle {
             // Rubber-band marquee overlay, drawn above every other overlay while a
             // marquee is active. It lives in canvas (screen) space -- the band is
             // tracked in panel coords and only converted to surface space at
-            // release -- so it stays crisp at any zoom without a raster round-trip.
+            // release -- so it stays crisp at any zoom.
             if root.marquee-active: Rectangle {
                 x: root.marquee-min-x;
                 y: root.marquee-min-y;
@@ -1869,13 +1792,13 @@ export component GraphPanel inherits Rectangle {
         }
     }
 
-    // Enum-value dropdown. A projected enum field is a raster <button> tagged
-    // data-graph-enum; the html-pointer handler opens this popover anchored at the
-    // field's on-screen position (field surface rect -> panel via pan/zoom, matching
-    // the raster). Styled like the create popover/context menus: panel fill, a
-    // one-pixel loud border, 11px mono rows, and a white accent on the current value.
-    // Clicking a row commits through graph-enum-field-select (the existing by-text
-    // setter) and closes; Escape or a click outside closes without committing.
+    // Enum-value dropdown. A native node-body enum button opens this popover via
+    // the graph-open-enum handler, anchored at the field's on-screen position
+    // (field surface rect -> panel via pan/zoom). Styled like the create
+    // popover/context menus: panel fill, a one-pixel loud border, 11px mono rows,
+    // and a white accent on the current value. Clicking a row commits through
+    // graph-enum-field-select (the existing by-text setter) and closes; Escape or a
+    // click outside closes without committing.
     if EditorBridge.graph-enum-field-open: Rectangle {
         width: 100%;
         height: 100%;

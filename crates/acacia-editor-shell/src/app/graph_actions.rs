@@ -15,9 +15,8 @@ use crate::{EditorBridge, MainWindow};
 
 use super::command_helpers::run_command;
 use super::graph_surface::{
-    dispatch_graph_html_key, dispatch_graph_html_pointer, graph_drag_snap_surface,
-    graph_elements_in_rect_surface, graph_guide_rows, graph_hit_at_surface,
-    open_graph_enum_popover, refresh_graph_create_rows,
+    graph_drag_snap_surface, graph_elements_in_rect_surface, graph_guide_rows,
+    graph_hit_at_surface, open_graph_enum_popover, refresh_graph_create_rows,
 };
 
 pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
@@ -303,119 +302,6 @@ pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
         }
     });
 
-    bridge.on_graph_html_pointer({
-        let weak = window.as_weak();
-        let host = Rc::clone(host);
-        move |kind, x, y, held| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            let interaction = dispatch_graph_html_pointer(kind.as_str(), [x, y], held);
-            window
-                .global::<EditorBridge>()
-                .set_graph_html_text_focused(interaction.text_focused);
-            if !interaction.clicked {
-                return;
-            }
-
-            if interaction.text_focused {
-                // A text input keeps its transient DOM focus/value until Enter;
-                // committing the unchanged click value here would reproject the
-                // document immediately and destroy its caret.
-                return;
-            }
-            if interaction.enum_field {
-                // An enum field is a non-committing raster button: instead of
-                // writing a value, query the (pure, read-only) option set and open
-                // the dropdown anchored at the field. An empty option set (non-enum
-                // or unknown id) simply never opens -- so a stray click is inert.
-                if let (Some(node), Some(property)) = (
-                    interaction.node_id.as_deref(),
-                    interaction.property.as_deref(),
-                ) {
-                    let options = host
-                        .borrow()
-                        .service()
-                        .graph_node_property_options(node, property);
-                    if !options.is_empty() {
-                        let anchor = enum_field_anchor(&window, interaction.field_rect, [x, y]);
-                        open_graph_enum_popover(
-                            &window.global::<EditorBridge>(),
-                            node,
-                            property,
-                            anchor,
-                            &options,
-                        );
-                    }
-                }
-                return;
-            }
-            if let (Some(node), Some(property), Some(value)) = (
-                interaction.node_id.as_deref(),
-                interaction.property.as_deref(),
-                interaction.value.as_deref(),
-            ) {
-                // Encode the raster's optional component in the native sign
-                // convention (`None` -> -1 whole value) and route through the shared
-                // setter, so the raster and native commit paths are one code path.
-                let component = interaction
-                    .component
-                    .map_or(-1, |component| component as i32);
-                run_command(&host, &window, |service| {
-                    commit_graph_property_by_component(service, node, property, component, value)
-                });
-                return;
-            }
-            if let (Some(role), Some(id)) = (
-                interaction.target_role.as_deref(),
-                interaction.target_id.as_deref(),
-            ) {
-                // A raster target select honours the shift modifier captured at
-                // release, so shift+click on a node body unions like the header
-                // handle. An empty target still clears (additive is meaningless).
-                let additive = window
-                    .global::<EditorBridge>()
-                    .get_graph_html_select_additive();
-                run_command(&host, &window, |service| {
-                    service.select_graph_element_by_id(role, id, additive)
-                });
-            } else {
-                run_command(&host, &window, |service| {
-                    service.select_graph_element_by_id("", "", false)
-                });
-            }
-        }
-    });
-
-    bridge.on_graph_html_key({
-        let weak = window.as_weak();
-        let host = Rc::clone(host);
-        move |key| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            let interaction = dispatch_graph_html_key(key.as_str());
-            window
-                .global::<EditorBridge>()
-                .set_graph_html_text_focused(interaction.text_focused);
-            if !matches!(key.as_str(), "\n" | "\r" | "Enter" | "Return") {
-                return;
-            }
-            if let (Some(node), Some(property), Some(value)) = (
-                interaction.node_id.as_deref(),
-                interaction.property.as_deref(),
-                interaction.value.as_deref(),
-            ) {
-                let component = interaction
-                    .component
-                    .map_or(-1, |component| component as i32);
-                run_command(&host, &window, |service| {
-                    commit_graph_property_by_component(service, node, property, component, value)
-                });
-            }
-        }
-    });
-
     bridge.on_graph_enum_field_select({
         let weak = window.as_weak();
         let host = Rc::clone(host);
@@ -455,10 +341,9 @@ pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            // Route by component sign to the two by-text setters -- the identical
-            // pair the raster html-pointer/-key commit branches drive, so the native
-            // and raster worlds land the same transaction. One command per commit,
-            // reprojecting through the shared refresh like every sibling handler.
+            // Route by component sign to the two by-text setters. One command per
+            // commit, reprojecting through the shared refresh like every sibling
+            // handler.
             run_command(&host, &window, |service| {
                 commit_graph_property_by_component(
                     service,
@@ -504,9 +389,7 @@ pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
 /// a whole-value edit (`set_graph_node_property_by_text`, for scalar / text / bool
 /// / slider / enum controls), a non-negative `component` targets that channel of a
 /// multi-component value (`set_graph_node_property_component_by_text`, for vector /
-/// color channels). Shared by the native property-row commit callback and the
-/// raster html-pointer/-key commit branches so every input world hits the identical
-/// service setters.
+/// color channels). Drives the native property-row commit callback.
 pub(super) fn commit_graph_property_by_component(
     service: &mut EditorService,
     node: &str,
@@ -522,26 +405,5 @@ pub(super) fn commit_graph_property_by_component(
         service
             .set_graph_node_property_component_by_text(node, property, component as usize, text)
             .0
-    }
-}
-
-/// Surface-space anchor for the enum dropdown. Prefers the field's own layout
-/// rect (bottom-left, so the popover drops directly beneath the field exactly as
-/// the raster draws it); if that rect was unavailable, falls back to the click
-/// point converted from normalized to surface space.
-fn enum_field_anchor(
-    window: &MainWindow,
-    field_rect: Option<[f32; 4]>,
-    click: [f32; 2],
-) -> [f32; 2] {
-    match field_rect {
-        Some([x, y, _w, h]) => [x, y + h],
-        None => {
-            let bridge = window.global::<EditorBridge>();
-            [
-                click[0] * bridge.get_graph_surface_width(),
-                click[1] * bridge.get_graph_surface_height(),
-            ]
-        }
     }
 }

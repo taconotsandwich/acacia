@@ -510,15 +510,6 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
         forward0!(on_graph_copy, invoke_graph_copy);
         forward2!(on_graph_paste, invoke_graph_paste, x, y);
         forward0!(on_graph_duplicate, invoke_graph_duplicate);
-        forward4!(
-            on_graph_html_pointer,
-            invoke_graph_html_pointer,
-            kind,
-            x,
-            y,
-            held
-        );
-        forward1!(on_graph_html_key, invoke_graph_html_key, key);
         // The enum dropdown is main-owned transient state (its props are never
         // mirrored to floating windows, like the create popover's filter/highlight),
         // so a floating window never opens it. Forwarding the select keeps the graph
