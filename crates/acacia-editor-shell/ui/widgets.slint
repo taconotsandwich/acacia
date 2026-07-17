@@ -560,3 +560,175 @@ export component RowIconButton inherits Rectangle {
         shown: touch.has-hover;
     }
 }
+
+// A dense, flat monochrome slider for a bounded scalar (default 0..=1): a grooved
+// track, an accent fill, and a square knob, drawn only from Theme tokens to match
+// the field/checkbox weight (field-bg groove, accent-on-hover border, square 2px
+// radii, dim disabled treatment).
+//
+// LOAD-BEARING commit model. The intended consumer (the graph's native property
+// rows) rebuilds its for-loop row models on every committed edit, which destroys
+// and recreates the delegate items and kills this TouchArea's pointer capture. So
+// a scrub must NOT commit mid-gesture: dragging the knob/track streams a LOCAL
+// `preview` only (the fill/knob follow the pointer), and `edited(clamped)` fires
+// EXACTLY ONCE, on pointer release. A bare click is just a zero-length drag on the
+// same code path: press seeds `preview` at the pointer, release commits (jump-to-
+// position). The release commit is additionally gated on the value having actually
+// changed, so a double-click -- two clicks at the same position resolve to the
+// unchanged value -- never commits, never triggers the consumer's row rebuild, and
+// therefore cannot destroy this widget before `double-clicked` opens the editor.
+//
+// Double-click swaps the control for an inline FlatField prefilled with the value
+// for exact numeric entry: Enter commits through `edited(clamped)` (a parse
+// failure is a no-op that reverts), Escape cancels back to the slider. The field
+// is mounted only while editing; it owns the text-focus latch (set-text-focus /
+// restore-root-focus). Every close path drops that latch cleanly: Escape runs
+// FlatField's own clear-focus before `cancelled`, click-away IS a blur (which
+// restores root focus) ahead of `edit-finished`, and Enter's `accepted` leaves the
+// field which then blurs -- so closing never strands a focused, destroyed field.
+export component FlatSlider inherits Rectangle {
+    in property <float> value;
+    in property <float> minimum: 0;
+    in property <float> maximum: 1;
+    in property <bool> enabled: true;
+    in property <length> control-height: Theme.field-height;
+    // Decimal places for the inline editor's prefill formatting.
+    in property <int> precision: 3;
+    // Fired once per gesture, on release / inline commit, with the clamped value.
+    callback edited(float);
+
+    // True from pointer-down to release; `preview` carries the live scrub value so
+    // the fill/knob can track the pointer without committing.
+    property <bool> dragging: false;
+    property <float> preview: root.value;
+    // While true the inline FlatField is mounted in place of the slider.
+    property <bool> editing: false;
+
+    property <float> span: root.maximum - root.minimum;
+    property <float> display-value: root.dragging ? root.preview : root.value;
+    property <float> fraction: root.span <= 0
+        ? 0
+        : clamp((root.display-value - root.minimum) / root.span, 0, 1);
+
+    property <length> knob-size: 12px;
+    property <length> travel: root.width - root.knob-size;
+
+    height: root.control-height;
+
+    // Pointer x (within the track) -> a clamped value in [minimum, maximum].
+    pure function px-to-value(px: length) -> float {
+        (root.span <= 0 || root.travel <= 0px)
+            ? root.minimum
+            : root.minimum + clamp((px - root.knob-size / 2) / root.travel, 0, 1) * root.span
+    }
+
+    // Groove: an inset dark track spanning the knob's centre travel.
+    Rectangle {
+        x: root.knob-size / 2;
+        width: root.travel;
+        height: 4px;
+        y: (parent.height - self.height) / 2;
+        border-radius: Theme.control-radius;
+        background: Theme.field-bg;
+        border-width: 1px;
+        border-color: root.enabled && (touch.has-hover || root.dragging)
+            ? Theme.accent
+            : Theme.soft-border;
+        // Accent fill from the groove start to the knob centre.
+        Rectangle {
+            x: 0;
+            width: root.fraction * root.travel;
+            height: parent.height;
+            border-radius: Theme.control-radius;
+            background: root.enabled ? Theme.text : Theme.dim-text.darker(0.15);
+        }
+    }
+
+    // Square knob, centred on the track and driven by the fraction.
+    Rectangle {
+        x: root.fraction * root.travel;
+        width: root.knob-size;
+        height: root.knob-size;
+        y: (parent.height - self.height) / 2;
+        border-radius: Theme.control-radius;
+        border-width: 1px;
+        border-color: root.enabled ? Theme.border : Theme.soft-border;
+        background: !root.enabled
+            ? Theme.dim-text.darker(0.15)
+            : (touch.pressed || touch.has-hover ? Theme.accent : Theme.text);
+    }
+
+    touch := TouchArea {
+        // Disabled while editing so the inline field owns every pointer.
+        enabled: root.enabled && !root.editing;
+        mouse-cursor: self.enabled ? MouseCursor.ew-resize : MouseCursor.default;
+        // Scrub: stream the LOCAL preview only -- never edited() here. Committing
+        // mid-drag would rebuild the consumer's rows and destroy this capture.
+        moved => {
+            if (self.pressed) {
+                root.preview = root.px-to-value(self.mouse-x);
+            }
+        }
+        pointer-event(event) => {
+            // Arm the gesture and seed the preview at the pressed position (this is
+            // also the start of a jump-to-position click). Non-committing.
+            if (event.button == PointerEventButton.left
+                && event.kind == PointerEventKind.down) {
+                root.dragging = true;
+                root.preview = root.px-to-value(self.mouse-x);
+            }
+            // Grab lost mid-scrub (window deactivation delivers `cancel`, not `up`):
+            // abort the gesture WITHOUT committing, so a half-scrub is discarded and
+            // `dragging` never latches on.
+            if (event.kind == PointerEventKind.cancel) {
+                root.dragging = false;
+            }
+            // Release: commit the gesture exactly once. Gated on an actual change so
+            // a same-position double-click resolves to the unchanged value and does
+            // not commit (which would rebuild the rows before the editor opens).
+            if (event.button == PointerEventButton.left
+                && event.kind == PointerEventKind.up) {
+                if (root.dragging) {
+                    root.dragging = false;
+                    if (root.preview != root.value) {
+                        root.edited(clamp(root.preview, root.minimum, root.maximum));
+                    }
+                }
+            }
+        }
+        // Exact numeric entry: swap to the inline field (its `init` focuses it).
+        double-clicked => {
+            root.dragging = false;
+            root.editing = true;
+        }
+    }
+
+    // Inline editor: mounted only while editing, so its focus latch is set on open
+    // and dropped on every close path before the field is torn down.
+    if root.editing: FlatField {
+        width: 100%;
+        height: 100%;
+        control-height: root.control-height;
+        alignment: center;
+        text: root.value.to-fixed(root.precision);
+        init => {
+            self.focus();
+        }
+        // Enter (or click-away commit) parses, clamps, and commits once; a parse
+        // failure is a no-op that reverts to the slider.
+        accepted(value) => {
+            if (value.is-float()) {
+                root.edited(clamp(value.to-float(), root.minimum, root.maximum));
+            }
+            root.editing = false;
+        }
+        // Escape: FlatField already cleared its own focus (dropping the latch).
+        cancelled => {
+            root.editing = false;
+        }
+        // Click-away: FlatField already blurred + restored root focus.
+        edit-finished => {
+            root.editing = false;
+        }
+    }
+}

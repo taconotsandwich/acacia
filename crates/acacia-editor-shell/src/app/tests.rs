@@ -5197,6 +5197,73 @@ fn menu_action_rows_have_no_tooltips() {
     }
 }
 
+/// INVARIANT: FlatSlider never commits mid-gesture. Its intended consumer (the
+/// graph's native property rows) rebuilds its for-loop row models on every
+/// committed edit, which destroys the delegate items and kills the slider's
+/// TouchArea pointer capture. So a scrub streams a LOCAL preview only, and
+/// `edited()` fires solely from the pointer-release commit and the inline
+/// FlatField's Enter commit -- never from the `moved` scrub handler or the
+/// pointer-down arm. This pins the capture-safe commit model at the source level.
+#[test]
+fn flat_slider_commits_edited_only_on_release_and_inline_commit() {
+    let widgets_src = include_str!("../../ui/widgets.slint");
+    let start = widgets_src
+        .find("export component FlatSlider")
+        .expect("FlatSlider must exist in widgets.slint");
+    // FlatSlider is the last component in the file, so the region runs to the end.
+    let region = &widgets_src[start..];
+
+    // edited() is invoked exactly twice: the pointer-release commit and the inline
+    // field's `accepted` (Enter / click-away) commit. Any third occurrence means a
+    // mid-gesture commit crept in.
+    assert_eq!(
+        region.matches("root.edited(").count(),
+        2,
+        "FlatSlider must call edited() exactly twice: the release commit and the \
+         inline-field commit"
+    );
+
+    // The `moved` scrub handler streams the local preview and must never commit.
+    let moved_start = region
+        .find("moved => {")
+        .expect("FlatSlider must scrub in a `moved` handler");
+    let pointer_start = region[moved_start..]
+        .find("pointer-event(event) => {")
+        .map(|offset| moved_start + offset)
+        .expect("the pointer-event handler must follow the moved handler");
+    let moved = &region[moved_start..pointer_start];
+    assert!(
+        moved.contains("root.preview = root.px-to-value("),
+        "the moved handler must stream the local preview"
+    );
+    assert!(
+        !moved.contains("root.edited("),
+        "the moved handler must never commit -- preview only"
+    );
+
+    // Inside the pointer-event handler, the only commit lives under the release
+    // (`up`) branch: the pointer-down arm and the `cancel` abort do not commit.
+    let pointer = &region[pointer_start..];
+    let up_branch = pointer
+        .find("PointerEventKind.up")
+        .expect("the pointer-event handler must have a release branch");
+    let before_release = &pointer[..up_branch];
+    assert!(
+        !before_release.contains("root.edited("),
+        "neither the pointer-down arm nor the cancel abort may commit"
+    );
+
+    // The double-click opens the inline editor rather than committing.
+    assert!(
+        region.contains("double-clicked => {"),
+        "FlatSlider must open its inline editor on double-click"
+    );
+    assert!(
+        region.contains("root.editing = true;"),
+        "double-click must swap in the inline FlatField for exact numeric entry"
+    );
+}
+
 // --- Toast queue (finding X1) ------------------------------------------------
 
 #[test]
