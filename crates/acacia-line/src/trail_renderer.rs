@@ -6,6 +6,14 @@ use acacia_ecs::{
 };
 use glam::Vec3;
 
+use crate::line_renderer::{active_camera_position, LineMeshCache};
+use crate::mesh_gen::{
+    generate_ribbon_with_options, interpolate_colors, interpolate_widths, RibbonOptions,
+};
+use crate::types::{LineAlignment, TextureMode};
+
+const MAX_TRAIL_SAMPLES_PER_UPDATE: usize = 4096;
+
 /// A single recorded trail point with position and timestamp.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TrailPoint {
@@ -173,6 +181,19 @@ impl Default for TrailRingBuffer {
     }
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct TrailSamplingState {
+    last_sample: Option<TrailPoint>,
+    distance_since_recorded: f32,
+}
+
+impl TrailSamplingState {
+    fn reset(&mut self) {
+        self.last_sample = None;
+        self.distance_since_recorded = 0.0;
+    }
+}
+
 /// Iterator over active trail points (oldest to newest).
 pub struct TrailPointIter<'a> {
     buffer: &'a [TrailPoint],
@@ -218,6 +239,14 @@ pub struct TrailRendererData {
     pub start_color: [f32; 4],
     /// RGBA color at the oldest end.
     pub end_color: [f32; 4],
+    /// Number of smoothing subdivisions at corners.
+    pub corner_vertices: u32,
+    /// Number of rounded end-cap subdivisions.
+    pub end_cap_vertices: u32,
+    /// How the trail ribbon is oriented.
+    pub alignment: LineAlignment,
+    /// How UV.x is generated along the trail.
+    pub texture_mode: TextureMode,
     /// If true, destroy the entity when the trail fully fades and emission stops.
     pub autodestruct: bool,
     /// Whether new points are being recorded.
@@ -226,6 +255,10 @@ pub struct TrailRendererData {
     pub partial_point: Option<TrailPoint>,
     /// Ring buffer of recorded trail points.
     pub ring_buffer: TrailRingBuffer,
+    /// Cached CPU ribbon mesh generated during `PreRender`.
+    pub mesh: LineMeshCache,
+    /// Movement sampling state retained between frames.
+    pub sampling: TrailSamplingState,
 }
 
 impl Component for TrailRendererData {
@@ -244,10 +277,16 @@ impl Default for TrailRendererData {
             end_width: 1.0,
             start_color: [1.0, 1.0, 1.0, 1.0],
             end_color: [1.0, 1.0, 1.0, 1.0],
+            corner_vertices: 0,
+            end_cap_vertices: 0,
+            alignment: LineAlignment::View,
+            texture_mode: TextureMode::Stretch,
             autodestruct: false,
             emitting: true,
             partial_point: None,
             ring_buffer: TrailRingBuffer::default(),
+            mesh: LineMeshCache::default(),
+            sampling: TrailSamplingState::default(),
         }
     }
 }
@@ -256,11 +295,76 @@ impl TrailRendererData {
     /// Record the current world position when emitting and far enough from the
     /// newest trail point.
     pub fn record_position(&mut self, position: Vec3, current_time: f32) -> bool {
+        self.record_interpolated_positions(position, current_time) > 0
+    }
+
+    fn record_interpolated_positions(&mut self, position: Vec3, current_time: f32) -> usize {
         if !self.emitting {
-            return false;
+            self.sampling.reset();
+            return 0;
         }
-        self.ring_buffer
-            .record(position, current_time, self.min_vertex_distance.max(0.0))
+        if !position.is_finite() || !current_time.is_finite() {
+            return 0;
+        }
+
+        let mut current = TrailPoint {
+            position,
+            timestamp: current_time,
+        };
+        let Some(previous) = self.sampling.last_sample.replace(current) else {
+            self.sampling.distance_since_recorded = 0.0;
+            return usize::from(self.ring_buffer.record(position, current_time, 0.0));
+        };
+        current.timestamp = current.timestamp.max(previous.timestamp);
+        self.sampling.last_sample = Some(current);
+
+        let segment = current.position - previous.position;
+        let segment_length = segment.length();
+        if !segment_length.is_finite() || segment_length <= f32::EPSILON {
+            return 0;
+        }
+
+        let spacing = self.min_vertex_distance.max(0.0);
+        if spacing <= f32::EPSILON {
+            self.sampling.distance_since_recorded = 0.0;
+            return usize::from(self.ring_buffer.record(
+                current.position,
+                current.timestamp,
+                f32::EPSILON,
+            ));
+        }
+
+        let accumulated = self.sampling.distance_since_recorded + segment_length;
+        let requested = (accumulated / spacing).floor() as usize;
+        if requested == 0 {
+            self.sampling.distance_since_recorded = accumulated;
+            return 0;
+        }
+        if requested > MAX_TRAIL_SAMPLES_PER_UPDATE {
+            for sample in 1..=MAX_TRAIL_SAMPLES_PER_UPDATE {
+                let fraction = sample as f32 / MAX_TRAIL_SAMPLES_PER_UPDATE as f32;
+                self.ring_buffer.record(
+                    previous.position.lerp(current.position, fraction),
+                    previous.timestamp + (current.timestamp - previous.timestamp) * fraction,
+                    0.0,
+                );
+            }
+            self.sampling.distance_since_recorded = 0.0;
+            return MAX_TRAIL_SAMPLES_PER_UPDATE;
+        }
+
+        let first_distance = spacing - self.sampling.distance_since_recorded;
+        for sample in 0..requested {
+            let distance = first_distance + sample as f32 * spacing;
+            let fraction = (distance / segment_length).clamp(0.0, 1.0);
+            self.ring_buffer.record(
+                previous.position.lerp(current.position, fraction),
+                previous.timestamp + (current.timestamp - previous.timestamp) * fraction,
+                0.0,
+            );
+        }
+        self.sampling.distance_since_recorded = accumulated - requested as f32 * spacing;
+        requested
     }
 
     /// Evict expired points and cache the partial lifetime-boundary point.
@@ -285,13 +389,73 @@ impl TrailRendererData {
     /// Run one trail update step for the supplied world position.
     pub fn update_points(&mut self, position: Vec3, current_time: f32) -> TrailUpdate {
         let partial = self.evict_expired(current_time);
-        let recorded = self.record_position(position, current_time);
-        TrailUpdate { recorded, partial }
+        let recorded_points = self.record_interpolated_positions(position, current_time);
+        TrailUpdate {
+            recorded: recorded_points > 0,
+            recorded_points,
+            partial,
+        }
+    }
+
+    pub fn rebuild_mesh(&mut self, camera_position: Vec3, transform_z_axis: Vec3) -> bool {
+        let mut points = Vec::with_capacity(self.ring_buffer.len() + 1);
+        if let Some(partial) = self.partial_point {
+            points.push(partial.position);
+        }
+        for point in self.ring_buffer.active_points() {
+            if points
+                .last()
+                .is_none_or(|position| position.distance_squared(point.position) > f32::EPSILON)
+            {
+                points.push(point.position);
+            }
+        }
+        if let Some(head) = self.sampling.last_sample {
+            if points
+                .last()
+                .is_none_or(|position| position.distance_squared(head.position) > f32::EPSILON)
+            {
+                points.push(head.position);
+            }
+        }
+
+        if points.len() < 2 {
+            if self.mesh.is_empty() {
+                return false;
+            }
+            self.mesh.clear();
+            self.mesh.generation = self.mesh.generation.wrapping_add(1);
+            return true;
+        }
+
+        let widths = interpolate_widths(&points, self.end_width, self.start_width);
+        let colors = interpolate_colors(&points, &self.end_color, &self.start_color);
+        let (vertices, indices) = generate_ribbon_with_options(
+            &points,
+            &widths,
+            &colors,
+            camera_position,
+            transform_z_axis,
+            self.alignment,
+            self.texture_mode,
+            RibbonOptions {
+                corner_vertices: self.corner_vertices,
+                end_cap_vertices: self.end_cap_vertices,
+                closed: false,
+            },
+        );
+        self.mesh.vertices = vertices;
+        self.mesh.indices = indices;
+        self.mesh.generation = self.mesh.generation.wrapping_add(1);
+        true
     }
 
     pub fn clear(&mut self) {
         self.partial_point = None;
         self.ring_buffer.clear();
+        self.mesh.clear();
+        self.mesh.generation = self.mesh.generation.wrapping_add(1);
+        self.sampling.reset();
     }
 }
 
@@ -322,6 +486,7 @@ fn advance_partial_point(
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TrailUpdate {
     pub recorded: bool,
+    pub recorded_points: usize,
     pub partial: Option<TrailPoint>,
 }
 
@@ -349,349 +514,19 @@ pub fn trail_renderer_update(
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use acacia_ecs::{IntoSystem, System, World};
-
-    #[test]
-    fn component_name_matches_3d_public_api() {
-        assert_eq!(TrailRendererData::name(), "TrailRenderer3D");
-    }
-
-    #[test]
-    fn record_respects_min_distance() {
-        let mut rb = TrailRingBuffer::new(16);
-        assert!(rb.record(Vec3::ZERO, 0.0, 0.5));
-        // Too close: should not record
-        assert!(!rb.record(Vec3::new(0.1, 0.0, 0.0), 0.1, 0.5));
-        // Far enough: should record
-        assert!(rb.record(Vec3::new(1.0, 0.0, 0.0), 0.2, 0.5));
-        assert_eq!(rb.len(), 2);
-    }
-
-    #[test]
-    fn active_points_ordered_oldest_to_newest() {
-        let mut rb = TrailRingBuffer::new(8);
-        rb.record(Vec3::new(0.0, 0.0, 0.0), 0.0, 0.0);
-        rb.record(Vec3::new(1.0, 0.0, 0.0), 1.0, 0.0);
-        rb.record(Vec3::new(2.0, 0.0, 0.0), 2.0, 0.0);
-
-        let points: Vec<_> = rb.active_points().collect();
-        assert_eq!(points.len(), 3);
-        assert_eq!(points[0].position, Vec3::new(0.0, 0.0, 0.0));
-        assert_eq!(points[1].position, Vec3::new(1.0, 0.0, 0.0));
-        assert_eq!(points[2].position, Vec3::new(2.0, 0.0, 0.0));
-    }
-
-    #[test]
-    fn eviction_removes_old_points() {
-        let mut rb = TrailRingBuffer::new(16);
-        // Insert 10 points at timestamps 0.0..9.0
-        for i in 0..10 {
-            rb.record(Vec3::new(i as f32, 0.0, 0.0), i as f32, 0.0);
+pub fn trail_renderer_rebuild_meshes(
+    mut trails: Query<'_, (&mut TrailRendererData, &GlobalTransform3D)>,
+    cameras: Query<'_, (&acacia_render::Camera3D, &GlobalTransform3D)>,
+) {
+    let camera_position = active_camera_position(cameras);
+    for (trail, transform) in trails.iter_mut() {
+        if !trail.enabled {
+            continue;
         }
-        assert_eq!(rb.len(), 10);
-
-        // Evict with lifetime=3.0 at time=9.0 -> keep points with t >= 6.0
-        rb.evict(9.0, 3.0);
-        assert_eq!(rb.len(), 4); // timestamps 6,7,8,9
-
-        let points: Vec<_> = rb.active_points().collect();
-        assert_eq!(points[0].timestamp, 6.0);
-        assert_eq!(points[3].timestamp, 9.0);
-    }
-
-    #[test]
-    fn eviction_all_expired_empties_buffer() {
-        let mut rb = TrailRingBuffer::new(16);
-        for i in 0..5 {
-            rb.record(Vec3::new(i as f32, 0.0, 0.0), i as f32, 0.0);
-        }
-
-        // All points are older than lifetime at current_time=100
-        rb.evict(100.0, 1.0);
-        assert!(rb.is_empty());
-    }
-
-    #[test]
-    fn eviction_partial_interpolation() {
-        let mut rb = TrailRingBuffer::new(16);
-        rb.record(Vec3::new(0.0, 0.0, 0.0), 0.0, 0.0);
-        rb.record(Vec3::new(10.0, 0.0, 0.0), 1.0, 0.0);
-
-        // At time=1.5 with lifetime=1.0, deadline=0.5
-        // Point at t=0.0 is expired, point at t=1.0 is alive.
-        // Interpolation: t = (0.5 - 0.0) / (1.0 - 0.0) = 0.5
-        let partial = rb.evict(1.5, 1.0);
-        assert!(partial.is_some());
-        let (pos, frac) = partial.unwrap();
-        assert!((pos.x - 5.0).abs() < 1e-5);
-        assert!((frac - 0.5).abs() < 1e-5);
-        assert_eq!(rb.len(), 1);
-    }
-
-    #[test]
-    fn ring_buffer_wraps_around() {
-        let mut rb = TrailRingBuffer::new(4);
-        // Fill to capacity
-        for i in 0..4 {
-            rb.record(Vec3::new(i as f32, 0.0, 0.0), i as f32, 0.0);
-        }
-        assert_eq!(rb.len(), 4);
-
-        // Evict oldest 2: deadline = 4.0 - 2.0 = 2.0
-        // Points at t=0,1 are < 2.0 -> expired; t=2,3 remain
-        rb.evict(4.0, 2.0);
-        assert_eq!(rb.len(), 2);
-
-        // Add 3 more (wraps around)
-        for i in 4..7 {
-            rb.record(Vec3::new(i as f32, 0.0, 0.0), i as f32, 0.0);
-        }
-
-        let points: Vec<_> = rb.active_points().collect();
-        assert_eq!(points.len(), 5);
-        assert_eq!(points[0].position.x, 2.0);
-        assert_eq!(points[4].position.x, 6.0);
-    }
-
-    #[test]
-    fn clear_empties_buffer() {
-        let mut rb = TrailRingBuffer::new(8);
-        for i in 0..5 {
-            rb.record(Vec3::new(i as f32, 0.0, 0.0), i as f32, 0.0);
-        }
-        rb.clear();
-        assert!(rb.is_empty());
-        assert_eq!(rb.len(), 0);
-    }
-
-    #[test]
-    fn grow_preserves_order() {
-        // Start with capacity 4, fill it, then add more to trigger grow
-        let mut rb = TrailRingBuffer::new(4);
-        for i in 0..4 {
-            rb.record(Vec3::new(i as f32, 0.0, 0.0), i as f32, 0.0);
-        }
-        // This should trigger grow
-        rb.record(Vec3::new(4.0, 0.0, 0.0), 4.0, 0.0);
-        assert_eq!(rb.len(), 5);
-
-        let points: Vec<_> = rb.active_points().collect();
-        for (i, p) in points.iter().enumerate() {
-            assert_eq!(p.position.x, i as f32);
-        }
-    }
-
-    #[test]
-    fn trail_update_records_current_position() {
-        let mut trail = TrailRendererData::default();
-        assert!(trail.enabled);
-        let update = trail.update_points(Vec3::new(1.0, 2.0, 3.0), 0.25);
-
-        assert!(update.recorded);
-        assert_eq!(trail.ring_buffer.len(), 1);
-        let point = trail.ring_buffer.active_points().next().unwrap();
-        assert_eq!(point.position, Vec3::new(1.0, 2.0, 3.0));
-        assert_eq!(point.timestamp, 0.25);
-    }
-
-    #[test]
-    fn trail_update_respects_emitting_flag() {
-        let mut trail = TrailRendererData {
-            emitting: false,
-            ..Default::default()
-        };
-
-        let update = trail.update_points(Vec3::X, 1.0);
-
-        assert!(!update.recorded);
-        assert!(trail.ring_buffer.is_empty());
-    }
-
-    #[test]
-    fn trail_update_evicts_expired_points_and_stores_partial() {
-        let mut trail = TrailRendererData {
-            time: 1.0,
-            emitting: false,
-            ..Default::default()
-        };
-        trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
-        trail
-            .ring_buffer
-            .record(Vec3::new(10.0, 0.0, 0.0), 1.0, 0.0);
-
-        let update = trail.update_points(Vec3::ZERO, 1.5);
-
-        let partial = update.partial.unwrap();
-        assert!((partial.position.x - 5.0).abs() < 1e-5);
-        assert!((partial.timestamp - 0.5).abs() < 1e-5);
-        assert_eq!(trail.partial_point, Some(partial));
-        assert_eq!(trail.ring_buffer.len(), 1);
-    }
-
-    #[test]
-    fn trail_update_advances_partial_between_real_evictions() {
-        let mut trail = TrailRendererData {
-            time: 1.0,
-            emitting: false,
-            ..Default::default()
-        };
-        trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
-        trail
-            .ring_buffer
-            .record(Vec3::new(10.0, 0.0, 0.0), 1.0, 0.0);
-
-        trail.update_points(Vec3::ZERO, 1.5);
-        let update = trail.update_points(Vec3::ZERO, 1.75);
-
-        let partial = update.partial.unwrap();
-        assert!((partial.position.x - 7.5).abs() < 1e-5);
-        assert!((partial.timestamp - 0.75).abs() < 1e-5);
-        assert_eq!(trail.partial_point, Some(partial));
-    }
-
-    #[test]
-    fn trail_update_clears_partial_when_boundary_reaches_oldest_point() {
-        let mut trail = TrailRendererData {
-            time: 1.0,
-            emitting: false,
-            ..Default::default()
-        };
-        trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
-        trail
-            .ring_buffer
-            .record(Vec3::new(10.0, 0.0, 0.0), 1.0, 0.0);
-
-        trail.update_points(Vec3::ZERO, 1.5);
-        trail.update_points(Vec3::ZERO, 2.0);
-
-        assert!(trail.partial_point.is_none());
-        assert_eq!(trail.ring_buffer.len(), 1);
-    }
-
-    #[test]
-    fn system_autodestructs_after_recorded_points_expire() {
-        let mut world = World::new();
-        world.register_component::<TrailRendererData>("TrailRenderer3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-        world.insert_resource(Time::default());
-        std::thread::sleep(std::time::Duration::from_millis(2));
-        world.resource_mut::<Time>().update();
-        let initial_time = world.resource::<Time>().total_secs() as f32;
-
-        let entity = world.spawn();
-        let mut trail = TrailRendererData {
-            time: 0.001,
-            autodestruct: true,
-            emitting: false,
-            ..Default::default()
-        };
-        trail
-            .ring_buffer
-            .record(Vec3::ZERO, initial_time - 0.0005, 0.0);
-        world.add_component(entity, trail);
-        world.add_component(entity, GlobalTransform3D::default());
-
-        let mut system = trail_renderer_update.into_system();
-        system.initialize(&mut world);
-        system.run(&mut world);
-        system.flush_commands(&mut world);
-        assert!(world.is_alive(entity));
-
-        std::thread::sleep(std::time::Duration::from_millis(2));
-        world.resource_mut::<Time>().update();
-        system.run(&mut world);
-        system.flush_commands(&mut world);
-
-        assert!(!world.is_alive(entity));
-    }
-
-    #[test]
-    fn system_skips_disabled_trails() {
-        let mut world = World::new();
-        world.register_component::<TrailRendererData>("TrailRenderer3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-        world.insert_resource(Time::default());
-        let entity = world.spawn();
-        world.add_component(
-            entity,
-            TrailRendererData {
-                enabled: false,
-                ..Default::default()
-            },
-        );
-        world.add_component(entity, GlobalTransform3D::default());
-
-        let mut system = trail_renderer_update.into_system();
-        system.initialize(&mut world);
-        system.run(&mut world);
-
-        let trail = world.get_component::<TrailRendererData>(entity).unwrap();
-        assert!(trail.ring_buffer.is_empty());
-    }
-
-    #[test]
-    fn clear_removes_ring_and_partial_points() {
-        let mut trail = TrailRendererData::default();
-        trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
-        trail.partial_point = Some(TrailPoint {
-            position: Vec3::X,
-            timestamp: 0.5,
-        });
-
-        trail.clear();
-
-        assert!(trail.ring_buffer.is_empty());
-        assert!(trail.partial_point.is_none());
-    }
-
-    #[test]
-    fn system_samples_transform_position() {
-        let mut world = World::new();
-        world.register_component::<TrailRendererData>("TrailRenderer3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-        let entity = world.spawn();
-        world.add_component(entity, TrailRendererData::default());
-        world.add_component(
-            entity,
-            GlobalTransform3D {
-                position: Vec3::new(2.0, 3.0, 4.0),
-                ..Default::default()
-            },
-        );
-
-        let mut system = trail_renderer_update.into_system();
-        system.initialize(&mut world);
-        system.run(&mut world);
-
-        let trail = world.get_component::<TrailRendererData>(entity).unwrap();
-        let point = trail.ring_buffer.active_points().next().unwrap();
-        assert_eq!(point.position, Vec3::new(2.0, 3.0, 4.0));
-    }
-
-    #[test]
-    fn system_autodestructs_empty_non_emitting_trail() {
-        let mut world = World::new();
-        world.register_component::<TrailRendererData>("TrailRenderer3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-        let entity = world.spawn();
-        world.add_component(
-            entity,
-            TrailRendererData {
-                autodestruct: true,
-                emitting: false,
-                ..Default::default()
-            },
-        );
-        world.add_component(entity, GlobalTransform3D::default());
-
-        let mut system = trail_renderer_update.into_system();
-        system.initialize(&mut world);
-        system.run(&mut world);
-        system.flush_commands(&mut world);
-
-        assert!(!world.is_alive(entity));
+        let transform_z_axis = (transform.rotation * Vec3::Z).normalize_or_zero();
+        trail.rebuild_mesh(camera_position, transform_z_axis);
     }
 }
+
+#[cfg(test)]
+mod tests;

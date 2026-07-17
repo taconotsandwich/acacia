@@ -35,9 +35,9 @@ impl ViewportRenderer {
         changed
     }
 
-    /// Recreate the frame target at a new size, destroying the old texture to
-    /// avoid leaking. The render pipeline derives its viewport from the frame
-    /// target each frame, so no separate graph resize is needed.
+    /// Recreate the frame target at a new size. The render pipeline derives its
+    /// viewport from the frame target each frame, so no separate graph resize is
+    /// needed.
     pub fn resize(&mut self, width: u32, height: u32) {
         self.resize_with_scale(width, height, 1.0);
     }
@@ -62,9 +62,10 @@ impl ViewportRenderer {
             return;
         }
 
-        // Drop the old target's texture from the store before replacing it.
+        // Release the store's owner without explicitly destroying the texture.
+        // Slint may still hold a clone until it presents the replacement image.
         if let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() {
-            let _ = textures.destroy(self.target.texture);
+            let _ = textures.release(self.target.texture);
         }
 
         let previous = std::mem::take(&mut self.last_frame);

@@ -1,0 +1,161 @@
+use acacia_ecs::World;
+
+use crate::camera::{CurrentRenderView, RenderViewSpace};
+use crate::feature::{PipelineSlot, RenderFeature};
+use crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT;
+use crate::graph::RenderGraph;
+use crate::target_settings::RenderTargetSettings;
+
+use super::gpu::ImmediatePipelineKey;
+use super::{ImmediateDrawGpu, ImmediateDrawLayer, ImmediateDrawQueue};
+
+pub struct ImmediateDepthFeature;
+
+impl RenderFeature for ImmediateDepthFeature {
+    fn id(&self) -> &'static str {
+        "acacia::immediate_depth"
+    }
+
+    fn name(&self) -> &str {
+        "Immediate Depth"
+    }
+
+    fn description(&self) -> &str {
+        "Depth-tested world-space debug primitives"
+    }
+
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![
+            PipelineSlot::Color("hdr".into()),
+            PipelineSlot::Depth("depth".into()),
+        ]
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("hdr".into())]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let Some(view_projection) = world_view_projection(world) else {
+            return;
+        };
+        let Some(queue) = world.get_resource::<ImmediateDrawQueue>() else {
+            return;
+        };
+        let batch = queue.batch(ImmediateDrawLayer::DepthTested);
+        if batch.is_empty() || !graph.has_resource("hdr") || !graph.has_resource("depth") {
+            return;
+        }
+        let batch = batch.clone();
+        let target_settings = world
+            .get_resource::<RenderTargetSettings>()
+            .copied()
+            .unwrap_or_default();
+        let key = ImmediatePipelineKey {
+            color_format: target_settings.hdr_format,
+            depth_format: Some(target_settings.depth_format),
+            sample_count: graph.sample_count(),
+        };
+
+        graph.add_pass("immediate_depth", |builder| {
+            builder.write_color("hdr", target_settings.hdr_format);
+            builder.read_depth("depth");
+            builder.set_execute_with_world(move |context, world, resources| {
+                let Some(gpu_draw) = world.get_resource::<ImmediateDrawGpu>() else {
+                    return;
+                };
+                gpu_draw.draw(
+                    context.wgpu_pass(),
+                    resources.gpu,
+                    key,
+                    view_projection,
+                    &batch,
+                );
+            });
+        });
+    }
+}
+
+pub struct ImmediateOverlayFeature;
+
+impl RenderFeature for ImmediateOverlayFeature {
+    fn id(&self) -> &'static str {
+        "acacia::immediate_overlay"
+    }
+
+    fn name(&self) -> &str {
+        "Immediate Overlay"
+    }
+
+    fn description(&self) -> &str {
+        "World-space debug primitives drawn without depth testing"
+    }
+
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let Some(view_projection) = world_view_projection(world) else {
+            return;
+        };
+        let Some(queue) = world.get_resource::<ImmediateDrawQueue>() else {
+            return;
+        };
+        let batch = queue.batch(ImmediateDrawLayer::Overlay);
+        if batch.is_empty() || !graph.has_resource(FRAME_TARGET_GRAPH_OUTPUT) {
+            return;
+        }
+        let batch = batch.clone();
+        let viewport = graph.viewport_rect();
+
+        graph.add_pass("immediate_overlay", |builder| {
+            builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
+            builder.set_execute_with_world(move |context, world, resources| {
+                let Some(gpu_draw) = world.get_resource::<ImmediateDrawGpu>() else {
+                    return;
+                };
+                let Some(target_id) = resources
+                    .resource_names
+                    .get(FRAME_TARGET_GRAPH_OUTPUT)
+                    .copied()
+                else {
+                    return;
+                };
+                let Some(target_handle) = resources.allocations.texture_handle(target_id) else {
+                    return;
+                };
+                let Ok(color_format) = resources.textures.format(target_handle) else {
+                    return;
+                };
+                let key = ImmediatePipelineKey {
+                    color_format,
+                    depth_format: None,
+                    sample_count: 1,
+                };
+                let pass = context.wgpu_pass();
+                pass.set_viewport(
+                    viewport.0 as f32,
+                    viewport.1 as f32,
+                    viewport.2 as f32,
+                    viewport.3 as f32,
+                    0.0,
+                    1.0,
+                );
+                pass.set_scissor_rect(viewport.0, viewport.1, viewport.2, viewport.3);
+                gpu_draw.draw(pass, resources.gpu, key, view_projection, &batch);
+            });
+        });
+    }
+}
+
+fn world_view_projection(world: &World) -> Option<[[f32; 4]; 4]> {
+    world
+        .get_resource::<CurrentRenderView>()
+        .filter(|view| view.space == RenderViewSpace::World3D)
+        .map(|view| view.view_projection.to_cols_array_2d())
+}

@@ -6,27 +6,78 @@ use acacia_render::components::MeshRenderer;
 use super::camera::{RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
 use super::ViewportRenderer;
+use crate::viewport_contract::ViewportPresentation;
 
 impl ViewportRenderer {
     /// Render one frame from the current editor camera and return the last
-    /// completed pixels as tightly packed RGBA8.
+    /// completed capture pixels as tightly packed RGBA8.
     pub fn render(&mut self) -> Vec<u8> {
-        self.render_with_surface(RenderSurface::Editor)
+        self.render_capture_with_surface(RenderSurface::Editor)
     }
 
     /// Render one Game View frame from the runtime/authored camera stack. Editor
     /// camera, grid, and gizmo overlays are disabled for this frame.
     pub fn render_runtime(&mut self) -> Vec<u8> {
-        self.render_with_surface(RenderSurface::Runtime)
+        self.render_capture_with_surface(RenderSurface::Runtime)
     }
 
-    fn render_with_surface(&mut self, surface: RenderSurface) -> Vec<u8> {
+    pub fn render_presented(&mut self) -> Option<ViewportPresentation> {
+        self.render_presented_with_surface(RenderSurface::Editor)
+    }
+
+    pub fn render_runtime_presented(&mut self) -> Option<ViewportPresentation> {
+        self.render_presented_with_surface(RenderSurface::Runtime)
+    }
+
+    fn render_presented_with_surface(
+        &mut self,
+        surface: RenderSurface,
+    ) -> Option<ViewportPresentation> {
+        if self.update_surface(surface) {
+            self.direct_presentation()
+        } else {
+            None
+        }
+    }
+
+    fn render_capture_with_surface(&mut self, surface: RenderSurface) -> Vec<u8> {
+        if !self.update_surface(surface) {
+            return self.presentable_frame();
+        }
+
+        let width = self.width;
+        let height = self.height;
+        let completed = {
+            let (app, pending_readback, last_frame) =
+                (&self.app, &mut self.pending_readback, &mut self.last_frame);
+            let gpu = app
+                .world
+                .get_resource::<GpuDevice>()
+                .expect("gpu_ready implies GpuDevice present");
+            let textures = app
+                .world
+                .get_resource::<TextureStore>()
+                .expect("GpuPlugin inserts TextureStore");
+            let texture = textures
+                .texture(self.target.texture)
+                .expect("frame target texture must be live");
+            let _span = acacia_profiler::scope::ScopeGuard::new("gpu_capture_readback");
+            let completed = poll_readback(pending_readback, last_frame, gpu);
+            if pending_readback.is_none() {
+                *pending_readback = Some(start_texture_readback(gpu, texture, width, height));
+            }
+            completed
+        };
+        if completed {
+            self.completed_readbacks += 1;
+        }
+        self.presentable_frame()
+    }
+
+    fn update_surface(&mut self, surface: RenderSurface) -> bool {
         self.current_surface = surface;
-        // Once a tick has panicked the world is left mid-unwind; do not keep
-        // driving it (per `App::update_guarded`'s contract). Freeze on a blank
-        // frame rather than re-ticking a corrupted `App` every frame.
         if self.poisoned {
-            return self.last_frame.clone();
+            return false;
         }
 
         match surface {
@@ -77,12 +128,10 @@ impl ViewportRenderer {
         // active, so the world viewport is unaffected.
         #[cfg(feature = "editor-package-acacia-ui")]
         self.apply_ui_selection_highlight();
+        self.sync_navigation_overlay_state(surface);
 
         // FrameTarget is consumed by render_pipeline_system as a world resource.
         self.app.world.insert_resource(self.target.clone());
-        // Instrument the editor's own frame so the profiler panel's Spans column
-        // shows real sub-frame regions (engine tick vs CPU readback). These are
-        // main-thread spans drained by `profiler_finalize` on the next tick.
         {
             let _span = acacia_profiler::scope::ScopeGuard::new("engine_update");
             if let Err(panic) = self.app.update_guarded() {
@@ -91,44 +140,17 @@ impl ViewportRenderer {
                     "engine tick panicked, freezing viewport: {}",
                     panic.message
                 );
-                // Stop driving the corrupted world on subsequent frames.
                 self.poisoned = true;
-                return opaque_black(self.width, self.height);
+                self.last_frame = opaque_black(self.width, self.height);
+                return false;
             }
         }
 
         if !self.gpu_ready {
             self.last_frame = opaque_black(self.width, self.height);
-            return self.last_frame.clone();
+            return false;
         }
-
-        let width = self.width;
-        let height = self.height;
-        let completed = {
-            let (app, pending_readback, last_frame) =
-                (&self.app, &mut self.pending_readback, &mut self.last_frame);
-            let gpu = app
-                .world
-                .get_resource::<GpuDevice>()
-                .expect("gpu_ready implies GpuDevice present");
-            let textures = app
-                .world
-                .get_resource::<TextureStore>()
-                .expect("GpuPlugin inserts TextureStore");
-            let texture = textures
-                .texture(self.target.texture)
-                .expect("frame target texture must be live");
-            let _span = acacia_profiler::scope::ScopeGuard::new("gpu_readback");
-            let completed = poll_readback(pending_readback, last_frame, gpu);
-            if pending_readback.is_none() {
-                *pending_readback = Some(start_texture_readback(gpu, texture, width, height));
-            }
-            completed
-        };
-        if completed {
-            self.completed_readbacks += 1;
-        }
-        self.presentable_frame()
+        true
     }
 
     #[cfg(feature = "editor-package-acacia-render2d")]

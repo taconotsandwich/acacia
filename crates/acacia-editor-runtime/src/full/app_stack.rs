@@ -6,6 +6,8 @@ use acacia_app::{App, ConsolePlugin, LayerSettings, MinimalPlugins};
 use acacia_ecs::GlobalTransform3D;
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_gpu::GpuPlugin;
+#[cfg(feature = "editor-package-acacia-render3d")]
+use acacia_line::LinePlugin;
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_material::UnlitPlugin;
 use acacia_node::NodePlugin;
@@ -52,6 +54,8 @@ pub(super) fn build_render_app() -> App {
     app.add_plugin(RenderGraphPlugin);
     app.add_plugin(GpuPlugin);
     app.add_plugin(UnlitPlugin);
+    #[cfg(feature = "editor-package-acacia-render3d")]
+    app.add_plugin(LinePlugin);
     #[cfg(feature = "editor-package-acacia-video")]
     app.add_plugin(acacia_video::VideoPlugin);
     #[cfg(feature = "editor-package-acacia-ui")]

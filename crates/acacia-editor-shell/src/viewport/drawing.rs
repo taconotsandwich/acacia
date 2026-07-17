@@ -8,9 +8,9 @@ mod projection;
 
 #[cfg(feature = "editor-package-acacia-render2d")]
 pub(super) use grid2d::draw_editor_2d_grid;
+pub(super) use pixels::{clear_rgba_rect, draw_line, restore_rgba_rect};
 #[cfg(feature = "editor-package-acacia-render2d")]
 pub(super) use pixels::{draw_cross, draw_polyline};
-pub(super) use pixels::{draw_line, restore_rgba_rect};
 #[cfg(feature = "editor-package-acacia-ui")]
 pub(super) use pixels::{draw_projected_polyline, draw_screen_rect};
 pub(super) use projection::project_world_point;

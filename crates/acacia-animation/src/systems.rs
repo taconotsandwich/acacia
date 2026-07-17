@@ -9,7 +9,7 @@ use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_gpu::{BufferStore, BufferUsages, GpuDevice};
 use acacia_loader::{AssetServer, HandleState};
-use acacia_mesh::{Mesh, VertexFormat};
+use acacia_mesh::Mesh;
 use acacia_render::{
     MeshFilter, MeshVertexOverrideStore, SkinInfluence as RenderSkinInfluence, SkinnedMeshRenderer,
 };
@@ -34,6 +34,10 @@ use crate::skeleton::{BoneTransform, Skeleton};
 use crate::skinning::{compute_model_space_bone, compute_skinning_matrices, Skin, SkinningData};
 use crate::socket::{SocketAttachmentCache, SocketAttachmentSource};
 use crate::tags::{AnimationTagEvent, AnimationTagSample};
+
+mod morph_vertices;
+
+use morph_vertices::build_morphed_vertex_bytes;
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -1108,77 +1112,6 @@ fn add_weighted_delta(out: &mut [f32; 3], delta: [f32; 3], weight: f32) {
     out[0] += delta[0] * weight;
     out[1] += delta[1] * weight;
     out[2] += delta[2] * weight;
-}
-
-fn build_morphed_vertex_bytes(
-    mesh: &Mesh,
-    position_deltas: &[[f32; 3]],
-    normal_deltas: &[[f32; 3]],
-) -> Option<Vec<u8>> {
-    let vertex_count = mesh.positions.len();
-    if position_deltas.len() != vertex_count {
-        return None;
-    }
-    if matches!(
-        mesh.vertex_format,
-        VertexFormat::PositionNormal | VertexFormat::PositionNormalUv
-    ) && (mesh.normals.len() != vertex_count || normal_deltas.len() != vertex_count)
-    {
-        return None;
-    }
-    if mesh.vertex_format == VertexFormat::PositionNormalUv && mesh.uvs.len() != vertex_count {
-        return None;
-    }
-
-    let mut bytes = Vec::with_capacity(mesh.interleaved_vertex_data().len());
-    for index in 0..vertex_count {
-        push_f32x3_bytes(
-            &mut bytes,
-            add_vec3_array(mesh.positions[index], position_deltas[index]),
-        );
-        if matches!(
-            mesh.vertex_format,
-            VertexFormat::PositionNormal | VertexFormat::PositionNormalUv
-        ) {
-            let normal =
-                glam::Vec3::from_array(add_vec3_array(mesh.normals[index], normal_deltas[index]));
-            let normal = normal.try_normalize().unwrap_or(glam::Vec3::Y);
-            push_f32x3_bytes(&mut bytes, normal.to_array());
-        }
-        if mesh.vertex_format == VertexFormat::PositionNormalUv {
-            push_f32x2_bytes(&mut bytes, mesh.uvs[index]);
-            push_f32x4_bytes(
-                &mut bytes,
-                mesh.colors
-                    .get(index)
-                    .copied()
-                    .unwrap_or([1.0, 1.0, 1.0, 1.0]),
-            );
-        }
-    }
-    Some(bytes)
-}
-
-fn add_vec3_array(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn push_f32x3_bytes(bytes: &mut Vec<u8>, values: [f32; 3]) {
-    for value in values {
-        bytes.extend_from_slice(&value.to_le_bytes());
-    }
-}
-
-fn push_f32x2_bytes(bytes: &mut Vec<u8>, values: [f32; 2]) {
-    for value in values {
-        bytes.extend_from_slice(&value.to_le_bytes());
-    }
-}
-
-fn push_f32x4_bytes(bytes: &mut Vec<u8>, values: [f32; 4]) {
-    for value in values {
-        bytes.extend_from_slice(&value.to_le_bytes());
-    }
 }
 
 // ---------------------------------------------------------------------------

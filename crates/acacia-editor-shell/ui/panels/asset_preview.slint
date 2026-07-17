@@ -224,6 +224,15 @@ export component AssetPreviewPanel inherits Rectangle {
             x: (parent.width - self.width) / 2 + root.pan-x;
             y: (parent.height - self.height) / 2 + root.pan-y;
         }
+        Image {
+            visible: EditorBridge.asset-preview-has-preview && !EditorBridge.asset-preview-source;
+            source: EditorBridge.asset-preview-overlay-frame;
+            image-fit: contain;
+            width: root.preview-image-width;
+            height: root.preview-image-height;
+            x: (parent.width - self.width) / 2 + root.pan-x;
+            y: (parent.height - self.height) / 2 + root.pan-y;
+        }
 
         // Read-only monospace source view (CSS assets). Fed straight from the
         // asset file via `asset-preview-source-text`; it bypasses the GPU frame

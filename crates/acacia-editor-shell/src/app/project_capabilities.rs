@@ -118,9 +118,24 @@ pub(super) fn sync_build_targets_for_project(bridge: &EditorBridge, project_root
 fn sync_render_authoring_capabilities_for_project(bridge: &EditorBridge, project_root: &Path) {
     let (can_use_view_mode, can_create_2d, can_create_3d) =
         render_authoring_capabilities_for_project(project_root).unwrap_or((false, false, false));
+    let can_use_navigation_overlay =
+        navigation_overlay_capability_for_project(project_root).unwrap_or(false);
     bridge.set_can_use_render_view_mode(can_use_view_mode);
     bridge.set_can_create_world_2d(can_create_2d);
     bridge.set_can_create_world_3d(can_create_3d);
+    bridge.set_can_use_navigation_overlay(can_use_navigation_overlay);
+    if !can_use_navigation_overlay {
+        bridge.set_navigation_overlay_visible(false);
+    }
+}
+
+fn navigation_overlay_capability_for_project(project_root: &Path) -> Result<bool, String> {
+    let packages = resolved_engine_packages_for_project(project_root)?;
+    Ok(packages_support_navigation_overlay(&packages))
+}
+
+fn packages_support_navigation_overlay(packages: &ResolvedEnginePackages) -> bool {
+    packages.contains("acacia-render3d") && packages.contains("acacia-navigation3d")
 }
 
 pub(super) fn render_authoring_capabilities_for_project(
@@ -147,6 +162,25 @@ pub(super) fn dimension_title(dimension: NodeDimension) -> &'static str {
         NodeDimension::General => "General",
         NodeDimension::D2 => "2D",
         NodeDimension::D3 => "3D",
+    }
+}
+
+#[cfg(test)]
+mod navigation_overlay_tests {
+    use super::*;
+
+    #[test]
+    fn navigation_overlay_requires_navigation_and_3d_rendering() {
+        let navigation_only =
+            acacia_engine_packages::resolve_engine_packages(["acacia-navigation3d"]).unwrap();
+        assert!(!packages_support_navigation_overlay(&navigation_only));
+
+        let supported = acacia_engine_packages::resolve_engine_packages([
+            "acacia-navigation3d",
+            "acacia-render3d",
+        ])
+        .unwrap();
+        assert!(packages_support_navigation_overlay(&supported));
     }
 }
 

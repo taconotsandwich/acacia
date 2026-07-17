@@ -274,26 +274,17 @@ pub(super) fn start_viewport_timer(
             if let Some(msg) = asset_preview_error {
                 push_console_error(&window, &host, msg, "asset preview");
             }
-            if let Some(SurfaceFrame { bytes, width, height }) = world_frame_to_sync {
-                let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
-                    &bytes, width, height,
-                );
-                sync_viewport_frame_surfaces(&window, slint::Image::from_rgba8(buffer));
+            if let Some(SurfaceFrame { image, overlay }) = world_frame_to_sync {
+                sync_viewport_frame_surfaces(&window, image, overlay);
             }
-            if let Some(SurfaceFrame { bytes, width, height }) = asset_preview_frame_to_sync {
-                let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
-                    &bytes, width, height,
-                );
-                sync_asset_preview_frame_surfaces(&window, slint::Image::from_rgba8(buffer));
+            if let Some(SurfaceFrame { image, overlay }) = asset_preview_frame_to_sync {
+                sync_asset_preview_frame_surfaces(&window, image, overlay);
             }
             if let Some(image) = asset_preview_image_to_sync {
-                sync_asset_preview_frame_surfaces(&window, image);
+                sync_asset_preview_frame_surfaces(&window, image, slint::Image::default());
             }
-            if let Some(SurfaceFrame { bytes, width, height }) = play_frame_to_sync {
-                let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
-                    &bytes, width, height,
-                );
-                sync_game_view_frame_surfaces(&window, slint::Image::from_rgba8(buffer));
+            if let Some(SurfaceFrame { image, .. }) = play_frame_to_sync {
+                sync_game_view_frame_surfaces(&window, image);
             }
             if let Some(status) = play_camera_status {
                 sync_game_view_camera_status_surfaces(&window, status);

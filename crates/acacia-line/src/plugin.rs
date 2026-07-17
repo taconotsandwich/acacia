@@ -2,13 +2,15 @@ use acacia_app::Plugin;
 use acacia_ecs::Phase;
 
 use crate::draw::{line_renderer_collect_draws, LineDrawLists};
+use crate::gpu::{prepare_line_gpu_resources, LineRenderTarget};
 use crate::line_renderer::{line_renderer_rebuild_meshes, LineRendererData};
-use crate::trail_renderer::{trail_renderer_update, TrailRendererData};
+use crate::render_feature::ensure_line_render_feature;
+use crate::trail_renderer::{
+    trail_renderer_rebuild_meshes, trail_renderer_update, TrailRendererData,
+};
 
-/// Plugin that registers the LineRenderer3D and TrailRenderer3D components.
-/// GPU drawing is registered by the rendering integration layer; this plugin
-/// owns component registration, CPU mesh rebuilds, and frame-local draw command
-/// collection.
+/// Plugin that registers line and trail components, mesh preparation, and the
+/// transparent ribbon render feature.
 pub struct LinePlugin;
 
 impl Plugin for LinePlugin {
@@ -18,6 +20,9 @@ impl Plugin for LinePlugin {
         app.world
             .register_component::<TrailRendererData>("TrailRenderer3D");
         app.add_resource(LineDrawLists::new());
+        if app.world.get_resource::<LineRenderTarget>().is_none() {
+            app.add_resource(LineRenderTarget::default());
+        }
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "LineRendererRebuildMeshes",
@@ -30,6 +35,11 @@ impl Plugin for LinePlugin {
         );
         app.schedule.add_system_to_set(
             Phase::PreRender,
+            "TrailRendererRebuildMeshes",
+            trail_renderer_rebuild_meshes,
+        );
+        app.schedule.add_system_to_set(
+            Phase::PreRender,
             "LineRendererCollectDraws",
             line_renderer_collect_draws,
         );
@@ -38,6 +48,18 @@ impl Plugin for LinePlugin {
             "LineRendererRebuildMeshes",
             "LineRendererCollectDraws",
         );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "TrailRendererUpdate",
+            "TrailRendererRebuildMeshes",
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "TrailRendererRebuildMeshes",
+            "LineRendererCollectDraws",
+        );
+        app.add_exclusive_system(Phase::PreRender, ensure_line_render_feature);
+        app.add_exclusive_system(Phase::PreRender, prepare_line_gpu_resources);
     }
 }
 
@@ -46,6 +68,7 @@ mod tests {
     use super::*;
     use acacia_app::App;
     use acacia_ecs::GlobalTransform3D;
+    use acacia_render::RenderPipeline;
     use glam::Vec3;
 
     #[test]
@@ -147,5 +170,48 @@ mod tests {
         app.update();
 
         assert!(app.world.resource::<LineDrawLists>().transparent.is_empty());
+    }
+
+    #[test]
+    fn plugin_registers_render_feature_during_pre_render() {
+        let mut app = App::new();
+        app.add_resource(RenderPipeline::new());
+        app.add_plugin(LinePlugin);
+
+        app.update();
+
+        let pipeline = app.world.resource::<RenderPipeline>();
+        assert!(pipeline.has_feature(crate::LINE_RENDER_FEATURE_ID));
+        assert!(app.world.get_resource::<LineRenderTarget>().is_some());
+    }
+
+    #[test]
+    fn plugin_builds_and_collects_trail_ribbon() {
+        let mut app = App::new();
+        app.add_plugin(LinePlugin);
+        app.world
+            .register_component::<GlobalTransform3D>("GlobalTransform3D");
+        let entity = app.world.spawn();
+        app.world
+            .add_component(entity, TrailRendererData::default());
+        app.world
+            .add_component(entity, GlobalTransform3D::default());
+
+        app.update();
+        app.world
+            .get_component_mut::<GlobalTransform3D>(entity)
+            .unwrap()
+            .position = Vec3::X;
+        app.update();
+
+        let trail = app
+            .world
+            .get_component::<TrailRendererData>(entity)
+            .unwrap();
+        assert_eq!(trail.mesh.vertices.len(), 22);
+        assert_eq!(trail.mesh.indices.len(), 60);
+        let lists = app.world.resource::<LineDrawLists>();
+        assert_eq!(lists.transparent.len(), 1);
+        assert_eq!(lists.transparent[0].entity, entity);
     }
 }

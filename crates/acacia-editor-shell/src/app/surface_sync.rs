@@ -140,6 +140,7 @@ pub(super) fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorB
     target.set_viewport_context_message(source.get_viewport_context_message());
     target.set_viewport_context_has_preview(source.get_viewport_context_has_preview());
     target.set_viewport_view_mode(source.get_viewport_view_mode());
+    target.set_navigation_overlay_visible(source.get_navigation_overlay_visible());
     target.set_asset_preview_label(source.get_asset_preview_label());
     target.set_asset_preview_detail(source.get_asset_preview_detail());
     target.set_asset_preview_message(source.get_asset_preview_message());
@@ -147,6 +148,7 @@ pub(super) fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorB
     target.set_asset_preview_ui_document(source.get_asset_preview_ui_document());
     target.set_asset_preview_ui_mode(source.get_asset_preview_ui_mode());
     target.set_asset_preview_frame(source.get_asset_preview_frame());
+    target.set_asset_preview_overlay_frame(source.get_asset_preview_overlay_frame());
     // Panel-tab drag state. The drag handlers run on MAIN (floating tabs forward
     // their coordinates there), so mirror the active flag + dragged panel id back
     // to every floating bridge: a floating window's tab `moved`/release logic
@@ -171,6 +173,7 @@ pub(super) fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorB
     target.set_can_create_world_2d(source.get_can_create_world_2d());
     target.set_can_create_world_3d(source.get_can_create_world_3d());
     target.set_can_use_render_view_mode(source.get_can_use_render_view_mode());
+    target.set_can_use_navigation_overlay(source.get_can_use_navigation_overlay());
     target.set_is_playing(source.get_is_playing());
     target.set_is_paused(source.get_is_paused());
     target.set_play_state_label(source.get_play_state_label());
@@ -219,6 +222,7 @@ pub(super) fn sync_all_surfaces_to_floating(
         copy_bridge_view_state(&source, &target);
         dock::sinks::sync_all(floating, snapshot, thumbs);
         target.set_viewport_frame(source.get_viewport_frame());
+        target.set_viewport_overlay_frame(source.get_viewport_overlay_frame());
         target.set_game_view_frame(source.get_game_view_frame());
     });
 }

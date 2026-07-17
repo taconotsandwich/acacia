@@ -8,6 +8,7 @@ use glam::Vec3;
 
 use crate::line_renderer::{active_camera_position, LineRendererData};
 use crate::mesh_gen::RibbonVertex;
+use crate::trail_renderer::TrailRendererData;
 
 const LINE_TRANSPARENT_SORT_LAYER: u8 = 128;
 
@@ -72,6 +73,7 @@ impl LineDrawLists {
 /// Collect line renderer mesh caches into frame-local transparent draw commands.
 pub fn line_renderer_collect_draws(
     lines: Query<'_, (Entity, &LineRendererData, Option<&GlobalTransform3D>)>,
+    trails: Query<'_, (Entity, &TrailRendererData)>,
     cameras: Query<'_, (&acacia_render::Camera3D, &GlobalTransform3D)>,
     mut draw_lists: ResMut<'_, LineDrawLists>,
 ) {
@@ -87,31 +89,62 @@ pub fn line_renderer_collect_draws(
         }
 
         let sort_position = transform.map_or_else(|| line_mesh_center(line), |t| t.position);
-        draw_lists.transparent.push(LineDrawCommand {
+        push_mesh_draw(
+            &mut draw_lists,
             entity,
-            vertices: line.mesh.vertices.clone(),
-            indices: line.mesh.indices.clone(),
-            mesh_generation: line.mesh.generation,
-            material: LineMaterialBinding::DefaultUnlitTransparent,
-            sort_key: SortKey::encode(LINE_TRANSPARENT_SORT_LAYER, 0, 0, entity.index()),
-            sort_distance_sq: sort_position.distance_squared(camera_position),
-        });
+            &line.mesh,
+            sort_position,
+            camera_position,
+        );
+    }
+
+    for (entity, trail) in trails.iter() {
+        if !trail.enabled || trail.mesh.is_empty() {
+            continue;
+        }
+        push_mesh_draw(
+            &mut draw_lists,
+            entity,
+            &trail.mesh,
+            mesh_center(&trail.mesh.vertices),
+            camera_position,
+        );
     }
 
     draw_lists.sort_back_to_front();
 }
 
 fn line_mesh_center(line: &LineRendererData) -> Vec3 {
-    if line.mesh.vertices.is_empty() {
+    mesh_center(&line.mesh.vertices)
+}
+
+fn mesh_center(vertices: &[RibbonVertex]) -> Vec3 {
+    if vertices.is_empty() {
         return Vec3::ZERO;
     }
 
-    let sum = line
-        .mesh
-        .vertices
+    let sum = vertices
         .iter()
         .fold(Vec3::ZERO, |acc, vertex| acc + Vec3::from(vertex.position));
-    sum / line.mesh.vertices.len() as f32
+    sum / vertices.len() as f32
+}
+
+fn push_mesh_draw(
+    draw_lists: &mut LineDrawLists,
+    entity: Entity,
+    mesh: &crate::line_renderer::LineMeshCache,
+    sort_position: Vec3,
+    camera_position: Vec3,
+) {
+    draw_lists.transparent.push(LineDrawCommand {
+        entity,
+        vertices: mesh.vertices.clone(),
+        indices: mesh.indices.clone(),
+        mesh_generation: mesh.generation,
+        material: LineMaterialBinding::DefaultUnlitTransparent,
+        sort_key: SortKey::encode(LINE_TRANSPARENT_SORT_LAYER, 0, 0, entity.index()),
+        sort_distance_sq: sort_position.distance_squared(camera_position),
+    });
 }
 
 #[cfg(test)]
@@ -230,5 +263,29 @@ mod tests {
         let lists = world.resource::<LineDrawLists>();
         assert_eq!(lists.transparent[0].entity, far);
         assert_eq!(lists.transparent[1].entity, near);
+    }
+
+    #[test]
+    fn collect_draws_includes_trail_meshes() {
+        let mut world = World::new();
+        world.register_component::<LineRendererData>("LineRenderer3D");
+        world.register_component::<TrailRendererData>("TrailRenderer3D");
+        world.insert_resource(LineDrawLists::new());
+        let entity = world.spawn();
+        let mut trail = TrailRendererData::default();
+        trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
+        trail.ring_buffer.record(Vec3::X, 1.0, 0.0);
+        trail.rebuild_mesh(Vec3::Z * 5.0, Vec3::Z);
+        world.add_component(entity, trail);
+
+        let mut system = acacia_ecs::IntoSystem::into_system(line_renderer_collect_draws);
+        system.initialize(&mut world);
+        system.run(&mut world);
+
+        let lists = world.resource::<LineDrawLists>();
+        assert_eq!(lists.transparent.len(), 1);
+        assert_eq!(lists.transparent[0].entity, entity);
+        assert_eq!(lists.transparent[0].vertex_count(), 4);
+        assert_eq!(lists.transparent[0].index_count(), 6);
     }
 }

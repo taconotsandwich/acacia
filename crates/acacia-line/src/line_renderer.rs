@@ -1,7 +1,10 @@
 use acacia_ecs::{Component, GlobalTransform3D};
 use glam::{Affine3A, Vec3};
 
-use crate::mesh_gen::{generate_ribbon, interpolate_colors, interpolate_widths, RibbonVertex};
+use crate::mesh_gen::{
+    generate_ribbon_with_options, interpolate_colors, interpolate_widths, RibbonOptions,
+    RibbonVertex,
+};
 use crate::types::{LineAlignment, TextureMode};
 
 /// CPU-side mesh cache generated from a [`LineRendererData`] component.
@@ -35,6 +38,8 @@ struct LineMeshInputKey {
     alignment: LineAlignment,
     texture_mode: TextureMode,
     loop_line: bool,
+    corner_vertices: u32,
+    end_cap_vertices: u32,
     transform: Option<GlobalTransform3D>,
     camera_position: Vec3,
 }
@@ -137,10 +142,7 @@ impl LineRendererData {
         transform: Option<&GlobalTransform3D>,
         camera_position: Vec3,
     ) -> bool {
-        let mut points = self.world_points(transform);
-        if self.loop_line && points.len() >= 2 {
-            points.push(points[0]);
-        }
+        let points = self.world_points(transform);
         let input_key = self.mesh_input_key(&points, transform, camera_position);
         if !self.dirty && self.mesh.input_key.as_ref() == Some(&input_key) {
             return false;
@@ -156,7 +158,7 @@ impl LineRendererData {
 
         let widths = interpolate_widths(&points, self.start_width, self.end_width);
         let colors = interpolate_colors(&points, &self.start_color, &self.end_color);
-        let (vertices, indices) = generate_ribbon(
+        let (vertices, indices) = generate_ribbon_with_options(
             &points,
             &widths,
             &colors,
@@ -164,6 +166,11 @@ impl LineRendererData {
             transform_z_axis(transform),
             self.alignment,
             self.texture_mode,
+            RibbonOptions {
+                corner_vertices: self.corner_vertices,
+                end_cap_vertices: self.end_cap_vertices,
+                closed: self.loop_line,
+            },
         );
 
         self.mesh.vertices = vertices;
@@ -189,6 +196,8 @@ impl LineRendererData {
             alignment: self.alignment,
             texture_mode: self.texture_mode,
             loop_line: self.loop_line,
+            corner_vertices: self.corner_vertices,
+            end_cap_vertices: self.end_cap_vertices,
             transform: if !self.use_world_space || self.alignment == LineAlignment::TransformZ {
                 transform.copied()
             } else {
@@ -446,5 +455,33 @@ mod tests {
 
         assert_eq!(line.mesh.vertices.len(), 8);
         assert_eq!(line.mesh.indices.len(), 18);
+    }
+
+    #[test]
+    fn rebuild_mesh_honors_rounded_corners_and_caps() {
+        let mut line = LineRendererData {
+            corner_vertices: 2,
+            end_cap_vertices: 2,
+            ..Default::default()
+        };
+        line.set_positions(&[Vec3::NEG_X, Vec3::ZERO, Vec3::Y]);
+
+        assert!(line.rebuild_mesh(None, Vec3::Z * 5.0));
+
+        assert_eq!(line.mesh.vertices.len(), 22);
+        assert_eq!(line.mesh.indices.len(), 48);
+    }
+
+    #[test]
+    fn rebuild_mesh_refreshes_after_rounding_edit() {
+        let mut line = LineRendererData::default();
+        line.set_positions(&[Vec3::NEG_X, Vec3::ZERO, Vec3::Y]);
+        assert!(line.rebuild_mesh(None, Vec3::Z * 5.0));
+        let generation = line.mesh.generation;
+
+        line.corner_vertices = 1;
+
+        assert!(line.rebuild_mesh(None, Vec3::Z * 5.0));
+        assert_eq!(line.mesh.generation, generation + 1);
     }
 }

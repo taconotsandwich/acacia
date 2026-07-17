@@ -13,8 +13,9 @@ use crate::surface::Surface;
 /// limit and the declared array size can never drift.
 pub const BINDLESS_TEXTURE_ARRAY_SIZE: u32 = 64;
 
-/// Owns the wgpu instance, adapter, device, and queue. Inserted as
-/// `Res<GpuDevice>` during `GpuPlugin::build()`. Never mutated after init.
+/// Holds shareable wgpu instance, adapter, device, and queue handles. Inserted
+/// as `Res<GpuDevice>` during `GpuPlugin::build()`. Never mutated after init.
+#[derive(Clone)]
 pub struct GpuDevice {
     instance: wgpu::Instance,
     adapter: wgpu::Adapter,
@@ -25,7 +26,7 @@ pub struct GpuDevice {
     device_lost: Arc<AtomicBool>,
     /// Serializes `push_error_scope` / scope `.pop()` pairs so they don't
     /// interleave when multiple threads share a single device (e.g. tests).
-    error_scope_lock: Mutex<()>,
+    error_scope_lock: Arc<Mutex<()>>,
 }
 
 impl Resource for GpuDevice {}
@@ -123,7 +124,7 @@ impl GpuDevice {
             device,
             queue,
             device_lost,
-            error_scope_lock: Mutex::new(()),
+            error_scope_lock: Arc::new(Mutex::new(())),
         })
     }
 
@@ -153,7 +154,7 @@ impl GpuDevice {
             device,
             queue,
             device_lost,
-            error_scope_lock: Mutex::new(()),
+            error_scope_lock: Arc::new(Mutex::new(())),
         }
     }
 

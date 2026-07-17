@@ -4,9 +4,10 @@ use acacia_api_desc as desc;
 use acacia_core::{AssetId, ComponentTypeId};
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
-use crate::components::{BillboardRenderer, SkinnedMeshRenderer};
+use crate::components::BillboardRenderer;
 use crate::decal::{Decal, DecalChannels};
 use crate::light::{DirectionalLight, PointLight, SpotLight};
+use crate::skinned_mesh::SkinnedMeshRenderer;
 
 pub fn register_skinned_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
     let schema_name: &'static str = "SkinnedMeshRenderer3D";

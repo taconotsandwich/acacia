@@ -34,10 +34,3 @@ pub(super) fn editor_surface_should_render(
     drive_continuously
         || (visible && (requested_frames > 0 || size_changed || live_frame_available))
 }
-
-pub(super) fn editor_surface_can_poll_pending_readback(
-    drive_continuously: bool,
-    live_frame_available: bool,
-) -> bool {
-    !drive_continuously && !live_frame_available
-}

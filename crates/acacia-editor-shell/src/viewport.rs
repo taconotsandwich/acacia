@@ -3,13 +3,8 @@
 //! Builds a windowless `acacia` `App` with the shell's world-view plugin set,
 //! loads the editor's current node file into it, and
 //! renders it from an interactive editor camera to an offscreen `FrameTarget`.
-//! Each frame is read back to CPU bytes with a pending GPU map and handed to
-//! Slint as an ordinary image once ready.
-//!
-//! No shared wgpu device is involved: the engine keeps its own wgpu version and
-//! the bytes are uploaded into Slint as an ordinary image (Slint 1.16 has no GPU
-//! texture-import path, so CPU readback is the only option). The seam between the
-//! engine and the UI is therefore a per-frame GPU->CPU->GPU round trip.
+//! Live frames are imported into Slint from the shared wgpu device. CPU readback
+//! remains available only for explicit captures, smoke tests, and thumbnails.
 //!
 //! Geometry is loaded only from real node data and the project's import cache.
 //! Missing meshes stay missing; the viewport reports that state instead of
@@ -45,6 +40,8 @@ mod guides3d;
 mod interaction;
 #[path = "viewport/navigation.rs"]
 mod navigation;
+#[path = "viewport/navigation_overlay.rs"]
+mod navigation_overlay;
 #[cfg(feature = "editor-package-acacia-render2d")]
 #[path = "viewport/picking2d.rs"]
 mod picking2d;
@@ -187,6 +184,7 @@ pub struct ViewportRenderer {
     /// False until the user chooses a view mode. While false, a 2D-only loaded
     /// world may select the flat view initially so it does not open blank.
     view_mode_locked: bool,
+    navigation_overlay_visible: bool,
     /// Console command registry (builtins + node commands). Held as a sibling of
     /// `app` so `execute_command` can pass `&mut app.world` without aliasing a
     /// world resource. Commands target the edit-time preview world.
@@ -195,9 +193,8 @@ pub struct ViewportRenderer {
     /// are skipped (the viewport freezes on a blank frame) rather than re-ticking
     /// a corrupted `App`.
     poisoned: bool,
-    /// Last completed viewport frame. Returned immediately while the next GPU
-    /// readback is still pending so the Slint event loop never blocks in
-    /// `Device::poll(wait_indefinitely())`.
+    /// Last completed explicit capture frame. Live presentation does not use
+    /// this buffer.
     last_frame: Vec<u8>,
     pending_readback: Option<PendingViewportReadback>,
     completed_readbacks: u64,
@@ -211,6 +208,12 @@ pub struct ViewportRenderer {
     ui_selection_highlight_id: Option<String>,
 }
 
+#[cfg(all(test, feature = "editor-package-acacia-navigation3d"))]
+#[path = "viewport/navigation_overlay_tests.rs"]
+mod navigation_overlay_tests;
+#[cfg(test)]
+#[path = "viewport/presentation_tests.rs"]
+mod presentation_tests;
 #[cfg(test)]
 #[path = "viewport/tests.rs"]
 mod tests;

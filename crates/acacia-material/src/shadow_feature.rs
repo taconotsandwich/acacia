@@ -1,6 +1,7 @@
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, Resource, World};
 use acacia_gpu::{BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice};
+use acacia_mesh::SurfaceVertex;
 use acacia_render::camera::Camera3D;
 use acacia_render::context::RenderResources;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
@@ -178,15 +179,7 @@ impl ShadowDepthPipelineRes {
                 source: wgpu::ShaderSource::Wgsl(shader_source.into()),
             });
 
-        let vertex_layout = wgpu::VertexBufferLayout {
-            array_stride: 48,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &[wgpu::VertexAttribute {
-                format: wgpu::VertexFormat::Float32x3,
-                offset: 0,
-                shader_location: 0,
-            }],
-        };
+        let vertex_layout = SurfaceVertex::position_only_layout();
 
         let pipeline = gpu
             .device()

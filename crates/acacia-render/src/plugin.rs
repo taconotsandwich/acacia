@@ -9,15 +9,14 @@ use std::collections::HashSet;
 use crate::camera::{Camera3D, CameraOverlayStack, CameraViewportProviders, Projection};
 use crate::camera_serde::register_camera_descriptor;
 use crate::camera_source::CameraSourceProviders;
-use crate::components::{
-    BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer, SkinnedMeshGpuStore,
-    SkinnedMeshRenderer,
-};
+use crate::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer};
 use crate::decal::Decal;
 use crate::frame_target::FrameTarget;
 use crate::gpu_mesh::MeshGpuStore;
 use crate::graph::RenderGraph;
-use crate::immediate::ImmediateDrawQueue;
+use crate::immediate::{
+    clear_immediate_draw_queue, prepare_immediate_draw_gpu, ImmediateDrawQueue,
+};
 use crate::instance_buffer::{extract_instance_buffer_system, InstanceBuffer};
 use crate::light::{DirectionalLight, PointLight, ShadowCaster, SpotLight};
 use crate::lod::{lod_bridge_system, lod_select_system, LodConfig, LodCrossfade, LodIndex};
@@ -29,6 +28,7 @@ use crate::node_descriptors::{
     register_skinned_mesh_renderer_descriptor, register_spot_light_descriptor,
 };
 use crate::settings::RenderPipelineSettings;
+use crate::skinned_mesh::{SkinnedMeshGpuStore, SkinnedMeshRenderer};
 use crate::systems::frustum_cull_system;
 use crate::systems::sync_referenced_mesh_assets;
 use crate::target_settings::RenderTargetSettings;
@@ -61,6 +61,14 @@ impl Plugin for RenderCorePlugin {
         app.register_settings::<RenderPipelineSettings>();
         app.add_resource(RenderGraph::new(0, 0));
         app.add_resource(ImmediateDrawQueue::new());
+        prepare_immediate_draw_gpu(&mut app.world);
+        app.schedule
+            .add_exclusive_system(Phase::EarlyUpdate, prepare_immediate_draw_gpu);
+        app.schedule.add_system_to_set(
+            Phase::PostRender,
+            "ClearImmediateDrawQueue",
+            clear_immediate_draw_queue,
+        );
         if app.world.get_resource::<CameraOverlayStack>().is_none() {
             app.add_resource(CameraOverlayStack::default());
         }

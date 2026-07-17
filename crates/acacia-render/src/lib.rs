@@ -37,6 +37,7 @@ pub mod resource;
 pub mod screen;
 pub mod settings;
 pub mod shadow;
+pub mod skinned_mesh;
 pub mod skybox;
 pub mod systems;
 pub mod target_settings;
@@ -56,9 +57,7 @@ pub use camera_source::{
     CameraSourceProviders,
 };
 pub use compile::{CompiledGraph, ResourceLifetime};
-pub use components::{
-    BillboardRenderer, MaterialId, MeshFilter, MeshRenderer, SkinInfluence, SkinnedMeshRenderer,
-};
+pub use components::{BillboardRenderer, MaterialId, MeshFilter, MeshRenderer};
 pub use config::{FeatureConfig, FeatureRegistry, PipelineConfig, RenderTargetConfig};
 pub use context::{ComputePassContext, RenderPassContext, RenderResources};
 pub use cutscene::VideoCutscene;
@@ -81,7 +80,11 @@ pub use graph::RenderGraph;
 pub use ibl_brdf_lut::{IblBrdfLut, BRDF_LUT_SIZE};
 pub use ibl_irradiance::{IblDiffuseIrradiance, IRRADIANCE_FACE_SIZE};
 pub use ibl_prefilter::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
-pub use immediate::{ImmediateDrawQueue, ImmediateVertex};
+pub use immediate::{
+    clear_immediate_draw_queue, prepare_immediate_draw_gpu, ImmediateDepthFeature,
+    ImmediateDrawGpu, ImmediateDrawLayer, ImmediateDrawQueue, ImmediateOverlayFeature,
+    ImmediatePrimitiveBatch, ImmediateVertex,
+};
 pub use indirect::{
     dispatch_indirect_draws, should_use_multi_draw, DrawIndexedIndirectArgs, IndirectDispatcher,
     IndirectDrawBatch, IndirectDrawBuffer, IndirectDrawConfig, IndirectDrawFeature,
@@ -109,6 +112,7 @@ pub use shadow::{
     compute_cascade_splits, compute_cascade_view_proj, CascadeData, MultiviewSupport, ShadowAtlas,
     ShadowBuffer, ShadowConfig, ShadowState, MAX_CASCADES,
 };
+pub use skinned_mesh::{SkinInfluence, SkinnedMeshGpuStore, SkinnedMeshRenderer};
 pub use skybox::Skybox;
 pub use systems::frustum_cull_system;
 pub use target_settings::RenderTargetSettings;

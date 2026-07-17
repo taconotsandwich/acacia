@@ -28,6 +28,9 @@ impl GpuPlugin {
     /// Initialize GPU resources and return an error instead of panicking when
     /// no suitable adapter/device is available.
     pub fn try_build(app: &mut App) -> Result<(), GpuError> {
+        if app.world.get_resource::<GpuDevice>().is_some() {
+            return Ok(());
+        }
         let gpu = GpuDevice::new(None)?;
         Self::insert_resources(app, gpu);
         Ok(())
@@ -198,6 +201,24 @@ mod tests {
                 assert!(app.world.get_resource::<BufferStore>().is_none());
             }
         }
+    }
+
+    #[test]
+    fn plugin_preserves_an_injected_device_and_stores() {
+        let Some(gpu) = try_init_gpu() else {
+            return;
+        };
+        let mut app = App::new();
+        GpuPlugin::insert_device(&mut app, gpu.clone());
+
+        GpuPlugin::try_build(&mut app).expect("an injected GPU should satisfy the plugin");
+
+        assert_eq!(
+            app.world.resource::<GpuDevice>().adapter_info(),
+            gpu.adapter_info()
+        );
+        app.world.resource::<TextureStore>();
+        app.world.resource::<BufferStore>();
     }
 
     #[test]

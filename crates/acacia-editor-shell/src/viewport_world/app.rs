@@ -1,8 +1,11 @@
 use acacia_app::{App, MinimalPlugins};
 use acacia_ecs::GlobalTransform3D;
+use acacia_gpu::{GpuDevice, GpuPlugin};
 use acacia_node::NodePlugin;
 #[cfg(test)]
 use acacia_render::RenderPipeline;
+#[cfg(test)]
+use std::sync::OnceLock;
 
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::ui;
@@ -12,8 +15,22 @@ use super::{pipeline, render3d};
 #[cfg(feature = "editor-package-acacia-render2d")]
 use super::{render2d, tilemap};
 
+#[cfg(test)]
 pub fn build_editor_viewport_app() -> App {
+    build_editor_viewport_app_with_gpu(shared_test_gpu())
+}
+
+#[cfg(test)]
+pub(crate) fn shared_test_gpu() -> Option<GpuDevice> {
+    static GPU: OnceLock<Option<GpuDevice>> = OnceLock::new();
+    GPU.get_or_init(|| GpuDevice::new(None).ok()).clone()
+}
+
+pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
     let mut app = App::new();
+    if let Some(gpu) = gpu {
+        GpuPlugin::insert_device(&mut app, gpu);
+    }
     app.add_plugins(MinimalPlugins);
     app.add_plugin(NodePlugin);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
@@ -33,6 +50,8 @@ pub fn build_editor_viewport_app() -> App {
     render2d::add_plugins(&mut app);
     #[cfg(feature = "editor-package-acacia-physics2d")]
     app.add_plugin(acacia_physics2d_rapier::Physics2DPlugin);
+    #[cfg(feature = "editor-package-acacia-navigation3d")]
+    super::navigation::add_plugin(&mut app);
     #[cfg(feature = "editor-package-acacia-render2d")]
     tilemap::add_plugins(&mut app);
     // In-world video registers the authoring component and data systems. The
@@ -160,6 +179,8 @@ mod tests {
         let camera_ui = pos("acacia::ui_screen_camera");
         let ui = pos("acacia::ui_overlay");
         let composite = pos("acacia::composite");
+        let immediate_depth = pos("acacia::immediate_depth");
+        let immediate_overlay = pos("acacia::immediate_overlay");
 
         assert!(
             tonemap < render2d,
@@ -184,6 +205,18 @@ mod tests {
         assert!(
             ui < composite,
             "composite must present after UI overlay, got {ids:?}"
+        );
+        assert!(
+            immediate_depth < tonemap,
+            "depth-tested immediate draws must run before tonemapping, got {ids:?}"
+        );
+        assert!(
+            composite < immediate_overlay,
+            "immediate overlays must run after composite, got {ids:?}"
+        );
+        assert!(
+            pipeline.validate().is_ok(),
+            "editor viewport pipeline must satisfy every feature dependency"
         );
     }
 

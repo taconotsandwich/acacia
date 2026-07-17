@@ -5,7 +5,7 @@ use acacia_editor::host::EditorHost;
 use glam::Vec3;
 use slint::Image;
 
-use crate::viewport_contract::ViewportRenderer;
+use crate::viewport_contract::{ViewportPresentation, ViewportRenderer};
 use crate::MainWindow;
 
 use super::game_view::{viewport_render_metrics, RenderBufferMetrics, ViewportSurfaceMetrics};
@@ -18,15 +18,11 @@ use super::viewport_preview::{
 use super::viewport_startup::viewport_needs_startup_render;
 use super::viewport_surfaces::sync_viewport_view_mode;
 use super::{
-    editor_surface_can_poll_pending_readback, editor_surface_should_render,
-    request_viewport_frames, THUMBS, VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,
+    editor_surface_should_render, request_viewport_frames, THUMBS, VIEWPORT_SETTLE_FRAME_REQUESTS,
+    VIEWPORT_SINGLE_FRAME_REQUEST,
 };
 
-pub(super) struct SurfaceFrame {
-    pub(super) bytes: Vec<u8>,
-    pub(super) width: u32,
-    pub(super) height: u32,
-}
+pub(super) type SurfaceFrame = ViewportPresentation;
 
 pub(super) struct AssetPreviewSurfaceTick {
     pub(super) frame: Option<SurfaceFrame>,
@@ -96,24 +92,6 @@ pub(super) fn drive_world_viewport_surface(
         }
     }
 
-    if visible
-        && renderer.has_pending_readback()
-        && editor_surface_can_poll_pending_readback(drive_continuously, live_frame_available)
-    {
-        if let Some(bytes) = renderer.poll_pending_frame() {
-            return WorldViewportSurfaceTick {
-                frame: Some(SurfaceFrame {
-                    bytes,
-                    width: renderer.width(),
-                    height: renderer.height(),
-                }),
-                play_error: None,
-                preview_error: None,
-                advanced: true,
-            };
-        }
-    }
-
     let requested_frames = *frame_requests.borrow();
     let should_render = editor_surface_should_render(
         drive_continuously,
@@ -161,14 +139,10 @@ pub(super) fn drive_world_viewport_surface(
         }
     }
 
-    let bytes = renderer.render();
+    let frame = renderer.render_presented();
     sync_viewport_view_mode(window, renderer.view_mode());
     WorldViewportSurfaceTick {
-        frame: visible.then(|| SurfaceFrame {
-            bytes,
-            width: renderer.width(),
-            height: renderer.height(),
-        }),
+        frame: frame.filter(|_| visible),
         play_error,
         preview_error,
         advanced: true,
@@ -241,21 +215,6 @@ pub(super) fn drive_asset_preview_surface(
         }
     }
 
-    if visible && renderer.has_pending_readback() && !drive_continuously {
-        if let Some(bytes) = renderer.poll_pending_frame() {
-            return AssetPreviewSurfaceTick {
-                frame: Some(SurfaceFrame {
-                    bytes,
-                    width: renderer.width(),
-                    height: renderer.height(),
-                }),
-                image: None,
-                error: None,
-                advanced: true,
-            };
-        }
-    }
-
     let requested_frames = *frame_requests.borrow();
     let should_render = drive_continuously || (visible && (requested_frames > 0 || size_changed));
     if !should_render {
@@ -302,17 +261,13 @@ pub(super) fn drive_asset_preview_surface(
         .borrow()
         .as_ref()
         .is_some_and(asset_preview_uses_runtime_surface);
-    let bytes = if uses_runtime_surface {
-        renderer.render_runtime()
+    let frame = if uses_runtime_surface {
+        renderer.render_runtime_presented()
     } else {
-        renderer.render()
+        renderer.render_presented()
     };
     AssetPreviewSurfaceTick {
-        frame: visible.then(|| SurfaceFrame {
-            bytes,
-            width: renderer.width(),
-            height: renderer.height(),
-        }),
+        frame: frame.filter(|_| visible),
         image: None,
         error,
         advanced: true,
@@ -343,24 +298,6 @@ pub(super) fn drive_game_view_surface(
         if (width, height) != old_size {
             size_changed = true;
             request_viewport_frames(frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
-        }
-    }
-
-    if visible
-        && renderer.has_pending_readback()
-        && editor_surface_can_poll_pending_readback(drive_continuously, live_frame_available)
-    {
-        if let Some(bytes) = renderer.poll_pending_frame() {
-            return GameViewSurfaceTick {
-                frame: Some(SurfaceFrame {
-                    bytes,
-                    width: renderer.width(),
-                    height: renderer.height(),
-                }),
-                camera_status: Some(renderer.runtime_camera_status()),
-                play_error: None,
-                advanced: true,
-            };
         }
     }
 
@@ -406,13 +343,9 @@ pub(super) fn drive_game_view_surface(
         }
     }
 
-    let bytes = renderer.render_runtime();
+    let frame = renderer.render_runtime_presented();
     GameViewSurfaceTick {
-        frame: visible.then(|| SurfaceFrame {
-            bytes,
-            width: renderer.width(),
-            height: renderer.height(),
-        }),
+        frame: frame.filter(|_| visible),
         camera_status: Some(renderer.runtime_camera_status()),
         play_error,
         advanced: true,

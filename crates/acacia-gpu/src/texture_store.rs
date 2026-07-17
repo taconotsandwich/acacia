@@ -171,9 +171,15 @@ impl TextureStore {
         Ok(())
     }
 
-    pub fn remove_imported(&mut self, handle: TextureHandle) -> Result<(), GpuError> {
+    /// Release the store's ownership without explicitly destroying the texture.
+    /// External clones remain usable until their final owner drops them.
+    pub fn release(&mut self, handle: TextureHandle) -> Result<(), GpuError> {
         self.slots.remove(handle)?;
         Ok(())
+    }
+
+    pub fn remove_imported(&mut self, handle: TextureHandle) -> Result<(), GpuError> {
+        self.release(handle)
     }
 
     /// Creates a custom `TextureView` for the given texture handle using the
@@ -261,6 +267,37 @@ mod tests {
         );
         store.destroy(handle).unwrap();
         assert!(store.view(handle).is_err());
+    }
+
+    #[test]
+    fn release_keeps_external_texture_clones_alive() {
+        let Some(gpu) = try_init_gpu() else { return };
+        let mut store = TextureStore::new();
+        let handle = store.create(
+            gpu,
+            &TextureDescriptor {
+                label: "shared",
+                size: wgpu::Extent3d {
+                    width: 32,
+                    height: 16,
+                    depth_or_array_layers: 1,
+                },
+                format: wgpu::TextureFormat::Rgba8UnormSrgb,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::TEXTURE_BINDING,
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+            },
+        );
+        let external = store.texture(handle).unwrap().clone();
+
+        store.release(handle).unwrap();
+
+        assert!(store.texture(handle).is_err());
+        assert_eq!(external.width(), 32);
+        assert_eq!(external.height(), 16);
+        let _view = external.create_view(&wgpu::TextureViewDescriptor::default());
     }
 
     #[test]

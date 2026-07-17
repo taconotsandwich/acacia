@@ -10,6 +10,7 @@ use crate::viewport_contract::{ViewportDebugStats, ViewportRenderer};
 use crate::MainWindow;
 
 use super::console::{push_console_error, push_missing_runtime_data_notice};
+use super::gpu_context::EditorGpuContext;
 use super::model_thumbnails::THUMBNAIL_RENDER_SIZE;
 use super::project_paths::loaded_project_root;
 use super::viewport_surfaces::sync_viewport_view_mode;
@@ -18,31 +19,35 @@ pub(super) struct StartupRenderers {
     pub(super) renderer: Rc<RefCell<ViewportRenderer>>,
     pub(super) asset_preview_renderer: Rc<RefCell<ViewportRenderer>>,
     pub(super) play_renderer: Rc<RefCell<ViewportRenderer>>,
-    /// Dedicated small (128x128) offscreen renderer with its own device that
-    /// draws rendered 3D thumbnails for imported models (C5). Kept separate so it
-    /// never contends with the main viewport/game/asset-preview surfaces.
+    /// Dedicated small (128x128) offscreen renderer that draws rendered 3D
+    /// thumbnails for imported models (C5).
     pub(super) thumbnail_renderer: Rc<RefCell<ViewportRenderer>>,
 }
 
 pub(super) fn create_startup_renderers(
     window: &MainWindow,
     host: &Rc<RefCell<EditorHost>>,
+    gpu_context: Option<&EditorGpuContext>,
 ) -> StartupRenderers {
-    let renderer = Rc::new(RefCell::new(ViewportRenderer::new(
+    let renderer = Rc::new(RefCell::new(create_viewport_renderer(
         super::VIEWPORT_WIDTH,
         super::VIEWPORT_HEIGHT,
+        gpu_context,
     )));
-    let asset_preview_renderer = Rc::new(RefCell::new(ViewportRenderer::new(
+    let asset_preview_renderer = Rc::new(RefCell::new(create_viewport_renderer(
         super::VIEWPORT_WIDTH,
         super::VIEWPORT_HEIGHT,
+        gpu_context,
     )));
-    let play_renderer = Rc::new(RefCell::new(ViewportRenderer::new(
+    let play_renderer = Rc::new(RefCell::new(create_viewport_renderer(
         super::VIEWPORT_WIDTH,
         super::VIEWPORT_HEIGHT,
+        gpu_context,
     )));
-    let thumbnail_renderer = Rc::new(RefCell::new(ViewportRenderer::new(
+    let thumbnail_renderer = Rc::new(RefCell::new(create_viewport_renderer(
         THUMBNAIL_RENDER_SIZE,
         THUMBNAIL_RENDER_SIZE,
+        gpu_context,
     )));
 
     if loaded_project_supports_render(host) {
@@ -69,6 +74,20 @@ pub(super) fn create_startup_renderers(
         play_renderer,
         thumbnail_renderer,
     }
+}
+
+fn create_viewport_renderer(
+    width: u32,
+    height: u32,
+    gpu_context: Option<&EditorGpuContext>,
+) -> ViewportRenderer {
+    #[cfg(feature = "editor-package-acacia-render")]
+    if let Some(gpu_context) = gpu_context {
+        return ViewportRenderer::new_with_gpu(width, height, gpu_context.gpu().clone());
+    }
+    #[cfg(not(feature = "editor-package-acacia-render"))]
+    let _ = gpu_context;
+    ViewportRenderer::new(width, height)
 }
 
 fn loaded_project_supports_render(host: &Rc<RefCell<EditorHost>>) -> bool {

@@ -1,12 +1,16 @@
 use std::time::Duration;
 
-use acacia_gpu::GpuDevice;
+use acacia_gpu::{GpuDevice, TextureStore};
+use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 
+#[cfg(feature = "editor-package-acacia-render2d")]
+use super::drawing::clear_rgba_rect;
 #[cfg(feature = "editor-package-acacia-render2d")]
 use super::drawing::draw_editor_2d_grid;
 use super::drawing::restore_rgba_rect;
 use super::readback::{finish_ready_readback, poll_readback};
 use super::{RenderSurface, ViewportRenderer};
+use crate::viewport_contract::ViewportPresentation;
 
 impl ViewportRenderer {
     /// Whether a GPU device was acquired. When false, `render()` returns an
@@ -37,6 +41,62 @@ impl ViewportRenderer {
         } else {
             None
         }
+    }
+
+    pub(super) fn direct_presentation(&self) -> Option<ViewportPresentation> {
+        let textures = self.app.world.get_resource::<TextureStore>()?;
+        let texture = textures.texture(self.target.texture).ok()?.clone();
+        let image = match Image::try_from(texture) {
+            Ok(image) => image,
+            Err(err) => {
+                tracing::error!(target: "viewport", "viewport texture import failed: {err}");
+                return None;
+            }
+        };
+        Some(ViewportPresentation {
+            image,
+            overlay: self.authoring_overlay_image(),
+        })
+    }
+
+    fn authoring_overlay_image(&self) -> Image {
+        if self.current_surface != RenderSurface::Editor {
+            return Image::default();
+        }
+        let frame = self.authoring_overlay_frame();
+        if !frame.chunks_exact(4).any(|pixel| pixel[3] != 0) {
+            return Image::default();
+        }
+        let buffer =
+            SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&frame, self.width, self.height);
+        Image::from_rgba8_premultiplied(buffer)
+    }
+
+    pub(super) fn authoring_overlay_frame(&self) -> Vec<u8> {
+        let mut frame = vec![0; self.width as usize * self.height as usize * 4];
+        #[cfg(feature = "editor-package-acacia-ui")]
+        let protected_rect = self
+            .screen_camera_authoring_preview_rect()
+            .map(|(_, rect)| rect);
+        #[cfg(not(feature = "editor-package-acacia-ui"))]
+        let protected_rect = None;
+        #[cfg(feature = "editor-package-acacia-render2d")]
+        {
+            if let Some(rect) = self.editor_2d_view_rect() {
+                draw_editor_2d_grid(&mut frame, self.width, self.height, rect);
+            }
+            if let Some(rect) = protected_rect {
+                clear_rgba_rect(&mut frame, self.width, self.height, rect);
+            }
+            if let Some(rect) = self.editor_2d_view_rect() {
+                self.draw_2d_gizmo(&mut frame, rect);
+            }
+        }
+        #[cfg(not(feature = "editor-package-acacia-render2d"))]
+        let _ = protected_rect;
+        self.draw_authoring_guides(&mut frame);
+        self.draw_selection_overlay(&mut frame);
+        frame
     }
 
     pub(super) fn presentable_frame(&self) -> Vec<u8> {
@@ -73,7 +133,8 @@ impl ViewportRenderer {
 
     /// Wait up to `timeout` for the currently pending GPU readback, returning
     /// the accepted frame when the readback contained presentable pixels. Used
-    /// by explicit captures and smoke tests; the live UI keeps the async path.
+    /// by explicit captures and smoke tests; live presentation imports the
+    /// frame-target texture directly.
     pub fn wait_for_pending_readback(&mut self, timeout: Duration) -> Option<Vec<u8>> {
         if !self.gpu_ready || self.pending_readback.is_none() {
             return None;
