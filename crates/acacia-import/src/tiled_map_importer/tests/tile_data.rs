@@ -140,18 +140,17 @@ fn tile_layer_rows_are_reversed_for_y_up_rendering() {
 }
 
 // -----------------------------------------------------------------------
-// Test 5: Flip bits in GID are masked off
+// Test 5: Flip bits in GID are rejected
 // -----------------------------------------------------------------------
 
 #[test]
-fn flip_bits_in_gid_are_masked_off() {
+fn flip_bits_in_gid_are_rejected() {
     let dir = make_temp_dir();
     let cache_dir = make_temp_dir();
 
     write_solid_png(&dir.join("terrain.png"), 32, 32, [100, 150, 200, 255]);
 
     // GID 1 with horizontal flip bit set = 0x80000001.
-    // After masking: actual gid = 1, local id = 0.
     let map_json = r#"{
             "tiledversion": "1.10.0",
             "orientation": "orthogonal",
@@ -188,24 +187,11 @@ fn flip_bits_in_gid_are_masked_off() {
     fs::write(&map_path, map_json).expect("write tmj");
 
     let mut ctx = make_ctx(&map_path, &cache_dir);
-    let result = TiledMapImporter.import(&mut ctx).expect("import");
-
-    let tiledata_output = result
-        .outputs
-        .iter()
-        .find(|o| o.type_name == "TileData")
-        .expect("TileData output");
-
-    let bytes = fs::read(&tiledata_output.output_path).expect("read bin");
-    let mut lctx = LoadContext::new(AssetId::new());
-    let tile_data = TileDataLoader.load(&bytes, &mut lctx).expect("load");
-
-    // Both GIDs map to local id 0 (gid 1 -> local 0, flipped gid 1 -> local 0).
-    assert_eq!(
-        tile_data.tiles,
-        vec![Some(0), Some(0)],
-        "flip bits should be masked off, both tiles should be local id 0"
-    );
+    let error = match TiledMapImporter.import(&mut ctx) {
+        Ok(_) => panic!("flipped tile must fail import"),
+        Err(error) => error,
+    };
+    assert!(error.to_string().contains("transform flags"));
 
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();

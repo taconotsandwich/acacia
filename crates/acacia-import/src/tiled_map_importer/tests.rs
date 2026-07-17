@@ -12,6 +12,7 @@ mod embedded_tilesets;
 mod external_tilesets;
 mod multiple_tilesets;
 mod object_layers;
+mod projection;
 mod reimport;
 mod support;
 mod tile_data;

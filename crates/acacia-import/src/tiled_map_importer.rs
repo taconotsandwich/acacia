@@ -24,8 +24,8 @@
 //! # Flip bits
 //!
 //! Tiled's top-4 GID bits (bits 28-31) encode flip/rotate flags. This importer
-//! masks them off (`gid & 0x0FFF_FFFF`) and treats the remainder as the actual
-//! GID. Full flip-bit rendering support is a follow-on.
+//! rejects maps that use them because the runtime tile representation cannot
+//! preserve those transforms yet.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -39,21 +39,28 @@ use acacia_node::file::{
     NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData, COMPONENT_FIELDS_FIELD,
 };
 use acacia_node::NodeDimension;
+use acacia_tilemap::tilemap::Projection;
 use uuid::Uuid;
 
 use crate::tiled_map::{Layer, ObjectShape, TiledMap};
 
 mod tile_layers;
 mod tilesets;
+mod validation;
 
-use tile_layers::emit_tile_layer_data;
+use tile_layers::{emit_tile_layer_data, projection_for_orientation};
+use validation::validate_supported_map;
 
 /// Importer logic version for Tiled maps, participating in the input
 /// fingerprint. Bumped `1` -> `2` when the importer started writing the
 /// strict-v1 `dimension` key on generated nodes, so dimension-less cached
 /// node files reimport. Bumped `2` -> `3` when external TSJ/TSX tilesets
-/// began emitting real assets.
-pub const TILED_MAP_IMPORTER_VERSION: &str = "3";
+/// began emitting real assets. Bumped `3` -> `4` to emit the parsed
+/// orthogonal/isometric projection instead of silently defaulting every
+/// generated tilemap to orthogonal. Bumped `4` -> `5` to reject Tiled
+/// semantics that cannot be represented instead of silently dropping them
+/// during import.
+pub const TILED_MAP_IMPORTER_VERSION: &str = "5";
 
 /// Half a pixel — well below sub-pixel rounding noise in Tiled's JSON/XML output,
 /// but tight enough to reject genuine non-circular ellipses.
@@ -106,6 +113,8 @@ impl Importer for TiledMapImporter {
                 source_path.display()
             )));
         }
+        validate_supported_map(&map)?;
+        let projection = projection_for_orientation(map.orientation)?;
 
         let source_stem = source_path
             .file_stem()
@@ -122,8 +131,14 @@ impl Importer for TiledMapImporter {
 
         let (mut all_outputs, tileset_infos) = tilesets::emit(ctx, &source_path, &map)?;
 
-        let tile_layer_node_infos =
-            emit_tile_layer_data(ctx, cache_parent, &map, &tileset_infos, &mut all_outputs)?;
+        let tile_layer_node_infos = emit_tile_layer_data(
+            ctx,
+            cache_parent,
+            &map,
+            projection,
+            &tileset_infos,
+            &mut all_outputs,
+        )?;
         // Step 5: Build the .node file.
         let root_uuid = stable_node_uuid(ctx.asset_id, "root");
         let mut nodes: Vec<NodeData> = vec![NodeData {
@@ -161,6 +176,16 @@ impl Importer for TiledMapImporter {
                     ("SizeY", toml::Value::Integer(info.layer_height as i64)),
                     ("SortLayer", toml::Value::Integer(0)),
                     ("SortOrder", toml::Value::Integer(info.sort_order as i64)),
+                    (
+                        "Projection",
+                        toml::Value::String(
+                            match info.projection {
+                                Projection::Orthogonal => "Orthogonal",
+                                Projection::Isometric => "Isometric",
+                            }
+                            .to_string(),
+                        ),
+                    ),
                 ],
             )?;
 
