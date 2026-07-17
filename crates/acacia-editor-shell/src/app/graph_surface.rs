@@ -4,7 +4,7 @@
 //! HTML projector owns view templates; this module only turns their read-only
 //! result into Slint rows. No DOM state is ever converted back into Graph source.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -15,10 +15,12 @@ use std::sync::Arc;
 ))]
 use std::time::Duration;
 
+use acacia_core::AssetId;
 use acacia_editor::graph_authoring::{
     GraphEditorSnapshot, GraphEnumOption, GraphImportState, GraphNodeCreateOption,
 };
 use acacia_editor::host::EditorHost;
+use acacia_editor::service::EditorService;
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 use acacia_graph::{DescriptorKey, GraphElementId, PortDirection};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -104,6 +106,80 @@ thread_local! {
     static GRAPH_CREATE_SOURCE: RefCell<Vec<GraphNodeCreateOption>> = const { RefCell::new(Vec::new()) };
 }
 
+// The projection origin from the previous graph sync, keyed to the document it was
+// computed against. The projection origin is `GRAPH_MARGIN - graph_bounds.min`, so
+// any bounds-changing edit (moving the bounds-defining node, create, paste,
+// duplicate, delete) shifts the origin -- and with it every authored element rect,
+// since each rect is `authored_pos + origin` -- by the same delta. Recording the
+// previous origin lets the next sync detect that shift and slide the session pan by
+// the opposite amount so the whole view never jumps after the commit lands.
+//
+// Keyed by `AssetId` so opening a *different* graph is never mistaken for an origin
+// shift: a document switch re-seeds the stored origin without compensating. The
+// slot is reset in `clear_graph_surface` when the graph closes.
+//
+// Invariant: after every sync, the stored origin equals the origin the live session
+// pan is expressed against (see `reconcile_graph_origin_shift`).
+thread_local! {
+    static LAST_GRAPH_ORIGIN: Cell<Option<(AssetId, [f32; 2])>> = const { Cell::new(None) };
+}
+
+/// Cancel a projection-origin shift by sliding the open graph's session pan, so the
+/// on-screen position of every element is unchanged across a bounds-changing edit.
+/// Returns the pan the caller should hand to `push_graph_projection` this sync: the
+/// compensated pan when a shift is detected against the same document, otherwise the
+/// snapshot's own pan.
+///
+/// The compensation is persisted into the *session* view (not merely the bridge) via
+/// the non-journaling `set_graph_viewport`, which creates no undo entry and triggers
+/// no re-entrant sync. Persisting through the session is essential: a bridge-only pan
+/// nudge would be wiped by the next unrelated sync -- whose own delta is zero, so it
+/// would restore the stale committed pan and snap the view straight back. Writing the
+/// compensated pan into the session means the *next* snapshot already carries it.
+///
+/// `new_origin` is the origin the just-computed projection used; `snapshot.view.pan`
+/// / `.zoom` are the pre-compensation session values. The stored origin is refreshed
+/// to `new_origin` on every sync and keyed to the document, upholding the invariant
+/// that the stored origin always matches the origin the session pan is expressed
+/// against -- so paths that already set the pan for the new origin (e.g.
+/// `frame_graph_selection_in_viewport`, which computes pan from the current
+/// projection origin and then triggers a fresh sync) see a zero delta here and are
+/// never double-compensated.
+pub(super) fn reconcile_graph_origin_shift(
+    service: &mut EditorService,
+    snapshot: &GraphEditorSnapshot,
+    new_origin: [f32; 2],
+) -> [f32; 2] {
+    let document = snapshot.asset_id;
+    let pan = snapshot.view.pan;
+    let zoom = snapshot.view.zoom;
+    let previous = LAST_GRAPH_ORIGIN.with(|slot| slot.get());
+    let pan = match previous {
+        // Same document as the last sync: a non-zero origin delta means a
+        // bounds-changing edit shifted every rect, so slide the pan the opposite way
+        // and persist it so the next snapshot already carries the compensation.
+        Some((prev_document, prev_origin)) if prev_document == document => {
+            let delta = [
+                new_origin[0] - prev_origin[0],
+                new_origin[1] - prev_origin[1],
+            ];
+            if delta[0] != 0.0 || delta[1] != 0.0 {
+                let compensated = [pan[0] - delta[0] * zoom, pan[1] - delta[1] * zoom];
+                service.set_graph_viewport(compensated, zoom);
+                compensated
+            } else {
+                pan
+            }
+        }
+        // First sync of this document (fresh open) or a switch from another document:
+        // seed the stored origin without compensating so the new document's pan is
+        // never disturbed by the previous document's origin.
+        _ => pan,
+    };
+    LAST_GRAPH_ORIGIN.with(|slot| slot.set(Some((document, new_origin))));
+    pan
+}
+
 pub(super) fn sync_graph_surface(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
     let (snapshot, panel_snapshot, create_source, clipboard_has_fragment) = {
         let host = host.borrow();
@@ -115,24 +191,10 @@ pub(super) fn sync_graph_surface(window: &MainWindow, host: &Rc<RefCell<EditorHo
             service.has_graph_clipboard(),
         )
     };
-    match push_graph_snapshot(window, snapshot.as_ref(), &panel_snapshot) {
-        Ok(Some(projection)) => {
-            set_graph_hit_projection(&projection);
-            queue_html_projection(window, &projection);
-        }
-        Ok(None) => {
-            clear_graph_hit_projection();
-            clear_queued_html_surface();
-        }
-        Err(error) => {
-            let bridge = window.global::<EditorBridge>();
-            bridge.set_graph_has_document(snapshot.is_some());
-            bridge.set_graph_frame_ready(false);
-            bridge.set_graph_diagnostic_label(SharedString::from(format!(
-                "Graph view projection failed: {error}"
-            )));
-        }
-    }
+    // The read-only borrow above is dropped before `sync_graph_projection` re-borrows
+    // the host mutably, so the origin-shift compensation can persist through the
+    // session viewport without a double borrow.
+    sync_graph_projection(window, host, snapshot.as_ref(), &panel_snapshot);
     // Cache the unfiltered options and re-push the popover rows ranked against the
     // popover's current filter (an empty filter reproduces the categorized source
     // order). Keeping the source in Rust lets the transient filter handler re-rank
@@ -424,19 +486,49 @@ fn project_graph_snapshot_with_project(
     projector.project(&snapshot.document, &selected)
 }
 
-pub(super) fn push_graph_snapshot(
+/// Project the open graph, compensate the session pan for any projection-origin
+/// shift, and push the result to the bridge (plus the pure hit/raster surfaces).
+///
+/// Split out of `sync_graph_surface` so the read-only snapshot borrow is already
+/// dropped by the time `reconcile_graph_origin_shift` needs the mutable service
+/// borrow to persist the compensation. The projection is computed once, up front,
+/// so the compensation reads the same origin the push then carries to the bridge.
+fn sync_graph_projection(
     window: &MainWindow,
+    host: &Rc<RefCell<EditorHost>>,
     snapshot: Option<&GraphEditorSnapshot>,
     panel_snapshot: &EditorPanelSnapshot,
-) -> Result<Option<GraphHtmlProjection>, String> {
+) {
     let bridge = window.global::<EditorBridge>();
     let Some(snapshot) = snapshot else {
         clear_graph_surface(&bridge);
-        return Ok(None);
+        clear_graph_hit_projection();
+        clear_queued_html_surface();
+        return;
     };
-    let projection = project_graph_snapshot_with_project(snapshot, Some(panel_snapshot))?;
-    push_graph_projection(&bridge, snapshot, &projection);
-    Ok(Some(projection))
+    let projection = match project_graph_snapshot_with_project(snapshot, Some(panel_snapshot)) {
+        Ok(projection) => projection,
+        Err(error) => {
+            bridge.set_graph_has_document(true);
+            bridge.set_graph_frame_ready(false);
+            bridge.set_graph_diagnostic_label(SharedString::from(format!(
+                "Graph view projection failed: {error}"
+            )));
+            clear_graph_hit_projection();
+            clear_queued_html_surface();
+            return;
+        }
+    };
+    // Compensate the session pan for an origin shift *before* the push, then push the
+    // compensated pan so the bridge and the persisted session viewport agree. The
+    // mutable service borrow is scoped so it never overlaps the push.
+    let pan = {
+        let mut host = host.borrow_mut();
+        reconcile_graph_origin_shift(host.service_mut(), snapshot, projection.origin)
+    };
+    push_graph_projection(&bridge, snapshot, &projection, pan);
+    set_graph_hit_projection(&projection);
+    queue_html_projection(window, &projection);
 }
 
 /// Register project-authored node templates. A UIDocument opts in with one
@@ -565,6 +657,7 @@ fn push_graph_projection(
     bridge: &EditorBridge,
     snapshot: &GraphEditorSnapshot,
     projection: &GraphHtmlProjection,
+    pan: [f32; 2],
 ) {
     bridge.set_graph_has_document(true);
     bridge.set_graph_asset_name(SharedString::from(graph_asset_name(snapshot)));
@@ -575,8 +668,10 @@ fn push_graph_projection(
     bridge.set_graph_surface_height(projection.surface_size[1] as f32);
     bridge.set_graph_origin_x(projection.origin[0]);
     bridge.set_graph_origin_y(projection.origin[1]);
-    bridge.set_graph_pan_x(snapshot.view.pan[0]);
-    bridge.set_graph_pan_y(snapshot.view.pan[1]);
+    // The pan is origin-shift-compensated by `reconcile_graph_origin_shift`, which
+    // also persisted it to the session, so bridge and session agree this sync.
+    bridge.set_graph_pan_x(pan[0]);
+    bridge.set_graph_pan_y(pan[1]);
     bridge.set_graph_zoom(snapshot.view.zoom);
 
     // Minimap content bounds: the graph's authored extent (graph_bounds) shifted
@@ -709,6 +804,9 @@ fn clear_graph_surface(bridge: &EditorBridge) {
     // The source cache and the popover search state belong to the (now closed)
     // document; drop them so a later document opens with a fresh, unfiltered palette.
     GRAPH_CREATE_SOURCE.with(|slot| slot.borrow_mut().clear());
+    // Forget the previous projection origin so the next document to open is never
+    // compensated against a closed document's origin (the reopen re-seeds it).
+    LAST_GRAPH_ORIGIN.with(|slot| slot.set(None));
     bridge.set_graph_create_filter(SharedString::new());
     bridge.set_graph_create_highlight(0);
     bridge.set_graph_pending_port_id(SharedString::new());
