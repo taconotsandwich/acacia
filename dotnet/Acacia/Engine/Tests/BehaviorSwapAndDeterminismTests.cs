@@ -6,7 +6,7 @@ using static Acacia.Engine.Behavior.Bt;
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// Covers <see cref="BehaviorRunner.SwapGraph"/> behavior (reset, preserveState, invalid swap
+/// Covers <see cref="ManagedBehaviorOracle.SwapGraph"/> behavior (reset, preserveState, invalid swap
 /// rejection) and end-to-end determinism replay.
 /// </summary>
 public class BehaviorSwapAndDeterminismTests
@@ -41,7 +41,7 @@ public class BehaviorSwapAndDeterminismTests
         f1.State("Idle");
         f1.State("Running");
         f1.Transition("Idle", "Running", condition: "True");
-        var runner = new BehaviorRunner(b1.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(b1.Build(), leaves);
 
         runner.Tick(0.1f);
         runner.Tick(0.1f);
@@ -70,7 +70,7 @@ public class BehaviorSwapAndDeterminismTests
         f1.State("Idle");
         f1.State("Combat");
         f1.Transition("Idle", "Combat", condition: "True");
-        var runner = new BehaviorRunner(b1.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(b1.Build(), leaves);
 
         runner.Tick(0.1f);
         runner.Tick(0.1f);
@@ -99,7 +99,7 @@ public class BehaviorSwapAndDeterminismTests
         f1.State("Idle");
         f1.State("Combat");
         f1.Transition("Idle", "Combat", condition: "True");
-        var runner = new BehaviorRunner(b1.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(b1.Build(), leaves);
 
         runner.Tick(0.1f);
         runner.Tick(0.1f);
@@ -128,7 +128,7 @@ public class BehaviorSwapAndDeterminismTests
         f1.State("Idle");
         f1.State("Active");
         f1.Transition("Idle", "Active", condition: "Known");
-        var runner = new BehaviorRunner(b1.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(b1.Build(), leaves);
 
         runner.Tick(0.1f);
         Assert.Equal("Idle", runner.CurrentState);
@@ -157,7 +157,7 @@ public class BehaviorSwapAndDeterminismTests
 
         var b1 = new GraphBuilder();
         b1.Bt("Root", root: true).Root(Task("OldRunner"));
-        var runner = new BehaviorRunner(b1.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(b1.Build(), leaves);
         runner.OnLeafAbort += aborted.Add;
 
         runner.Tick(0.1f);
@@ -182,7 +182,7 @@ public class BehaviorSwapAndDeterminismTests
         f.State("Idle");
         f.State("Running");
         f.Transition("Idle", "Running", condition: "True");
-        var runner = new BehaviorRunner(b.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(b.Build(), leaves);
 
         runner.Tick(0.1f);
         runner.Tick(0.1f);
@@ -210,7 +210,7 @@ public class BehaviorSwapAndDeterminismTests
             f.Transition("A", "B", delay: 0.2f, condition: "Even");
             f.Transition("B", "A", condition: "Odd");
 
-            var runner = new BehaviorRunner(b.Build(), leaves);
+            var runner = new ManagedBehaviorOracle(b.Build(), leaves);
             runner.Tick(0.1f);
 
             var log = new List<string>();
@@ -241,7 +241,7 @@ public class BehaviorSwapAndDeterminismTests
                     Sequence(Wait(0.3f), Condition("True")),
                     count: -1));
 
-            var runner = new BehaviorRunner(b.Build(), leaves);
+            var runner = new ManagedBehaviorOracle(b.Build(), leaves);
 
             var log = new List<string>();
             for (int i = 0; i < 30; i++)

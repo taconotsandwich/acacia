@@ -79,14 +79,14 @@ public class BehaviorApiValidationTests
     }
 
     [Fact]
-    public void BehaviorRunner_RejectsInvalidDeltaTimeAndTaskStatus()
+    public void ManagedBehaviorOracle_RejectsInvalidDeltaTimeAndTaskStatus()
     {
         var leaves = new LeafTable();
         leaves.Task("Bad", () => (LayerStatus)99);
 
         var builder = new GraphBuilder();
         builder.Bt("Root", root: true).Root(Task("Bad"));
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => runner.Tick(float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => runner.Tick(0.016f));
@@ -119,9 +119,10 @@ public class BehaviorApiValidationTests
     {
         var patrolGraph = PatrolBrain.BuildGraph();
         var wrongTarget = new BehaviorGraphAsset(patrolGraph.Descriptor!, targetBrain: typeof(EnemyBrain).FullName);
-        var brain = BrainTestHarness.Create<PatrolBrain>(wrongTarget, out _);
+        var brain = BrainTestHarness.CreateBrain<PatrolBrain>();
 
-        var ex = Assert.Throws<InvalidOperationException>(() => brain.EnsureInitialized());
+        var ex = Assert.Throws<InvalidOperationException>(
+            () => BrainTestHarness.BindAndValidate(brain, wrongTarget));
         Assert.Contains("authored for", ex.Message);
     }
 }

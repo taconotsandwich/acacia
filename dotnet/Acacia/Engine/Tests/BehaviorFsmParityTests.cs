@@ -32,7 +32,7 @@ public class BehaviorFsmParityTests
             fsm.Transition("Idle", "Running", condition: "IsMoving");
             fsm.Transition("Running", "Idle", condition: "IsStopped");
 
-            var runner = new BehaviorRunner(builder.Build(), leaves);
+            var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
             runner.Tick(0.1f);
 
             var history = new List<string>();
@@ -64,7 +64,7 @@ public class BehaviorFsmParityTests
         fsm.Transition("A", "B", priority: -1, condition: "True");
         fsm.Transition("A", "C", priority: 0, condition: "True");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
         runner.Tick(0.1f);
         runner.Tick(0.1f);
 
@@ -86,7 +86,7 @@ public class BehaviorFsmParityTests
         fsm.Transition("A", "B", condition: "True");
         fsm.Transition("B", "C", condition: "True");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
         int changedCount = 0;
         runner.OnStateChanged += (_, _) => changedCount++;
 
@@ -112,7 +112,7 @@ public class BehaviorFsmParityTests
         fsm.State("Running");
         fsm.Transition("Idle", "Running", delay: 1.0f, condition: "Cond");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
         runner.Tick(0.1f);
 
         for (postInitTick = 1; postInitTick <= 10; postInitTick++)
@@ -148,7 +148,7 @@ public class BehaviorFsmParityTests
         fsm.Transition("A", "B", priority: 100, condition: "True");
         fsm.Transition("*", "Dead", priority: -100, condition: "True");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
         runner.Tick(0.1f);
         runner.Tick(0.1f);
 
@@ -177,7 +177,7 @@ public class BehaviorFsmParityTests
         fsm.Transition("Running", "Jumping", condition: "JumpPressed");
         fsm.Transition("Jumping", "Idle", condition: "IsGrounded");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
         var events = new List<(string? From, string To)>();
         runner.OnStateChanged += (_, e) => events.Add((e.FromState, e.ToState));
 
@@ -231,7 +231,7 @@ public class BehaviorFsmParityTests
         fsm.State("B", onEnter: new[] { "EnterB" });
         fsm.Transition("A", "B", delay: 0.5f, condition: "True");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
         runner.Tick(0.1f);
 
         for (currentTick = 1; currentTick <= 4; currentTick++)
@@ -262,7 +262,7 @@ public class BehaviorFsmParityTests
         fsm.Transition("Idle", "Running", condition: "IsMoving");
         fsm.Transition("Running", "Idle", condition: "IsStopped");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
         runner.Tick(0.1f);
         Assert.Equal("Idle", runner.CurrentState);
 
@@ -291,7 +291,7 @@ public class BehaviorFsmParityTests
         fsm.State("B");
         fsm.Transition("A", "B", delay: 0.5f, condition: "Cond", guard: "Guard");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
         runner.Tick(0.1f);
 
         for (int i = 0; i < 5; i++)
@@ -313,7 +313,7 @@ public class BehaviorFsmParityTests
     [Fact]
     public void AnyStateToDead_FromEveryNonDeadState_TransitionFires()
     {
-        BehaviorRunner Build(bool[] flags)
+        ManagedBehaviorOracle Build(bool[] flags)
         {
             var leaves = new LeafTable();
             leaves.Condition("F0", () => flags[0]);
@@ -333,7 +333,7 @@ public class BehaviorFsmParityTests
             fsm.Transition("Chase", "Attack", condition: "F2");
             fsm.Transition("*", "Dead", priority: -100, condition: "F3");
 
-            return new BehaviorRunner(builder.Build(), leaves);
+            return new ManagedBehaviorOracle(builder.Build(), leaves);
         }
 
         string[] nonDeadStates = new[] { "Patrol", "Alert", "Chase", "Attack" };
@@ -378,7 +378,7 @@ public class BehaviorFsmParityTests
         loco.State("Idle");
         loco.State("Running");
         loco.Transition("Idle", "Running", condition: "IsMoving");
-        var locomotion = new BehaviorRunner(locoBuilder.Build(), locoLeaves);
+        var locomotion = new ManagedBehaviorOracle(locoBuilder.Build(), locoLeaves);
 
         var weapLeaves = new LeafTable();
         weapLeaves.Condition("DrawPressed", () => drawPressed);
@@ -387,7 +387,7 @@ public class BehaviorFsmParityTests
         weap.State("Holstered");
         weap.State("Drawn");
         weap.Transition("Holstered", "Drawn", condition: "DrawPressed");
-        var weapon = new BehaviorRunner(weapBuilder.Build(), weapLeaves);
+        var weapon = new ManagedBehaviorOracle(weapBuilder.Build(), weapLeaves);
 
         locomotion.Tick(0.1f);
         weapon.Tick(0.1f);
@@ -427,7 +427,7 @@ public class BehaviorFsmParityTests
         fsm.State("Running", onEnter: new[] { "EnterRunning" }, onExit: new[] { "ExitRunning" });
         fsm.Transition("Idle", "Running", condition: "False");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
         StateChangedEventArgs? captured = null;
         runner.OnStateChanged += (_, e) => captured = e;
 
@@ -454,7 +454,7 @@ public class BehaviorFsmParityTests
         var fsm = builder.Fsm("M", "Idle", root: true);
         fsm.State("Idle");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
         for (int i = 0; i < 100; i++)
         {
             runner.Tick(0.1f);
@@ -483,7 +483,7 @@ public class BehaviorFsmParityTests
         fsm.State("B");
         fsm.Transition("A", "B", condition: "Cond");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
         runner.Tick(0.1f);
         Assert.Equal("A", runner.CurrentState);
 
@@ -513,7 +513,7 @@ public class BehaviorFsmParityTests
         fsm.Transition("A", "B", delay: 0.5f, condition: "True");
         fsm.Transition("B", "A", delay: 0.5f, condition: "True");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
         int changeCount = 0;
         var sequence = new List<string>();
         runner.OnStateChanged += (_, e) =>
@@ -543,7 +543,7 @@ public class BehaviorFsmParityTests
         var fsm = builder.Fsm("M", "Idle", root: true);
         fsm.State("Idle");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
         runner.Tick(0.1f);
 
         Assert.Throws<ArgumentException>(() => runner.ForceState("Nonexistent"));

@@ -44,7 +44,7 @@ public class BehaviorFsmSnapshotTests
         fsm.Transition("*", "Panic", priority: -100, condition: "Panic");
         fsm.Transition("Panic", "Idle", condition: "NotPanic");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
 
         var log = new List<string>();
         for (int tick = 0; tick < 100; tick++)
@@ -123,7 +123,7 @@ public class BehaviorFsmSnapshotTests
         fsm.Transition("Attack", "Chase", condition: "IsOutOfAttackRange");
         fsm.Transition("*", "Dead", priority: -100, condition: "IsDead");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
 
         var log = new List<string>();
         for (int tick = 0; tick < 200; tick++)

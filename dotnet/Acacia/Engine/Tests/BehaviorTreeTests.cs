@@ -12,11 +12,11 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public class BehaviorTreeTests
 {
-    private static BehaviorRunner BuildBt(LeafTable leaves, BtNode root)
+    private static ManagedBehaviorOracle BuildBt(LeafTable leaves, BtNode root)
     {
         var builder = new GraphBuilder();
         builder.Bt("Root", root: true).Root(root);
-        return new BehaviorRunner(builder.Build(), leaves);
+        return new ManagedBehaviorOracle(builder.Build(), leaves);
     }
 
     // ---- Sequence --------------------------------------------------------
@@ -401,7 +401,7 @@ public class BehaviorTreeTests
     {
         var leaves = new LeafTable();
         var entrancePerTick = new List<bool>();
-        BehaviorRunner? capture = null;
+        ManagedBehaviorOracle? capture = null;
         leaves.Task("Tracked", () =>
         {
             entrancePerTick.Add(capture!.LeafJustEntered);
@@ -422,7 +422,7 @@ public class BehaviorTreeTests
     {
         var leaves = new LeafTable();
         var entrances = new List<bool>();
-        BehaviorRunner? capture = null;
+        ManagedBehaviorOracle? capture = null;
         leaves.Task("OneShot", () =>
         {
             entrances.Add(capture!.LeafJustEntered);
@@ -467,7 +467,7 @@ public class BehaviorTreeTests
         var builder = new GraphBuilder();
         builder.Bt("Root", root: true).Root(Task("Missing"));
 
-        var ex = Assert.Throws<System.ArgumentException>(() => new BehaviorRunner(builder.Build(), leaves));
+        var ex = Assert.Throws<System.ArgumentException>(() => new ManagedBehaviorOracle(builder.Build(), leaves));
         Assert.Contains("Missing", ex.Message);
     }
 
@@ -478,7 +478,7 @@ public class BehaviorTreeTests
         var builder = new GraphBuilder();
         builder.Bt("Root", root: true).Root(Run("Ghost"));
 
-        var ex = Assert.Throws<System.ArgumentException>(() => new BehaviorRunner(builder.Build(), leaves));
+        var ex = Assert.Throws<System.ArgumentException>(() => new ManagedBehaviorOracle(builder.Build(), leaves));
         Assert.Contains("Ghost", ex.Message);
     }
 }
