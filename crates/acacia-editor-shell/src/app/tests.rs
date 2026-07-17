@@ -5965,6 +5965,150 @@ fn graph_create_search_filters_transiently_and_creates_through_the_existing_path
     );
 }
 
+/// INVARIANT: every graph create/enum popover close site re-homes window focus.
+/// Both popovers grab keyboard focus on open -- the create popover's search
+/// FlatField calls set-text-focus(true), latching the shared text-input-focused
+/// gate, and the enum popover's enum-nav FocusScope takes focus. Closing tears the
+/// focused element down before its deferred `changed has-focus` blur can run, so
+/// the FlatField's set-text-focus(false) + restore-root-focus() never fire: the
+/// gate latches true (menu accelerators die) and window focus parks on the
+/// destroyed element (the F/Space/Delete canvas keys go dead), until the user
+/// focuses and blurs some other real field. Each close site must therefore
+/// re-home the window root -- `EditorBridge.focus-window-root()` in Slint, or
+/// `window.invoke_give_root_focus()` for the Rust-owned enum close -- so the root
+/// scope's `changed has-focus` clears the gate, mirroring the inspector's
+/// reference/component pickers. The sole exception is the canvas FocusScope's own
+/// Escape branch: it fires only while that live scope holds focus, so a re-home
+/// there would merely steal canvas focus.
+#[test]
+fn graph_popover_close_paths_restore_window_focus() {
+    let panel = include_str!("../../ui/panels/graph.slint");
+
+    // Slice of `src` from the first `start_anchor` to the next `end_anchor`.
+    fn between<'a>(src: &'a str, start_anchor: &str, end_anchor: &str) -> &'a str {
+        let start = src
+            .find(start_anchor)
+            .unwrap_or_else(|| panic!("graph.slint: anchor not found: `{start_anchor}`"));
+        let tail = &src[start..];
+        let end = tail.find(end_anchor).unwrap_or_else(|| {
+            panic!("graph.slint: `{end_anchor}` not found after `{start_anchor}`")
+        });
+        &tail[..end]
+    }
+
+    // (1) create-node(kind): the row-click / `+` button / Enter commit path closes
+    // the popover, destroying the focused search FlatField.
+    let create_node = between(
+        panel,
+        "function create-node(kind: string) {",
+        "// Commit the highlighted palette entry",
+    );
+    assert!(
+        create_node.contains("root.create-open = false;"),
+        "create-node must close the create popover"
+    );
+    assert!(
+        create_node.contains("EditorBridge.focus-window-root();"),
+        "create-node must re-home window focus after closing -- the destroyed search \
+             FlatField never blurs, so text-input-focused would latch true"
+    );
+
+    // The search field block hosts the open path and the cancelled (Escape) close.
+    let search_field = between(panel, "search-field := FlatField", "FlatButton {");
+    // Open path: park the window root BEFORE self.focus() so a stale latch from a
+    // previous surface cannot survive the open (inspector picker precedent).
+    let focus_at = search_field
+        .find("self.focus();")
+        .expect("the search field init must focus the field");
+    assert!(
+        search_field[..focus_at].contains("EditorBridge.focus-window-root();"),
+        "the search field init must park the window root before self.focus()"
+    );
+    // (3) cancelled: Escape while the popover is open closes through this handler.
+    let cancelled_at = search_field
+        .find("cancelled => {")
+        .expect("the search field must wire a cancelled handler");
+    let cancelled = &search_field[cancelled_at..];
+    let cancelled = &cancelled[..cancelled
+        .find('}')
+        .expect("the cancelled handler must be brace-closed")];
+    assert!(
+        cancelled.contains("root.create-open = false;")
+            && cancelled.contains("EditorBridge.focus-window-root();"),
+        "the search field cancelled handler must re-home window focus on close"
+    );
+
+    // (4) enum scrim: a click outside the popover closes it (the enum-nav FocusScope
+    // holds focus, so it too parks on nothing without a re-home).
+    let scrim = between(panel, "Full-panel scrim:", "Rectangle {");
+    assert!(
+        scrim.contains("EditorBridge.graph-enum-field-open = false;")
+            && scrim.contains("EditorBridge.focus-window-root();"),
+        "the enum scrim's click-outside close must re-home window focus"
+    );
+
+    // (5) enum-nav Escape branch: bounded to the enum-nav FocusScope, above its rows.
+    let enum_nav = between(
+        panel,
+        "enum-nav := FocusScope {",
+        "for option[index] in EditorBridge.graph-enum-field-rows:",
+    );
+    let esc_at = enum_nav
+        .find("event.text == Key.Escape")
+        .expect("enum-nav must handle Escape");
+    let enum_escape = &enum_nav[esc_at..];
+    let enum_escape = &enum_escape[..enum_escape
+        .find("return accept;")
+        .expect("the enum-nav Escape branch must return accept")];
+    assert!(
+        enum_escape.contains("EditorBridge.graph-enum-field-open = false;")
+            && enum_escape.contains("EditorBridge.focus-window-root();"),
+        "the enum-nav Escape close must re-home window focus"
+    );
+
+    // Documented exception: the canvas FocusScope's Escape branch fires only while
+    // that live scope holds focus, so it must NOT re-home (that would steal canvas
+    // focus and break the F/Space/Delete keys after clearing a pending port).
+    let canvas_scope = between(
+        panel,
+        "focus-scope := FocusScope {",
+        "// Background navigation.",
+    );
+    let canvas_esc_at = canvas_scope
+        .find("event.text == Key.Escape")
+        .expect("the canvas FocusScope must handle Escape");
+    let canvas_escape = &canvas_scope[canvas_esc_at..];
+    let canvas_escape = &canvas_escape[..canvas_escape
+        .find("accept")
+        .expect("the canvas Escape branch must accept")];
+    assert!(
+        canvas_escape.contains("root.create-open = false;"),
+        "the canvas Escape branch is still a create-popover close site"
+    );
+    assert!(
+        !canvas_escape.contains("focus-window-root"),
+        "the canvas Escape branch must NOT re-home the window root -- it keeps focus \
+             on the live canvas scope"
+    );
+
+    // (6) Rust-owned enum close: graph-enum-field-select closes the popover for BOTH
+    // the row click and the keyboard Enter path, so the re-home lands here (once) and
+    // covers both. It must run after the close and before the commit reprojects.
+    let actions = include_str!("graph_actions.rs");
+    let close_at = actions
+        .find("bridge.set_graph_enum_field_open(false);")
+        .expect("the enum-select handler must close the popover");
+    let after_close = &actions[close_at..];
+    let commit_at = after_close
+        .find("run_command")
+        .expect("the enum-select handler must commit through run_command");
+    assert!(
+        after_close[..commit_at].contains("window.invoke_give_root_focus()"),
+        "the enum-select handler must re-home window focus after closing the popover \
+             (covers the row-click AND keyboard-Enter close routes)"
+    );
+}
+
 /// The Graph context menus must reach every disconnect action: the revived
 /// `graph-disconnect-edge` (Delete Wire) plus the two new node/port disconnect
 /// callbacks. The right-button release path must gate menu opening on the

@@ -445,6 +445,15 @@ pub(super) fn wire_graph_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
             // geometry. The commit itself reuses the existing by-text property
             // setter (no new committing service method), exactly once per select.
             bridge.set_graph_enum_field_open(false);
+            // Closing tears down the popover's enum-nav FocusScope (its keyboard
+            // focus holder) with window focus parked on nothing, killing the canvas
+            // F/Space/Delete keys until the next click. Re-home the window root here
+            // so BOTH close routes through this handler -- a row click and the
+            // keyboard Enter path -- restore focus, the Rust twin of the Slint
+            // scrim/Escape close sites' focus-window-root() calls. The enum popover
+            // is main-owned transient state (never mirrored to floating windows),
+            // so the main window's root is always the correct target.
+            window.invoke_give_root_focus();
             run_command(&host, &window, |service| {
                 service
                     .set_graph_node_property_by_text(&node, &property, value.as_str())

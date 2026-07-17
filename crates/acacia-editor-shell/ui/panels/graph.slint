@@ -226,6 +226,13 @@ export component GraphPanel inherits Rectangle {
             (root.create-screen-y - root.pan-y) / root.zoom / 1px - EditorBridge.graph-origin-y);
         root.create-open = false;
         EditorBridge.graph-create-filter = "";
+        // Closing destroys the search FlatField before its deferred `changed
+        // has-focus` blur can run, so the field's set-text-focus(false) +
+        // restore-root-focus() never fire and the shared text-input-focused gate
+        // latches true (menu accelerators die, canvas keys go dead). Re-home focus
+        // on the window root -- its `changed has-focus` clears the gate -- exactly
+        // as the inspector's reference/component pickers do on close.
+        EditorBridge.focus-window-root();
     }
 
     // Commit the highlighted palette entry (the Enter / implicit-accept path).
@@ -658,6 +665,13 @@ export component GraphPanel inherits Rectangle {
                         root.open-create-at(root.width / 2, root.canvas-height / 2);
                         accept
                     } else if (event.text == Key.Escape) {
+                        // This branch fires only while the canvas FocusScope itself
+                        // holds focus: an open create popover keeps focus on its
+                        // search field, whose Escape closes through the field's own
+                        // `cancelled` handler instead. Focus therefore stays on this
+                        // live scope, so no window-root re-home is needed here --
+                        // adding one would steal canvas focus and break the
+                        // F/Space/Delete keys after merely clearing a pending port.
                         root.create-open = false;
                         EditorBridge.graph-pending-port-id = "";
                         accept
@@ -1424,6 +1438,11 @@ export component GraphPanel inherits Rectangle {
                 // init runs on every open -- forward focus here or the first
                 // keystrokes land on the parked canvas scope and are dropped.
                 init => {
+                    // Park the window root first (inspector picker precedent): if an
+                    // earlier surface left the text-input-focused gate latched,
+                    // capturing the root here re-arms a clean focus chain before this
+                    // field grabs focus, so a stale latch cannot survive the open.
+                    EditorBridge.focus-window-root();
                     self.focus();
                 }
                 edited(value) => {
@@ -1435,9 +1454,13 @@ export component GraphPanel inherits Rectangle {
                 accepted(value) => {
                     root.create-highlighted();
                 }
-                // Escape abandons the popover without creating anything.
+                // Escape abandons the popover without creating anything. Closing
+                // tears this field down before its deferred blur restores focus, so
+                // re-home the window root here too (clears the latched
+                // text-input-focused gate), matching create-node's close.
                 cancelled => {
                     root.create-open = false;
+                    EditorBridge.focus-window-root();
                 }
             }
             FlatButton {
@@ -1520,7 +1543,14 @@ export component GraphPanel inherits Rectangle {
         TouchArea {
             width: 100%;
             height: 100%;
-            clicked => { EditorBridge.graph-enum-field-open = false; }
+            // Click-outside close. The popover's enum-nav FocusScope holds keyboard
+            // focus while open; tearing it down leaves window focus parked on nothing
+            // (canvas F/Space/Delete keys die until the next click), so re-home the
+            // window root as the scrim closes, mirroring the create popover's closes.
+            clicked => {
+                EditorBridge.graph-enum-field-open = false;
+                EditorBridge.focus-window-root();
+            }
         }
         Rectangle {
             property <length> anchor-x: root.pan-x + EditorBridge.graph-enum-field-x * root.zoom * 1px;
@@ -1573,6 +1603,10 @@ export component GraphPanel inherits Rectangle {
                         return accept;
                     } else if (event.text == Key.Escape) {
                         EditorBridge.graph-enum-field-open = false;
+                        // enum-nav (the popover's focus holder) is torn down on close,
+                        // so re-home the window root or focus is left parked on
+                        // nothing and the canvas keys go dead until the next click.
+                        EditorBridge.focus-window-root();
                         return accept;
                     }
                     return reject;
