@@ -3,13 +3,29 @@ name = "acacia-script-rs"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+# The producer (plugin-side) surface: the `#[script]` / `export_scripts!` macros
+# and their `__private` support module, including the linkme distributed slice
+# every `#[script]` type registers into. Default-on, so a plugin crate gets the
+# authoring machinery by simply depending on this crate.
+#
+# The host runtime only *consumes* manifests (registry, attach, runners,
+# teardown), so it links this crate with `default-features = false`. That split
+# is load-bearing for release/dist static linking: a single-plugin build links
+# the plugin's objects straight into the host executable, and if both sides
+# compiled the `#[used]` slice the merged image would carry two definitions -
+# which linkme's duplicate-slice guard turns into a panic (and, across the
+# `extern "C-unwind"` manifest getter, a process abort) on first manifest read.
+default = ["authoring"]
+authoring = ["dep:acacia-script-rs-derive", "dep:linkme", "dep:toml"]
+
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
-acacia-script-rs-derive = { path = "../acacia-script-rs-derive" }
-linkme = { workspace = true }
-toml = { workspace = true }
+acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
+linkme = { workspace = true, optional = true }
+toml = { workspace = true, optional = true }
 uuid = { workspace = true }
 
 [dev-dependencies]

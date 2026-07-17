@@ -282,7 +282,11 @@ acacia-net = { path = "../acacia-net", default-features = false, features = ["ff
 # Native Rust-script host, opt-in behind the `scripting-rs` feature (the
 # `acacia-script-rs` engine package). Native-only: it wires scripts that ride the
 # native plugin vehicle, so it lives with the other native-target dependencies.
-acacia-script-rs = { path = "../acacia-script-rs", optional = true }
+# `default-features = false` drops the crate's `authoring` (producer) machinery:
+# the host consumes plugin manifests, it never authors scripts, and compiling
+# the producer's `#[used]` linkme slice host-side would duplicate the plugin's
+# copy in a release/dist static-link build and abort at first manifest read.
+acacia-script-rs = { path = "../acacia-script-rs", optional = true, default-features = false }
 ctrlc = { workspace = true, optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
