@@ -1,0 +1,302 @@
+use super::*;
+use acacia_tilemap::tileset::TileCollision;
+use glam::Vec2;
+
+#[test]
+fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
+    let dir = make_temp_dir();
+    let cache_dir = make_temp_dir();
+    let descriptor_dir = dir.join("descriptors");
+    let metadata_dir = dir.join("metadata").join("tiles");
+    let image_dir = dir.join("metadata").join("images");
+    fs::create_dir_all(&descriptor_dir).expect("create descriptor directory");
+    fs::create_dir_all(&metadata_dir).expect("create metadata directory");
+    fs::create_dir_all(&image_dir).expect("create image directory");
+
+    let image_path = image_dir.join("terrain.png");
+    write_solid_png(&image_path, 20, 20, [80, 120, 160, 255]);
+    let metadata_path = metadata_dir.join("terrain.tsj");
+    fs::write(
+        &metadata_path,
+        r#"{
+            "name": "Terrain",
+            "tilewidth": 8,
+            "tileheight": 8,
+            "spacing": 2,
+            "margin": 1,
+            "image": "../images/terrain.png",
+            "tiles": [{
+                "id": 0,
+                "properties": [
+                    {"name": "walkable", "type": "bool", "value": false}
+                ],
+                "objectgroup": {"objects": [
+                    {"id": 1, "x": 0, "y": 0, "width": 8, "height": 8}
+                ]}
+            }]
+        }"#,
+    )
+    .expect("write TSJ metadata");
+
+    let descriptor_path = descriptor_dir.join("terrain.tilesetimport");
+    fs::write(
+        &descriptor_path,
+        "[tileset]\nmode = \"tiled_json\"\nsource = \"../metadata/tiles/terrain.tsj\"\n",
+    )
+    .expect("write descriptor");
+
+    let expected_metadata = descriptor_dir.join("../metadata/tiles/terrain.tsj");
+    let expected_image = descriptor_dir.join("../metadata/tiles/../images/terrain.png");
+    let declared_inputs = TilesetImporter.input_files_for(&descriptor_path, &dir);
+    assert_eq!(
+        declared_inputs,
+        vec![expected_metadata.clone(), expected_image.clone()]
+    );
+
+    let asset_id = AssetId::new();
+    let mut ctx = ImportContext::new(
+        asset_id,
+        descriptor_path.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+    );
+    ctx.active_profile = PlatformProfile::default();
+    let result = TilesetImporter
+        .import(&mut ctx)
+        .expect("import nested TSJ tileset");
+
+    assert!(ctx.input_files.contains(&expected_metadata));
+    assert!(ctx.input_files.contains(&expected_image));
+    assert_eq!(
+        result
+            .outputs
+            .iter()
+            .filter(|output| output.type_name == "Texture")
+            .count(),
+        1
+    );
+    assert_eq!(
+        result
+            .outputs
+            .iter()
+            .filter(|output| output.type_name == "Sprite")
+            .count(),
+        4,
+        "decoded 20x20 image should fill omitted dimensions and derive a 2x2 grid"
+    );
+
+    let texture = result.outputs.first().expect("primary texture");
+    assert_eq!(texture.asset_id, asset_id);
+    assert_eq!(texture.subasset, None);
+    assert_eq!(
+        result
+            .outputs
+            .iter()
+            .find(|output| output.subasset.as_deref() == Some("atlas"))
+            .expect("atlas")
+            .asset_id,
+        ctx.subasset_id("atlas")
+    );
+    assert_eq!(
+        result
+            .outputs
+            .iter()
+            .find(|output| output.subasset.as_deref() == Some("tileset"))
+            .expect("tileset")
+            .asset_id,
+        ctx.subasset_id("tileset")
+    );
+
+    let tileset_output = result
+        .outputs
+        .iter()
+        .find(|output| output.subasset.as_deref() == Some("tileset"))
+        .expect("tileset output");
+    let bytes = fs::read(&tileset_output.output_path).expect("read tileset");
+    let mut load_ctx = LoadContext::new(asset_id);
+    let runtime = TilesetLoader
+        .load(&bytes, &mut load_ctx)
+        .expect("load emitted tileset");
+    assert_eq!(runtime.tile_size.x, 8);
+    assert_eq!(runtime.tile_size.y, 8);
+    assert_eq!(runtime.tiles.len(), 4);
+    assert_eq!(runtime.tiles[0].sprite_rect.min, Vec2::new(1.0, 1.0));
+    assert_eq!(runtime.tiles[0].sprite_rect.max, Vec2::new(9.0, 9.0));
+    assert_eq!(runtime.tiles[1].sprite_rect.min, Vec2::new(11.0, 1.0));
+    assert_eq!(runtime.tiles[2].sprite_rect.min, Vec2::new(1.0, 11.0));
+    assert_eq!(runtime.tiles[0].collision, Some(TileCollision::Full));
+    assert_eq!(
+        runtime.tiles[0].properties.get("walkable"),
+        Some(&toml::Value::Boolean(false))
+    );
+
+    fs::remove_dir_all(&dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+#[test]
+fn tsx_metadata_resolves_its_image_and_emits_real_assets() {
+    let dir = make_temp_dir();
+    let cache_dir = make_temp_dir();
+    let metadata_dir = dir.join("metadata");
+    let image_dir = dir.join("images");
+    fs::create_dir_all(&metadata_dir).expect("create metadata directory");
+    fs::create_dir_all(&image_dir).expect("create image directory");
+
+    write_solid_png(&image_dir.join("dungeon.png"), 16, 8, [120, 80, 40, 255]);
+    fs::write(
+        metadata_dir.join("dungeon.tsx"),
+        r#"<tileset name="Dungeon" tilewidth="8" tileheight="8" tilecount="2" columns="2">
+            <image source="../images/dungeon.png"/>
+            <tile id="1" class="door">
+                <properties><property name="locked" type="bool" value="true"/></properties>
+            </tile>
+        </tileset>"#,
+    )
+    .expect("write TSX metadata");
+    let descriptor_path = dir.join("dungeon.tilesetimport");
+    fs::write(
+        &descriptor_path,
+        "[tileset]\nmode = \"tiled_json\"\nsource = \"metadata/dungeon.tsx\"\n",
+    )
+    .expect("write descriptor");
+
+    let asset_id = AssetId::new();
+    let mut ctx = ImportContext::new(
+        asset_id,
+        descriptor_path.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+    );
+    let result = TilesetImporter
+        .import(&mut ctx)
+        .expect("import TSX tileset");
+
+    for type_name in ["Texture", "TextureAtlas", "Tileset"] {
+        assert!(
+            result
+                .outputs
+                .iter()
+                .any(|output| output.type_name == type_name),
+            "missing {type_name} output"
+        );
+    }
+    assert_eq!(
+        result
+            .outputs
+            .iter()
+            .filter(|output| output.type_name == "Sprite")
+            .count(),
+        2
+    );
+
+    let tileset_output = result
+        .outputs
+        .iter()
+        .find(|output| output.type_name == "Tileset")
+        .expect("tileset output");
+    let bytes = fs::read(&tileset_output.output_path).expect("read tileset");
+    let mut load_ctx = LoadContext::new(asset_id);
+    let runtime = TilesetLoader
+        .load(&bytes, &mut load_ctx)
+        .expect("load emitted tileset");
+    assert_eq!(
+        runtime.tiles[1].properties.get("locked"),
+        Some(&toml::Value::Boolean(true))
+    );
+
+    fs::remove_dir_all(&dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+#[test]
+fn tiled_metadata_no_op_reimport_keeps_ids_and_hashes_stable() {
+    let dir = make_temp_dir();
+    let cache_dir = make_temp_dir();
+    write_solid_png(&dir.join("terrain.png"), 16, 16, [20, 40, 60, 255]);
+    fs::write(
+        dir.join("terrain.tsj"),
+        r#"{
+            "name": "Terrain",
+            "tilewidth": 8,
+            "tileheight": 8,
+            "tilecount": 4,
+            "columns": 2,
+            "image": "terrain.png"
+        }"#,
+    )
+    .expect("write metadata");
+    let descriptor_path = dir.join("terrain.tilesetimport");
+    fs::write(
+        &descriptor_path,
+        "[tileset]\nmode = \"tiled_json\"\nsource = \"terrain.tsj\"\n",
+    )
+    .expect("write descriptor");
+
+    let asset_id = AssetId::new();
+    let import = || {
+        let mut ctx = ImportContext::new(
+            asset_id,
+            descriptor_path.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
+        TilesetImporter.import(&mut ctx).expect("import metadata")
+    };
+    let first = import();
+    let second = import();
+
+    let signature = |result: &ImportResult| {
+        result
+            .outputs
+            .iter()
+            .map(|output| {
+                (
+                    output.asset_id,
+                    output.subasset.clone(),
+                    output.output_hash.clone(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(first.output_hash, second.output_hash);
+    assert_eq!(signature(&first), signature(&second));
+
+    fs::remove_dir_all(&dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+#[test]
+fn standalone_image_collection_error_is_explicit() {
+    let dir = make_temp_dir();
+    let cache_dir = make_temp_dir();
+    fs::write(
+        dir.join("collection.tsj"),
+        r#"{
+            "name": "Collection",
+            "tilewidth": 8,
+            "tileheight": 8,
+            "tilecount": 1,
+            "columns": 0,
+            "tiles": [{"id": 0, "image": "tile.png"}]
+        }"#,
+    )
+    .expect("write image collection");
+    let descriptor_path = dir.join("collection.tilesetimport");
+    fs::write(
+        &descriptor_path,
+        "[tileset]\nmode = \"tiled_json\"\nsource = \"collection.tsj\"\n",
+    )
+    .expect("write descriptor");
+
+    let mut ctx = ImportContext::new(
+        AssetId::new(),
+        descriptor_path.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+    );
+    let error = TilesetImporter
+        .import(&mut ctx)
+        .err()
+        .expect("image collection should fail");
+    assert!(error.to_string().contains("image-collection tilesets"));
+
+    fs::remove_dir_all(&dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
