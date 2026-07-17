@@ -123,8 +123,10 @@ pub fn setup_native_play_plugins(
     }
 
     // Wire Rust scripts through the exact S8 machinery standalone boot uses. A
-    // no-op when nothing carries scripts or `scripting-rs` is off.
-    crate::rust_scripts::wire_native_rust_scripts(app)
+    // no-op when nothing carries scripts or `scripting-rs` is off. The editor play
+    // path resolves every plugin as a dev dylib (loaded into the `DylibRegistry`
+    // above), so there is never a force-linked static plugin here: pass none.
+    crate::rust_scripts::wire_native_rust_scripts(app, &[])
         .map_err(|err| format!("failed to wire native Rust scripts: {err}"))?;
 
     // Leak every script-bearing library out of the session registry NOW, before
