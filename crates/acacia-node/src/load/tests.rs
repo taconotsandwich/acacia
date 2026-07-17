@@ -2315,6 +2315,100 @@ NewValue = 2
     );
 }
 
+#[cfg(feature = "scripting")]
+#[test]
+fn load_node_with_resolver_accepts_native_scripted_instances_without_field_map() {
+    use acacia_scripting_core::PendingScriptFields;
+
+    let mut world = setup_world();
+    PendingScriptFields::register(&mut world);
+    NodeInstance::register(&mut world);
+    NodeInstanceSource::register(&mut world);
+    let registry = setup_registry();
+
+    // Prototype carries a native (Rust) `<crate>::<Type>` script; no field map
+    // exists (C#-free project).
+    let mut source_scripts = toml::Table::new();
+    source_scripts.insert(
+        "game::Enemy".into(),
+        toml::Value::Table(toml::Table::from_iter([
+            ("speed".into(), toml::Value::Integer(5)),
+            ("health".into(), toml::Value::Integer(100)),
+        ])),
+    );
+    let source = NodeFile {
+        header: crate::file::NodeHeader {
+            id: Uuid::from_u128(0x710),
+            name: "scripted".into(),
+            format_version: 1,
+            settings: Default::default(),
+        },
+        nodes: vec![NodeData {
+            id: Uuid::from_u128(0x711),
+            name: "Scripted".into(),
+            order: 0,
+            parent: None,
+            dimension: Some("3d".into()),
+            transform_3d: Some(Transform3DData::default()),
+            transform_2d: None,
+            components: toml::Table::new(),
+            scripts: source_scripts,
+            refs: crate::file::SerializedReferenceTable::new(),
+            instance: None,
+            overrides: None,
+        }],
+    };
+
+    let instance_id = Uuid::from_u128(0x713);
+    let world_toml = format!(
+        r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000712"
+name = "world"
+format_version = 1
+
+[[node]]
+id = "{instance_id}"
+name = "Instance"
+dimension = "3d"
+instance = "node_asset://scripted"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+
+[node.overrides.scripts."game::Enemy"]
+speed = 9
+"#
+    );
+
+    let result = load_node_with_resolver(
+        &mut world,
+        &registry,
+        &world_toml,
+        &mut StaticResolver(source),
+    )
+    .expect("native-only scripted instance must load without a field map");
+    let entity = world
+        .lookup_by_id(instance_id)
+        .expect("instance root spawned");
+    assert!(result.all_entities.contains(&entity));
+
+    // The native script was staged with the instance's override merged in.
+    let pending = world
+        .get_component::<PendingScriptFields>(entity)
+        .expect("native script staged as PendingScriptFields");
+    let blob = pending
+        .scripts
+        .get("game::Enemy")
+        .expect("native script name preserved");
+    let text = std::str::from_utf8(blob).unwrap();
+    assert!(text.contains("speed = 9"), "override applied: {text}");
+    assert!(
+        text.contains("health = 100"),
+        "prototype field kept: {text}"
+    );
+}
+
 #[test]
 fn fully_qualified_descriptor_key_loads_without_short_alias_fallback() {
     let mut registry = NodeComponentRegistry::new();

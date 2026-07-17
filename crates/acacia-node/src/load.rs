@@ -742,7 +742,15 @@ pub fn load_node_with_resolver(
         )?,
         None => {
             let expanded = crate::node_instance::expand_all_instances(node_file, resolver)?;
-            if expanded.0.nodes.iter().any(|node| !node.scripts.is_empty()) {
+            // Only *managed* (C#) scripts need the compiled field map to expand.
+            // Native (Rust) scripts carry schema-less TOML that is typed at attach
+            // time from the plugin blob, so a C#-free project expands them fine.
+            let has_managed_script = expanded.0.nodes.iter().any(|node| {
+                node.scripts
+                    .keys()
+                    .any(|name| !crate::node_instance::is_native_script_name(name))
+            });
+            if has_managed_script {
                 return Err(NodeError::ScriptFieldMapRequired);
             }
             expanded
