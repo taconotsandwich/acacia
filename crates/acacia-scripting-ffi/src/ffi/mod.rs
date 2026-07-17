@@ -12,6 +12,8 @@ pub mod audio_mixer;
 pub mod audio_source;
 #[cfg(feature = "acacia-audio")]
 pub mod audio_voice;
+#[cfg(feature = "acacia-behavior")]
+pub mod behavior;
 #[cfg(feature = "acacia-render3d")]
 pub mod camera;
 #[cfg(feature = "acacia-physics3d")]

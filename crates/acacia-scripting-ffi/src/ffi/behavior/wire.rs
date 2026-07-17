@@ -1,0 +1,113 @@
+use acacia_behavior::{BehaviorVm, VmYield};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{FfiBehaviorState, FfiBehaviorYield, StatusCode};
+
+const YIELD_LEAF: u8 = 0;
+const YIELD_STATE_CHANGED: u8 = 1;
+const YIELD_LEAF_ABORTED: u8 = 2;
+const YIELD_COMPLETE: u8 = 3;
+
+pub(super) fn encode_yield(
+    vm: &BehaviorVm,
+    yielded: VmYield,
+) -> Result<FfiBehaviorYield, StatusCode> {
+    let mut wire = FfiBehaviorYield {
+        graph_revision: vm.graph_revision(),
+        leaf_index: 0,
+        region_index: 0,
+        from_state: -1,
+        to_state: 0,
+        priority: 0,
+        kind: 0,
+        status: 0,
+        leaf_kind: 0,
+        just_entered: 0,
+        forced: 0,
+        reserved0: 0,
+        reserved1: 0,
+        reserved2: 0,
+    };
+    match yielded {
+        VmYield::Leaf(request) => {
+            wire.kind = YIELD_LEAF;
+            wire.leaf_index = request.index;
+            wire.leaf_kind = wire_leaf_kind(vm, request.index)?;
+            if wire.leaf_kind != request.kind as u8 {
+                return Err(wire_leaf_kind_error(request.index));
+            }
+            wire.just_entered = u8::from(request.just_entered);
+        }
+        VmYield::StateChanged(change) => {
+            wire.kind = YIELD_STATE_CHANGED;
+            wire.region_index = wire_u32_index(change.region.index(), "region")?;
+            wire.from_state = wire_optional_i32_index(change.from.map(|id| id.index()), "state")?;
+            wire.to_state = wire_u32_index(change.to.index(), "state")?;
+            wire.priority = change.priority;
+            wire.forced = u8::from(change.forced);
+        }
+        VmYield::LeafAborted(leaf_index) => {
+            wire.kind = YIELD_LEAF_ABORTED;
+            wire.leaf_index = leaf_index;
+            wire.leaf_kind = wire_leaf_kind(vm, leaf_index)?;
+        }
+        VmYield::Complete(status) => {
+            wire.kind = YIELD_COMPLETE;
+            wire.status = status as u8;
+        }
+    }
+    Ok(wire)
+}
+
+pub(super) fn encode_state(vm: &BehaviorVm) -> Result<FfiBehaviorState, StatusCode> {
+    Ok(FfiBehaviorState {
+        graph_revision: vm.graph_revision(),
+        current_state: wire_optional_i32_index(vm.current_state().map(|id| id.index()), "state")?,
+        previous_state: wire_optional_i32_index(vm.previous_state().map(|id| id.index()), "state")?,
+        status: vm.status() as u8,
+        reserved0: 0,
+        reserved1: 0,
+        reserved2: 0,
+        reserved3: 0,
+        reserved4: 0,
+        reserved5: 0,
+        reserved6: 0,
+    })
+}
+
+fn wire_u32_index(index: usize, label: &str) -> Result<u32, StatusCode> {
+    u32::try_from(index).map_err(|_| wire_range_error(label))
+}
+
+fn wire_optional_i32_index(index: Option<usize>, label: &str) -> Result<i32, StatusCode> {
+    index
+        .map(|value| i32::try_from(value).map_err(|_| wire_range_error(label)))
+        .transpose()
+        .map(|value| value.unwrap_or(-1))
+}
+
+fn wire_range_error(label: &str) -> StatusCode {
+    set_last_error(&format!("behavior {label} index exceeds the wire range"));
+    StatusCode::InternalError
+}
+
+fn wire_leaf_kind(vm: &BehaviorVm, index: u32) -> Result<u8, StatusCode> {
+    vm.graph()
+        .required_leaves()
+        .get(index as usize)
+        .map(|leaf| leaf.kind() as u8)
+        .ok_or_else(|| wire_leaf_error(index))
+}
+
+fn wire_leaf_error(index: u32) -> StatusCode {
+    set_last_error(&format!(
+        "behavior leaf index {index} is not present in the compiled graph"
+    ));
+    StatusCode::InternalError
+}
+
+fn wire_leaf_kind_error(index: u32) -> StatusCode {
+    set_last_error(&format!(
+        "behavior leaf index {index} has a runtime kind that does not match the compiled graph"
+    ));
+    StatusCode::InternalError
+}
