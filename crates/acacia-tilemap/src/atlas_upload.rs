@@ -47,7 +47,7 @@ pub fn upload_tilemap_atlas_textures_system(world: &mut acacia_ecs::world::World
                 continue;
             };
             let server = world.get_resource::<AssetServer>();
-            let tileset_handle = canonical_tileset_handle(server, &tilemap.tileset);
+            let tileset_handle = canonical_tileset_handle(server, tilemap.tileset());
             let Some(tileset) = tileset_handle.get() else {
                 continue;
             };

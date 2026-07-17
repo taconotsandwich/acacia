@@ -49,13 +49,13 @@ pub fn hydrate_tilemap_tiles_system(world: &mut World) {
                     && world
                         .get_component::<TilemapHydrationState>(*entity)
                         .is_some_and(|state| {
-                            state.tile_data == tilemap.tile_data.id()
-                                && state.cell_count == tilemap.tiles.len()
+                            state.tile_data == tilemap.tile_data().id()
+                                && state.cell_count == tilemap.tiles().len()
                         })
                 {
                     continue;
                 }
-                candidates.push((*entity, tilemap.tile_data.clone()));
+                candidates.push((*entity, tilemap.tile_data().clone()));
             }
         }
     }
@@ -112,7 +112,7 @@ fn canonical_tile_data_handle(
 }
 
 fn tiles_already_match(tilemap: &Tilemap, loaded: &TileData) -> bool {
-    tilemap.tiles.len() == loaded.tiles.len() && tilemap.tiles == loaded.tiles
+    tilemap.tiles().len() == loaded.tiles.len() && tilemap.tiles() == loaded.tiles
 }
 
 #[cfg(test)]
@@ -196,7 +196,7 @@ mod tests {
         hydrate_tilemap_tiles_system(&mut world);
 
         let m = world.get_component::<Tilemap>(entity).unwrap();
-        assert_eq!(m.tiles, tiles);
+        assert_eq!(m.tiles(), tiles);
         assert!(world
             .get_component::<TilemapHydrationState>(entity)
             .is_some());
@@ -214,7 +214,7 @@ mod tests {
         hydrate_tilemap_tiles_system(&mut world);
 
         let m = world.get_component::<Tilemap>(entity).unwrap();
-        assert!(m.tiles.iter().all(|t| t.is_none()));
+        assert!(m.tiles().iter().all(|t| t.is_none()));
     }
 
     #[test]
@@ -237,7 +237,7 @@ mod tests {
         hydrate_tilemap_tiles_system(&mut world);
 
         let m = world.get_component::<Tilemap>(entity).unwrap();
-        assert!(m.tiles.is_empty());
+        assert!(m.tiles().is_empty());
     }
 
     #[test]
@@ -253,7 +253,7 @@ mod tests {
 
         let m = world.get_component::<Tilemap>(entity).unwrap();
         assert!(
-            m.tiles.iter().all(|t| t.is_none()),
+            m.tiles().iter().all(|t| t.is_none()),
             "length mismatch should leave the placeholder tiles untouched"
         );
     }
@@ -272,7 +272,7 @@ mod tests {
         hydrate_tilemap_tiles_system(&mut world);
 
         let m = world.get_component::<Tilemap>(entity).unwrap();
-        assert_eq!(m.tiles, tiles);
+        assert_eq!(m.tiles(), tiles);
     }
 
     #[test]
@@ -285,13 +285,13 @@ mod tests {
 
         hydrate_tilemap_tiles_system(&mut world);
         let mut edited = world.get_component::<Tilemap>(entity).unwrap().clone();
-        edited.tiles[0] = None;
+        edited.set_tile(0, 0, None).unwrap();
         world.add_component(entity, edited);
 
         hydrate_tilemap_tiles_system(&mut world);
 
         let m = world.get_component::<Tilemap>(entity).unwrap();
-        assert_eq!(m.tiles[0], None);
+        assert_eq!(m.tiles()[0], None);
     }
 
     #[test]
@@ -306,14 +306,18 @@ mod tests {
         hydrate_tilemap_tiles_system(&mut world);
 
         let mut changed = world.get_component::<Tilemap>(entity).unwrap().clone();
-        changed.tile_data = second.clone();
-        changed.tiles = vec![None; 4];
+        changed.set_tile_data(second.clone());
+        changed
+            .apply_tile_data(&TileData {
+                tiles: vec![None; 4],
+            })
+            .unwrap();
         world.add_component(entity, changed);
 
         hydrate_tilemap_tiles_system(&mut world);
 
         let m = world.get_component::<Tilemap>(entity).unwrap();
-        assert_eq!(m.tiles, second_tiles);
+        assert_eq!(m.tiles(), second_tiles);
         let state = world
             .get_component::<TilemapHydrationState>(entity)
             .unwrap();

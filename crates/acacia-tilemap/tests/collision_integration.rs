@@ -208,17 +208,17 @@ fn runtime_tile_edit_triggers_regeneration() {
 
     let initial = collider_boxes(&app, entity);
     assert_eq!(initial.len(), 1, "2×2 all-solid → exactly one merged box");
-    let initial_hash = app
+    let initial_revision = app
         .world
         .get_component::<TilemapColliderState>(entity)
-        .map(|s| s.tiles_hash)
+        .map(TilemapColliderState::tilemap_revision)
         .expect("state recorded after first run");
 
     // Edit one cell to None. The exclusive collision system reads the
     // tilemap on the next tick.
     {
         let tilemap = app.world.get_component_mut::<Tilemap>(entity).unwrap();
-        tilemap.tiles[3] = None;
+        tilemap.set_tile(1, 1, None).unwrap();
     }
 
     // Driving the system directly verifies regen without depending on the
@@ -231,14 +231,14 @@ fn runtime_tile_edit_triggers_regeneration() {
         !after.is_empty(),
         "should still have at least one collider after edit"
     );
-    let after_hash = app
+    let after_revision = app
         .world
         .get_component::<TilemapColliderState>(entity)
-        .map(|s| s.tiles_hash)
+        .map(TilemapColliderState::tilemap_revision)
         .expect("state still present after edit");
     assert_ne!(
-        initial_hash, after_hash,
-        "hash must change to reflect the tile edit"
+        initial_revision, after_revision,
+        "revision must change to reflect the tile edit"
     );
 
     // Three solid cells in an L-shape (bottom row + top-left) → greedy gen

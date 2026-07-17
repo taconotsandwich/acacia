@@ -5,10 +5,10 @@
 //! attached to the tilemap entity as child entities. Two passes:
 //!
 //! 1. **Greedy merge of `TileCollision::Full` cells** into rectangles, emitted
-//!    as `Collider2D::Box` children. The merge is "expand right, then expand
-//!    down": for an all-solid rectangular region it produces exactly one box
-//!    (satisfies the phase gate at spec line 838), and by construction the
-//!    output rectangles are pairwise disjoint.
+//!    as `Collider2D::Box` children. Greedy merging is local to fixed 64×64
+//!    chunks, so an all-solid 10×10 region produces exactly one box while
+//!    edits never change geometry owned by another chunk. The output
+//!    rectangles are pairwise disjoint.
 //! 2. **Per-tile custom shapes** (`TileCollision::Shape(points)`) are never
 //!    merged — each becomes its own `Collider2D::Polygon` child (spec line
 //!    392).
@@ -49,326 +49,48 @@
 //!
 //! ## Idempotence
 //!
-//! The system hashes `(tiles, tileset id, tile_size, pixels_per_unit)` and
-//! stores the hash on the tilemap entity as [`TilemapColliderState`]. On
-//! subsequent ticks the system skips entities whose stored hash still matches.
-//! On a mismatch it despawns the prior generated children (identified by the
-//! [`TilemapColliderChild`] marker) before regenerating.
+//! The system records the tilemap revision and cheap non-tile dependency
+//! signature on the tilemap entity as [`TilemapColliderState`]. On subsequent
+//! ticks it skips entities whose revision and dependencies still match. Tile
+//! edits replace only children owned by dirty chunks; projection, size,
+//! tileset, bulk data, and pixels-per-unit changes replace every child.
 
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
+mod dependencies;
+mod generation;
+mod geometry;
+mod merge;
+mod system;
 
-use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::transform2d::LocalTransform2D;
-use acacia_ecs::world::World;
+pub use dependencies::TilemapColliderState;
+pub use system::generate_tilemap_colliders_system;
+
+use acacia_core::Entity;
 use acacia_ecs::Component;
-use acacia_physics2d::{Collider2D, Rigidbody2D};
-use acacia_render2d::PixelsPerUnit;
-use glam::{UVec2, Vec2};
 
-use crate::tilemap::{iso_grid_to_local, Projection, Tilemap};
-use crate::tileset::{TileCollision, Tileset};
+use crate::tilemap::TilemapCollisionChunk;
 
-/// Per-tilemap-entity marker recording the hash of the inputs that produced
-/// the current set of generated children. A missing component or hash
-/// mismatch triggers regeneration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
-pub struct TilemapColliderState {
-    pub tiles_hash: u64,
-}
+#[cfg(test)]
+use acacia_ecs::transform2d::LocalTransform2D;
+#[cfg(test)]
+use acacia_physics2d::Collider2D;
+#[cfg(test)]
+use glam::UVec2;
+
+#[cfg(test)]
+use crate::tilemap::{Projection, Tilemap};
+#[cfg(test)]
+use crate::tileset::TileCollision;
+
+#[cfg(test)]
+use merge::greedy_merge_solids;
 
 /// Marker attached to every child entity spawned by
 /// [`generate_tilemap_colliders_system`]. Identifies who to despawn when the
-/// owning tilemap regenerates.
+/// owning chunk regenerates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
 pub struct TilemapColliderChild {
     pub tilemap: Entity,
-}
-
-/// Default pixels-per-unit used when no `PixelsPerUnit` resource is present.
-/// Mirrors `acacia_render2d::DEFAULT_PIXELS_PER_UNIT` so headless tests behave
-/// the same as the full plugin stack.
-const DEFAULT_PPU: f32 = 100.0;
-
-/// `PreRender` exclusive system. Walks every entity carrying both
-/// [`Tilemap`] and [`Rigidbody2D`], regenerates the child collider set when
-/// the tilemap's hashed inputs have changed since the last run.
-///
-/// Tilemaps without a `Rigidbody2D` are skipped (opt-in contract). Tilemaps
-/// whose tile grid hasn't been hydrated (`Tilemap::is_empty()`) or whose
-/// `Tileset` asset isn't loaded yet are also skipped — both unblock once
-/// hydration finishes and the asset finishes loading.
-pub fn generate_tilemap_colliders_system(world: &mut World) {
-    let tilemap_tid = ComponentTypeId::of::<Tilemap>();
-    let body_tid = ComponentTypeId::of::<Rigidbody2D>();
-
-    let ppu = world
-        .get_resource::<PixelsPerUnit>()
-        .copied()
-        .map(|p| p.0)
-        .unwrap_or(DEFAULT_PPU);
-
-    let mut candidates: Vec<Entity> = Vec::new();
-    for table in world.archetypes().tables_iter() {
-        if !table.has_component(tilemap_tid) || !table.has_component(body_tid) {
-            continue;
-        }
-        for entity in table.entities() {
-            candidates.push(*entity);
-        }
-    }
-
-    for entity in candidates {
-        regenerate_one(world, entity, ppu);
-    }
-}
-
-fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32) {
-    let (tiles, size, projection, tile_world_size, tileset_arc) = {
-        let Some(tilemap) = world.get_component::<Tilemap>(tilemap_entity) else {
-            return;
-        };
-        if tilemap.is_empty() {
-            return;
-        }
-        let Some(tileset_arc) = tilemap.tileset.get() else {
-            return;
-        };
-        let tile_world_size = Vec2::new(
-            tileset_arc.tile_size.x as f32 / ppu,
-            tileset_arc.tile_size.y as f32 / ppu,
-        );
-        (
-            tilemap.tiles.clone(),
-            tilemap.size,
-            tilemap.projection,
-            tile_world_size,
-            tileset_arc,
-        )
-    };
-
-    let tileset_id = {
-        let tilemap = world
-            .get_component::<Tilemap>(tilemap_entity)
-            .expect("tilemap exists per the candidate scan");
-        tilemap.tileset.id()
-    };
-
-    let hash = compute_hash(&tiles, tileset_id, tileset_arc.tile_size, projection, ppu);
-
-    if let Some(existing) = world.get_component::<TilemapColliderState>(tilemap_entity) {
-        if existing.tiles_hash == hash {
-            return;
-        }
-    }
-
-    despawn_prior_children(world, tilemap_entity);
-
-    let solid_mask = build_solid_mask(&tiles, &tileset_arc, size);
-    let merged = greedy_merge_solids(&solid_mask, size);
-
-    for rect in merged {
-        let (position, collider) = match projection {
-            Projection::Orthogonal => {
-                let center = Vec2::new(
-                    (rect.x as f32 + rect.w as f32 * 0.5) * tile_world_size.x,
-                    (rect.y as f32 + rect.h as f32 * 0.5) * tile_world_size.y,
-                );
-                let half_extents = Vec2::new(
-                    rect.w as f32 * 0.5 * tile_world_size.x,
-                    rect.h as f32 * 0.5 * tile_world_size.y,
-                );
-                (center, Collider2D::Box { half_extents })
-            }
-            Projection::Isometric => {
-                // The merged rect covers cells gx ∈ [x, x+w), gy ∈ [y, y+h);
-                // each cell's diamond is the image of its centred unit grid
-                // square under the iso map, so the union is the image of the
-                // continuous grid rect [x-½, x+w-½] × [y-½, y+h-½] — a
-                // parallelogram. The iso map reverses orientation (negative
-                // determinant: world y is negated so rows grow toward the
-                // viewer), so the corners are emitted in grid-CW order, which
-                // the map flips back to the world-CCW order
-                // `Collider2D::Polygon` requires.
-                let min = Vec2::new(rect.x as f32 - 0.5, rect.y as f32 - 0.5);
-                let max = min + Vec2::new(rect.w as f32, rect.h as f32);
-                let centre = iso_grid_to_local((min + max) * 0.5, tile_world_size);
-                let vertices = [
-                    Vec2::new(min.x, min.y),
-                    Vec2::new(min.x, max.y),
-                    Vec2::new(max.x, max.y),
-                    Vec2::new(max.x, min.y),
-                ]
-                .into_iter()
-                .map(|g| iso_grid_to_local(g, tile_world_size) - centre)
-                .collect();
-                (centre, Collider2D::Polygon { vertices })
-            }
-        };
-        let child = world.spawn();
-        world.add_component(child, collider);
-        world.add_component(
-            child,
-            LocalTransform2D {
-                position,
-                ..Default::default()
-            },
-        );
-        world.add_component(
-            child,
-            TilemapColliderChild {
-                tilemap: tilemap_entity,
-            },
-        );
-        world.set_parent(child, tilemap_entity);
-    }
-
-    for ty in 0..size.y {
-        for tx in 0..size.x {
-            let i = (ty as usize) * (size.x as usize) + tx as usize;
-            let Some(tile_id) = tiles[i] else { continue };
-            let Some(def) = tileset_arc.tiles.get(tile_id as usize) else {
-                continue;
-            };
-            let Some(TileCollision::Shape(points)) = def.collision.as_ref() else {
-                continue;
-            };
-            let vertices: Vec<Vec2> = points
-                .iter()
-                .map(|p| Vec2::new(p.x / ppu, p.y / ppu))
-                .collect();
-            // Shape vertices are tile-local pixel coords against the cell's
-            // bounding box; anchor the child at that box's min corner in both
-            // projections (for iso, the diamond's bbox min).
-            let tile_min_local = match projection {
-                Projection::Orthogonal => Vec2::new(tx as f32, ty as f32) * tile_world_size,
-                Projection::Isometric => {
-                    iso_grid_to_local(Vec2::new(tx as f32, ty as f32), tile_world_size)
-                        - tile_world_size * 0.5
-                }
-            };
-            let child = world.spawn();
-            world.add_component(child, Collider2D::Polygon { vertices });
-            world.add_component(
-                child,
-                LocalTransform2D {
-                    position: tile_min_local,
-                    ..Default::default()
-                },
-            );
-            world.add_component(
-                child,
-                TilemapColliderChild {
-                    tilemap: tilemap_entity,
-                },
-            );
-            world.set_parent(child, tilemap_entity);
-        }
-    }
-
-    world.add_component(tilemap_entity, TilemapColliderState { tiles_hash: hash });
-}
-
-fn despawn_prior_children(world: &mut World, tilemap_entity: Entity) {
-    let descendants = world.collect_descendants(tilemap_entity);
-    let to_despawn: Vec<Entity> = descendants
-        .into_iter()
-        .filter(|child| {
-            world
-                .get_component::<TilemapColliderChild>(*child)
-                .map(|m| m.tilemap == tilemap_entity)
-                .unwrap_or(false)
-        })
-        .collect();
-    for child in to_despawn {
-        world.despawn_recursive(child);
-    }
-}
-
-fn build_solid_mask(tiles: &[Option<u16>], tileset: &Tileset, size: UVec2) -> Vec<bool> {
-    let mut mask = vec![false; (size.x as usize).saturating_mul(size.y as usize)];
-    for (i, slot) in tiles.iter().enumerate() {
-        let Some(id) = *slot else { continue };
-        let Some(def) = tileset.tiles.get(id as usize) else {
-            continue;
-        };
-        if matches!(def.collision, Some(TileCollision::Full)) {
-            mask[i] = true;
-        }
-    }
-    mask
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct TileRect {
-    x: u32,
-    y: u32,
-    w: u32,
-    h: u32,
-}
-
-fn greedy_merge_solids(solid: &[bool], size: UVec2) -> Vec<TileRect> {
-    if size.x == 0 || size.y == 0 {
-        return Vec::new();
-    }
-    let stride = size.x as usize;
-    let mut visited = vec![false; solid.len()];
-    let mut out: Vec<TileRect> = Vec::new();
-
-    for y in 0..size.y {
-        for x in 0..size.x {
-            let idx = (y as usize) * stride + x as usize;
-            if visited[idx] || !solid[idx] {
-                continue;
-            }
-
-            let mut w = 1u32;
-            while x + w < size.x {
-                let i = (y as usize) * stride + (x + w) as usize;
-                if !solid[i] || visited[i] {
-                    break;
-                }
-                w += 1;
-            }
-
-            let mut h = 1u32;
-            'expand_down: while y + h < size.y {
-                let row = y + h;
-                for dx in 0..w {
-                    let i = (row as usize) * stride + (x + dx) as usize;
-                    if !solid[i] || visited[i] {
-                        break 'expand_down;
-                    }
-                }
-                h += 1;
-            }
-
-            for dy in 0..h {
-                for dx in 0..w {
-                    visited[((y + dy) as usize) * stride + (x + dx) as usize] = true;
-                }
-            }
-            out.push(TileRect { x, y, w, h });
-        }
-    }
-    out
-}
-
-fn compute_hash(
-    tiles: &[Option<u16>],
-    tileset_id: acacia_core::AssetId,
-    tile_size: UVec2,
-    projection: Projection,
-    ppu: f32,
-) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    tiles.hash(&mut hasher);
-    tileset_id.uuid().hash(&mut hasher);
-    tile_size.x.hash(&mut hasher);
-    tile_size.y.hash(&mut hasher);
-    (projection as u32).hash(&mut hasher);
-    ppu.to_bits().hash(&mut hasher);
-    hasher.finish()
+    pub chunk: TilemapCollisionChunk,
 }
 
 #[cfg(test)]
@@ -693,8 +415,8 @@ mod tests {
             Collider2D::Box { .. }
         ));
 
-        // Flip the projection in place: the input hash must change so the
-        // box child is replaced by the iso diamond.
+        // Flip the projection through the mutation API so the box child is
+        // replaced by the iso diamond.
         let tilemap = world.get_component::<Tilemap>(e).unwrap().clone();
         world.add_component(e, tilemap.with_projection(Projection::Isometric));
         generate_tilemap_colliders_system(&mut world);
@@ -818,7 +540,7 @@ mod tests {
         // Make the top-right cell empty (no collision id 1).
         {
             let tilemap = world.get_component_mut::<Tilemap>(e).unwrap();
-            tilemap.tiles[1] = Some(1);
+            tilemap.set_tile(1, 0, Some(1)).unwrap();
         }
 
         generate_tilemap_colliders_system(&mut world);

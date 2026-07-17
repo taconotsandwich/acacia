@@ -49,9 +49,15 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 [dev-dependencies]
 acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-render2d"] }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
+criterion.workspace = true
 image.workspace = true
 naga = { version = "=28.0.0", features = ["wgsl-in"] }
 proptest.workspace = true
+
+[[bench]]
+name = "collision_regeneration"
+harness = false
+required-features = ["physics-2d"]
 
 # The whole file is `#![cfg(feature = "physics-2d")]`, so without the feature it
 # builds to zero tests and a default `cargo test -p acacia-tilemap` silently
@@ -60,6 +66,10 @@ proptest.workspace = true
 # tests" step passes `--features physics-2d` so the tests actually run.
 [[test]]
 name = "collision_integration"
+required-features = ["physics-2d"]
+
+[[test]]
+name = "collision_invalidation"
 required-features = ["physics-2d"]
 
 [[example]]

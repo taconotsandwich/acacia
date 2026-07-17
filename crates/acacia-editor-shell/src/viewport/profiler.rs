@@ -155,11 +155,11 @@ impl ViewportRenderer {
 
             for (_, tilemap) in world.iter_all_instances::<acacia_tilemap::Tilemap>() {
                 stats.tilemaps += 1;
-                let tileset_id = tilemap.tileset.id();
+                let tileset_id = tilemap.tileset().id();
                 if server.is_some_and(|server| server.has_catalog_entry(tileset_id)) {
                     stats.tile_catalog_hits += 1;
                 }
-                let loaded = tilemap.tileset.get().is_some()
+                let loaded = tilemap.tileset().get().is_some()
                     || server
                         .and_then(|server| server.get_handle::<acacia_tilemap::Tileset>(tileset_id))
                         .and_then(|handle| handle.get())

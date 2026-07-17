@@ -88,7 +88,7 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
         .world
         .get_component::<Tilemap>(entity)
         .expect("tilemap component remains attached");
-    assert_eq!(hydrated.tiles, vec![Some(0), Some(1), Some(2), Some(3)]);
+    assert_eq!(hydrated.tiles(), vec![Some(0), Some(1), Some(2), Some(3)]);
 
     // And the prepare system must have published a sorted PreparedFrame with
     // the visible tilemap, correct sort key, and the packed tile buffer.

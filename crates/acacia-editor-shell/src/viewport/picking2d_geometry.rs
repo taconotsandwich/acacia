@@ -110,10 +110,10 @@ pub(super) fn tilemap_world_hit(
     match world_to_cell(
         world_pt,
         origin,
-        tilemap.size,
+        tilemap.size(),
         tile_size_px,
         ppu,
-        tilemap.projection,
+        tilemap.projection(),
     ) {
         Some(cell) => tilemap.get_tile(cell.x, cell.y).is_some(),
         None => false,

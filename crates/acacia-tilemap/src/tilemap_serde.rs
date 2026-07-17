@@ -45,14 +45,14 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
         let mut t = toml::map::Map::new();
         t.insert(
             "Tileset".into(),
-            toml::Value::String(m.tileset.id().to_string()),
+            toml::Value::String(m.tileset().id().to_string()),
         );
         t.insert(
             "TileData".into(),
-            toml::Value::String(m.tile_data.id().to_string()),
+            toml::Value::String(m.tile_data().id().to_string()),
         );
-        t.insert("SizeX".into(), toml::Value::Integer(m.size.x as i64));
-        t.insert("SizeY".into(), toml::Value::Integer(m.size.y as i64));
+        t.insert("SizeX".into(), toml::Value::Integer(m.size().x as i64));
+        t.insert("SizeY".into(), toml::Value::Integer(m.size().y as i64));
         t.insert(
             "SortLayer".into(),
             toml::Value::Integer(m.sort_layer as i64),
@@ -63,7 +63,7 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
         );
         t.insert(
             "Projection".into(),
-            toml::Value::String(projection_to_str(m.projection).into()),
+            toml::Value::String(projection_to_str(m.projection()).into()),
         );
         Some(toml::Value::Table(t))
     });
@@ -273,16 +273,16 @@ mod tests {
         (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 
         let m2 = world.get_component::<Tilemap>(loaded).unwrap();
-        assert_eq!(m2.tileset.id(), tileset_id);
-        assert_eq!(m2.tile_data.id(), tile_data_id);
-        assert_eq!(m2.size, UVec2::new(64, 32));
+        assert_eq!(m2.tileset().id(), tileset_id);
+        assert_eq!(m2.tile_data().id(), tile_data_id);
+        assert_eq!(m2.size(), UVec2::new(64, 32));
         assert_eq!(m2.sort_layer, 2);
         assert_eq!(m2.sort_order, -3);
         // Tile array is allocated empty pending hydration.
-        assert_eq!(m2.tiles.len(), 64 * 32);
-        assert!(m2.tiles.iter().all(|t| t.is_none()));
+        assert_eq!(m2.tiles().len(), 64 * 32);
+        assert!(m2.tiles().iter().all(|t| t.is_none()));
         // Default projection survives a round-trip.
-        assert_eq!(m2.projection, Projection::Orthogonal);
+        assert_eq!(m2.projection(), Projection::Orthogonal);
     }
 
     #[test]
@@ -326,7 +326,7 @@ mod tests {
             let loaded = world.spawn();
             (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
             let m2 = world.get_component::<Tilemap>(loaded).unwrap();
-            assert_eq!(m2.projection, variant);
+            assert_eq!(m2.projection(), variant);
         }
     }
 
@@ -357,7 +357,7 @@ mod tests {
         (d.deserialize_fn)(&mut world, e, &v).unwrap();
 
         let m = world.get_component::<Tilemap>(e).unwrap();
-        assert_eq!(m.projection, Projection::Orthogonal);
+        assert_eq!(m.projection(), Projection::Orthogonal);
     }
 
     #[test]
@@ -411,10 +411,10 @@ mod tests {
         (d.deserialize_fn)(&mut world, e, &v).unwrap();
 
         let m = world.get_component::<Tilemap>(e).unwrap();
-        assert_eq!(m.size, UVec2::ZERO);
+        assert_eq!(m.size(), UVec2::ZERO);
         assert_eq!(m.sort_layer, 0);
         assert_eq!(m.sort_order, 0);
-        assert!(m.tiles.is_empty());
+        assert!(m.tiles().is_empty());
     }
 
     #[test]
@@ -461,9 +461,9 @@ SortOrder = -2
         (d.deserialize_fn)(&mut world, entity, &value).expect("deserialize");
 
         let m = world.get_component::<Tilemap>(entity).unwrap();
-        assert_eq!(m.tileset.id(), tileset_id);
-        assert_eq!(m.tile_data.id(), tile_data_id);
-        assert_eq!(m.size, UVec2::new(8, 4));
+        assert_eq!(m.tileset().id(), tileset_id);
+        assert_eq!(m.tile_data().id(), tile_data_id);
+        assert_eq!(m.size(), UVec2::new(8, 4));
         assert_eq!(m.sort_layer, 1);
         assert_eq!(m.sort_order, -2);
     }
