@@ -31,6 +31,13 @@ export component FlatField inherits Rectangle {
     // fractional, or non-numeric value. Signed integers leave it false and lean
     // on the backend commit to reject a stray decimal.
     in property <bool> integer: false;
+    // When false the field renders its value read-only and its TextInput is
+    // withdrawn from hit-testing entirely (a static Text stands in), so the field
+    // keeps its enabled look but never grabs a pointer -- used by the graph's
+    // native property rows, which paint above the canvas nav TouchArea and must
+    // stay pointer-transparent until their commit wiring lands. Defaults true, so
+    // every existing inspector/filter/rename call site is unaffected.
+    in property <bool> interactive: true;
     callback accepted(string);
     callback edited(string);
     // Fired when the user abandons the edit with Escape, before focus is dropped.
@@ -99,6 +106,10 @@ export component FlatField inherits Rectangle {
         Rectangle {
             clip: true;
             input := TextInput {
+                // Withdrawn from rendering and hit-testing when non-interactive
+                // (Slint excludes `visible: false` elements from input), so the
+                // field never steals a pointer from the canvas beneath it.
+                visible: root.interactive;
                 y: root.text-y-nudge;
                 width: 100%;
                 height: 100%;
@@ -209,6 +220,20 @@ export component FlatField inherits Rectangle {
                     return reject;
                 }
             }
+            // Static display of the bound value while non-interactive, styled to
+            // match the withdrawn TextInput so the field reads identically.
+            if !root.interactive: Text {
+                y: root.text-y-nudge;
+                width: 100%;
+                height: 100%;
+                text: root.text;
+                color: root.enabled ? Theme.text : Theme.dim-text;
+                font-size: root.text-size;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
+                horizontal-alignment: root.alignment;
+                overflow: elide;
+            }
             placeholder := Text {
                 y: root.text-y-nudge;
                 width: 100%;
@@ -240,12 +265,20 @@ export component MonoCheck inherits Rectangle {
     in property <string> tooltip;
     in property <bool> tooltip-above: false;
     in property <length> control-height: Theme.row-height;
+    // Edge of the square check glyph. Defaults to 16px (today's fixed size); the
+    // graph's native property rows scale it with the canvas zoom so the checkbox
+    // stays proportional to the node body.
+    in property <length> box-size: 16px;
+    // When false the check's TouchArea is disabled, so it neither reacts to a
+    // click nor swallows a canvas gesture from the surface below it. Defaults
+    // true, leaving every existing checkbox call site interactive.
+    in property <bool> interactive: true;
     callback toggled(bool);
 
     property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.text;
 
     height: root.control-height;
-    min-width: root.text == "" ? 18px : 86px;
+    min-width: root.text == "" ? root.box-size + 2px : 86px;
     horizontal-stretch: 0;
     border-radius: Theme.control-radius;
     background: root.enabled && touch.has-hover ? Theme.hover-bg : transparent;
@@ -258,25 +291,25 @@ export component MonoCheck inherits Rectangle {
         // float the content to the middle.
         alignment: start;
         Rectangle {
-            width: 16px;
-            height: 16px;
+            width: root.box-size;
+            height: root.box-size;
             y: (parent.height - self.height) / 2;
             background: transparent;
             Rectangle {
-                width: 8px;
-                height: 8px;
-                x: 4px;
-                y: 4px;
+                width: root.box-size / 2;
+                height: root.box-size / 2;
+                x: root.box-size / 4;
+                y: root.box-size / 4;
                 border-width: 1px;
                 border-radius: 0px;
                 border-color: root.enabled ? Theme.text : Theme.dim-text.darker(0.15);
                 background: transparent;
                 Rectangle {
                     visible: root.checked;
-                    width: 2px;
-                    height: 2px;
-                    x: 3px;
-                    y: 3px;
+                    width: root.box-size / 8;
+                    height: root.box-size / 8;
+                    x: root.box-size * 3 / 16;
+                    y: root.box-size * 3 / 16;
                     background: root.enabled ? Theme.text : Theme.dim-text.darker(0.15);
                 }
             }
@@ -290,6 +323,7 @@ export component MonoCheck inherits Rectangle {
     }
 
     touch := TouchArea {
+        enabled: root.enabled && root.interactive;
         mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
         clicked => {
             if (root.enabled) {
@@ -594,6 +628,11 @@ export component FlatSlider inherits Rectangle {
     in property <length> control-height: Theme.field-height;
     // Decimal places for the inline editor's prefill formatting.
     in property <int> precision: 3;
+    // When false the scrub/edit TouchArea is disabled, so the slider keeps its
+    // enabled look but never grabs a pointer from the canvas beneath it. Defaults
+    // true; the graph's native property rows set it false until their commit
+    // wiring lands.
+    in property <bool> interactive: true;
     // Fired once per gesture, on release / inline commit, with the clamped value.
     callback edited(float);
 
@@ -659,8 +698,9 @@ export component FlatSlider inherits Rectangle {
     }
 
     touch := TouchArea {
-        // Disabled while editing so the inline field owns every pointer.
-        enabled: root.enabled && !root.editing;
+        // Disabled while editing so the inline field owns every pointer, and while
+        // non-interactive so the slider never intercepts a canvas gesture.
+        enabled: root.enabled && !root.editing && root.interactive;
         mouse-cursor: self.enabled ? MouseCursor.ew-resize : MouseCursor.default;
         // Scrub: stream the LOCAL preview only -- never edited() here. Committing
         // mid-drag would rebuild the consumer's rows and destroy this capture.
