@@ -2908,6 +2908,328 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_create")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_create_native(Entity entity, ulong script_type_id, ulong attachment_identity, IntPtr graph_ptr, int graph_len, IntPtr out_handle);
+
+    internal static StatusCode acacia_behavior_create(Entity entity, ulong script_type_id, ulong attachment_identity, IntPtr graph_ptr, int graph_len, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_create_native(entity, script_type_id, attachment_identity, graph_ptr, graph_len, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_create_native(entity, script_type_id, attachment_identity, graph_ptr, graph_len, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_create", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_destroy")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_destroy_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle);
+
+    internal static StatusCode acacia_behavior_destroy(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_destroy_native(entity, script_type_id, attachment_identity, handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_destroy_native(entity, script_type_id, attachment_identity, handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_destroy", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_tick")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_tick_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, float delta_time, IntPtr out_yield);
+
+    internal static StatusCode acacia_behavior_tick(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, float delta_time, IntPtr out_yield)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_tick_native(entity, script_type_id, attachment_identity, handle, delta_time, out_yield);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_tick_native(entity, script_type_id, attachment_identity, handle, delta_time, out_yield);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_tick", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_resume_condition")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_resume_condition_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, byte value, IntPtr out_yield);
+
+    internal static StatusCode acacia_behavior_resume_condition(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, byte value, IntPtr out_yield)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_resume_condition_native(entity, script_type_id, attachment_identity, handle, value, out_yield);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_resume_condition_native(entity, script_type_id, attachment_identity, handle, value, out_yield);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_resume_condition", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_resume_task")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_resume_task_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, byte status, IntPtr out_yield);
+
+    internal static StatusCode acacia_behavior_resume_task(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, byte status, IntPtr out_yield)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_resume_task_native(entity, script_type_id, attachment_identity, handle, status, out_yield);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_resume_task_native(entity, script_type_id, attachment_identity, handle, status, out_yield);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_resume_task", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_resume_action")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_resume_action_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, IntPtr out_yield);
+
+    internal static StatusCode acacia_behavior_resume_action(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, IntPtr out_yield)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_resume_action_native(entity, script_type_id, attachment_identity, handle, out_yield);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_resume_action_native(entity, script_type_id, attachment_identity, handle, out_yield);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_resume_action", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_continue_event")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_continue_event_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, IntPtr out_yield);
+
+    internal static StatusCode acacia_behavior_continue_event(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, IntPtr out_yield)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_continue_event_native(entity, script_type_id, attachment_identity, handle, out_yield);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_continue_event_native(entity, script_type_id, attachment_identity, handle, out_yield);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_continue_event", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_cancel")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_cancel_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle);
+
+    internal static StatusCode acacia_behavior_cancel(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_cancel_native(entity, script_type_id, attachment_identity, handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_cancel_native(entity, script_type_id, attachment_identity, handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_cancel", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_reset")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_reset_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, IntPtr out_yield);
+
+    internal static StatusCode acacia_behavior_reset(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, IntPtr out_yield)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_reset_native(entity, script_type_id, attachment_identity, handle, out_yield);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_reset_native(entity, script_type_id, attachment_identity, handle, out_yield);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_reset", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_force_state")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_force_state_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, IntPtr region_ptr, int region_len, IntPtr state_ptr, int state_len, IntPtr out_yield);
+
+    internal static StatusCode acacia_behavior_force_state(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, IntPtr region_ptr, int region_len, IntPtr state_ptr, int state_len, IntPtr out_yield)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_force_state_native(entity, script_type_id, attachment_identity, handle, region_ptr, region_len, state_ptr, state_len, out_yield);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_force_state_native(entity, script_type_id, attachment_identity, handle, region_ptr, region_len, state_ptr, state_len, out_yield);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_force_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_swap")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_swap_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, IntPtr graph_ptr, int graph_len, byte preserve_state, IntPtr out_yield);
+
+    internal static StatusCode acacia_behavior_swap(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, IntPtr graph_ptr, int graph_len, byte preserve_state, IntPtr out_yield)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_swap_native(entity, script_type_id, attachment_identity, handle, graph_ptr, graph_len, preserve_state, out_yield);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_swap_native(entity, script_type_id, attachment_identity, handle, graph_ptr, graph_len, preserve_state, out_yield);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_swap", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_get_state")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_get_state_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, IntPtr out_state);
+
+    internal static StatusCode acacia_behavior_get_state(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, IntPtr out_state)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_get_state_native(entity, script_type_id, attachment_identity, handle, out_state);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_get_state_native(entity, script_type_id, attachment_identity, handle, out_state);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_get_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_snapshot_len")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_snapshot_len_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, IntPtr out_len);
+
+    internal static StatusCode acacia_behavior_snapshot_len(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_snapshot_len_native(entity, script_type_id, attachment_identity, handle, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_snapshot_len_native(entity, script_type_id, attachment_identity, handle, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_snapshot_len", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_behavior_snapshot_copy")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_behavior_snapshot_copy_native(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, IntPtr buffer, int buffer_len, IntPtr out_written);
+
+    internal static StatusCode acacia_behavior_snapshot_copy(Entity entity, ulong script_type_id, ulong attachment_identity, ulong handle, IntPtr buffer, int buffer_len, IntPtr out_written)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_behavior_snapshot_copy_native(entity, script_type_id, attachment_identity, handle, buffer, buffer_len, out_written);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_behavior_snapshot_copy_native(entity, script_type_id, attachment_identity, handle, buffer, buffer_len, out_written);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Behavior", FfiCallMode.Direct, "acacia_behavior_snapshot_copy", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the Camera3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_get")]

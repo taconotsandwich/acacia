@@ -48,6 +48,37 @@ typedef struct acacia_audio_source {
     uint8_t is_playing;
 } acacia_audio_source;
 
+typedef struct acacia_behavior_yield {
+    uint64_t graph_revision;
+    uint32_t leaf_index;
+    uint32_t region_index;
+    int32_t from_state;
+    uint32_t to_state;
+    int32_t priority;
+    uint8_t kind;
+    uint8_t status;
+    uint8_t leaf_kind;
+    uint8_t just_entered;
+    uint8_t forced;
+    uint8_t reserved0;
+    uint8_t reserved1;
+    uint8_t reserved2;
+} acacia_behavior_yield;
+
+typedef struct acacia_behavior_state {
+    uint64_t graph_revision;
+    int32_t current_state;
+    int32_t previous_state;
+    uint8_t status;
+    uint8_t reserved0;
+    uint8_t reserved1;
+    uint8_t reserved2;
+    uint8_t reserved3;
+    uint8_t reserved4;
+    uint8_t reserved5;
+    uint8_t reserved6;
+} acacia_behavior_state;
+
 typedef uint8_t acacia_projection_type;
 #define ACACIA_PROJECTION_TYPE_PERSPECTIVE 0
 #define ACACIA_PROJECTION_TYPE_ORTHOGRAPHIC 1
@@ -886,6 +917,20 @@ acacia_status_code acacia_audio_source3d_get(acacia_entity entity, acacia_audio_
 acacia_status_code acacia_audio_source3d_set(acacia_entity entity, const acacia_audio_source* data);
 acacia_status_code acacia_audio_source2d_get(acacia_entity entity, acacia_audio_source* out);
 acacia_status_code acacia_audio_source2d_set(acacia_entity entity, const acacia_audio_source* data);
+acacia_status_code acacia_behavior_create(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, const uint8_t* graph_ptr, int32_t graph_len, uint64_t* out_handle);
+acacia_status_code acacia_behavior_destroy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
+acacia_status_code acacia_behavior_tick(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, float delta_time, acacia_behavior_yield* out_yield);
+acacia_status_code acacia_behavior_resume_condition(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, uint8_t value, acacia_behavior_yield* out_yield);
+acacia_status_code acacia_behavior_resume_task(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, uint8_t status, acacia_behavior_yield* out_yield);
+acacia_status_code acacia_behavior_resume_action(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, acacia_behavior_yield* out_yield);
+acacia_status_code acacia_behavior_continue_event(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, acacia_behavior_yield* out_yield);
+acacia_status_code acacia_behavior_cancel(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle);
+acacia_status_code acacia_behavior_reset(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, acacia_behavior_yield* out_yield);
+acacia_status_code acacia_behavior_force_state(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, const uint8_t* region_ptr, int32_t region_len, const uint8_t* state_ptr, int32_t state_len, acacia_behavior_yield* out_yield);
+acacia_status_code acacia_behavior_swap(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, const uint8_t* graph_ptr, int32_t graph_len, uint8_t preserve_state, acacia_behavior_yield* out_yield);
+acacia_status_code acacia_behavior_get_state(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, acacia_behavior_state* out_state);
+acacia_status_code acacia_behavior_snapshot_len(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, int32_t* out_len);
+acacia_status_code acacia_behavior_snapshot_copy(acacia_entity entity, uint64_t script_type_id, uint64_t attachment_identity, uint64_t handle, uint8_t* buffer, int32_t buffer_len, int32_t* out_written);
 acacia_status_code acacia_camera3d_get(acacia_entity entity, acacia_camera3_d* out);
 acacia_status_code acacia_camera3d_set(acacia_entity entity, const acacia_camera3_d* data);
 acacia_status_code acacia_camera3d_get_main(acacia_entity* out);
