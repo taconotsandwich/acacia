@@ -10,6 +10,7 @@ members = [
     "crates/acacia-loader",
     "crates/acacia-asset",
     "crates/acacia-storage",
+    "crates/acacia-behavior",
     "crates/acacia-mesh",
     "crates/acacia-image",
     "crates/acacia-shader",

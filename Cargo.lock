@@ -149,6 +149,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-behavior"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-scripting-core",
+ "thiserror 2.0.18",
+]
+
+[[package]]
 name = "acacia-bindgen"
 version = "0.1.0"
 dependencies = [
@@ -1229,6 +1240,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-app",
  "acacia-audio",
+ "acacia-behavior",
  "acacia-cloth",
  "acacia-core",
  "acacia-dylib",
@@ -1365,6 +1377,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-audio",
+ "acacia-behavior",
  "acacia-cloth",
  "acacia-collections",
  "acacia-console",

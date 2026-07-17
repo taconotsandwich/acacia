@@ -30,7 +30,7 @@ public class BehaviorAlternationTests
         // Body BT ticks the DoWork task.
         builder.Bt("WorkTree").Root(Task("DoWork"));
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
 
         runner.Tick(0.1f); // enter Working, body created
         Assert.Equal("Working", runner.CurrentState);
@@ -57,7 +57,7 @@ public class BehaviorAlternationTests
         root.Transition("Attempting", "Failed", on: LayerStatus.Failure);
         builder.Bt("AttemptTree").Root(Task("TryWork"));
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
         runner.Tick(0.1f);
         runner.Tick(0.1f);
         Assert.Equal("Attempting", runner.CurrentState);
@@ -85,7 +85,7 @@ public class BehaviorAlternationTests
         sub.State("Finished", terminal: LayerStatus.Success);
         sub.Transition("Active", "Finished", condition: "Advance");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
 
         runner.Tick(0.1f); // sub enters Active (non-terminal -> Running)
         Assert.Equal(LayerStatus.Running, runner.Status);
@@ -112,7 +112,7 @@ public class BehaviorAlternationTests
         sub.State("Dead", terminal: LayerStatus.Failure);
         sub.Transition("Alive", "Dead", condition: "Die");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
         runner.Tick(0.1f);
         Assert.Equal(LayerStatus.Running, runner.Status);
 
@@ -138,7 +138,7 @@ public class BehaviorAlternationTests
         inner.State("B");
         inner.Transition("A", "B", condition: "InnerGo");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
         var innerChanges = new List<(string Region, string? From, string To)>();
         runner.OnStateChanged += (_, e) =>
         {
@@ -172,7 +172,7 @@ public class BehaviorAlternationTests
         root.Transition("Busy", "Idle", condition: "Leave");
         builder.Bt("BusyTree").Root(Task("BodyTask"));
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
         runner.OnLeafAbort += aborted.Add;
 
         runner.Tick(0.1f); // enter Busy, body task running
@@ -198,7 +198,7 @@ public class BehaviorAlternationTests
         inner.State("A");
         inner.State("B");
 
-        var runner = new BehaviorRunner(builder.Build(), leaves);
+        var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
         runner.Tick(0.1f);
 
         runner.ForceState("Inner", "B");

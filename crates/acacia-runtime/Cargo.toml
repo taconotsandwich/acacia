@@ -186,6 +186,7 @@ acacia-storage = [
 ]
 acacia-behavior = [
     "acacia-core",
+    "dep:acacia-behavior",
     "acacia-script-cs?/acacia-behavior",
 ]
 acacia-collections = [
@@ -241,6 +242,7 @@ uuid.workspace = true
 glam.workspace = true
 xxhash-rust.workspace = true
 acacia-animation = { path = "../acacia-animation", optional = true }
+acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth-runtime = { package = "acacia-cloth", path = "../acacia-cloth", default-features = false, optional = true }
 acacia-gpu = { path = "../acacia-gpu", optional = true }

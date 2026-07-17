@@ -2,6 +2,10 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
+#[cfg(feature = "acacia-behavior")]
+use acacia_behavior::{
+    BehaviorGraph, BehaviorInstance, BehaviorOwner, BehaviorRuntimeSet, BehaviorVm, BtNodeKind,
+};
 use acacia_ecs::{Resource, World};
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr, with_world};
@@ -281,6 +285,43 @@ fn reload_detach_preserves_neutralized_native_fields() {
     );
 }
 
+#[cfg(feature = "acacia-behavior")]
+#[test]
+fn detach_removes_only_runtimes_owned_by_the_live_attachment() {
+    let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    reset_callback(false);
+    let (mut world, entity) = test_world();
+    let attachment_identity = world
+        .resource::<ManagedScriptStore>()
+        .get(entity, TYPE_ID)
+        .expect("live test script")
+        .attachment_identity();
+    let owner = BehaviorOwner::new(entity, TYPE_ID.0, attachment_identity);
+    let survivor_owner = BehaviorOwner::new(entity, TYPE_ID.0, attachment_identity + 1);
+    world.register_clonable_component::<BehaviorRuntimeSet>("BehaviorRuntimeSet");
+    let vm = detach_behavior_vm();
+    let mut runtimes = BehaviorRuntimeSet::default();
+    let removed = runtimes.insert(BehaviorInstance::new(owner, vm.clone()));
+    let survivor = runtimes.insert(BehaviorInstance::new(survivor_owner, vm));
+    world.add_component(entity, runtimes);
+
+    assert_eq!(
+        detach_from_world(
+            &mut world,
+            FfiEntity::from(entity),
+            FfiScriptTypeId(TYPE_ID.0),
+            true,
+        ),
+        StatusCode::Ok
+    );
+
+    let runtimes = world
+        .get_component::<BehaviorRuntimeSet>(entity)
+        .expect("unrelated behavior owner survives detach");
+    assert!(runtimes.get(removed).is_none());
+    assert!(runtimes.get(survivor).is_some());
+}
+
 #[test]
 fn active_dispatch_hides_retiring_attachment_until_deferred_detach_completes() {
     let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
@@ -322,4 +363,38 @@ fn active_dispatch_hides_retiring_attachment_until_deferred_detach_completes() {
         .resource::<ManagedScriptStore>()
         .contains(entity, TYPE_ID));
     assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 1);
+}
+
+#[cfg(feature = "acacia-behavior")]
+fn detach_behavior_vm() -> BehaviorVm {
+    BehaviorVm::new(
+        BehaviorGraph::from_runtime_bytes(&detach_behavior_graph())
+            .expect("compile detach behavior graph"),
+    )
+}
+
+#[cfg(feature = "acacia-behavior")]
+fn detach_behavior_graph() -> Vec<u8> {
+    let mut bytes = b"ACBG".to_vec();
+    bytes.extend_from_slice(&1_u16.to_le_bytes());
+    bytes.extend_from_slice(&0_u16.to_le_bytes());
+    bytes.push(0);
+    push_behavior_string(&mut bytes, "Root");
+    bytes.extend_from_slice(&1_u32.to_le_bytes());
+    push_behavior_string(&mut bytes, "Root");
+    bytes.push(1);
+    bytes.push(BtNodeKind::Wait as u8);
+    bytes.push(0);
+    bytes.push(0);
+    bytes.push(0);
+    bytes.extend_from_slice(&(-1_i32).to_le_bytes());
+    bytes.extend_from_slice(&0_f32.to_le_bytes());
+    bytes.extend_from_slice(&0_u32.to_le_bytes());
+    bytes
+}
+
+#[cfg(feature = "acacia-behavior")]
+fn push_behavior_string(bytes: &mut Vec<u8>, value: &str) {
+    bytes.extend_from_slice(&(value.len() as u32).to_le_bytes());
+    bytes.extend_from_slice(value.as_bytes());
 }

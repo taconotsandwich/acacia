@@ -77,6 +77,8 @@ public sealed class BehaviorSnapshot
         IReadOnlyList<BtNodeStatus> nodeStatuses,
         IReadOnlyList<ActiveDelayTimer> activeDelays)
     {
+        BehaviorGuards.RequireOptionalName(currentState, nameof(currentState));
+        BehaviorGuards.RequireOptionalName(previousState, nameof(previousState));
         BehaviorGuards.RequireLayerStatus(status, nameof(status));
         ArgumentNullException.ThrowIfNull(activePath);
         activePath = BehaviorGuards.CopyNameList(activePath, nameof(activePath));

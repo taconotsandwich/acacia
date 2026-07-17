@@ -510,6 +510,9 @@ fn csharp_function_package(function: &FunctionDesc) -> Option<&str> {
 
 fn csharp_package_condition(package: &str) -> Option<&'static str> {
     match package {
+        "acacia-behavior" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR",
+        ),
         "acacia-animation" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION",
         ),
@@ -674,6 +677,7 @@ fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'static str> {
     };
 
     match name {
+        "FfiBehaviorYield" | "FfiBehaviorState" => Some("acacia-behavior"),
         "FfiAudioSource" => Some("acacia-audio"),
         "CameraClearMode" => Some("acacia-render"),
         "ProjectionType"
@@ -1409,6 +1413,53 @@ mod tests {
         ));
         assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_particle_emitter_get\")]"
+        ));
+    }
+
+    #[test]
+    fn behavior_bindings_use_library_import_package_guards() {
+        let model = ApiModel::load_str(
+            r#"
+            ffi_group = "Behavior"
+
+            [[types]]
+            name = "u8"
+            kind = "primitive"
+
+            [[types]]
+            name = "StatusCode"
+            kind = "primitive"
+
+            [[types]]
+            name = "BehaviorYield"
+            kind = "struct"
+            generate_ffi = true
+            csharp_name = "FfiBehaviorYield"
+            fields = [{ name = "kind", type = "u8" }]
+
+            [[functions]]
+            name = "acacia_behavior_cancel"
+            returns = "StatusCode"
+        "#,
+        )
+        .unwrap();
+
+        let methods = emit_csharp_native_methods(&model);
+        let (_, method_content) = &methods[0];
+        assert!(method_content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_behavior_cancel\")]"
+        ));
+        assert!(method_content
+            .contains("[UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]"));
+        assert!(!method_content.contains("[DllImport("));
+        assert!(method_content.contains(
+            "FfiCallProfiler.Record(\"Behavior\", FfiCallMode.Direct, \"acacia_behavior_cancel\""
+        ));
+
+        let types = emit_csharp_ffi_types(&model);
+        let (_, type_content) = &types[0];
+        assert!(type_content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR\n[StructLayout(LayoutKind.Sequential)]\ninternal struct FfiBehaviorYield"
         ));
     }
 

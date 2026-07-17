@@ -235,11 +235,24 @@ public abstract class AgentBrain : AcaciaScript, IUpdate
         }
 
         var previousAsset = _activeAsset;
+        ulong previousRevision = _runner.ActiveGraphRevision;
 
-        // SwapGraph re-binds the descriptor against the existing LeafTable in place. The candidate was
-        // validated against the same table at request time, so any rejection here is a real invariant
-        // violation and must propagate to the caller instead of being hidden.
-        _runner.SwapGraph(pending.Asset.Descriptor!, pending.PreserveState);
+        // The candidate asset and ordinal bindings were prepared at request time. Native execution
+        // keeps old mappings through abort events, then activates these mappings with the new revision.
+        try
+        {
+            _runner.SwapGraph(pending.Asset, pending.Table, pending.PreserveState);
+        }
+        catch
+        {
+            if (_runner.ActiveGraphRevision != previousRevision)
+            {
+                _graph = pending.Ref;
+                _activeAsset = pending.Asset;
+            }
+
+            throw;
+        }
 
         _graph = pending.Ref;
         _activeAsset = pending.Asset;
@@ -252,9 +265,11 @@ public abstract class AgentBrain : AcaciaScript, IUpdate
         // there is no prior runtime to preserve. State preservation across graphs is handled by the
         // deferred SwapGraph path (which honors preserveState on the running instance).
         var previousAsset = _activeAsset;
-        _runner = new BehaviorRunner(asset.Descriptor!, table);
+        var previousRunner = _runner;
+        _runner = new BehaviorRunner(this, asset, table);
         _activeAsset = asset;
         RebindRunnerEvents();
+        previousRunner?.Dispose();
 
         if (raiseEvent)
         {
@@ -270,8 +285,8 @@ public abstract class AgentBrain : AcaciaScript, IUpdate
             return;
         }
 
-        // Events are bound once per runner instance. A new runner (construction or post-swap) needs
-        // fresh forwarding handlers; old runners are discarded so their handlers go with them.
+        // Events are bound once per runner instance. Native graph swaps retain this runner and its
+        // handlers; only first adoption constructs and binds a new runner.
         runner.OnStateChanged += ForwardStateChanged;
         runner.OnLeafAbort += ForwardLeafAbort;
     }

@@ -29,6 +29,45 @@ internal struct FfiAudioSource
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiBehaviorYield
+{
+    public ulong GraphRevision;
+    public uint LeafIndex;
+    public uint RegionIndex;
+    public int FromState;
+    public uint ToState;
+    public int Priority;
+    public byte Kind;
+    public byte Status;
+    public byte LeafKind;
+    public byte JustEntered;
+    public byte Forced;
+    public byte Reserved0;
+    public byte Reserved1;
+    public byte Reserved2;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiBehaviorState
+{
+    public ulong GraphRevision;
+    public int CurrentState;
+    public int PreviousState;
+    public byte Status;
+    public byte Reserved0;
+    public byte Reserved1;
+    public byte Reserved2;
+    public byte Reserved3;
+    public byte Reserved4;
+    public byte Reserved5;
+    public byte Reserved6;
+}
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
 public enum ProjectionType : byte
 {

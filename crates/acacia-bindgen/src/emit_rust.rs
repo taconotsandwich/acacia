@@ -328,6 +328,9 @@ fn retainable_package(package: &str) -> Option<&str> {
 }
 
 pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
+    if name.starts_with("acacia_behavior") {
+        return Some("acacia-behavior");
+    }
     if name.starts_with("acacia_window") || name.starts_with("acacia_windows") {
         return Some("acacia-window");
     }
@@ -750,6 +753,35 @@ mod tests {
         assert!(output.contains(
             "#[cfg(all(feature = \"acacia-animation\", feature = \"acacia-render2d\"))]\n    black_box(acacia_animator2d_play as *const () as usize);"
         ));
+    }
+
+    #[test]
+    fn behavior_exports_infer_behavior_package() {
+        let model = ApiModel::load_str(
+            r#"
+            [[types]]
+            name = "void"
+            kind = "primitive"
+
+            [[types]]
+            name = "StatusCode"
+            kind = "primitive"
+
+            [[functions]]
+            name = "acacia_behavior_cancel"
+            returns = "StatusCode"
+        "#,
+        )
+        .unwrap();
+        let output = emit_rust_ffi_retain(&model);
+
+        assert!(output.contains(
+            "#[cfg(feature = \"acacia-behavior\")]\n        fn acacia_behavior_cancel();"
+        ));
+        assert_eq!(
+            inferred_ffi_package("acacia_behavior_cancel"),
+            Some("acacia-behavior")
+        );
     }
 
     #[test]

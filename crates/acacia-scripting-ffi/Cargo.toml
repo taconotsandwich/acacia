@@ -110,7 +110,10 @@ acacia-storage = [
     "acacia-core",
     "dep:acacia-storage",
 ]
-acacia-behavior = ["acacia-core"]
+acacia-behavior = [
+    "acacia-core",
+    "dep:acacia-behavior",
+]
 acacia-collections = [
     "acacia-core",
     "dep:acacia-collections",
@@ -142,6 +145,7 @@ acacia-asset = { path = "../acacia-asset" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-core = { path = "../acacia-core" }
 acacia-animation = { path = "../acacia-animation", optional = true }
+acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-audio = { path = "../acacia-audio", optional = true }

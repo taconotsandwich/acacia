@@ -194,6 +194,34 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_voice_set_volume();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_stop();
+        #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_cancel();
+        #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_continue_event();
+        #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_create();
+        #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_destroy();
+        #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_force_state();
+        #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_get_state();
+        #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_reset();
+        #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_resume_action();
+        #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_resume_condition();
+        #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_resume_task();
+        #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_snapshot_copy();
+        #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_snapshot_len();
+        #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_swap();
+        #[cfg(feature = "acacia-behavior")]
+        fn acacia_behavior_tick();
         #[cfg(feature = "acacia-render3d")]
         fn acacia_billboard_renderer_get();
         #[cfg(feature = "acacia-render3d")]
@@ -1815,6 +1843,34 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_voice_set_volume as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_stop as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_cancel as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_continue_event as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_create as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_destroy as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_force_state as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_get_state as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_reset as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_resume_action as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_resume_condition as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_resume_task as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_snapshot_copy as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_snapshot_len as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_swap as *const () as usize);
+    #[cfg(feature = "acacia-behavior")]
+    black_box(acacia_behavior_tick as *const () as usize);
     #[cfg(feature = "acacia-render3d")]
     black_box(acacia_billboard_renderer_get as *const () as usize);
     #[cfg(feature = "acacia-render3d")]
