@@ -600,58 +600,69 @@ pub(crate) fn collect_script_tables(
                 scripts.insert(script_name.to_owned(), toml::Value::Table(fields));
                 continue;
             }
-            let toml_str = std::str::from_utf8(blob).map_err(|error| {
-                pending_script_storage_error(
-                    node_id,
-                    script_name,
-                    strict_reference_graph,
-                    format!("pending script owner {script_name:?} is not valid UTF-8: {error}"),
-                )
-            })?;
-            match toml::from_str::<toml::Value>(&toml_str) {
-                Ok(mut value) => {
-                    let enabled = pending_enabled
-                        && value
-                            .as_table()
-                            .map(crate::file::script_table_enabled)
-                            .unwrap_or(true);
-                    let entry = field_map.and_then(|field_map| field_map.get_by_name(script_name));
-                    if let (Some(entry), Some(table)) = (entry, value.as_table()) {
-                        let normalized = canonicalize_authored_script_table(table, entry).map_err(
-                            |message| NodeError::ScriptFieldAlias {
-                                script: script_name.to_owned(),
-                                message,
-                            },
-                        )?;
-                        value = toml::Value::Table(normalized);
-                    }
-                    if let Some(active) = scripts.get_mut(script_name) {
-                        if let (Some(active), Some(authored)) =
-                            (active.as_table_mut(), value.as_table())
-                        {
-                            match entry {
-                                Some(entry) => {
-                                    merge_active_authored_script_table(active, authored, entry)
-                                }
-                                None => merge_unknown_table_entries(active, authored),
-                            }
-                        }
-                        continue;
-                    }
-                    if let Some(table) = value.as_table_mut() {
-                        set_script_table_enabled(table, enabled);
-                    }
-                    scripts.insert(script_name.to_owned(), value);
-                }
-                Err(error) => {
-                    return Err(pending_script_storage_error(
+            let mut value = if crate::node_instance::is_native_script_name(script_name) {
+                // Native (Rust) fields are staged as compact TLV; decode them
+                // back to a table rather than parsing TOML text.
+                let table = acacia_scripting_core::field_tlv::decode_to_toml_table(blob).map_err(
+                    |error| {
+                        pending_script_storage_error(
+                            node_id,
+                            script_name,
+                            strict_reference_graph,
+                            format!(
+                                "pending native script owner {script_name:?} has an undecodable field payload: {error}"
+                            ),
+                        )
+                    },
+                )?;
+                toml::Value::Table(table)
+            } else {
+                let toml_str = std::str::from_utf8(blob).map_err(|error| {
+                    pending_script_storage_error(
+                        node_id,
+                        script_name,
+                        strict_reference_graph,
+                        format!("pending script owner {script_name:?} is not valid UTF-8: {error}"),
+                    )
+                })?;
+                toml::from_str::<toml::Value>(toml_str).map_err(|error| {
+                    pending_script_storage_error(
                         node_id,
                         script_name,
                         strict_reference_graph,
                         format!("pending script owner {script_name:?} has invalid TOML: {error}"),
-                    ));
-                }
+                    )
+                })?
+            };
+            let enabled = pending_enabled
+                && value
+                    .as_table()
+                    .map(crate::file::script_table_enabled)
+                    .unwrap_or(true);
+            let entry = field_map.and_then(|field_map| field_map.get_by_name(script_name));
+            if let (Some(entry), Some(table)) = (entry, value.as_table()) {
+                let normalized =
+                    canonicalize_authored_script_table(table, entry).map_err(|message| {
+                        NodeError::ScriptFieldAlias {
+                            script: script_name.to_owned(),
+                            message,
+                        }
+                    })?;
+                value = toml::Value::Table(normalized);
             }
+            if let Some(active) = scripts.get_mut(script_name) {
+                if let (Some(active), Some(authored)) = (active.as_table_mut(), value.as_table()) {
+                    match entry {
+                        Some(entry) => merge_active_authored_script_table(active, authored, entry),
+                        None => merge_unknown_table_entries(active, authored),
+                    }
+                }
+                continue;
+            }
+            if let Some(table) = value.as_table_mut() {
+                set_script_table_enabled(table, enabled);
+            }
+            scripts.insert(script_name.to_owned(), value);
         }
     }
 

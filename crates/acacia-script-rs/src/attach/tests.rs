@@ -92,7 +92,10 @@ fn world_for(
 fn stage(world: &mut World, entity: Entity, scripts: &[(&str, &[u8], bool)]) {
     let mut pending = PendingScriptFields::default();
     for (name, blob, enabled) in scripts {
-        pending.insert_authored_with_enabled((*name).to_string(), blob.to_vec(), *enabled);
+        // Native fields are authored as TOML here but staged as the TLV the
+        // runtime consumes; managed blobs pass through as TOML.
+        let bytes = crate::test_support::authored_fields_blob(name, blob);
+        pending.insert_authored_with_enabled((*name).to_string(), bytes, *enabled);
     }
     world.add_component(entity, pending);
 }

@@ -977,20 +977,25 @@ fn load_parsed(
                     continue;
                 };
                 let enabled = script_table_enabled(script_table);
-                match toml::to_string(&script_fields_without_metadata(script_table)) {
-                    Ok(s) => {
-                        pending.insert_authored_with_enabled(
-                            script_name.clone(),
-                            s.into_bytes(),
-                            enabled,
-                        );
+                let fields = script_fields_without_metadata(script_table);
+                let bytes = if crate::node_instance::is_native_script_name(script_name) {
+                    // Native (Rust) fields are staged as the same compact TLV the
+                    // packer produces, so attach never parses TOML for them.
+                    Some(acacia_scripting_core::field_tlv::encode_toml_table(&fields))
+                } else {
+                    match toml::to_string(&fields) {
+                        Ok(s) => Some(s.into_bytes()),
+                        Err(e) => {
+                            warnings.push(format!(
+                                "Failed to serialize script fields for {} on node {}: {}",
+                                script_name, node.id, e
+                            ));
+                            None
+                        }
                     }
-                    Err(e) => {
-                        warnings.push(format!(
-                            "Failed to serialize script fields for {} on node {}: {}",
-                            script_name, node.id, e
-                        ));
-                    }
+                };
+                if let Some(bytes) = bytes {
+                    pending.insert_authored_with_enabled(script_name.clone(), bytes, enabled);
                 }
             }
             if !pending.scripts.is_empty() {
@@ -1441,20 +1446,26 @@ fn instantiate_node_file_internal(
                 let enabled = script_table_enabled(script_table);
                 let mut value = toml::Value::Table(script_fields_without_metadata(script_table));
                 remap_node_ref_fields(world, script_name, &mut value, &authoring_to_new);
-                match toml::to_string(&value) {
-                    Ok(s) => {
-                        pending.insert_authored_with_enabled(
-                            script_name.clone(),
-                            s.into_bytes(),
-                            enabled,
-                        );
+                let bytes = if crate::node_instance::is_native_script_name(script_name) {
+                    // Native (Rust) fields are staged as compact TLV; `value`
+                    // stays a table across the (native-noop) ref remap.
+                    value
+                        .as_table()
+                        .map(acacia_scripting_core::field_tlv::encode_toml_table)
+                } else {
+                    match toml::to_string(&value) {
+                        Ok(s) => Some(s.into_bytes()),
+                        Err(e) => {
+                            warnings.push(format!(
+                                "Failed to serialize script fields for {} on node {}: {}",
+                                script_name, node.id, e
+                            ));
+                            None
+                        }
                     }
-                    Err(e) => {
-                        warnings.push(format!(
-                            "Failed to serialize script fields for {} on node {}: {}",
-                            script_name, node.id, e
-                        ));
-                    }
+                };
+                if let Some(bytes) = bytes {
+                    pending.insert_authored_with_enabled(script_name.clone(), bytes, enabled);
                 }
             }
             if !pending.scripts.is_empty() {

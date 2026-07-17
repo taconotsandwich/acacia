@@ -1,9 +1,20 @@
 //! Unit tests for [`FieldValue`] and [`field_deserialize_thunk`].
+//!
+//! Field values are authored as TOML for readability, then encoded to the TLV
+//! wire format the runtime actually stages, so these tests exercise the exact
+//! `authoring TOML -> binary -> strict read` path the pipeline runs.
 
 use super::*;
+use acacia_scripting_core::field_tlv::encode_toml_table;
+
+/// Author fields as TOML and encode them to the TLV payload the runtime stages.
+fn tlv(toml_text: &str) -> Vec<u8> {
+    let table: toml::Table = toml_text.parse().expect("valid TOML");
+    encode_toml_table(&table)
+}
 
 fn parse(toml_text: &str) -> AuthoredScriptFields {
-    AuthoredScriptFields::parse(toml_text.as_bytes()).expect("valid TOML")
+    AuthoredScriptFields::parse(&tlv(toml_text)).expect("valid TLV")
 }
 
 #[test]
@@ -82,7 +93,7 @@ fn run_thunk(payload: &[u8]) -> (DeserializeStatus, Demo) {
 
 #[test]
 fn thunk_applies_authored_fields_and_leaves_transient_default() {
-    let (status, demo) = run_thunk(b"speed = 4.5\nname = \"knob\"\ncount = 9\n");
+    let (status, demo) = run_thunk(&tlv("speed = 4.5\nname = \"knob\"\ncount = 9\n"));
     assert!(status.is_ok());
     assert_eq!(
         demo,
@@ -98,7 +109,7 @@ fn thunk_applies_authored_fields_and_leaves_transient_default() {
 #[test]
 fn thunk_keeps_defaults_for_unauthored_fields() {
     // Only `count` is authored; the others keep their Default.
-    let (status, demo) = run_thunk(b"count = 3\n");
+    let (status, demo) = run_thunk(&tlv("count = 3\n"));
     assert!(status.is_ok());
     assert_eq!(demo.speed, 0.0);
     assert_eq!(demo.name, "");
@@ -134,7 +145,7 @@ fn invalid_payload_reports_invalid_payload_status() {
 #[test]
 fn wrong_typed_field_reports_field_type_mismatch() {
     // `count` must be an integer; a string is a hard mismatch.
-    let (status, demo) = run_thunk(b"speed = 1.0\ncount = \"nope\"\n");
+    let (status, demo) = run_thunk(&tlv("speed = 1.0\ncount = \"nope\"\n"));
     assert_eq!(status, DeserializeStatus::FIELD_TYPE_MISMATCH);
     // `speed` was applied before `count` failed; the instance is partially
     // applied, which is why the router must drop (never attach) it.
@@ -290,8 +301,11 @@ fn default_fields_builder_serializes_a_defaults_table() {
     builder.field("target", &NodeRef::UNSET);
     let bytes = builder.finish();
 
-    // The payload is a valid TOML table decoding back to the recorded defaults.
-    let fields = AuthoredScriptFields::parse(bytes).expect("valid TOML");
+    // `DefaultFieldsBuilder` stays TOML (the native manifest consumes it as
+    // TOML text), so decode its output as TOML and route it through the same
+    // TOML -> TLV bridge the loader uses before strict-reading.
+    let text = std::str::from_utf8(bytes).expect("builder emits UTF-8 TOML");
+    let fields = parse(text);
     assert_eq!(
         <f32 as FieldValue>::read_authored(&fields, "speed").unwrap(),
         Some(2.5)

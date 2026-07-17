@@ -2401,11 +2401,23 @@ speed = 9
         .scripts
         .get("game::Enemy")
         .expect("native script name preserved");
-    let text = std::str::from_utf8(blob).unwrap();
-    assert!(text.contains("speed = 9"), "override applied: {text}");
+    // Native fields stage as compact TLV (never TOML text): the payload decodes
+    // through the field codec, and the same bytes are not parseable as TOML.
     assert!(
-        text.contains("health = 100"),
-        "prototype field kept: {text}"
+        acacia_scripting_core::field_tlv::decode_fields(blob).is_ok(),
+        "native fields must be a valid TLV payload, not TOML text"
+    );
+    let fields = acacia_scripting_core::field_tlv::decode_to_toml_table(blob)
+        .expect("native fields decode from TLV");
+    assert_eq!(
+        fields.get("speed").and_then(toml::Value::as_integer),
+        Some(9),
+        "override applied: {fields:?}"
+    );
+    assert_eq!(
+        fields.get("health").and_then(toml::Value::as_integer),
+        Some(100),
+        "prototype field kept: {fields:?}"
     );
 }
 

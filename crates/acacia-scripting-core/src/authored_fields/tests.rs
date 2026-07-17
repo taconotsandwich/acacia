@@ -1,9 +1,15 @@
 //! Strict-reading tests for [`AuthoredScriptFields`].
+//!
+//! Field values are authored as TOML for readability, then encoded to the TLV
+//! wire format the runtime actually stages - so these tests exercise the exact
+//! `authoring TOML -> binary -> strict read` path the pipeline runs.
 
 use super::*;
+use crate::field_tlv::encode_toml_table;
 
 fn fields(toml_text: &str) -> AuthoredScriptFields {
-    AuthoredScriptFields::parse(toml_text.as_bytes()).expect("valid TOML")
+    let table: toml::Table = toml_text.parse().expect("valid TOML");
+    AuthoredScriptFields::parse(&encode_toml_table(&table)).expect("valid TLV")
 }
 
 #[test]
@@ -24,14 +30,19 @@ fn absent_field_is_none_not_error() {
 }
 
 #[test]
-fn non_utf8_blob_is_invalid_payload() {
+fn corrupt_blob_is_invalid_payload() {
+    // A non-empty blob whose first byte is not the TLV version is undecodable.
     let err = AuthoredScriptFields::parse(&[0xff, 0xfe]).unwrap_err();
     assert!(matches!(err, AuthoredFieldError::InvalidPayload(_)));
 }
 
 #[test]
-fn malformed_toml_is_invalid_payload() {
-    let err = AuthoredScriptFields::parse(b"this is = = not toml").unwrap_err();
+fn truncated_blob_is_invalid_payload() {
+    // A well-formed payload with its tail lopped off must be rejected, never
+    // read partially.
+    let mut good = encode_toml_table(&"a = 1\nb = \"hi\"\n".parse::<toml::Table>().unwrap());
+    good.pop();
+    let err = AuthoredScriptFields::parse(&good).unwrap_err();
     assert!(matches!(err, AuthoredFieldError::InvalidPayload(_)));
 }
 
@@ -73,7 +84,7 @@ fn integer_out_of_range_is_a_hard_error() {
 }
 
 #[test]
-fn wrong_toml_kind_is_a_hard_error() {
+fn wrong_kind_is_a_hard_error() {
     let f = fields("a = \"not an int\"\n");
     let err = f.read_i32("a").unwrap_err();
     match err {
