@@ -9,5 +9,9 @@ mod vm;
 pub use ecs::{
     BehaviorInstance, BehaviorInstanceId, BehaviorOwner, BehaviorPlugin, BehaviorRuntimeSet,
 };
-pub use model::{AbortPolicy, LayerStatus, LeafKind, ParallelPolicy, RegionKind};
+pub use graph::{
+    BehaviorGraph, BtNode, FsmRegion, FsmState, FsmTransition, GraphError, LeafId, LeafRequirement,
+    Region, RegionBody, RegionId, StateId,
+};
+pub use model::{AbortPolicy, BtNodeKind, LayerStatus, LeafKind, ParallelPolicy, RegionKind};
 pub use vm::{BehaviorVm, LeafRequest, LeafResult, VmError, VmYield};

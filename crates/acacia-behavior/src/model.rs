@@ -39,3 +39,20 @@ pub enum LeafKind {
     Task = 1,
     Action = 2,
 }
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[repr(u8)]
+pub enum BtNodeKind {
+    Sequence = 0,
+    Selector = 1,
+    Parallel = 2,
+    Invert = 3,
+    Repeat = 4,
+    Cooldown = 5,
+    Timeout = 6,
+    Guard = 7,
+    Wait = 8,
+    Task = 9,
+    Condition = 10,
+    Run = 11,
+}
