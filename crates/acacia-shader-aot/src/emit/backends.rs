@@ -1,0 +1,264 @@
+//! Backend codegen for corpus emission: fixed naga options and the per-target
+//! writers. The option choices mirror what wgpu's Metal and Vulkan HALs use
+//! at their defaults; exact parity with wgpu internals is not a goal.
+
+use super::{EmittedEntryPoint, EntryPointStage};
+
+pub(super) fn parse_and_validate(
+    wgsl: &str,
+) -> Result<(naga::Module, naga::valid::ModuleInfo), String> {
+    let module = naga::front::wgsl::parse_str(wgsl).map_err(|e| e.emit_to_string(wgsl))?;
+    let info = naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::all(),
+    )
+    .validate(&module)
+    .map_err(|e| e.emit_to_string(wgsl))?;
+    Ok((module, info))
+}
+
+/// Resolve `override` declarations to their WGSL default values, exactly
+/// like wgpu does at pipeline creation when the user supplies no constants.
+/// Backends refuse modules with unresolved overrides, so this must run
+/// before codegen; an override without a default is a real corpus finding.
+pub(super) fn resolve_overrides<'a>(
+    module: &'a naga::Module,
+    info: &'a naga::valid::ModuleInfo,
+) -> Result<
+    (
+        std::borrow::Cow<'a, naga::Module>,
+        std::borrow::Cow<'a, naga::valid::ModuleInfo>,
+    ),
+    String,
+> {
+    naga::back::pipeline_constants::process_overrides(
+        module,
+        info,
+        None,
+        &naga::back::PipelineConstants::default(),
+    )
+    .map_err(|e| format!("override resolution: {e}"))
+}
+
+/// Bounds-check policies for MSL, matching wgpu's Metal HAL defaults: Metal
+/// has no baseline robustness guarantee, so indexing, buffer accesses, and
+/// image loads all get read-zero/skip-write checks (backed by the sizes
+/// buffer). Binding-array bounds are a pipeline-layout fact that does not
+/// exist at AOT time; their enforcement belongs to the backend.
+fn msl_bounds_checks() -> naga::proc::BoundsCheckPolicies {
+    naga::proc::BoundsCheckPolicies {
+        index: naga::proc::BoundsCheckPolicy::ReadZeroSkipWrite,
+        buffer: naga::proc::BoundsCheckPolicy::ReadZeroSkipWrite,
+        image_load: naga::proc::BoundsCheckPolicy::ReadZeroSkipWrite,
+        binding_array: naga::proc::BoundsCheckPolicy::Unchecked,
+    }
+}
+
+/// Bounds-check policies for SPIR-V, matching wgpu's Vulkan HAL defaults:
+/// `robustBufferAccess` is a required Vulkan base feature, so generated code
+/// leaves buffer accesses to the hardware (naga also has no SPIR-V lowering
+/// for checked atomics). Non-buffer indexing and image loads keep the
+/// read-zero/skip-write policy; binding arrays are the backend's job, as on
+/// Metal.
+fn spv_bounds_checks() -> naga::proc::BoundsCheckPolicies {
+    naga::proc::BoundsCheckPolicies {
+        index: naga::proc::BoundsCheckPolicy::ReadZeroSkipWrite,
+        buffer: naga::proc::BoundsCheckPolicy::Unchecked,
+        image_load: naga::proc::BoundsCheckPolicy::ReadZeroSkipWrite,
+        binding_array: naga::proc::BoundsCheckPolicy::Unchecked,
+    }
+}
+
+pub(super) fn emit_msl(
+    module: &naga::Module,
+    info: &naga::valid::ModuleInfo,
+) -> Result<(Vec<u8>, Vec<EmittedEntryPoint>), String> {
+    use naga::back::msl;
+
+    let resources = assign_msl_resource_slots(module)?;
+    let mut per_entry_point_map = msl::EntryPointResourceMap::default();
+    for ep in &module.entry_points {
+        per_entry_point_map.insert(ep.name.clone(), resources.clone());
+    }
+
+    // MSL 2.4 (macOS 12 / iOS 15 floor): high enough for every atomic and
+    // builtin the corpus uses without requiring Metal 3. Bindings come from
+    // the deterministic per-class slot map above, so missing-binding fakery
+    // stays off and gaps fail loudly.
+    let options = msl::Options {
+        lang_version: (2, 4),
+        per_entry_point_map,
+        inline_samplers: Vec::new(),
+        spirv_cross_compatibility: false,
+        fake_missing_bindings: false,
+        bounds_check_policies: msl_bounds_checks(),
+        zero_initialize_workgroup_memory: true,
+        force_loop_bounding: true,
+    };
+    // All entry points in one translation unit; no point-size injection and
+    // no vertex pulling (both are per-pipeline decisions owned by backends).
+    let pipeline_options = msl::PipelineOptions {
+        entry_point: None,
+        allow_and_force_point_size: false,
+        vertex_pulling_transform: false,
+        vertex_buffer_mappings: Vec::new(),
+    };
+
+    let (source, translation) =
+        msl::write_string(module, info, &options, &pipeline_options).map_err(|e| e.to_string())?;
+
+    let mut entry_points = Vec::with_capacity(module.entry_points.len());
+    for (index, ep) in module.entry_points.iter().enumerate() {
+        let emitted_name = translation.entry_point_names[index]
+            .as_ref()
+            .map_err(|e| format!("entry point '{}': {e}", ep.name))?
+            .clone();
+        entry_points.push(EmittedEntryPoint {
+            stage: entry_point_stage(ep.stage)?,
+            name: ep.name.clone(),
+            emitted_name,
+        });
+    }
+
+    Ok((source.into_bytes(), entry_points))
+}
+
+/// Deterministic Metal resource slots for every bound global: order by
+/// `(group, binding)`, then assign per-class counters (buffers, textures,
+/// samplers), with the runtime-array sizes buffer on the next free buffer
+/// slot. This is the scheme a user Metal backend can re-derive from the
+/// module alone, without a pipeline layout.
+fn assign_msl_resource_slots(
+    module: &naga::Module,
+) -> Result<naga::back::msl::EntryPointResources, String> {
+    use naga::back::msl;
+
+    let mut bound: Vec<(naga::ResourceBinding, &naga::GlobalVariable)> = module
+        .global_variables
+        .iter()
+        .filter_map(|(_, var)| var.binding.clone().map(|binding| (binding, var)))
+        .collect();
+    bound.sort_by_key(|(binding, _)| (binding.group, binding.binding));
+
+    let mut resources = msl::EntryPointResources::default();
+    let mut buffer_slot: msl::Slot = 0;
+    let mut texture_slot: msl::Slot = 0;
+    let mut sampler_slot: msl::Slot = 0;
+
+    for (binding, var) in bound {
+        let target = match &module.types[var.ty].inner {
+            // naga's MSL writer exposes binding arrays through an argument
+            // buffer, which occupies a buffer slot regardless of element
+            // type.
+            naga::TypeInner::BindingArray { .. } => {
+                let slot = buffer_slot;
+                buffer_slot += 1;
+                msl::BindTarget {
+                    buffer: Some(slot),
+                    ..Default::default()
+                }
+            }
+            naga::TypeInner::Image { .. } => {
+                let slot = texture_slot;
+                texture_slot += 1;
+                msl::BindTarget {
+                    texture: Some(slot),
+                    ..Default::default()
+                }
+            }
+            naga::TypeInner::Sampler { .. } => {
+                let slot = sampler_slot;
+                sampler_slot += 1;
+                msl::BindTarget {
+                    sampler: Some(msl::BindSamplerTarget::Resource(slot)),
+                    ..Default::default()
+                }
+            }
+            _ => {
+                let slot = buffer_slot;
+                buffer_slot += 1;
+                let mutable = match var.space {
+                    naga::AddressSpace::Storage { access } => {
+                        access.contains(naga::StorageAccess::STORE)
+                    }
+                    _ => false,
+                };
+                msl::BindTarget {
+                    buffer: Some(slot),
+                    mutable,
+                    ..Default::default()
+                }
+            }
+        };
+        resources.resources.insert(binding, target);
+    }
+
+    resources.sizes_buffer = Some(buffer_slot);
+    resources.immediates_buffer = buffer_slot
+        .checked_add(1)
+        .map(Some)
+        .ok_or_else(|| "buffer slot space exhausted".to_string())?;
+
+    Ok(resources)
+}
+
+pub(super) fn emit_spirv(
+    module: &naga::Module,
+    info: &naga::valid::ModuleInfo,
+) -> Result<(Vec<u8>, Vec<EmittedEntryPoint>), String> {
+    use naga::back::spv;
+
+    // SPIR-V 1.3 (the Vulkan 1.1 baseline). Flags match wgpu's Vulkan HAL in
+    // release mode: flip into Vulkan clip space, label varyings, clamp
+    // fragment depth; no debug info. Workgroup zero-init uses the polyfill
+    // so the modules never require VK_KHR_zero_initialize_workgroup_memory.
+    // Descriptor set/binding decorations pass through from the WGSL
+    // @group/@binding pairs untouched: with an empty binding map, naga's
+    // missing-binding fallback IS the identity mapping (descriptor_set =
+    // group, binding = binding), which is what a 1:1 bind-group layout uses.
+    let options = spv::Options {
+        lang_version: (1, 3),
+        flags: spv::WriterFlags::ADJUST_COORDINATE_SPACE
+            | spv::WriterFlags::LABEL_VARYINGS
+            | spv::WriterFlags::CLAMP_FRAG_DEPTH,
+        fake_missing_bindings: true,
+        binding_map: spv::BindingMap::default(),
+        capabilities: None,
+        bounds_check_policies: spv_bounds_checks(),
+        zero_initialize_workgroup_memory: spv::ZeroInitializeWorkgroupMemoryMode::Polyfill,
+        force_loop_bounding: true,
+        ray_query_initialization_tracking: true,
+        use_storage_input_output_16: true,
+        debug_info: None,
+    };
+
+    // One module carrying all entry points under their WGSL names.
+    let words = spv::write_vec(module, info, &options, None).map_err(|e| e.to_string())?;
+
+    let mut bytes = Vec::with_capacity(words.len() * 4);
+    for word in &words {
+        bytes.extend_from_slice(&word.to_le_bytes());
+    }
+
+    let mut entry_points = Vec::with_capacity(module.entry_points.len());
+    for ep in &module.entry_points {
+        entry_points.push(EmittedEntryPoint {
+            stage: entry_point_stage(ep.stage)?,
+            name: ep.name.clone(),
+            emitted_name: ep.name.clone(),
+        });
+    }
+
+    Ok((bytes, entry_points))
+}
+
+fn entry_point_stage(stage: naga::ShaderStage) -> Result<EntryPointStage, String> {
+    match stage {
+        naga::ShaderStage::Vertex => Ok(EntryPointStage::Vertex),
+        naga::ShaderStage::Fragment => Ok(EntryPointStage::Fragment),
+        naga::ShaderStage::Compute => Ok(EntryPointStage::Compute),
+        naga::ShaderStage::Task | naga::ShaderStage::Mesh => Err(format!(
+            "unsupported entry point stage {stage:?}: the engine corpus never authors task/mesh shaders"
+        )),
+    }
+}

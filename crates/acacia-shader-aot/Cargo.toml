@@ -11,6 +11,13 @@ edition = "2021"
 [dependencies]
 acacia-shader = { path = "../acacia-shader" }
 
+# Per-target emission over the validated corpus: MSL text via msl-out and
+# SPIR-V words via spv-out. These backend features are enabled ONLY in this
+# dev-tool crate; the shipped runtime graph never links naga (pinned by
+# tests/runtime_graph.rs, and resolver = "2" keeps per-package feature
+# resolution from unifying them into runtime builds).
+naga = { version = "=28.0.0", features = ["wgsl-in", "msl-out", "spv-out"] }
+
 # The ten registry crates, each with exactly the features required to expose
 # its shader variant registry.
 acacia-light2d = { path = "../acacia-light2d" }
