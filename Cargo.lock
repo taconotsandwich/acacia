@@ -1142,6 +1142,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-material",
  "acacia-render",
+ "acacia-shader",
  "acacia-wgsl-minify",
  "bytemuck",
  "glam 0.30.10",
