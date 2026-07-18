@@ -54,6 +54,7 @@ fn run_target(
     let mut command = match target.runner.as_str() {
         "cargo-criterion" => cargo_command(target)?,
         "dotnet-bdn" => dotnet_command(target)?,
+        "bundle-size" => return super::bundle_size::run(root, target),
         other => return Err(format!("unsupported benchmark runner '{other}'")),
     };
     command.current_dir(root).env(SAMPLE_ENV, sample_json);

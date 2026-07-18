@@ -12,7 +12,9 @@ mod rust_discovery;
 use managed_discovery::{validate_managed_discovery, ManagedTargetContract};
 use rust_discovery::{validate_rust_discovery, validate_rust_source};
 
-const REQUIRED_SETS: [&str; 7] = [
+use super::bundle_size;
+
+const REQUIRED_SETS: [&str; 8] = [
     "all",
     "core",
     "network",
@@ -20,6 +22,7 @@ const REQUIRED_SETS: [&str; 7] = [
     "scripting-rs",
     "tilemap",
     "terrain",
+    "build",
 ];
 const SAMPLE_IDS: [&str; 3] = ["core", "2d-minimal", "3d-minimal"];
 const CAPABILITIES: [&str; 1] = ["gpu"];
@@ -259,6 +262,9 @@ impl BenchmarkRegistry {
                         samples: target.samples.clone(),
                     });
                 }
+                "bundle-size" => {
+                    bundle_size::validate_cases(&target.id, &target.cases)?;
+                }
                 _ => unreachable!("runner validated before source validation"),
             }
         }
@@ -331,6 +337,26 @@ fn validate_target(
                 ));
             }
         }
+        "bundle-size" => {
+            if target.package.is_some()
+                || target.bench.is_some()
+                || target.project.is_some()
+                || target.filter.is_some()
+                || !target.features.is_empty()
+                || !target.capabilities.is_empty()
+            {
+                return Err(format!(
+                    "bundle-size target '{}' has invalid runner fields",
+                    target.id
+                ));
+            }
+            if !target.samples.is_empty() {
+                return Err(format!(
+                    "bundle-size target '{}' must not declare samples; it scaffolds its own project",
+                    target.id
+                ));
+            }
+        }
         other => {
             return Err(format!(
                 "benchmark target '{}' has unknown runner '{other}'",
@@ -338,7 +364,9 @@ fn validate_target(
             ))
         }
     }
-    require_nonempty_known("samples", &target.id, &target.samples, &SAMPLE_IDS)?;
+    if target.runner != "bundle-size" {
+        require_nonempty_known("samples", &target.id, &target.samples, &SAMPLE_IDS)?;
+    }
     let mut features = BTreeSet::new();
     for feature in &target.features {
         validate_id("feature", feature)?;
@@ -472,10 +500,10 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let text = fs::read_to_string(root.join("benchmarks.toml")).unwrap();
         let extended = text
-            .replacen("expected_count = 87", "expected_count = 88", 1)
+            .replacen("expected_count = 91", "expected_count = 92", 1)
             .replacen(
-                "\"tilemap\", \"terrain\"]",
-                "\"tilemap\", \"terrain\", \"smoke\"]",
+                "\"tilemap\", \"terrain\", \"build\"]",
+                "\"tilemap\", \"terrain\", \"build\", \"smoke\"]",
                 1,
             );
         let extended = format!(
@@ -483,7 +511,7 @@ mod tests {
         );
         let registry = BenchmarkRegistry::parse(&extended).unwrap();
         assert_eq!(registry.select("smoke").unwrap().case_count(), 1);
-        assert_eq!(registry.select("all").unwrap().case_count(), 88);
+        assert_eq!(registry.select("all").unwrap().case_count(), 92);
     }
 
     #[test]
@@ -514,6 +542,7 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let registry = BenchmarkRegistry::load(&root).unwrap();
         let expected = BTreeMap::from([
+            ("bundle-size", Vec::new()),
             ("ecs-core", vec!["core"]),
             ("gpu-hot-paths", vec!["3d-minimal"]),
             ("navigation-hot-paths", vec!["3d-minimal"]),

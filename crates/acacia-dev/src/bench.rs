@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+#[path = "bench/bundle_size.rs"]
+mod bundle_size;
 #[path = "bench/options.rs"]
 mod options;
 #[path = "bench/registry.rs"]
@@ -59,14 +61,14 @@ fn print_bench_help() {
     println!("just bench [set] [--allow-unavailable gpu]");
     println!();
     println!("Run one extendable benchmark set after inspecting its canonical samples.");
-    println!("Sets: all, core, network, scripting-cs, scripting-rs, tilemap, terrain");
+    println!("Sets: all, core, network, scripting-cs, scripting-rs, tilemap, terrain, build");
 }
 
 fn print_bench_list_help() {
     println!("just bench-list [set]");
     println!();
     println!("List the cases in an extendable benchmark set without running them.");
-    println!("Sets: all, core, network, scripting-cs, scripting-rs, tilemap, terrain");
+    println!("Sets: all, core, network, scripting-cs, scripting-rs, tilemap, terrain, build");
 }
 
 pub(super) fn check(args: Vec<String>) -> Result<(), String> {
