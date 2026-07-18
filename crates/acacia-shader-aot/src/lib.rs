@@ -32,8 +32,10 @@ use std::fmt;
 use acacia_shader::{validate_variant_set, ShaderVariantSet, VariantValidationError};
 
 pub use emit::{
-    emit_corpus, emit_registries, write_artifact_tree, EmissionError, EmissionFailure,
-    EmissionReport, EmitTarget, EmittedArtifact, EmittedEntryPoint, EntryPointStage,
+    emit_corpus, emit_registries, write_artifact_tree, BindingArraySize, BindingType,
+    EmissionError, EmissionFailure, EmissionReport, EmitTarget, EmittedArtifact, EmittedEntryPoint,
+    EntryPointStage, ReflectedBinding, ReflectedEntryPoint, ReflectedGroup, StorageTextureAccess,
+    TextureSampleType, TextureViewDimension, VariantReflection,
 };
 pub use project::{
     validate_particle_effect_toml, validate_particle_sim_defines, validate_wgsl_source,

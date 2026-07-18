@@ -8,11 +8,19 @@
 //! backend allows it); exact parity with wgpu internals is not a goal — the
 //! consuming backends are user-owned.
 //!
+//! Each composed variant additionally carries naga-derived bind-layout
+//! reflection ([`VariantReflection`]): per group, every binding with stage
+//! visibility and its concrete WebGPU binding type, plus entry points and
+//! compute workgroup sizes — the facts a hand-written backend needs to build
+//! pipeline layouts without runtime reflection.
+//!
 //! [`write_artifact_tree`] stages the artifacts into a directory tree with
-//! content-key-addressed filenames. Nothing in the engine consumes these
-//! files yet: this is the staging primitive a later pack step will build on.
+//! content-key-addressed filenames (reflection JSON under `reflect/`).
+//! Nothing in the engine consumes these files yet: this is the staging
+//! primitive a later pack step will build on.
 
 mod backends;
+mod reflect;
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -25,6 +33,11 @@ use acacia_shader::validate_variant_set;
 use crate::{CrateRegistry, ENGINE_SHADER_REGISTRIES};
 
 use backends::{emit_msl, emit_spirv, parse_and_validate, resolve_overrides};
+
+pub use reflect::{
+    BindingArraySize, BindingType, ReflectedBinding, ReflectedEntryPoint, ReflectedGroup,
+    StorageTextureAccess, TextureSampleType, TextureViewDimension, VariantReflection,
+};
 
 /// One emission backend.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -64,7 +77,8 @@ impl fmt::Display for EmitTarget {
 
 /// Pipeline stage of one entry point. The engine corpus only authors these
 /// three; task/mesh stages are rejected during emission.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum EntryPointStage {
     Vertex,
     Fragment,
@@ -114,6 +128,9 @@ impl EmittedArtifact {
 #[derive(Debug, Clone)]
 pub struct EmissionReport {
     pub artifacts: Vec<EmittedArtifact>,
+    /// Baked bind-layout reflection, one record per composed variant
+    /// (target-agnostic: both targets' artifacts share it).
+    pub reflections: Vec<VariantReflection>,
     /// Composed variants each target was asked to compile.
     pub corpus_variants: usize,
 }
@@ -201,6 +218,7 @@ pub fn emit_registries(
     targets: &[EmitTarget],
 ) -> Result<EmissionReport, EmissionError> {
     let mut artifacts = Vec::new();
+    let mut reflections = Vec::new();
     let mut failures = Vec::new();
     let mut corpus_variants = 0;
 
@@ -249,6 +267,30 @@ pub fn emit_registries(
                     }
                 };
 
+                // Reflection reads the same override-resolved module the
+                // codegen backends consume; its facts are target-agnostic,
+                // so a failure precedes (and skips) codegen.
+                match reflect::reflect_module(&module, &info) {
+                    Ok((groups, entry_points)) => reflections.push(VariantReflection {
+                        crate_name: crate_name.to_string(),
+                        set_name: variant.set_name.to_string(),
+                        defines: variant.defines.clone(),
+                        content_key: variant.content_key,
+                        groups,
+                        entry_points,
+                    }),
+                    Err(message) => {
+                        failures.push(EmissionFailure {
+                            crate_name,
+                            set_name: variant.set_name,
+                            defines: variant.defines.clone(),
+                            target: None,
+                            message,
+                        });
+                        continue;
+                    }
+                }
+
                 for &target in targets {
                     let emitted = match target {
                         EmitTarget::Msl => emit_msl(&module, &info),
@@ -280,6 +322,7 @@ pub fn emit_registries(
     if failures.is_empty() {
         Ok(EmissionReport {
             artifacts,
+            reflections,
             corpus_variants,
         })
     } else {
@@ -288,10 +331,13 @@ pub fn emit_registries(
 }
 
 /// Write every artifact under `root` as
-/// `<root>/<target>/<set_name>.<content_key hex>.<ext>`, returning the
-/// written paths in artifact order. Refuses to write the same path twice.
+/// `<root>/<target>/<set_name>.<content_key hex>.<ext>`, then every
+/// per-variant reflection record as
+/// `<root>/reflect/<set_name>.<content_key hex>.reflect.json`, returning the
+/// written paths (artifacts in artifact order, then reflections in variant
+/// order). Refuses to write the same path twice.
 pub fn write_artifact_tree(report: &EmissionReport, root: &Path) -> io::Result<Vec<PathBuf>> {
-    let mut written = Vec::with_capacity(report.artifacts.len());
+    let mut written = Vec::with_capacity(report.artifacts.len() + report.reflections.len());
     let mut seen: BTreeSet<PathBuf> = BTreeSet::new();
 
     for artifact in &report.artifacts {
@@ -305,6 +351,22 @@ pub fn write_artifact_tree(report: &EmissionReport, root: &Path) -> io::Result<V
             ));
         }
         fs::write(&path, &artifact.bytes)?;
+        written.push(path);
+    }
+
+    for reflection in &report.reflections {
+        let dir = root.join("reflect");
+        fs::create_dir_all(&dir)?;
+        let path = dir.join(reflection.file_name());
+        if !seen.insert(path.clone()) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("duplicate reflection path '{}'", path.display()),
+            ));
+        }
+        let json = serde_json::to_vec_pretty(reflection)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        fs::write(&path, json)?;
         written.push(path);
     }
 
@@ -400,6 +462,79 @@ fn fs_main(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             msl.file_name(),
             format!("resource_set.{:016x}.msl", msl.content_key)
         );
+    }
+
+    #[test]
+    fn reflection_captures_resource_shapes_and_visibility() {
+        let report = emit_registries(&[("doctored-crate", RESOURCE_SET)], EmitTarget::ALL)
+            .unwrap_or_else(|e| panic!("{e}"));
+
+        assert_eq!(report.reflections.len(), 1);
+        let reflection = &report.reflections[0];
+        assert_eq!(reflection.crate_name, "doctored-crate");
+        assert_eq!(reflection.set_name, "resource_set");
+        assert_eq!(reflection.content_key, report.artifacts[0].content_key);
+        assert_eq!(
+            reflection.file_name(),
+            format!("resource_set.{:016x}.reflect.json", reflection.content_key)
+        );
+
+        assert_eq!(reflection.groups.len(), 2);
+        let group0 = &reflection.groups[0];
+        assert_eq!(group0.group, 0);
+        assert_eq!(group0.entries.len(), 3);
+
+        let params = &group0.entries[0];
+        assert_eq!(params.binding, 0);
+        assert_eq!(params.visibility, vec![EntryPointStage::Vertex]);
+        assert_eq!(params.count, None);
+        assert_eq!(
+            params.ty,
+            BindingType::UniformBuffer {
+                min_binding_size: Some(4),
+            },
+            "struct Params {{ scale: f32 }} is 4 bytes"
+        );
+
+        let tex = &group0.entries[1];
+        assert_eq!(tex.binding, 1);
+        assert_eq!(tex.visibility, vec![EntryPointStage::Fragment]);
+        assert_eq!(
+            tex.ty,
+            BindingType::SampledTexture {
+                sample_type: TextureSampleType::Float,
+                view_dimension: TextureViewDimension::D2,
+                multisampled: false,
+            }
+        );
+
+        let samp = &group0.entries[2];
+        assert_eq!(samp.binding, 2);
+        assert_eq!(samp.visibility, vec![EntryPointStage::Fragment]);
+        assert_eq!(samp.ty, BindingType::Sampler { comparison: false });
+
+        let group1 = &reflection.groups[1];
+        assert_eq!(group1.group, 1);
+        assert_eq!(group1.entries.len(), 1);
+        let out_data = &group1.entries[0];
+        assert_eq!(out_data.binding, 0);
+        assert_eq!(out_data.visibility, vec![EntryPointStage::Fragment]);
+        assert_eq!(
+            out_data.ty,
+            BindingType::StorageBuffer {
+                read_only: false,
+                min_binding_size: Some(16),
+            },
+            "runtime-sized array is sized as one vec4<f32> element"
+        );
+
+        assert_eq!(reflection.entry_points.len(), 2);
+        assert_eq!(reflection.entry_points[0].name, "vs_main");
+        assert_eq!(reflection.entry_points[0].stage, EntryPointStage::Vertex);
+        assert_eq!(reflection.entry_points[0].workgroup_size, None);
+        assert_eq!(reflection.entry_points[1].name, "fs_main");
+        assert_eq!(reflection.entry_points[1].stage, EntryPointStage::Fragment);
+        assert_eq!(reflection.entry_points[1].workgroup_size, None);
     }
 
     #[test]

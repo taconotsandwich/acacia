@@ -252,7 +252,7 @@ pub(super) fn emit_spirv(
     Ok((bytes, entry_points))
 }
 
-fn entry_point_stage(stage: naga::ShaderStage) -> Result<EntryPointStage, String> {
+pub(super) fn entry_point_stage(stage: naga::ShaderStage) -> Result<EntryPointStage, String> {
     match stage {
         naga::ShaderStage::Vertex => Ok(EntryPointStage::Vertex),
         naga::ShaderStage::Fragment => Ok(EntryPointStage::Fragment),

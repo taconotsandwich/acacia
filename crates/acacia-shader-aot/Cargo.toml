@@ -35,5 +35,6 @@ acacia-vfx = { path = "../acacia-vfx", default-features = false }
 # particle_sim define sets can be validated.
 toml.workspace = true
 
-[dev-dependencies]
+# Bind-layout reflection records serialized next to the emitted artifacts.
+serde.workspace = true
 serde_json.workspace = true

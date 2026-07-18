@@ -1498,6 +1498,7 @@ dependencies = [
  "acacia-ui-paint",
  "acacia-vfx",
  "naga",
+ "serde",
  "serde_json",
  "toml 0.8.23",
 ]
