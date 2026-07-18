@@ -1,22 +1,34 @@
-#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
-pub fn init_logging() {
-    let _ = tracing_subscriber::fmt()
-        .with_env_filter(
+// With `env-filter` (ordinary consumers and dev game builds) the boot
+// subscriber honors `RUST_LOG`, falling back to `info`. Without it (shipped
+// release games, where nothing sets `RUST_LOG` and the matcher stack would
+// link regex-automata + regex-syntax for nothing) it applies the same `info`
+// ceiling as a plain level filter.
+#[cfg(feature = "env-filter")]
+macro_rules! with_boot_filter {
+    ($builder:expr) => {
+        $builder.with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
         )
-        .try_init();
+    };
+}
+#[cfg(not(feature = "env-filter"))]
+macro_rules! with_boot_filter {
+    ($builder:expr) => {
+        $builder.with_max_level(tracing_subscriber::filter::LevelFilter::INFO)
+    };
+}
+
+#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+pub fn init_logging() {
+    let _ = with_boot_filter!(tracing_subscriber::fmt()).try_init();
 }
 
 // On Android stdout/stderr are discarded, so route `tracing` through the
 // system log (`liblog`) where it surfaces in `adb logcat`.
 #[cfg(target_os = "android")]
 pub fn init_logging() {
-    let _ = tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
-        )
+    let _ = with_boot_filter!(tracing_subscriber::fmt())
         .with_ansi(false)
         .with_writer(logcat::MakeLogcatWriter)
         .try_init();
@@ -24,11 +36,7 @@ pub fn init_logging() {
 
 #[cfg(target_arch = "wasm32")]
 pub fn init_logging() {
-    let _ = tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
-        )
+    let _ = with_boot_filter!(tracing_subscriber::fmt())
         .with_ansi(false)
         .without_time()
         .with_writer(web_console::MakeWebConsoleWriter)

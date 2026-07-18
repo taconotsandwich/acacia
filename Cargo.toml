@@ -159,7 +159,10 @@ toml_edit = "=0.22.27"
 dirs = "=6.0.0"
 tempfile = "=3.27.0"
 tracing = { version = "=0.1.44", features = ["release_max_level_info"] }
-tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }
+# No env-filter here: the RUST_LOG matcher drags regex-automata/regex-syntax
+# into every consumer. Crates that want it opt in (acacia-editor-shell's edge,
+# acacia-runtime's `env-filter` feature); release game builds leave it off.
+tracing-subscriber = { version = "=0.3.23" }
 glob = "=0.3.3"
 gilrs = "=0.11.2"
 cssparser = "=0.34.0"
