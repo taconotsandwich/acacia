@@ -83,36 +83,14 @@ fn bindless_shader_variant_preprocesses_with_group6_bindings() {
     assert!(source.contains("material_index"));
 }
 
-/// The lit shader variants used by the pipeline (baseline, FORWARD_PLUS,
-/// LOD_CROSSFADE, and the slice-5 GPU_DRIVEN_INSTANCING + BINDLESS) must each
-/// parse and validate as WGSL. This guards the bindless variant's group-6
-/// bindings + the shared (shininess-parameterised) Blinn-Phong helpers
-/// against a malformed module before any GPU pipeline build.
+/// Every lit shader variant registered by the pipeline (baseline,
+/// FORWARD_PLUS, LOD_CROSSFADE, their combination, and the slice-5
+/// GPU_DRIVEN_INSTANCING + BINDLESS) must parse and validate as WGSL. This
+/// guards the bindless variant's group-6 bindings + the shared
+/// (shininess-parameterised) Blinn-Phong helpers against a malformed module
+/// before any GPU pipeline build.
 #[test]
 fn lit_shader_variants_are_valid_wgsl() {
-    use wgpu::naga;
-    let variant = |defines: &[&str]| -> (String, String) {
-        let set: BTreeSet<String> = defines.iter().map(|s| s.to_string()).collect();
-        (
-            defines.join("+"),
-            LitMaterial::shader_source_with_defines(&set),
-        )
-    };
-    let variants = [
-        variant(&[]),
-        variant(&["FORWARD_PLUS"]),
-        variant(&["LOD_CROSSFADE"]),
-        variant(&["GPU_DRIVEN_INSTANCING", "BINDLESS"]),
-    ];
-    for (label, src) in &variants {
-        let module = naga::front::wgsl::parse_str(src)
-            .unwrap_or_else(|e| panic!("lit variant [{label}] failed to parse: {e:?}\n{src}"));
-        let mut validator = naga::valid::Validator::new(
-            naga::valid::ValidationFlags::all(),
-            naga::valid::Capabilities::all(),
-        );
-        validator
-            .validate(&module)
-            .unwrap_or_else(|e| panic!("lit variant [{label}] failed to validate: {e:?}"));
-    }
+    acacia_shader::validate_variant_set(&crate::shader_registry::LIT_FORWARD)
+        .unwrap_or_else(|e| panic!("{e}"));
 }

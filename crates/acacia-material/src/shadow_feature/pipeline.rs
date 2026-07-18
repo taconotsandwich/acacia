@@ -94,8 +94,7 @@ impl ShadowDepthPipelineRes {
                     immediate_size: 0,
                 });
 
-        let shader_source =
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/light/shadow_depth.wgsl"));
+        let shader_source = crate::shader_registry::SHADOW_DEPTH.root_source;
         let shader_module = gpu
             .device()
             .create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -194,10 +193,7 @@ impl ShadowDepthPipelineRes {
                         immediate_size: 0,
                     });
 
-            let cascade_shader_source = include_str!(concat!(
-                env!("OUT_DIR"),
-                "/shaders/light/shadow_depth_multiview.wgsl"
-            ));
+            let cascade_shader_source = crate::shader_registry::SHADOW_DEPTH_MULTIVIEW.root_source;
             let cascade_shader_module =
                 gpu.device()
                     .create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -286,10 +282,8 @@ impl ShadowDepthPipelineRes {
                         immediate_size: 0,
                     });
 
-            let cube_shader_source = include_str!(concat!(
-                env!("OUT_DIR"),
-                "/shaders/light/shadow_depth_cube_multiview.wgsl"
-            ));
+            let cube_shader_source =
+                crate::shader_registry::SHADOW_DEPTH_CUBE_MULTIVIEW.root_source;
             let cube_shader_module =
                 gpu.device()
                     .create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -376,10 +370,8 @@ impl ShadowDepthPipelineRes {
                         immediate_size: 0,
                     });
 
-            let spot_shader_source = include_str!(concat!(
-                env!("OUT_DIR"),
-                "/shaders/light/shadow_depth_spot_multiview.wgsl"
-            ));
+            let spot_shader_source =
+                crate::shader_registry::SHADOW_DEPTH_SPOT_MULTIVIEW.root_source;
             let spot_shader_module =
                 gpu.device()
                     .create_shader_module(wgpu::ShaderModuleDescriptor {

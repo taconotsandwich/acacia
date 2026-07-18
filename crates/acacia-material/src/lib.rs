@@ -21,6 +21,7 @@ pub mod pbr_features;
 pub mod pbr_plugin;
 pub mod plugin;
 pub mod scene_color;
+pub mod shader_registry;
 pub mod shadow_feature;
 pub mod skybox_feature;
 pub mod skybox_load;
@@ -78,6 +79,7 @@ pub use scene_color::{
     prepare_scene_color_target, SceneColorCopyFeature, SceneColorTarget, SCENE_COLOR_MAX_MIPS,
     SCENE_COLOR_READY,
 };
+pub use shader_registry::SHADER_VARIANT_SETS;
 pub use shadow_feature::{
     point_cube_resolution, prepare_shadows, spot_array_resolution, ShadowDepthPipelineRes,
     ShadowFeature,

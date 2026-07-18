@@ -1,7 +1,6 @@
 use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
-use acacia_shader::{preprocess, InMemorySourceProvider};
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::light_buffer::{LightBuffer, MAX_LIGHTS};
@@ -259,29 +258,13 @@ impl RenderFeature for ForwardPlusLightingFeature {
     }
 }
 
+/// Preprocess the Forward+ cluster compute shader, composing the
+/// [`crate::shader_registry::FORWARD_PLUS_CLUSTER`] entry.
 pub fn cluster_shader_source() -> String {
-    let mut provider = InMemorySourceProvider::new();
-    provider.insert(
-        "shaders/common/uniforms.wgsl",
-        include_str!(concat!(env!("OUT_DIR"), "/shaders/common/uniforms.wgsl")),
-    );
-    provider.insert(
-        "shaders/light/types.wgsl",
-        include_str!(concat!(env!("OUT_DIR"), "/shaders/light/types.wgsl")),
-    );
-    let root_source = include_str!(concat!(
-        env!("OUT_DIR"),
-        "/shaders/light/forward_plus_cluster.wgsl"
-    ));
-    let defines = Default::default();
-    let output = preprocess(
-        "shaders/light/forward_plus_cluster.wgsl",
-        root_source,
-        &defines,
-        &provider,
+    crate::shader_registry::compose(
+        &crate::shader_registry::FORWARD_PLUS_CLUSTER,
+        &Default::default(),
     )
-    .expect("forward plus cluster shader preprocessing failed");
-    output.wgsl
 }
 
 fn sanitize_config(config: ForwardPlusConfig) -> ForwardPlusConfig {

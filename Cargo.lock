@@ -875,7 +875,6 @@ dependencies = [
  "image 0.25.10",
  "image-compare",
  "insta",
- "naga",
  "serde",
  "serde_json",
  "toml 0.8.23",
