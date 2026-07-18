@@ -2,7 +2,3 @@ schema = 1
 id = "core"
 name = "Core"
 packages = []
-
-[template]
-label = "Core"
-order = 2

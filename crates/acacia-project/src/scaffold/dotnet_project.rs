@@ -330,7 +330,7 @@ pub fn generate_directory_build_props(
     // directly; it never guesses an obj path or performs a surrogate build.
     //
     // `ReferenceSourceTarget=ProjectReference` excludes framework/analyzer DLLs,
-    // while `_AcaciaImportMetadata` contributes every exact-current reference the
+    // while `_AcaciaImportMetadata` contributes every exact-v1 reference the
     // import weaver accepted, whether already current or rewritten into its cache.
     // `AcaciaEntryAssembly` prevents transitive
     // project builds from racing to overwrite the shared list.

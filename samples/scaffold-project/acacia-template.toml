@@ -1,7 +1,0 @@
-id = "3d"
-label = "Default (3D)"
-aliases = ["default", "scaffold-project"]
-order = 0
-scaffold = true
-source_project_name = "scaffold-project"
-source_namespace = "ScaffoldProject"

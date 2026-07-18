@@ -32,7 +32,7 @@ fn copy_dir_all(src: &Path, dst: &Path) {
 }
 
 fn copy_scaffold_project(dst: &Path) {
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/scaffold-project");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/3d-minimal");
     copy_dir_all(&fixture, dst);
 }
 

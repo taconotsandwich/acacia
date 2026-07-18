@@ -1,0 +1,17 @@
+schema = 1
+default = "3d-minimal"
+
+[[samples]]
+id = "3d-minimal"
+label = "3D Minimal"
+order = 0
+
+[[samples]]
+id = "2d-minimal"
+label = "2D Minimal"
+order = 1
+
+[[samples]]
+id = "core"
+label = "Core"
+order = 2

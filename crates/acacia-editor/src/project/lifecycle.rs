@@ -143,6 +143,10 @@ pub fn create_project_into_state(
         .unwrap_or("acacia-project");
 
     let engine_paths = resolve_engine_paths();
+    let template_id = match template_id {
+        Some(id) => id,
+        None => scaffold::default_template_id()?,
+    };
     scaffold::create_project(
         &project_dir,
         name,
@@ -202,7 +206,7 @@ fn load_startup_world(
 
     let (world_path, world_file) = existing_project_relative_file(project_dir, world_path)?;
     let content = read_node_file(&world_file)?;
-    let mut node_file: NodeFile = toml::from_str(&content).map_err(acacia_node::NodeError::from)?;
+    let mut node_file = acacia_node::parse_node_file(&content)?;
     canonicalize_node_file_script_fields(project_dir, &mut node_file)?;
     Ok(Some(LoadedWorld {
         relative_path: world_path,
@@ -218,7 +222,7 @@ pub fn load_project_world_file(
 ) -> Result<(String, NodeFile), EditorProjectError> {
     let (world_path, world_file) = existing_project_relative_file(project_dir, relative_path)?;
     let content = read_node_file(&world_file)?;
-    let mut node_file: NodeFile = toml::from_str(&content).map_err(acacia_node::NodeError::from)?;
+    let mut node_file = acacia_node::parse_node_file(&content)?;
     canonicalize_node_file_script_fields(project_dir, &mut node_file)?;
     Ok((world_path, node_file))
 }

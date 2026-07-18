@@ -19,8 +19,15 @@ use acacia_project::manifest::ProjectManifest;
 
 use crate::error::EditorCliError as CliError;
 
+mod inspect;
+
+use inspect::inspect_project;
+
 #[derive(Subcommand)]
 pub enum EditorAction {
+    /// Open, play, step, snapshot, and stop a project without a window.
+    Inspect,
+
     /// Print the current editor backend snapshot as JSON.
     Snapshot,
 
@@ -118,6 +125,17 @@ pub fn cmd_editor(project: Option<&Path>, action: EditorAction) -> Result<(), Cl
     }
 
     let response = match action {
+        EditorAction::Inspect => {
+            let project = project
+                .ok_or_else(|| CliError::Other("editor inspect requires --project".to_string()))?;
+            let node_count = inspect_project(&mut host, project)?;
+            print_json(serde_json::json!({
+                "status": "ok",
+                "project": project.display().to_string(),
+                "nodes": node_count,
+            }))?;
+            return Ok(());
+        }
         EditorAction::Snapshot => {
             host.dispatch(EditorHostRequest::value("Acacia.Editor.Headless.Snapshot"))
         }
@@ -311,8 +329,8 @@ mod tests {
 
     fn scaffold_project_copy() -> (tempfile::TempDir, PathBuf) {
         let temp = tempfile::tempdir().unwrap();
-        let project = temp.path().join("scaffold-project");
-        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/scaffold-project");
+        let project = temp.path().join("3d-minimal");
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/3d-minimal");
         copy_dir_all(&fixture, &project);
         (temp, project)
     }
@@ -342,12 +360,12 @@ mod tests {
             &mut host,
             &[
                 &format!(
-                    r#"{{"api":"Acacia.Editor.Launcher.Launcher.OpenProject","arguments":{{"path":"{}"}}}}"#,
+                    r#"{{"protocolVersion":1,"api":"Acacia.Editor.Launcher.Launcher.OpenProject","arguments":{{"path":"{}"}}}}"#,
                     project.display()
                 ),
-                r#"{"api":"Acacia.Editor.World.WorldNodes.CreateNode","arguments":{"options":{"name":"SessionTestNode","dimension":"3d"}}}"#,
-                r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#,
-                r#"{"api":"Acacia.Editor.EditorApplication.SaveCurrentWorld","command":true}"#,
+                r#"{"protocolVersion":1,"api":"Acacia.Editor.World.WorldNodes.CreateNode","arguments":{"options":{"name":"SessionTestNode","dimension":"3d"}}}"#,
+                r#"{"protocolVersion":1,"api":"Acacia.Editor.Headless.Snapshot"}"#,
+                r#"{"protocolVersion":1,"api":"Acacia.Editor.EditorApplication.SaveCurrentWorld","command":true}"#,
             ],
         );
 
@@ -381,7 +399,7 @@ mod tests {
             &[
                 "not json at all",
                 r#"{"arguments":{}}"#,
-                r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#,
+                r#"{"protocolVersion":1,"api":"Acacia.Editor.Headless.Snapshot"}"#,
             ],
         );
 
@@ -399,7 +417,7 @@ mod tests {
         let mut output = Vec::new();
         run_session_with_log(
             &mut host,
-            r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#.as_bytes(),
+            r#"{"protocolVersion":1,"api":"Acacia.Editor.Headless.Snapshot"}"#.as_bytes(),
             &mut output,
             Some(&mut log),
         )
@@ -409,7 +427,7 @@ mod tests {
         assert_eq!(log.entries[0].step, 0);
         assert_eq!(
             log.entries[0].request,
-            r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#
+            r#"{"protocolVersion":1,"api":"Acacia.Editor.Headless.Snapshot"}"#
         );
         assert_eq!(
             String::from_utf8(output).unwrap().trim(),
@@ -445,10 +463,10 @@ mod tests {
             &mut host,
             &[
                 &format!(
-                    r#"{{"api":"Acacia.Editor.Launcher.Launcher.OpenProject","arguments":{{"path":"{}"}}}}"#,
+                    r#"{{"protocolVersion":1,"api":"Acacia.Editor.Launcher.Launcher.OpenProject","arguments":{{"path":"{}"}}}}"#,
                     project.display()
                 ),
-                r#"{"api":"Acacia.Editor.World.WorldNodes.CreateNode","arguments":{"options":{"name":"AttachProbe","dimension":"3d"}}}"#,
+                r#"{"protocolVersion":1,"api":"Acacia.Editor.World.WorldNodes.CreateNode","arguments":{"options":{"name":"AttachProbe","dimension":"3d"}}}"#,
             ],
         );
         assert!(
@@ -468,7 +486,7 @@ mod tests {
         let attach = run_lines(
             &mut host,
             &[&format!(
-                r#"{{"api":"Acacia.Editor.Inspection.Inspector.GetAttachableComponents","arguments":{{"node":"{node_id}"}}}}"#
+                r#"{{"protocolVersion":1,"api":"Acacia.Editor.Inspection.Inspector.GetAttachableComponents","arguments":{{"node":"{node_id}"}}}}"#
             )],
         );
         assert!(attach[0]["error"].is_null(), "attachable: {}", attach[0]);
@@ -505,7 +523,7 @@ mod tests {
 
         // A 20x20 ground quad on the Y=0 plane (two triangles), wound so the
         // face normals point up (+Y) and the surface is walkable.
-        let request = r#"{"api":"Acacia.Editor.Authoring.Navigation.Bake","arguments":{"vertices":[-10.0,0.0,-10.0,10.0,0.0,-10.0,10.0,0.0,10.0,-10.0,0.0,10.0],"indices":[0,2,1,0,3,2]}}"#;
+        let request = r#"{"protocolVersion":1,"api":"Acacia.Editor.Authoring.Navigation.Bake","arguments":{"vertices":[-10.0,0.0,-10.0,10.0,0.0,-10.0,10.0,0.0,10.0,-10.0,0.0,10.0],"indices":[0,2,1,0,3,2]}}"#;
         let responses = run_lines(&mut host, &[request]);
 
         assert!(
@@ -539,7 +557,7 @@ mod tests {
         host.set_play_backend(Box::new(acacia_editor_runtime::RuntimePlayBackend::new()));
 
         // 'vertices' length not a multiple of 3.
-        let request = r#"{"api":"Acacia.Editor.Authoring.Navigation.Bake","arguments":{"vertices":[0.0,0.0],"indices":[0,1,2]}}"#;
+        let request = r#"{"protocolVersion":1,"api":"Acacia.Editor.Authoring.Navigation.Bake","arguments":{"vertices":[0.0,0.0],"indices":[0,1,2]}}"#;
         let responses = run_lines(&mut host, &[request]);
         assert!(
             !responses[0]["error"].is_null(),

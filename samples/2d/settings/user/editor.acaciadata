@@ -1,8 +1,0 @@
-auto_save_interval_seconds = 60
-grid_size = 50
-grid_spacing = 1.0
-snap_translate = 0.5
-snap_rotate = 15.0
-snap_scale = 0.1
-camera_distance = 10.0
-camera_fov_degrees = 60.0

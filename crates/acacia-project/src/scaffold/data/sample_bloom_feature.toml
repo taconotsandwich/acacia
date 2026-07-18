@@ -1,6 +1,0 @@
-type = "AcaciaBloomFeature"
-order = 7
-threshold = 1.0
-intensity = 0.8
-scatter = 0.7
-max_iterations = 6

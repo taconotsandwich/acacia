@@ -21,7 +21,3 @@ packages = [
   "acacia-storage",
   "acacia-collections",
 ]
-
-[template]
-label = "Default (3D)"
-order = 0

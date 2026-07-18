@@ -1,3 +1,0 @@
-type = "InputSettings"
-default_scheme = "KeyboardMouse"
-log_capacity = 120

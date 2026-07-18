@@ -157,7 +157,7 @@ fn packaged_default_project_path(current_exe: &Path) -> Option<PathBuf> {
         if contents_dir.file_name() == Some(std::ffi::OsStr::new("Contents"))
             && app_dir.extension() == Some(std::ffi::OsStr::new("app"))
         {
-            return Some(contents_dir.join("Resources/samples/scaffold-project"));
+            return Some(contents_dir.join("Resources/samples/3d-minimal"));
         }
     }
 
@@ -165,7 +165,7 @@ fn packaged_default_project_path(current_exe: &Path) -> Option<PathBuf> {
         return Some(
             executable_dir
                 .parent()?
-                .join("resources/samples/scaffold-project"),
+                .join("resources/samples/3d-minimal"),
         );
     }
 
@@ -173,7 +173,7 @@ fn packaged_default_project_path(current_exe: &Path) -> Option<PathBuf> {
 }
 
 fn workspace_default_project_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../samples/scaffold-project")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../samples/3d-minimal")
 }
 
 #[cfg(test)]
@@ -209,33 +209,33 @@ mod tests {
 
     #[test]
     fn packaged_default_resolves_from_macos_app_executable() {
-        let workspace_default = Path::new("/workspace/samples/scaffold-project");
+        let workspace_default = Path::new("/workspace/samples/3d-minimal");
         let executable = Path::new("/Applications/Acacia.app/Contents/MacOS/acacia-editor-shell");
 
         assert_eq!(
             resolve_default_project_path(Some(executable), None, workspace_default, |_| true),
-            PathBuf::from("/Applications/Acacia.app/Contents/Resources/samples/scaffold-project")
+            PathBuf::from("/Applications/Acacia.app/Contents/Resources/samples/3d-minimal")
         );
     }
 
     #[test]
     fn packaged_default_resolves_from_linux_bin_executable() {
-        let workspace_default = Path::new("/workspace/samples/scaffold-project");
+        let workspace_default = Path::new("/workspace/samples/3d-minimal");
         let executable = Path::new("/opt/acacia/bin/acacia-editor-shell");
 
         assert_eq!(
             resolve_default_project_path(Some(executable), None, workspace_default, |_| true),
-            PathBuf::from("/opt/acacia/resources/samples/scaffold-project")
+            PathBuf::from("/opt/acacia/resources/samples/3d-minimal")
         );
     }
 
     #[test]
     fn packaged_default_uses_canonical_executable_for_install_symlink() {
-        let workspace_default = Path::new("/workspace/samples/scaffold-project");
+        let workspace_default = Path::new("/workspace/samples/3d-minimal");
         let install_symlink = Path::new("/usr/local/bin/acacia-editor-shell");
         let canonical_executable = Path::new("/usr/local/share/acacia/bin/acacia-editor-shell");
         let canonical_project =
-            PathBuf::from("/usr/local/share/acacia/resources/samples/scaffold-project");
+            PathBuf::from("/usr/local/share/acacia/resources/samples/3d-minimal");
 
         assert_eq!(
             resolve_default_project_path(
@@ -254,7 +254,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let installed_root = temp.path().join("share/acacia");
         let installed_executable = installed_root.join("bin/acacia-editor-shell");
-        let installed_project = installed_root.join("resources/samples/scaffold-project");
+        let installed_project = installed_root.join("resources/samples/3d-minimal");
         std::fs::create_dir_all(installed_executable.parent().unwrap()).unwrap();
         std::fs::create_dir_all(&installed_project).unwrap();
         std::fs::write(&installed_executable, b"editor").unwrap();
@@ -267,7 +267,7 @@ mod tests {
         assert_eq!(
             resolve_default_project_path_from_executable(
                 Some(&convenience_executable),
-                Path::new("/workspace/samples/scaffold-project"),
+                Path::new("/workspace/samples/3d-minimal"),
             ),
             installed_project
         );
@@ -275,7 +275,7 @@ mod tests {
 
     #[test]
     fn development_default_falls_back_to_workspace_sample() {
-        let workspace_default = Path::new("/workspace/samples/scaffold-project");
+        let workspace_default = Path::new("/workspace/samples/3d-minimal");
         let executable = Path::new("/workspace/target/debug/acacia-editor-shell");
 
         assert_eq!(

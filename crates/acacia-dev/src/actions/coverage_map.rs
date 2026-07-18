@@ -141,7 +141,7 @@ fn build_action_coverage(action: &str) -> ActionCoverage {
         ),
         "build Linux player" | "build macOS player" => deferred(
             TIERS_NONE,
-            "The sample-backed player artifact builds were removed with the samples tree; restore this with a scaffold-backed dogfood project before marking it covered.",
+            "The canonical samples/core, samples/2d-minimal, and samples/3d-minimal projects are inspectable, but no verifier tier builds Linux or macOS player artifacts from them yet.",
         ),
         _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
     }
@@ -152,7 +152,7 @@ fn device_smoke_action_coverage(action: &str) -> ActionCoverage {
         "launch Android build once on a device or emulator"
         | "launch iOS simulator build once" => deferred(
             TIERS_NONE,
-            "The sample-backed device smoke launches were removed with the samples tree; restore this with a scaffold-backed dogfood project before marking it covered.",
+            "The canonical samples/core, samples/2d-minimal, and samples/3d-minimal projects are inspectable, but no verifier tier launches their builds on Android or iOS yet.",
         ),
         _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
     }
@@ -217,17 +217,17 @@ fn dogfood_action_coverage(action: &str) -> ActionCoverage {
     match action {
         "open dogfood project" => deferred(
             TIERS_DOGFOOD,
-            "The dogfood tier has no dedicated dogfood project after removing the old samples; use samples/scaffold-project or a future dogfood project before marking this covered.",
+            "The dogfood tier runs isolated backend client/server conformance; just inspect validates samples/core, samples/2d-minimal, and samples/3d-minimal, but the tier does not open one as a dogfood project.",
         ),
         "build scripts and enter play"
         | "send legal and illegal input"
         | "reject missing startup node file missing asset and broken script variants" => deferred(
             TIERS_DOGFOOD,
-            "The sample-backed dogfood project was removed; replace this with scaffold-backed project coverage before marking it covered.",
+            "The dogfood tier runs isolated backend client/server conformance, while the canonical samples are covered by just inspect; it does not exercise these scripted play and failure variants.",
         ),
         "step read save load and build Linux and macOS artifacts" => deferred(
             TIERS_DOGFOOD,
-            "The sample-backed dogfood project and player artifact builds were removed; restore via scaffold-backed dogfood coverage before marking it covered.",
+            "The dogfood tier runs isolated backend client/server conformance; it does not step, persist, or build player artifacts from samples/core, samples/2d-minimal, or samples/3d-minimal.",
         ),
         _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
     }
@@ -239,11 +239,11 @@ fn dogfood_runtime_action_coverage(action: &str) -> ActionCoverage {
         | "drive legal chess moves through the command channel"
         | "reject illegal chess moves through the command channel" => deferred(
             TIERS_DOGFOOD_RUNTIME,
-            "The sample-backed chess runtime test was removed; replace it with scaffold-backed dogfood runtime coverage before marking it covered.",
+            "The dogfood-runtime tier compiles and runs the isolated CoreCLR runtime API probe based on samples/3d-minimal; it does not contain a chess command-channel scenario.",
         ),
         "exercise runtime asset server window keyboard and mouse APIs from scripts" => covered(
             TIERS_DOGFOOD_RUNTIME,
-            "The dogfood-runtime tier compiles and runs an isolated CoreCLR probe against samples/scaffold-project for script-visible asset-server diagnostics, window metadata, keyboard state, and pointer state.",
+            "The dogfood-runtime tier compiles and runs an isolated CoreCLR probe based on samples/3d-minimal for script-visible asset-server diagnostics, window metadata, keyboard state, and pointer state.",
         ),
         _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
     }

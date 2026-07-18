@@ -24,6 +24,7 @@ domain = "feature"
 requires = ["acacia-core"]
 crates = []
 runtime_features = ["scripting"]
+server_runtime_features = ["scripting"]
 editor_features = []
 runtime_feature_entries = ["dep:acacia-script-cs", "acacia-script-cs/dotnet"]
 

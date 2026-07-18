@@ -1,5 +1,5 @@
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     env,
     path::{Path, PathBuf},
 };
@@ -8,8 +8,10 @@ use serde::Deserialize;
 
 use super::ProjectError;
 
-const TEMPLATE_METADATA_FILE: &str = "acacia-template.toml";
+const CATALOG_FILE: &str = "catalog.toml";
+const CATALOG_SCHEMA_V1: u32 = 1;
 const SAMPLES_DIR_ENV: &str = "ACACIA_SAMPLES_DIR";
+const CANONICAL_SAMPLE_IDS: [&str; 3] = ["core", "2d-minimal", "3d-minimal"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TemplatePreset {
@@ -20,31 +22,28 @@ pub struct TemplatePreset {
 #[derive(Debug, Clone)]
 pub(super) struct SampleTemplate {
     pub id: String,
-    pub aliases: Vec<String>,
     pub label: String,
     pub source_dir: PathBuf,
-    pub source_project_name: String,
-    pub source_namespace: Option<String>,
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct TemplateMetadata {
-    id: Option<String>,
-    label: Option<String>,
-    aliases: Option<Vec<String>>,
-    order: Option<u32>,
-    scaffold: Option<bool>,
-    source_project_name: Option<String>,
-    source_namespace: Option<String>,
+struct CatalogFile {
+    schema: u32,
+    default: String,
+    samples: Vec<CatalogSample>,
 }
 
-struct CatalogEntry {
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CatalogSample {
+    id: String,
+    label: String,
     order: u32,
-    template: SampleTemplate,
 }
 
 struct TemplateCatalog {
+    default: String,
     templates: Vec<SampleTemplate>,
 }
 
@@ -60,32 +59,32 @@ pub fn bundled_template_presets() -> Result<Vec<TemplatePreset>, ProjectError> {
 }
 
 pub fn default_template_id() -> Result<String, ProjectError> {
-    load_catalog()?
-        .templates
-        .into_iter()
-        .next()
-        .map(|template| template.id)
-        .ok_or_else(|| ProjectError::Other("no sample project templates found".to_string()))
+    Ok(load_catalog()?.default)
+}
+
+pub fn template_project_packages(id: &str) -> Result<Vec<String>, ProjectError> {
+    let template = resolve_template(id)?;
+    let manifest = crate::manifest::ProjectManifest::load(&template.source_dir)
+        .map_err(|err| ProjectError::Other(err.to_string()))?;
+    Ok(manifest.engine.packages.enabled)
+}
+
+pub fn sample_project_path(id: &str) -> Result<PathBuf, ProjectError> {
+    Ok(resolve_template(id)?.source_dir)
 }
 
 pub(super) fn resolve_template(id: &str) -> Result<SampleTemplate, ProjectError> {
     let catalog = load_catalog()?;
-    let requested = id.trim();
-    for template in &catalog.templates {
-        if template.id.eq_ignore_ascii_case(requested)
-            || template
-                .aliases
-                .iter()
-                .any(|alias| alias.eq_ignore_ascii_case(requested))
-        {
-            return Ok(template.clone());
-        }
-    }
-
-    Err(ProjectError::Other(format!(
-        "unknown template '{requested}'. Valid templates: {}",
-        valid_template_names(&catalog).join(", ")
-    )))
+    catalog
+        .templates
+        .into_iter()
+        .find(|template| template.id == id)
+        .ok_or_else(|| {
+            ProjectError::Other(format!(
+                "unknown template '{id}'. Valid templates: {}",
+                CANONICAL_SAMPLE_IDS.join(", ")
+            ))
+        })
 }
 
 fn load_catalog() -> Result<TemplateCatalog, ProjectError> {
@@ -93,122 +92,161 @@ fn load_catalog() -> Result<TemplateCatalog, ProjectError> {
         return load_catalog_from_root(PathBuf::from(root));
     }
 
-    let mut saw_existing_root = false;
     for root in sample_root_candidates() {
-        if !root.is_dir() {
-            continue;
-        }
-        saw_existing_root = true;
-        let catalog = load_catalog_from_root(root)?;
-        if !catalog.templates.is_empty() {
-            return Ok(catalog);
+        if root.is_dir() {
+            return load_catalog_from_root(root);
         }
     }
 
-    let hint = if saw_existing_root {
-        "no sample project templates found"
-    } else {
-        "samples directory not found"
-    };
     Err(ProjectError::Other(format!(
-        "{hint}; set {SAMPLES_DIR_ENV} to a samples directory"
+        "samples directory not found; set {SAMPLES_DIR_ENV} to the directory containing {CATALOG_FILE}"
     )))
 }
 
 fn load_catalog_from_root(root: PathBuf) -> Result<TemplateCatalog, ProjectError> {
-    let mut entries = Vec::new();
-    let mut seen_names = HashSet::new();
-    for entry in std::fs::read_dir(&root)? {
-        let entry = entry?;
-        let source_dir = entry.path();
-        if !source_dir.is_dir() {
-            continue;
-        }
-        let Some(file_name) = source_dir.file_name().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        let manifest_path = source_dir.join("acacia.toml");
-        let metadata_path = source_dir.join(TEMPLATE_METADATA_FILE);
-        if !manifest_path.is_file() {
-            if metadata_path.exists() {
-                return Err(ProjectError::Other(format!(
-                    "sample template '{}' has {TEMPLATE_METADATA_FILE} but no acacia.toml",
-                    source_dir.display()
-                )));
-            }
-            continue;
-        }
+    let catalog_path = root.join(CATALOG_FILE);
+    let text = std::fs::read_to_string(&catalog_path)
+        .map_err(|err| ProjectError::Other(format!("read {}: {err}", catalog_path.display())))?;
+    let file = toml::from_str::<CatalogFile>(&text)
+        .map_err(|err| ProjectError::Other(format!("parse {}: {err}", catalog_path.display())))?;
+    validate_catalog(root, file)
+}
 
-        let metadata = if metadata_path.exists() {
-            let text = std::fs::read_to_string(&metadata_path)?;
-            toml::from_str::<TemplateMetadata>(&text).map_err(|err| {
-                ProjectError::Other(format!("parse {}: {err}", metadata_path.display()))
-            })?
-        } else {
-            TemplateMetadata::default()
-        };
-        if metadata.scaffold == Some(false) {
-            continue;
-        }
-
-        let id = metadata.id.unwrap_or_else(|| file_name.to_string());
-        validate_template_name("id", &id, &source_dir)?;
-        let label = metadata.label.unwrap_or_else(|| label_from_id(&id));
-        if label.trim().is_empty() {
-            return Err(ProjectError::Other(format!(
-                "sample template '{}' has an empty label",
-                source_dir.display()
-            )));
-        }
-
-        let mut aliases = metadata.aliases.unwrap_or_default();
-        aliases.retain(|alias| !alias.trim().is_empty());
-        for alias in &aliases {
-            validate_template_name("alias", alias, &source_dir)?;
-        }
-
-        let source_project_name = match metadata.source_project_name {
-            Some(name) => name,
-            None => manifest_project_name(&manifest_path)?.unwrap_or_else(|| file_name.to_string()),
-        };
-        if source_project_name.trim().is_empty() {
-            return Err(ProjectError::Other(format!(
-                "sample template '{}' has an empty source_project_name",
-                source_dir.display()
-            )));
-        }
-
-        for name in std::iter::once(id.as_str()).chain(aliases.iter().map(String::as_str)) {
-            let key = name.to_ascii_lowercase();
-            if !seen_names.insert(key) {
-                return Err(ProjectError::Other(format!(
-                    "sample template name '{name}' is declared more than once under {}",
-                    root.display()
-                )));
-            }
-        }
-
-        entries.push(CatalogEntry {
-            order: metadata.order.unwrap_or(u32::MAX),
-            template: SampleTemplate {
-                id,
-                aliases,
-                label,
-                source_dir,
-                source_project_name,
-                source_namespace: metadata.source_namespace,
-            },
-        });
+fn validate_catalog(root: PathBuf, file: CatalogFile) -> Result<TemplateCatalog, ProjectError> {
+    if file.schema != CATALOG_SCHEMA_V1 {
+        return Err(ProjectError::Other(format!(
+            "sample catalog schema {} is unsupported; expected v1",
+            file.schema
+        )));
     }
 
-    entries.sort_by(|left, right| {
-        left.order
-            .cmp(&right.order)
-            .then_with(|| left.template.id.cmp(&right.template.id))
+    let canonical_ids = CANONICAL_SAMPLE_IDS.iter().copied().collect::<HashSet<_>>();
+    let declared_ids = file
+        .samples
+        .iter()
+        .map(|sample| sample.id.as_str())
+        .collect::<HashSet<_>>();
+    if file.samples.len() != CANONICAL_SAMPLE_IDS.len() || declared_ids != canonical_ids {
+        return Err(ProjectError::Other(format!(
+            "sample catalog must declare exactly: {}",
+            CANONICAL_SAMPLE_IDS.join(", ")
+        )));
+    }
+    if !canonical_ids.contains(file.default.as_str()) {
+        return Err(ProjectError::Other(format!(
+            "sample catalog default '{}' is not canonical",
+            file.default
+        )));
+    }
+
+    let mut orders = HashMap::new();
+    let mut templates = Vec::with_capacity(file.samples.len());
+    for sample in file.samples {
+        if sample.label.trim().is_empty() {
+            return Err(ProjectError::Other(format!(
+                "sample '{}' has an empty label",
+                sample.id
+            )));
+        }
+        if let Some(previous) = orders.insert(sample.order, sample.id.clone()) {
+            return Err(ProjectError::Other(format!(
+                "samples '{previous}' and '{}' both use order {}",
+                sample.id, sample.order
+            )));
+        }
+
+        let source_dir = root.join(&sample.id);
+        validate_sample_project(&source_dir, &sample.id)?;
+        templates.push((
+            sample.order,
+            SampleTemplate {
+                id: sample.id,
+                label: sample.label,
+                source_dir,
+            },
+        ));
+    }
+    validate_sample_directories(&root, &canonical_ids)?;
+
+    templates.sort_by(|left, right| {
+        left.0
+            .cmp(&right.0)
+            .then_with(|| left.1.id.cmp(&right.1.id))
     });
     Ok(TemplateCatalog {
-        templates: entries.into_iter().map(|entry| entry.template).collect(),
+        default: file.default,
+        templates: templates
+            .into_iter()
+            .map(|(_, template)| template)
+            .collect(),
     })
+}
+
+fn validate_sample_project(source_dir: &Path, id: &str) -> Result<(), ProjectError> {
+    if source_dir.file_name().and_then(|name| name.to_str()) != Some(id) {
+        return Err(ProjectError::Other(format!(
+            "sample id '{id}' does not match directory {}",
+            source_dir.display()
+        )));
+    }
+    for required in ["acacia.toml", "assets.registry"] {
+        let path = source_dir.join(required);
+        if !path.is_file() {
+            return Err(ProjectError::Other(format!(
+                "sample '{id}' is missing {}",
+                path.display()
+            )));
+        }
+    }
+
+    let manifest = crate::manifest::ProjectManifest::load(source_dir)
+        .map_err(|err| ProjectError::Other(format!("sample '{id}': {err}")))?;
+    if manifest.project.name != id {
+        return Err(ProjectError::Other(format!(
+            "sample '{id}' project name must also be '{id}', found '{}'",
+            manifest.project.name
+        )));
+    }
+    let startup_world = manifest.build.startup_world.ok_or_else(|| {
+        ProjectError::Other(format!("sample '{id}' must declare build.startup_world"))
+    })?;
+    let startup_path = source_dir.join(&startup_world);
+    if !startup_path.is_file() {
+        return Err(ProjectError::Other(format!(
+            "sample '{id}' startup world does not exist: {}",
+            startup_path.display()
+        )));
+    }
+    Ok(())
+}
+
+fn validate_sample_directories(
+    root: &Path,
+    canonical_ids: &HashSet<&str>,
+) -> Result<(), ProjectError> {
+    let mut directories = HashSet::new();
+    for entry in std::fs::read_dir(root)? {
+        let entry = entry?;
+        if !entry.file_type()?.is_dir() {
+            continue;
+        }
+        let name = entry
+            .file_name()
+            .into_string()
+            .map_err(|_| ProjectError::Other("sample directory name is not UTF-8".to_string()))?;
+        directories.insert(name);
+    }
+    let expected = canonical_ids
+        .iter()
+        .map(|id| (*id).to_string())
+        .collect::<HashSet<_>>();
+    if directories != expected {
+        return Err(ProjectError::Other(format!(
+            "samples directory must contain exactly: {}",
+            CANONICAL_SAMPLE_IDS.join(", ")
+        )));
+    }
+    Ok(())
 }
 
 fn sample_root_candidates() -> Vec<PathBuf> {
@@ -239,53 +277,27 @@ fn push_candidate(candidates: &mut Vec<PathBuf>, path: PathBuf) {
     }
 }
 
-fn validate_template_name(kind: &str, name: &str, source_dir: &Path) -> Result<(), ProjectError> {
-    let trimmed = name.trim();
-    if trimmed.is_empty()
-        || trimmed.contains('/')
-        || trimmed.contains('\\')
-        || trimmed == "."
-        || trimmed == ".."
-    {
-        return Err(ProjectError::Other(format!(
-            "sample template '{}' has invalid {kind} '{name}'",
-            source_dir.display()
-        )));
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn workspace_catalog_is_exact_and_ordered() {
+        let catalog = load_catalog().unwrap();
+        let ids = catalog
+            .templates
+            .iter()
+            .map(|template| template.id.as_str())
+            .collect::<Vec<_>>();
+
+        assert_eq!(catalog.default, "3d-minimal");
+        assert_eq!(ids, ["3d-minimal", "2d-minimal", "core"]);
     }
-    Ok(())
-}
 
-fn manifest_project_name(manifest_path: &Path) -> Result<Option<String>, ProjectError> {
-    let text = std::fs::read_to_string(manifest_path)?;
-    let value: toml::Value = toml::from_str(&text)
-        .map_err(|err| ProjectError::Other(format!("parse {}: {err}", manifest_path.display())))?;
-    Ok(value
-        .get("project")
-        .and_then(|project| project.get("name"))
-        .and_then(toml::Value::as_str)
-        .map(str::to_string))
-}
-
-fn label_from_id(id: &str) -> String {
-    id.split(['-', '_'])
-        .filter(|part| !part.is_empty())
-        .map(|part| {
-            let mut chars = part.chars();
-            match chars.next() {
-                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
-                None => String::new(),
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-fn valid_template_names(catalog: &TemplateCatalog) -> Vec<String> {
-    catalog
-        .templates
-        .iter()
-        .flat_map(|template| {
-            std::iter::once(template.id.clone()).chain(template.aliases.iter().cloned())
-        })
-        .collect()
+    #[test]
+    fn legacy_template_names_are_rejected() {
+        for id in ["default", "2d", "3d", "scaffold-project", "2D-MINIMAL"] {
+            assert!(resolve_template(id).is_err(), "{id} must not resolve");
+        }
+    }
 }

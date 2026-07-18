@@ -1,5 +1,0 @@
-type = "AcaciaAntiAliasingFeature"
-order = 10
-mode = 1
-quality = 2
-sharpness = 0.2

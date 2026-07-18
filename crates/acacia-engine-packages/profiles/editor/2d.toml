@@ -18,7 +18,3 @@ packages = [
   "acacia-storage",
   "acacia-collections",
 ]
-
-[template]
-label = "2D"
-order = 1

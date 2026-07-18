@@ -18,6 +18,10 @@ fn dedicated_server_runtime_features_are_explicit_and_headless() {
         &["acacia-core"]
     );
     assert_eq!(
+        server_runtime_cargo_features_for_package("acacia-script-cs"),
+        &["scripting"]
+    );
+    assert_eq!(
         server_runtime_cargo_features_for_package("acacia-render2d"),
         &["internal-server-tilemap"]
     );
@@ -53,6 +57,19 @@ fn dedicated_server_runtime_features_are_explicit_and_headless() {
             "{presentation} leaked into the dedicated server"
         );
     }
+}
+
+#[test]
+fn resolved_csharp_scripting_package_enables_server_scripting() {
+    let packages = resolve_engine_packages(["acacia-script-cs"]).unwrap();
+    let server_features = packages
+        .enabled()
+        .iter()
+        .flat_map(|package| server_runtime_cargo_features_for_package(package))
+        .copied()
+        .collect::<BTreeSet<_>>();
+
+    assert!(server_features.contains("scripting"));
 }
 
 #[test]

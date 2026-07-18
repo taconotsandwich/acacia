@@ -1,0 +1,314 @@
+
+#[test]
+fn import_preserves_preassigned_asset_ids() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    let fixed_id = AssetId::from_uuid(uuid::Uuid::from_u128(
+        0x11111111_2222_3333_4444_555555555555,
+    ));
+
+    std::fs::create_dir_all(project_dir.join("assets/data")).unwrap();
+    std::fs::write(project_dir.join("assets/data/payload.txt"), b"payload").unwrap();
+    std::fs::write(
+        project_dir.join("assets.registry"),
+        format!(
+            r#"
+schema = 1
+
+[[assets]]
+id = "{fixed_id}"
+path = "assets/data/payload.txt"
+key = "project://assets/data/payload.txt"
+type_name = "TextAsset"
+labels = []
+"#
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_import(&ctx).unwrap();
+
+    // Step 1 keys the cache directory by platform profile: the default
+    // profile name is `"desktop"`.
+    assert!(ctx
+        .cache_dir
+        .join("desktop")
+        .join(format!("{fixed_id}.bin"))
+        .exists());
+    let registry_source = std::fs::read_to_string(project_dir.join("assets.registry")).unwrap();
+    let registry = acacia_asset::AssetRegistry::from_toml(&registry_source).unwrap();
+    assert!(registry.lookup(fixed_id).is_some());
+}
+
+#[test]
+fn cache_file_index_prefers_target_profile_over_desktop() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache_dir = dir.path().join(".acacia-cache");
+    let id = AssetId::new();
+
+    std::fs::create_dir_all(cache_dir.join("web")).unwrap();
+    std::fs::create_dir_all(cache_dir.join("desktop")).unwrap();
+    let web_path = cache_dir.join("web").join(format!("{id}.tex"));
+    let desktop_path = cache_dir.join("desktop").join(format!("{id}.bin"));
+    std::fs::write(&web_path, b"web").unwrap();
+    std::fs::write(&desktop_path, b"desktop").unwrap();
+
+    let index = CacheFileIndex::build(&cache_dir, "web").unwrap();
+    assert_eq!(index.lookup(id).as_deref(), Some(web_path.as_path()));
+}
+
+#[test]
+fn build_step_generates_project_audio_buses() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::create_dir_all(project_dir.join("settings/project")).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/scripts")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test-game"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("settings/project/audio_mixer.toml"),
+        r#"
+[[buses]]
+name = "Master"
+id = 0
+
+[[buses]]
+name = "Music"
+id = 1
+parent = "Master"
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_generate_project_audio_buses(&ctx).unwrap();
+
+    let generated =
+        std::fs::read_to_string(project_dir.join("assets/scripts/ProjectAudioBuses.g.cs")).unwrap();
+    assert!(generated.contains("namespace TestGame.Scripts;"));
+    assert!(generated.contains("public static AudioBusId Music => new(1u);"));
+}
+
+#[test]
+fn scaffold_project_registry_and_world_refs_are_valid() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("3d-minimal");
+    let fixture = acacia_project::scaffold::sample_project_path("3d-minimal").unwrap();
+    copy_dir_recursive(&fixture, &project_dir).unwrap();
+
+    let registry_path = project_dir.join("assets.registry");
+    let registry_source = std::fs::read_to_string(&registry_path).unwrap();
+    let registry = acacia_asset::AssetRegistry::from_toml(&registry_source).unwrap();
+
+    for entry in registry.all_entries() {
+        let asset_path = project_dir.join(&entry.path);
+        assert!(
+            asset_path.exists(),
+            "missing scaffold project asset {} for {}",
+            asset_path.display(),
+            entry.id
+        );
+    }
+
+    let worlds_dir = project_dir.join("assets/worlds");
+    for world_path in walk_files(&worlds_dir).unwrap() {
+        if world_path.extension().and_then(|ext| ext.to_str()) != Some("acacia") {
+            continue;
+        }
+        let source = std::fs::read_to_string(&world_path).unwrap();
+        let value = toml::from_str::<toml::Value>(&source).unwrap();
+        let mut refs = Vec::new();
+        collect_asset_ids_from_toml(&value, &mut refs);
+        for asset_id in refs {
+            assert!(
+                registry.lookup(asset_id).is_some(),
+                "scaffold project world {} references unregistered asset {}",
+                world_path.display(),
+                asset_id
+            );
+        }
+    }
+}
+
+fn collect_asset_ids_from_toml(value: &toml::Value, out: &mut Vec<AssetId>) {
+    match value {
+        toml::Value::String(value) => {
+            if let Ok(id) = AssetId::from_str(value) {
+                out.push(id);
+            }
+        }
+        toml::Value::Array(values) => {
+            for value in values {
+                collect_asset_ids_from_toml(value, out);
+            }
+        }
+        toml::Value::Table(values) => {
+            for (key, value) in values {
+                // `id`/`parent` carry node-identity UUIDs, not asset refs.
+                if key == "id" || key == "parent" {
+                    continue;
+                }
+                collect_asset_ids_from_toml(value, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn pack_complex_tree_round_trip() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    std::fs::create_dir_all(project_dir.join("assets/node-assets")).unwrap();
+    let node_asset_toml = r#"[node_file]
+id = "00000000-0000-0000-0000-000000000101"
+name = "enemy-grunt"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000110"
+name = "EnemyGrunt"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.Health]
+max_hp = 100
+"#;
+    std::fs::write(
+        project_dir.join("assets/node-assets/enemy_grunt.acacia"),
+        node_asset_toml,
+    )
+    .unwrap();
+
+    let tree_toml = r#"[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "complex-tree"
+format_version = 1
+
+[node_file.settings]
+ambient_color = [0.2, 0.2, 0.3]
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "environment"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000020"
+name = "player"
+order = 1
+dimension = "3d"
+parent = "00000000-0000-0000-0000-000000000010"
+
+[node.transform_3d]
+position = [5.0, 0.0, 3.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.MeshRenderer3D]
+mesh = "assets://meshes/character.glb"
+material = "assets://materials/default.material"
+
+[node.components.Rigidbody3D]
+mass = 80.0
+use_gravity = true
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000030"
+name = "enemy-instance"
+order = 2
+dimension = "3d"
+instance = "assets/node-assets/enemy_grunt.acacia"
+
+[node.transform_3d]
+position = [10.0, 0.0, -5.0]
+rotation = [0.0, 0.7071, 0.0, 0.7071]
+scale = [1.0, 1.0, 1.0]
+
+[node.overrides]
+schema = 1
+
+[node.overrides.components.Health]
+max_hp = 50
+"#;
+    std::fs::write(project_dir.join("assets/worlds/complex.acacia"), tree_toml).unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_pack_nodes(&ctx).unwrap();
+
+    let bin_path = ctx.build_dir.join("data/worlds/complex.bin");
+    assert!(bin_path.exists());
+
+    let bin_data = std::fs::read(&bin_path).unwrap();
+    let roundtrip = acacia_node::binary::read_binary(&bin_data).unwrap();
+    assert_eq!(roundtrip.header.name, "complex-tree");
+    assert_eq!(roundtrip.header.settings.ambient_color, [0.2, 0.2, 0.3]);
+    assert_eq!(roundtrip.nodes.len(), 3);
+
+    assert_eq!(roundtrip.nodes[0].name, "environment");
+    assert!(roundtrip.nodes[0].parent.is_none());
+
+    assert_eq!(roundtrip.nodes[1].name, "player");
+    assert!(roundtrip.nodes[1].parent.is_some());
+    assert!(roundtrip.nodes[1].components.contains_key("MeshRenderer3D"));
+    assert!(roundtrip.nodes[1].components.contains_key("Rigidbody3D"));
+
+    assert_eq!(roundtrip.nodes[2].name, "enemy-instance");
+    assert!(roundtrip.nodes[2].instance.is_none());
+    assert!(roundtrip.nodes[2].overrides.is_none());
+    let health = roundtrip.nodes[2].components["Health"].as_table().unwrap();
+    assert_eq!(health["max_hp"].as_integer(), Some(50));
+}

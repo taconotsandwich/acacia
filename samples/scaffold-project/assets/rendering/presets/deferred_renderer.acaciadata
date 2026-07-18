@@ -1,8 +1,0 @@
-type = "AcaciaRenderer3DAsset"
-rendering_path = 2
-render_scale = 1.0
-hdr_format = 0
-ldr_format = 0
-depth_format = 0
-sample_count = 1
-feature_assets = ["a0b7a935-39e3-4284-80b9-c2650e4fcbe9", "a83479cc-a4e5-43d7-8769-717db4e92797", "ec537d1c-601d-40c1-8883-bc6ec58c3b40", "ce6a578a-a40d-41ab-a803-4068956bc49c", "8669267d-da5f-49fc-956c-d91ad9f8f518", "5898f4ec-e056-4c5b-abee-28fbb44b6100", "31ed7d3e-618e-4f96-80cc-b3f37f4b8a3c", "141f2c36-9a38-45b3-8a6b-5968fe40bff5", "d0a457c8-6b08-422c-bba8-e1658dd9057a", "94395428-c019-4522-9dcb-9e06b6e1de15", "48eb9345-fe3e-4174-a658-ea071f7eb347", "2113e45a-eb60-473a-8437-c49a955bb80e"]

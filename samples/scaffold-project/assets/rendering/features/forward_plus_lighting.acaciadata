@@ -1,5 +1,0 @@
-type = "AcaciaForwardPlusLightingFeature"
-order = 1
-tile_size = 16
-cluster_count_z = 24
-max_lights_per_cluster = 64

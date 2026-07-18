@@ -24,8 +24,9 @@ pub use features::{
 };
 pub use managed::{managed_engine_package_define, managed_engine_package_defines};
 pub use manifest::{
-    editor_package_manifest_candidates_from_executable, EditorPackageBuildManifest,
-    EDITOR_BUILD_MANIFEST_FILE, EDITOR_BUILD_MANIFEST_SCHEMA,
+    editor_package_manifest_candidates_from_executable, parse_editor_package_build_manifest_v1,
+    EditorPackageBuildManifest, EditorPackageBuildManifestV1ParseError, EDITOR_BUILD_MANIFEST_FILE,
+    EDITOR_BUILD_MANIFEST_SCHEMA_V1,
 };
 pub use platform::{
     enabled_platform_build_targets, host_platform_package_id, platform_build_target,
@@ -33,14 +34,12 @@ pub use platform::{
     PLATFORM_BUILD_TARGETS,
 };
 pub use profiles::{
-    bundled_template_presets, default_template_id, editor_build_profile_root,
-    list_bundled_editor_build_profiles, list_editor_build_profiles,
+    editor_build_profile_root, list_bundled_editor_build_profiles, list_editor_build_profiles,
     load_bundled_editor_build_profile, load_editor_build_profile, load_named_editor_build_profile,
     resolve_bundled_editor_build_profile, resolve_custom_editor_build_packages,
-    resolve_editor_build_profile, resolve_loaded_editor_build_profile, template_project_packages,
-    EditorBuildProfile, EditorBuildProfileError, EditorBuildProfileTemplate,
-    ResolvedEditorBuildProfile, TemplatePreset, EDITOR_BUILD_PROFILE_DIR,
-    EDITOR_BUILD_PROFILE_SCHEMA,
+    resolve_editor_build_profile, resolve_loaded_editor_build_profile, EditorBuildProfile,
+    EditorBuildProfileError, ResolvedEditorBuildProfile, EDITOR_BUILD_PROFILE_DIR,
+    EDITOR_BUILD_PROFILE_SCHEMA_V1,
 };
 pub use resolution::{
     resolve_editor_engine_packages, resolve_engine_packages, resolve_engine_packages_for_context,

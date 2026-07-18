@@ -5,7 +5,6 @@ use acacia_project::scaffold::ScaffoldOptions;
 use crate::error::CliError;
 
 pub fn cmd_new(name: &str, force: bool, template: &str, no_git: bool) -> Result<(), CliError> {
-    let template_id = template_id_arg(template);
     let engine_paths = resolve_engine_paths();
     let project_dir = Path::new(name);
     let project_name = project_dir
@@ -14,7 +13,7 @@ pub fn cmd_new(name: &str, force: bool, template: &str, no_git: bool) -> Result<
         .unwrap_or(name);
     let options = ScaffoldOptions {
         force,
-        template_id,
+        template_id: template.to_string(),
         skip_git_init: no_git,
         engine_paths: engine_paths.as_ref(),
     };
@@ -26,20 +25,6 @@ pub fn cmd_new(name: &str, force: bool, template: &str, no_git: bool) -> Result<
     }
 
     Ok(())
-}
-
-/// Map the `--template` flag to a scaffold template id. Empty or "default"
-/// (clap's `default_value`) select the scaffold layer's sample-template
-/// default; any other value is passed straight through and validated by
-/// `acacia_project::scaffold::create_project`, whose error lists the live ids
-/// from `samples/*`.
-fn template_id_arg(template: &str) -> Option<String> {
-    let trimmed = template.trim();
-    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("default") {
-        None
-    } else {
-        Some(trimmed.to_lowercase())
-    }
 }
 
 /// Resolve paths to engine DLLs (Acacia.Engine.dll, Acacia.SourceGenerator.dll).
@@ -129,7 +114,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let project_name = dir.path().join("test-project");
 
-        cmd_new(project_name.to_str().unwrap(), false, "default", true).unwrap();
+        cmd_new(project_name.to_str().unwrap(), false, "3d-minimal", true).unwrap();
 
         assert!(project_name.join("acacia.toml").exists());
         assert!(project_name.join("assets/worlds/main.acacia").exists());
@@ -140,7 +125,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let project_name = dir.path().join("parse-test");
 
-        cmd_new(project_name.to_str().unwrap(), false, "default", true).unwrap();
+        cmd_new(project_name.to_str().unwrap(), false, "3d-minimal", true).unwrap();
 
         let manifest = crate::manifest::ProjectManifest::load(&project_name).unwrap();
         assert_eq!(
@@ -155,7 +140,7 @@ mod tests {
         let project_name = dir.path().join("existing");
         std::fs::create_dir_all(&project_name).unwrap();
 
-        let result = cmd_new(project_name.to_str().unwrap(), false, "default", true);
+        let result = cmd_new(project_name.to_str().unwrap(), false, "3d-minimal", true);
         assert!(result.is_err());
     }
 
@@ -165,7 +150,7 @@ mod tests {
         let project_name = dir.path().join("force-test");
         std::fs::create_dir_all(&project_name).unwrap();
 
-        let result = cmd_new(project_name.to_str().unwrap(), true, "default", true);
+        let result = cmd_new(project_name.to_str().unwrap(), true, "3d-minimal", true);
         assert!(result.is_ok());
         assert!(project_name.join("acacia.toml").exists());
     }
@@ -175,7 +160,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let project_name = dir.path().join("two-d-project");
 
-        cmd_new(project_name.to_str().unwrap(), false, "2d", true).unwrap();
+        cmd_new(project_name.to_str().unwrap(), false, "2d-minimal", true).unwrap();
 
         let manifest = crate::manifest::ProjectManifest::load(&project_name).unwrap();
         assert!(manifest
@@ -194,7 +179,7 @@ mod tests {
 
     #[test]
     fn templates_do_not_infer_host_platform_targets() {
-        for template in ["2d", "3d"] {
+        for template in ["2d-minimal", "3d-minimal"] {
             let dir = tempfile::tempdir().unwrap();
             let project_name = dir.path().join(format!("platform-neutral-{template}"));
 
@@ -227,19 +212,13 @@ mod tests {
     }
 
     #[test]
-    fn template_flag_is_case_insensitive() {
+    fn template_id_is_case_sensitive() {
         let dir = tempfile::tempdir().unwrap();
         let project_name = dir.path().join("upper-case-template");
 
-        cmd_new(project_name.to_str().unwrap(), false, "2D", true).unwrap();
+        let result = cmd_new(project_name.to_str().unwrap(), false, "2D-MINIMAL", true);
 
-        let manifest = crate::manifest::ProjectManifest::load(&project_name).unwrap();
-        assert!(manifest
-            .engine
-            .packages
-            .enabled
-            .iter()
-            .any(|id| id == "acacia-render2d"));
+        assert!(result.is_err());
     }
 
     #[test]

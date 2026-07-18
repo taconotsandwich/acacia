@@ -52,7 +52,7 @@ pub(super) fn descriptor(route: &str) -> Option<EditorHostValue> {
                 ),
                 route_arg(
                     "options",
-                    "object { name: string, location: string }",
+                    "object { name: string, location: string, templateId: string }",
                     false,
                     "Project name and parent directory. Alternative to path.",
                 ),

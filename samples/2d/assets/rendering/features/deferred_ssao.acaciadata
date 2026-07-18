@@ -1,5 +1,0 @@
-type = "AcaciaSsaoFeature"
-order = 4
-radius = 0.5
-bias = 0.025
-sample_count = 32

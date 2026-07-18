@@ -73,15 +73,17 @@ pub struct EnginePackageSpec {
 }
 
 const CATALOG_TOML: &str = include_str!("../catalog/packages.toml");
-const ENGINE_PACKAGE_CATALOG_SCHEMA: u32 = 1;
+const ENGINE_PACKAGE_CATALOG_SCHEMA_V1: u32 = 1;
 
 #[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 struct EnginePackageCatalogFile {
     schema: u32,
     packages: Vec<RawEnginePackageSpec>,
 }
 
 #[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 struct RawEnginePackageSpec {
     id: String,
     display_name: String,
@@ -136,7 +138,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
         let file = toml::from_str::<EnginePackageCatalogFile>(CATALOG_TOML)
             .unwrap_or_else(|err| panic!("failed to parse engine package catalog: {err}"));
         assert_eq!(
-            file.schema, ENGINE_PACKAGE_CATALOG_SCHEMA,
+            file.schema, ENGINE_PACKAGE_CATALOG_SCHEMA_V1,
             "engine package catalog schema mismatch"
         );
         validate_raw_catalog(&file.packages);
@@ -145,18 +147,18 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
             .into_iter()
             .map(|raw| {
                 let runtime_features = raw.runtime_features;
-                let import_features = fallback_features(raw.import_features, &runtime_features);
+                let import_features = inherit_features(raw.import_features, &runtime_features);
                 let scripting_features =
-                    fallback_features(raw.scripting_features, &runtime_features);
+                    inherit_features(raw.scripting_features, &runtime_features);
                 let scripting_ffi_features =
-                    fallback_features(raw.scripting_ffi_features, &runtime_features);
+                    inherit_features(raw.scripting_ffi_features, &runtime_features);
                 let editor_features = raw.editor_features;
                 let editor_manifest_features =
-                    fallback_features(raw.editor_manifest_features, &editor_features);
+                    inherit_features(raw.editor_manifest_features, &editor_features);
                 let editor_runtime_features =
-                    fallback_features(raw.editor_runtime_features, &editor_features);
+                    inherit_features(raw.editor_runtime_features, &editor_features);
                 let editor_shell_features =
-                    fallback_features(raw.editor_shell_features, &editor_features);
+                    inherit_features(raw.editor_shell_features, &editor_features);
                 EnginePackageSpec {
                     id: leak_string(raw.id),
                     display_name: leak_string(raw.display_name),
@@ -273,9 +275,9 @@ fn leak_bundle_artifact_slice(values: Vec<String>) -> &'static [BundleArtifact] 
     Box::leak(values.into_boxed_slice())
 }
 
-fn fallback_features(values: Vec<String>, fallback: &[String]) -> Vec<String> {
+fn inherit_features(values: Vec<String>, inherited: &[String]) -> Vec<String> {
     if values.is_empty() {
-        fallback.to_vec()
+        inherited.to_vec()
     } else {
         values
     }

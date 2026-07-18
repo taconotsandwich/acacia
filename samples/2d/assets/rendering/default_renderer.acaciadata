@@ -1,7 +1,0 @@
-type = "AcaciaRenderer2DAsset"
-render_scale = 1.0
-hdr_format = 0
-ldr_format = 0
-depth_format = 0
-sample_count = 1
-feature_assets = ["ae126b60-c7d1-49ce-ab22-b28c91638ad8", "d4ae8f0c-3219-472b-9a6a-16c9dd3406e8", "fbdea301-dbd3-42ae-b9d3-70450c6b0c43"]

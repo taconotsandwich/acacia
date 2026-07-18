@@ -1,0 +1,25 @@
+schema = 1
+
+[[assets]]
+id = "5bcf2407-0b96-4645-a772-41bda47a668d"
+path = "assets/rendering/default_renderer.acaciadata"
+key = "project://assets/rendering/default_renderer.acaciadata"
+type_name = "AcaciaRenderer2DAsset"
+
+[[assets]]
+id = "ae126b60-c7d1-49ce-ab22-b28c91638ad8"
+path = "assets/rendering/features/render2d.acaciadata"
+key = "project://assets/rendering/features/render2d.acaciadata"
+type_name = "AcaciaRender2DFeature"
+
+[[assets]]
+id = "d4ae8f0c-3219-472b-9a6a-16c9dd3406e8"
+path = "assets/rendering/features/composite.acaciadata"
+key = "project://assets/rendering/features/composite.acaciadata"
+type_name = "AcaciaCompositeFeature"
+
+[[assets]]
+id = "f3a214e9-4c28-4e6a-a264-2e65efaaf920"
+path = "assets/worlds/main.acacia"
+key = "project://assets/worlds/main.acacia"
+type_name = "Node"

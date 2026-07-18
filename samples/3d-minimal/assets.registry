@@ -1,0 +1,19 @@
+schema = 1
+
+[[assets]]
+id = "cd9fe8c0-4eac-445f-87e5-ec366065ae9a"
+path = "assets/rendering/default_renderer.acaciadata"
+key = "project://assets/rendering/default_renderer.acaciadata"
+type_name = "AcaciaRenderer3DAsset"
+
+[[assets]]
+id = "a0b7a935-39e3-4284-80b9-c2650e4fcbe9"
+path = "assets/rendering/features/shadow_csm.acaciadata"
+key = "project://assets/rendering/features/shadow_csm.acaciadata"
+type_name = "AcaciaShadowFeature"
+
+[[assets]]
+id = "a67e12cc-6873-4ea6-80f0-cbc17997aa54"
+path = "assets/worlds/main.acacia"
+key = "project://assets/worlds/main.acacia"
+type_name = "Node"
