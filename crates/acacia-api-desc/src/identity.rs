@@ -28,12 +28,6 @@ pub enum DescriptorError {
         actual: DescriptorId,
     },
 
-    #[error("descriptor conflict for key '{key}'")]
-    KeyConflict { key: DescriptorKey },
-
-    #[error("descriptor conflict for id '{id}'")]
-    IdConflict { id: DescriptorId },
-
     #[error("descriptor field '{field}' appears more than once in '{descriptor}'")]
     DuplicateField {
         descriptor: DescriptorKey,
@@ -46,9 +40,6 @@ pub enum DescriptorError {
         field: String,
         reason: String,
     },
-
-    #[error("descriptor manifest version {actual} is not supported; expected {expected}")]
-    UnsupportedManifestVersion { expected: u32, actual: u32 },
 }
 
 // ---------------------------------------------------------------------------

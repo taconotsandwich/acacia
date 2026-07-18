@@ -8,7 +8,7 @@ use crate::{
 #[cfg(test)]
 use crate::state::NodeDimension;
 #[cfg(test)]
-use acacia_api_desc::DescriptorManifest;
+use acacia_api_manifest::DescriptorManifest;
 
 #[cfg(feature = "editor-package-acacia-animation")]
 #[path = "service/animation.rs"]

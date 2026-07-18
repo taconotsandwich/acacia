@@ -13,7 +13,7 @@ mod routes;
 #[path = "host/values.rs"]
 mod values;
 
-use acacia_api_desc::DescriptorManifest;
+use acacia_api_manifest::DescriptorManifest;
 
 pub use ffi::{
     acacia_editor_host_create, acacia_editor_host_destroy, acacia_editor_host_dispatch_json,

@@ -374,16 +374,6 @@ pub fn register_schema_components(
     }
 }
 
-pub fn descriptor_manifest_from_schemas(schemas: &[ComponentSchema]) -> desc::DescriptorManifest {
-    desc::DescriptorManifest {
-        schema_version: desc::DescriptorManifest::SCHEMA_V1,
-        components: schemas
-            .iter()
-            .map(ComponentSchema::to_component_descriptor)
-            .collect(),
-    }
-}
-
 fn display_name_from_field(name: &str) -> String {
     let mut result = String::new();
     let mut previous_was_lower = false;

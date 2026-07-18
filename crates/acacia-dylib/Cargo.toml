@@ -3,10 +3,19 @@ name = "acacia-dylib"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = ["hot-reload"]
+# File-watching hot-reload support (`LibWatcher`). Default-on so ordinary
+# consumers keep today's surface; the acacia-build game-compile boundary
+# strips it from shipped release builds when the project sets
+# `[build.features].hot_reload = false`. Without it, `LibWatcher::new`
+# reports hot reload as disabled and consumers load plugins without watching.
+hot-reload = ["dep:flume", "dep:notify"]
+
 [dependencies]
-flume = { workspace = true }
+flume = { workspace = true, optional = true }
 libloading = { workspace = true }
-notify = { workspace = true }
+notify = { workspace = true, optional = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]

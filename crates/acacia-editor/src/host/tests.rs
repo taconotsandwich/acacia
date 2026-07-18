@@ -4,9 +4,10 @@ use crate::state::Node;
 use crate::state::{EditorState, SerializedReferenceEditorMetadata};
 use acacia_api_desc::{
     ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
-    DescriptorKey, DescriptorManifest, DescriptorValue, FieldDescriptor, FieldType,
-    ReferenceContract, ReferenceImplementer,
+    DescriptorKey, DescriptorValue, FieldDescriptor, FieldType, ReferenceContract,
+    ReferenceImplementer,
 };
+use acacia_api_manifest::DescriptorManifest;
 use acacia_node::NodeFile;
 use acacia_scripting_core::field_map::{
     dynamic_toml_to_binary, seal_field_map_metadata_layout_fingerprints, AggregateLeaf,

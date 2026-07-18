@@ -3,9 +3,14 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_project::manifest::BuildReleaseSection;
+
 use crate::platform::{BuildProfile, TargetPlatform};
 
-use super::{runtime_toolchain::configure_runtime_build_env, BuildContext, CliError};
+use super::{
+    release_profile::panic_strategy_cargo_env, runtime_toolchain::configure_runtime_build_env,
+    BuildContext, CliError,
+};
 
 pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
     eprintln!("step 9/14: building native plugins...");
@@ -140,6 +145,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             configure_native_plugin_server_build(&mut command, &parsed, ctx.is_server());
         }
         configure_runtime_build_env(ctx.target, &mut command)?;
+        configure_native_plugin_panic_strategy(&mut command, release, &ctx.manifest.build.release);
         let output = command.output().map_err(|e| {
             CliError::Other(format!("native plugin '{key}': failed to run cargo: {e}"))
         })?;
@@ -236,6 +242,28 @@ pub(super) fn snapshot_native_plugin_artifact(
         ))
     })?;
     Ok(destination.to_path_buf())
+}
+
+/// Inject the project's release panic strategy into a native plugin's cargo
+/// graph so the plugin can never carry a different strategy than the host
+/// image it is force-linked into (staticlib route) or loaded by (dylib
+/// route) — mixing abort and unwind code in one process is undefined
+/// behavior. The strategy comes from `release_profile`'s single shared
+/// source; the plugin's other profile knobs stay its own (only the panic
+/// strategy is ABI-relevant across the boundary). Dev builds are untouched:
+/// `[build.release]` governs the release profile only, so the dev/hot-reload
+/// dylib path keeps unwinding regardless of the knob.
+pub(super) fn configure_native_plugin_panic_strategy(
+    command: &mut std::process::Command,
+    release: bool,
+    release_section: &BuildReleaseSection,
+) {
+    if !release {
+        return;
+    }
+    if let Some((key, value)) = panic_strategy_cargo_env(release_section) {
+        command.env(key, value);
+    }
 }
 
 pub(super) fn configure_native_plugin_server_build(

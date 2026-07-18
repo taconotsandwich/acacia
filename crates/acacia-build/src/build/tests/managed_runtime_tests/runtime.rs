@@ -66,6 +66,111 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
 }
 
 #[test]
+fn build_features_default_keeps_every_knob_feature_in_every_profile() {
+    let features = BuildFeaturesSection::default();
+    let expected = vec![
+        "runtime-codecs".to_string(),
+        "gamepad".to_string(),
+        "hot-reload".to_string(),
+    ];
+    assert_eq!(
+        build_features_cargo_features(&features, BuildProfile::Release),
+        expected
+    );
+    assert_eq!(
+        build_features_cargo_features(&features, BuildProfile::Dev),
+        expected
+    );
+}
+
+#[test]
+fn runtime_codecs_knob_strips_the_feature_from_release_builds_only() {
+    let features = BuildFeaturesSection {
+        runtime_codecs: false,
+        ..BuildFeaturesSection::default()
+    };
+    // Shipped release graph drops the codec feature.
+    assert!(!build_features_cargo_features(&features, BuildProfile::Release)
+        .iter()
+        .any(|f| f == "runtime-codecs"));
+    // Dev builds read loose source images, so they always keep codecs.
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "runtime-codecs"));
+}
+
+#[test]
+fn gamepad_knob_strips_the_feature_from_release_builds_only() {
+    let features = BuildFeaturesSection {
+        gamepad: false,
+        ..BuildFeaturesSection::default()
+    };
+    assert!(!build_features_cargo_features(&features, BuildProfile::Release)
+        .iter()
+        .any(|f| f == "gamepad"));
+    // Dev builds stay full-surface so a dev game behaves like a plain cargo
+    // build of the runtime.
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "gamepad"));
+}
+
+#[test]
+fn hot_reload_knob_strips_the_feature_from_release_builds_only() {
+    let features = BuildFeaturesSection {
+        hot_reload: false,
+        ..BuildFeaturesSection::default()
+    };
+    assert!(!build_features_cargo_features(&features, BuildProfile::Release)
+        .iter()
+        .any(|f| f == "hot-reload"));
+    // Dev builds keep the watcher so native-plugin hot reload works.
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "hot-reload"));
+}
+
+#[test]
+fn tracing_level_knob_maps_only_sub_info_levels_to_features() {
+    use acacia_project::manifest::TracingLevel;
+
+    let with_level = |level: TracingLevel| BuildFeaturesSection {
+        tracing_level: level,
+        ..BuildFeaturesSection::default()
+    };
+    let tracing_features = |level: TracingLevel, profile: BuildProfile| {
+        build_features_cargo_features(&with_level(level), profile)
+            .into_iter()
+            .filter(|f| f.starts_with("tracing-max-"))
+            .collect::<Vec<_>>()
+    };
+
+    // Sub-info levels tighten the workspace release_max_level_info pin.
+    assert_eq!(
+        tracing_features(TracingLevel::Off, BuildProfile::Release),
+        vec!["tracing-max-off".to_string()]
+    );
+    assert_eq!(
+        tracing_features(TracingLevel::Error, BuildProfile::Release),
+        vec!["tracing-max-error".to_string()]
+    );
+    assert_eq!(
+        tracing_features(TracingLevel::Warn, BuildProfile::Release),
+        vec!["tracing-max-warn".to_string()]
+    );
+    // Levels at or above the workspace pin are inert: no feature, so the
+    // default (trace) build's compile inputs are untouched.
+    for level in [TracingLevel::Info, TracingLevel::Debug, TracingLevel::Trace] {
+        assert!(tracing_features(level, BuildProfile::Release).is_empty());
+    }
+    // Dev builds never pass a ceiling: debug_assertions builds ignore
+    // release_max_level_* anyway and dev logging stays fully verbose.
+    for level in [TracingLevel::Off, TracingLevel::Warn, TracingLevel::Trace] {
+        assert!(tracing_features(level, BuildProfile::Dev).is_empty());
+    }
+}
+
+#[test]
 fn server_runtime_uses_shared_host_target_only_for_matching_architecture() {
     let os_host = TargetPlatform::detect_host();
     assert!(runtime_uses_host_target(os_host, false));

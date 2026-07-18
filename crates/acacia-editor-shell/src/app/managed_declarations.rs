@@ -78,7 +78,7 @@ pub(super) fn reload_managed_editor_declarations_after_build(
 
 pub(super) fn node_create_menu_entries(
     declarations: &ManagedEditorDeclarations,
-    manifest: &acacia_api_desc::DescriptorManifest,
+    manifest: &acacia_api_manifest::DescriptorManifest,
 ) -> ModelRc<NodeCreateMenuEntry> {
     let mut entries = declarations
         .node_creations
@@ -107,7 +107,7 @@ pub(super) fn node_create_menu_entries(
 
 fn node_create_entry_supported(
     entry: &managed_editor::NodeCreationDeclaration,
-    manifest: &acacia_api_desc::DescriptorManifest,
+    manifest: &acacia_api_manifest::DescriptorManifest,
 ) -> bool {
     let supports_dimension = match entry.dimension_kind() {
         Some(acacia_editor::state::NodeDimension::General) => true,
@@ -126,7 +126,7 @@ fn node_create_entry_supported(
             .all(|name| manifest_has_component(manifest, name))
 }
 
-fn manifest_has_component(manifest: &acacia_api_desc::DescriptorManifest, name: &str) -> bool {
+fn manifest_has_component(manifest: &acacia_api_manifest::DescriptorManifest, name: &str) -> bool {
     manifest
         .components
         .iter()

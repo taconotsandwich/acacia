@@ -85,7 +85,7 @@ fn parse_script_field_descriptors_rejects_undecodable_field() {
     }"#
     .replace(
         "$SCHEMA_V1",
-        &acacia_api_desc::DescriptorManifest::SCHEMA_V1.to_string(),
+        &acacia_api_manifest::DescriptorManifest::SCHEMA_V1.to_string(),
     );
     let by_name = parse_script_field_descriptors(&json);
     assert!(by_name.is_empty());
@@ -125,7 +125,7 @@ fn load_script_behavior_manifest_attaches_descriptor_fields_by_full_name() {
         }]}"#
             .replace(
                 "$SCHEMA_V1",
-                &acacia_api_desc::DescriptorManifest::SCHEMA_V1.to_string(),
+                &acacia_api_manifest::DescriptorManifest::SCHEMA_V1.to_string(),
             )
             .replace(
                 "$MOVER_ID",
@@ -244,12 +244,12 @@ fn load_script_field_descriptors_reports_broken_for_inexact_manifest_objects() {
                 }}]
             }}]
         }}"#,
-        acacia_api_desc::DescriptorManifest::SCHEMA_V1,
+        acacia_api_manifest::DescriptorManifest::SCHEMA_V1,
         key.descriptor_id(),
         key.as_str()
     );
 
-    let schema_version = acacia_api_desc::DescriptorManifest::SCHEMA_V1;
+    let schema_version = acacia_api_manifest::DescriptorManifest::SCHEMA_V1;
     for manifest in [
         format!(r#"{{"schemaVersion":{schema_version}}}"#),
         format!(r#"{{"schemaVersion":{schema_version},"components":[],"unexpected":true}}"#),

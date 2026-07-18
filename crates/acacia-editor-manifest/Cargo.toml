@@ -113,6 +113,7 @@ editor-package-acacia-http = []
 [dependencies]
 acacia-animation = { path = "../acacia-animation", optional = true }
 acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app" }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth = { path = "../acacia-cloth", optional = true }

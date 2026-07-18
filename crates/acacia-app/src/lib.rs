@@ -9,7 +9,7 @@ pub mod profiler_plugin;
 pub mod settings;
 pub mod time;
 
-use acacia_ecs::{FixedTimestep, Phase, Res, ResMut, Resource};
+use acacia_ecs::{FixedTimestep, Phase, Res, ResMut};
 
 pub use app::{
     App, AppExit, ShutdownFailure, ShutdownHookFailure, ShutdownHookFailureKind, TickPanic,
@@ -34,25 +34,6 @@ pub use settings::{
 };
 pub use time::Time;
 
-/// ECS resource wrapper for the canonical descriptor registry.
-pub struct DescriptorRegistryResource(pub acacia_api_desc::DescriptorRegistry);
-
-impl Resource for DescriptorRegistryResource {}
-
-impl std::ops::Deref for DescriptorRegistryResource {
-    type Target = acacia_api_desc::DescriptorRegistry;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl std::ops::DerefMut for DescriptorRegistryResource {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.0
-    }
-}
-
 fn update_time_system(mut time: ResMut<Time>) {
     time.update_for_schedule();
 }
@@ -76,15 +57,6 @@ impl PluginGroup for MinimalPlugins {
         }
         app.register_settings::<LayerSettings>();
         app.register_settings::<PlayerConfig>();
-        if app
-            .world
-            .get_resource::<DescriptorRegistryResource>()
-            .is_none()
-        {
-            app.add_resource(DescriptorRegistryResource(
-                acacia_api_desc::DescriptorRegistry::new(),
-            ));
-        }
         app.add_system(Phase::EarlyUpdate, update_time_system);
     }
 }
@@ -122,16 +94,12 @@ mod plugin_group_tests {
     use super::*;
 
     #[test]
-    fn minimal_plugins_insert_variable_time_and_descriptor_registry() {
+    fn minimal_plugins_insert_variable_time_without_fixed_step() {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         assert!(app.world.get_resource::<AppExit>().is_some());
         assert!(app.world.get_resource::<Time>().is_some());
         assert!(app.world.get_resource::<FixedTimestep>().is_none());
-        assert!(app
-            .world
-            .get_resource::<DescriptorRegistryResource>()
-            .is_some());
     }
 
     #[test]

@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use acacia_api_desc::{DescriptorManifest, FieldDescriptor};
+use acacia_api_desc::FieldDescriptor;
+use acacia_api_manifest::DescriptorManifest;
 use acacia_node::{node_instance::OverrideDelta, normalize_node_file_script_fields, NodeFile};
 use acacia_project::{manifest::ProjectManifest, scaffold};
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};

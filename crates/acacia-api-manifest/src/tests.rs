@@ -1,0 +1,121 @@
+use super::*;
+
+use acacia_api_desc::{
+    ComponentCategory, ComponentClassification, ComponentDimension, FieldDescriptor, FieldType,
+    ReferenceContract,
+};
+
+fn transform_descriptor() -> ComponentDescriptor {
+    let mut descriptor = ComponentDescriptor::new(
+        DescriptorKey::new("acacia.core.Transform3D").unwrap(),
+        "Transform3D",
+        "Transform3D",
+        ComponentCategory::Core,
+        ComponentClassification::authoring(),
+        ComponentDimension::Requires3D,
+    );
+    descriptor.fields.push(FieldDescriptor::new(
+        "position",
+        "Position",
+        FieldType::Vec3,
+    ));
+    descriptor.fields.push(FieldDescriptor::new(
+        "rotation",
+        "Rotation",
+        FieldType::Quat,
+    ));
+    descriptor
+        .fields
+        .push(FieldDescriptor::new("scale", "Scale", FieldType::Vec3));
+    descriptor
+}
+
+#[test]
+fn validate_tolerates_identical_repeated_descriptor() {
+    let descriptor = transform_descriptor();
+    let manifest = DescriptorManifest {
+        schema_version: DescriptorManifest::SCHEMA_V1,
+        components: vec![descriptor.clone(), descriptor],
+    };
+    manifest.validate().unwrap();
+}
+
+#[test]
+fn validate_rejects_same_key_with_different_body() {
+    let descriptor = transform_descriptor();
+    let mut changed = descriptor.clone();
+    changed.display_name = "Moved Transform".to_string();
+
+    let manifest = DescriptorManifest {
+        schema_version: DescriptorManifest::SCHEMA_V1,
+        components: vec![descriptor, changed],
+    };
+    assert!(matches!(
+        manifest.validate(),
+        Err(ManifestError::KeyConflict { .. })
+    ));
+}
+
+#[test]
+fn manifest_round_trips_through_json() {
+    let manifest = DescriptorManifest {
+        schema_version: DescriptorManifest::SCHEMA_V1,
+        components: vec![transform_descriptor()],
+    };
+
+    let json = serde_json::to_string_pretty(&manifest).unwrap();
+    let decoded: DescriptorManifest = serde_json::from_str(&json).unwrap();
+    decoded.validate().unwrap();
+    assert_eq!(decoded, manifest);
+}
+
+#[test]
+fn schema_one_manifest_requires_exact_root_properties() {
+    assert!(serde_json::from_str::<DescriptorManifest>(r#"{"schemaVersion":1}"#).is_err());
+    assert!(serde_json::from_str::<DescriptorManifest>(
+        r#"{"schemaVersion":1,"components":[],"unexpected":true}"#
+    )
+    .is_err());
+}
+
+#[test]
+fn schema_one_reference_field_rejects_unknown_properties() {
+    let mut descriptor = transform_descriptor();
+    descriptor.fields.push(FieldDescriptor::new(
+        "target",
+        "Target",
+        FieldType::Reference {
+            contract: ReferenceContract {
+                declared_type: "Game.ITarget".to_string(),
+                implementers: Vec::new(),
+            },
+        },
+    ));
+    let manifest = DescriptorManifest {
+        schema_version: DescriptorManifest::SCHEMA_V1,
+        components: vec![descriptor],
+    };
+    let mut json = serde_json::to_value(manifest).unwrap();
+    json["components"][0]["fields"][3]["ty"]
+        .as_object_mut()
+        .unwrap()
+        .insert("unexpected".to_string(), serde_json::Value::Bool(true));
+
+    assert!(serde_json::from_value::<DescriptorManifest>(json).is_err());
+}
+
+#[test]
+fn unsupported_manifest_schema_is_rejected_without_compatibility() {
+    let manifest = DescriptorManifest {
+        schema_version: u32::MAX,
+        components: Vec::new(),
+    };
+
+    assert!(matches!(
+        manifest.validate(),
+        Err(ManifestError::UnsupportedVersion {
+            expected: DescriptorManifest::SCHEMA_V1,
+            actual: u32::MAX,
+        })
+    ));
+}

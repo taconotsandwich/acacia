@@ -31,16 +31,42 @@ pub(super) const HOT_PATH_OPT3_PACKAGES: [&str; 13] = [
     "acacia-mesh",
 ];
 
+/// The one cargo env key that carries the release panic strategy.
+pub(super) const PANIC_STRATEGY_ENV: &str = "CARGO_PROFILE_RELEASE_PANIC";
+
+/// The panic-strategy env override every release cargo graph must apply.
+///
+/// A release game image is assembled from up to three cargo graphs: the
+/// engine workspace graph (`runtime::step_compile_runtime`), the generated
+/// inline-host workspace (`inline_host`), and the per-plugin graphs
+/// (`native_plugins`) whose staticlib archives are force-linked into the host
+/// executable or whose dylibs are loaded into the host process at boot.
+/// Rust forbids mixing `panic = "abort"` and `panic = "unwind"` code in one
+/// process image — an unwind entering an abort-compiled frame is undefined
+/// behavior — so all of them source the strategy from this single function.
+///
+/// Returns `None` for the default `"unwind"`: the workspace profile
+/// deliberately carries no `panic` key (unwinding is load-bearing for the
+/// scripting FFI's `catch_unwind` recovery), and injecting an explicit
+/// `unwind` would needlessly fork the resolved profile from an ordinary
+/// workspace build.
+pub(super) fn panic_strategy_cargo_env(
+    release: &BuildReleaseSection,
+) -> Option<(&'static str, String)> {
+    match release.panic {
+        PanicStrategy::Abort => Some((PANIC_STRATEGY_ENV, "abort".to_string())),
+        PanicStrategy::Unwind => None,
+    }
+}
+
 /// Cargo profile environment overrides for a release build, derived from the
 /// project's `[build.release]` knobs. Applied to every release cargo
 /// invocation that compiles the game runtime; cargo merges them over the
 /// workspace manifest's `[profile.release]`, so default knobs (which equal
 /// the manifest values) leave the build byte-identical.
 ///
-/// `panic` is emitted only for the non-default `"abort"`: the workspace
-/// profile deliberately carries no `panic` key (unwinding is load-bearing
-/// for the scripting FFI), and injecting an explicit `unwind` would
-/// needlessly fork the resolved profile from an ordinary workspace build.
+/// `panic` comes from [`panic_strategy_cargo_env`], the shared source every
+/// release graph pulls from.
 pub(super) fn release_profile_cargo_env(
     release: &BuildReleaseSection,
 ) -> Vec<(&'static str, String)> {
@@ -58,9 +84,7 @@ pub(super) fn release_profile_cargo_env(
             release.strip.as_cargo_str().to_string(),
         ),
     ];
-    if release.panic == PanicStrategy::Abort {
-        env.push(("CARGO_PROFILE_RELEASE_PANIC", "abort".to_string()));
-    }
+    env.extend(panic_strategy_cargo_env(release));
     env
 }
 
@@ -151,6 +175,36 @@ mod tests {
             ..BuildReleaseSection::default()
         };
         let env = release_profile_cargo_env(&release);
-        assert!(env.contains(&("CARGO_PROFILE_RELEASE_PANIC", "abort".to_string())));
+        assert!(env.contains(&(PANIC_STRATEGY_ENV, "abort".to_string())));
+    }
+
+    /// Cross-graph consistency: when `panic = "abort"` is configured, every
+    /// release cargo graph acacia-build drives — the engine workspace env,
+    /// the generated inline-host workspace manifest, and the separate native
+    /// plugin graphs — carries the same strategy; with the default `unwind`,
+    /// none of them emits a panic key at all. Mixed strategies across the
+    /// dylib/staticlib boundary are undefined behavior, so a graph that
+    /// stops sourcing [`panic_strategy_cargo_env`] must fail here.
+    #[test]
+    fn abort_strategy_reaches_every_release_graph() {
+        let abort = BuildReleaseSection {
+            panic: PanicStrategy::Abort,
+            ..BuildReleaseSection::default()
+        };
+        let abort_env = (PANIC_STRATEGY_ENV, "abort".to_string());
+
+        // Engine workspace graph (step_compile_runtime).
+        assert!(release_profile_cargo_env(&abort).contains(&abort_env));
+        // Generated inline-host workspace ([profile.release] tables).
+        assert!(release_profile_tables_toml(&abort).contains("panic = \"abort\"\n"));
+        // Separate native plugin graphs (staticlib and dylib routes).
+        assert_eq!(panic_strategy_cargo_env(&abort), Some(abort_env));
+
+        let unwind = BuildReleaseSection::default();
+        assert!(!release_profile_cargo_env(&unwind)
+            .iter()
+            .any(|(key, _)| *key == PANIC_STRATEGY_ENV));
+        assert!(!release_profile_tables_toml(&unwind).contains("panic"));
+        assert_eq!(panic_strategy_cargo_env(&unwind), None);
     }
 }

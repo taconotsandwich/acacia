@@ -10,7 +10,6 @@ profiler-gpu = ["profiler", "acacia-profiler?/profiler-gpu"]
 profiler-detailed = ["profiler", "acacia-profiler?/profiler-detailed"]
 
 [dependencies]
-acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-console = { path = "../acacia-console", optional = true }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
@@ -20,7 +19,10 @@ thiserror.workspace = true
 tracing.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-acacia-dylib = { path = "../acacia-dylib" }
+# default-features = false keeps the hot-reload (notify watcher) choice at the
+# game-compile boundary (acacia-runtime's `hot-reload` forward); the watcher
+# API degrades to a constructor error without it.
+acacia-dylib = { path = "../acacia-dylib", default-features = false }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-sys = { workspace = true, features = ["Performance", "Window"] }

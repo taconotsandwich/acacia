@@ -1,4 +1,4 @@
-use acacia_api_desc::DescriptorManifest;
+use acacia_api_manifest::DescriptorManifest;
 
 use crate::{
     service::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorService},

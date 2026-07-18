@@ -189,30 +189,54 @@ pub struct ImageLoader;
 impl AssetLoader for ImageLoader {
     type Asset = Image;
 
-    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Image, AssetError> {
+    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Image, AssetError> {
         if bytes.starts_with(ATEX_MAGIC) {
             return load_atex(bytes);
         }
 
-        let decoded = image::load_from_memory(bytes)
-            .map_err(|e| AssetError::Deserialize(format!("image decode error: {e}")))?;
-
-        let rgba = decoded.to_rgba8();
-        let width = rgba.width();
-        let height = rgba.height();
-
-        Ok(Image {
-            width,
-            height,
-            format: ImageFormat::Rgba8,
-            data: rgba.into_raw(),
-            mips: Vec::new(),
-        })
+        load_loose(bytes, ctx)
     }
 
     fn extensions(&self) -> &[&str] {
         &["tex", "png", "jpg", "jpeg", "bmp", "tga", "gif"]
     }
+}
+
+/// Decode a loose (non-ATEX) source image to RGBA8 via the `image` crate.
+#[cfg(feature = "codecs")]
+fn load_loose(bytes: &[u8], _ctx: &mut LoadContext) -> Result<Image, AssetError> {
+    let decoded = image::load_from_memory(bytes)
+        .map_err(|e| AssetError::Deserialize(format!("image decode error: {e}")))?;
+
+    let rgba = decoded.to_rgba8();
+    let width = rgba.width();
+    let height = rgba.height();
+
+    Ok(Image {
+        width,
+        height,
+        format: ImageFormat::Rgba8,
+        data: rgba.into_raw(),
+        mips: Vec::new(),
+    })
+}
+
+/// Codec-less builds (`[build.features].runtime_codecs = false`) only ship the
+/// ATEX decode path; a loose source image reaching the loader is a content
+/// error, reported with the asset identity instead of a decode failure.
+#[cfg(not(feature = "codecs"))]
+fn load_loose(_bytes: &[u8], ctx: &mut LoadContext) -> Result<Image, AssetError> {
+    let extension = ctx
+        .extension
+        .as_deref()
+        .map(|extension| format!(" (.{extension})"))
+        .unwrap_or_default();
+    Err(AssetError::Deserialize(format!(
+        "asset {}{extension} is a loose source image, but this build was compiled without \
+         runtime image codecs ([build.features].runtime_codecs = false); packed builds \
+         expect textures transcoded to ATEX by the asset pipeline",
+        ctx.asset_id
+    )))
 }
 
 fn load_atex(bytes: &[u8]) -> Result<Image, AssetError> {
@@ -335,6 +359,7 @@ mod tests {
     use super::*;
     use acacia_core::AssetId;
 
+    #[cfg(feature = "codecs")]
     fn minimal_2x2_png() -> Vec<u8> {
         // A minimal 2x2 red PNG (RGBA).
         // Created programmatically via the image crate.
@@ -354,6 +379,24 @@ mod tests {
         buf
     }
 
+    #[cfg(not(feature = "codecs"))]
+    #[test]
+    fn codec_less_loose_load_reports_the_asset_and_the_missing_codecs() {
+        let loader = ImageLoader;
+        let id = AssetId::new();
+        let mut ctx = LoadContext::new(id);
+        ctx.extension = Some("png".to_string());
+        // A PNG signature so the bytes are unambiguously a loose source image.
+        let err = loader
+            .load(b"\x89PNG\r\n\x1a\n", &mut ctx)
+            .expect_err("codec-less builds must reject loose images");
+        let message = err.to_string();
+        assert!(message.contains(&id.to_string()), "{message}");
+        assert!(message.contains("runtime_codecs"), "{message}");
+        assert!(message.contains("ATEX"), "{message}");
+    }
+
+    #[cfg(feature = "codecs")]
     #[test]
     fn image_loader_decodes_png() {
         let png_bytes = minimal_2x2_png();
@@ -384,6 +427,7 @@ mod tests {
         assert_eq!(ImageFormat::Bc7.physical_extent(30, 30), (32, 32));
     }
 
+    #[cfg(feature = "codecs")]
     #[test]
     fn image_loader_rejects_corrupt_data() {
         let loader = ImageLoader;
@@ -501,6 +545,7 @@ mod tests {
             .contains(&format!("unsupported ATEX version {UNSUPPORTED_VERSION}")));
     }
 
+    #[cfg(feature = "codecs")]
     #[test]
     fn integration_load_through_server() {
         let mut server = AssetServer::new();

@@ -1,7 +1,8 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use acacia_api_desc::{DescriptorId, DescriptorManifest};
+use acacia_api_desc::DescriptorId;
+use acacia_api_manifest::DescriptorManifest;
 use acacia_asset::{project_import_cache_dir, NodeInstanceAsset, PlatformProfile};
 use acacia_core::AssetId;
 use acacia_node::file::{decode_component_fields, try_decode_component_payload};

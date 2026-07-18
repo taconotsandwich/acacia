@@ -8,6 +8,7 @@ use acacia_engine_packages::{
     runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
     ResolvedEnginePackages,
 };
+use acacia_project::manifest::{BuildFeaturesSection, TracingLevel};
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
@@ -104,8 +105,12 @@ pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliErr
         .arg("--target-dir")
         .arg(&target_dir);
     append_explicit_jobs(&mut command);
-    let features =
+    let mut features =
         runtime_cargo_features_for_build(&ctx.engine_packages, ctx.is_server(), ctx.target);
+    features.extend(build_features_cargo_features(
+        &ctx.manifest.build.features,
+        ctx.profile,
+    ));
     let cargo_features = (!features.is_empty()).then(|| features.join(","));
     if let Some(features) = cargo_features.as_deref() {
         command.arg("--features").arg(features);
@@ -335,6 +340,53 @@ pub(super) fn runtime_cargo_features_for_build(
         features.push("web".to_string());
     }
     features
+}
+
+/// `[build.features]` knob-derived cargo features for the game runtime graph,
+/// appended to the package-derived list by every graph that compiles
+/// `acacia-runtime` for a game (the engine workspace graph and the generated
+/// inline-host workspace).
+///
+/// The knobs only trim release builds: dev builds always carry the full
+/// default surface so a dev game behaves like an ordinary cargo build, and
+/// the default knob values re-add every feature, keeping an unconfigured
+/// release build byte-identical to the pre-knob baseline.
+pub(super) fn build_features_cargo_features(
+    features: &BuildFeaturesSection,
+    profile: BuildProfile,
+) -> Vec<String> {
+    let release = profile == BuildProfile::Release;
+    let mut list = Vec::new();
+    if !release || features.runtime_codecs {
+        // Weak forward to acacia-image: a no-op for graphs (headless server)
+        // that never enable the image crate.
+        list.push("runtime-codecs".to_string());
+    }
+    if !release || features.gamepad {
+        // Weak forward to acacia-input's `gilrs` feature: a no-op for graphs
+        // (headless server) that never enable the input crate.
+        list.push("gamepad".to_string());
+    }
+    if !release || features.hot_reload {
+        // Strong forward to acacia-dylib's notify watcher; dev builds always
+        // keep it so native-plugin hot reload works in the dev loop.
+        list.push("hot-reload".to_string());
+    }
+    if release {
+        // Static release log ceiling: tracing keeps the least verbose
+        // release_max_level_* feature, so these only tighten the workspace's
+        // release_max_level_info pin. Levels at or above info are inert and
+        // add no feature (the default build's inputs stay untouched); dev
+        // builds compile with debug_assertions, where release_max_level_*
+        // never applies, so they never pass one.
+        match features.tracing_level {
+            TracingLevel::Off => list.push("tracing-max-off".to_string()),
+            TracingLevel::Error => list.push("tracing-max-error".to_string()),
+            TracingLevel::Warn => list.push("tracing-max-warn".to_string()),
+            TracingLevel::Info | TracingLevel::Debug | TracingLevel::Trace => {}
+        }
+    }
+    list
 }
 
 // iOS builds the runtime through `cargo rustc` (not `cargo build`) so that

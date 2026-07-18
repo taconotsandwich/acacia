@@ -1,4 +1,4 @@
-use acacia_api_desc::DescriptorManifest;
+use acacia_api_manifest::DescriptorManifest;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData, Transform3DData};
 use uuid::Uuid;
 

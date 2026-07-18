@@ -1,8 +1,8 @@
-use acacia_api_desc::DescriptorManifest;
 #[cfg(test)]
 pub(crate) use acacia_api_desc::FieldType;
 #[cfg(test)]
 use acacia_api_desc::{ComponentDescriptor, DescriptorValue};
+use acacia_api_manifest::DescriptorManifest;
 #[cfg(test)]
 use acacia_node::script_table_enabled;
 #[cfg(test)]

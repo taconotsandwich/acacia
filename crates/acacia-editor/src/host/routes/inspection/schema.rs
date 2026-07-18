@@ -1,4 +1,5 @@
-use acacia_api_desc::{ComponentDescriptor, DescriptorManifest, FieldDescriptor, FieldType};
+use acacia_api_desc::{ComponentDescriptor, FieldDescriptor, FieldType};
+use acacia_api_manifest::DescriptorManifest;
 
 use crate::{
     host::{object, EditorHostErrorKind, EditorHostResponse, EditorHostValue},

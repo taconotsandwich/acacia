@@ -32,34 +32,6 @@ fn descriptor_id_is_deterministic_from_key() {
 }
 
 #[test]
-fn registry_is_idempotent_for_identical_descriptor() {
-    let descriptor = transform_descriptor();
-    let mut registry = DescriptorRegistry::new();
-    assert_eq!(
-        registry.register_component(descriptor.clone()).unwrap(),
-        RegisterOutcome::Registered
-    );
-    assert_eq!(
-        registry.register_component(descriptor).unwrap(),
-        RegisterOutcome::AlreadyRegistered
-    );
-}
-
-#[test]
-fn registry_rejects_same_key_with_different_body() {
-    let descriptor = transform_descriptor();
-    let mut changed = descriptor.clone();
-    changed.display_name = "Moved Transform".to_string();
-
-    let mut registry = DescriptorRegistry::new();
-    registry.register_component(descriptor).unwrap();
-    assert!(matches!(
-        registry.register_component(changed),
-        Err(DescriptorError::KeyConflict { .. })
-    ));
-}
-
-#[test]
 fn descriptor_rejects_wrong_id() {
     let mut descriptor = transform_descriptor();
     descriptor.id = DescriptorId::from_key(&DescriptorKey::new("acacia.core.Camera").unwrap());
@@ -67,27 +39,6 @@ fn descriptor_rejects_wrong_id() {
         descriptor.validate(),
         Err(DescriptorError::IdMismatch { .. })
     ));
-}
-
-#[test]
-fn manifest_round_trips_through_json() {
-    let mut registry = DescriptorRegistry::new();
-    registry.register_component(transform_descriptor()).unwrap();
-
-    let manifest = registry.to_manifest();
-    let json = serde_json::to_string_pretty(&manifest).unwrap();
-    let decoded: DescriptorManifest = serde_json::from_str(&json).unwrap();
-    decoded.validate().unwrap();
-    assert_eq!(decoded, manifest);
-}
-
-#[test]
-fn schema_one_manifest_requires_exact_root_properties() {
-    assert!(serde_json::from_str::<DescriptorManifest>(r#"{"schemaVersion":1}"#).is_err());
-    assert!(serde_json::from_str::<DescriptorManifest>(
-        r#"{"schemaVersion":1,"components":[],"unexpected":true}"#
-    )
-    .is_err());
 }
 
 #[test]
@@ -103,17 +54,13 @@ fn schema_one_reference_field_rejects_unknown_properties() {
             },
         },
     ));
-    let manifest = DescriptorManifest {
-        schema_version: DescriptorManifest::SCHEMA_V1,
-        components: vec![descriptor],
-    };
-    let mut json = serde_json::to_value(manifest).unwrap();
-    json["components"][0]["fields"][3]["ty"]
+    let mut json = serde_json::to_value(descriptor).unwrap();
+    json["fields"][3]["ty"]
         .as_object_mut()
         .unwrap()
         .insert("unexpected".to_string(), serde_json::Value::Bool(true));
 
-    assert!(serde_json::from_value::<DescriptorManifest>(json).is_err());
+    assert!(serde_json::from_value::<ComponentDescriptor>(json).is_err());
 }
 
 #[test]
@@ -293,21 +240,5 @@ fn reference_contract_rejects_malformed_dotted_type_names() {
         descriptor.validate(),
         Err(DescriptorError::InvalidReferenceContract { reason, .. })
             if reason.contains("valid dotted type name")
-    ));
-}
-
-#[test]
-fn unsupported_manifest_schema_is_rejected_without_compatibility() {
-    let manifest = DescriptorManifest {
-        schema_version: u32::MAX,
-        components: Vec::new(),
-    };
-
-    assert!(matches!(
-        manifest.validate(),
-        Err(DescriptorError::UnsupportedManifestVersion {
-            expected: DescriptorManifest::SCHEMA_V1,
-            actual: u32::MAX,
-        })
     ));
 }

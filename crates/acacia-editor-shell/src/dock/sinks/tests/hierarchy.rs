@@ -156,7 +156,7 @@ fn flatten_skips_collapsed_subtrees() {
 #[test]
 fn flatten_carries_node_issue_summary_in_tree_and_filter_modes() {
     let mut state = acacia_editor::state::EditorState::default();
-    state.set_component_manifest(acacia_api_desc::DescriptorManifest::new());
+    state.set_component_manifest(acacia_api_manifest::DescriptorManifest::new());
     let mut node = node("root", "Root", None, 0);
     node.components.insert(
         "SpriteRenderer2D".to_string(),

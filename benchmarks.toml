@@ -207,10 +207,21 @@ cases = [
   "terrain.decode-tile.65",
 ]
 
+[[targets]]
+id = "bundle-size"
+owner = "build"
+runner = "bundle-size"
+cases = [
+  "build.bundle-size.release-defaults.total-bytes",
+  "build.bundle-size.release-defaults.exe-bytes",
+  "build.bundle-size.release-lean.total-bytes",
+  "build.bundle-size.release-lean.exe-bytes",
+]
+
 [[sets]]
 id = "all"
-expected_count = 87
-sets = ["core", "network", "scripting-cs", "scripting-rs", "tilemap", "terrain"]
+expected_count = 91
+sets = ["core", "network", "scripting-cs", "scripting-rs", "tilemap", "terrain", "build"]
 
 [[sets]]
 id = "core"
@@ -241,3 +252,8 @@ targets = ["tilemap-collision"]
 id = "terrain"
 expected_count = 6
 targets = ["terrain-hot-paths"]
+
+[[sets]]
+id = "build"
+expected_count = 4
+targets = ["bundle-size"]
