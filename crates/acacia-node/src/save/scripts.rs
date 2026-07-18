@@ -1,3 +1,4 @@
+#[cfg(feature = "scripting")]
 use super::writer::*;
 
 #[cfg(feature = "scripting")]

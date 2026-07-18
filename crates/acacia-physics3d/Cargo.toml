@@ -8,7 +8,7 @@ acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
-acacia-node = { path = "../acacia-node" }
+acacia-node = { path = "../acacia-node", default-features = false }
 glam.workspace = true
 smallvec.workspace = true
 serde.workspace = true

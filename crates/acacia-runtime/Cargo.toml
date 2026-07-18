@@ -25,6 +25,7 @@ scripting = [
     "acacia-core",
     "dep:acacia-script-cs",
     "acacia-script-cs/dotnet",
+    "acacia-node/scripting",
 ]
 # `[build.features]` size-gating forwards (hand-managed, like `default`).
 # Selected by the acacia-build game-compile boundary: dev game builds always
@@ -270,6 +271,9 @@ scripting-rs = [
     "acacia-core",
     "dep:acacia-script-rs",
     "dep:serde_json",
+    # The node loader only stages PendingScriptFields (what native attach
+    # consumes) when acacia-node compiles with `scripting`.
+    "acacia-node/scripting",
 ]
 
 [dependencies]
@@ -299,7 +303,14 @@ acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-material = { path = "../acacia-material", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-http = { path = "../acacia-http", default-features = false, optional = true }
-acacia-node = { path = "../acacia-node" }
+# default-features = false: script-table decode/staging is a graph-level
+# choice. Every runtime-graph edge to acacia-node declares
+# `default-features = false`, so the `scripting`/`scripting-rs` forwards above
+# are the single switch; a scriptless game build ignores scripts tables on
+# load instead of shipping the reference-table machinery. `console` (the
+# node.load console command) is only registered by the editor shell, which
+# reaches acacia-node through its own default edge.
+acacia-node = { path = "../acacia-node", default-features = false }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }

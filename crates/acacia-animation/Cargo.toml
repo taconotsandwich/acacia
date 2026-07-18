@@ -33,7 +33,7 @@ acacia-app = { path = "../acacia-app", optional = true }
 acacia-gpu = { path = "../acacia-gpu", optional = true }
 acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
-acacia-node = { path = "../acacia-node", optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-reflect = { path = "../acacia-reflect", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
