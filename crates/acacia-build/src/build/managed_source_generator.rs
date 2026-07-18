@@ -187,14 +187,14 @@ pub(super) fn inject_source_generator_targets_with_extra_compile(
     <DefineConstants>$(DefineConstants);$(AcaciaEnginePackageDefines)</DefineConstants>
   </PropertyGroup>
   <!-- Size-focused knobs for the self-contained CoreCLR desktop publish
-       (`acacia build` under the release or dist profile).
+       (`acacia build` under the release profile).
        publish_coreclr_self_contained
        sets AcaciaSelfContainedPublish=true as a global property to activate this
        block; the dev framework-dependent build, NativeAOT, and browser paths never
        set it, so these defaults never touch fast-iteration or device builds.
        Because the self-contained CoreCLR publish is only ever invoked for the
-       Release/Dist profiles, gating on this marker also scopes the release-only
-       feature switches to Release/Dist automatically.
+       release profile, gating on this marker also scopes the release-only
+       feature switches to release automatically.
 
        Every property applies only when the game has not already set it
        (Condition="'$(Prop)' == ''"), so a project that needs the framework default
@@ -208,7 +208,7 @@ pub(super) fn inject_source_generator_targets_with_extra_compile(
          <InvariantGlobalization>false</InvariantGlobalization> in its script
          csproj. -->
     <InvariantGlobalization Condition="'$(InvariantGlobalization)' == ''">true</InvariantGlobalization>
-    <!-- Release/Dist ship without a managed debugger attach surface or verbose
+    <!-- Release ships without a managed debugger attach surface or verbose
          framework diagnostics. These are runtime-config feature switches: on a
          non-trimmed CoreCLR publish they harden the shipped runtimeconfig.json
          rather than removing IL, so their byte win is small, but they are the

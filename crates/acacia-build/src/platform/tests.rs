@@ -185,7 +185,6 @@ fn device_targets_require_nativeaot() {
 fn profile_flags() {
     assert_eq!(BuildProfile::Dev.cargo_profile(), "dev");
     assert_eq!(BuildProfile::Release.cargo_profile(), "release");
-    assert_eq!(BuildProfile::Dist.cargo_profile(), "dist");
 }
 
 #[test]
@@ -195,32 +194,28 @@ fn parse_profiles() {
         "release".parse::<BuildProfile>().unwrap(),
         BuildProfile::Release
     );
-    assert_eq!("dist".parse::<BuildProfile>().unwrap(), BuildProfile::Dist);
     for value in ["debug", "DEV", "DIST"] {
         assert!(value.parse::<BuildProfile>().is_err(), "{value}");
     }
 }
 
 #[test]
-fn dist_profile_matches_release_except_cargo_profile() {
-    // Dist is a distinct shipping profile whose only observable difference
-    // from Release is the cargo profile string it selects (which routes the
-    // Rust build to the size-tuned `[profile.dist]` overrides). Every other
-    // profile-driven decision in the build treats Dist exactly like Release.
-    assert_eq!(BuildProfile::Dist.cargo_profile(), "dist");
-    assert_ne!(
-        BuildProfile::Dist.cargo_profile(),
-        BuildProfile::Release.cargo_profile()
-    );
-    assert_ne!(BuildProfile::Dist, BuildProfile::Dev);
-    assert_ne!(BuildProfile::Dist, BuildProfile::Release);
+fn dist_profile_is_gone() {
+    // The former `dist` profile was absorbed into `release` ([build.release]
+    // carries its knobs). An explicit `dist` is an unknown profile — a clear
+    // error, not a silent alias.
+    let err = "dist".parse::<BuildProfile>().unwrap_err();
+    let msg = err.to_string();
+    assert!(msg.contains("unknown profile 'dist'"), "{msg}");
+    assert!(msg.contains("dev, release"), "{msg}");
 }
 
 #[test]
-fn unknown_profile_lists_dist() {
+fn unknown_profile_lists_valid_profiles() {
     let err = "profileo".parse::<BuildProfile>().unwrap_err();
     let msg = err.to_string();
-    assert!(msg.contains("dist"));
+    assert!(msg.contains("dev, release"), "{msg}");
+    assert!(!msg.contains("dist"), "{msg}");
 }
 
 #[test]

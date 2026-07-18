@@ -21,9 +21,9 @@ const DESKTOP_TARGETS: [TargetPlatform; 6] = [
     TargetPlatform::MacOS,
 ];
 
-const PROFILES: [BuildProfile; 3] = [BuildProfile::Dev, BuildProfile::Release, BuildProfile::Dist];
+const PROFILES: [BuildProfile; 2] = [BuildProfile::Dev, BuildProfile::Release];
 
-const SHIPPING_PROFILES: [BuildProfile; 2] = [BuildProfile::Release, BuildProfile::Dist];
+const SHIPPING_PROFILES: [BuildProfile; 1] = [BuildProfile::Release];
 
 const REQUESTS: [Option<ManagedRuntimeRequest>; 3] = [
     None,
@@ -251,7 +251,7 @@ const OVERRIDES: [ManagedRuntimeRequest; 2] = [
 #[test]
 fn managed_mode_override_accepted_only_on_desktop_shipping_profiles() {
     // The override is meaningful exactly where the runtime is a real choice:
-    // desktop (non-device) release/dist builds. Both values are accepted there.
+    // desktop (non-device) release builds. Both values are accepted there.
     for target in DESKTOP_TARGETS {
         for profile in SHIPPING_PROFILES {
             for requested in OVERRIDES {
@@ -293,7 +293,7 @@ fn managed_mode_override_rejected_on_web_and_device_targets() {
 #[test]
 fn managed_mode_override_rejected_on_dev_profile_for_both_values() {
     // The dev loop is always CoreCLR; an explicit --managed-mode is rejected for
-    // both values on dev, and the message points at release/dist.
+    // both values on dev, and the message points at the release profile.
     for target in DESKTOP_TARGETS {
         for requested in OVERRIDES {
             let err = validate_managed_mode_override(target, BuildProfile::Dev, requested)
@@ -307,8 +307,8 @@ fn managed_mode_override_rejected_on_dev_profile_for_both_values() {
                 ),
             }
             let message = err.to_string();
-            assert!(message.contains("release"), "{message}");
-            assert!(message.contains("dist"), "{message}");
+            assert!(message.contains("--profile release"), "{message}");
+            assert!(!message.contains("dist"), "{message}");
         }
     }
 }

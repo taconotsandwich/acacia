@@ -9,7 +9,7 @@ pub enum PlatformError {
     )]
     UnknownPlatform(String),
 
-    #[error("unknown profile '{0}'. Valid profiles: dev, release, dist")]
+    #[error("unknown profile '{0}'. Valid profiles: dev, release")]
     UnknownProfile(String),
 
     #[error("unknown scripting runtime '{0}'. Valid runtimes: coreclr, nativeaot")]
@@ -31,7 +31,7 @@ pub enum PlatformError {
     #[error(
         "--managed-mode is not valid for target '{target}': its managed scripting runtime is \
          fixed. Web scripting is produced by its own managed pipeline, and iOS/Android are \
-         always NativeAOT-compiled. Drop --managed-mode, or build a desktop release/dist \
+         always NativeAOT-compiled. Drop --managed-mode, or build a desktop release \
          target to choose the runtime."
     )]
     ManagedModeTargetFixed { target: String },
@@ -39,7 +39,7 @@ pub enum PlatformError {
     #[error(
         "--managed-mode {requested} is not valid with the dev profile: dev builds always host \
          CoreCLR (JIT) for fast iteration, so the managed runtime is not selectable. \
-         Use --profile release or dist to choose the runtime."
+         Use --profile release to choose the runtime."
     )]
     ManagedModeDevProfile { requested: String },
 }
@@ -261,12 +261,10 @@ impl TargetPlatform {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BuildProfile {
     Dev,
+    /// The single shipping profile: size-tuned by default (the former `dist`
+    /// values), with its cargo knobs configurable through `[build.release]`
+    /// in the project's acacia.toml.
     Release,
-    /// Size-tuned shipping profile. Behaves exactly like `Release` throughout
-    /// the build (self-contained CoreCLR publish, static native-plugin linking,
-    /// no debug catalog) and differs only in the cargo profile it selects, which
-    /// maps to the `[profile.dist]` size overrides in the workspace Cargo.toml.
-    Dist,
 }
 
 impl FromStr for BuildProfile {
@@ -276,7 +274,6 @@ impl FromStr for BuildProfile {
         match s {
             "dev" => Ok(Self::Dev),
             "release" => Ok(Self::Release),
-            "dist" => Ok(Self::Dist),
             other => Err(PlatformError::UnknownProfile(other.to_string())),
         }
     }
@@ -287,7 +284,6 @@ impl BuildProfile {
         match self {
             Self::Dev => "dev",
             Self::Release => "release",
-            Self::Dist => "dist",
         }
     }
 }
@@ -344,7 +340,7 @@ pub enum ManagedHostMode {
 ///   must not be routed through this resolver.
 /// - Desktop + `Dev`: always `CoreClr` for fast iteration, regardless of
 ///   `requested`.
-/// - Desktop + `Release`/`Dist`: honor `requested`; the default when unset is
+/// - Desktop + `Release`: honor `requested`; the default when unset is
 ///   `CoreClr`, so NativeAOT is strictly opt-in (defaulting to AOT would
 ///   silently break cross-OS builds).
 /// - NativeAOT requested for a desktop target whose OS differs from `host`:
@@ -382,7 +378,7 @@ pub fn resolve_managed_host_mode(
 /// Reject an explicit `--managed-mode` CLI override in any context where the
 /// managed runtime is not actually a choice, so the flag never silently does
 /// nothing. The runtime is only selectable for desktop (non-device)
-/// release/dist builds — everywhere else it is forced:
+/// release builds — everywhere else it is forced:
 /// - Web: produced by its own managed pipeline.
 /// - Device targets (Android/iOS): unconditionally NativeAOT.
 /// - The dev profile: always CoreCLR (JIT) for fast iteration.

@@ -221,59 +221,54 @@ opt-level = 3
 [profile.dev.package.acacia-animation]
 opt-level = 3
 
-# Release: tuned for shipped binaries. ThinLTO + a single codegen unit trade
-# compile time for runtime speed and smaller code; symbols are stripped. We
-# intentionally do NOT set `panic = "abort"` so unwinding-dependent tests and
-# the scripting FFI keep working.
-[profile.release]
-lto = "thin"
-codegen-units = 1
-strip = "symbols"
-
-# Dist: size-tuned shipping profile. Inherits `release` (single codegen unit,
-# stripped symbols, unwinding preserved) but swaps in `opt-level = "s"` and fat
-# LTO to squeeze the executable smaller than a normal release build.
+# Release: the single size-tuned shipping profile (the former `dist` profile,
+# absorbed). `opt-level = "s"` + fat LTO + a single codegen unit + stripped
+# symbols squeeze the shipped executable; game builds can override the knobs
+# through `[build.release]` in the project's acacia.toml (acacia-build injects
+# cargo profile overrides for non-default values).
 #
 # We use "s" rather than "z": "z" additionally disables loop vectorization,
 # which regresses the hot render/physics/ECS paths for only a marginal extra
 # size win, so "s" is the better size/speed trade for a shipping game.
 #
-# Like `release`, this profile intentionally keeps unwinding (NO
-# `panic = "abort"`): the scripting FFI relies on `catch_unwind` across the C
-# ABI boundary and the ECS relies on unwind-driven ownership transfer; an
-# abort-on-panic runtime would break both.
-[profile.dist]
-inherits = "release"
+# This profile intentionally keeps unwinding (NO `panic = "abort"`): the
+# scripting FFI relies on `catch_unwind` across the C ABI boundary and the ECS
+# relies on unwind-driven ownership transfer; an abort-on-panic runtime would
+# break both.
+[profile.release]
 opt-level = "s"
 lto = "fat"
+codegen-units = 1
+strip = "symbols"
 
-# Hot-path crates: keep full `opt-level = 3` even under the size-tuned dist
+# Hot-path crates: keep full `opt-level = 3` even under the size-tuned release
 # global so the smaller-code default never slows the render/physics/ECS inner
 # loops. Mirrors the dev hot-list, plus acacia-mesh (meshing is a shipping hot
-# path too).
-[profile.dist.package.acacia-ecs]
+# path too). Kept in lockstep with HOT_PATH_OPT3_PACKAGES in
+# crates/acacia-build/src/build/release_profile.rs.
+[profile.release.package.acacia-ecs]
 opt-level = 3
-[profile.dist.package.acacia-render]
+[profile.release.package.acacia-render]
 opt-level = 3
-[profile.dist.package.acacia-gpu]
+[profile.release.package.acacia-gpu]
 opt-level = 3
-[profile.dist.package.acacia-physics3d]
+[profile.release.package.acacia-physics3d]
 opt-level = 3
-[profile.dist.package.acacia-physics3d-rapier]
+[profile.release.package.acacia-physics3d-rapier]
 opt-level = 3
-[profile.dist.package.acacia-material]
+[profile.release.package.acacia-material]
 opt-level = 3
-[profile.dist.package.rapier3d]
+[profile.release.package.rapier3d]
 opt-level = 3
-[profile.dist.package.rapier2d]
+[profile.release.package.rapier2d]
 opt-level = 3
-[profile.dist.package.acacia-physics2d]
+[profile.release.package.acacia-physics2d]
 opt-level = 3
-[profile.dist.package.acacia-physics2d-rapier]
+[profile.release.package.acacia-physics2d-rapier]
 opt-level = 3
-[profile.dist.package.acacia-render2d]
+[profile.release.package.acacia-render2d]
 opt-level = 3
-[profile.dist.package.acacia-animation]
+[profile.release.package.acacia-animation]
 opt-level = 3
-[profile.dist.package.acacia-mesh]
+[profile.release.package.acacia-mesh]
 opt-level = 3

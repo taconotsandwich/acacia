@@ -136,7 +136,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
     // and the requested runtime. The request itself is CLI `--managed-mode` (if
     // set) with precedence over the manifest `[scripting].runtime`; an unknown
     // manifest value is rejected here, naming the offender. Desktop dev always
-    // hosts CoreCLR (JIT) for fast iteration; a desktop release/dist build
+    // hosts CoreCLR (JIT) for fast iteration; a desktop release build
     // defaults to a self-contained, ReadyToRun-precompiled CoreCLR publish but
     // can opt into a single NativeAOT shared library. Device targets that cannot
     // JIT (Android has no CoreCLR, iOS forbids JIT) always AOT-compile. Web
@@ -169,9 +169,9 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
                 )?;
                 eprintln!("  CoreCLR (framework-dependent) script build complete");
             }
-            // Dist ships like Release: a self-contained, ReadyToRun-precompiled
-            // CoreCLR publish.
-            BuildProfile::Release | BuildProfile::Dist => {
+            // Release ships a self-contained, ReadyToRun-precompiled CoreCLR
+            // publish.
+            BuildProfile::Release => {
                 publish_coreclr_self_contained(
                     &csproj,
                     &output_dir,
