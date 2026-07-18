@@ -17,6 +17,7 @@ pub mod plugin;
 pub mod render;
 pub mod render_gpu;
 pub mod rng;
+pub mod shader_registry;
 pub mod shape;
 pub mod simulate;
 pub mod spawn;
@@ -60,6 +61,7 @@ pub use render::{
 };
 pub use render_gpu::{VfxGpuBillboardPipeline, VfxGpuPipelines, VfxGpuRenderFeature};
 pub use rng::Rng;
+pub use shader_registry::SHADER_VARIANT_SETS;
 pub use shape::{
     resolve_mesh_sample_data, EmitterShape2D, EmitterShape3D, MeshSampleData, MeshSampleDataCache,
     MeshTriangleGpu, MESH_TRIANGLE_GPU_STRIDE,

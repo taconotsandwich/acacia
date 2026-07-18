@@ -33,28 +33,16 @@ mod tests {
         assert!(world.get_resource::<VfxGpuBillboardPipeline>().is_none());
     }
 
-    /// Device-less naga parse of the GPU billboard shader, through the SAME
-    /// preprocess path the pipeline uses (resolving `#import
-    /// "particle_common.wgsl"` for the packed `Particle` struct). This is the
-    /// `billboard_gpu.wgsl` analogue of the compute kernels' parse tests in
-    /// `gpu::tests`, so a WGSL syntax/type error is caught in `--lib` (no GPU)
-    /// rather than only when the render pipeline is built on hardware.
+    /// Device-less compose + naga validation of the billboard shaders through
+    /// the registry harness — the SAME preprocess path the pipeline uses
+    /// (resolving `#import "particle_common.wgsl"` for the packed `Particle`
+    /// struct). A WGSL syntax/type error is caught in `--lib` (no GPU) rather
+    /// than only when the render pipeline is built on hardware.
     #[test]
-    fn wgsl_gpu_billboard_shader_parses() {
-        let mut provider = acacia_shader::InMemorySourceProvider::new();
-        provider.insert(PARTICLE_COMMON_PATH, PARTICLE_COMMON_SRC);
-        let out = acacia_shader::preprocess(
-            BILLBOARD_GPU_PATH,
-            BILLBOARD_GPU_SHADER_SRC,
-            &std::collections::BTreeSet::new(),
-            &provider,
-        )
-        .expect("preprocess billboard_gpu.wgsl (import must resolve)");
-        if let Err(e) = naga::front::wgsl::parse_str(&out.wgsl) {
-            panic!(
-                "naga parse billboard_gpu.wgsl failed:\n{}",
-                e.emit_to_string(&out.wgsl)
-            );
+    fn wgsl_billboard_shaders_validate() {
+        use crate::shader_registry::{BILLBOARD, BILLBOARD_GPU};
+        for set in [&BILLBOARD, &BILLBOARD_GPU] {
+            acacia_shader::validate_variant_set(set).unwrap_or_else(|e| panic!("{e}"));
         }
     }
 
