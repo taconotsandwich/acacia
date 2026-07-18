@@ -82,7 +82,7 @@ export component BuildPanel inherits Rectangle {
             ChoiceChip {
                 horizontal-stretch: 1;
                 label: "Release";
-                detail: "Optimized build";
+                detail: "Optimized shipping build";
                 active: EditorBridge.build-release-mode;
                 enabled: !EditorBridge.is-building && !EditorBridge.is-playing;
                 clicked => {
