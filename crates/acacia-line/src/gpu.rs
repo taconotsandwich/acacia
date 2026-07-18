@@ -13,7 +13,7 @@ use crate::mesh_gen::RibbonVertex;
 const INITIAL_VERTEX_CAPACITY: usize = 4;
 const INITIAL_INDEX_CAPACITY: usize = 6;
 
-const LINE_SHADER: &str = r#"
+pub(crate) const LINE_SHADER: &str = r#"
 struct ViewUniform {
     view_projection: mat4x4<f32>,
 };

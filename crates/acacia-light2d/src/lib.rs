@@ -26,6 +26,7 @@ pub mod light_buffer;
 mod pointlight2d_serde;
 pub mod render_feature;
 mod serde_helpers;
+pub mod shader_registry;
 pub mod shadow;
 pub mod shadow_pass;
 mod shadowcaster2d_serde;
