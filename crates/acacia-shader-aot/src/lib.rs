@@ -16,10 +16,14 @@
 //!   pack-time validation of the one content-driven variant family in the
 //!   engine: the vfx `particle_sim` kernel, whose `MOD_*` define subset is
 //!   derived per effect asset.
+//! * [`emit_corpus`] / [`write_artifact_tree`] — per-target AOT emission of
+//!   the validated corpus (MSL source, SPIR-V words) and the staging
+//!   primitive that lays artifacts out on disk for a later pack step.
 //!
 //! This is a build-tool library. It must never enter the shipped runtime
 //! dependency graph; `tests/runtime_graph.rs` pins that invariant.
 
+mod emit;
 mod project;
 
 use std::collections::BTreeSet;
@@ -27,6 +31,12 @@ use std::fmt;
 
 use acacia_shader::{validate_variant_set, ShaderVariantSet, VariantValidationError};
 
+pub use emit::{
+    emit_corpus, emit_registries, write_artifact_tree, BindingArraySize, BindingType,
+    EmissionError, EmissionFailure, EmissionReport, EmitTarget, EmittedArtifact, EmittedEntryPoint,
+    EntryPointStage, ReflectedBinding, ReflectedEntryPoint, ReflectedGroup, StorageTextureAccess,
+    TextureSampleType, TextureViewDimension, VariantReflection,
+};
 pub use project::{
     validate_particle_effect_toml, validate_particle_sim_defines, validate_wgsl_source,
 };
