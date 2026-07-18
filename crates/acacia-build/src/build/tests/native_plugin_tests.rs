@@ -127,6 +127,39 @@ version = "0.1.0"
         .any(|(key, value)| { key == "ACACIA_SERVER" && value.is_some_and(|value| value == "1") }));
 }
 
+/// Release plugin graphs must carry the host's panic strategy (mixed
+/// abort/unwind across the staticlib/dylib boundary is undefined behavior);
+/// default-unwind and dev builds must stay byte-identical to today.
+#[test]
+fn release_native_plugin_builds_carry_the_configured_panic_strategy() {
+    use acacia_project::manifest::{BuildReleaseSection, PanicStrategy};
+
+    let abort = BuildReleaseSection {
+        panic: PanicStrategy::Abort,
+        ..BuildReleaseSection::default()
+    };
+    let panic_env = |command: &std::process::Command| {
+        command
+            .get_envs()
+            .find(|(key, _)| *key == "CARGO_PROFILE_RELEASE_PANIC")
+            .map(|(_, value)| value.map(|value| value.to_string_lossy().into_owned()))
+    };
+
+    let mut command = std::process::Command::new("cargo");
+    configure_native_plugin_panic_strategy(&mut command, true, &abort);
+    assert_eq!(panic_env(&command), Some(Some("abort".to_string())));
+
+    let mut command = std::process::Command::new("cargo");
+    configure_native_plugin_panic_strategy(&mut command, true, &BuildReleaseSection::default());
+    assert_eq!(panic_env(&command), None);
+    assert_eq!(command.get_envs().count(), 0);
+
+    // Dev builds never see the release knob, even when abort is configured.
+    let mut command = std::process::Command::new("cargo");
+    configure_native_plugin_panic_strategy(&mut command, false, &abort);
+    assert_eq!(command.get_envs().count(), 0);
+}
+
 #[test]
 fn native_plugin_artifact_paths_include_target_triple() {
     let crate_dir = PathBuf::from("/project/plugins/my-plugin");
