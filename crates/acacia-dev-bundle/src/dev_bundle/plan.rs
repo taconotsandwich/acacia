@@ -71,7 +71,6 @@ fn resolve_bundle_selector(
     profile_root: &Path,
     selector: &str,
 ) -> Result<ResolvedBundleSelector, String> {
-    let selector = selector.trim();
     if selector.is_empty() {
         return Err("build selector must not be empty".to_string());
     }
@@ -119,13 +118,7 @@ fn resolve_bundle_selector(
 fn package_for_selector(
     selector: &str,
 ) -> Option<&'static acacia_engine_packages::EnginePackageSpec> {
-    package_spec(selector).or_else(|| {
-        if selector.starts_with("acacia-") {
-            None
-        } else {
-            package_spec(&format!("acacia-{selector}"))
-        }
-    })
+    package_spec(selector)
 }
 
 fn editor_plan(
@@ -156,7 +149,7 @@ fn unknown_selector_message(profile_root: &Path, selector: &str) -> String {
         .unwrap_or_else(|_| "<unavailable>".to_string());
     let packages = catalog()
         .iter()
-        .map(|package| package.id.strip_prefix("acacia-").unwrap_or(package.id))
+        .map(|package| package.id)
         .collect::<Vec<_>>()
         .join(", ");
     format!("unknown build selector '{selector}'; profiles: {profiles}; packages: {packages}")
@@ -172,7 +165,7 @@ mod tests {
     }
 
     #[test]
-    fn exact_profile_wins_before_short_package_fallback() {
+    fn exact_profile_wins_before_canonical_package_lookup() {
         let selection = resolve_bundle_selector(&workspace_profile_root(), "core").unwrap();
         let plan = selection.plan;
 
@@ -184,8 +177,8 @@ mod tests {
     }
 
     #[test]
-    fn short_package_selector_uses_minimal_transitive_closure() {
-        let selection = resolve_bundle_selector(&workspace_profile_root(), "ui").unwrap();
+    fn canonical_package_selector_uses_minimal_transitive_closure() {
+        let selection = resolve_bundle_selector(&workspace_profile_root(), "acacia-ui").unwrap();
         let plan = selection.plan;
 
         assert_eq!(selection.source, BuildSelectorSource::Package);
@@ -207,19 +200,19 @@ mod tests {
     }
 
     #[test]
-    fn canonical_package_selector_is_accepted() {
-        let short = resolve_bundle_selector(&workspace_profile_root(), "ui").unwrap();
-        let canonical = resolve_bundle_selector(&workspace_profile_root(), "acacia-ui").unwrap();
+    fn short_package_selector_is_rejected() {
+        let error = resolve_bundle_selector(&workspace_profile_root(), "ui").unwrap_err();
 
-        assert_eq!(short.canonical_selector, canonical.canonical_selector);
-        assert_eq!(short.plan.packages, canonical.plan.packages);
+        assert!(error.contains("unknown build selector 'ui'"));
+        assert!(error.contains("acacia-ui"));
+        assert!(resolve_bundle_selector(&workspace_profile_root(), " acacia-ui").is_err());
     }
 
     #[test]
     fn required_package_is_a_valid_fallback_without_a_matching_profile() {
         let temp = tempfile::tempdir().unwrap();
 
-        let selection = resolve_bundle_selector(temp.path(), "core").unwrap();
+        let selection = resolve_bundle_selector(temp.path(), "acacia-core").unwrap();
         let plan = selection.plan;
 
         assert_eq!(selection.source, BuildSelectorSource::Package);

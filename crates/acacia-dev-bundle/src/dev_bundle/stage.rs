@@ -165,7 +165,7 @@ pub(super) fn stage_cli_bundle(
 /// (`acacia-<version>-macos.dmg`, `acacia-<version>-<platform>.tar.gz`).
 pub(super) const BUNDLE_SHORT_VERSION: &str = "0.1.0";
 /// The build (technical) version, the bundle's `CFBundleVersion`.
-const BUNDLE_VERSION: &str = "1";
+const BUNDLE_V1: &str = "1";
 
 fn bundle_info_plist() -> String {
     format!(
@@ -186,7 +186,7 @@ fn bundle_info_plist() -> String {
 	<key>CFBundleShortVersionString</key>
 	<string>{BUNDLE_SHORT_VERSION}</string>
 	<key>CFBundleVersion</key>
-	<string>{BUNDLE_VERSION}</string>
+	<string>{BUNDLE_V1}</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
 	<key>NSDesktopFolderUsageDescription</key>

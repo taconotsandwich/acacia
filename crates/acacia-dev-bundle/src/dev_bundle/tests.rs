@@ -143,6 +143,31 @@ fn package_artifact_plan_is_split_from_command_runner() {
 }
 
 #[test]
+fn filtered_managed_build_removes_split_network_sources_as_one_package() {
+    let root = workspace_root().unwrap();
+    let project =
+        std::fs::read_to_string(root.join("dotnet/Acacia/Engine/Acacia.Engine.csproj")).unwrap();
+
+    for source in [
+        "AcaciaNet*.cs",
+        "ManagedNetWire.cs",
+        "ManagedWebSocket*.cs",
+        "NativeMethodsNet.cs",
+        "NativeNetBackend.cs",
+        "NetBackend.cs",
+        "NetSession*.cs",
+        "NetworkAuthentication*.cs",
+        "NetworkingAttributes.cs",
+        "QuicTls.cs",
+    ] {
+        assert!(
+            project.contains(&format!("<Compile Remove=\"{source}\" />")),
+            "network package filter must remove {source}"
+        );
+    }
+}
+
+#[test]
 fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
     let root = workspace_root().unwrap();
 

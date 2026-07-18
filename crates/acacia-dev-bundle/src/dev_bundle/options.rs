@@ -114,7 +114,7 @@ impl BuildBundleOptions {
         }
         if !options.help {
             options.selector = selector.ok_or_else(|| {
-                "missing build selector; usage: just build <profile-or-package> [-- <options>]"
+                "missing build selector; usage: just bundle build <profile-or-package> [-- <options>]"
                     .to_string()
             })?;
         } else if let Some(selector) = selector {
@@ -128,10 +128,10 @@ impl BuildBundleOptions {
 }
 
 pub(super) fn print_build_bundle_help() {
-    println!("Usage: just build <profile-or-package> [-- <options>]");
+    println!("Usage: just bundle build <profile-or-package> [-- <options>]");
     println!();
     println!("Resolves an exact profile first, then an exact engine package.");
-    println!("Short package selectors are normalized with the canonical acacia- prefix.");
+    println!("Package selectors must use their canonical acacia- prefix.");
     println!("Package builds include only the package's transitive dependency closure.");
     println!("Packages contribute CLI, managed, launcher, or editor-shell artifacts.");
     println!("The CLI toolchain is always staged; the acacia-editor package adds the editor and launcher.");
