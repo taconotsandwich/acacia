@@ -3,9 +3,18 @@ name = "acacia-image"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = ["codecs"]
+# Loose source-image decoding (PNG/JPEG/TGA/...) through the `image` crate.
+# The engine-native `.atex` path decodes unconditionally. Default-on so every
+# ordinary consumer keeps today's behavior; the acacia-build game-compile
+# boundary drops it when a project sets `[build.features].runtime_codecs =
+# false` (packed builds only ship transcoded `.atex` textures).
+codecs = ["dep:image"]
+
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-app = { path = "../acacia-app" }
-image.workspace = true
+image = { workspace = true, optional = true }
 serde.workspace = true

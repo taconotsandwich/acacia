@@ -19,7 +19,10 @@ acacia-shader = { path = "../acacia-shader" }
 acacia-render = { path = "../acacia-render" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-loader = { path = "../acacia-loader" }
-acacia-image = { path = "../acacia-image" }
+# default-features = false: loose-image codecs are a graph-level choice made
+# at the acacia-build game-compile boundary (acacia-runtime/runtime-codecs);
+# this crate only consumes decoded `Image` data.
+acacia-image = { path = "../acacia-image", default-features = false }
 acacia-post = { path = "../acacia-post" }
 tracing.workspace = true
 wgpu.workspace = true

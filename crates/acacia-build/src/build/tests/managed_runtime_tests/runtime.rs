@@ -66,6 +66,36 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
 }
 
 #[test]
+fn build_features_default_keeps_runtime_codecs_in_every_profile() {
+    let features = BuildFeaturesSection::default();
+    assert_eq!(
+        build_features_cargo_features(&features, BuildProfile::Release),
+        vec!["runtime-codecs".to_string()]
+    );
+    assert_eq!(
+        build_features_cargo_features(&features, BuildProfile::Dev),
+        vec!["runtime-codecs".to_string()]
+    );
+}
+
+#[test]
+fn runtime_codecs_knob_strips_the_feature_from_release_builds_only() {
+    let features = BuildFeaturesSection {
+        runtime_codecs: false,
+        ..BuildFeaturesSection::default()
+    };
+    // Shipped release graph drops the codec feature.
+    assert!(!build_features_cargo_features(&features, BuildProfile::Release)
+        .iter()
+        .any(|f| f == "runtime-codecs"));
+    // Dev builds read loose source images, so they always keep codecs.
+    assert_eq!(
+        build_features_cargo_features(&features, BuildProfile::Dev),
+        vec!["runtime-codecs".to_string()]
+    );
+}
+
+#[test]
 fn server_runtime_uses_shared_host_target_only_for_matching_architecture() {
     let os_host = TargetPlatform::detect_host();
     assert!(runtime_uses_host_target(os_host, false));

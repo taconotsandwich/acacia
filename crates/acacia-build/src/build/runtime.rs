@@ -8,6 +8,7 @@ use acacia_engine_packages::{
     runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
     ResolvedEnginePackages,
 };
+use acacia_project::manifest::BuildFeaturesSection;
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
@@ -104,8 +105,12 @@ pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliErr
         .arg("--target-dir")
         .arg(&target_dir);
     append_explicit_jobs(&mut command);
-    let features =
+    let mut features =
         runtime_cargo_features_for_build(&ctx.engine_packages, ctx.is_server(), ctx.target);
+    features.extend(build_features_cargo_features(
+        &ctx.manifest.build.features,
+        ctx.profile,
+    ));
     let cargo_features = (!features.is_empty()).then(|| features.join(","));
     if let Some(features) = cargo_features.as_deref() {
         command.arg("--features").arg(features);
@@ -335,6 +340,29 @@ pub(super) fn runtime_cargo_features_for_build(
         features.push("web".to_string());
     }
     features
+}
+
+/// `[build.features]` knob-derived cargo features for the game runtime graph,
+/// appended to the package-derived list by every graph that compiles
+/// `acacia-runtime` for a game (the engine workspace graph and the generated
+/// inline-host workspace).
+///
+/// The knobs only trim release builds: dev builds always carry the full
+/// default surface so a dev game behaves like an ordinary cargo build, and
+/// the default knob values re-add every feature, keeping an unconfigured
+/// release build byte-identical to the pre-knob baseline.
+pub(super) fn build_features_cargo_features(
+    features: &BuildFeaturesSection,
+    profile: BuildProfile,
+) -> Vec<String> {
+    let release = profile == BuildProfile::Release;
+    let mut list = Vec::new();
+    if !release || features.runtime_codecs {
+        // Weak forward to acacia-image: a no-op for graphs (headless server)
+        // that never enable the image crate.
+        list.push("runtime-codecs".to_string());
+    }
+    list
 }
 
 // iOS builds the runtime through `cargo rustc` (not `cargo build`) so that

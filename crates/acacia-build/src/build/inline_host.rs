@@ -33,8 +33,9 @@ use super::{
     cargo_jobs::append_explicit_jobs,
     release_profile::{release_profile_cargo_env, release_profile_tables_toml},
     runtime::{
-        remove_runtime_build_receipt, runtime_cargo_features_for_build,
-        snapshot_host_runtime_artifact, write_runtime_build_receipt,
+        build_features_cargo_features, remove_runtime_build_receipt,
+        runtime_cargo_features_for_build, snapshot_host_runtime_artifact,
+        write_runtime_build_receipt,
     },
     runtime_toolchain::configure_runtime_build_env,
     workspace_root, BuildContext, CliError,
@@ -86,7 +87,11 @@ pub(super) fn compile_inline_host_runtime(
 
     let host_dir = ctx.build_dir.join("runtime-host");
     // The inline route is client-only, so resolve the client feature set.
-    let features = runtime_cargo_features_for_build(&ctx.engine_packages, false, ctx.target);
+    let mut features = runtime_cargo_features_for_build(&ctx.engine_packages, false, ctx.target);
+    features.extend(build_features_cargo_features(
+        &ctx.manifest.build.features,
+        ctx.profile,
+    ));
     generate_inline_host_crate(plugin, &host_dir, &features, &ctx.manifest.build.release)?;
 
     let profile_dir = if ctx.profile.cargo_profile() == "dev" {

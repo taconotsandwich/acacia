@@ -13,7 +13,9 @@ server = []
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu" }
-acacia-image = { path = "../acacia-image" }
+# default-features = false: loose-image codecs are a graph-level choice made
+# at the acacia-build game-compile boundary (acacia-runtime/runtime-codecs).
+acacia-image = { path = "../acacia-image", default-features = false }
 acacia-render = { path = "../acacia-render" }
 acacia-shader = { path = "../acacia-shader" }
 acacia-ui-layout = { path = "../acacia-ui-layout" }
