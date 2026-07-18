@@ -36,6 +36,7 @@ pub mod plugin;
 pub mod resource;
 pub mod screen;
 pub mod settings;
+pub mod shader_registry;
 pub mod shadow;
 pub mod skinned_mesh;
 pub mod skybox;
