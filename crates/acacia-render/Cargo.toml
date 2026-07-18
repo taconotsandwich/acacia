@@ -23,6 +23,7 @@ acacia-loader = { path = "../acacia-loader" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
+acacia-shader = { path = "../acacia-shader" }
 wgpu.workspace = true
 glam.workspace = true
 bytemuck.workspace = true

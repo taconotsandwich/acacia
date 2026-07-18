@@ -7,7 +7,6 @@ use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::skybox::Skybox;
 use acacia_render::RenderTargetSettings;
-use acacia_shader::{preprocess, InMemorySourceProvider};
 
 use crate::camera_uniforms::CameraUniformBuffer;
 
@@ -292,22 +291,10 @@ impl SkyboxPipelineRes {
             .write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
     }
 
+    /// Preprocess the skybox shader, composing the
+    /// [`crate::shader_registry::SKYBOX`] entry.
     fn shader_source() -> String {
-        let mut provider = InMemorySourceProvider::new();
-        provider.insert(
-            "shaders/common/uniforms.wgsl",
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/uniforms.wgsl")),
-        );
-        let root_source = include_str!(concat!(env!("OUT_DIR"), "/shaders/skybox/skybox.wgsl"));
-        let defines = BTreeSet::new();
-        let output = preprocess(
-            "shaders/skybox/skybox.wgsl",
-            root_source,
-            &defines,
-            &provider,
-        )
-        .expect("skybox shader preprocessing failed");
-        output.wgsl
+        crate::shader_registry::compose(&crate::shader_registry::SKYBOX, &BTreeSet::new())
     }
 }
 

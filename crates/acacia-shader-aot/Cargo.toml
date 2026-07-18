@@ -1,0 +1,32 @@
+# Build-tool library: aggregates every engine crate's static shader variant
+# registry so pack-time tooling can compose and validate the whole corpus
+# without a GPU. This crate must NEVER enter the shipped runtime dependency
+# graph (nothing under acacia-runtime or the engine-packages catalog may
+# depend on it); pulling wgpu/naga into the tool graph is acceptable here.
+[package]
+name = "acacia-shader-aot"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-shader = { path = "../acacia-shader" }
+
+# The ten registry crates, each with exactly the features required to expose
+# its shader variant registry.
+acacia-light2d = { path = "../acacia-light2d" }
+acacia-line = { path = "../acacia-line" }
+acacia-material = { path = "../acacia-material" }
+acacia-post = { path = "../acacia-post" }
+acacia-render = { path = "../acacia-render" }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["render"] }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["runtime-render"] }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["render"] }
+acacia-ui-paint = { path = "../acacia-ui-paint" }
+acacia-vfx = { path = "../acacia-vfx", default-features = false }
+
+# Parses authored particle-effect documents at pack time so their derived
+# particle_sim define sets can be validated.
+toml.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

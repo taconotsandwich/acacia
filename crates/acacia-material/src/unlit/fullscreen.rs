@@ -65,7 +65,7 @@ impl FullscreenPipelineRes {
             .device()
             .create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("tonemap_shader"),
-                source: wgpu::ShaderSource::Wgsl(Self::tonemap_shader_source().into()),
+                source: wgpu::ShaderSource::Wgsl(TONEMAP_SHADER_SRC.into()),
             });
 
         let tonemap_pipeline_layout =
@@ -129,7 +129,9 @@ impl FullscreenPipelineRes {
             .device()
             .create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("composite_shader"),
-                source: wgpu::ShaderSource::Wgsl(Self::composite_shader_source().into()),
+                source: wgpu::ShaderSource::Wgsl(
+                    crate::shader_registry::POST_COMPOSITE.root_source.into(),
+                ),
             });
 
         let composite_pipeline_layout =
@@ -287,9 +289,11 @@ impl FullscreenPipelineRes {
             _ => None,
         }
     }
+}
 
-    fn tonemap_shader_source() -> &'static str {
-        concat!(
+/// Tonemap fullscreen shader, generated in Rust rather than mirrored from a
+/// `.wgsl` asset. Registered as [`crate::shader_registry::FULLSCREEN_TONEMAP`].
+pub(crate) const TONEMAP_SHADER_SRC: &str = concat!(
             "struct FullscreenOutput {\n",
             "    @builtin(position) position: vec4<f32>,\n",
             "    @location(0) uv: vec2<f32>,\n",
@@ -335,10 +339,4 @@ impl FullscreenPipelineRes {
             // twice, washing every dark color toward white. Output linear.
             "    return vec4<f32>(mapped, 1.0);\n",
             "}\n",
-        )
-    }
-
-    fn composite_shader_source() -> &'static str {
-        include_str!(concat!(env!("OUT_DIR"), "/shaders/post/composite.wgsl"))
-    }
-}
+);

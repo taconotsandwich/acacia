@@ -1,5 +1,7 @@
 //! Static validation: every composed terrain WGSL module parses and
-//! validates against naga without a GPU adapter.
+//! validates without a GPU adapter, driven by the crate's shader variant
+//! registry ([`acacia_terrain::TERRAIN_SHADER_VARIANTS`]) through
+//! `acacia_shader::validate_variant_set`.
 //!
 //! Catches:
 //! - WGSL syntax errors
@@ -7,6 +9,7 @@
 //!   `TERRAIN_COMMON_WGSL` before an entry-point file)
 //! - Type mismatches across stages
 //! - Malformed bind-group / location decorations
+//! - A composed module fed to wgpu but missing from the registry
 //!
 //! What it does NOT catch:
 //! - Runtime mistakes (wrong texture format, mip selection, sampler
@@ -16,31 +19,41 @@
 //! Those land with `tests/gpu_snapshot.rs` (slice 5c) which requires
 //! a real wgpu adapter.
 
-use acacia_terrain::{TERRAIN_DEBUG_WGSL, TERRAIN_GBUFFER_WGSL, TERRAIN_SHADOW_WGSL};
-use naga::valid::{Capabilities, ValidationFlags, Validator};
+use acacia_shader::validate_variant_set;
+use acacia_terrain::{
+    TERRAIN_DEBUG_WGSL, TERRAIN_GBUFFER_WGSL, TERRAIN_SHADER_VARIANTS, TERRAIN_SHADOW_WGSL,
+};
 
-fn parse_and_validate(label: &str, source: &str) {
-    let module = naga::front::wgsl::parse_str(source)
-        .unwrap_or_else(|err| panic!("{label} failed to parse: {err}"));
-    let mut validator = Validator::new(ValidationFlags::all(), Capabilities::all());
-    validator
-        .validate(&module)
-        .unwrap_or_else(|err| panic!("{label} failed naga validation: {err:?}"));
+/// The registry must cover exactly the composed modules `pipeline.rs`
+/// feeds to wgpu, and each entry's source must be the fed constant, not
+/// a stale copy.
+#[test]
+fn registry_covers_every_composed_module() {
+    let entries: Vec<(&str, &str)> = TERRAIN_SHADER_VARIANTS
+        .iter()
+        .map(|set| (set.name, set.root_source))
+        .collect();
+    assert_eq!(
+        entries,
+        [
+            ("terrain_gbuffer", TERRAIN_GBUFFER_WGSL),
+            ("terrain_shadow", TERRAIN_SHADOW_WGSL),
+            ("terrain_debug", TERRAIN_DEBUG_WGSL),
+        ]
+    );
 }
 
 #[test]
-fn terrain_gbuffer_wgsl_parses_and_validates() {
-    parse_and_validate("TERRAIN_GBUFFER_WGSL", TERRAIN_GBUFFER_WGSL);
-}
-
-#[test]
-fn terrain_shadow_wgsl_parses_and_validates() {
-    parse_and_validate("TERRAIN_SHADOW_WGSL", TERRAIN_SHADOW_WGSL);
-}
-
-#[test]
-fn terrain_debug_wgsl_parses_and_validates() {
-    parse_and_validate("TERRAIN_DEBUG_WGSL", TERRAIN_DEBUG_WGSL);
+fn every_registered_variant_composes_and_validates() {
+    for set in TERRAIN_SHADER_VARIANTS {
+        let variants = validate_variant_set(set).unwrap_or_else(|err| panic!("{err}"));
+        assert_eq!(
+            variants.len(),
+            set.define_sets.len(),
+            "'{}' must yield one composed variant per define set",
+            set.name
+        );
+    }
 }
 
 /// The fragment splatmap sample must resolve the per-tile slot before

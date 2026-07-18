@@ -8,6 +8,7 @@ pub mod depth_copy;
 pub mod hiz;
 pub mod pipeline_cache;
 pub mod precision;
+pub mod shader_registry;
 pub mod ssao;
 pub mod ssao_config;
 pub mod ssao_temporal;

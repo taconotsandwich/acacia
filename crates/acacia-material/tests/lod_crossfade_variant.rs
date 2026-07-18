@@ -23,8 +23,7 @@ use std::collections::BTreeSet;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice};
 use acacia_material::{
     create_model_bind_group_layout, AlphaMode, CameraUniformBuffer, InstanceGpuBuffer, LightBuffer,
-    LitMaterial, LitPipelineRes, PbrMaterial, PbrPipelineRes, StylizedMaterial,
-    StylizedPipelineRes,
+    LitPipelineRes, PbrPipelineRes, StylizedPipelineRes,
 };
 use acacia_render::RenderTargetSettings;
 use acacia_shader::VariantKey;
@@ -86,44 +85,30 @@ fn variant_keys_for_each_pipeline_differ_with_lod_crossfade() {
 
 /// Both the baseline and the `LOD_CROSSFADE` preprocessed sources for every
 /// material must parse and naga-validate. This is the GPU-free half of the
-/// "the variant compiles" claim.
+/// "the variant compiles" claim: each crossfade-capable material's registry
+/// entry declares both define sets, and every declared variant composes and
+/// validates through the shared harness.
 #[test]
 fn shader_sources_for_each_material_validate_with_and_without_lod_crossfade() {
-    let mut crossfade = BTreeSet::new();
-    crossfade.insert("LOD_CROSSFADE".to_string());
+    use acacia_material::shader_registry::{LIT_FORWARD, PBR_GBUFFER, STYLIZED_FORWARD};
 
-    for (path, base_src, cross_src) in [
-        (
-            "shaders/pbr/gbuffer.wgsl",
-            PbrMaterial::gbuffer_shader_source(),
-            PbrMaterial::gbuffer_shader_source_with_defines(&crossfade),
-        ),
-        (
-            "shaders/lit/forward.wgsl",
-            LitMaterial::shader_source(),
-            LitMaterial::shader_source_with_defines(&crossfade),
-        ),
-        (
-            "shaders/stylized/forward.wgsl",
-            StylizedMaterial::shader_source(),
-            StylizedMaterial::shader_source_with_defines(&crossfade),
-        ),
-    ] {
-        let base_module = naga::front::wgsl::parse_str(&base_src)
-            .unwrap_or_else(|e| panic!("{path}: baseline WGSL failed to parse: {e}"));
-        let cross_module = naga::front::wgsl::parse_str(&cross_src)
-            .unwrap_or_else(|e| panic!("{path}: LOD_CROSSFADE WGSL failed to parse: {e}"));
-
-        let mut validator = naga::valid::Validator::new(
-            naga::valid::ValidationFlags::all(),
-            naga::valid::Capabilities::all(),
+    for set in [&PBR_GBUFFER, &LIT_FORWARD, &STYLIZED_FORWARD] {
+        let registered: Vec<BTreeSet<&str>> = set
+            .define_sets
+            .iter()
+            .map(|defines| defines.iter().copied().collect())
+            .collect();
+        assert!(
+            registered.contains(&BTreeSet::new()),
+            "{}: baseline variant must be registered",
+            set.name,
         );
-        validator
-            .validate(&base_module)
-            .unwrap_or_else(|e| panic!("{path}: baseline WGSL failed naga validation: {e:?}"));
-        validator
-            .validate(&cross_module)
-            .unwrap_or_else(|e| panic!("{path}: LOD_CROSSFADE WGSL failed naga validation: {e:?}"));
+        assert!(
+            registered.contains(&BTreeSet::from(["LOD_CROSSFADE"])),
+            "{}: LOD_CROSSFADE variant must be registered",
+            set.name,
+        );
+        acacia_shader::validate_variant_set(set).unwrap_or_else(|e| panic!("{e}"));
     }
 }
 

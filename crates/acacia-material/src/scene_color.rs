@@ -214,7 +214,7 @@ impl SceneColorTarget {
         let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("scene_color_build_shader"),
             source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/scene_color.wgsl")).into(),
+                crate::shader_registry::SCENE_COLOR.root_source.into(),
             ),
         });
         let copy_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {

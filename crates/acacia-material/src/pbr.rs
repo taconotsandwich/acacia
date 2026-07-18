@@ -12,7 +12,6 @@ use acacia_image::Image;
 use acacia_loader::Handle;
 use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
-use acacia_shader::{preprocess, InMemorySourceProvider};
 
 use crate::material::{
     AlphaMode, Material, MaterialGpuSignature, MaterialPipelineKind, MaterialTextureBindings,

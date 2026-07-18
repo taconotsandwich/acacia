@@ -11,6 +11,7 @@ acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-gpu = { path = "../acacia-gpu" }
 acacia-node = { path = "../acacia-node" }
 acacia-render = { path = "../acacia-render" }
+acacia-shader = { path = "../acacia-shader" }
 bytemuck.workspace = true
 glam.workspace = true
 serde.workspace = true
@@ -20,6 +21,3 @@ wgpu.workspace = true
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
-
-[dev-dependencies]
-pollster.workspace = true

@@ -1,0 +1,237 @@
+//! Static shader variant registry for acacia-post.
+//!
+//! Declares every WGSL module this crate feeds to `wgpu` together with the
+//! define sets its call sites can request, so the whole variant space is
+//! statically enumerable for AOT composition and validation via
+//! [`acacia_shader::validate_variant_set`].
+//!
+//! Three composition mechanisms exist in this crate and each is captured:
+//!
+//! * **Plain static modules** — fed verbatim (`anti_aliasing.rs`,
+//!   `color_grading.rs`, `depth_copy.rs`, `hiz.rs`, the temporal/blur/copy
+//!   kernels of `ssao.rs`/`ssao/resources.rs`, `ssr.rs`/`ssr/resources.rs`/
+//!   `ssr/build.rs`, and the volumetric cluster-params prepass).
+//! * **`#import`/`#ifdef` roots** — `volumetric/resources.rs` inlines
+//!   `constants.wgsl`/`froxel.wgsl` into the scatter and integrate kernels and
+//!   resolves the `CLUSTERED_LIGHTS` guard; declared with includes plus both
+//!   define sets.
+//! * **Precision preludes (Rust-side string substitution)** — the SSAO, SSR,
+//!   and bloom HDR kernels are single-sourced over the `hf` half-type alias
+//!   and prefixed at pipeline-build time with `precision::F16_PRELUDE` or
+//!   `precision::F32_PRELUDE` (`with_precision_prelude`, selected by
+//!   `GpuDevice::supports_f16`). That selection is not a preprocessor define,
+//!   so each produced form is registered as its own static entry; the prelude
+//!   text is repeated here as a literal (`concat!` cannot reference consts)
+//!   and `tests/shader_registry.rs` pins each entry byte-for-byte to
+//!   `with_precision_prelude`'s output.
+//!
+//! Sources are the minified `OUT_DIR` copies — byte-identical to what the
+//! feed sites hand to `wgpu` — and canonical paths follow the workspace
+//! `shaders/` layout used by the shader preprocessor.
+
+use acacia_shader::ShaderVariantSet;
+
+const ANTI_ALIASING: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/anti_aliasing.wgsl"));
+const COLOR_GRADING: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/color_grading.wgsl"));
+const DEPTH_COPY: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/depth_copy.wgsl"));
+const HIZ_BUILD: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/hiz_build.wgsl"));
+const SSAO_BLUR: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssao_blur.wgsl"));
+const SSAO_TEMPORAL: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssao_temporal.wgsl"));
+const SSAO_HISTORY_COPY: &str = include_str!(concat!(
+    env!("OUT_DIR"),
+    "/shaders/post/ssao_history_copy.wgsl"
+));
+const SSR_COMPOSITE: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssr_composite.wgsl"));
+const SSR_HISTORY_COPY: &str = include_str!(concat!(
+    env!("OUT_DIR"),
+    "/shaders/post/ssr_history_copy.wgsl"
+));
+const SSR_TEMPORAL: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssr_temporal.wgsl"));
+const VOLUMETRIC_CLUSTER_PARAMS: &str = include_str!(concat!(
+    env!("OUT_DIR"),
+    "/shaders/post/volumetric_cluster_params.wgsl"
+));
+const VOLUMETRIC_SCATTER: &str = include_str!(concat!(
+    env!("OUT_DIR"),
+    "/shaders/post/volumetric_scatter.wgsl"
+));
+const VOLUMETRIC_INTEGRATE: &str = include_str!(concat!(
+    env!("OUT_DIR"),
+    "/shaders/post/volumetric_integrate.wgsl"
+));
+const COMMON_CONSTANTS: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/common/constants.wgsl"));
+const COMMON_FROXEL: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/froxel.wgsl"));
+
+// The two precision preludes, literal copies of `precision::F16_PRELUDE` /
+// `precision::F32_PRELUDE` (pinned by test). One entry per produced form of
+// each `hf`-parametrised kernel.
+const BLOOM_F16: &str = concat!(
+    "enable f16;\nalias hf = f16;\nalias hf2 = vec2<f16>;\nalias hf3 = vec3<f16>;\nalias hf4 = vec4<f16>;\n",
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/bloom.wgsl"))
+);
+const BLOOM_F32: &str = concat!(
+    "alias hf = f32;\nalias hf2 = vec2<f32>;\nalias hf3 = vec3<f32>;\nalias hf4 = vec4<f32>;\n",
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/bloom.wgsl"))
+);
+const SSAO_F16: &str = concat!(
+    "enable f16;\nalias hf = f16;\nalias hf2 = vec2<f16>;\nalias hf3 = vec3<f16>;\nalias hf4 = vec4<f16>;\n",
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssao.wgsl"))
+);
+const SSAO_F32: &str = concat!(
+    "alias hf = f32;\nalias hf2 = vec2<f32>;\nalias hf3 = vec3<f32>;\nalias hf4 = vec4<f32>;\n",
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssao.wgsl"))
+);
+const SSR_F16: &str = concat!(
+    "enable f16;\nalias hf = f16;\nalias hf2 = vec2<f16>;\nalias hf3 = vec3<f16>;\nalias hf4 = vec4<f16>;\n",
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssr.wgsl"))
+);
+const SSR_F32: &str = concat!(
+    "alias hf = f32;\nalias hf2 = vec2<f32>;\nalias hf3 = vec3<f32>;\nalias hf4 = vec4<f32>;\n",
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssr.wgsl"))
+);
+
+/// Every shader variant set acacia-post can feed to the GPU.
+pub const VARIANT_SETS: &[ShaderVariantSet] = &[
+    ShaderVariantSet {
+        name: "anti_aliasing",
+        root_path: "shaders/post/anti_aliasing.wgsl",
+        root_source: ANTI_ALIASING,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "color_grading",
+        root_path: "shaders/post/color_grading.wgsl",
+        root_source: COLOR_GRADING,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "depth_copy",
+        root_path: "shaders/post/depth_copy.wgsl",
+        root_source: DEPTH_COPY,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "hiz_build",
+        root_path: "shaders/post/hiz_build.wgsl",
+        root_source: HIZ_BUILD,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "ssao_blur",
+        root_path: "shaders/post/ssao_blur.wgsl",
+        root_source: SSAO_BLUR,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "ssao_temporal",
+        root_path: "shaders/post/ssao_temporal.wgsl",
+        root_source: SSAO_TEMPORAL,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "ssao_history_copy",
+        root_path: "shaders/post/ssao_history_copy.wgsl",
+        root_source: SSAO_HISTORY_COPY,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "ssr_composite",
+        root_path: "shaders/post/ssr_composite.wgsl",
+        root_source: SSR_COMPOSITE,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "ssr_history_copy",
+        root_path: "shaders/post/ssr_history_copy.wgsl",
+        root_source: SSR_HISTORY_COPY,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "ssr_temporal",
+        root_path: "shaders/post/ssr_temporal.wgsl",
+        root_source: SSR_TEMPORAL,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "volumetric_cluster_params",
+        root_path: "shaders/post/volumetric_cluster_params.wgsl",
+        root_source: VOLUMETRIC_CLUSTER_PARAMS,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "volumetric_scatter",
+        root_path: "shaders/post/volumetric_scatter.wgsl",
+        root_source: VOLUMETRIC_SCATTER,
+        includes: &[
+            ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
+            ("shaders/common/froxel.wgsl", COMMON_FROXEL),
+        ],
+        define_sets: &[&[], &["CLUSTERED_LIGHTS"]],
+    },
+    ShaderVariantSet {
+        name: "volumetric_integrate",
+        root_path: "shaders/post/volumetric_integrate.wgsl",
+        root_source: VOLUMETRIC_INTEGRATE,
+        includes: &[("shaders/common/froxel.wgsl", COMMON_FROXEL)],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "bloom_f16",
+        root_path: "shaders/post/bloom.wgsl",
+        root_source: BLOOM_F16,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "bloom_f32",
+        root_path: "shaders/post/bloom.wgsl",
+        root_source: BLOOM_F32,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "ssao_f16",
+        root_path: "shaders/post/ssao.wgsl",
+        root_source: SSAO_F16,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "ssao_f32",
+        root_path: "shaders/post/ssao.wgsl",
+        root_source: SSAO_F32,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "ssr_f16",
+        root_path: "shaders/post/ssr.wgsl",
+        root_source: SSR_F16,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "ssr_f32",
+        root_path: "shaders/post/ssr.wgsl",
+        root_source: SSR_F32,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+];

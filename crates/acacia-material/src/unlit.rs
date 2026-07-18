@@ -12,7 +12,6 @@ use acacia_image::Image;
 use acacia_loader::Handle;
 use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
-use acacia_shader::{preprocess, InMemorySourceProvider};
 
 use crate::material::{
     AlphaMode, Material, MaterialGpuSignature, MaterialPipelineKind, TextureSampler,
@@ -23,6 +22,7 @@ mod fullscreen;
 mod pipeline;
 
 pub use fullscreen::FullscreenPipelineRes;
+pub(crate) use fullscreen::TONEMAP_SHADER_SRC;
 pub use pipeline::UnlitPipelineRes;
 
 /// Flat-color or textured material with no lighting response.
@@ -311,25 +311,10 @@ impl UnlitMaterial {
     }
 
     /// Preprocess the unlit forward shader with custom variant defines (e.g.
-    /// `GPU_DRIVEN_INSTANCING` for the GPU-driven instanced draw path).
+    /// `GPU_DRIVEN_INSTANCING` for the GPU-driven instanced draw path),
+    /// composing the [`crate::shader_registry::UNLIT_FORWARD`] entry.
     pub fn shader_source_with_defines(defines: &BTreeSet<String>) -> String {
-        let mut provider = InMemorySourceProvider::new();
-        provider.insert(
-            "shaders/common/uniforms.wgsl",
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/uniforms.wgsl")),
-        );
-        provider.insert(
-            "shaders/common/vertex.wgsl",
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/vertex.wgsl")),
-        );
-        provider.insert(
-            "shaders/common/instance.wgsl",
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/instance.wgsl")),
-        );
-        let root_source = include_str!(concat!(env!("OUT_DIR"), "/shaders/unlit/unlit.wgsl"));
-        let output = preprocess("shaders/unlit/unlit.wgsl", root_source, defines, &provider)
-            .expect("unlit shader preprocessing failed");
-        output.wgsl
+        crate::shader_registry::compose(&crate::shader_registry::UNLIT_FORWARD, defines)
     }
 }
 

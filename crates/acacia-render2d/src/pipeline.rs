@@ -7,6 +7,7 @@
 //! the pipeline can be built without filesystem access (works in headless
 //! tests and downstream consumers without a shader directory).
 
+use acacia_shader::ShaderVariantSet;
 use bytemuck::{Pod, Zeroable};
 use wgpu::{
     BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent,
@@ -36,6 +37,33 @@ pub const SPRITE_SHADER_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shad
 /// phase warrants; two strings is the smaller, more localized fix.
 pub const SPRITE_LIT_SHADER_SRC: &str =
     include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite_lit.wgsl"));
+
+/// Every WGSL module this crate feeds to wgpu, as statically enumerable
+/// shader variant sets. The lit MRT variant is a separate static module
+/// rather than a define of the base sprite shader (see
+/// [`SPRITE_LIT_SHADER_SRC`]), so both register as single static variants:
+/// no includes, one empty define set.
+///
+/// `tests/shader_parse.rs` validates every entry through
+/// `acacia_shader::validate_variant_set`; AOT staging enumerates this
+/// registry to learn the crate's full shader surface without scanning
+/// source.
+pub const RENDER2D_SHADER_VARIANTS: &[ShaderVariantSet] = &[
+    ShaderVariantSet {
+        name: "sprite",
+        root_path: "sprite.wgsl",
+        root_source: SPRITE_SHADER_SRC,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "sprite_lit",
+        root_path: "sprite_lit.wgsl",
+        root_source: SPRITE_LIT_SHADER_SRC,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+];
 
 /// One vertex of the shared unit quad. Layout matches the shader's slot-0
 /// vertex input: `@location(0) corner: vec2<f32>, @location(1) uv: vec2<f32>`.

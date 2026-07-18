@@ -13,7 +13,7 @@ pub const BILLBOARD_GPU_SHADER_SRC: &str =
 /// Canonical preprocessor path for the GPU billboard shader. Its sibling-relative
 /// `#import "particle_common.wgsl"` resolves against this `vfx/` directory to
 /// [`PARTICLE_COMMON_PATH`], the key the shared source is registered under.
-const BILLBOARD_GPU_PATH: &str = "vfx/billboard_gpu.wgsl";
+pub const BILLBOARD_GPU_PATH: &str = "vfx/billboard_gpu.wgsl";
 
 /// `@group(1)` layout for the GPU billboard pipeline: the compute-written
 /// particle storage (read) + the compacted `alive_indices` list (read), both

@@ -6,6 +6,7 @@ pub mod instance;
 pub mod paint_list;
 pub mod painter;
 pub mod pipeline;
+pub mod shader_registry;
 
 pub use batch::{
     BatchKind, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList,

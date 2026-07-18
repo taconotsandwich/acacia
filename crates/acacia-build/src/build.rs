@@ -60,6 +60,8 @@ mod runtime_stage;
 mod runtime_toolchain;
 #[path = "build/scripting_package.rs"]
 mod scripting_package;
+#[path = "build/shader_validation.rs"]
+mod shader_validation;
 #[path = "build/size_report.rs"]
 mod size_report;
 #[path = "build/wasm.rs"]
@@ -107,6 +109,7 @@ use runtime_stage::step_link;
 use scripting_package::validate_scripting_package_for_build;
 #[cfg(test)]
 use scripting_package::{validate_scripting_package, ScriptingValidation};
+use shader_validation::step_validate_engine_shaders;
 use size_report::step_size_report;
 pub use size_report::{SizeReportOptions, DEFAULT_SIZE_CAP_BYTES};
 #[cfg(test)]
@@ -181,6 +184,11 @@ pub fn cmd_build_with_size_report(
     // error (the managed code would be silently dropped), and an enabled host with
     // no sources gets a one-time strippable hint. The other two combos are inert.
     validate_scripting_package_for_build(&ctx)?;
+
+    // Engine shader corpus gate, once per build: every registry variant must
+    // compose and naga-validate. Runs before any expensive step — a failure
+    // here is a broken engine, not a broken project.
+    step_validate_engine_shaders()?;
 
     step_resolve_packages(&mut ctx)?;
     reset_build_data_dir(&ctx)?;

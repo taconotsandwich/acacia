@@ -398,14 +398,14 @@ fn phase2_shader_has_phase2_entry_and_bindings() {
     );
 }
 
-/// All five resolver variants (single-phase x {hiz, multi_batch} plus the
-/// two phases) must parse and validate as WGSL. naga is reached through the
-/// `wgpu` re-export so no extra dependency is needed. This proves the
-/// `#ifdef` gating never emits a malformed module -- including that the
-/// single-phase path is unaffected by the new guards.
+/// All six resolver variants (single-phase x {hiz, multi_batch} plus the two
+/// phases) must parse and validate as WGSL through the shared registry
+/// validator, proving the `#ifdef` gating never emits a malformed module.
+/// This runs on the exact strings the runtime feeds to `wgpu` (the registry
+/// harness in `tests/shader_registry.rs` composes the same define sets
+/// independently through the shader preprocessor).
 #[test]
 fn all_cull_variants_are_valid_wgsl() {
-    use wgpu::naga;
     let mut variants: Vec<(&str, String)> = Vec::new();
     for has_hiz in [false, true] {
         for multi_batch in [false, true] {
@@ -422,14 +422,7 @@ fn all_cull_variants_are_valid_wgsl() {
     variants.push(("phase2", two_phase_cull_phase2_source()));
 
     for (label, src) in &variants {
-        let module = naga::front::wgsl::parse_str(src)
-            .unwrap_or_else(|e| panic!("{label} variant failed to parse: {e:?}\n{src}"));
-        let mut validator = naga::valid::Validator::new(
-            naga::valid::ValidationFlags::all(),
-            naga::valid::Capabilities::all(),
-        );
-        validator
-            .validate(&module)
-            .unwrap_or_else(|e| panic!("{label} variant failed to validate: {e:?}"));
+        acacia_shader::validate_composed_wgsl(src)
+            .unwrap_or_else(|e| panic!("{label} variant failed to validate:\n{e}\n{src}"));
     }
 }

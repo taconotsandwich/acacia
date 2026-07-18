@@ -202,10 +202,12 @@ pub use view_buffer::prepare_terrain_view_uniform_system;
 // so the four entry-point modules consume `terrain_common.wgsl` by
 // concatenation at compile time via the constants below.
 //
-// The naga-based parse/validate test (`tests/shader_parse.rs`) runs
-// each composed module through `naga::front::wgsl::parse_str` and the
-// validator with all capabilities enabled. A WGSL syntax error or a
-// drift in the bind-group layout fails the test without needing a GPU.
+// Every composed module is declared in [`TERRAIN_SHADER_VARIANTS`],
+// the crate's shader variant registry. `tests/shader_parse.rs` walks
+// the registry through `acacia_shader::validate_variant_set`, which
+// runs the same naga parse + full validation the runtime variant
+// cache performs. A WGSL syntax error or a drift in the bind-group
+// layout fails the test without needing a GPU.
 
 /// Shared types and helpers consumed by every other terrain shader.
 #[cfg(feature = "runtime-render")]
@@ -256,3 +258,41 @@ pub const TERRAIN_DEBUG_WGSL: &str = concat!(
         "/shaders/terrain/terrain_debug.wgsl"
     )),
 );
+
+/// Every WGSL module this crate feeds to wgpu, as statically enumerable
+/// shader variant sets.
+///
+/// The composed constants above already resolve their `terrain_common.wgsl`
+/// concatenation at compile time, so each module registers as a single
+/// static variant: no includes, one empty define set. The `root_path`
+/// values are virtual paths naming the composition; diagnostics spans refer
+/// to lines of the composed module.
+///
+/// `tests/shader_parse.rs` validates every entry through
+/// `acacia_shader::validate_variant_set`; AOT staging enumerates this
+/// registry to learn the crate's full shader surface without scanning
+/// source.
+#[cfg(feature = "runtime-render")]
+pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
+    acacia_shader::ShaderVariantSet {
+        name: "terrain_gbuffer",
+        root_path: "terrain/terrain_gbuffer.wgsl",
+        root_source: TERRAIN_GBUFFER_WGSL,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    acacia_shader::ShaderVariantSet {
+        name: "terrain_shadow",
+        root_path: "terrain/terrain_shadow.wgsl",
+        root_source: TERRAIN_SHADOW_WGSL,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    acacia_shader::ShaderVariantSet {
+        name: "terrain_debug",
+        root_path: "terrain/terrain_debug.wgsl",
+        root_source: TERRAIN_DEBUG_WGSL,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+];

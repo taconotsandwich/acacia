@@ -28,3 +28,4 @@ include!("tests/native_plugin_tests.rs");
 include!("tests/nativeaot_e2e_tests.rs");
 include!("tests/rust_static_e2e_tests.rs");
 include!("tests/scripting_package_tests.rs");
+include!("tests/shader_validation_tests.rs");

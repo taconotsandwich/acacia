@@ -12,7 +12,6 @@ use acacia_image::Image;
 use acacia_loader::Handle;
 use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
-use acacia_shader::{preprocess, InMemorySourceProvider};
 
 use crate::material::{
     AlphaMode, Material, MaterialGpuSignature, MaterialPipelineKind, MaterialTextureBindings,
@@ -433,38 +432,10 @@ impl StylizedMaterial {
         Self::shader_source_with_defines(&BTreeSet::new())
     }
 
-    /// Preprocess the stylized forward shader with custom variant defines.
+    /// Preprocess the stylized forward shader with custom variant defines,
+    /// composing the [`crate::shader_registry::STYLIZED_FORWARD`] entry.
     pub fn shader_source_with_defines(defines: &BTreeSet<String>) -> String {
-        let mut provider = InMemorySourceProvider::new();
-        provider.insert(
-            "shaders/common/uniforms.wgsl",
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/uniforms.wgsl")),
-        );
-        provider.insert(
-            "shaders/common/vertex.wgsl",
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/vertex.wgsl")),
-        );
-        provider.insert(
-            "shaders/common/instance.wgsl",
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/instance.wgsl")),
-        );
-        provider.insert(
-            "shaders/common/noise.wgsl",
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/noise.wgsl")),
-        );
-        provider.insert(
-            "shaders/common/lod_dither.wgsl",
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/lod_dither.wgsl")),
-        );
-        let root_source = include_str!(concat!(env!("OUT_DIR"), "/shaders/stylized/forward.wgsl"));
-        let output = preprocess(
-            "shaders/stylized/forward.wgsl",
-            root_source,
-            defines,
-            &provider,
-        )
-        .expect("stylized shader preprocessing failed");
-        output.wgsl
+        crate::shader_registry::compose(&crate::shader_registry::STYLIZED_FORWARD, defines)
     }
 }
 

@@ -6,7 +6,6 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::{
     Camera3D, CurrentRenderCamera, Decal, DecalChannels, MaterialId, RenderTargetSettings,
 };
-use acacia_shader::{preprocess, InMemorySourceProvider};
 use glam::{Mat4, Vec3};
 use wgpu::util::DeviceExt;
 
@@ -468,21 +467,10 @@ fn create_decal_pipeline(
     })
 }
 
+/// Preprocess the decal shader, composing the
+/// [`crate::shader_registry::DECAL`] entry.
 fn decal_shader_source() -> String {
-    let mut provider = InMemorySourceProvider::new();
-    provider.insert(
-        "shaders/common/uniforms.wgsl",
-        include_str!(concat!(env!("OUT_DIR"), "/shaders/common/uniforms.wgsl")),
-    );
-    let root_source = include_str!(concat!(env!("OUT_DIR"), "/shaders/decal/decal.wgsl"));
-    preprocess(
-        "shaders/decal/decal.wgsl",
-        root_source,
-        &BTreeSet::new(),
-        &provider,
-    )
-    .expect("decal shader preprocessing failed")
-    .wgsl
+    crate::shader_registry::compose(&crate::shader_registry::DECAL, &BTreeSet::new())
 }
 
 const _: () = assert!(std::mem::size_of::<DecalUniforms>() == 176);

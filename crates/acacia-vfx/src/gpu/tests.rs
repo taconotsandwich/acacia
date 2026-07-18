@@ -3,7 +3,6 @@ mod tests {
     use super::*;
     use crate::effect::{ModifierDesc, ParticleEffect};
     use glam::Vec3;
-    use std::collections::BTreeSet;
 
     // -- SimParams layout --
 
@@ -246,34 +245,17 @@ mod tests {
         assert!(!state.release_emitter(Entity::new(7, 0)));
     }
 
-    // -- naga parse test: the WGSL kernels compile-check without a GPU --
+    // -- registry harness: the WGSL kernels compile-check without a GPU --
 
-    /// Minimal in-memory source provider so the preprocessor can resolve the
-    /// `#import "vfx/particle_common.wgsl"` line in each kernel.
-    fn shader_provider() -> acacia_shader::InMemorySourceProvider {
-        let mut p = acacia_shader::InMemorySourceProvider::new();
-        p.insert(PARTICLE_COMMON_PATH, PARTICLE_COMMON_SRC);
-        p
-    }
-
-    /// Preprocess a kernel for a given define set and parse it with naga. Panics
-    /// with the naga diagnostic if either step fails.
-    fn parse_kernel(name: &str, src: &str, defines: &BTreeSet<String>) {
-        let provider = shader_provider();
-        let out = acacia_shader::preprocess(name, src, defines, &provider)
-            .unwrap_or_else(|e| panic!("preprocess {name} failed: {e}"));
-        if let Err(e) = naga::front::wgsl::parse_str(&out.wgsl) {
-            panic!("naga parse {name} failed:\n{}", e.emit_to_string(&out.wgsl));
-        }
-    }
-
+    /// Every registered variant of the three compute kernels (spawn, compact,
+    /// and the sim kernel's base + single-modifier + all-modifiers coverage)
+    /// composes and naga-validates through the shared AOT harness.
     #[test]
-    fn wgsl_spawn_kernel_parses() {
-        parse_kernel(
-            "vfx/particle_spawn.wgsl",
-            PARTICLE_SPAWN_SRC,
-            &BTreeSet::new(),
-        );
+    fn wgsl_registered_kernel_variants_validate() {
+        use crate::shader_registry::{PARTICLE_COMPACT, PARTICLE_SIM, PARTICLE_SPAWN};
+        for set in [&PARTICLE_SPAWN, &PARTICLE_SIM, &PARTICLE_COMPACT] {
+            acacia_shader::validate_variant_set(set).unwrap_or_else(|e| panic!("{e}"));
+        }
     }
 
     /// The WGSL `SimParams` layout MUST stay byte-identical to the Rust struct: a
@@ -386,45 +368,9 @@ mod tests {
     }
 
     #[test]
-    fn wgsl_compact_kernel_parses() {
-        parse_kernel(
-            "vfx/particle_compact.wgsl",
-            PARTICLE_COMPACT_SRC,
-            &BTreeSet::new(),
-        );
-    }
-
-    #[test]
-    fn wgsl_sim_base_variant_parses() {
-        // No MOD_* defines: the base age+integrate variant.
-        parse_kernel("vfx/particle_sim.wgsl", PARTICLE_SIM_SRC, &BTreeSet::new());
-    }
-
-    #[test]
-    fn wgsl_sim_all_modifier_variants_parse() {
-        // Every modifier block enabled at once is the densest variant; if it
-        // parses, each individual block does too.
-        let defines: BTreeSet<String> = [
-            variant::MOD_GRAVITY,
-            variant::MOD_FORCE_OVER_LIFETIME,
-            variant::MOD_VELOCITY_OVER_LIFETIME,
-            variant::MOD_DRAG,
-            variant::MOD_NOISE,
-            variant::MOD_LIMIT_VELOCITY,
-            variant::MOD_INHERIT_VELOCITY,
-            variant::MOD_COLOR_OVER_LIFETIME,
-            variant::MOD_SIZE_OVER_LIFETIME,
-            variant::MOD_ROTATION_OVER_LIFETIME,
-        ]
-        .iter()
-        .map(|s| s.to_string())
-        .collect();
-        parse_kernel("vfx/particle_sim.wgsl", PARTICLE_SIM_SRC, &defines);
-    }
-
-    #[test]
-    fn wgsl_sim_variant_key_drives_a_parsing_variant() {
-        // A realistic effect's variant key preprocesses + parses end to end.
+    fn wgsl_sim_variant_key_drives_a_validating_variant() {
+        // A realistic effect's content-driven variant key composes + validates
+        // end to end through the registry's dynamic-variant path.
         let effect = ParticleEffect {
             modifiers: vec![
                 ModifierDesc::Gravity {
@@ -435,6 +381,10 @@ mod tests {
             ..Default::default()
         };
         let key = ParticleVariantKey::from_modifiers(&effect.modifiers);
-        parse_kernel("vfx/particle_sim.wgsl", PARTICLE_SIM_SRC, key.defines());
+        crate::shader_registry::validate_dynamic_variant(
+            &crate::shader_registry::PARTICLE_SIM,
+            key.defines(),
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
     }
 }

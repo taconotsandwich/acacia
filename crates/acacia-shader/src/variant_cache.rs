@@ -3,7 +3,6 @@ use std::sync::Arc;
 
 use acacia_ecs::Resource;
 use acacia_gpu::{GpuDevice, GpuError, ShaderModuleHandle, ShaderModuleStore};
-use xxhash_rust::xxh3::xxh3_64;
 
 use crate::error::ShaderError;
 use crate::preprocessor::preprocess;
@@ -59,14 +58,9 @@ impl VariantKey {
 struct ContentKey(u64);
 
 /// Compute a content-based cache key from resolved WGSL source and sorted defines.
+/// Delegates to the registry hash so AOT-staged and runtime keys agree.
 fn content_key(resolved_source: &str, defines: &BTreeSet<String>) -> ContentKey {
-    let mut data = resolved_source.to_string();
-    data.push('\0');
-    for d in defines {
-        data.push_str(d);
-        data.push('\0');
-    }
-    ContentKey(xxh3_64(data.as_bytes()))
+    ContentKey(crate::registry::content_key(resolved_source, defines))
 }
 
 struct CacheEntry {
@@ -154,18 +148,7 @@ impl ShaderVariantCache {
                 .collect::<Vec<_>>()
                 .join(",")
         );
-        let naga_ok = {
-            match naga::front::wgsl::parse_str(&output.wgsl) {
-                Ok(module) => {
-                    let mut validator = naga::valid::Validator::new(
-                        naga::valid::ValidationFlags::all(),
-                        naga::valid::Capabilities::all(),
-                    );
-                    validator.validate(&module).is_ok()
-                }
-                Err(_) => false,
-            }
-        };
+        let naga_ok = crate::registry::validate_composed_wgsl(&output.wgsl).is_ok();
 
         let compile_result = if naga_ok {
             store

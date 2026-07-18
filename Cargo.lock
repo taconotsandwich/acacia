@@ -192,6 +192,7 @@ dependencies = [
  "acacia-project",
  "acacia-scripting-build",
  "acacia-scripting-core",
+ "acacia-shader-aot",
  "acacia-storage",
  "semver",
  "serde",
@@ -800,10 +801,10 @@ dependencies = [
  "acacia-gpu",
  "acacia-node",
  "acacia-render",
+ "acacia-shader",
  "acacia-wgsl-minify",
  "bytemuck",
  "glam 0.30.10",
- "pollster 1.0.0",
  "serde",
  "toml 0.8.23",
  "tracing",
@@ -820,6 +821,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-material",
  "acacia-render",
+ "acacia-shader",
  "bytemuck",
  "glam 0.30.10",
  "wgpu",
@@ -874,7 +876,6 @@ dependencies = [
  "image 0.25.10",
  "image-compare",
  "insta",
- "naga",
  "serde",
  "serde_json",
  "toml 0.8.23",
@@ -1142,6 +1143,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-material",
  "acacia-render",
+ "acacia-shader",
  "acacia-wgsl-minify",
  "bytemuck",
  "glam 0.30.10",
@@ -1200,6 +1202,7 @@ dependencies = [
  "acacia-mesh",
  "acacia-node",
  "acacia-profiler",
+ "acacia-shader",
  "acacia-wgsl-minify",
  "bytemuck",
  "glam 0.30.10",
@@ -1468,6 +1471,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-light2d",
+ "acacia-line",
+ "acacia-material",
+ "acacia-post",
+ "acacia-render",
+ "acacia-render2d",
+ "acacia-shader",
+ "acacia-terrain",
+ "acacia-tilemap",
+ "acacia-ui-paint",
+ "acacia-vfx",
+ "serde_json",
+ "toml 0.8.23",
+]
+
+[[package]]
 name = "acacia-skybox"
 version = "0.1.0"
 dependencies = [
@@ -1512,6 +1534,7 @@ dependencies = [
  "acacia-node",
  "acacia-physics3d",
  "acacia-render",
+ "acacia-shader",
  "acacia-wgsl-minify",
  "bytemuck",
  "criterion",
@@ -1519,7 +1542,6 @@ dependencies = [
  "half",
  "image 0.25.10",
  "insta",
- "naga",
  "pollster 1.0.0",
  "proptest",
  "serde",
@@ -1561,12 +1583,12 @@ dependencies = [
  "acacia-physics2d-rapier",
  "acacia-render",
  "acacia-render2d",
+ "acacia-shader",
  "acacia-wgsl-minify",
  "bytemuck",
  "criterion",
  "glam 0.30.10",
  "image 0.25.10",
- "naga",
  "proptest",
  "serde",
  "toml 0.8.23",
@@ -1666,6 +1688,7 @@ dependencies = [
  "acacia-image",
  "acacia-render",
  "acacia-render2d",
+ "acacia-shader",
  "acacia-ui-layout",
  "acacia-ui-text",
  "acacia-wgsl-minify",
