@@ -12,9 +12,10 @@
 //! * [`validate_wgsl_source`] — pack-time validation of a project's `.wgsl`
 //!   assets, with `#import` resolution against the project's other packed
 //!   shader assets and diagnostics rewritten to original source spans.
-//! * [`validate_particle_sim_defines`] — pack-time validation of the one
-//!   content-driven variant family in the engine: the vfx `particle_sim`
-//!   kernel, whose `MOD_*` define subset is derived per effect asset.
+//! * [`validate_particle_sim_defines`] / [`validate_particle_effect_toml`] —
+//!   pack-time validation of the one content-driven variant family in the
+//!   engine: the vfx `particle_sim` kernel, whose `MOD_*` define subset is
+//!   derived per effect asset.
 //!
 //! This is a build-tool library. It must never enter the shipped runtime
 //! dependency graph; `tests/runtime_graph.rs` pins that invariant.
@@ -26,7 +27,9 @@ use std::fmt;
 
 use acacia_shader::{validate_variant_set, ShaderVariantSet, VariantValidationError};
 
-pub use project::{validate_particle_sim_defines, validate_wgsl_source};
+pub use project::{
+    validate_particle_effect_toml, validate_particle_sim_defines, validate_wgsl_source,
+};
 
 /// One crate's shader registry: `(crate name, its declared variant sets)`.
 pub type CrateRegistry = (&'static str, &'static [ShaderVariantSet]);

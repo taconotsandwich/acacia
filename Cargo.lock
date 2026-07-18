@@ -192,6 +192,7 @@ dependencies = [
  "acacia-project",
  "acacia-scripting-build",
  "acacia-scripting-core",
+ "acacia-shader-aot",
  "acacia-storage",
  "semver",
  "serde",
@@ -1485,6 +1486,7 @@ dependencies = [
  "acacia-ui-paint",
  "acacia-vfx",
  "serde_json",
+ "toml 0.8.23",
 ]
 
 [[package]]

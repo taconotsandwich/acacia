@@ -24,5 +24,9 @@ acacia-tilemap = { path = "../acacia-tilemap", default-features = false, feature
 acacia-ui-paint = { path = "../acacia-ui-paint" }
 acacia-vfx = { path = "../acacia-vfx", default-features = false }
 
+# Parses authored particle-effect documents at pack time so their derived
+# particle_sim define sets can be validated.
+toml.workspace = true
+
 [dev-dependencies]
 serde_json.workspace = true

@@ -67,6 +67,21 @@ pub fn validate_particle_sim_defines(defines: &BTreeSet<String>) -> Result<(), S
     )
 }
 
+/// Parse an authored particle-effect TOML document and validate the exact
+/// `particle_sim` variant its modifiers request, exactly as the runtime will
+/// derive it (`ParticleVariantKey::from_modifiers`). Returns the derived
+/// define set on success.
+///
+/// The `type = "..."` envelope line is ignored by serde, matching the
+/// runtime `ParticleEffectLoader`.
+pub fn validate_particle_effect_toml(text: &str) -> Result<BTreeSet<String>, String> {
+    let effect: acacia_vfx::ParticleEffect =
+        toml::from_str(text).map_err(|e| format!("failed to parse particle effect: {e}"))?;
+    let key = acacia_vfx::ParticleVariantKey::from_modifiers(&effect.modifiers);
+    validate_particle_sim_defines(key.defines())?;
+    Ok(key.defines().clone())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -189,5 +204,34 @@ fn fs_main() -> @location(0) vec4<f32> {
         let err = validate_particle_sim_defines(&defines).expect_err("unknown define must fail");
         assert!(err.contains("MOD_DOES_NOT_EXIST"), "{err}");
         assert!(err.contains("known defines"), "{err}");
+    }
+
+    const EFFECT_TOML: &str = r#"
+type = "acacia.particles.ParticleEffect"
+spawn_rate = 5.0
+speed_range = [1.0, 2.0]
+lifetime_range = [0.5, 1.0]
+max_particles = 128
+
+[[modifiers]]
+type = "Gravity"
+acceleration = [0.0, -9.8, 0.0]
+"#;
+
+    #[test]
+    fn particle_effect_toml_derives_and_validates_defines() {
+        let defines =
+            validate_particle_effect_toml(EFFECT_TOML).expect("gravity effect should validate");
+        assert_eq!(
+            defines,
+            std::iter::once("MOD_GRAVITY".to_string()).collect::<BTreeSet<_>>()
+        );
+    }
+
+    #[test]
+    fn particle_effect_toml_parse_failure_is_reported() {
+        let err = validate_particle_effect_toml("spawn_rate = \"not a number\"")
+            .expect_err("bad document must fail");
+        assert!(err.contains("failed to parse particle effect"), "{err}");
     }
 }

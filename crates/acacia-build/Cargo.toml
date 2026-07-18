@@ -16,6 +16,10 @@ acacia-pkg = { path = "../acacia-pkg" }
 acacia-project = { path = "../acacia-project" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
+# Build-tool side only: pack-time shader corpus + project shader validation.
+# acacia-build is CLI-side (acacia-cli/acacia-run), never part of the shipped
+# runtime graph, so pulling the wgpu-bearing tool crate here is acceptable.
+acacia-shader-aot = { path = "../acacia-shader-aot" }
 acacia-storage = { path = "../acacia-storage" }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
