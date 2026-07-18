@@ -11,8 +11,9 @@
 //!   key, `TilemapInfo` uniform, packed visible-tile storage buffer payload)
 //! - World-level prep system + resource: [`prepare_tilemap_frame_system`]
 //!   writes a sorted [`TilemapPreparedFrame`] each frame
-//! - Storage-buffer-backed WGSL shader source ([`TILEMAP_SHADER_SRC`])
-//!   + naga parse/validate test guarding it
+//! - Storage-buffer-backed WGSL shader source ([`TILEMAP_SHADER_SRC`]),
+//!   declared in the [`TILEMAP_SHADER_VARIANTS`] registry and guarded by
+//!   a registry-driven parse/validate test
 //! - [`TilemapPlugin`] (data registration + tile-data hydration +
 //!   physics collider generation)
 //! - [`TilemapRenderPlugin`] + [`TilemapRenderFeature`] (render-graph
@@ -115,3 +116,20 @@ pub use visible_range::{visible_tile_range, TileRange};
 #[cfg(feature = "render")]
 pub const TILEMAP_SHADER_SRC: &str =
     include_str!(concat!(env!("OUT_DIR"), "/shaders/tilemap.wgsl"));
+
+/// Every WGSL module this crate feeds to wgpu, as statically enumerable
+/// shader variant sets: the single static tilemap shader, with no includes
+/// and one empty define set.
+///
+/// `tests/shader_parse.rs` validates the registry through
+/// `acacia_shader::validate_variant_set`; AOT staging enumerates it to
+/// learn the crate's full shader surface without scanning source.
+#[cfg(feature = "render")]
+pub const TILEMAP_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] =
+    &[acacia_shader::ShaderVariantSet {
+        name: "tilemap",
+        root_path: "tilemap.wgsl",
+        root_source: TILEMAP_SHADER_SRC,
+        includes: &[],
+        define_sets: &[&[]],
+    }];

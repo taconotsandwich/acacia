@@ -1,26 +1,37 @@
 //! Static validation: the embedded WGSL shader source parses and validates
-//! against naga without GPU access.
+//! without GPU access, driven by the crate's shader variant registry
+//! ([`acacia_tilemap::TILEMAP_SHADER_VARIANTS`]) through
+//! `acacia_shader::validate_variant_set`.
 //!
 //! Catches WGSL syntax errors and basic semantic errors (undeclared
 //! identifiers, type mismatches, malformed bind-group layouts) without
-//! requiring a wgpu adapter. The full GPU pipeline + draw smoke test
-//! lives in `tests/pixel_snapshot.rs`.
+//! requiring a wgpu adapter, plus a shader fed to wgpu but missing from
+//! the registry. The full GPU pipeline + draw smoke test lives in
+//! `tests/pixel_snapshot.rs`.
 
-use acacia_tilemap::TILEMAP_SHADER_SRC;
-use naga::valid::{Capabilities, ValidationFlags, Validator};
+use acacia_shader::validate_variant_set;
+use acacia_tilemap::{TILEMAP_SHADER_SRC, TILEMAP_SHADER_VARIANTS};
 
+/// The registry must cover exactly the module `pipeline.rs` feeds to wgpu,
+/// and the entry's source must be the fed constant, not a stale copy.
 #[test]
-fn tilemap_shader_source_parses_under_naga() {
-    naga::front::wgsl::parse_str(TILEMAP_SHADER_SRC)
-        .unwrap_or_else(|err| panic!("tilemap.wgsl failed to parse: {err}"));
+fn registry_covers_the_tilemap_shader() {
+    let entries: Vec<(&str, &str)> = TILEMAP_SHADER_VARIANTS
+        .iter()
+        .map(|set| (set.name, set.root_source))
+        .collect();
+    assert_eq!(entries, [("tilemap", TILEMAP_SHADER_SRC)]);
 }
 
 #[test]
-fn tilemap_shader_source_validates_under_naga() {
-    let module = naga::front::wgsl::parse_str(TILEMAP_SHADER_SRC)
-        .unwrap_or_else(|err| panic!("tilemap.wgsl failed to parse: {err}"));
-    let mut validator = Validator::new(ValidationFlags::all(), Capabilities::all());
-    validator
-        .validate(&module)
-        .unwrap_or_else(|err| panic!("tilemap.wgsl failed naga validation: {err}"));
+fn every_registered_variant_composes_and_validates() {
+    for set in TILEMAP_SHADER_VARIANTS {
+        let variants = validate_variant_set(set).unwrap_or_else(|err| panic!("{err}"));
+        assert_eq!(
+            variants.len(),
+            set.define_sets.len(),
+            "'{}' must yield one composed variant per define set",
+            set.name
+        );
+    }
 }
