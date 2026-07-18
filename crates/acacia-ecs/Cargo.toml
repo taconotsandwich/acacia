@@ -22,6 +22,7 @@ parking_lot.workspace = true
 dashmap.workspace = true
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 criterion.workspace = true
 proptest.workspace = true
 toml.workspace = true
@@ -30,4 +31,8 @@ serde_json.workspace = true
 
 [[bench]]
 name = "ecs_bench"
+harness = false
+
+[[bench]]
+name = "transform_scale"
 harness = false

@@ -39,5 +39,11 @@ wgpu = { workspace = true, features = ["webgpu"] }
 web-sys = { workspace = true, features = ["HtmlCanvasElement"] }
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+criterion.workspace = true
 insta.workspace = true
 serde_json.workspace = true
+
+[[bench]]
+name = "gpu_hot_paths"
+harness = false

@@ -47,6 +47,7 @@ wgpu = { workspace = true, optional = true }
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-render2d"] }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
 criterion.workspace = true

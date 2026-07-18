@@ -1,0 +1,243 @@
+schema_version = 1
+capabilities = ["gpu"]
+
+[[targets]]
+id = "ecs-core"
+owner = "core"
+runner = "cargo-criterion"
+package = "acacia-ecs"
+bench = "ecs_bench"
+samples = ["core"]
+cases = [
+  "ecs.iterate-10k-position-velocity",
+  "ecs.change-readers.0",
+  "ecs.change-readers.32",
+  "ecs.change-readers.1024",
+  "ecs.change-readers.16384",
+  "ecs.mutable-rows.1000",
+  "ecs.mutable-rows.10000",
+  "ecs.mutable-rows.100000",
+  "ecs.high-water-churn.100",
+  "ecs.high-water-churn.1000",
+  "ecs.high-water-churn.10000",
+  "ecs.unrelated-change-scan.0",
+  "ecs.unrelated-change-scan.100000",
+  "ecs.unrelated-change-scan.1000000",
+  "ecs.structural-spawn.one-transition-bundle",
+  "ecs.structural-spawn.sequential-components",
+]
+
+[[targets]]
+id = "transform-scale"
+owner = "core"
+runner = "cargo-criterion"
+package = "acacia-ecs"
+bench = "transform_scale"
+samples = ["2d-minimal", "3d-minimal"]
+cases = [
+  "transform.deep-chain-8192.2d",
+  "transform.deep-chain-8192.3d",
+]
+
+[[targets]]
+id = "navigation-hot-paths"
+owner = "core"
+runner = "cargo-criterion"
+package = "acacia-navigation"
+bench = "navigation_hot_paths"
+samples = ["3d-minimal"]
+cases = [
+  "navigation.rvo-step.100-agents",
+  "navigation.rvo-step.1000-agents",
+  "navigation.pathfind.1000-polygons",
+  "navigation.bake.10000-triangles",
+  "navigation.recarve.100-obstacles",
+  "navigation.full-bake.with-obstacle",
+  "navigation.rebake.full",
+  "navigation.rebake.incremental",
+  "navigation.tiled-pathfind.10x10-grid",
+]
+
+[[targets]]
+id = "gpu-hot-paths"
+owner = "core"
+runner = "cargo-criterion"
+package = "acacia-gpu"
+bench = "gpu_hot_paths"
+samples = ["3d-minimal"]
+capabilities = ["gpu"]
+cases = [
+  "gpu.realtime-render-loop",
+  "gpu.compute-render-loop",
+  "gpu.buffer-workload.unpooled",
+  "gpu.buffer-workload.pooled",
+]
+
+[[targets]]
+id = "package-resolver"
+owner = "core"
+runner = "cargo-criterion"
+package = "acacia-pkg"
+bench = "resolver_cycles"
+samples = ["core"]
+cases = ["package-resolver.cycle-detection"]
+
+[[targets]]
+id = "network-replication"
+owner = "network"
+runner = "cargo-criterion"
+package = "acacia-net"
+bench = "replication_sparse"
+samples = ["core"]
+cases = ["network.replication-sparse.16k-entities-32-changed"]
+
+[[targets]]
+id = "network-replay-cache"
+owner = "network"
+runner = "dotnet-bdn"
+project = "dotnet/Acacia/Engine/Benchmarks/Acacia.Engine.Benchmarks.csproj"
+filter = "*JoinTicketReplayCacheBenchmarks*"
+samples = ["core"]
+cases = [
+  "network.replay-cache.fill",
+  "network.replay-cache.replacement",
+]
+
+[[targets]]
+id = "scripting-cs-managed"
+owner = "scripting-cs"
+runner = "dotnet-bdn"
+project = "dotnet/Acacia/Engine/Benchmarks/Acacia.Engine.Benchmarks.csproj"
+filter = "*FfiBoundaryBenchmarks*|*ManagedScriptDispatchBenchmarks*"
+samples = ["core"]
+cases = [
+  "scripting-cs.profiler.disabled-guard",
+  "scripting-cs.profiler.record-and-capture",
+  "scripting-cs.transform-cache.queue-and-read",
+  "scripting-cs.transform-phase.coalesce-4096",
+  "scripting-cs.dispatch-update.1024",
+  "scripting-cs.dispatch-update.8192",
+]
+
+[[targets]]
+id = "scripting-rs-command-queue"
+owner = "scripting-rs"
+runner = "cargo-criterion"
+package = "acacia-scripting-core"
+bench = "script_command_queue"
+samples = ["core"]
+cases = [
+  "scripting-rs.command-queue.transform-1024",
+  "scripting-rs.marker.direct-scalar.32",
+  "scripting-rs.marker.world-insert-batch.32",
+  "scripting-rs.marker.commands-scalar.32",
+  "scripting-rs.marker.commands-batch.32",
+  "scripting-rs.marker.direct-scalar.256",
+  "scripting-rs.marker.world-insert-batch.256",
+  "scripting-rs.marker.commands-scalar.256",
+  "scripting-rs.marker.commands-batch.256",
+  "scripting-rs.marker.direct-scalar.1024",
+  "scripting-rs.marker.world-insert-batch.1024",
+  "scripting-rs.marker.commands-scalar.1024",
+  "scripting-rs.marker.commands-batch.1024",
+  "scripting-rs.managed.empty-fields.32",
+  "scripting-rs.managed.fixed-16.32",
+  "scripting-rs.managed.two-fixed-16.32",
+  "scripting-rs.managed.empty-fields.256",
+  "scripting-rs.managed.fixed-16.256",
+  "scripting-rs.managed.two-fixed-16.256",
+  "scripting-rs.managed.empty-fields.1024",
+  "scripting-rs.managed.fixed-16.1024",
+  "scripting-rs.managed.two-fixed-16.1024",
+]
+
+[[targets]]
+id = "scripting-rs-dispatch"
+owner = "scripting-rs"
+runner = "cargo-criterion"
+package = "acacia-scripting-ffi"
+bench = "dispatch_index"
+samples = ["core"]
+cases = [
+  "scripting-rs.dispatch.native-update.128",
+  "scripting-rs.dispatch.native-update.1024",
+  "scripting-rs.dispatch.native-update.8192",
+  "scripting-rs.dispatch.mixed-frame.64",
+  "scripting-rs.dispatch.mixed-frame.256",
+  "scripting-rs.dispatch.mixed-frame.1024",
+]
+
+[[targets]]
+id = "tilemap-collision"
+owner = "tilemap"
+runner = "cargo-criterion"
+package = "acacia-tilemap"
+bench = "collision_regeneration"
+features = ["physics-2d"]
+samples = ["2d-minimal"]
+cases = [
+  "tilemap.collider.initial.32",
+  "tilemap.collider.initial.128",
+  "tilemap.collider.initial.512",
+  "tilemap.collider.unchanged.32",
+  "tilemap.collider.unchanged.128",
+  "tilemap.collider.unchanged.512",
+  "tilemap.collider.single-cell.32",
+  "tilemap.collider.single-cell.128",
+  "tilemap.collider.single-cell.512",
+  "tilemap.collider.bulk-data.32",
+  "tilemap.collider.bulk-data.128",
+  "tilemap.collider.bulk-data.512",
+]
+
+[[targets]]
+id = "terrain-hot-paths"
+owner = "terrain"
+runner = "cargo-criterion"
+package = "acacia-terrain"
+bench = "terrain_hot_paths"
+features = ["runtime"]
+samples = ["3d-minimal"]
+cases = [
+  "terrain.sample-height-bilinear.1025",
+  "terrain.sample-height-holes.1025",
+  "terrain.sample-world-height.513",
+  "terrain.compute-clipmap.6-levels",
+  "terrain.encode-tile.65",
+  "terrain.decode-tile.65",
+]
+
+[[sets]]
+id = "all"
+expected_count = 87
+sets = ["core", "network", "scripting-cs", "scripting-rs", "tilemap", "terrain"]
+
+[[sets]]
+id = "core"
+expected_count = 32
+targets = ["ecs-core", "transform-scale", "navigation-hot-paths", "gpu-hot-paths", "package-resolver"]
+
+[[sets]]
+id = "network"
+expected_count = 3
+targets = ["network-replication", "network-replay-cache"]
+
+[[sets]]
+id = "scripting-cs"
+expected_count = 6
+targets = ["scripting-cs-managed"]
+
+[[sets]]
+id = "scripting-rs"
+expected_count = 28
+targets = ["scripting-rs-command-queue", "scripting-rs-dispatch"]
+
+[[sets]]
+id = "tilemap"
+expected_count = 12
+targets = ["tilemap-collision"]
+
+[[sets]]
+id = "terrain"
+expected_count = 6
+targets = ["terrain-hot-paths"]

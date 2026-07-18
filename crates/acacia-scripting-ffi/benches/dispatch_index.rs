@@ -1,3 +1,4 @@
+use acacia_benchmark_support::criterion_parameterized_cases;
 use acacia_ecs::{Disabled, DisabledByParent, World};
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
@@ -11,7 +12,7 @@ use acacia_scripting_ffi::systems::{
     script_active_transitions, script_fixed_update, script_late_update, script_update,
     ScriptDispatchIndex,
 };
-use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
 
 const LAYOUT_FINGERPRINT: u64 = 0x4e94_468a_bdc2_fba1;
 
@@ -38,14 +39,14 @@ unsafe extern "C" fn complete_packet(packet_ptr: *mut u8, packet_len: u32) -> u3
     u32::from(PacketStatus::Ok)
 }
 
-fn dispatch_world(script_count: usize) -> World {
+fn dispatch_world(script_count: usize, sample_seed: u64) -> World {
     let mut world = World::new();
     let script_type_id = ScriptTypeId(1);
     let mut type_map = ScriptTypeMap::new();
     type_map.register(
         script_type_id,
         "DispatchBenchmark".to_owned(),
-        LAYOUT_FINGERPRINT,
+        LAYOUT_FINGERPRINT ^ sample_seed,
         CallbackMask(CallbackMask::CB_UPDATE),
     );
     world.insert_resource(type_map);
@@ -59,7 +60,7 @@ fn dispatch_world(script_count: usize) -> World {
         let entity = world.spawn();
         let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
         let mut slot = ScriptSlot::new(
-            GCHandle(u64::try_from(index).expect("benchmark handle") + 1),
+            GCHandle(sample_seed.wrapping_add(u64::try_from(index).expect("benchmark handle") + 1)),
             entity_bits,
             CallbackMask(CallbackMask::CB_UPDATE),
         );
@@ -100,7 +101,7 @@ fn mixed_callback_mask(type_index: usize) -> CallbackMask {
     CallbackMask(bits)
 }
 
-fn mixed_dispatch_world(entity_count: usize) -> World {
+fn mixed_dispatch_world(entity_count: usize, sample_seed: u64) -> World {
     const TYPE_COUNT: usize = 16;
     const COMBINATIONS: [&[usize]; 8] = [
         &[0],
@@ -122,7 +123,7 @@ fn mixed_dispatch_world(entity_count: usize) -> World {
         type_map.register(
             ScriptTypeId(100 + u64::try_from(type_index).expect("benchmark type index")),
             format!("MixedDispatchBenchmark{type_index}"),
-            LAYOUT_FINGERPRINT,
+            LAYOUT_FINGERPRINT ^ sample_seed,
             mixed_callback_mask(type_index),
         );
     }
@@ -133,7 +134,7 @@ fn mixed_dispatch_world(entity_count: usize) -> World {
     dispatcher.dispatch_packet = Some(complete_packet);
     world.insert_resource(dispatcher);
 
-    let mut next_handle = 1u64;
+    let mut next_handle = sample_seed;
     let mut expected_slots = 0usize;
     for entity_index in 0..entity_count {
         let entity = world.spawn();
@@ -176,42 +177,52 @@ fn mixed_dispatch_world(entity_count: usize) -> World {
     world
 }
 
-fn bench_native_dispatch_index(c: &mut Criterion) {
+fn bench_native_dispatch_index(c: &mut Criterion, sample_seed: u64) {
     let mut group = c.benchmark_group("script_dispatch_index_native_stub");
-    for script_count in [128, 1_024, 8_192] {
-        let mut world = dispatch_world(script_count);
-        group.bench_with_input(
-            BenchmarkId::new("steady_update", script_count),
-            &script_count,
-            |b, _| b.iter(|| script_update(&mut world, 1.0 / 60.0)),
-        );
-    }
+    criterion_parameterized_cases!(
+        group,
+        [
+            ("scripting-rs.dispatch.native-update.128", 128_usize),
+            ("scripting-rs.dispatch.native-update.1024", 1_024_usize),
+            ("scripting-rs.dispatch.native-update.8192", 8_192_usize),
+        ],
+        |b, &script_count| {
+            let mut world = dispatch_world(script_count, sample_seed);
+            b.iter(|| script_update(&mut world, 1.0 / 60.0));
+        },
+    );
     group.finish();
 }
 
-fn bench_mixed_native_dispatch(c: &mut Criterion) {
+fn bench_mixed_native_dispatch(c: &mut Criterion, sample_seed: u64) {
     let mut group = c.benchmark_group("script_dispatch_mixed_product");
-    for entity_count in [64usize, 256, 1_024] {
-        let mut world = mixed_dispatch_world(entity_count);
-        group.bench_with_input(
-            BenchmarkId::new("steady_full_frame", entity_count),
-            &entity_count,
-            |b, _| {
-                b.iter(|| {
-                    script_active_transitions(&mut world);
-                    script_update(&mut world, 1.0 / 60.0);
-                    script_fixed_update(&mut world, 1.0 / 60.0);
-                    script_late_update(&mut world, 1.0 / 60.0);
-                })
-            },
-        );
-    }
+    criterion_parameterized_cases!(
+        group,
+        [
+            ("scripting-rs.dispatch.mixed-frame.64", 64_usize),
+            ("scripting-rs.dispatch.mixed-frame.256", 256_usize),
+            ("scripting-rs.dispatch.mixed-frame.1024", 1_024_usize),
+        ],
+        |b, &entity_count| {
+            let mut world = mixed_dispatch_world(entity_count, sample_seed);
+            b.iter(|| {
+                script_active_transitions(&mut world);
+                script_update(&mut world, 1.0 / 60.0);
+                script_fixed_update(&mut world, 1.0 / 60.0);
+                script_late_update(&mut world, 1.0 / 60.0);
+            });
+        },
+    );
     group.finish();
 }
 
-criterion_group!(
-    benches,
-    bench_native_dispatch_index,
-    bench_mixed_native_dispatch
-);
+fn benchmark_suite(c: &mut Criterion) {
+    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["core"])
+        .expect("core sample must be valid before scripting benchmarks run");
+    let sample_seed = samples.workload_seed("core").unwrap();
+    bench_native_dispatch_index(c, sample_seed);
+    bench_mixed_native_dispatch(c, sample_seed);
+}
+
+criterion_group!(benches, benchmark_suite);
 criterion_main!(benches);

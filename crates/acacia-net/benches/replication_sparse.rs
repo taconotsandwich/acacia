@@ -16,7 +16,7 @@ use acacia_net::replication::{
     NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationPlugin,
 };
 #[cfg(not(target_arch = "wasm32"))]
-use acacia_net::{Net, NetPlugin, Replicated};
+use acacia_net::{NetPlugin, NetworkSession, Replicated};
 #[cfg(not(target_arch = "wasm32"))]
 use criterion::{criterion_group, criterion_main, Criterion};
 #[cfg(not(target_arch = "wasm32"))]
@@ -87,18 +87,31 @@ fn pump_until(
 
 #[cfg(not(target_arch = "wasm32"))]
 fn bench_large_sparse_replication(c: &mut Criterion) {
+    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["core"])
+        .expect("core sample must be valid before network benchmarks run");
+    let sample_seed = samples.workload_seed("core").unwrap();
     const ENTITY_COUNT: usize = 16_384;
     const CHANGED_PER_TICK: usize = 32;
 
     let fabric = LoopbackFabric::new();
     let mut server = server(&fabric);
     let mut client = client(&fabric);
-    client.world.resource::<Net>().connect(addr(7450)).unwrap();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(7450))
+        .unwrap();
     assert!(pump_until(
         &mut server,
         &mut client,
         50,
-        |server, _client| { !server.world.resource::<Net>().connections().is_empty() }
+        |server, _client| {
+            !server
+                .world
+                .resource::<NetworkSession>()
+                .connections()
+                .is_empty()
+        }
     ));
 
     let mut entities = Vec::with_capacity(ENTITY_COUNT);
@@ -107,14 +120,14 @@ fn bench_large_sparse_replication(c: &mut Criterion) {
         server.world.insert(
             entity,
             StressState {
-                value: index as u64,
+                value: sample_seed.wrapping_add(index as u64),
                 generation: 0,
             },
         );
         entities.push(entity);
     }
 
-    let connection = server.world.resource::<Net>().connections()[0];
+    let connection = server.world.resource::<NetworkSession>().connections()[0];
     assert!(pump_until(
         &mut server,
         &mut client,
@@ -129,7 +142,7 @@ fn bench_large_sparse_replication(c: &mut Criterion) {
                 })
         }
     ));
-    let client_peer = client.world.resource::<Net>().connections()[0];
+    let client_peer = client.world.resource::<NetworkSession>().connections()[0];
     let client_entities = entities
         .iter()
         .map(|entity| {
@@ -147,27 +160,31 @@ fn bench_large_sparse_replication(c: &mut Criterion) {
         .collect::<Vec<_>>();
 
     let mut first = 0usize;
-    c.bench_function("replication_sparse_16k_entities_32_changed", |b| {
-        b.iter(|| {
-            for offset in 0..CHANGED_PER_TICK {
-                let entity = entities[(first + offset) % entities.len()];
-                server
-                    .world
-                    .get_component_mut::<StressState>(entity)
-                    .unwrap()
-                    .generation += 1;
-            }
-            first = (first + CHANGED_PER_TICK) % entities.len();
-            server.update();
-            client.update();
-            black_box(
-                client
-                    .world
-                    .get_component::<StressState>(client_entities[first])
-                    .map(|state| state.generation),
-            );
-        });
-    });
+    acacia_benchmark_support::criterion_case!(
+        c,
+        "network.replication-sparse.16k-entities-32-changed",
+        |b| {
+            b.iter(|| {
+                for offset in 0..CHANGED_PER_TICK {
+                    let entity = entities[(first + offset) % entities.len()];
+                    server
+                        .world
+                        .get_component_mut::<StressState>(entity)
+                        .unwrap()
+                        .generation += 1;
+                }
+                first = (first + CHANGED_PER_TICK) % entities.len();
+                server.update();
+                client.update();
+                black_box(
+                    client
+                        .world
+                        .get_component::<StressState>(client_entities[first])
+                        .map(|state| state.generation),
+                );
+            });
+        },
+    );
 }
 
 #[cfg(not(target_arch = "wasm32"))]

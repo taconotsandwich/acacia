@@ -50,7 +50,6 @@ acacia-node = { path = "../acacia-node", optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 bytemuck = { workspace = true, optional = true }
-lz4_flex.workspace = true
 glam.workspace = true
 serde.workspace = true
 thiserror.workspace = true
@@ -63,6 +62,7 @@ wgpu = { workspace = true, optional = true }
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 criterion.workspace = true
 half.workspace = true
 image.workspace = true

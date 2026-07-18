@@ -86,6 +86,7 @@ zeroize = { workspace = true }
 web-time = "=1.1.0"
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 serde = { workspace = true }
 tracing-subscriber = { workspace = true }
 # For tests/ffi.rs only; needed to drive the FFI surface with the

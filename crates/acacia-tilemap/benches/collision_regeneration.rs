@@ -1,5 +1,7 @@
 use std::hint::black_box;
+use std::sync::OnceLock;
 
+use acacia_benchmark_support::criterion_parameterized_cases_with_setup;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::LocalTransform2D;
@@ -11,8 +13,19 @@ use acacia_tilemap::{
     generate_tilemap_colliders_system, TileCollision, TileData, TileDef, Tilemap,
     TilemapColliderChild, TilemapColliderState, Tileset,
 };
-use criterion::{criterion_group, criterion_main, BatchSize, BenchmarkId, Criterion, Throughput};
+use criterion::{
+    criterion_group, criterion_main, measurement::WallTime, BatchSize, BenchmarkGroup, Criterion,
+    Throughput,
+};
 use glam::{UVec2, Vec2};
+
+static SAMPLE_SEED: OnceLock<u64> = OnceLock::new();
+
+fn sample_seed() -> u64 {
+    *SAMPLE_SEED
+        .get()
+        .expect("benchmark sample seed is initialized")
+}
 
 struct Fixture {
     world: World,
@@ -57,13 +70,18 @@ fn fixture(side: u32) -> Fixture {
 
     let size = UVec2::splat(side);
     let cells = (side as usize).saturating_mul(side as usize);
+    let sample_offset = sample_seed() as usize;
+    let mut initial = vec![Some(0); cells];
+    for tile in initial.iter_mut().skip(sample_offset % 251).step_by(251) {
+        *tile = Some(1);
+    }
     let tilemap = Tilemap::with_tiles(
         loaded_tileset(),
         Handle::new(AssetId::new()),
         size,
         0,
         0,
-        vec![Some(0); cells],
+        initial,
     )
     .expect("benchmark tile count matches its dimensions");
     let entity = world.spawn();
@@ -77,7 +95,7 @@ fn fixture(side: u32) -> Fixture {
     );
 
     let mut replacement = vec![Some(0); cells];
-    for tile in replacement.iter_mut().step_by(17) {
+    for tile in replacement.iter_mut().skip(sample_offset % 17).step_by(17) {
         *tile = Some(1);
     }
 
@@ -98,9 +116,17 @@ fn generated_revision(fixture: &Fixture) -> u64 {
 
 fn bench_initial_generation(c: &mut Criterion) {
     let mut group = c.benchmark_group("tilemap_collider/initial_generation");
-    for side in [32_u32, 128, 512] {
-        group.throughput(Throughput::Elements(u64::from(side) * u64::from(side)));
-        group.bench_with_input(BenchmarkId::from_parameter(side), &side, |b, &side| {
+    criterion_parameterized_cases_with_setup!(
+        group,
+        [
+            ("tilemap.collider.initial.32", 32_u32),
+            ("tilemap.collider.initial.128", 128_u32),
+            ("tilemap.collider.initial.512", 512_u32),
+        ],
+        |case_group: &mut BenchmarkGroup<'_, WallTime>, &side| {
+            case_group.throughput(Throughput::Elements(u64::from(side) * u64::from(side)));
+        },
+        |b, &side| {
             b.iter_batched(
                 || fixture(side),
                 |mut fixture| {
@@ -109,32 +135,48 @@ fn bench_initial_generation(c: &mut Criterion) {
                 },
                 BatchSize::SmallInput,
             );
-        });
-    }
+        },
+    );
     group.finish();
 }
 
 fn bench_unchanged_tick(c: &mut Criterion) {
     let mut group = c.benchmark_group("tilemap_collider/unchanged_tick");
-    for side in [32_u32, 128, 512] {
-        let mut fixture = fixture(side);
-        generate_tilemap_colliders_system(&mut fixture.world);
-        group.throughput(Throughput::Elements(u64::from(side) * u64::from(side)));
-        group.bench_with_input(BenchmarkId::from_parameter(side), &side, |b, _| {
+    criterion_parameterized_cases_with_setup!(
+        group,
+        [
+            ("tilemap.collider.unchanged.32", 32_u32),
+            ("tilemap.collider.unchanged.128", 128_u32),
+            ("tilemap.collider.unchanged.512", 512_u32),
+        ],
+        |case_group: &mut BenchmarkGroup<'_, WallTime>, &side| {
+            case_group.throughput(Throughput::Elements(u64::from(side) * u64::from(side)));
+        },
+        |b, &side| {
+            let mut fixture = fixture(side);
+            generate_tilemap_colliders_system(&mut fixture.world);
             b.iter(|| {
                 generate_tilemap_colliders_system(&mut fixture.world);
                 black_box(generated_revision(&fixture));
             });
-        });
-    }
+        },
+    );
     group.finish();
 }
 
 fn bench_single_cell_edit(c: &mut Criterion) {
     let mut group = c.benchmark_group("tilemap_collider/single_cell_edit");
-    for side in [32_u32, 128, 512] {
-        group.throughput(Throughput::Elements(1));
-        group.bench_with_input(BenchmarkId::from_parameter(side), &side, |b, &side| {
+    criterion_parameterized_cases_with_setup!(
+        group,
+        [
+            ("tilemap.collider.single-cell.32", 32_u32),
+            ("tilemap.collider.single-cell.128", 128_u32),
+            ("tilemap.collider.single-cell.512", 512_u32),
+        ],
+        |case_group: &mut BenchmarkGroup<'_, WallTime>, _side| {
+            case_group.throughput(Throughput::Elements(1));
+        },
+        |b, &side| {
             b.iter_batched(
                 || {
                     let mut fixture = fixture(side);
@@ -154,16 +196,24 @@ fn bench_single_cell_edit(c: &mut Criterion) {
                 },
                 BatchSize::SmallInput,
             );
-        });
-    }
+        },
+    );
     group.finish();
 }
 
 fn bench_bulk_tile_data(c: &mut Criterion) {
     let mut group = c.benchmark_group("tilemap_collider/bulk_tile_data");
-    for side in [32_u32, 128, 512] {
-        group.throughput(Throughput::Elements(u64::from(side) * u64::from(side)));
-        group.bench_with_input(BenchmarkId::from_parameter(side), &side, |b, &side| {
+    criterion_parameterized_cases_with_setup!(
+        group,
+        [
+            ("tilemap.collider.bulk-data.32", 32_u32),
+            ("tilemap.collider.bulk-data.128", 128_u32),
+            ("tilemap.collider.bulk-data.512", 512_u32),
+        ],
+        |case_group: &mut BenchmarkGroup<'_, WallTime>, &side| {
+            case_group.throughput(Throughput::Elements(u64::from(side) * u64::from(side)));
+        },
+        |b, &side| {
             b.iter_batched(
                 || {
                     let mut fixture = fixture(side);
@@ -183,16 +233,22 @@ fn bench_bulk_tile_data(c: &mut Criterion) {
                 },
                 BatchSize::SmallInput,
             );
-        });
-    }
+        },
+    );
     group.finish();
 }
 
-criterion_group!(
-    benches,
-    bench_initial_generation,
-    bench_unchanged_tick,
-    bench_single_cell_edit,
-    bench_bulk_tile_data,
-);
+fn benchmark_suite(c: &mut Criterion) {
+    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["2d-minimal"])
+        .expect("2d-minimal sample must be valid before tilemap benchmarks run");
+    SAMPLE_SEED
+        .set(samples.workload_seed("2d-minimal").unwrap())
+        .expect("benchmark sample seed is initialized once");
+    bench_initial_generation(c);
+    bench_unchanged_tick(c);
+    bench_single_cell_edit(c);
+    bench_bulk_tile_data(c);
+}
+
+criterion_group!(benches, benchmark_suite);
 criterion_main!(benches);

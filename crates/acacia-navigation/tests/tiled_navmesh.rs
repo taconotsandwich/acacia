@@ -1,8 +1,7 @@
 //! Tiled-navmesh integration tests. Builds a flat single mesh by hand, then
 //! exercises the split + re-assemble round-trip, portal correctness,
 //! load/unload semantics, the global tile BVH, ANAV per-tile serialization,
-//! and a 3-tile funnel-equivalence check. The stress test is gated behind
-//! `#[ignore]` so it does not slow down the normal `cargo test` run.
+//! and a 3-tile funnel-equivalence check.
 
 use std::sync::Arc;
 
@@ -366,58 +365,5 @@ fn funnel_across_three_tiles_matches_single_mesh() {
         2,
         "tiled path should be straight start->goal, got {:?}",
         tiled_path.waypoints()
-    );
-}
-
-/// Stress test: 10x10 tile grid, 100 random paths. Verifies no panics and
-/// that the mean path-find latency stays under 5ms.
-#[test]
-#[ignore]
-fn stress_10x10_tile_grid_pathfind_latency() {
-    use std::time::Instant;
-
-    let mesh = build_grid_navmesh(100, 100);
-    let tile_size = 10.0;
-    let tiled = split_into_tiled(&mesh, tile_size, 10, 10);
-    let q = TiledNavMeshQuery::new(Arc::new(tiled));
-
-    // Deterministic LCG so the test is reproducible.
-    let mut rng = 0x12345678_u64;
-    let mut next = || {
-        rng = rng
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        rng
-    };
-    let mut total_ms = 0.0_f64;
-    let runs = 100;
-    let mut completed = 0;
-    for _ in 0..runs {
-        let r = next();
-        let sx = (r as u32 % 95) as f32 + 1.0;
-        let sz = ((r >> 32) as u32 % 95) as f32 + 1.0;
-        let r = next();
-        let gx = (r as u32 % 95) as f32 + 1.0;
-        let gz = ((r >> 32) as u32 % 95) as f32 + 1.0;
-        let start = Vec3::new(sx, 0.0, sz);
-        let goal = Vec3::new(gx, 0.0, gz);
-        let t0 = Instant::now();
-        let path = q.find_path(start, goal);
-        let elapsed = t0.elapsed().as_secs_f64() * 1000.0;
-        total_ms += elapsed;
-        if !path.is_empty() {
-            completed += 1;
-        }
-    }
-    let mean_ms = total_ms / runs as f64;
-    println!(
-        "stress: 10x10 tile grid, {} paths, {} completed, mean = {:.3}ms",
-        runs, completed, mean_ms
-    );
-    assert!(completed > 0, "no paths completed");
-    assert!(
-        mean_ms < 5.0,
-        "mean pathfind latency {:.3}ms exceeded 5ms",
-        mean_ms
     );
 }

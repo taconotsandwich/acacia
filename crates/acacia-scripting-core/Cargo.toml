@@ -2,6 +2,7 @@
 name = "acacia-scripting-core"
 version = "0.1.0"
 edition = "2021"
+autobenches = false
 
 [dependencies]
 acacia-asset = { path = "../acacia-asset" }
@@ -19,6 +20,7 @@ tracing.workspace = true
 xxhash-rust.workspace = true
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 criterion.workspace = true
 
 [[bench]]

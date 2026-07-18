@@ -1,0 +1,102 @@
+use std::collections::BTreeMap;
+
+#[path = "bench/options.rs"]
+mod options;
+#[path = "bench/registry.rs"]
+mod registry;
+#[path = "bench/runner.rs"]
+mod runner;
+
+use options::{BenchOptions, SetSelection};
+use registry::BenchmarkRegistry;
+
+pub(super) fn bench(args: Vec<String>) -> Result<(), String> {
+    let options = BenchOptions::parse(args)?;
+    if options.help {
+        print_bench_help();
+        return Ok(());
+    }
+    let root = super::workspace_root()?;
+    let registry = BenchmarkRegistry::load(&root)?;
+    let selection = registry.select(&options.set)?;
+    let sample_paths = canonical_sample_paths(&selection.samples)?;
+    for sample in &selection.samples {
+        super::inspect::inspect(vec![sample.clone()])?;
+    }
+    runner::run_selection(
+        &root,
+        &selection,
+        &sample_paths,
+        &options.allowed_unavailable,
+    )
+}
+
+pub(super) fn list(args: Vec<String>) -> Result<(), String> {
+    let SetSelection::Set(set) = options::parse_single_set(args, "bench-list")? else {
+        print_bench_list_help();
+        return Ok(());
+    };
+    let root = super::workspace_root()?;
+    let registry = BenchmarkRegistry::load(&root)?;
+    let selection = registry.select(&set)?;
+    for target in &selection.targets {
+        for case in &target.cases {
+            println!(
+                "{}\t{}\t{}\tsamples={}\tcapabilities={}",
+                set,
+                target.id,
+                case,
+                target.samples.join(","),
+                target.capabilities.join(",")
+            );
+        }
+    }
+    println!("{} cases", selection.case_count());
+    Ok(())
+}
+
+fn print_bench_help() {
+    println!("just bench [set] [--allow-unavailable gpu]");
+    println!();
+    println!("Run one extendable benchmark set after inspecting its canonical samples.");
+    println!("Sets: all, core, network, scripting-cs, scripting-rs, tilemap, terrain");
+}
+
+fn print_bench_list_help() {
+    println!("just bench-list [set]");
+    println!();
+    println!("List the cases in an extendable benchmark set without running them.");
+    println!("Sets: all, core, network, scripting-cs, scripting-rs, tilemap, terrain");
+}
+
+pub(super) fn check(args: Vec<String>) -> Result<(), String> {
+    if !args.is_empty() {
+        return Err("usage: just bench-check".to_string());
+    }
+    let root = super::workspace_root()?;
+    let registry = BenchmarkRegistry::load(&root)?;
+    for set in registry.public_sets() {
+        let selection = registry.select(set)?;
+        println!("{set}: {} cases", selection.case_count());
+    }
+    println!("benchmark registry is valid");
+    Ok(())
+}
+
+fn canonical_sample_paths(samples: &[String]) -> Result<BTreeMap<String, String>, String> {
+    let mut paths = BTreeMap::new();
+    for id in samples {
+        let path =
+            acacia_project::scaffold::sample_project_path(id).map_err(|err| err.to_string())?;
+        let canonical = std::fs::canonicalize(&path)
+            .map_err(|err| format!("canonicalize sample {}: {err}", path.display()))?;
+        if !canonical.is_absolute() {
+            return Err(format!(
+                "sample path is not absolute: {}",
+                canonical.display()
+            ));
+        }
+        paths.insert(id.clone(), canonical.to_string_lossy().into_owned());
+    }
+    Ok(paths)
+}

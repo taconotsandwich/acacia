@@ -1,4 +1,5 @@
-use criterion::{criterion_group, criterion_main, BatchSize, BenchmarkId, Criterion};
+use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases};
+use criterion::{criterion_group, criterion_main, BatchSize, Criterion};
 
 use acacia_ecs::component::Component;
 use acacia_ecs::world::World;
@@ -52,7 +53,7 @@ impl Component for Team {
     }
 }
 
-fn bench_archetype_iteration(c: &mut Criterion) {
+fn bench_archetype_iteration(c: &mut Criterion, sample_bias: u32) {
     let mut world = World::new();
     world.register_component::<Position>("Position");
     world.register_component::<Velocity>("Velocity");
@@ -62,7 +63,7 @@ fn bench_archetype_iteration(c: &mut Criterion) {
         world.insert(
             e,
             Position {
-                x: i as f32,
+                x: (i + sample_bias) as f32,
                 y: 0.0,
                 z: 0.0,
             },
@@ -70,14 +71,14 @@ fn bench_archetype_iteration(c: &mut Criterion) {
         world.insert(
             e,
             Velocity {
-                x: 1.0,
+                x: 1.0 + sample_bias as f32,
                 y: 0.0,
                 z: 0.0,
             },
         );
     }
 
-    c.bench_function("iterate_10k_entities_position_velocity", |b| {
+    criterion_case!(c, "ecs.iterate-10k-position-velocity", |b| {
         b.iter(|| {
             world.query_each::<(&Position, &Velocity), ()>(|(pos, vel)| {
                 std::hint::black_box((pos, vel));
@@ -86,7 +87,7 @@ fn bench_archetype_iteration(c: &mut Criterion) {
     });
 }
 
-fn world_with_positions(rows: u32) -> World {
+fn world_with_positions(rows: u32, sample_bias: u32) -> World {
     let mut world = World::new();
     world.register_component::<Position>("Position");
     for index in 0..rows {
@@ -94,7 +95,7 @@ fn world_with_positions(rows: u32) -> World {
         world.insert(
             entity,
             Position {
-                x: index as f32,
+                x: (index + sample_bias) as f32,
                 y: 0.0,
                 z: 0.0,
             },
@@ -103,42 +104,61 @@ fn world_with_positions(rows: u32) -> World {
     world
 }
 
-fn bench_change_reader_count(c: &mut Criterion) {
+fn bench_change_reader_count(c: &mut Criterion, sample_bias: u32) {
     let mut group = c.benchmark_group("change_journal_reader_count");
-    for reader_count in [0usize, 32, 1024, 16_384] {
-        let mut world = world_with_positions(10_000);
-        let readers = vec![ChangeReader::from_cursor(world.change_cursor()); reader_count];
-        group.bench_function(BenchmarkId::from_parameter(reader_count), |b| {
+    criterion_parameterized_cases!(
+        group,
+        [
+            ("ecs.change-readers.0", 0_usize),
+            ("ecs.change-readers.32", 32_usize),
+            ("ecs.change-readers.1024", 1_024_usize),
+            ("ecs.change-readers.16384", 16_384_usize),
+        ],
+        |b, &reader_count| {
+            let mut world = world_with_positions(10_000, sample_bias);
+            let readers = vec![ChangeReader::from_cursor(world.change_cursor()); reader_count];
             b.iter(|| {
                 std::hint::black_box(&readers);
                 world.query_each_mut::<&mut Position, ()>(|position| {
                     position.x += 1.0;
                 });
             });
-        });
-    }
+        },
+    );
     group.finish();
 }
 
-fn bench_change_mutable_rows(c: &mut Criterion) {
+fn bench_change_mutable_rows(c: &mut Criterion, sample_bias: u32) {
     let mut group = c.benchmark_group("change_journal_mutable_rows");
-    for rows in [1_000u32, 10_000, 100_000] {
-        let mut world = world_with_positions(rows);
-        group.bench_function(BenchmarkId::from_parameter(rows), |b| {
+    criterion_parameterized_cases!(
+        group,
+        [
+            ("ecs.mutable-rows.1000", 1_000_u32),
+            ("ecs.mutable-rows.10000", 10_000_u32),
+            ("ecs.mutable-rows.100000", 100_000_u32),
+        ],
+        |b, &rows| {
+            let mut world = world_with_positions(rows, sample_bias);
             b.iter(|| {
                 world.query_each_mut::<&mut Position, ()>(|position| {
                     position.x += 1.0;
                 });
             });
-        });
-    }
+        },
+    );
     group.finish();
 }
 
-fn bench_change_high_water_churn(c: &mut Criterion) {
+fn bench_change_high_water_churn(c: &mut Criterion, sample_bias: u32) {
     let mut group = c.benchmark_group("change_journal_high_water_churn");
-    for rows in [100u32, 1_000, 10_000] {
-        group.bench_function(BenchmarkId::from_parameter(rows), |b| {
+    criterion_parameterized_cases!(
+        group,
+        [
+            ("ecs.high-water-churn.100", 100_u32),
+            ("ecs.high-water-churn.1000", 1_000_u32),
+            ("ecs.high-water-churn.10000", 10_000_u32),
+        ],
+        |b, &rows| {
             b.iter_batched(
                 || {
                     let mut world = World::new();
@@ -152,7 +172,7 @@ fn bench_change_high_water_churn(c: &mut Criterion) {
                         world.insert(
                             entity,
                             Position {
-                                x: index as f32,
+                                x: (index + sample_bias) as f32,
                                 y: 0.0,
                                 z: 0.0,
                             },
@@ -166,65 +186,71 @@ fn bench_change_high_water_churn(c: &mut Criterion) {
                 },
                 BatchSize::SmallInput,
             );
-        });
-    }
+        },
+    );
     group.finish();
 }
 
-fn bench_dynamic_change_scan_unrelated_rows(c: &mut Criterion) {
+fn bench_dynamic_change_scan_unrelated_rows(c: &mut Criterion, sample_bias: u32) {
     let mut group = c.benchmark_group("dynamic_change_scan_unrelated_rows");
-    for unrelated_rows in [0u32, 100_000, 1_000_000] {
-        let mut world = World::new();
-        let target = world.spawn_bundle((Position {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },));
-        for index in 0..unrelated_rows {
-            world.spawn_bundle((Velocity {
-                x: index as f32,
+    criterion_parameterized_cases!(
+        group,
+        [
+            ("ecs.unrelated-change-scan.0", 0_u32),
+            ("ecs.unrelated-change-scan.100000", 100_000_u32),
+            ("ecs.unrelated-change-scan.1000000", 1_000_000_u32),
+        ],
+        |b, &unrelated_rows| {
+            let mut world = World::new();
+            let target = world.spawn_bundle((Position {
+                x: sample_bias as f32,
                 y: 0.0,
                 z: 0.0,
             },));
-        }
+            for index in 0..unrelated_rows {
+                world.spawn_bundle((Velocity {
+                    x: (index + sample_bias) as f32,
+                    y: 0.0,
+                    z: 0.0,
+                },));
+            }
 
-        let reader = ChangeReader::from_cursor(world.change_cursor());
-        world.get_component_mut::<Position>(target).unwrap().x += 1.0;
-        let read = world.change_read(&reader);
-        let type_id = acacia_core::ComponentTypeId::of::<Position>();
-        assert_eq!(world.iter_component_changes_by_id(type_id, read).count(), 1);
+            let reader = ChangeReader::from_cursor(world.change_cursor());
+            world.get_component_mut::<Position>(target).unwrap().x += 1.0;
+            let read = world.change_read(&reader);
+            let type_id = acacia_core::ComponentTypeId::of::<Position>();
+            assert_eq!(world.iter_component_changes_by_id(type_id, read).count(), 1);
 
-        group.bench_function(BenchmarkId::from_parameter(unrelated_rows), |b| {
             b.iter(|| {
                 std::hint::black_box(world.iter_component_changes_by_id(type_id, read).count());
             });
-        });
-    }
+        },
+    );
     group.finish();
 }
 
-fn bench_structural_spawning(c: &mut Criterion) {
+fn bench_structural_spawning(c: &mut Criterion, sample_bias: u32) {
     let mut group = c.benchmark_group("structural_spawn_10k");
     group.sample_size(20);
 
-    group.bench_function("one_transition_bundle", |b| {
+    criterion_case!(group, "ecs.structural-spawn.one-transition-bundle", |b| {
         b.iter_batched(
             World::new,
             |mut world| {
                 for i in 0..10_000u32 {
                     world.spawn_bundle((
                         Position {
-                            x: i as f32,
+                            x: (i + sample_bias) as f32,
                             y: 0.0,
                             z: 0.0,
                         },
                         Velocity {
-                            x: 1.0,
+                            x: 1.0 + sample_bias as f32,
                             y: 0.0,
                             z: 0.0,
                         },
-                        Health(i),
-                        Team(i % 4),
+                        Health(i + sample_bias),
+                        Team((i + sample_bias) % 4),
                     ));
                 }
                 std::hint::black_box(world)
@@ -233,7 +259,7 @@ fn bench_structural_spawning(c: &mut Criterion) {
         );
     });
 
-    group.bench_function("sequential_components", |b| {
+    criterion_case!(group, "ecs.structural-spawn.sequential-components", |b| {
         b.iter_batched(
             World::new,
             |mut world| {
@@ -242,7 +268,7 @@ fn bench_structural_spawning(c: &mut Criterion) {
                     world.insert(
                         entity,
                         Position {
-                            x: i as f32,
+                            x: (i + sample_bias) as f32,
                             y: 0.0,
                             z: 0.0,
                         },
@@ -250,13 +276,13 @@ fn bench_structural_spawning(c: &mut Criterion) {
                     world.insert(
                         entity,
                         Velocity {
-                            x: 1.0,
+                            x: 1.0 + sample_bias as f32,
                             y: 0.0,
                             z: 0.0,
                         },
                     );
-                    world.insert(entity, Health(i));
-                    world.insert(entity, Team(i % 4));
+                    world.insert(entity, Health(i + sample_bias));
+                    world.insert(entity, Team((i + sample_bias) % 4));
                 }
                 std::hint::black_box(world)
             },
@@ -266,13 +292,17 @@ fn bench_structural_spawning(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(
-    benches,
-    bench_archetype_iteration,
-    bench_change_reader_count,
-    bench_change_mutable_rows,
-    bench_change_high_water_churn,
-    bench_dynamic_change_scan_unrelated_rows,
-    bench_structural_spawning
-);
+fn benchmark_suite(c: &mut Criterion) {
+    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["core"])
+        .expect("core sample must be valid before ECS benchmarks run");
+    let sample_bias = u32::try_from(samples.workload_seed("core").unwrap() % 997).unwrap();
+    bench_archetype_iteration(c, sample_bias);
+    bench_change_reader_count(c, sample_bias);
+    bench_change_mutable_rows(c, sample_bias);
+    bench_change_high_water_churn(c, sample_bias);
+    bench_dynamic_change_scan_unrelated_rows(c, sample_bias);
+    bench_structural_spawning(c, sample_bias);
+}
+
+criterion_group!(benches, benchmark_suite);
 criterion_main!(benches);
