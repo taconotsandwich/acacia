@@ -1,14 +1,21 @@
+use crate::backend::{ActiveBackend, BackendSurface, GpuBackend, SurfaceFrame, SurfaceParams};
 use crate::device::GpuDevice;
 use crate::error::GpuError;
 use wgpu::TextureFormat;
 
-/// Wraps `wgpu::Surface` for a window. Does NOT implement `Resource` because
-/// it carries a `'window` lifetime (Resource requires `'static`). The windowing
-/// integration crate (acacia-winit) will handle storage, likely via
+/// Wraps the active backend's window surface. Does NOT implement `Resource`
+/// because it carries a `'window` lifetime (Resource requires `'static`). The
+/// windowing integration crate (acacia-winit) handles storage, via
 /// `Arc<Window>` making `Surface<'static>`.
+///
+/// Creation, configuration, resize, and frame acquire/present all route
+/// through the backend seam ([`crate::backend::GpuBackend`]); this type owns
+/// the engine-side settings ([`SurfaceParams`]) and replays them into the
+/// backend on every reconfigure.
 pub struct Surface<'window> {
-    raw: wgpu::Surface<'window>,
-    config: wgpu::SurfaceConfiguration,
+    raw: BackendSurface<'window>,
+    params: SurfaceParams,
+    format: TextureFormat,
 }
 
 impl<'window> Surface<'window> {
@@ -32,11 +39,12 @@ impl<'window> Surface<'window> {
         height: u32,
         extra_usage: wgpu::TextureUsages,
     ) -> Result<Self, GpuError> {
-        let raw = gpu.instance().create_surface(target)?;
+        let raw = ActiveBackend::create_surface(gpu.instance(), target.into())?;
         Self::from_raw(gpu, raw, width, height, extra_usage)
     }
 
-    /// Creates a surface from raw platform handles.
+    /// Creates a surface from raw platform handles. A wgpu-era escape hatch
+    /// that bypasses the backend seam's target type; no engine code calls it.
     ///
     /// # Safety
     ///
@@ -52,13 +60,13 @@ impl<'window> Surface<'window> {
         Self::from_raw(gpu, raw, width, height, wgpu::TextureUsages::empty())
     }
 
-    /// Wrap an externally-created `wgpu::Surface` that was already produced
-    /// by the same `wgpu::Instance` the supplied `gpu` owns. The web boot
-    /// path uses this so the canvas surface created before the device is
-    /// reused as-is.
+    /// Wrap an externally-created backend surface that was already produced
+    /// by the same instance the supplied `gpu` owns. The surface-first boot
+    /// path (`GpuDevice::new_async_with_surface`) uses this so the surface
+    /// created before the device is reused as-is.
     pub fn from_existing(
         gpu: &GpuDevice,
-        raw: wgpu::Surface<'window>,
+        raw: BackendSurface<'window>,
         width: u32,
         height: u32,
     ) -> Result<Self, GpuError> {
@@ -67,75 +75,62 @@ impl<'window> Surface<'window> {
 
     fn from_raw(
         gpu: &GpuDevice,
-        raw: wgpu::Surface<'window>,
+        raw: BackendSurface<'window>,
         width: u32,
         height: u32,
         extra_usage: wgpu::TextureUsages,
     ) -> Result<Self, GpuError> {
-        let caps = raw.get_capabilities(gpu.adapter());
-        let format = caps
-            .formats
-            .iter()
-            .copied()
-            .find(|f| is_supported_frame_format(*f) && f.is_srgb())
-            .or_else(|| {
-                caps.formats
-                    .iter()
-                    .copied()
-                    .find(|f| is_supported_frame_format(*f))
-            })
-            .ok_or_else(|| GpuError::UnsupportedSurfaceFormat(format!("{:?}", caps.formats)))?;
-
-        let present_mode = wgpu::PresentMode::AutoVsync;
-
-        let config = wgpu::SurfaceConfiguration {
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | extra_usage,
-            format,
+        let params = SurfaceParams {
             width,
             height,
-            present_mode,
-            desired_maximum_frame_latency: 2,
-            alpha_mode: caps.alpha_modes[0],
-            view_formats: vec![],
+            vsync: true,
+            extra_usage,
         };
+        let format = ActiveBackend::configure_surface(&raw, gpu.adapter(), gpu.device(), &params)?;
+        Ok(Self {
+            raw,
+            params,
+            format,
+        })
+    }
 
-        raw.configure(gpu.device(), &config);
-
-        Ok(Self { raw, config })
+    /// Reconfigure the swapchain from the current params. The backend's
+    /// format choice is deterministic for a given adapter + surface, so this
+    /// replay keeps the format chosen at creation; failure is impossible in
+    /// practice and degrades to the acquire path reporting the stale
+    /// swapchain.
+    fn reconfigure(&mut self, gpu: &GpuDevice) {
+        if let Ok(format) =
+            ActiveBackend::configure_surface(&self.raw, gpu.adapter(), gpu.device(), &self.params)
+        {
+            self.format = format;
+        }
     }
 
     pub fn resize(&mut self, gpu: &GpuDevice, width: u32, height: u32) {
         if width > 0 && height > 0 {
-            self.config.width = width;
-            self.config.height = height;
-            self.raw.configure(gpu.device(), &self.config);
+            self.params.width = width;
+            self.params.height = height;
+            self.reconfigure(gpu);
         }
     }
 
     pub fn set_present_mode(&mut self, gpu: &GpuDevice, vsync: bool) {
-        self.config.present_mode = if vsync {
-            wgpu::PresentMode::AutoVsync
-        } else {
-            wgpu::PresentMode::AutoNoVsync
-        };
-        self.raw.configure(gpu.device(), &self.config);
+        self.params.vsync = vsync;
+        self.reconfigure(gpu);
     }
 
-    pub fn acquire(&self) -> Result<wgpu::SurfaceTexture, wgpu::SurfaceError> {
-        self.raw.get_current_texture()
+    pub fn acquire(&self) -> Result<SurfaceFrame, <ActiveBackend as GpuBackend>::AcquireError> {
+        ActiveBackend::acquire_frame(&self.raw)
+    }
+
+    /// Present an acquired frame. Consumes it: a frame is presented at most
+    /// once.
+    pub fn present(frame: SurfaceFrame) {
+        ActiveBackend::present_frame(frame);
     }
 
     pub fn format(&self) -> TextureFormat {
-        self.config.format
+        self.format
     }
-}
-
-fn is_supported_frame_format(format: TextureFormat) -> bool {
-    matches!(
-        format,
-        TextureFormat::Rgba8UnormSrgb
-            | TextureFormat::Bgra8UnormSrgb
-            | TextureFormat::Rgba8Unorm
-            | TextureFormat::Bgra8Unorm
-    )
 }

@@ -1,3 +1,4 @@
+pub mod backend;
 pub mod bind_group_store;
 pub mod blit_queue;
 pub mod buffer_pool;
@@ -41,6 +42,7 @@ pub use wgpu::VertexBufferLayout;
 pub use wgpu::VertexFormat;
 pub use wgpu::VertexStepMode;
 
+pub use backend::{ActiveBackend, GpuBackend, SurfaceFrame, SurfaceParams};
 pub use bind_group_store::{BindGroupEntry, BindGroupStore};
 pub use blit_queue::{BlitQueue, PendingBlit};
 pub use buffer_pool::BufferPool;

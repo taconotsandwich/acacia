@@ -76,7 +76,7 @@ impl AcaciaApp {
                             .insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
                         Some((texture_handle, frame))
                     } else {
-                        frame.present();
+                        Surface::present(frame);
                         None
                     }
                 }
@@ -118,7 +118,7 @@ impl AcaciaApp {
                 _ => false,
             };
 
-            frame.present();
+            Surface::present(frame);
 
             #[cfg(not(target_arch = "wasm32"))]
             if exit_after_capture {
@@ -319,7 +319,7 @@ impl AcaciaApp {
             });
         }
         gpu.submit(encoder.finish());
-        frame.present();
+        Surface::present(frame);
     }
 }
 
