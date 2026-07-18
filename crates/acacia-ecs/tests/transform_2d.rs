@@ -1,7 +1,7 @@
-//! Phase-gate integration tests for the 2D transform foundation.
+//! Integration tests for the 2D transform foundation.
 //!
-//! Cross-references the spec at the design notes:
-//! - `Affine2D` composition associativity (formally verifiable property)
+//! Covers:
+//! - `Affine2D` composition associativity
 //! - `LocalTransform2D` propagation is correct for an n-parent chain
 //! - `Camera2D` viewport rect formula (lives in acacia-render2d; that crate
 //!   has its own unit test for the formula. Here we only test the
@@ -35,8 +35,7 @@ fn affine_approx_eq(a: Affine2, b: Affine2, tol: f32) -> bool {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(1000))]
 
-    /// Spec: "Affine2D composition is associative."
-    /// Reference: the design notes Formally Verifiable Properties.
+    /// `Affine2D` composition is associative.
     #[test]
     fn affine_2d_composition_is_associative(
         ax in -50.0f32..50.0, ay in -50.0f32..50.0,
@@ -64,7 +63,7 @@ fn setup_world() -> World {
     world
 }
 
-/// Spec: "LocalTransform2D propagation is correct for a chain of n parents."
+/// `LocalTransform2D` propagation is correct for a chain of n parents.
 ///
 /// Construction: grandparent -> parent -> child, each with non-trivial
 /// position, rotation, and **uniform** scale. Decomposition of
@@ -73,8 +72,8 @@ fn setup_world() -> World {
 /// reproduces the manually composed affine.
 ///
 /// **Documented limitation**: non-uniform scale chained with rotation is lossy
-/// because `GlobalTransform2D` stores `(position, rotation, scale)` per the
-/// spec (not the raw affine), and `Affine2::to_scale_angle_translation`
+/// because `GlobalTransform2D` stores `(position, rotation, scale)` rather
+/// than the raw affine, and `Affine2::to_scale_angle_translation`
 /// collapses the resulting sheared matrix back to an orthogonal frame. See
 /// `non_uniform_scale_chain_is_lossy_but_finite` below for the boundary test.
 #[test]
@@ -194,8 +193,8 @@ fn single_root_propagation_is_identity_through_chain() {
     assert!(vec2_approx_eq(g.scale, Vec2::new(1.5, 1.5), 1e-4));
 }
 
-/// Spec: "Hierarchy dimensional consistency" — note: this property is
-/// enforced at the node-loader layer (acacia-node), not in acacia-ecs. The
+/// Hierarchy dimensional consistency is enforced at the node-loader layer
+/// (acacia-node), not in acacia-ecs. The
 /// loader-level test lives in `crates/acacia-node/tests/transform_2d_node.rs`.
 ///
 /// Here we only verify that the propagation system itself handles a

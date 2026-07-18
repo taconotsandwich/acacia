@@ -15,8 +15,7 @@
 //! - [`Light2DViewport`] — per-frame camera viewport data written by the sprite
 //!   layer; used for point-light CPU culling and GPU world-pos reconstruction.
 //!
-//! `Light2DPlugin` is intentionally NOT included in `Plugins2D`. Games that
-//! want 2D lighting must add it explicitly.
+//! Games that want 2D lighting must add [`Light2DPlugin`] explicitly.
 
 mod ambientlight2d_serde;
 mod components;

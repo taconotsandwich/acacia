@@ -1,6 +1,6 @@
 //! Phase-gate integration tests for the node loader's 2D transform handling.
 //!
-//! Cross-references the spec at the design notes "Failure Mode Tests":
+//! Covers these failure modes:
 //! - Conflicting transforms on the same node -> parse error
 //! - 2D child under 3D parent -> `InvalidDimensionEdge`
 //! - 3D child under 2D parent -> `InvalidDimensionEdge`

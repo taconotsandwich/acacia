@@ -4,13 +4,12 @@
 //! and the active `Camera2D` viewport rect in world space, this module
 //! computes the half-open rectangle of tile indices `[min_x..max_x,
 //! min_y..max_y]` whose world AABBs intersect the viewport. The render pass
-//! uploads exactly that slice of `tiles` to the GPU storage buffer, satisfying
-//! the spec's "Tilemap visible tile range is exact" property.
+//! uploads exactly that slice of `tiles` to the GPU storage buffer.
 //!
 //! Limitations of the pure-logic core:
 //! - Tilemaps with rotation or non-uniform scale on their transform are out
-//!   of scope. The 2D spec describes the tilemap viewport-cull formula as
-//!   axis-aligned; rotated tilemaps fall back to drawing the entire grid in
+//!   of scope. The viewport-cull formula is axis-aligned; rotated tilemaps
+//!   fall back to drawing the entire grid in
 //!   later stages (or to a coarse AABB cull around the rotated bounds). The
 //!   pure logic here only handles axis-aligned layouts.
 //! - `tile_world_size` must be strictly positive. Zero or negative values
@@ -431,10 +430,10 @@ mod tests {
     }
 
     proptest! {
-        /// Spec property (the design notes §Phase Gate, lines 824–826): the visible
-        /// range contains exactly the set of tiles whose world AABB intersects
-        /// the viewport. Verified by enumerating all cells of a small grid
-        /// and comparing direct intersection-set against `visible_tile_range`.
+        /// The visible range contains exactly the set of tiles whose world
+        /// AABB intersects the viewport. Verified by enumerating all cells of
+        /// a small grid and comparing the direct intersection set against
+        /// `visible_tile_range`.
         #[test]
         fn visible_range_matches_brute_force_intersection_check(
             origin_x in -50.0_f32..50.0,

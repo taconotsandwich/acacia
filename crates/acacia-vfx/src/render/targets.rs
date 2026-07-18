@@ -1,5 +1,5 @@
 /// Default graph color target name for the billboard pass: the always-imported
-/// graph output (the swapchain). A pure-2D pipeline (`Plugins2D`) has no
+/// graph output (the swapchain). A pure-2D pipeline has no
 /// `acacia-material` tonemap/composite stage, so there is nothing to read an
 /// orphan `"hdr"` texture back to the screen — the billboard pass must write
 /// the same presentable target the sprite/tilemap passes do, or particles are

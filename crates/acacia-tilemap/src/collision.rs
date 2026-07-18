@@ -1,7 +1,7 @@
 //! Tilemap → physics collider generation.
 //!
-//! Per spec the design notes lines 383–392: when a [`Tilemap`] with collision data
-//! is added or modified, generate merged `acacia_physics2d::Collider2D` shapes
+//! When a [`Tilemap`] with collision data is added or modified, generate
+//! merged `acacia_physics2d::Collider2D` shapes
 //! attached to the tilemap entity as child entities. Two passes:
 //!
 //! 1. **Greedy merge of `TileCollision::Full` cells** into rectangles, emitted
@@ -10,8 +10,7 @@
 //!    edits never change geometry owned by another chunk. The output
 //!    rectangles are pairwise disjoint.
 //! 2. **Per-tile custom shapes** (`TileCollision::Shape(points)`) are never
-//!    merged — each becomes its own `Collider2D::Polygon` child (spec line
-//!    392).
+//!    merged — each becomes its own `Collider2D::Polygon` child.
 //!
 //! ## Opt-in
 //!
@@ -193,7 +192,7 @@ mod tests {
             .collect()
     }
 
-    // ---- spec phase-gate 1: 10x10 all-solid → exactly one box --------------
+    // ---- 10x10 all-solid → exactly one box ---------------------------------
 
     #[test]
     fn merges_all_solid_10x10_into_one_box() {
@@ -219,7 +218,7 @@ mod tests {
         }
     }
 
-    // ---- spec phase-gate 2: no overlapping output (proptest) ---------------
+    // ---- no overlapping output (proptest) ----------------------------------
 
     proptest! {
         #[test]
@@ -251,7 +250,7 @@ mod tests {
         }
     }
 
-    // ---- spec line 392: custom Shape tiles stay individual polygons --------
+    // ---- custom Shape tiles stay individual polygons -----------------------
 
     #[test]
     fn custom_shapes_emit_individual_polygons() {

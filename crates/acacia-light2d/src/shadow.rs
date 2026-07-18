@@ -7,9 +7,6 @@
 //! list. The render graph's compute pass walks each light's range to populate
 //! the 1D shadow map.
 //!
-//! Spec reference: the design notes
-//! lines 441–456 (2D Shadow Casting), 451 (algorithm hint).
-//!
 //! **Future work**: `PointLight2D` does not yet expose a `casts_shadows: bool`
 //! field — every point light is treated as a potential caster. When the
 //! component grows that field this system should filter on it before the
@@ -217,8 +214,7 @@ pub fn prepare_shadow_frame(
     }
 
     // Step 2: candidate shadow-casting point lights ordered deterministically
-    // by entity index (the spec/plan calls for "deterministic order by
-    // entity index"). Treat every point light as a potential caster — the
+    // by entity index. Treat every point light as a potential caster — the
     // component has no `casts_shadows` flag yet.
     let mut candidates: Vec<(Entity, Vec2, f32)> = Vec::new();
     for (entity, transform, light) in point_lights.iter() {

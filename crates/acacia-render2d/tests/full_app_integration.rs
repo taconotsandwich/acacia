@@ -1,7 +1,6 @@
-//! Full-schedule end-to-end test: drives a real `App` with `Plugins2D` +
-//! the GPU resources (GpuDevice, stores, pipeline) the production runtime
-//! adds, runs one full frame via `App::run_once`, then executes the render
-//! graph and reads back pixels.
+//! Full-schedule end-to-end test: drives a real `App` with the 2D sprite
+//! plugins and GPU resources the production runtime adds, runs one full frame
+//! via `App::run_once`, then executes the render graph and reads back pixels.
 //!
 //! Unlike `graph_integration` (which builds the prepared resources inline
 //! to bypass the prepare systems), this test drives the production prepare
@@ -232,10 +231,8 @@ fn full_app_pipeline_renders_sprite_through_schedule_and_graph() {
     });
     app.add_resource(PixelsPerUnit(16.0));
 
-    // Add SpritePlugin + SpriteRenderPlugin directly (Plugins2D in the
-    // facade `acacia` crate bundles these plus 2D-physics and tilemap; we
-    // skip the bundle here because the sprite crate doesn't depend on the
-    // facade. Exercising the two plugins directly proves the same wiring.)
+    // Add the sprite runtime and render plugins directly so this test covers
+    // their wiring without depending on a higher-level application preset.
     acacia_render2d::SpritePlugin.build(&mut app);
     acacia_render2d::SpriteRenderPlugin.build(&mut app);
 
