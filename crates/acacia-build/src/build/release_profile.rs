@@ -68,11 +68,6 @@ pub(super) fn release_profile_cargo_env(
 /// workspace, rendered from the `[build.release]` knobs: the global knobs,
 /// the fixed `codegen-units = 1`, and the hot-path per-package `opt-level`
 /// pins. Mirrors the engine workspace's own release tables for default knobs.
-// The inline-host generator adopts this emission next (its verbatim
-// workspace-profile copy is replaced by this function); until then only the
-// unit tests consume it. `expect` self-polices: the wiring commit must drop
-// the attribute or get an unfulfilled-expectation warning.
-#[cfg_attr(not(test), expect(dead_code))]
 pub(super) fn release_profile_tables_toml(release: &BuildReleaseSection) -> String {
     let mut toml = String::from("[profile.release]\n");
     toml.push_str(&format!(
