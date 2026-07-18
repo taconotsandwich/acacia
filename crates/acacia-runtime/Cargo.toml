@@ -58,6 +58,19 @@ gamepad = ["acacia-input?/default"]
 # byte-identical. The editor graph reaches acacia-dylib through
 # acacia-editor-runtime's default edge, so the editor always keeps hot reload.
 hot-reload = ["acacia-dylib/default"]
+# Static release log ceiling ([build.features].tracing_level): forwards
+# tracing's compile-time release_max_level_* features, which erase disabled
+# call sites and their format payloads from release binaries. tracing keeps
+# the LEAST verbose release_max_level_* feature enabled anywhere in the
+# graph, so these only ever tighten the workspace-wide
+# `release_max_level_info` pin on the tracing dependency; levels at or above
+# info are inert and map to no feature, which also keeps a default build's
+# feature set (and binary) untouched. Not in `default`: the boundary only
+# passes one of these when the project opts down, and dev builds compile
+# with debug_assertions where release_max_level_* never applies.
+tracing-max-off = ["tracing/release_max_level_off"]
+tracing-max-error = ["tracing/release_max_level_error"]
+tracing-max-warn = ["tracing/release_max_level_warn"]
 # W7: workspace-wide `server` feature. Weakly forwards `server` to optional
 # downstream crates only when a package feature already enabled that crate; the
 # server feature itself must not pull render/window/GPU crates into a minimal

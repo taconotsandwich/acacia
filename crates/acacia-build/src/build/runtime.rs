@@ -8,7 +8,7 @@ use acacia_engine_packages::{
     runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
     ResolvedEnginePackages,
 };
-use acacia_project::manifest::BuildFeaturesSection;
+use acacia_project::manifest::{BuildFeaturesSection, TracingLevel};
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
@@ -371,6 +371,20 @@ pub(super) fn build_features_cargo_features(
         // Strong forward to acacia-dylib's notify watcher; dev builds always
         // keep it so native-plugin hot reload works in the dev loop.
         list.push("hot-reload".to_string());
+    }
+    if release {
+        // Static release log ceiling: tracing keeps the least verbose
+        // release_max_level_* feature, so these only tighten the workspace's
+        // release_max_level_info pin. Levels at or above info are inert and
+        // add no feature (the default build's inputs stay untouched); dev
+        // builds compile with debug_assertions, where release_max_level_*
+        // never applies, so they never pass one.
+        match features.tracing_level {
+            TracingLevel::Off => list.push("tracing-max-off".to_string()),
+            TracingLevel::Error => list.push("tracing-max-error".to_string()),
+            TracingLevel::Warn => list.push("tracing-max-warn".to_string()),
+            TracingLevel::Info | TracingLevel::Debug | TracingLevel::Trace => {}
+        }
     }
     list
 }
