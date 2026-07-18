@@ -5,6 +5,12 @@ use acacia_core::AssetId;
 use acacia_engine_packages::{resolve_engine_packages, EnginePackageError, ResolvedEnginePackages};
 use serde::Deserialize;
 
+mod build_config;
+pub use build_config::{
+    BuildFeaturesSection, BuildReleaseSection, Lto, OptLevel, PackCompression, PanicStrategy,
+    StripMode, TracingLevel,
+};
+
 #[derive(Debug, thiserror::Error)]
 pub enum ManifestError {
     #[error("failed to parse acacia.toml: {0}")]
@@ -183,12 +189,24 @@ pub struct EnginePackagesSection {
 #[serde(deny_unknown_fields)]
 pub struct BuildSection {
     /// Project-relative path to the node file the runtime loads at boot
-    /// (`acacia.toml`'s `[build].startup_world`). The only `[build]` key the
-    /// engine consumes: the CLI build packs it to `data/worlds/<name>.bin` and
-    /// the runtime/editor resolve it as the startup node. Build target and
-    /// AOT are per-invocation choices passed to `acacia build` as CLI flags,
-    /// so they are intentionally not manifest keys.
+    /// (`acacia.toml`'s `[build].startup_world`): the CLI build packs it to
+    /// `data/worlds/<name>.bin` and the runtime/editor resolve it as the
+    /// startup node. Build target and AOT are per-invocation choices passed
+    /// to `acacia build` as CLI flags, so they are intentionally not
+    /// manifest keys.
     pub startup_world: Option<String>,
+
+    /// `[build.release]`: knobs of the single release cargo profile and the
+    /// release content-pack compression. Defaults reproduce the size-tuned
+    /// shipping profile.
+    #[serde(default)]
+    pub release: BuildReleaseSection,
+
+    /// `[build.features]`: forward-declared runtime capability knobs for
+    /// size gating. Parsed and validated; consumers land with the
+    /// size-gating build steps.
+    #[serde(default)]
+    pub features: BuildFeaturesSection,
 }
 
 #[derive(Debug, Default, Deserialize)]
