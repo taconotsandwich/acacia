@@ -104,8 +104,8 @@ pub use pipeline::{
     atlas_bind_group_layout, blend_state_for, compile_sprite_lit_shader, compile_sprite_shader,
     create_sprite_pipeline, normal_bind_group_layout, quad_vertex_buffer_layout,
     view_bind_group_layout, SpritePipelineDescriptor, SpriteQuadVertex, ViewUniform,
-    SPRITE_LIT_SHADER_SRC, SPRITE_NORMAL_FORMAT, SPRITE_SHADER_SRC, UNIT_QUAD_INDICES,
-    UNIT_QUAD_VERTICES,
+    RENDER2D_SHADER_VARIANTS, SPRITE_LIT_SHADER_SRC, SPRITE_NORMAL_FORMAT, SPRITE_SHADER_SRC,
+    UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
 };
 #[cfg(feature = "render")]
 pub use plugin::SpritePlugin;

@@ -74,6 +74,11 @@ path = "tests/pipeline_registration.rs"
 required-features = ["render"]
 
 [[test]]
+name = "shader_parse"
+path = "tests/shader_parse.rs"
+required-features = ["render"]
+
+[[test]]
 name = "light2d_mrt"
 path = "tests/light2d_mrt.rs"
 required-features = ["lighting-2d"]
