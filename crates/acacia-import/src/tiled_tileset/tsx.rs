@@ -3,7 +3,10 @@ use std::collections::BTreeMap;
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
 
-use super::{image_collection_error, normalize_grid, TileDef, TiledTileset, TilesetImage};
+use super::{
+    image_collection_error, normalize_grid, validate_v1_version, TileDef, TiledTileset,
+    TilesetImage,
+};
 use crate::tiled_map::TiledParseError;
 use crate::tiled_object::xml::{parse_object_group_objects, parse_properties, skip_element};
 use crate::tiled_object::PropertyValue;
@@ -15,10 +18,11 @@ pub(super) fn parse_str(xml: &str) -> Result<TiledTileset, TiledParseError> {
     loop {
         match reader.read_event() {
             Ok(Event::Start(ref start)) if start.name().as_ref() == b"tileset" => {
-                return parse_element(&mut reader, start);
+                let mut tileset = parse_attributes(start, true)?;
+                return parse_element_contents(&mut reader, &mut tileset);
             }
             Ok(Event::Empty(ref start)) if start.name().as_ref() == b"tileset" => {
-                let mut tileset = parse_attributes(start)?;
+                let mut tileset = parse_attributes(start, true)?;
                 return finish(&mut tileset, None, Vec::new(), BTreeMap::new());
             }
             Ok(Event::Eof) => {
@@ -36,7 +40,14 @@ pub(super) fn parse_element(
     reader: &mut Reader<&[u8]>,
     start: &BytesStart<'_>,
 ) -> Result<TiledTileset, TiledParseError> {
-    let mut tileset = parse_attributes(start)?;
+    let mut tileset = parse_attributes(start, false)?;
+    parse_element_contents(reader, &mut tileset)
+}
+
+fn parse_element_contents(
+    reader: &mut Reader<&[u8]>,
+    tileset: &mut TiledTileset,
+) -> Result<TiledTileset, TiledParseError> {
     let mut image = None;
     let mut tiles = Vec::new();
     let mut properties = BTreeMap::new();
@@ -68,10 +79,14 @@ pub(super) fn parse_element(
         }
     }
 
-    finish(&mut tileset, image, tiles, properties)
+    finish(tileset, image, tiles, properties)
 }
 
-fn parse_attributes(start: &BytesStart<'_>) -> Result<TiledTileset, TiledParseError> {
+fn parse_attributes(
+    start: &BytesStart<'_>,
+    require_version: bool,
+) -> Result<TiledTileset, TiledParseError> {
+    let mut version = None;
     let mut name = String::new();
     let mut tile_width = 0;
     let mut tile_height = 0;
@@ -86,6 +101,7 @@ fn parse_attributes(start: &BytesStart<'_>) -> Result<TiledTileset, TiledParseEr
             .unescape_value()
             .map_err(|error| TiledParseError::Xml(error.to_string()))?;
         match attribute.key.as_ref() {
+            b"version" => version = Some(value.into_owned()),
             b"name" => name = value.into_owned(),
             b"tilewidth" => tile_width = parse_u32("tileset.tilewidth", &value)?,
             b"tileheight" => tile_height = parse_u32("tileset.tileheight", &value)?,
@@ -95,6 +111,12 @@ fn parse_attributes(start: &BytesStart<'_>) -> Result<TiledTileset, TiledParseEr
             b"margin" => margin = parse_u32("tileset.margin", &value)?,
             _ => {}
         }
+    }
+
+    if require_version {
+        let version =
+            version.ok_or_else(|| TiledParseError::MissingField("tileset.version".to_string()))?;
+        validate_v1_version("tileset.version", &version)?;
     }
 
     Ok(TiledTileset {
@@ -225,7 +247,13 @@ fn parse_tile_attributes(start: &BytesStart<'_>) -> Result<(u32, Option<String>)
             .map_err(|error| TiledParseError::Xml(error.to_string()))?;
         match attribute.key.as_ref() {
             b"id" => id = parse_u32("tile.id", &value)?,
-            b"class" | b"type" => class = Some(value.into_owned()),
+            b"class" => class = Some(value.into_owned()),
+            b"type" => {
+                return Err(TiledParseError::InvalidValue {
+                    field: "tile.type".to_string(),
+                    value: value.to_string(),
+                })
+            }
             _ => {}
         }
     }

@@ -208,8 +208,8 @@ pub fn slice_explicit(
 
 /// Assemble a [`StoredTileset`] from a slice of [`SlicedTile`]s.
 ///
-/// `atlas_id` is a placeholder supplied by the caller — commit #2 (the importer)
-/// resolves the packed atlas `AssetId` and passes it here. `tile_size_px` must
+/// `atlas_id` is supplied by the importer after it resolves the packed atlas
+/// `AssetId`. `tile_size_px` must
 /// match the `cell_size` used when slicing.
 ///
 /// The `sprite_rect` on each `StoredTileDef` uses the tile's pixel-space

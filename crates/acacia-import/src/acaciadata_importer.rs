@@ -11,24 +11,29 @@ use std::path::Path;
 use acacia_animation::clip::{LoopMode as LoopMode3D, RootMotionTrack};
 #[cfg(feature = "acacia-animation")]
 use acacia_animation::{AnimationCurve, BoneTrack, InterpolationMode, Keyframe, MorphTrack};
+#[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
+use acacia_asset::{hash_bytes, ImportOutput};
 use acacia_asset::{
-    hash_bytes, hash_file, read_acaciadata_type_header, AssetRegistryError, ImportContext,
-    ImportOutput, ImportResult, Importer,
+    hash_file, read_acaciadata_type_header_v1, AssetRegistryError, ImportContext, ImportResult,
+    Importer,
 };
+#[cfg(any(feature = "acacia-animation", feature = "acacia-render2d", test))]
 use acacia_core::AssetId;
 #[cfg(feature = "acacia-render2d")]
 use acacia_render2d::{
-    sprite_asset::StoredAnimationClip2D, LoopMode as LoopMode2D, PlaybackDirection,
+    sprite_asset::{StoredAnimationClip2D, STORED_ANIMATION_CLIP_2D_SCHEMA_V1},
+    LoopMode as LoopMode2D, PlaybackDirection,
 };
 #[cfg(feature = "acacia-animation")]
 use glam::{Quat, Vec3};
+#[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
 use serde::Deserialize;
 
-pub const ACACIADATA_IMPORTER_VERSION: &str = "1";
+pub const ACACIADATA_IMPORTER_V1: &str = "v1";
 #[cfg(feature = "acacia-render2d")]
-const ANIMATION_CLIP_2D_SCHEMA: &str = "acacia.animation_clip_2d.v1";
+const ANIMATION_CLIP_2D_SCHEMA_V1: &str = "acacia.animation_clip_2d.v1";
 #[cfg(feature = "acacia-animation")]
-const ANIMATION_CLIP_3D_SCHEMA: &str = "acacia.animation_clip_3d.v1";
+const ANIMATION_CLIP_3D_SCHEMA_V1: &str = "acacia.animation_clip_3d.v1";
 
 #[cfg(feature = "acacia-render2d")]
 #[derive(Debug, Deserialize)]
@@ -228,7 +233,62 @@ fn animation_curve_f32_from_document(
     })
 }
 
-pub struct AcaciaDataImporter;
+pub struct AcaciaDataImporter {
+    render2d_enabled: bool,
+    animation_enabled: bool,
+}
+
+impl AcaciaDataImporter {
+    pub const fn for_packages(render2d_enabled: bool, animation_enabled: bool) -> Self {
+        Self {
+            render2d_enabled,
+            animation_enabled,
+        }
+    }
+
+    fn import_animation_clip_2d(
+        &self,
+        ctx: &mut ImportContext,
+    ) -> Result<ImportResult, AssetRegistryError> {
+        if !self.render2d_enabled {
+            return unsupported_typed_acaciadata(ctx, "AnimationClip2D", "acacia-render2d");
+        }
+        #[cfg(feature = "acacia-render2d")]
+        {
+            import_animation_clip_2d(ctx)
+        }
+        #[cfg(not(feature = "acacia-render2d"))]
+        {
+            unsupported_typed_acaciadata(ctx, "AnimationClip2D", "acacia-render2d")
+        }
+    }
+
+    fn import_animation_clip_3d(
+        &self,
+        ctx: &mut ImportContext,
+    ) -> Result<ImportResult, AssetRegistryError> {
+        if !self.animation_enabled {
+            return unsupported_typed_acaciadata(ctx, "AnimationClip3D", "acacia-animation");
+        }
+        #[cfg(feature = "acacia-animation")]
+        {
+            import_animation_clip_3d(ctx)
+        }
+        #[cfg(not(feature = "acacia-animation"))]
+        {
+            unsupported_typed_acaciadata(ctx, "AnimationClip3D", "acacia-animation")
+        }
+    }
+}
+
+impl Default for AcaciaDataImporter {
+    fn default() -> Self {
+        Self::for_packages(
+            cfg!(feature = "acacia-render2d"),
+            cfg!(feature = "acacia-animation"),
+        )
+    }
+}
 
 impl Importer for AcaciaDataImporter {
     fn id(&self) -> &'static str {
@@ -240,26 +300,15 @@ impl Importer for AcaciaDataImporter {
     }
 
     fn version(&self) -> &'static str {
-        ACACIADATA_IMPORTER_VERSION
+        ACACIADATA_IMPORTER_V1
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
-        match read_acaciadata_type_header(source).as_deref() {
-            #[cfg(feature = "acacia-render2d")]
-            Some("AnimationClip2D") => import_animation_clip_2d(ctx),
-            #[cfg(not(feature = "acacia-render2d"))]
-            Some("AnimationClip2D") => {
-                unsupported_typed_acaciadata(ctx, "AnimationClip2D", "acacia-render2d")
-            }
-            #[cfg(feature = "acacia-animation")]
-            Some("AnimationClip3D") => import_animation_clip_3d(ctx),
-            #[cfg(not(feature = "acacia-animation"))]
-            Some("AnimationClip3D") => {
-                unsupported_typed_acaciadata(ctx, "AnimationClip3D", "acacia-animation")
-            }
-            Some(type_name) => copy_typed_acaciadata(ctx, type_name.to_string()),
-            None => copy_typed_acaciadata(ctx, "TextAsset".to_string()),
+        match read_acaciadata_type_header_v1(source)?.as_str() {
+            "AnimationClip2D" => self.import_animation_clip_2d(ctx),
+            "AnimationClip3D" => self.import_animation_clip_3d(ctx),
+            type_name => copy_typed_acaciadata(ctx, type_name.to_string()),
         }
     }
 }
@@ -285,7 +334,6 @@ fn copy_typed_acaciadata(
     ))
 }
 
-#[cfg(any(not(feature = "acacia-render2d"), not(feature = "acacia-animation")))]
 fn unsupported_typed_acaciadata(
     ctx: &ImportContext,
     type_name: &str,
@@ -309,9 +357,9 @@ fn import_animation_clip_2d(ctx: &mut ImportContext) -> Result<ImportResult, Ass
             ctx.source_path
         )));
     }
-    if file.schema != ANIMATION_CLIP_2D_SCHEMA {
+    if file.schema != ANIMATION_CLIP_2D_SCHEMA_V1 {
         return Err(AssetRegistryError::Import(format!(
-            "{} schema must be {ANIMATION_CLIP_2D_SCHEMA}",
+            "{} schema must be {ANIMATION_CLIP_2D_SCHEMA_V1}",
             ctx.source_path
         )));
     }
@@ -330,7 +378,6 @@ fn import_animation_clip_2d(ctx: &mut ImportContext) -> Result<ImportResult, Ass
 
     let mut frame_ids = Vec::with_capacity(file.frames.len());
     let mut frame_durations = Vec::with_capacity(file.frames.len());
-    let mut has_custom_durations = false;
     for frame in &file.frames {
         let id = ctx.resolve_asset_reference(&frame.sprite).ok_or_else(|| {
             AssetRegistryError::Import(format!(
@@ -347,16 +394,13 @@ fn import_animation_clip_2d(ctx: &mut ImportContext) -> Result<ImportResult, Ass
                 ctx.source_path
             )));
         }
-        if frame.duration.is_some() {
-            has_custom_durations = true;
-        }
         frame_durations.push(duration);
     }
 
     let stored = StoredAnimationClip2D {
+        schema: STORED_ANIMATION_CLIP_2D_SCHEMA_V1,
         frames: frame_ids,
-        frame_duration: file.frame_duration,
-        frame_durations: has_custom_durations.then_some(frame_durations),
+        frame_durations,
         loop_mode: file.loop_mode,
         direction: file.direction,
     };
@@ -386,9 +430,9 @@ fn import_animation_clip_3d(ctx: &mut ImportContext) -> Result<ImportResult, Ass
             ctx.source_path
         )));
     }
-    if file.schema != ANIMATION_CLIP_3D_SCHEMA {
+    if file.schema != ANIMATION_CLIP_3D_SCHEMA_V1 {
         return Err(AssetRegistryError::Import(format!(
-            "{} schema must be {ANIMATION_CLIP_3D_SCHEMA}",
+            "{} schema must be {ANIMATION_CLIP_3D_SCHEMA_V1}",
             ctx.source_path
         )));
     }
@@ -470,6 +514,7 @@ fn import_animation_clip_3d(ctx: &mut ImportContext) -> Result<ImportResult, Ass
     write_single_output(ctx, "AnimationClip3D", "animclip", &bytes, dependencies)
 }
 
+#[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
 fn write_single_output(
     ctx: &ImportContext,
     type_name: &str,
@@ -499,4 +544,75 @@ fn write_single_output(
             dependencies,
         }],
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn importer_rejects_untyped_acaciadata() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("untyped.acaciadata");
+        fs::write(&source, "value = 1\n").unwrap();
+        let mut context = ImportContext::new(
+            AssetId::new(),
+            source.to_string_lossy().to_string(),
+            dir.path().join("cache").to_string_lossy().to_string(),
+        );
+
+        let error = match AcaciaDataImporter::default().import(&mut context) {
+            Err(error) => error,
+            Ok(_) => panic!("untyped .acaciadata must be rejected"),
+        };
+
+        assert!(error
+            .to_string()
+            .contains("V1 .acaciadata envelope requires a nonempty top-level string `type`"));
+    }
+
+    #[test]
+    fn importer_requires_enabled_packages_for_specialized_clips() {
+        let dir = tempfile::tempdir().unwrap();
+        let importer = AcaciaDataImporter::for_packages(false, false);
+        for (type_name, package) in [
+            ("AnimationClip2D", "acacia-render2d"),
+            ("AnimationClip3D", "acacia-animation"),
+        ] {
+            let source = dir.path().join(format!("{type_name}.acaciadata"));
+            fs::write(&source, format!("type = \"{type_name}\"\n")).unwrap();
+            let mut context = ImportContext::new(
+                AssetId::new(),
+                source.to_string_lossy().to_string(),
+                dir.path().join("cache").to_string_lossy().to_string(),
+            );
+
+            let error = importer
+                .import(&mut context)
+                .err()
+                .expect("disabled clip packages must reject the import");
+            assert!(error.to_string().contains(package), "{error}");
+        }
+    }
+
+    #[test]
+    fn importer_keeps_generic_typed_data_available_without_optional_packages() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("material.acaciadata");
+        let contents = "type = \"MaterialAsset\"\n";
+        fs::write(&source, contents).unwrap();
+        let mut context = ImportContext::new(
+            AssetId::new(),
+            source.to_string_lossy().to_string(),
+            dir.path().join("cache").to_string_lossy().to_string(),
+        );
+
+        let result = AcaciaDataImporter::for_packages(false, false)
+            .import(&mut context)
+            .expect("generic typed data must not require an optional package");
+
+        assert_eq!(result.outputs.len(), 1);
+        assert_eq!(result.outputs[0].type_name, "MaterialAsset");
+        assert_eq!(fs::read_to_string(&result.output_path).unwrap(), contents);
+    }
 }

@@ -154,24 +154,6 @@ public static class PersistenceCodec
         return new FieldPayload(PersistenceFieldType.Array, stream.ToArray());
     }
 
-    public static FieldPayload EncodeUntypedField(object value, string fieldName)
-    {
-        ArgumentNullException.ThrowIfNull(value);
-
-        return value switch
-        {
-            bool typed => EncodeBool(typed),
-            int typed => EncodeInt32(typed),
-            long typed => EncodeInt64(typed),
-            float typed => EncodeFloat32(typed),
-            double typed => EncodeFloat64(typed),
-            string typed => EncodeString(typed),
-            Enum typed => EncodeEnum(typed.ToString()),
-            _ => throw new NotSupportedException(
-                $"Save field '{fieldName}' uses an unsupported migration value type."),
-        };
-    }
-
     public static bool DecodeBool(FieldPayload field)
     {
         EnsureFieldType(field, PersistenceFieldType.Bool, "bool");

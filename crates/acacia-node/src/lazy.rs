@@ -128,6 +128,7 @@ impl LazyNodeFile {
             .clone()
             .try_into()
             .map_err(|e: toml::de::Error| NodeError::TomlParse(e))?;
+        crate::load::require_node_format_v1(header.format_version)?;
 
         // Build byte-offset index and skeleton data by scanning for [[node]] markers.
         let (skeletons, byte_index) = build_skeleton_index(&source)?;
@@ -442,5 +443,17 @@ scale = [1.0, 1.0, 1.0]
         let mut tree = LazyNodeFile::open(TEST_TOML).unwrap();
         let fake_id: Uuid = "00000000-0000-0000-0000-000000000099".parse().unwrap();
         assert!(tree.get_node(fake_id).is_err());
+    }
+
+    #[test]
+    fn open_rejects_unsupported_node_format() {
+        let unsupported = TEST_TOML.replace(
+            "format_version = 1",
+            &format!("format_version = {}", u32::MAX),
+        );
+        assert!(matches!(
+            LazyNodeFile::open(&unsupported),
+            Err(NodeError::UnknownFormatVersion(value)) if value == u32::MAX
+        ));
     }
 }

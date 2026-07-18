@@ -19,6 +19,10 @@ use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, I
 pub struct TileDataImporter;
 
 impl Importer for TileDataImporter {
+    fn version(&self) -> &'static str {
+        "v1"
+    }
+
     fn extensions(&self) -> &[&str] {
         &["tile-data"]
     }

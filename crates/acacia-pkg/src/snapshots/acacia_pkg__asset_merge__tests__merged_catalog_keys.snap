@@ -3,8 +3,8 @@ source: crates/acacia-pkg/src/asset_merge.rs
 expression: keys
 ---
 [
-  "main_world",
-  "pixel-fx::bloom_shader",
-  "pixel-fx::vignette_shader",
-  "player_model"
+  "assets/main_world",
+  "pkg://pixel-fx/bloom_shader",
+  "pkg://pixel-fx/vignette_shader",
+  "assets/player_model"
 ]

@@ -32,56 +32,25 @@ impl ManifestKey {
 ///
 /// Changing any of those forces a reimport on the next run.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ManifestEntry {
     pub asset_id: AssetId,
-    /// Platform profile this entry was produced under. Defaults to `"desktop"`
-    /// when deserializing entries from older schemas that did not record it.
-    #[serde(default = "default_profile_name")]
+    /// Platform profile this entry was produced under.
     pub profile_name: String,
-    /// Composite input fingerprint. Persisted as `input_fingerprint`; the
-    /// legacy `source_hash` field (Step 0 schema) is deliberately not read,
-    /// so any manifest written before this change is treated as a cache
-    /// miss and reimports cleanly on the next run.
+    /// Composite input fingerprint.
     pub input_fingerprint: String,
     pub output_hash: String,
     pub dependencies: Vec<AssetId>,
 }
 
-fn default_profile_name() -> String {
-    "desktop".to_string()
-}
+const MANIFEST_SCHEMA_V1: u32 = 1;
 
-/// Wire format for the manifest file. The legacy schema is captured in
-/// [`LegacyManifestFile`] so the loader can detect old entries — they are
-/// dropped rather than migrated, forcing a clean reimport.
+/// Wire format for the sole supported import manifest schema.
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ManifestFile {
-    #[serde(default)]
+    schema: u32,
     entries: Vec<ManifestEntry>,
-}
-
-/// Pre-Step-1 manifest schema. Detected by the presence of `source_hash` in
-/// entries; entries are not migrated because the old schema did not record a
-/// profile name nor a composite fingerprint, so the cleanest path is to drop
-/// them and let the pipeline reimport each asset on next run.
-///
-/// The fields are only used as a parse-target — we drop the result entirely —
-/// so the dead-code lint is suppressed.
-#[allow(dead_code)] // Used solely to validate that the legacy schema parses.
-#[derive(Debug, Deserialize)]
-struct LegacyManifestFile {
-    #[serde(default)]
-    entries: Vec<LegacyManifestEntry>,
-}
-
-#[allow(dead_code)] // Fields are inspected only at deserialization time; we drop these entries.
-#[derive(Debug, Deserialize)]
-struct LegacyManifestEntry {
-    asset_id: AssetId,
-    source_hash: String,
-    output_hash: String,
-    #[serde(default)]
-    dependencies: Vec<AssetId>,
 }
 
 #[derive(Clone)]
@@ -96,36 +65,29 @@ impl ImportManifest {
         }
     }
 
-    /// Parse a manifest from TOML. Entries written under the Step-0 schema
-    /// (with `source_hash` and no `profile_name` / `input_fingerprint`) are
-    /// treated as cache misses: they are silently dropped, which means the
-    /// pipeline will reimport them next run. This is the documented migration
-    /// path — losing cached artifacts is acceptable because the source files
-    /// are still on disk.
+    /// Parse the exact v1 manifest schema.
     pub fn from_toml(s: &str) -> Result<Self, AssetRegistryError> {
-        // Try the current schema first.
-        if let Ok(file) = toml::from_str::<ManifestFile>(s) {
-            // Differentiate "current schema, valid entries" from "current
-            // schema parsed but entries were actually legacy". An entry that
-            // round-trips through `ManifestFile` will already carry an
-            // `input_fingerprint` field, so if the source has `source_hash`
-            // anywhere, fall through to the legacy path.
-            if !s.contains("source_hash") {
-                let mut manifest = ImportManifest::new();
-                for mut entry in file.entries {
-                    normalize_dependencies(&mut entry.dependencies);
-                    let key = ManifestKey::new(entry.asset_id, entry.profile_name.clone());
-                    if manifest.entries.insert(key, entry).is_some() {
-                        return Err(AssetRegistryError::Duplicate("manifest entry".to_string()));
-                    }
-                }
-                return Ok(manifest);
+        let file: ManifestFile = toml::from_str(s)?;
+        if file.schema != MANIFEST_SCHEMA_V1 {
+            return Err(AssetRegistryError::UnsupportedSchema {
+                kind: "import manifest",
+                version: file.schema,
+            });
+        }
+        let mut manifest = ImportManifest::new();
+        for mut entry in file.entries {
+            if entry.profile_name.is_empty() {
+                return Err(AssetRegistryError::Import(
+                    "manifest profile_name must not be empty".to_string(),
+                ));
+            }
+            normalize_dependencies(&mut entry.dependencies);
+            let key = ManifestKey::new(entry.asset_id, entry.profile_name.clone());
+            if manifest.entries.insert(key, entry).is_some() {
+                return Err(AssetRegistryError::Duplicate("manifest entry".to_string()));
             }
         }
-
-        // Legacy schema: drop everything, force reimport on next run.
-        let _ = toml::from_str::<LegacyManifestFile>(s).map_err(AssetRegistryError::Toml)?;
-        Ok(ImportManifest::new())
+        Ok(manifest)
     }
 
     pub fn to_toml(&self) -> Result<String, AssetRegistryError> {
@@ -139,7 +101,10 @@ impl ImportManifest {
                 .cmp(&b.asset_id.to_string())
                 .then_with(|| a.profile_name.cmp(&b.profile_name))
         });
-        let file = ManifestFile { entries };
+        let file = ManifestFile {
+            schema: MANIFEST_SCHEMA_V1,
+            entries,
+        };
         Ok(toml::to_string(&file)?)
     }
 
@@ -241,6 +206,8 @@ mod tests {
         let id = AssetId::new();
         let toml_str = format!(
             r#"
+schema = 1
+
 [[entries]]
 asset_id = "{}"
 profile_name = "desktop"
@@ -396,9 +363,9 @@ dependencies = []
     }
 
     #[test]
-    fn legacy_manifest_treated_as_miss() {
+    fn manifest_without_schema_is_rejected() {
         let id = AssetId::new();
-        let legacy_toml = format!(
+        let schema_less_toml = format!(
             r#"
 [[entries]]
 asset_id = "{}"
@@ -408,21 +375,16 @@ dependencies = []
 "#,
             id
         );
-        let manifest = ImportManifest::from_toml(&legacy_toml).expect("legacy parse");
-        assert!(
-            manifest.get_for_profile(id, "desktop").is_none(),
-            "legacy entries must be dropped so the pipeline reimports them"
-        );
-        assert!(manifest.needs_reimport(id, "desktop", "any-fingerprint"));
+        assert!(ImportManifest::from_toml(&schema_less_toml).is_err());
     }
 
     #[test]
-    fn legacy_mixed_with_current_treated_as_miss() {
-        // If the file looks like it has the legacy `source_hash` anywhere,
-        // we err on the side of dropping all entries.
+    fn unknown_manifest_fields_are_rejected() {
         let id = AssetId::new();
         let toml_str = format!(
             r#"
+schema = 1
+
 [[entries]]
 asset_id = "{}"
 source_hash = "abc"
@@ -430,7 +392,6 @@ output_hash = "def"
 "#,
             id
         );
-        let manifest = ImportManifest::from_toml(&toml_str).expect("parse");
-        assert_eq!(manifest.entries.len(), 0);
+        assert!(ImportManifest::from_toml(&toml_str).is_err());
     }
 }

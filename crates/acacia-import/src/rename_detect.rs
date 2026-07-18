@@ -31,7 +31,10 @@ impl RenameDetector {
     ) -> Self {
         let mut missing = HashMap::new();
         for entry in registry.all_entries() {
-            let full_path = asset_dir.join(&entry.path);
+            let Some(source_path) = source_path_from_registry_path(&entry.path) else {
+                continue;
+            };
+            let full_path = asset_dir.join(source_path);
             if !full_path.exists() {
                 if let Some(hash) = known_hashes.get(&entry.path) {
                     missing.insert(hash.clone(), (entry.id, entry.path.clone()));
@@ -63,11 +66,12 @@ impl RenameDetector {
                     .unwrap_or(&file_path)
                     .to_string_lossy()
                     .to_string();
+                let registry_path = format!("assets/{relative}");
 
                 // Skip files that are already registered at their current path.
                 // Only check files that appear "new".
                 if let Some((id, old_path)) = self.check_rename(&file_path) {
-                    if old_path != relative {
+                    if old_path != registry_path {
                         renames.push((id, old_path, file_path));
                     }
                 }
@@ -81,6 +85,11 @@ impl RenameDetector {
     pub fn has_missing(&self) -> bool {
         !self.missing.is_empty()
     }
+}
+
+fn source_path_from_registry_path(path: &str) -> Option<&str> {
+    let source_path = path.split_once('#').map(|(path, _)| path).unwrap_or(path);
+    source_path.strip_prefix("assets/")
 }
 
 fn collect_files_recursive(dir: &Path) -> Result<Vec<PathBuf>, std::io::Error> {
@@ -124,11 +133,13 @@ mod tests {
 
         // Register original path.
         let mut registry = AssetRegistry::new();
-        let id = registry.register("original.txt");
+        let id = registry
+            .register_with_type("assets/original.txt", "TextAsset")
+            .unwrap();
 
         // Record the known hash for the source file.
         let mut known_hashes = HashMap::new();
-        known_hashes.insert("original.txt".to_string(), content_hash);
+        known_hashes.insert("assets/original.txt".to_string(), content_hash);
 
         // The original file is gone, but a renamed version exists.
         let renamed_path = asset_dir.join("moved/renamed.txt");
@@ -142,7 +153,7 @@ mod tests {
         let renames = detector.detect_renames(&asset_dir);
         assert_eq!(renames.len(), 1);
         assert_eq!(renames[0].0, id);
-        assert_eq!(renames[0].1, "original.txt");
+        assert_eq!(renames[0].1, "assets/original.txt");
 
         fs::remove_dir_all(&asset_dir).ok();
     }
@@ -155,13 +166,15 @@ mod tests {
         let content_hash = acacia_asset::hash_bytes(content);
 
         let mut registry = AssetRegistry::new();
-        let _id = registry.register("stable.txt");
+        let _id = registry
+            .register_with_type("assets/stable.txt", "TextAsset")
+            .unwrap();
 
         // File exists at original path.
         fs::write(asset_dir.join("stable.txt"), content).expect("write stable");
 
         let mut known_hashes = HashMap::new();
-        known_hashes.insert("stable.txt".to_string(), content_hash);
+        known_hashes.insert("assets/stable.txt".to_string(), content_hash);
 
         let detector = RenameDetector::with_known_hashes(&registry, &asset_dir, &known_hashes);
         // File exists, so it should not be in the missing set.

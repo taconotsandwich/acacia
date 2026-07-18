@@ -150,7 +150,7 @@ editor-package-acacia-http = ["acacia-runtime/acacia-http"]
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app", features = ["console"] }
-acacia-asset = { path = "../acacia-asset", default-features = false, features = ["zstd"] }
+acacia-asset = { path = "../acacia-asset" }
 acacia-animation = { path = "../acacia-animation", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-console = { path = "../acacia-console" }

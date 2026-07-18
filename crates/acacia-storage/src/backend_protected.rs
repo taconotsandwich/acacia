@@ -33,10 +33,9 @@ impl FromStr for PersistenceEncryption {
     type Err = PersistenceError;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match normalized_config_value(value).as_str() {
-            "" | "none" | "disabled" => Ok(Self::None),
+        match value {
+            "none" => Ok(Self::None),
             "aes-256-gcm" => Ok(Self::Aes256Gcm),
-            "aes256gcm" | "aes-256gcm" | "aes256-gcm" | "aes-gcm" => Ok(Self::Aes256Gcm),
             other => Err(PersistenceError::InvalidData(format!(
                 "unknown persistence encryption '{other}'"
             ))),
@@ -63,18 +62,14 @@ impl FromStr for PersistenceIntegrity {
     type Err = PersistenceError;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match normalized_config_value(value).as_str() {
-            "" | "none" | "disabled" => Ok(Self::None),
-            "hmac-sha256" | "hmacsha256" | "sha256-hmac" => Ok(Self::HmacSha256),
+        match value {
+            "none" => Ok(Self::None),
+            "hmac-sha256" => Ok(Self::HmacSha256),
             other => Err(PersistenceError::InvalidData(format!(
                 "unknown persistence integrity '{other}'"
             ))),
         }
     }
-}
-
-fn normalized_config_value(value: &str) -> String {
-    value.trim().to_ascii_lowercase().replace('_', "-")
 }
 
 #[derive(Debug, Clone)]
@@ -386,16 +381,22 @@ mod tests {
     }
 
     #[test]
-    fn protection_config_values_parse_and_normalize() {
+    fn protection_config_accepts_only_v1_tokens() {
         assert_eq!(
-            "aes_256_gcm".parse::<PersistenceEncryption>().unwrap(),
+            "aes-256-gcm".parse::<PersistenceEncryption>().unwrap(),
             PersistenceEncryption::Aes256Gcm
         );
         assert_eq!(
-            "hmac_sha256".parse::<PersistenceIntegrity>().unwrap(),
+            "hmac-sha256".parse::<PersistenceIntegrity>().unwrap(),
             PersistenceIntegrity::HmacSha256
         );
         assert_eq!(PersistenceEncryption::Aes256Gcm.as_str(), "aes-256-gcm");
         assert_eq!(PersistenceIntegrity::HmacSha256.as_str(), "hmac-sha256");
+        for value in ["", "disabled", "aes_256_gcm", "aes256gcm", "aes-gcm"] {
+            assert!(value.parse::<PersistenceEncryption>().is_err(), "{value}");
+        }
+        for value in ["", "disabled", "hmac_sha256", "hmacsha256", "sha256-hmac"] {
+            assert!(value.parse::<PersistenceIntegrity>().is_err(), "{value}");
+        }
     }
 }

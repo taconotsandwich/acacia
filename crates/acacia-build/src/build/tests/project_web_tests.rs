@@ -346,16 +346,14 @@ fn content_group_asset_lookup_and_format_are_split_from_orchestrator() {
             "build module graph must declare `{module}`"
         );
     }
-    for token in ["struct CacheFileIndex", "fn type_name_for_registry_entry"] {
-        assert!(
-            assets_src.contains(token),
-            "content_group_assets must own `{token}`"
-        );
-        assert!(
-            !orchestrator_src.contains(token),
-            "content_groups orchestrator must not own `{token}`"
-        );
-    }
+    assert!(
+        assets_src.contains("struct CacheFileIndex"),
+        "content_group_assets must own cache lookup"
+    );
+    assert!(
+        !orchestrator_src.contains("struct CacheFileIndex"),
+        "content_groups orchestrator must not own cache lookup"
+    );
     assert!(
         format_src.contains("fn write_group_file"),
         "content_group_format must own group file encoding"
@@ -428,7 +426,10 @@ fn web_bridge_and_boot_config_are_split_from_web_managed_orchestrator() {
 #[test]
 fn web_browser_exports_use_uniform_reverse_dispatch() {
     let generated = emit_web_browser_exports_cs();
-    assert!(generated.contains("public static int BrowserManagedVersion() => 5;"));
+    assert!(generated.contains(&format!(
+        "public static int BrowserManagedVersion() => {};",
+        acacia_bindgen::WEB_MANAGED_ABI_V1
+    )));
     assert!(
         generated.contains("public static int BrowserDispatchPacket(int packetPtr, int packetLen)")
     );

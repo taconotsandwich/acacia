@@ -3,7 +3,7 @@ use crate::tiled_map::*;
 #[test]
 fn tmj_external_tileset_ref_recorded_not_resolved() {
     let json = r#"{
-        "tiledversion": "1.10.0",
+        "version": "1.10", "tiledversion": "1.10.0",
         "orientation": "orthogonal",
         "renderorder": "right-down",
         "width": 4,
@@ -26,7 +26,7 @@ fn tmj_external_tileset_ref_recorded_not_resolved() {
 #[test]
 fn tmx_embedded_tileset_with_image_and_per_tile_collision() {
     let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
-<map tiledversion="1.10.0" orientation="orthogonal" renderorder="right-down"
+<map version="1.10" tiledversion="1.10.0" orientation="orthogonal" renderorder="right-down"
  width="4" height="4" tilewidth="16" tileheight="16" infinite="0">
 <tileset firstgid="1" name="Terrain" tilewidth="16" tileheight="16" tilecount="4" columns="2">
     <image source="terrain.png" width="32" height="32"/>
@@ -58,7 +58,7 @@ fn tmx_embedded_tileset_with_image_and_per_tile_collision() {
 fn tmx_tileset_derives_tile_count_from_image_when_missing() {
     // 320x200 image, 16x16 tiles: 20 columns, 12 full rows = 240 tiles.
     let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
-<map tiledversion="0.9.0" orientation="orthogonal" renderorder="right-down"
+<map version="1.0" orientation="orthogonal" renderorder="right-down"
  width="1" height="1" tilewidth="16" tileheight="16" infinite="0">
 <tileset firstgid="1" name="Mob" tilewidth="16" tileheight="16">
     <image source="mob.png" width="320" height="200"/>

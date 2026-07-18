@@ -18,7 +18,7 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
     std::fs::write(
         project.path().join("assets.registry"),
         format!(
-            "[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
+            "schema = 1\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
         ),
     )
     .unwrap();

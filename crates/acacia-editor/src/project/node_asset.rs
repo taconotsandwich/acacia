@@ -42,7 +42,7 @@ pub fn edit_node_asset_node_field_journaled(
     let before_bytes = std::fs::read(&source_file)?;
     let content = String::from_utf8(before_bytes.clone())
         .map_err(|_| EditorProjectError::NotEditableNodeAsset(asset_id.to_string()))?;
-    let mut node_file: NodeFile = toml::from_str(&content).map_err(acacia_node::NodeError::from)?;
+    let mut node_file = acacia_node::parse_node_file(&content)?;
     canonicalize_node_file_script_fields(&project_dir, &mut node_file)?;
     let format_version = node_file.header.format_version;
     let Some(index) = node_file
@@ -162,7 +162,7 @@ pub fn write_node_asset(
     write_node_file(&node_asset_path, &node_asset)?;
     let registry_path = project_dir.join("assets.registry");
     let mut registry = read_asset_registry(&registry_path)?;
-    registry.register_with_type(&relative_path, "Node");
+    registry.register_with_type(&relative_path, "Node")?;
     write_asset_registry(&registry_path, &registry)?;
     state.set_assets(asset_entries_from_registry(
         &project_dir,
@@ -190,7 +190,7 @@ pub fn write_existing_node_asset(
     write_node_file(&node_asset_path, &node_asset)?;
     let registry_path = project_dir.join("assets.registry");
     let mut registry = read_asset_registry(&registry_path)?;
-    registry.register_with_type(&normalized, "Node");
+    registry.register_with_type(&normalized, "Node")?;
     write_asset_registry(&registry_path, &registry)?;
     state.set_assets(asset_entries_from_registry(
         &project_dir,

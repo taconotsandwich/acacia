@@ -10,46 +10,21 @@
 
 use acacia_core::AssetId;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_terrain::tile_loader::{decode_tile, encode_tile, THGT_MAGIC};
+use acacia_terrain::tile_loader::{
+    decode_tile, encode_tile, rebuild_derived_tile_data, THGT_MAGIC,
+};
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, RawHoleMask, StoredPhysicsSection, StoredTerrainData,
-    StoredTerrainHeader, StoredTerrainLayer, TerrainDataLoader, TerrainTileData,
-    TerrainTileDataLoader, TileBlobError, MAX_RESOLUTION,
+    HeightmapFormat, HoleMask, RawHoleMask, TerrainTileData, TerrainTileDataLoader, TileBlobError,
+    MAX_RESOLUTION,
 };
 use glam::UVec2;
-
-fn header_fixture() -> StoredTerrainHeader {
-    StoredTerrainHeader {
-        grid_size: [4, 4],
-        tile_world_size: 256.0,
-        height_range: [-50.0, 500.0],
-        heightmap_resolution: 513,
-        heightmap_format: HeightmapFormat::R16Unorm,
-        splatmap_resolution: 513,
-        collision_resolution: 0,
-        tile_path_prefix: String::new(),
-    }
-}
-
-fn layer_fixture(albedo: AssetId, normal: Option<AssetId>) -> StoredTerrainLayer {
-    StoredTerrainLayer {
-        name: "Grass".to_string(),
-        albedo,
-        normal,
-        roughness: 0.8,
-        roughness_map: None,
-        tiling: [8.0, 8.0],
-        height_scale: 0.3,
-        height_map: None,
-    }
-}
 
 fn small_tile(resolution: u32, splatmap_count: usize) -> TerrainTileData {
     let pixels = (resolution * resolution) as usize;
     let mut mask = HoleMask::new(resolution);
     mask.set_hole(0, 0, true).unwrap();
     mask.set_hole(resolution / 2, resolution / 3, true).unwrap();
-    TerrainTileData {
+    let mut tile = TerrainTileData {
         coord: UVec2::new(1, 2),
         heightmap: (0..pixels)
             .flat_map(|i| ((i as u16).wrapping_mul(257)).to_le_bytes())
@@ -61,99 +36,10 @@ fn small_tile(resolution: u32, splatmap_count: usize) -> TerrainTileData {
         hole_mask: mask,
         detail_density: (0..pixels).map(|i| i as u8).collect(),
         normal_map: Vec::new(),
-    }
-}
-
-// ---------------------------------------------------------------------------
-// TerrainDataLoader (TOML)
-// ---------------------------------------------------------------------------
-
-#[test]
-fn toml_loader_round_trips_multi_layer_terrain() {
-    let albedo_a = AssetId::new();
-    let normal_a = AssetId::new();
-    let albedo_b = AssetId::new();
-    let rough_b = AssetId::new();
-    let albedo_c = AssetId::new();
-
-    let layers = vec![
-        layer_fixture(albedo_a, Some(normal_a)),
-        StoredTerrainLayer {
-            name: "Rock".to_string(),
-            albedo: albedo_b,
-            normal: None,
-            roughness: 0.9,
-            roughness_map: Some(rough_b),
-            tiling: [4.0, 4.0],
-            height_scale: 0.9,
-            height_map: None,
-        },
-        layer_fixture(albedo_c, None),
-    ];
-    let stored = StoredTerrainData {
-        terrain: header_fixture(),
-        layers,
-        physics: StoredPhysicsSection::default(),
     };
-    let bytes = toml::to_string(&stored).expect("serialize").into_bytes();
-    let mut ctx = LoadContext::new(AssetId::new());
-    let data = TerrainDataLoader.load(&bytes, &mut ctx).expect("load");
-
-    assert_eq!(data.grid_size, UVec2::new(4, 4));
-    assert_eq!(data.tile_world_size, 256.0);
-    assert_eq!(data.heightmap_format, HeightmapFormat::R16Unorm);
-    assert_eq!(data.layers.len(), 3);
-    assert_eq!(data.layers[0].albedo.id(), albedo_a);
-    assert_eq!(data.layers[0].normal.as_ref().unwrap().id(), normal_a);
-    assert_eq!(data.layers[1].albedo.id(), albedo_b);
-    assert!(data.layers[1].normal.is_none());
-    assert_eq!(data.layers[1].roughness_map.as_ref().unwrap().id(), rough_b);
-    assert_eq!(data.layers[2].albedo.id(), albedo_c);
-
-    // 3 albedos + 1 normal + 1 roughness map = 5 distinct dependencies.
-    assert_eq!(ctx.dependencies.len(), 5);
-    for expected in [albedo_a, normal_a, albedo_b, rough_b, albedo_c] {
-        assert!(
-            ctx.dependencies.contains(&expected),
-            "missing dependency {expected:?}",
-        );
-    }
-}
-
-#[test]
-fn toml_loader_rejects_unknown_layer_field() {
-    // Verify the deny_unknown_fields guard fires through the public API.
-    let toml = format!(
-        r#"
-[terrain]
-grid_size = [4, 4]
-tile_world_size = 256.0
-height_range = [-50.0, 500.0]
-heightmap_resolution = 513
-heightmap_format = "R16Unorm"
-splatmap_resolution = 513
-
-[[layers]]
-name = "Grass"
-albedo = "{}"
-roughness = 0.5
-albeo = "{}"
-tiling = [8.0, 8.0]
-height_scale = 0.3
-"#,
-        AssetId::new(),
-        AssetId::new(),
-    );
-    let mut ctx = LoadContext::new(AssetId::new());
-    let err = TerrainDataLoader
-        .load(toml.as_bytes(), &mut ctx)
-        .expect_err("typo must fail at deserialise");
-    assert!(format!("{err:?}").contains("Deserialize"));
-}
-
-#[test]
-fn toml_loader_extension_is_terrain() {
-    assert_eq!(TerrainDataLoader.extensions(), &["terrain"]);
+    rebuild_derived_tile_data(&mut tile, HeightmapFormat::R16Unorm, (0.0, 1.0), 1.0)
+        .expect("derive fixture data");
+    tile
 }
 
 // ---------------------------------------------------------------------------

@@ -143,7 +143,7 @@ acacia = ">=0.1.0"
             work_dir.join("package.toml"),
             r#"[package]
 name = "test-pkg"
-version = "2.0.0"
+version = "1.9.0"
 
 [engine]
 acacia = ">=0.2.0"
@@ -151,8 +151,8 @@ acacia = ">=0.2.0"
         )
         .unwrap();
         run_git(&work_dir, &["add", "."]);
-        run_git(&work_dir, &["commit", "-m", "v2.0.0"]);
-        run_git(&work_dir, &["tag", "v2.0.0"]);
+        run_git(&work_dir, &["commit", "-m", "v1.9.0"]);
+        run_git(&work_dir, &["tag", "v1.9.0"]);
 
         let bare_dir = dir.join("bare-repo.git");
         run_git(
@@ -199,7 +199,7 @@ acacia = ">=0.2.0"
 
         let mut sorted: Vec<_> = versions.iter().collect();
         sorted.sort_by(|a, b| b.version.cmp(&a.version));
-        assert_eq!(sorted[0].version, Version::new(2, 0, 0));
+        assert_eq!(sorted[0].version, Version::new(1, 9, 0));
     }
 
     #[test]

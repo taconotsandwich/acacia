@@ -392,38 +392,22 @@ pub struct StoredSpriteMesh {
     pub indices: Vec<u16>,
 }
 
-/// On-disk representation of a [`AnimationClip2D`]. Frames reference
-/// `Sprite` assets by id.
-///
-/// `frame_durations`, when `Some`, holds per-frame durations in seconds and
-/// takes precedence over the scalar `frame_duration`. The loader converts it
-/// into the runtime's cumulative `frame_offsets` representation. When `None`,
-/// playback uses the uniform `frame_duration`. This shape mirrors how
-/// authoring tools (e.g. Aseprite) expose timing — per-frame in the file,
-/// SoA in the runtime.
+/// Sole v1 on-disk representation of an [`AnimationClip2D`]. Frames reference
+/// `Sprite` assets by id and carry one explicit duration each.
+pub const STORED_ANIMATION_CLIP_2D_SCHEMA_V1: u32 = 1;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct StoredAnimationClip2D {
+    pub schema: u32,
     pub frames: Vec<AssetId>,
-    #[serde(default = "default_frame_duration")]
-    pub frame_duration: f32,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub frame_durations: Option<Vec<f32>>,
-    #[serde(default = "default_loop_mode")]
+    pub frame_durations: Vec<f32>,
     pub loop_mode: LoopMode,
-    #[serde(default)]
     pub direction: PlaybackDirection,
 }
 
 fn default_pixels_per_unit_stored() -> f32 {
     DEFAULT_PIXELS_PER_UNIT
-}
-
-fn default_frame_duration() -> f32 {
-    1.0 / 12.0
-}
-
-fn default_loop_mode() -> LoopMode {
-    LoopMode::Loop
 }
 
 fn default_true() -> bool {
@@ -541,17 +525,17 @@ mod tests {
         let frame_a = AssetId::new();
         let frame_b = AssetId::new();
         let stored = StoredAnimationClip2D {
+            schema: STORED_ANIMATION_CLIP_2D_SCHEMA_V1,
             frames: vec![frame_a, frame_b],
-            frame_duration: 0.125,
-            frame_durations: None,
+            frame_durations: vec![0.125, 0.125],
             loop_mode: LoopMode::Loop,
             direction: PlaybackDirection::PingPong,
         };
         let toml = toml::to_string(&stored).expect("serialize");
         let parsed: StoredAnimationClip2D = toml::from_str(&toml).expect("deserialize");
         assert_eq!(parsed.frames, vec![frame_a, frame_b]);
-        assert_eq!(parsed.frame_duration, 0.125);
-        assert!(parsed.frame_durations.is_none());
+        assert_eq!(parsed.schema, 1);
+        assert_eq!(parsed.frame_durations, vec![0.125, 0.125]);
         assert_eq!(parsed.direction, PlaybackDirection::PingPong);
     }
 
@@ -559,16 +543,16 @@ mod tests {
     fn stored_animation_clip2d_toml_round_trip_with_frame_durations() {
         let frames = vec![AssetId::new(), AssetId::new(), AssetId::new()];
         let stored = StoredAnimationClip2D {
+            schema: STORED_ANIMATION_CLIP_2D_SCHEMA_V1,
             frames: frames.clone(),
-            frame_duration: 0.1,
-            frame_durations: Some(vec![0.1, 0.2, 0.05]),
+            frame_durations: vec![0.1, 0.2, 0.05],
             loop_mode: LoopMode::Loop,
             direction: PlaybackDirection::Forward,
         };
         let toml = toml::to_string(&stored).expect("serialize");
         let parsed: StoredAnimationClip2D = toml::from_str(&toml).expect("deserialize");
         assert_eq!(parsed.frames, frames);
-        assert_eq!(parsed.frame_durations, Some(vec![0.1, 0.2, 0.05]));
+        assert_eq!(parsed.frame_durations, vec![0.1, 0.2, 0.05]);
     }
 
     #[test]

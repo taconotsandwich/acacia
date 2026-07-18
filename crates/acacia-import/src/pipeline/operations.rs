@@ -5,6 +5,7 @@ use acacia_asset::{AssetKey, AssetRegistryError, ImportContext, ImportResult, Ma
 use acacia_core::AssetId;
 
 use super::cache_rollback::{remove_asset_cache_files, CacheWriteTransaction};
+use super::paths::source_path_from_registry_path;
 use super::{compute_input_fingerprint, ImportOptions, ImportOutcome, ImportPipeline};
 
 impl ImportPipeline {
@@ -17,8 +18,11 @@ impl ImportPipeline {
         let importable_files = self.discover_importable_files()?;
 
         for file_path in &importable_files {
-            let relative_path = self.relative_asset_path(file_path);
-            self.registry.register(&relative_path);
+            let registry_path = self.registry_asset_path(file_path);
+            self.registry.register_with_type(
+                &registry_path,
+                acacia_asset::asset_type_for_path(&registry_path),
+            )?;
         }
 
         for file_path in importable_files {
@@ -37,7 +41,11 @@ impl ImportPipeline {
                 if visited.insert(dependent) {
                     // Look up the source path and re-import if possible.
                     if let Some(entry) = self.registry.lookup(dependent) {
-                        let source_path = self.asset_dir.join(&entry.path);
+                        let Some(relative_path) = source_path_from_registry_path(&entry.path)
+                        else {
+                            continue;
+                        };
+                        let source_path = self.asset_dir.join(relative_path);
                         if source_path.exists() {
                             let reimported_id = self.import_file(&source_path)?;
                             imported.push(reimported_id);
@@ -93,6 +101,7 @@ impl ImportPipeline {
         let importer_idx = self.select_importer(path, ext, options.importer_id.as_deref())?;
         let importer_id = self.importers[importer_idx].id().to_string();
         let relative_path = self.relative_asset_path(path);
+        let registry_path = self.registry_asset_path(path);
         let pre_declared_inputs =
             self.importers[importer_idx].input_files_for(path, &self.asset_dir);
         let importer_version = self.importers[importer_idx].version();
@@ -105,7 +114,10 @@ impl ImportPipeline {
 
         let before_registry = self.registry.clone();
         let before_manifest = self.manifest.clone();
-        let id = self.registry.register(&relative_path);
+        let id = self.registry.register_with_type(
+            &registry_path,
+            acacia_asset::asset_type_for_path(&registry_path),
+        )?;
 
         if !options.force
             && !self
@@ -157,7 +169,7 @@ impl ImportPipeline {
                 &self.active_profile,
             )?;
 
-            let source_key = AssetKey::project(&relative_path)
+            let source_key = AssetKey::project(&registry_path)
                 .map_err(|err| AssetRegistryError::InvalidAssetKey(err.to_string()))?;
             let source_subasset_prefix = format!("{}#", source_key.as_str());
             let prior_subasset_ids: HashSet<AssetId> = before_registry
@@ -184,14 +196,14 @@ impl ImportPipeline {
                             )));
                         }
                         self.registry
-                            .register_with_type(&relative_path, output.type_name.clone());
-                        relative_path.clone()
+                            .register_with_type(&registry_path, output.type_name.clone())?;
+                        registry_path.clone()
                     }
                     Some(fragment) => {
                         let key = source_key
                             .with_subasset(fragment)
                             .map_err(|err| AssetRegistryError::InvalidAssetKey(err.to_string()))?;
-                        let default_subasset_path = format!("{relative_path}#{fragment}");
+                        let default_subasset_path = format!("{registry_path}#{fragment}");
                         let subasset_path = self
                             .registry
                             .lookup_by_key(&key)

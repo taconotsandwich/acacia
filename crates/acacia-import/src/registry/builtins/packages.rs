@@ -2,18 +2,11 @@ use acacia_asset::PlatformProfile;
 
 use crate::registry::ImporterRegistry;
 
-#[cfg(any(
-    feature = "acacia-animation",
-    feature = "acacia-render2d",
-    feature = "acacia-import-gltf",
-    feature = "acacia-import-fbx"
-))]
 const PACKAGE_ANIMATION: &str = "acacia-animation";
 #[cfg(feature = "acacia-audio")]
 const PACKAGE_AUDIO: &str = "acacia-audio";
 #[cfg(feature = "acacia-render")]
 const PACKAGE_RENDER: &str = "acacia-render";
-#[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
 const PACKAGE_RENDER2D: &str = "acacia-render2d";
 #[cfg(feature = "acacia-render3d")]
 const PACKAGE_RENDER3D: &str = "acacia-render3d";
@@ -49,8 +42,7 @@ pub(super) fn register_enabled_importers(
     register_audio_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-video")]
     register_video_importers(registry, &package_enabled);
-    #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
-    register_acaciadata_importers(registry, &package_enabled);
+    register_acaciadata_importer(registry, &package_enabled);
     #[cfg(feature = "acacia-render2d")]
     register_render2d_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-terrain")]
@@ -151,14 +143,16 @@ fn register_video_importers(
     }
 }
 
-#[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
-fn register_acaciadata_importers(
+fn register_acaciadata_importer(
     registry: &mut ImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,
 ) {
-    if package_enabled(PACKAGE_ANIMATION) || package_enabled(PACKAGE_RENDER2D) {
-        registry.register(crate::acaciadata_importer::AcaciaDataImporter);
-    }
+    registry.register(
+        crate::acaciadata_importer::AcaciaDataImporter::for_packages(
+            package_enabled(PACKAGE_RENDER2D),
+            package_enabled(PACKAGE_ANIMATION),
+        ),
+    );
 }
 
 #[cfg(feature = "acacia-render2d")]
@@ -183,7 +177,7 @@ fn register_terrain_importers(
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if package_enabled(PACKAGE_TERRAIN) {
-        registry.register(crate::terrain_data_importer::TerrainDataImporter);
+        registry.register(crate::terrain_data_importer::TerrainTileImporter);
     }
 }
 

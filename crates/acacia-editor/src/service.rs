@@ -247,6 +247,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::UnknownDataField { .. }
         | EditorProjectError::UnknownDataType(_)
         | EditorProjectError::InvalidDataFieldValue { .. }
+        | EditorProjectError::InvalidDataAssetTypeHeader(_)
         | EditorProjectError::UnknownNodeAssetField { .. }
         | EditorProjectError::InvalidNodeAssetFieldValue { .. }
         | EditorProjectError::UnknownImportField { .. }

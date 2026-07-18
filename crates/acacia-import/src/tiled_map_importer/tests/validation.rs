@@ -12,7 +12,7 @@ fn infinite_map_returns_error() {
     let cache_dir = make_temp_dir();
 
     let map_json = r#"{
-            "tiledversion": "1.10.0",
+            "version": "1.10", "tiledversion": "1.10.0",
             "orientation": "orthogonal",
             "renderorder": "right-down",
             "width": 4,
@@ -56,7 +56,7 @@ fn infinite_map_returns_error_tmx() {
     let cache_dir = make_temp_dir();
 
     let map_tmx = r#"<?xml version="1.0" encoding="UTF-8"?>
-<map tiledversion="1.10.0" orientation="orthogonal" renderorder="right-down"
+<map version="1.10" tiledversion="1.10.0" orientation="orthogonal" renderorder="right-down"
      width="4" height="4" tilewidth="16" tileheight="16" infinite="1">
 </map>"#;
     let map_path = dir.join("level.tmx");

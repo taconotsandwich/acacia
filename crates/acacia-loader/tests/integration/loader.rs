@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use acacia_asset::{GroupCompression, GroupFile, GroupPacker};
+use acacia_asset::{encode_asset_group_v1, AssetGroupCompressionV1, AssetGroupV1};
 use acacia_core::AssetId;
 use acacia_image::{Image, ImageLoader};
 use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId, TomlCatalog};
@@ -114,36 +114,37 @@ fn full_round_trip_pack_catalog_load() {
     let image_id = AssetId::new();
     let shader_id = AssetId::new();
 
-    // 3. Pack all three into a content group.
-    //    Use GroupCompression::None because the AssetServer's load path does not
-    //    decompress provider output (decompression lives in GroupFile::extract,
-    //    which is used by the import pipeline, not the runtime load path).
-    let mut packer = GroupPacker::new(GroupCompression::None);
-    packer.add(mesh_id, mesh_bytes.clone());
-    packer.add(image_id, png_bytes.clone());
-    packer.add(shader_id, shader_bytes.clone());
-    let group_data = packer.pack();
+    // 3. Pack all three into the runtime's compact V1 content group.
+    let encoded_group = encode_asset_group_v1(
+        AssetGroupCompressionV1::None,
+        &[
+            (mesh_id, mesh_bytes.as_slice()),
+            (image_id, png_bytes.as_slice()),
+            (shader_id, shader_bytes.as_slice()),
+        ],
+    )
+    .expect("failed to encode group file");
+    let group_data = encoded_group.into_bytes();
 
-    // 4. Parse the group file to get the actual offsets written by the packer
-    let group_file = GroupFile::from_bytes(&group_data).expect("failed to parse group file");
+    // 4. Parse the group file to get its catalog-relative record offsets.
+    let group_file = AssetGroupV1::from_bytes(&group_data).expect("failed to parse group file");
     let records = group_file.records();
     assert_eq!(records.len(), 3);
 
-    // Verify extraction works at the GroupFile level first
-    let extracted_mesh = group_file.extract(mesh_id).expect("mesh extraction failed");
-    assert_eq!(extracted_mesh, mesh_bytes);
-    let extracted_png = group_file
-        .extract(image_id)
-        .expect("image extraction failed");
-    assert_eq!(extracted_png, png_bytes);
-    let extracted_shader = group_file
-        .extract(shader_id)
-        .expect("shader extraction failed");
-    assert_eq!(extracted_shader, shader_bytes);
+    assert_eq!(
+        group_file.encoded_asset(mesh_id),
+        Some(mesh_bytes.as_slice())
+    );
+    assert_eq!(
+        group_file.encoded_asset(image_id),
+        Some(png_bytes.as_slice())
+    );
+    assert_eq!(
+        group_file.encoded_asset(shader_id),
+        Some(shader_bytes.as_slice())
+    );
 
-    // 5. Build CatalogEntries that match the records' absolute offsets.
-    //    LocalProvider reads the entire file and slices at offset..offset+compressed_size.
-    //    GroupPacker writes offsets as absolute file offsets (header + records + data_offset).
+    // 5. Build catalog entries from the canonical V1 record metadata.
     let group_id = GroupId(1);
 
     let mesh_record = records.iter().find(|r| r.asset_id == mesh_id).unwrap();
@@ -157,9 +158,9 @@ fn full_round_trip_pack_catalog_load() {
             content_group: group_id,
             offset: mesh_record.offset,
             compressed_size: mesh_record.compressed_size,
-            uncompressed_size: mesh_record.uncompressed_size,
+            uncompressed_size: mesh_bytes.len() as u32,
             dependencies: vec![],
-            keys: vec!["meshes/triangle.mesh".to_string()],
+            keys: vec!["project://assets/meshes/triangle.mesh".to_string()],
             labels: vec!["level_1".to_string()],
         },
         CatalogEntry {
@@ -168,9 +169,9 @@ fn full_round_trip_pack_catalog_load() {
             content_group: group_id,
             offset: image_record.offset,
             compressed_size: image_record.compressed_size,
-            uncompressed_size: image_record.uncompressed_size,
+            uncompressed_size: png_bytes.len() as u32,
             dependencies: vec![],
-            keys: vec!["textures/test.png".to_string()],
+            keys: vec!["project://assets/textures/test.png".to_string()],
             labels: vec!["level_1".to_string()],
         },
         CatalogEntry {
@@ -179,9 +180,9 @@ fn full_round_trip_pack_catalog_load() {
             content_group: group_id,
             offset: shader_record.offset,
             compressed_size: shader_record.compressed_size,
-            uncompressed_size: shader_record.uncompressed_size,
+            uncompressed_size: shader_bytes.len() as u32,
             dependencies: vec![],
-            keys: vec!["shaders/basic.wgsl".to_string()],
+            keys: vec!["project://assets/shaders/basic.wgsl".to_string()],
             labels: vec!["level_1".to_string()],
         },
     ];
@@ -261,7 +262,7 @@ fn full_round_trip_pack_catalog_load() {
 
     // Also test loading by key
     let mesh_by_key = server
-        .load_key::<Mesh>("meshes/triangle.mesh")
+        .load_key::<Mesh>("project://assets/meshes/triangle.mesh")
         .expect("key lookup should succeed");
     assert_eq!(mesh_by_key.id(), mesh_id);
     assert_eq!(mesh_by_key.state(), HandleState::Loaded);

@@ -153,7 +153,7 @@ mod tests {
             "register_render_importers",
             "register_render2d_importers",
             "register_render3d_importers",
-            "register_acaciadata_importers",
+            "register_acaciadata_importer",
             "register_gltf_importer",
             "register_fbx_importer",
             "register_obj_importer",
@@ -251,23 +251,23 @@ mod tests {
         assert!(tmx.extensions().contains(&"tmx"));
         assert_eq!(
             tmx.version(),
-            crate::TILED_MAP_IMPORTER_VERSION,
+            crate::TILED_MAP_IMPORTER_V1,
             "tmx should map to TiledMapImporter"
         );
 
-        let terrain = registry.get_for_file(Path::new("world.terrain"));
-        assert!(terrain.extensions().contains(&"terrain"));
+        let terrain = registry.get_for_file(Path::new("world.terrain-tile"));
+        assert!(terrain.extensions().contains(&"terrain-tile"));
         assert_eq!(
             terrain.version(),
-            crate::TERRAIN_DATA_IMPORTER_VERSION,
-            "terrain should map to TerrainDataImporter"
+            crate::TERRAIN_TILE_IMPORTER_V1,
+            "terrain-tile should map to TerrainTileImporter"
         );
 
         let tmj = registry.get_for_file(Path::new("level.tmj"));
         assert!(tmj.extensions().contains(&"tmj"));
         assert_eq!(
             tmj.version(),
-            crate::TILED_MAP_IMPORTER_VERSION,
+            crate::TILED_MAP_IMPORTER_V1,
             "tmj should map to TiledMapImporter"
         );
 
@@ -275,7 +275,7 @@ mod tests {
         assert!(html.extensions().contains(&"html"));
         assert_eq!(
             html.version(),
-            crate::UI_DOCUMENT_IMPORTER_VERSION,
+            crate::UI_DOCUMENT_IMPORTER_V1,
             "html should map to UIDocumentImporter"
         );
 
@@ -301,11 +301,11 @@ mod tests {
 
         assert!(registry.has_importer_for_file(Path::new("ui/hud.html")));
         assert!(registry.has_importer_for_file(Path::new("copy.txt")));
-        assert!(!registry.has_importer_for_file(Path::new("data.acaciadata")));
+        assert!(registry.has_importer_for_file(Path::new("data.acaciadata")));
         assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
         assert!(!registry.has_importer_for_file(Path::new("model.fbx")));
         assert!(!registry.has_importer_for_file(Path::new("sound.wav")));
-        assert!(!registry.has_importer_for_file(Path::new("world.terrain")));
+        assert!(!registry.has_importer_for_file(Path::new("world.terrain-tile")));
 
         let ids = registry
             .descriptors()
@@ -315,8 +315,8 @@ mod tests {
         assert!(!ids.contains(&"tiled-map".to_string()));
         assert!(!ids.contains(&"fbx".to_string()));
         assert!(!ids.contains(&"audio".to_string()));
-        assert!(!ids.contains(&"acaciadata".to_string()));
-        assert!(!ids.contains(&"terrain-data".to_string()));
+        assert!(ids.contains(&"acaciadata".to_string()));
+        assert!(!ids.contains(&"terrain-tile".to_string()));
     }
 
     #[cfg(feature = "acacia-animation")]
@@ -346,7 +346,7 @@ mod tests {
                 "acacia-core" | "acacia-render" | "acacia-render3d" | "acacia-terrain"
             )
         });
-        assert!(registry.has_importer_for_file(Path::new("world.terrain")));
+        assert!(registry.has_importer_for_file(Path::new("world.terrain-tile")));
         assert!(!registry.has_importer_for_file(Path::new("model.fbx")));
         assert!(!registry.has_importer_for_file(Path::new("model.glb")));
         assert!(!registry.has_importer_for_file(Path::new("model.obj")));

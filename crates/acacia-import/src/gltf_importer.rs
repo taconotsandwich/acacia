@@ -49,7 +49,11 @@ impl Importer for GltfImporter {
     }
 
     fn version(&self) -> &'static str {
-        acacia_gltf::gltf_importer_version(self.animation_enabled)
+        if self.animation_enabled && cfg!(feature = "acacia-animation") {
+            acacia_gltf::GLTF_IMPORTER_ANIMATED_V1
+        } else {
+            acacia_gltf::GLTF_IMPORTER_STATIC_V1
+        }
     }
 }
 
@@ -196,12 +200,12 @@ mod tests {
 
         assert_eq!(
             GltfImporter::new(false).version(),
-            acacia_gltf::GLTF_IMPORTER_VERSION_STATIC
+            acacia_gltf::GLTF_IMPORTER_STATIC_V1
         );
         #[cfg(feature = "acacia-animation")]
         assert_eq!(
             GltfImporter::new(true).version(),
-            acacia_gltf::GLTF_IMPORTER_VERSION_ANIMATED
+            acacia_gltf::GLTF_IMPORTER_ANIMATED_V1
         );
 
         assert!(result.outputs.iter().all(|output| !matches!(

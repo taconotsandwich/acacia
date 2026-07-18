@@ -16,7 +16,7 @@ use std::path::Path;
 
 use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, Importer};
 
-pub const UI_DOCUMENT_IMPORTER_VERSION: &str = "1";
+pub const UI_DOCUMENT_IMPORTER_V1: &str = "v1";
 
 pub struct UIDocumentImporter;
 
@@ -26,7 +26,7 @@ impl Importer for UIDocumentImporter {
     }
 
     fn version(&self) -> &'static str {
-        UI_DOCUMENT_IMPORTER_VERSION
+        UI_DOCUMENT_IMPORTER_V1
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

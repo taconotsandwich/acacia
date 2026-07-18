@@ -310,10 +310,11 @@ fn render_feature_through_graph_paints_centre_pixel() {
     );
 
     // Build SpriteRenderResources matching the test target format.
-    world.insert_resource(SpriteRenderResources::with_color_format(
+    world.insert_resource(SpriteRenderResources::new(
         gpu,
         &settings,
         TARGET_FORMAT,
+        &mut textures,
     ));
 
     // Run the production prepare-view system to wire up the view uniform
@@ -390,7 +391,6 @@ fn render_feature_through_graph_paints_centre_pixel() {
                 asset_id: *id,
                 texture: metadata.0.unwrap(),
                 alpha_mode: metadata.1,
-                normal_texture: None,
             }
         })
         .collect();
@@ -487,10 +487,11 @@ fn empty_world_through_graph_clears_to_black() {
         },
     );
 
-    world.insert_resource(SpriteRenderResources::with_color_format(
+    world.insert_resource(SpriteRenderResources::new(
         gpu,
         &settings,
         TARGET_FORMAT,
+        &mut textures,
     ));
 
     // Empty prepared frame.

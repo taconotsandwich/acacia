@@ -302,8 +302,7 @@ fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
             style.border_image.fill = *fill;
         }
         CssProperty::BorderImageWidth(sides) => style.border_image.width = sides.clone(),
-        // `border-image-repeat` is accepted for authoring compatibility but only
-        // stretch is honored in v1, so it maps to nothing.
+        // `stretch` is V1's only repeat mode and the computed-style default.
         CssProperty::BorderImageRepeat => {}
         CssProperty::BorderImage(v) => style.border_image = v.clone(),
     }

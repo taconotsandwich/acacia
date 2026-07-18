@@ -158,7 +158,7 @@ pub struct Tilemap {
     pub sort_layer: u8,
     pub sort_order: i16,
     /// World-space projection mode (orthogonal grid vs. isometric diamond).
-    /// Defaults to `Orthogonal` for backwards compatibility.
+    /// Programmatic constructors initialize it to `Orthogonal`.
     projection: Projection,
     /// Runtime content revision. Mutating tile data or render-affecting
     /// tilemap metadata through Tilemap methods increments this so render
@@ -224,8 +224,7 @@ impl Tilemap {
         })
     }
 
-    /// Set the projection mode in-place. Returns `self` so it can chain off
-    /// the constructors above without breaking their existing signatures.
+    /// Set the projection mode in-place and return `self` for chaining.
     pub fn with_projection(mut self, projection: Projection) -> Self {
         self.set_projection(projection);
         self

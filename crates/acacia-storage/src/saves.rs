@@ -4,9 +4,11 @@ use serde::{Deserialize, Serialize};
 
 use super::{clock::now_unix_seconds, PersistenceError, PersistenceManager};
 
+pub const SAVE_SCHEMA_V1: u32 = 1;
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct SaveDocument {
-    #[serde(default)]
     pub schema_version: u32,
     #[serde(default)]
     pub timestamp_unix_seconds: i64,
@@ -17,6 +19,7 @@ pub struct SaveDocument {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct SaveSlotInfo {
     pub slot_index: u32,
     pub schema_version: u32,
@@ -29,13 +32,12 @@ pub struct SaveSlotInfo {
 pub(super) fn write_save(
     manager: &PersistenceManager,
     slot_index: u32,
-    schema_version: u32,
     data: toml::value::Table,
     metadata: BTreeMap<String, String>,
 ) -> Result<SaveSlotInfo, PersistenceError> {
     let key = manager.save_slot_key(slot_index)?;
     let document = SaveDocument {
-        schema_version,
+        schema_version: SAVE_SCHEMA_V1,
         timestamp_unix_seconds: now_unix_seconds(),
         metadata,
         data,
@@ -54,7 +56,14 @@ pub(super) fn read_save(
         return Ok(None);
     };
     let text = String::from_utf8(bytes)?;
-    Ok(Some(toml::from_str(&text)?))
+    let document: SaveDocument = toml::from_str(&text)?;
+    if document.schema_version != SAVE_SCHEMA_V1 {
+        return Err(PersistenceError::InvalidData(format!(
+            "save schema version {} is unsupported; expected v1",
+            document.schema_version
+        )));
+    }
+    Ok(Some(document))
 }
 
 pub(super) fn list_save_slots(
@@ -131,11 +140,11 @@ mod tests {
         metadata.insert("character".to_string(), "Aria".to_string());
 
         manager
-            .write_save(0, 3, data("forest_temple", 7200.0), metadata.clone())
+            .write_save(0, data("forest_temple", 7200.0), metadata.clone())
             .unwrap();
         let document = manager.read_save(0).unwrap().unwrap();
 
-        assert_eq!(document.schema_version, 3);
+        assert_eq!(document.schema_version, SAVE_SCHEMA_V1);
         assert_eq!(document.metadata, metadata);
         assert_eq!(
             document.data.get("current_level"),
@@ -149,10 +158,10 @@ mod tests {
         let manager = PersistenceManager::filesystem(dir.path(), 5);
 
         manager
-            .write_save(0, 1, data("first", 1.0), BTreeMap::new())
+            .write_save(0, data("first", 1.0), BTreeMap::new())
             .unwrap();
         manager
-            .write_save(2, 1, data("third", 3.0), BTreeMap::new())
+            .write_save(2, data("third", 3.0), BTreeMap::new())
             .unwrap();
 
         assert!(manager.save_exists(0).unwrap());
@@ -169,7 +178,7 @@ mod tests {
         metadata.insert("thumbnail_path".to_string(), "thumb.png".to_string());
 
         manager
-            .write_save(2, 1, data("forest", 12.5), metadata)
+            .write_save(2, data("forest", 12.5), metadata)
             .unwrap();
         let slots = manager.list_save_slots().unwrap();
 
@@ -184,7 +193,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let manager = PersistenceManager::filesystem(dir.path(), 1);
         let err = manager
-            .write_save(1, 1, data("bad", 0.0), BTreeMap::new())
+            .write_save(1, data("bad", 0.0), BTreeMap::new())
             .unwrap_err();
 
         assert!(matches!(err, PersistenceError::InvalidSlot { .. }));
@@ -196,12 +205,65 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let manager = PersistenceManager::filesystem(dir.path(), 10);
         manager
-            .write_save(0, 1, data("level", 1.0), BTreeMap::new())
+            .write_save(0, data("level", 1.0), BTreeMap::new())
             .unwrap();
 
         manager.delete_save(0).unwrap();
 
         assert!(!manager.save_exists(0).unwrap());
         assert!(manager.read_save(0).unwrap().is_none());
+    }
+
+    #[test]
+    fn read_rejects_unsupported_save_version() {
+        let dir = tempfile::tempdir().unwrap();
+        let manager = PersistenceManager::filesystem(dir.path(), 1);
+        let document = SaveDocument {
+            schema_version: u32::MAX,
+            timestamp_unix_seconds: now_unix_seconds(),
+            metadata: BTreeMap::new(),
+            data: data("unsupported", 0.0),
+        };
+        let encoded = toml::to_string_pretty(&document).unwrap();
+        manager
+            .backend()
+            .write("saves/slot_0.toml", encoded.as_bytes())
+            .unwrap();
+
+        let error = manager.read_save(0).unwrap_err();
+        assert!(
+            matches!(error, PersistenceError::InvalidData(message) if message.contains("expected v1"))
+        );
+    }
+
+    #[test]
+    fn read_rejects_save_without_schema_version() {
+        let dir = tempfile::tempdir().unwrap();
+        let manager = PersistenceManager::filesystem(dir.path(), 1);
+        manager
+            .backend()
+            .write("saves/slot_0.toml", b"timestamp_unix_seconds = 0\n")
+            .unwrap();
+
+        let error = manager.read_save(0).unwrap_err();
+        assert!(matches!(error, PersistenceError::Toml(_)));
+    }
+
+    #[test]
+    fn read_rejects_unknown_save_document_fields() {
+        let dir = tempfile::tempdir().unwrap();
+        let manager = PersistenceManager::filesystem(dir.path(), 1);
+        manager
+            .backend()
+            .write(
+                "saves/slot_0.toml",
+                b"schema_version = 1\ntimestamp_unix_seconds = 0\nunexpected = true\n",
+            )
+            .unwrap();
+
+        assert!(matches!(
+            manager.read_save(0),
+            Err(PersistenceError::Toml(_))
+        ));
     }
 }

@@ -309,7 +309,7 @@ mod tests {
 
         let default_result = service.create_project(&default_project, None).unwrap();
         let two_d_result = service
-            .create_project(&two_d_project, Some("2d".to_string()))
+            .create_project(&two_d_project, Some("2d-minimal".to_string()))
             .unwrap();
 
         // Both creations are recorded in recents (most-recent first).
@@ -319,8 +319,13 @@ mod tests {
         assert_eq!(two_d_result.recent_projects[0].name, "TwoDGame");
         assert_eq!(two_d_result.recent_projects[1].name, "DefaultGame");
 
-        // The template controls C# scaffolding: Default emits scripts, 2D omits them.
-        assert!(default_project
+        let default_world =
+            std::fs::read_to_string(default_project.join("assets/worlds/main.acacia")).unwrap();
+        let two_d_world =
+            std::fs::read_to_string(two_d_project.join("assets/worlds/main.acacia")).unwrap();
+        assert!(default_world.contains("dimension = \"3d\""));
+        assert!(two_d_world.contains("dimension = \"2d\""));
+        assert!(!default_project
             .join("assets/scripts/DefaultGame.csproj")
             .exists());
         assert!(!two_d_project

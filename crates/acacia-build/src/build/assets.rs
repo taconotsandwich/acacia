@@ -148,7 +148,8 @@ pub(super) fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliErr
 
         // Merge the package registry into the project registry.
         let entry_count = pkg_registry.all_entries().len();
-        acacia_pkg::asset_merge::merge_package_assets(&mut project_registry, name, &pkg_registry);
+        acacia_pkg::asset_merge::merge_package_assets(&mut project_registry, name, &pkg_registry)
+            .map_err(|error| CliError::Other(error.to_string()))?;
         total_merged += entry_count;
 
         eprintln!("  merged {entry_count} assets from package '{name}'");
@@ -380,7 +381,7 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
             )
             .map_err(NodeError::Io)?
         };
-        let node_file: NodeFile = toml::from_str(&content)?;
+        let node_file = acacia_node::parse_node_file(&content)?;
         self.cache
             .insert(source_path.to_string(), node_file.clone());
         Ok(node_file)

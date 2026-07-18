@@ -19,7 +19,7 @@ fn import_orientation(orientation: &str) -> (String, Vec<Option<u16>>) {
     fs::write(&image_path, png).expect("write png");
 
     let map = serde_json::json!({
-        "tiledversion": "1.10.0",
+        "version": "1.10", "tiledversion": "1.10.0",
         "orientation": orientation,
         "renderorder": "right-down",
         "width": 2,
@@ -44,7 +44,7 @@ fn import_orientation(orientation: &str) -> (String, Vec<Option<u16>>) {
             "name": "ground",
             "width": 2,
             "height": 2,
-            "data": [1, 2, 3, 4]
+            "encoding": "csv", "data": [1, 2, 3, 4]
         }]
     });
     let map_path = source_dir.join("level.tmj");

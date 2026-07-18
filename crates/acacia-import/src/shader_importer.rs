@@ -14,6 +14,10 @@ impl Importer for ShaderImporter {
         "shader"
     }
 
+    fn version(&self) -> &'static str {
+        "v1"
+    }
+
     fn extensions(&self) -> &[&str] {
         &["wgsl"]
     }

@@ -190,7 +190,7 @@ pub fn node_dimension(world: &World, entity: Entity) -> Option<NodeDimension> {
 }
 
 /// Whether a direct parent/child edge between two node kinds satisfies the
-/// strict v1 hierarchy rules (see `V1 node-dimensionality invariant`):
+/// strict v1 hierarchy rules:
 ///
 /// - a general parent accepts only general children;
 /// - a general child may hang off any parent;

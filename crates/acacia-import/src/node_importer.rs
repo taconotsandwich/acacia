@@ -15,7 +15,7 @@ use std::path::Path;
 
 use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, Importer};
 
-pub const NODE_IMPORTER_VERSION: &str = "1";
+pub const NODE_IMPORTER_V1: &str = "v1";
 
 pub struct NodeImporter;
 
@@ -25,7 +25,7 @@ impl Importer for NodeImporter {
     }
 
     fn version(&self) -> &'static str {
-        NODE_IMPORTER_VERSION
+        NODE_IMPORTER_V1
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

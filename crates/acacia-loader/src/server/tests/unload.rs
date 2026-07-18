@@ -1,0 +1,413 @@
+// -----------------------------------------------------------------------
+// unload_label tests
+// -----------------------------------------------------------------------
+
+#[test]
+fn unload_label_removes_cached_handles() {
+    let id1 = AssetId::new();
+    let id2 = AssetId::new();
+    let toml_str = format!(
+        r#"
+schema = 1
+
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id1}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 100
+keys = ["project://assets/a.txt"]
+labels = ["test_label"]
+
+[[entries]]
+asset_id = "{id2}"
+type_name = "TextAsset"
+content_group = 1
+offset = 5
+compressed_size = 5
+uncompressed_size = 200
+keys = ["project://assets/b.txt"]
+labels = ["test_label"]
+"#
+    );
+
+    let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
+    let mut provider = MemoryProvider::new();
+    provider.insert(id1, b"hello".to_vec());
+    provider.insert(id2, b"world".to_vec());
+
+    let mut server = AssetServer::new();
+    server.register_loader(TextLoader);
+    server.add_catalog(catalog);
+    server.add_provider(provider);
+
+    // Load assets via label.
+    let _group = server.load_label("test_label");
+
+    // Wait for both to load.
+    let start = std::time::Instant::now();
+    loop {
+        let h1_loaded = server
+            .get_handle::<TextAsset>(id1)
+            .map(|h| h.state() == HandleState::Loaded)
+            .unwrap_or(false);
+        let h2_loaded = server
+            .get_handle::<TextAsset>(id2)
+            .map(|h| h.state() == HandleState::Loaded)
+            .unwrap_or(false);
+        if h1_loaded && h2_loaded {
+            break;
+        }
+        if start.elapsed() > std::time::Duration::from_secs(5) {
+            panic!("timed out waiting for assets to load");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    // Unload the label.
+    let count = server.unload_label("test_label");
+    assert_eq!(count, 2);
+
+    // Handles should be removed from the server's map.
+    assert!(server.get_handle::<TextAsset>(id1).is_none());
+    assert!(server.get_handle::<TextAsset>(id2).is_none());
+}
+
+#[test]
+fn unload_label_adds_loaded_to_eviction_pool() {
+    let id = AssetId::new();
+    let toml_str = format!(
+        r#"
+schema = 1
+
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 256
+keys = ["project://assets/a.txt"]
+labels = ["test_label"]
+"#
+    );
+
+    let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
+    let mut provider = MemoryProvider::new();
+    provider.insert(id, b"hello".to_vec());
+
+    let mut server = AssetServer::new();
+    server.register_loader(TextLoader);
+    server.add_catalog(catalog);
+    server.add_provider(provider);
+
+    let _group = server.load_label("test_label");
+
+    // Wait for the asset to load.
+    let start = std::time::Instant::now();
+    loop {
+        if server
+            .get_handle::<TextAsset>(id)
+            .map(|h| h.state() == HandleState::Loaded)
+            .unwrap_or(false)
+        {
+            break;
+        }
+        if start.elapsed() > std::time::Duration::from_secs(5) {
+            panic!("timed out waiting for asset to load");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    assert_eq!(server.eviction_pool_bytes(), 0);
+
+    server.unload_label("test_label");
+
+    // Asset should now be in the eviction pool with its uncompressed_size.
+    assert_eq!(server.eviction_pool_bytes(), 256);
+}
+
+#[test]
+fn unload_label_does_not_affect_other_labels() {
+    let id1 = AssetId::new();
+    let id2 = AssetId::new();
+    let toml_str = format!(
+        r#"
+schema = 1
+
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id1}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 100
+keys = ["project://assets/a.txt"]
+labels = ["label_a"]
+
+[[entries]]
+asset_id = "{id2}"
+type_name = "TextAsset"
+content_group = 1
+offset = 5
+compressed_size = 5
+uncompressed_size = 200
+keys = ["project://assets/b.txt"]
+labels = ["label_b"]
+"#
+    );
+
+    let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
+    let mut provider = MemoryProvider::new();
+    provider.insert(id1, b"hello".to_vec());
+    provider.insert(id2, b"world".to_vec());
+
+    let mut server = AssetServer::new();
+    server.register_loader(TextLoader);
+    server.add_catalog(catalog);
+    server.add_provider(provider);
+
+    let _g1 = server.load_label("label_a");
+    let _g2 = server.load_label("label_b");
+
+    // Wait for both to load.
+    let start = std::time::Instant::now();
+    loop {
+        let h1_loaded = server
+            .get_handle::<TextAsset>(id1)
+            .map(|h| h.state() == HandleState::Loaded)
+            .unwrap_or(false);
+        let h2_loaded = server
+            .get_handle::<TextAsset>(id2)
+            .map(|h| h.state() == HandleState::Loaded)
+            .unwrap_or(false);
+        if h1_loaded && h2_loaded {
+            break;
+        }
+        if start.elapsed() > std::time::Duration::from_secs(5) {
+            panic!("timed out waiting for assets to load");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    // Unload only label_a.
+    let count = server.unload_label("label_a");
+    assert_eq!(count, 1);
+
+    // label_a asset should be gone from handles.
+    assert!(server.get_handle::<TextAsset>(id1).is_none());
+    // label_b asset should still be present.
+    assert!(server.get_handle::<TextAsset>(id2).is_some());
+}
+
+#[test]
+fn unload_label_skips_in_flight_loads() {
+    let id = AssetId::new();
+    let toml_str = format!(
+        r#"
+schema = 1
+
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 100
+keys = ["project://assets/a.txt"]
+labels = ["test_label"]
+"#
+    );
+
+    let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
+    // No data in provider -- the load will fail eventually, but right
+    // after calling load_label the handle will be in Loading state.
+    let provider = MemoryProvider::new();
+
+    let mut server = AssetServer::new();
+    server.register_loader(TextLoader);
+    server.add_catalog(catalog);
+    server.add_provider(provider);
+
+    let _group = server.load_label("test_label");
+
+    // Immediately try to unload -- asset should still be Loading.
+    let count = server.unload_label("test_label");
+    assert_eq!(count, 0, "in-flight load should not be unloaded");
+
+    // Handle should still be in the server's map.
+    assert!(server.get_untyped_handle(id).is_some());
+}
+
+#[test]
+fn unload_label_nonexistent_returns_zero() {
+    let server = AssetServer::new();
+    let count = server.unload_label("nonexistent");
+    assert_eq!(count, 0);
+}
+
+#[test]
+fn unload_label_sync_loaded_assets() {
+    let id1 = AssetId::new();
+    let id2 = AssetId::new();
+    let id3 = AssetId::new();
+    let toml_str = format!(
+        r#"
+schema = 1
+
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id1}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 50
+keys = ["project://assets/a.txt"]
+labels = ["batch"]
+
+[[entries]]
+asset_id = "{id2}"
+type_name = "TextAsset"
+content_group = 1
+offset = 5
+compressed_size = 5
+uncompressed_size = 75
+keys = ["project://assets/b.txt"]
+labels = ["batch"]
+
+[[entries]]
+asset_id = "{id3}"
+type_name = "TextAsset"
+content_group = 1
+offset = 10
+compressed_size = 5
+uncompressed_size = 100
+keys = ["project://assets/c.txt"]
+labels = ["other"]
+"#
+    );
+
+    let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
+
+    let mut server = AssetServer::new();
+    server.register_loader(TextLoader);
+    server.add_catalog(catalog);
+
+    // Load synchronously via load_from_bytes so no async needed.
+    server.load_from_bytes::<TextAsset>(id1, b"hello");
+    server.load_from_bytes::<TextAsset>(id2, b"world");
+    server.load_from_bytes::<TextAsset>(id3, b"other");
+
+    // All three should be loaded.
+    assert_eq!(
+        server.get_handle::<TextAsset>(id1).unwrap().state(),
+        HandleState::Loaded
+    );
+    assert_eq!(
+        server.get_handle::<TextAsset>(id2).unwrap().state(),
+        HandleState::Loaded
+    );
+    assert_eq!(
+        server.get_handle::<TextAsset>(id3).unwrap().state(),
+        HandleState::Loaded
+    );
+
+    // Unload "batch" label.
+    let count = server.unload_label("batch");
+    assert_eq!(count, 2);
+
+    // "batch" assets removed, "other" still present.
+    assert!(server.get_handle::<TextAsset>(id1).is_none());
+    assert!(server.get_handle::<TextAsset>(id2).is_none());
+    assert!(server.get_handle::<TextAsset>(id3).is_some());
+
+    // Eviction pool should contain both batch assets.
+    assert_eq!(server.eviction_pool_bytes(), 50 + 75);
+}
+
+#[test]
+fn mark_missing_transitions_loaded_handle() {
+    let mut server = AssetServer::new();
+    server.register_loader(TextLoader);
+
+    let id = AssetId::new();
+    let handle = server.load_from_bytes::<TextAsset>(id, b"hello");
+    assert_eq!(handle.state(), HandleState::Loaded);
+
+    server.mark_missing(id);
+    assert_eq!(handle.state(), HandleState::Missing);
+    assert!(
+        handle.get().is_none(),
+        "data should be cleared after mark_missing"
+    );
+
+    let events = server.drain_events();
+    let has_removed = events
+        .iter()
+        .any(|e| matches!(e, AssetEvent::Removed { id: eid } if *eid == id));
+    assert!(has_removed, "should emit Removed event");
+}
+
+#[test]
+fn mark_missing_untracked_asset_is_noop() {
+    let server = AssetServer::new();
+    let id = AssetId::new();
+    // Should not panic.
+    server.mark_missing(id);
+    assert!(server.drain_events().is_empty());
+}
+
+#[test]
+fn load_uri_resolves_and_loads() {
+    let project_dir = std::env::temp_dir().join(format!("acacia-uri-test-{}", std::process::id()));
+    let assets_dir = project_dir.join("assets");
+    std::fs::create_dir_all(&assets_dir).unwrap();
+    std::fs::write(assets_dir.join("test.txt"), b"uri content").unwrap();
+
+    let mut server = AssetServer::new();
+    server.register_loader(TextLoader);
+
+    let id = AssetId::new();
+    let handle = server
+        .load_uri::<TextAsset>(id, &project_dir, "project://assets/test.txt")
+        .expect("load_uri should succeed");
+
+    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.get().unwrap().content, "uri content");
+
+    let _ = std::fs::remove_dir_all(&project_dir);
+}
+
+#[test]
+fn load_uri_invalid_scheme_fails() {
+    let server = AssetServer::new();
+    let id = AssetId::new();
+    let result = server.load_uri::<TextAsset>(id, std::path::Path::new("/proj"), "file://test.txt");
+    assert!(result.is_err());
+}

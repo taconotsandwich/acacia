@@ -1,6 +1,4 @@
-use super::content_group_assets::{
-    type_name_for_registry_entry, type_name_from_path, CacheFileIndex,
-};
+use super::content_group_assets::CacheFileIndex;
 use super::content_groups::parse_compression;
 use super::native_plugins::{
     acquire_native_plugin_build_lock, configure_native_plugin_server_build,
@@ -10,7 +8,7 @@ use super::native_plugins::{
 };
 use super::runtime::{
     remove_runtime_build_receipt, runtime_target_abi_matches_host, write_runtime_build_receipt,
-    RuntimeBuildReceipt, RUNTIME_BUILD_RECEIPT,
+    RuntimeBuildReceipt, RUNTIME_BUILD_RECEIPT, RUNTIME_BUILD_RECEIPT_V1,
 };
 use super::runtime_manifest::RuntimeManifest;
 use super::runtime_toolchain::windows_gnu_cross_toolchain_required;

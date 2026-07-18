@@ -283,7 +283,7 @@ mod tests {
     fn atex_1x1(pixel: [u8; 4]) -> Vec<u8> {
         let mut bytes = Vec::new();
         bytes.extend_from_slice(b"ATEX");
-        bytes.extend_from_slice(&2u32.to_le_bytes());
+        bytes.extend_from_slice(&acacia_image::ATEX_V1.to_le_bytes());
         bytes.extend_from_slice(&1u32.to_le_bytes());
         bytes.extend_from_slice(&1u32.to_le_bytes());
         bytes.extend_from_slice(&ImageFormat::Rgba8.stable_id().to_le_bytes());

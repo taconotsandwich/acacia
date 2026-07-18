@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use acacia_engine_packages::{
-    editor_package_manifest_candidates_from_executable, EditorPackageBuildManifest,
+    editor_package_manifest_candidates_from_executable, parse_editor_package_build_manifest_v1,
+    EditorPackageBuildManifest,
 };
 use acacia_project::manifest::ProjectManifest;
 
@@ -25,7 +26,7 @@ fn startup_editor_package_manifest() -> Result<Option<EditorPackageBuildManifest
     if let Some(path) = std::env::var_os("ACACIA_EDITOR_PACKAGE_MANIFEST").map(PathBuf::from) {
         let text = std::fs::read_to_string(&path)
             .map_err(|err| format!("read {}: {err}", path.display()))?;
-        let manifest = serde_json::from_str(&text)
+        let manifest = parse_editor_package_build_manifest_v1(&text)
             .map_err(|err| format!("parse {}: {err}", path.display()))?;
         return Ok(Some(manifest));
     }
@@ -36,7 +37,7 @@ fn startup_editor_package_manifest() -> Result<Option<EditorPackageBuildManifest
         if path.exists() {
             let text = std::fs::read_to_string(&path)
                 .map_err(|err| format!("read {}: {err}", path.display()))?;
-            let manifest = serde_json::from_str(&text)
+            let manifest = parse_editor_package_build_manifest_v1(&text)
                 .map_err(|err| format!("parse {}: {err}", path.display()))?;
             return Ok(Some(manifest));
         }

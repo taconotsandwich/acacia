@@ -9,6 +9,9 @@
 //!     --heightmap height.png \
 //!     --resolution 513 \
 //!     --format r16unorm \
+//!     --height-min -50 \
+//!     --height-max 500 \
+//!     --tile-world-size 256 \
 //!     --splatmap splat0.png \
 //!     --holes holes.png \
 //!     --out tile_0_0.terrain-tile
@@ -64,6 +67,18 @@ struct Cli {
     /// Heightmap GPU format. `r16unorm` is the spec default.
     #[arg(long, value_enum, default_value_t = CliHeightmapFormat::R16Unorm)]
     format: CliHeightmapFormat,
+
+    /// Parent terrain height-range minimum used to bake normals.
+    #[arg(long)]
+    height_min: f32,
+
+    /// Parent terrain height-range maximum used to bake normals.
+    #[arg(long)]
+    height_max: f32,
+
+    /// World-space length of one tile edge used to bake normals.
+    #[arg(long)]
+    tile_world_size: f32,
 
     /// Optional absolute height for source value 0 when importing
     /// `--format r32-float`. Must be paired with `--r32-max-height`.
@@ -194,6 +209,8 @@ fn run(cli: Cli) -> Result<RunSummary, ImportError> {
                 coord: UVec2::new(x, y),
                 resolution: cli.resolution,
                 heightmap_format: cli.format.into(),
+                height_range: (cli.height_min, cli.height_max),
+                tile_world_size: cli.tile_world_size,
                 r32_height_range,
                 heightmap: tile_height,
                 splatmaps: tile_splatmaps,
@@ -217,6 +234,8 @@ fn run(cli: Cli) -> Result<RunSummary, ImportError> {
         coord: UVec2::new(cli.tile_x, cli.tile_y),
         resolution: cli.resolution,
         heightmap_format: cli.format.into(),
+        height_range: (cli.height_min, cli.height_max),
+        tile_world_size: cli.tile_world_size,
         r32_height_range,
         heightmap,
         splatmaps,

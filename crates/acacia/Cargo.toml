@@ -5,7 +5,7 @@ edition = "2021"
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
-acacia-asset = { path = "../acacia-asset", default-features = false, features = ["zstd"] }
+acacia-asset = { path = "../acacia-asset" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-input = { path = "../acacia-input" }

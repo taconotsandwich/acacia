@@ -173,7 +173,9 @@ fn render_ui_canvas_overlay_to_image() {
     std::fs::write(
         project.path().join("assets.registry"),
         format!(
-            r#"[[assets]]
+            r#"schema = 1
+
+[[assets]]
 id = "{UI_DOCUMENT_ID}"
 path = "assets/ui/hud.html"
 key = "project://assets/ui/hud.html"

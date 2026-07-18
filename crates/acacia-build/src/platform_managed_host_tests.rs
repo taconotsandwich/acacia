@@ -54,27 +54,25 @@ fn foreign_os_host(target: TargetPlatform) -> TargetPlatform {
 }
 
 #[test]
-fn runtime_request_parsing_is_case_insensitive() {
+fn runtime_request_parsing_requires_v1_tokens() {
     assert_eq!(
         "coreclr".parse::<ManagedRuntimeRequest>().unwrap(),
-        ManagedRuntimeRequest::CoreClr
-    );
-    assert_eq!(
-        "CoreCLR".parse::<ManagedRuntimeRequest>().unwrap(),
         ManagedRuntimeRequest::CoreClr
     );
     assert_eq!(
         "nativeaot".parse::<ManagedRuntimeRequest>().unwrap(),
         ManagedRuntimeRequest::NativeAot
     );
-    assert_eq!(
-        "NativeAOT".parse::<ManagedRuntimeRequest>().unwrap(),
-        ManagedRuntimeRequest::NativeAot
-    );
-    assert_eq!(
-        "native-aot".parse::<ManagedRuntimeRequest>().unwrap(),
-        ManagedRuntimeRequest::NativeAot
-    );
+    for value in [
+        "CoreCLR",
+        "core-clr",
+        "clr",
+        "NativeAOT",
+        "native-aot",
+        "aot",
+    ] {
+        assert!(value.parse::<ManagedRuntimeRequest>().is_err(), "{value}");
+    }
 }
 
 #[test]

@@ -1,585 +1,338 @@
+use std::collections::HashSet;
+
 use acacia_core::AssetId;
 use uuid::Uuid;
 
 use crate::error::AssetRegistryError;
 
-// ---------------------------------------------------------------------------
-// GroupCompression
-// ---------------------------------------------------------------------------
+const ASSET_GROUP_MAGIC: [u8; 4] = *b"AGRP";
+pub const ASSET_GROUP_V1: u32 = 1;
+const HEADER_LEN: usize = 13;
+const RECORD_HEADER_LEN: usize = 20;
+const MAX_RECORDS: usize = 1_000_000;
+const MAX_ENCODED_ASSET_LEN: usize = 512 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
-pub enum GroupCompression {
+pub enum AssetGroupCompressionV1 {
     None = 0,
     Lz4 = 1,
     Zstd = 2,
 }
 
-impl GroupCompression {
-    fn from_u8(v: u8) -> Option<GroupCompression> {
-        match v {
-            0 => Some(GroupCompression::None),
-            1 => Some(GroupCompression::Lz4),
-            2 => Some(GroupCompression::Zstd),
-            _ => None,
-        }
-    }
-
-    fn compress(self, data: &[u8]) -> Result<Vec<u8>, AssetRegistryError> {
-        match self {
-            GroupCompression::None => Ok(data.to_vec()),
-            GroupCompression::Lz4 => Ok(lz4_flex::compress_prepend_size(data)),
-            #[cfg(all(not(target_arch = "wasm32"), feature = "zstd"))]
-            GroupCompression::Zstd => {
-                zstd::encode_all(std::io::Cursor::new(data), 3).map_err(AssetRegistryError::Io)
-            }
-            #[cfg(not(all(not(target_arch = "wasm32"), feature = "zstd")))]
-            GroupCompression::Zstd => Err(AssetRegistryError::Import(
-                "zstd compression is not enabled for this build".to_string(),
-            )),
-        }
-    }
-
-    fn decompress(self, data: &[u8], expected_size: usize) -> Result<Vec<u8>, AssetRegistryError> {
-        match self {
-            GroupCompression::None => {
-                if data.len() != expected_size {
-                    return Err(AssetRegistryError::Import(format!(
-                        "uncompressed asset size mismatch: expected {expected_size}, got {}",
-                        data.len()
-                    )));
-                }
-                Ok(data.to_vec())
-            }
-            GroupCompression::Lz4 => {
-                if data.len() < 4 {
-                    return Err(AssetRegistryError::Import(
-                        "lz4 blob missing prepended size".to_string(),
-                    ));
-                }
-                let declared_size = u32::from_le_bytes(data[0..4].try_into().unwrap()) as usize;
-                if declared_size != expected_size {
-                    return Err(AssetRegistryError::Import(format!(
-                        "lz4 asset size mismatch: expected {expected_size}, header declared {declared_size}"
-                    )));
-                }
-                let mut out = reserve_zeroed(expected_size)?;
-                let written = lz4_flex::block::decompress_into(&data[4..], &mut out)
-                    .map_err(|e| AssetRegistryError::Import(e.to_string()))?;
-                if written != expected_size {
-                    return Err(AssetRegistryError::Import(format!(
-                        "lz4 asset size mismatch: expected {expected_size}, decoded {written}"
-                    )));
-                }
-                Ok(out)
-            }
-            #[cfg(all(not(target_arch = "wasm32"), feature = "zstd"))]
-            GroupCompression::Zstd => {
-                use std::io::Read;
-
-                let mut decoder = zstd::stream::read::Decoder::new(std::io::Cursor::new(data))
-                    .map_err(AssetRegistryError::Io)?;
-                let limit = expected_size.checked_add(1).ok_or_else(|| {
-                    AssetRegistryError::Import("asset size limit overflow".to_string())
-                })?;
-                let mut out = Vec::new();
-                out.try_reserve_exact(limit).map_err(|e| {
-                    AssetRegistryError::Import(format!("asset output allocation failed: {e}"))
-                })?;
-                let mut limited = (&mut decoder).take(limit as u64);
-                limited
-                    .read_to_end(&mut out)
-                    .map_err(AssetRegistryError::Io)?;
-                if out.len() != expected_size {
-                    return Err(AssetRegistryError::Import(format!(
-                        "zstd asset size mismatch: expected {expected_size}, decoded {}",
-                        out.len()
-                    )));
-                }
-                Ok(out)
-            }
-            #[cfg(not(all(not(target_arch = "wasm32"), feature = "zstd")))]
-            GroupCompression::Zstd => Err(AssetRegistryError::Import(
-                "zstd-compressed asset groups are not enabled for this build".to_string(),
-            )),
+impl AssetGroupCompressionV1 {
+    fn from_tag(tag: u8) -> Result<Self, AssetRegistryError> {
+        match tag {
+            0 => Ok(Self::None),
+            1 => Ok(Self::Lz4),
+            2 => Ok(Self::Zstd),
+            _ => Err(format_error(format!(
+                "asset group V1 has unknown compression tag {tag}"
+            ))),
         }
     }
 }
 
-fn reserve_zeroed(size: usize) -> Result<Vec<u8>, AssetRegistryError> {
-    let mut out = Vec::new();
-    out.try_reserve_exact(size)
-        .map_err(|e| AssetRegistryError::Import(format!("asset output allocation failed: {e}")))?;
-    out.resize(size, 0);
-    Ok(out)
-}
-
-// ---------------------------------------------------------------------------
-// Binary constants
-// ---------------------------------------------------------------------------
-
-const MAGIC: [u8; 4] = *b"AGRP";
-const VERSION: u32 = 1;
-
-// Header layout (on-wire, not a repr(C) struct):
-//   magic:        4 bytes
-//   version:      4 bytes (LE u32)
-//   asset_count:  4 bytes (LE u32)
-//   compression:  1 byte
-//   Total:       13 bytes
-
-const HEADER_SIZE: usize = 13;
-
-// AssetRecord layout (on-wire):
-//   asset_id:           16 bytes
-//   offset:              8 bytes (LE u64)
-//   compressed_size:     4 bytes (LE u32)
-//   uncompressed_size:   4 bytes (LE u32)
-//   Total:              32 bytes
-
-const RECORD_SIZE: usize = 32;
-const MAX_ASSET_RECORDS: usize = 1_000_000;
-const MAX_ASSET_BLOB_SIZE: usize = 512 * 1024 * 1024;
-
-// ---------------------------------------------------------------------------
-// AssetRecord
-// ---------------------------------------------------------------------------
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct AssetRecord {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AssetGroupRecordV1 {
     pub asset_id: AssetId,
     pub offset: u64,
     pub compressed_size: u32,
-    pub uncompressed_size: u32,
+    payload_start: usize,
 }
-
-// ---------------------------------------------------------------------------
-// GroupPacker
-// ---------------------------------------------------------------------------
-
-pub struct GroupPacker {
-    compression: GroupCompression,
-    entries: Vec<(AssetId, Vec<u8>)>,
-}
-
-impl GroupPacker {
-    pub fn new(compression: GroupCompression) -> Self {
-        GroupPacker {
-            compression,
-            entries: Vec::new(),
-        }
-    }
-
-    pub fn add(&mut self, id: AssetId, data: Vec<u8>) {
-        self.entries.push((id, data));
-    }
-
-    pub fn pack(&self) -> Vec<u8> {
-        let asset_count = self.entries.len() as u32;
-
-        // Compress each blob first so we know sizes and offsets.
-        let mut compressed_blobs: Vec<Vec<u8>> = Vec::with_capacity(self.entries.len());
-        for (_id, data) in &self.entries {
-            // pack() does not return an error; compression failures fall back to
-            // uncompressed data (should not happen in practice).
-            let blob = self
-                .compression
-                .compress(data)
-                .unwrap_or_else(|_| data.clone());
-            compressed_blobs.push(blob);
-        }
-
-        // Calculate the data section base offset (after header + all records).
-        let records_base = HEADER_SIZE + (self.entries.len() * RECORD_SIZE);
-
-        let mut buf: Vec<u8> = Vec::new();
-
-        // Write header.
-        buf.extend_from_slice(&MAGIC);
-        buf.extend_from_slice(&VERSION.to_le_bytes());
-        buf.extend_from_slice(&asset_count.to_le_bytes());
-        buf.push(self.compression as u8);
-
-        // Write records, computing offsets into the data section.
-        let mut data_offset: u64 = 0;
-        for (i, (id, raw)) in self.entries.iter().enumerate() {
-            let compressed = &compressed_blobs[i];
-            let compressed_size = compressed.len() as u32;
-            let uncompressed_size = raw.len() as u32;
-            let file_offset = (records_base as u64) + data_offset;
-
-            buf.extend_from_slice(id.uuid().as_bytes());
-            buf.extend_from_slice(&file_offset.to_le_bytes());
-            buf.extend_from_slice(&compressed_size.to_le_bytes());
-            buf.extend_from_slice(&uncompressed_size.to_le_bytes());
-
-            data_offset += compressed_size as u64;
-        }
-
-        // Write data blobs.
-        for blob in &compressed_blobs {
-            buf.extend_from_slice(blob);
-        }
-
-        buf
-    }
-}
-
-// ---------------------------------------------------------------------------
-// GroupFile
-// ---------------------------------------------------------------------------
 
 #[derive(Debug)]
-pub struct GroupFile {
-    records: Vec<AssetRecord>,
-    data: Vec<u8>,
-    compression: GroupCompression,
+pub struct EncodedAssetGroupV1 {
+    bytes: Vec<u8>,
+    records: Vec<AssetGroupRecordV1>,
 }
 
-impl GroupFile {
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, AssetRegistryError> {
-        if bytes.len() < HEADER_SIZE {
-            return Err(AssetRegistryError::Import(
-                "group file too short to contain header".to_string(),
-            ));
-        }
-
-        let magic: [u8; 4] = bytes[0..4].try_into().unwrap();
-        if magic != MAGIC {
-            return Err(AssetRegistryError::Import(format!(
-                "invalid group magic: expected {:?}, got {:?}",
-                MAGIC, magic
-            )));
-        }
-
-        let version = u32::from_le_bytes(bytes[4..8].try_into().unwrap());
-        if version != VERSION {
-            return Err(AssetRegistryError::Import(format!(
-                "unsupported group version: {version}"
-            )));
-        }
-
-        let asset_count = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
-        if asset_count > MAX_ASSET_RECORDS {
-            return Err(AssetRegistryError::Import(format!(
-                "group file declares too many asset records: {asset_count}"
-            )));
-        }
-        let compression_byte = bytes[12];
-        let compression = GroupCompression::from_u8(compression_byte).ok_or_else(|| {
-            AssetRegistryError::Import(format!("unknown compression byte: {compression_byte}"))
-        })?;
-
-        let record_bytes = asset_count.checked_mul(RECORD_SIZE).ok_or_else(|| {
-            AssetRegistryError::Import("group record table size overflow".to_string())
-        })?;
-        let records_end = HEADER_SIZE.checked_add(record_bytes).ok_or_else(|| {
-            AssetRegistryError::Import("group record table offset overflow".to_string())
-        })?;
-        if bytes.len() < records_end {
-            return Err(AssetRegistryError::Import(
-                "group file truncated in record table".to_string(),
-            ));
-        }
-
-        let mut records = Vec::with_capacity(asset_count);
-        for i in 0..asset_count {
-            let base = HEADER_SIZE + i * RECORD_SIZE;
-            let id_bytes: [u8; 16] = bytes[base..base + 16].try_into().unwrap();
-            let uuid = Uuid::from_bytes(id_bytes);
-            let asset_id = AssetId::from_uuid(uuid);
-            let offset = u64::from_le_bytes(bytes[base + 16..base + 24].try_into().unwrap());
-            let compressed_size =
-                u32::from_le_bytes(bytes[base + 24..base + 28].try_into().unwrap());
-            let uncompressed_size =
-                u32::from_le_bytes(bytes[base + 28..base + 32].try_into().unwrap());
-            if uncompressed_size as usize > MAX_ASSET_BLOB_SIZE {
-                return Err(AssetRegistryError::Import(format!(
-                    "asset record {i} declares an oversized uncompressed blob"
-                )));
-            }
-            let start = usize::try_from(offset).map_err(|_| {
-                AssetRegistryError::Import(format!(
-                    "asset record {i} offset does not fit this platform"
-                ))
-            })?;
-            if start < records_end {
-                return Err(AssetRegistryError::Import(format!(
-                    "asset record {i} points into the group header or record table"
-                )));
-            }
-            let end = start.checked_add(compressed_size as usize).ok_or_else(|| {
-                AssetRegistryError::Import(format!("asset record {i} byte range overflows"))
-            })?;
-            if end > bytes.len() {
-                return Err(AssetRegistryError::Import(format!(
-                    "asset record {i} byte range exceeds group file length"
-                )));
-            }
-            records.push(AssetRecord {
-                asset_id,
-                offset,
-                compressed_size,
-                uncompressed_size,
-            });
-        }
-
-        Ok(GroupFile {
-            records,
-            data: bytes.to_vec(),
-            compression,
-        })
+impl EncodedAssetGroupV1 {
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.bytes
     }
 
-    pub fn extract(&self, id: AssetId) -> Option<Vec<u8>> {
-        let record = self.records.iter().find(|r| r.asset_id == id)?;
-        let start = usize::try_from(record.offset).ok()?;
-        let end = start.checked_add(record.compressed_size as usize)?;
-        if end > self.data.len() {
-            return None;
-        }
-        let compressed_slice = &self.data[start..end];
-        self.compression
-            .decompress(compressed_slice, record.uncompressed_size as usize)
-            .ok()
+    pub fn into_bytes(self) -> Vec<u8> {
+        self.bytes
     }
 
-    pub fn records(&self) -> &[AssetRecord] {
+    pub fn records(&self) -> &[AssetGroupRecordV1] {
         &self.records
     }
 }
 
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
+pub fn encode_asset_group_v1(
+    compression: AssetGroupCompressionV1,
+    assets: &[(AssetId, &[u8])],
+) -> Result<EncodedAssetGroupV1, AssetRegistryError> {
+    validate_record_count(assets.len())?;
+
+    let mut seen_ids = HashSet::with_capacity(assets.len());
+    let mut encoded_len = HEADER_LEN;
+    for (asset_id, encoded_payload) in assets {
+        if !seen_ids.insert(*asset_id) {
+            return Err(format_error(format!(
+                "asset group V1 contains duplicate asset ID {asset_id}"
+            )));
+        }
+        validate_payload_len(*asset_id, encoded_payload.len())?;
+        encoded_len = encoded_len
+            .checked_add(RECORD_HEADER_LEN)
+            .and_then(|len| len.checked_add(encoded_payload.len()))
+            .ok_or_else(|| format_error("asset group V1 size overflows"))?;
+    }
+
+    let asset_count = u32::try_from(assets.len())
+        .map_err(|_| format_error("asset group V1 record count does not fit u32"))?;
+    let mut bytes = Vec::new();
+    bytes
+        .try_reserve_exact(encoded_len)
+        .map_err(|error| format_error(format!("asset group V1 allocation failed: {error}")))?;
+    bytes.extend_from_slice(&ASSET_GROUP_MAGIC);
+    bytes.extend_from_slice(&ASSET_GROUP_V1.to_le_bytes());
+    bytes.extend_from_slice(&asset_count.to_le_bytes());
+    bytes.push(compression as u8);
+
+    let mut records = Vec::with_capacity(assets.len());
+    for (asset_id, encoded_payload) in assets {
+        let record_start = bytes.len();
+        let offset = u64::try_from(record_start - HEADER_LEN)
+            .map_err(|_| format_error("asset group V1 record offset does not fit u64"))?;
+        let compressed_size = u32::try_from(encoded_payload.len())
+            .map_err(|_| format_error("asset group V1 payload length does not fit u32"))?;
+
+        bytes.extend_from_slice(asset_id.uuid().as_bytes());
+        bytes.extend_from_slice(&compressed_size.to_le_bytes());
+        let payload_start = bytes.len();
+        bytes.extend_from_slice(encoded_payload);
+        records.push(AssetGroupRecordV1 {
+            asset_id: *asset_id,
+            offset,
+            compressed_size,
+            payload_start,
+        });
+    }
+
+    Ok(EncodedAssetGroupV1 { bytes, records })
+}
+
+#[derive(Debug)]
+pub struct AssetGroupV1<'a> {
+    bytes: &'a [u8],
+    compression: AssetGroupCompressionV1,
+    records: Vec<AssetGroupRecordV1>,
+}
+
+impl<'a> AssetGroupV1<'a> {
+    pub fn from_bytes(bytes: &'a [u8]) -> Result<Self, AssetRegistryError> {
+        if bytes.len() < HEADER_LEN {
+            return Err(format_error("asset group V1 is shorter than its header"));
+        }
+        if bytes[0..4] != ASSET_GROUP_MAGIC {
+            return Err(format_error("asset group V1 has invalid magic"));
+        }
+
+        let version = read_u32(bytes, 4)?;
+        if version != ASSET_GROUP_V1 {
+            return Err(AssetRegistryError::UnsupportedSchema {
+                kind: "asset group",
+                version,
+            });
+        }
+
+        let record_count = usize::try_from(read_u32(bytes, 8)?)
+            .map_err(|_| format_error("asset group V1 record count does not fit usize"))?;
+        validate_record_count(record_count)?;
+        let minimum_len = record_count
+            .checked_mul(RECORD_HEADER_LEN)
+            .and_then(|len| HEADER_LEN.checked_add(len))
+            .ok_or_else(|| format_error("asset group V1 minimum size overflows"))?;
+        if minimum_len > bytes.len() {
+            return Err(format_error(
+                "asset group V1 is too short for its declared record count",
+            ));
+        }
+        let compression = AssetGroupCompressionV1::from_tag(bytes[12])?;
+        let mut records = Vec::with_capacity(record_count);
+        let mut seen_ids = HashSet::with_capacity(record_count);
+        let mut cursor = HEADER_LEN;
+
+        for index in 0..record_count {
+            let record_end = cursor
+                .checked_add(RECORD_HEADER_LEN)
+                .ok_or_else(|| format_error("asset group V1 record header overflows"))?;
+            if record_end > bytes.len() {
+                return Err(format_error(format!(
+                    "asset group V1 record {index} header is truncated"
+                )));
+            }
+
+            let id_bytes: [u8; 16] = bytes[cursor..cursor + 16]
+                .try_into()
+                .map_err(|_| format_error("asset group V1 asset ID is truncated"))?;
+            let asset_id = AssetId::from_uuid(Uuid::from_bytes(id_bytes));
+            if !seen_ids.insert(asset_id) {
+                return Err(format_error(format!(
+                    "asset group V1 contains duplicate asset ID {asset_id}"
+                )));
+            }
+            let compressed_size = read_u32(bytes, cursor + 16)?;
+            validate_payload_len(asset_id, compressed_size as usize)?;
+            let payload_start = record_end;
+            let payload_end = payload_start
+                .checked_add(compressed_size as usize)
+                .ok_or_else(|| format_error("asset group V1 payload range overflows"))?;
+            if payload_end > bytes.len() {
+                return Err(format_error(format!(
+                    "asset group V1 record {index} payload is truncated"
+                )));
+            }
+            let offset = u64::try_from(cursor - HEADER_LEN)
+                .map_err(|_| format_error("asset group V1 record offset does not fit u64"))?;
+            records.push(AssetGroupRecordV1 {
+                asset_id,
+                offset,
+                compressed_size,
+                payload_start,
+            });
+            cursor = payload_end;
+        }
+
+        if cursor != bytes.len() {
+            return Err(format_error(format!(
+                "asset group V1 has {} trailing bytes",
+                bytes.len() - cursor
+            )));
+        }
+
+        Ok(Self {
+            bytes,
+            compression,
+            records,
+        })
+    }
+
+    pub fn compression(&self) -> AssetGroupCompressionV1 {
+        self.compression
+    }
+
+    pub fn records(&self) -> &[AssetGroupRecordV1] {
+        &self.records
+    }
+
+    pub fn record(&self, asset_id: AssetId) -> Option<&AssetGroupRecordV1> {
+        self.records
+            .iter()
+            .find(|record| record.asset_id == asset_id)
+    }
+
+    pub fn encoded_asset(&self, asset_id: AssetId) -> Option<&'a [u8]> {
+        let record = self.record(asset_id)?;
+        let payload_end = record
+            .payload_start
+            .checked_add(record.compressed_size as usize)?;
+        self.bytes.get(record.payload_start..payload_end)
+    }
+}
+
+fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, AssetRegistryError> {
+    let end = offset
+        .checked_add(4)
+        .ok_or_else(|| format_error("asset group V1 integer offset overflows"))?;
+    let encoded = bytes
+        .get(offset..end)
+        .ok_or_else(|| format_error("asset group V1 integer is truncated"))?;
+    let encoded: [u8; 4] = encoded
+        .try_into()
+        .map_err(|_| format_error("asset group V1 integer has invalid width"))?;
+    Ok(u32::from_le_bytes(encoded))
+}
+
+fn validate_record_count(count: usize) -> Result<(), AssetRegistryError> {
+    if count > MAX_RECORDS {
+        return Err(format_error(format!(
+            "asset group V1 declares {count} records; maximum is {MAX_RECORDS}"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_payload_len(asset_id: AssetId, len: usize) -> Result<(), AssetRegistryError> {
+    if len > MAX_ENCODED_ASSET_LEN {
+        return Err(format_error(format!(
+            "asset group V1 payload for {asset_id} is {len} bytes; maximum is {MAX_ENCODED_ASSET_LEN}"
+        )));
+    }
+    Ok(())
+}
+
+fn format_error(message: impl Into<String>) -> AssetRegistryError {
+    AssetRegistryError::Import(message.into())
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn make_id() -> AssetId {
-        AssetId::new()
+    #[test]
+    fn compact_v1_round_trip_preserves_records_and_payloads() {
+        let first = AssetId::new();
+        let second = AssetId::new();
+        let first_payload = b"first".as_slice();
+        let second_payload = b"second".as_slice();
+        let encoded = encode_asset_group_v1(
+            AssetGroupCompressionV1::None,
+            &[(first, first_payload), (second, second_payload)],
+        )
+        .unwrap();
+
+        assert_eq!(&encoded.as_bytes()[..4], b"AGRP");
+        assert_eq!(encoded.records()[0].offset, 0);
+        assert_eq!(encoded.records()[1].offset, 20 + first_payload.len() as u64);
+
+        let parsed = AssetGroupV1::from_bytes(encoded.as_bytes()).unwrap();
+        assert_eq!(parsed.compression(), AssetGroupCompressionV1::None);
+        assert_eq!(parsed.records(), encoded.records());
+        assert_eq!(parsed.encoded_asset(first), Some(first_payload));
+        assert_eq!(parsed.encoded_asset(second), Some(second_payload));
     }
 
     #[test]
-    fn round_trip_none_compression() {
-        let id = make_id();
-        let data = b"hello world".to_vec();
-
-        let mut packer = GroupPacker::new(GroupCompression::None);
-        packer.add(id, data.clone());
-        let packed = packer.pack();
-
-        let group = GroupFile::from_bytes(&packed).expect("from_bytes failed");
-        let extracted = group.extract(id).expect("extract failed");
-        assert_eq!(extracted, data);
+    fn empty_compact_v1_group_is_valid() {
+        let encoded = encode_asset_group_v1(AssetGroupCompressionV1::None, &[]).unwrap();
+        let parsed = AssetGroupV1::from_bytes(encoded.as_bytes()).unwrap();
+        assert!(parsed.records().is_empty());
     }
 
     #[test]
-    fn round_trip_lz4_compression() {
-        let id = make_id();
-        let data: Vec<u8> = (0u8..=255).cycle().take(4096).collect();
-
-        let mut packer = GroupPacker::new(GroupCompression::Lz4);
-        packer.add(id, data.clone());
-        let packed = packer.pack();
-
-        let group = GroupFile::from_bytes(&packed).expect("from_bytes failed");
-        let extracted = group.extract(id).expect("extract failed");
-        assert_eq!(extracted, data);
-    }
-
-    #[cfg(all(not(target_arch = "wasm32"), feature = "zstd"))]
-    #[test]
-    fn round_trip_zstd_compression() {
-        let id = make_id();
-        let data: Vec<u8> = b"zstd test data repeated "
-            .iter()
-            .cycle()
-            .copied()
-            .take(4096)
-            .collect();
-
-        let mut packer = GroupPacker::new(GroupCompression::Zstd);
-        packer.add(id, data.clone());
-        let packed = packer.pack();
-
-        let group = GroupFile::from_bytes(&packed).expect("from_bytes failed");
-        let extracted = group.extract(id).expect("extract failed");
-        assert_eq!(extracted, data);
+    fn compact_v1_rejects_truncated_payload() {
+        let id = AssetId::new();
+        let encoded =
+            encode_asset_group_v1(AssetGroupCompressionV1::None, &[(id, b"data")]).unwrap();
+        let truncated = &encoded.as_bytes()[..encoded.as_bytes().len() - 1];
+        let error = AssetGroupV1::from_bytes(truncated).unwrap_err().to_string();
+        assert!(error.contains("payload is truncated"));
     }
 
     #[test]
-    fn from_bytes_validates_magic() {
-        let mut bad = b"BADM".to_vec();
-        bad.extend_from_slice(&1u32.to_le_bytes());
-        bad.extend_from_slice(&0u32.to_le_bytes());
-        bad.push(0);
-
-        let result = GroupFile::from_bytes(&bad);
-        assert!(result.is_err());
-        let msg = result.unwrap_err().to_string();
-        assert!(msg.contains("magic"));
+    fn compact_v1_rejects_trailing_bytes() {
+        let mut bytes = encode_asset_group_v1(AssetGroupCompressionV1::None, &[])
+            .unwrap()
+            .into_bytes();
+        bytes.push(0);
+        let error = AssetGroupV1::from_bytes(&bytes).unwrap_err().to_string();
+        assert!(error.contains("trailing bytes"));
     }
 
     #[test]
-    fn extract_returns_none_for_unknown_id() {
-        let id = make_id();
-        let mut packer = GroupPacker::new(GroupCompression::None);
-        packer.add(id, b"data".to_vec());
-        let packed = packer.pack();
-
-        let group = GroupFile::from_bytes(&packed).expect("from_bytes failed");
-        let unknown = make_id();
-        assert!(group.extract(unknown).is_none());
-    }
-
-    #[test]
-    fn multiple_assets_extract_each() {
-        let ids: Vec<AssetId> = (0..5).map(|_| make_id()).collect();
-        let payloads: Vec<Vec<u8>> = (0u8..5).map(|i| vec![i; (i as usize + 1) * 100]).collect();
-
-        let mut packer = GroupPacker::new(GroupCompression::None);
-        for (id, data) in ids.iter().zip(payloads.iter()) {
-            packer.add(*id, data.clone());
-        }
-        let packed = packer.pack();
-
-        let group = GroupFile::from_bytes(&packed).expect("from_bytes failed");
-        for (id, expected) in ids.iter().zip(payloads.iter()) {
-            let got = group.extract(*id).expect("extract failed");
-            assert_eq!(&got, expected);
-        }
-    }
-
-    #[test]
-    fn empty_group_produces_valid_file() {
-        let packer = GroupPacker::new(GroupCompression::None);
-        let packed = packer.pack();
-
-        let group = GroupFile::from_bytes(&packed).expect("from_bytes failed");
-        assert_eq!(group.records().len(), 0);
-    }
-
-    #[test]
-    fn from_bytes_rejects_record_range_past_end() {
-        let id = make_id();
-        let mut bytes = Vec::new();
-        bytes.extend_from_slice(&MAGIC);
-        bytes.extend_from_slice(&VERSION.to_le_bytes());
-        bytes.extend_from_slice(&1u32.to_le_bytes());
-        bytes.push(GroupCompression::None as u8);
-        bytes.extend_from_slice(id.uuid().as_bytes());
-        bytes.extend_from_slice(&(HEADER_SIZE as u64 + RECORD_SIZE as u64).to_le_bytes());
-        bytes.extend_from_slice(&10u32.to_le_bytes());
-        bytes.extend_from_slice(&10u32.to_le_bytes());
-        bytes.extend_from_slice(&[1, 2, 3]);
-
-        let err = GroupFile::from_bytes(&bytes).unwrap_err().to_string();
-        assert!(err.contains("exceeds group file length"));
-    }
-
-    #[test]
-    fn from_bytes_rejects_record_pointing_into_header() {
-        let id = make_id();
-        let mut bytes = Vec::new();
-        bytes.extend_from_slice(&MAGIC);
-        bytes.extend_from_slice(&VERSION.to_le_bytes());
-        bytes.extend_from_slice(&1u32.to_le_bytes());
-        bytes.push(GroupCompression::None as u8);
-        bytes.extend_from_slice(id.uuid().as_bytes());
-        bytes.extend_from_slice(&0u64.to_le_bytes());
-        bytes.extend_from_slice(&0u32.to_le_bytes());
-        bytes.extend_from_slice(&0u32.to_le_bytes());
-
-        let err = GroupFile::from_bytes(&bytes).unwrap_err().to_string();
-        assert!(err.contains("header or record table"));
-    }
-
-    #[test]
-    fn extract_rejects_uncompressed_size_mismatch() {
-        let id = make_id();
-        let mut packer = GroupPacker::new(GroupCompression::None);
-        packer.add(id, b"data".to_vec());
-        let mut packed = packer.pack();
-
-        // First record's uncompressed_size field.
-        let size_offset = HEADER_SIZE + 16 + 8 + 4;
-        packed[size_offset..size_offset + 4].copy_from_slice(&999u32.to_le_bytes());
-
-        let group = GroupFile::from_bytes(&packed).expect("range is still valid");
-        assert!(group.extract(id).is_none());
-    }
-
-    #[test]
-    fn extract_rejects_lz4_prepended_size_mismatch() {
-        let id = make_id();
-        let mut packer = GroupPacker::new(GroupCompression::Lz4);
-        packer.add(id, b"data".to_vec());
-        let mut packed = packer.pack();
-
-        let data_offset = HEADER_SIZE + RECORD_SIZE;
-        packed[data_offset..data_offset + 4].copy_from_slice(&999u32.to_le_bytes());
-
-        let group = GroupFile::from_bytes(&packed).expect("range is still valid");
-        assert!(group.extract(id).is_none());
-    }
-
-    #[test]
-    fn from_bytes_rejects_oversized_uncompressed_blob() {
-        let id = make_id();
-        let mut bytes = Vec::new();
-        bytes.extend_from_slice(&MAGIC);
-        bytes.extend_from_slice(&VERSION.to_le_bytes());
-        bytes.extend_from_slice(&1u32.to_le_bytes());
-        bytes.push(GroupCompression::None as u8);
-        bytes.extend_from_slice(id.uuid().as_bytes());
-        bytes.extend_from_slice(&(HEADER_SIZE as u64 + RECORD_SIZE as u64).to_le_bytes());
-        bytes.extend_from_slice(&0u32.to_le_bytes());
-        bytes.extend_from_slice(&((MAX_ASSET_BLOB_SIZE as u32) + 1).to_le_bytes());
-
-        let err = GroupFile::from_bytes(&bytes).unwrap_err().to_string();
-        assert!(err.contains("oversized"));
-    }
-
-    #[test]
-    fn large_data_lz4_round_trip() {
-        let id = make_id();
-        // 1 MB of repeating pattern -- highly compressible.
-        let data: Vec<u8> = b"ACACIA_ENGINE_TEST_PATTERN_"
-            .iter()
-            .cycle()
-            .copied()
-            .take(1024 * 1024)
-            .collect();
-
-        let mut packer = GroupPacker::new(GroupCompression::Lz4);
-        packer.add(id, data.clone());
-        let packed = packer.pack();
-
-        let group = GroupFile::from_bytes(&packed).expect("from_bytes failed");
-        let extracted = group.extract(id).expect("extract failed");
-        assert_eq!(extracted, data);
-    }
-
-    #[test]
-    fn compression_reduces_size_for_compressible_data() {
-        let id = make_id();
-        let data: Vec<u8> = b"AAAAAAAAAA".iter().cycle().copied().take(10_000).collect();
-
-        let mut packer_none = GroupPacker::new(GroupCompression::None);
-        packer_none.add(id, data.clone());
-        let none_packed = packer_none.pack();
-
-        let mut packer_lz4 = GroupPacker::new(GroupCompression::Lz4);
-        packer_lz4.add(id, data.clone());
-        let lz4_packed = packer_lz4.pack();
-
-        assert!(
-            lz4_packed.len() < none_packed.len(),
-            "LZ4 pack ({}) should be smaller than uncompressed ({})",
-            lz4_packed.len(),
-            none_packed.len()
-        );
+    fn compact_v1_rejects_duplicate_asset_ids() {
+        let id = AssetId::new();
+        let error = encode_asset_group_v1(
+            AssetGroupCompressionV1::None,
+            &[(id, b"first"), (id, b"second")],
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("duplicate asset ID"));
     }
 }

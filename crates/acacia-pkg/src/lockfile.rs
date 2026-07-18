@@ -2,7 +2,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::PkgError;
 
+pub const LOCKFILE_V1: u32 = 1;
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct Lockfile {
     pub version: u32,
     #[serde(rename = "package", default)]
@@ -10,6 +13,7 @@ pub struct Lockfile {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct LockfileEntry {
     pub name: String,
     pub version: String,
@@ -22,16 +26,20 @@ pub struct LockfileEntry {
 impl Lockfile {
     pub fn new() -> Self {
         Self {
-            version: 1,
+            version: LOCKFILE_V1,
             packages: Vec::new(),
         }
     }
 
     pub fn from_toml(s: &str) -> Result<Self, PkgError> {
-        toml::from_str(s).map_err(|e| PkgError::LockfileParseError(e.to_string()))
+        let lockfile: Self =
+            toml::from_str(s).map_err(|e| PkgError::LockfileParseError(e.to_string()))?;
+        lockfile.require_v1()?;
+        Ok(lockfile)
     }
 
     pub fn to_toml(&self) -> Result<String, PkgError> {
+        self.require_v1()?;
         let mut lockfile = self.clone();
         lockfile.packages.sort_by(|a, b| a.name.cmp(&b.name));
         for entry in &mut lockfile.packages {
@@ -47,6 +55,16 @@ impl Lockfile {
     pub fn remove(&mut self, name: &str) {
         self.packages.retain(|e| e.name != name);
     }
+
+    fn require_v1(&self) -> Result<(), PkgError> {
+        if self.version == LOCKFILE_V1 {
+            return Ok(());
+        }
+        Err(PkgError::LockfileParseError(format!(
+            "lockfile version {} is unsupported; expected v1",
+            self.version
+        )))
+    }
 }
 
 impl Default for Lockfile {
@@ -61,7 +79,7 @@ mod tests {
 
     fn three_package_fixture() -> Lockfile {
         Lockfile {
-            version: 1,
+            version: LOCKFILE_V1,
             packages: vec![
                 LockfileEntry {
                     name: "pixel-fx".into(),
@@ -140,6 +158,36 @@ mod tests {
         lockfile.remove("pixel-fx");
         assert!(lockfile.find("pixel-fx").is_none());
         assert_eq!(lockfile.packages.len(), 2);
+    }
+
+    #[test]
+    fn rejects_unsupported_lockfile_versions() {
+        let input = format!("version = {}\n", u32::MAX);
+        let error = Lockfile::from_toml(&input).unwrap_err();
+        assert!(error.to_string().contains("expected v1"));
+
+        let mut lockfile = Lockfile::new();
+        lockfile.version = u32::MAX;
+        let error = lockfile.to_toml().unwrap_err();
+        assert!(error.to_string().contains("expected v1"));
+    }
+
+    #[test]
+    fn v1_shape_rejects_unknown_fields() {
+        assert!(Lockfile::from_toml("version = 1\n").is_ok());
+        assert!(Lockfile::from_toml("version = 1\nunexpected = true\n").is_err());
+
+        let entry_with_unknown_field = r#"
+version = 1
+
+[[package]]
+name = "pixel-fx"
+version = "0.3.1"
+source = "git+https://github.com/studio-acacia/pixel-fx?tag=v0.3.1"
+commit = "a1b2c3"
+unexpected = true
+"#;
+        assert!(Lockfile::from_toml(entry_with_unknown_field).is_err());
     }
 
     #[test]

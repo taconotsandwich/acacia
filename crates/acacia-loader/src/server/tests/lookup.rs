@@ -1,0 +1,351 @@
+#[test]
+fn load_by_key_untyped_accepts_exact_project_asset_key() {
+    let id = AssetId::new();
+    let toml_str = format!(
+        r#"
+schema = 1
+
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 5
+keys = ["project://assets/ui/chrome/title-background.png"]
+"#,
+    );
+
+    let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
+    let mut provider = MemoryProvider::new();
+    provider.insert(id, b"hello".to_vec());
+
+    let mut server = AssetServer::new();
+    server.register_loader(TextLoader);
+    server.add_catalog(catalog);
+    server.add_provider(provider);
+
+    let handle = server
+        .load_by_key_untyped("project://assets/ui/chrome/title-background.png")
+        .unwrap();
+
+    assert_eq!(handle.id(), id);
+}
+
+#[test]
+fn load_missing_catalog_entry_fails() {
+    let mut server = AssetServer::new();
+    server.register_loader(TextLoader);
+
+    let handle = server.load::<TextAsset>(AssetId::new());
+    assert_eq!(handle.state(), HandleState::Failed);
+}
+
+#[test]
+fn get_handle_returns_existing() {
+    let mut server = AssetServer::new();
+    server.register_loader(TextLoader);
+
+    let id = AssetId::new();
+    server.load_from_bytes::<TextAsset>(id, b"hi");
+
+    let handle = server.get_handle::<TextAsset>(id).expect("should exist");
+    assert_eq!(handle.id(), id);
+}
+
+#[test]
+fn get_handle_returns_none_for_unknown() {
+    let server = AssetServer::new();
+    assert!(server.get_handle::<TextAsset>(AssetId::new()).is_none());
+}
+
+#[test]
+fn entry_ids_matching_filters_catalog_entries_without_entry_clones() {
+    let text_id = AssetId::new();
+    let image_id = AssetId::new();
+    let override_id = AssetId::new();
+    let catalog_a = TomlCatalog::from_toml(&format!(
+        r#"
+schema = 1
+
+[[groups]]
+id = 1
+file = "group-a.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{text_id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 1
+uncompressed_size = 1
+keys = ["project://assets/text/a.txt"]
+labels = ["startup"]
+
+[[entries]]
+asset_id = "{image_id}"
+type_name = "Image"
+content_group = 1
+offset = 1
+compressed_size = 1
+uncompressed_size = 1
+keys = ["project://assets/image/a.png"]
+labels = ["startup"]
+
+[[entries]]
+asset_id = "{override_id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 2
+compressed_size = 1
+uncompressed_size = 1
+keys = ["project://assets/text/old.txt"]
+labels = ["startup"]
+"#,
+    ))
+    .unwrap();
+    let catalog_b = TomlCatalog::from_toml(&format!(
+        r#"
+schema = 1
+
+[[groups]]
+id = 2
+file = "group-b.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{override_id}"
+type_name = "Image"
+content_group = 2
+offset = 0
+compressed_size = 1
+uncompressed_size = 1
+keys = ["project://assets/image/override.png"]
+labels = ["startup"]
+"#,
+    ))
+    .unwrap();
+
+    let mut server = AssetServer::new();
+    server.add_catalog(catalog_a);
+    server.add_catalog(catalog_b);
+
+    let ids = server.entry_ids_matching(|entry| entry.type_name == "TextAsset");
+
+    assert_eq!(ids, vec![text_id]);
+}
+
+#[test]
+fn load_key_missing_key_returns_error() {
+    let server = AssetServer::new();
+    let result = server.load_key::<TextAsset>("nonexistent");
+    assert!(result.is_err());
+}
+
+#[test]
+fn failed_load_emits_failed_event() {
+    let server = AssetServer::new();
+    server.load_from_bytes::<TextAsset>(AssetId::new(), b"data");
+    let events = server.drain_events();
+    assert_eq!(events.len(), 1);
+    assert!(matches!(&events[0], AssetEvent::Failed { .. }));
+}
+
+#[test]
+fn drain_events_clears_queue() {
+    let mut server = AssetServer::new();
+    server.register_loader(TextLoader);
+    server.load_from_bytes::<TextAsset>(AssetId::new(), b"a");
+    server.load_from_bytes::<TextAsset>(AssetId::new(), b"b");
+
+    let events = server.drain_events();
+    assert_eq!(events.len(), 2);
+
+    let events = server.drain_events();
+    assert!(events.is_empty());
+}
+
+#[test]
+fn drain_events_preserves_pending_queue_capacity() {
+    let server = AssetServer::new();
+    {
+        let mut events = server.pending_events.lock().unwrap();
+        events.reserve(8);
+    }
+    let capacity = server.pending_events.lock().unwrap().capacity();
+
+    server.push_event_sync(AssetEvent::Removed { id: AssetId::new() });
+    let events = server.drain_events();
+
+    assert_eq!(events.len(), 1);
+    let pending = server.pending_events.lock().unwrap();
+    assert!(pending.is_empty());
+    assert_eq!(pending.capacity(), capacity);
+}
+
+#[test]
+fn drain_reload_requests_preserves_queue_capacity() {
+    let server = AssetServer::new();
+    {
+        let mut reloads = server.reload_requests.lock().unwrap();
+        reloads.reserve(8);
+    }
+    let capacity = server.reload_requests.lock().unwrap().capacity();
+
+    server.request_reload(AssetId::new(), b"new".to_vec());
+    let reloads = server.drain_reload_requests();
+
+    assert_eq!(reloads.len(), 1);
+    let pending = server.reload_requests.lock().unwrap();
+    assert!(pending.is_empty());
+    assert_eq!(pending.capacity(), capacity);
+}
+
+#[test]
+fn pending_dependency_cycle_ids_finds_only_pending_cycles() {
+    let a = AssetId::new();
+    let b = AssetId::new();
+    let c = AssetId::new();
+    let outside = AssetId::new();
+
+    let b_deps = [c];
+    let c_deps = [b];
+    let outside_deps = [a];
+    let cycles = pending_dependency_cycle_ids([
+        (a, &[][..]),
+        (b, &b_deps[..]),
+        (c, &c_deps[..]),
+        (outside, &outside_deps[..]),
+    ]);
+
+    assert!(!cycles.contains(&a));
+    assert!(cycles.contains(&b));
+    assert!(cycles.contains(&c));
+    assert!(!cycles.contains(&outside));
+}
+
+#[test]
+fn pending_dependency_cycle_ids_ignores_non_pending_dependencies() {
+    let a = AssetId::new();
+    let external = AssetId::new();
+    let deps = [external];
+
+    let cycles = pending_dependency_cycle_ids([(a, &deps[..])]);
+
+    assert!(cycles.is_empty());
+}
+
+#[test]
+fn id_to_path_resolves_through_catalog() {
+    let id = AssetId::new();
+    let toml_str = format!(
+        r#"
+schema = 1
+
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 5
+keys = ["project://assets/textures/hero.png"]
+"#,
+    );
+
+    let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
+    let mut server = AssetServer::new();
+    server.add_catalog(catalog);
+
+    assert_eq!(server.id_to_path(id), Some("textures/hero.png".to_string()));
+}
+
+#[test]
+fn type_name_for_id_resolves_through_catalog() {
+    let id = AssetId::new();
+    let toml_str = format!(
+        r#"
+schema = 1
+
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 5
+keys = ["project://assets/data/hero.txt"]
+"#,
+    );
+
+    let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
+    let mut server = AssetServer::new();
+    server.add_catalog(catalog);
+
+    assert_eq!(server.type_name_for_id(id), Some("TextAsset".to_string()));
+}
+
+#[test]
+fn id_to_path_returns_none_for_unknown() {
+    let server = AssetServer::new();
+    assert_eq!(server.id_to_path(AssetId::new()), None);
+}
+
+#[test]
+fn catalog_dependency_queries_use_entry_metadata() {
+    let parent_id = AssetId::new();
+    let child_id = AssetId::new();
+    let toml_str = format!(
+        r#"
+schema = 1
+
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{parent_id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 6
+uncompressed_size = 6
+keys = ["project://assets/parent.txt"]
+dependencies = ["{child_id}", "{child_id}"]
+
+[[entries]]
+asset_id = "{child_id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 5
+keys = ["project://assets/child.txt"]
+"#,
+    );
+
+    let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
+    let mut server = AssetServer::new();
+    server.add_catalog(catalog);
+
+    assert_eq!(server.dependencies_of(parent_id), vec![child_id]);
+    assert_eq!(server.dependents_of(child_id), vec![parent_id]);
+}
+

@@ -6,7 +6,7 @@ edition = "2021"
 [features]
 default = []
 http = ["dep:reqwest", "dep:ureq", "dep:webpki-root-certs"]
-zstd = ["acacia-asset/zstd", "dep:zstd"]
+zstd = ["dep:zstd"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }

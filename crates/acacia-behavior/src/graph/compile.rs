@@ -12,7 +12,7 @@ const MAX_REFERENCE_DEPTH: usize = 1024;
 pub enum GraphError {
     #[error("behavior graph blob has an unexpected magic header")]
     InvalidMagic,
-    #[error("unsupported behavior graph blob version {0}")]
+    #[error("unsupported behavior graph blob version {0}; expected v1")]
     UnsupportedVersion(u16),
     #[error("behavior graph blob ended unexpectedly")]
     UnexpectedEnd,

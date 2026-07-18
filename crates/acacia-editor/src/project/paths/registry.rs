@@ -1,5 +1,5 @@
 use acacia_asset::{
-    registry::{AssetRegistry, RegistryEntry},
+    registry::{AssetRegistry, RegistryEntry, REGISTRY_SCHEMA_V1},
     AssetKey,
 };
 use acacia_core::AssetId;
@@ -90,13 +90,17 @@ pub(in crate::project) fn remove_asset_entries_for_delete(
 
 #[derive(serde::Serialize)]
 struct RegistryFileWrite {
+    schema: u32,
     assets: Vec<RegistryEntry>,
 }
 
 pub(in crate::project) fn registry_from_entries(
     entries: Vec<RegistryEntry>,
 ) -> Result<AssetRegistry, EditorProjectError> {
-    let toml = toml::to_string(&RegistryFileWrite { assets: entries })
-        .map_err(acacia_asset::error::AssetRegistryError::from)?;
+    let toml = toml::to_string(&RegistryFileWrite {
+        schema: REGISTRY_SCHEMA_V1,
+        assets: entries,
+    })
+    .map_err(acacia_asset::error::AssetRegistryError::from)?;
     Ok(AssetRegistry::from_toml(&toml)?)
 }

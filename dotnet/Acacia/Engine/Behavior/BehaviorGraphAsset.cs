@@ -218,7 +218,7 @@ public sealed class BehaviorGraphAsset : AcaciaData
 internal static class BehaviorGraphBinary
 {
     private static readonly byte[] Magic = Encoding.ASCII.GetBytes("ACBG");
-    private const ushort Version = 1;
+    private const ushort BinaryV1 = 1;
 
     internal static byte[] Write(BehaviorGraphDescriptor descriptor, string? targetBrain)
     {
@@ -228,7 +228,7 @@ internal static class BehaviorGraphBinary
         using var writer = new BinaryWriter(stream, BehaviorGuards.StrictUtf8, leaveOpen: true);
 
         writer.Write(Magic);
-        writer.Write(Version);
+        writer.Write(BinaryV1);
         writer.Write((ushort)0);
 
         WriteNullableString(writer, targetBrain);
@@ -259,7 +259,7 @@ internal static class BehaviorGraphBinary
             }
 
             var version = reader.ReadUInt16();
-            if (version != Version)
+            if (version != BinaryV1)
             {
                 throw new InvalidDataException($"Unsupported behavior graph blob version '{version}'.");
             }

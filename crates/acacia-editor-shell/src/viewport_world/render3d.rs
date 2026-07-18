@@ -9,6 +9,7 @@ pub fn add_plugins(app: &mut App) {
     app.add_plugin(RenderGraphPlugin);
     app.add_plugin(GpuPlugin);
     app.add_plugin(UnlitPlugin);
+    #[cfg(feature = "editor-package-acacia-render3d")]
     app.add_plugin(acacia_line::LinePlugin);
 }
 

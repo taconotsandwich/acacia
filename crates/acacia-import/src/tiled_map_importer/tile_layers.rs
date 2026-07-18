@@ -46,13 +46,12 @@ pub(super) fn emit_tile_layer_data(
             // for this tileset's slice.
             let cell_count = tile_layer.data.len();
             let mut emitted_for_layer = 0usize;
-            for (ts_idx, ts) in tileset_infos.iter().enumerate() {
+            for ts in tileset_infos {
                 // Empty tilesets contribute no tile range.
                 if ts.tile_count == 0 {
                     continue;
                 }
 
-                let is_first_tileset = ts_idx == 0;
                 let mut tiles: Vec<Option<u16>> = Vec::with_capacity(cell_count);
                 let mut hits = 0usize;
 
@@ -108,14 +107,7 @@ pub(super) fn emit_tile_layer_data(
                     continue;
                 }
 
-                // Subasset key: first tileset keeps the legacy
-                // `tiledata/{layer_id}` key for backward compatibility;
-                // additional tilesets get `tiledata/{layer_id}/{first_gid}`.
-                let subasset_key = if is_first_tileset {
-                    format!("tiledata/{}", tile_layer.id)
-                } else {
-                    format!("tiledata/{}/{}", tile_layer.id, ts.first_gid)
-                };
+                let subasset_key = format!("tile_data/{}/{}", tile_layer.id, ts.first_gid);
                 let tile_data_id = ctx.subasset_id(&subasset_key);
 
                 let tile_data = TileData::from_tiles(tiles);
@@ -136,20 +128,8 @@ pub(super) fn emit_tile_layer_data(
                     dependencies: Vec::new(),
                 });
 
-                // Node naming: first tileset keeps the raw layer name so
-                // existing scenes that look up children by name still
-                // work. Additional tilesets get a deterministic
-                // `_ts{first_gid}` suffix that is stable across runs and
-                // sorts alphabetically (so directory listings stay
-                // predictable).
-                let (node_name, node_fragment) = if is_first_tileset {
-                    (tile_layer.name.clone(), format!("tile_layer/{layer_idx}"))
-                } else {
-                    (
-                        format!("{}_ts{}", tile_layer.name, ts.first_gid),
-                        format!("tile_layer/{layer_idx}/ts{}", ts.first_gid),
-                    )
-                };
+                let node_name = format!("{}_ts{}", tile_layer.name, ts.first_gid);
+                let node_fragment = format!("tile_layer/{layer_idx}/ts{}", ts.first_gid);
 
                 tile_layer_node_infos.push(TileLayerNodeInfo {
                     node_name,

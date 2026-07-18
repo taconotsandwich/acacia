@@ -330,8 +330,8 @@ fn removing_terrain_component_releases_gpu_slots() {
     );
 }
 
-/// Real GPU-backed regression test for the deferred slot-release queue
-/// introduced by the runtime/runtime-render split (commit 8694b438).
+/// Real GPU-backed regression test for the deferred slot-release queue across
+/// the runtime/runtime-render split.
 /// `despawn_orphaned_terrain_tiles_system` (`runtime`) has no
 /// dependency on `TerrainGpuStorage` (`runtime-render`), so instead of
 /// calling `TerrainGpuStorage::release_slot` directly when a tile

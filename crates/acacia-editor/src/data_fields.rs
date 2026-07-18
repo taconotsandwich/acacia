@@ -27,6 +27,7 @@ use serde::Deserialize;
 /// File name of the harvested data-asset manifest, written by shipped metadata extraction
 /// into the same `scripts-native` output directory as `behavior_manifest.json`.
 pub const DATA_MANIFEST_FILE: &str = "data_manifest.json";
+const DATA_MANIFEST_SCHEMA_V1: u32 = 1;
 
 /// One harvestable field on a data-asset type: the TOML key it reads/writes
 /// (the verbatim C# field name — the runtime looks fields up by that name with
@@ -100,7 +101,7 @@ impl DataAssetManifest {
     pub fn from_json(text: &str) -> Result<Self, DataManifestError> {
         let file: DataManifestFile =
             serde_json::from_str(text).map_err(|err| DataManifestError::Parse(err.to_string()))?;
-        if file.schema_version != 1 {
+        if file.schema_version != DATA_MANIFEST_SCHEMA_V1 {
             return Err(DataManifestError::UnsupportedVersion(file.schema_version));
         }
         let types = file
@@ -318,11 +319,12 @@ pub enum DataManifestError {
     #[error("data manifest is invalid: {0}")]
     Parse(String),
 
-    #[error("unsupported data manifest schema version {0}")]
+    #[error("unsupported data manifest schema version {0}; expected v1")]
     UnsupportedVersion(u32),
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct DataManifestFile {
     #[serde(rename = "schemaVersion")]
     schema_version: u32,
@@ -331,6 +333,7 @@ struct DataManifestFile {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct DataTypeRaw {
     #[serde(rename = "fullName")]
     full_name: String,
@@ -342,7 +345,10 @@ struct DataTypeRaw {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct DataFieldRaw {
+    #[serde(rename = "name")]
+    _name: String,
     #[serde(rename = "tomlKey")]
     toml_key: String,
     #[serde(rename = "type")]
@@ -451,6 +457,20 @@ mod tests {
     fn malformed_json_is_rejected() {
         let err = DataAssetManifest::from_json("not json").unwrap_err();
         assert!(matches!(err, DataManifestError::Parse(_)));
+    }
+
+    #[test]
+    fn fixed_v1_manifest_records_reject_unknown_fields() {
+        for json in [
+            r#"{"schemaVersion":1,"types":[],"unexpected":true}"#,
+            r#"{"schemaVersion":1,"types":[{"fullName":"G.Data","name":"Data","typeId":1,"fields":[],"unexpected":true}]}"#,
+            r#"{"schemaVersion":1,"types":[{"fullName":"G.Data","name":"Data","typeId":1,"fields":[{"name":"value","tomlKey":"value","type":{"kind":"i32"},"unexpected":true}]}]}"#,
+        ] {
+            assert!(matches!(
+                DataAssetManifest::from_json(json),
+                Err(DataManifestError::Parse(_))
+            ));
+        }
     }
 
     #[test]

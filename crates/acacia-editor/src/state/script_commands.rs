@@ -46,7 +46,7 @@ impl EditorState {
 
         // Enforce the script attach rule even off the picker path. A `general`
         // script attaches anywhere; an `AcaciaScript2D`/`AcaciaScript3D` needs a
-        // matching node. See `V1 node-dimensionality invariant` ("Scripts").
+        // matching node.
         let node_dim = self.nodes[index].dimension();
         let rule = self
             .script_behaviors

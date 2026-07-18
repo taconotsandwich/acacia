@@ -49,7 +49,7 @@ pub fn from_str(source: &str) -> Result<TiledTileset, TiledParseError> {
 
 pub fn from_tsj_str(json: &str) -> Result<TiledTileset, TiledParseError> {
     let value: Value = serde_json::from_str(json)?;
-    from_tsj_value(&value)
+    tsj::parse_value(&value, true)
 }
 
 pub fn from_tsx_str(xml: &str) -> Result<TiledTileset, TiledParseError> {
@@ -57,7 +57,7 @@ pub fn from_tsx_str(xml: &str) -> Result<TiledTileset, TiledParseError> {
 }
 
 pub(crate) fn from_tsj_value(value: &Value) -> Result<TiledTileset, TiledParseError> {
-    tsj::parse_value(value)
+    tsj::parse_value(value, false)
 }
 
 pub(crate) fn from_tsx_element(
@@ -175,6 +175,21 @@ pub(super) fn image_collection_error() -> TiledParseError {
     TiledParseError::Unsupported(
         "image-collection tilesets are not supported; use one top-level tileset image".to_string(),
     )
+}
+
+pub(super) fn validate_v1_version(field: &str, version: &str) -> Result<(), TiledParseError> {
+    let major = version
+        .split('.')
+        .next()
+        .and_then(|component| component.parse::<u32>().ok());
+    if major == Some(1) {
+        Ok(())
+    } else {
+        Err(TiledParseError::InvalidValue {
+            field: field.to_string(),
+            value: version.to_string(),
+        })
+    }
 }
 
 mod tsj;

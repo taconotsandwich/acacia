@@ -39,6 +39,12 @@ fn parse_property_value(
 }
 
 pub(crate) fn parse_object(v: &Value) -> Result<TiledObject, TiledParseError> {
+    if let Some(value) = v.get("type") {
+        return Err(TiledParseError::InvalidValue {
+            field: "object.type".to_string(),
+            value: value.to_string(),
+        });
+    }
     let id = v.get("id").and_then(|x| x.as_u64()).unwrap_or(0) as u32;
     let name = v
         .get("name")
@@ -46,8 +52,7 @@ pub(crate) fn parse_object(v: &Value) -> Result<TiledObject, TiledParseError> {
         .unwrap_or("")
         .to_string();
     let class = v
-        .get("type")
-        .or_else(|| v.get("class"))
+        .get("class")
         .and_then(|x| x.as_str())
         .unwrap_or("")
         .to_string();

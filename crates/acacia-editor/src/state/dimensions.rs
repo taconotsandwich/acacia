@@ -7,7 +7,7 @@ use acacia_api_desc::ComponentDimension;
 /// node has no transform component of any kind; a 2D node carries `transform_2d`;
 /// a 3D node carries `transform_3d`. The kind is fixed at creation and never
 /// inferred from transform-key presence (presence cannot distinguish a general
-/// node from a half-constructed dimensional one). See `V1 node-dimensionality invariant`.
+/// node from a half-constructed dimensional one).
 pub use acacia_node::NodeDimension;
 
 /// Short human label for a node kind, used in console/diagnostic messages and
@@ -46,8 +46,7 @@ pub fn component_dimension_label(dimension: ComponentDimension) -> &'static str 
 /// `Any` components attach anywhere (the only kind a general node accepts);
 /// `Requires2D`/`Requires3D` need a matching dimensional node and are rejected
 /// on a general node (which has no transform). This is the single rule both the
-/// Add Component picker filter and the attach-path enforcement consult. See
-/// `V1 node-dimensionality invariant` ("Component classification").
+/// Add Component picker filter and the attach-path enforcement consult.
 pub fn component_attaches_to(requirement: ComponentDimension, node_dim: NodeDimension) -> bool {
     match requirement {
         ComponentDimension::Any => true,

@@ -75,7 +75,10 @@ public sealed record AssetImporterDescriptor(
     string Id,
     string DisplayName,
     IReadOnlyList<string> Extensions,
-    int Version);
+    int Version)
+{
+    public const int VersionV1 = 1;
+}
 
 public sealed record ImportedAssetOutput(
     AssetId Asset,

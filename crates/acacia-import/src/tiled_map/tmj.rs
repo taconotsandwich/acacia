@@ -3,7 +3,10 @@ use serde_json::Value;
 use crate::tiled_object::json::{parse_object, parse_properties};
 use crate::tiled_tileset::from_tsj_value;
 
-use super::common::{decode_base64_tile_data, parse_orientation, parse_render_order, req_u32};
+use super::common::{
+    decode_base64_tile_data, parse_orientation, parse_render_order, req_u32,
+    required_v1_json_version,
+};
 use super::{Layer, ObjectLayer, TileLayer, TiledMap, TiledParseError, TilesetRef};
 
 pub(super) fn parse_tmj_str(json: &str) -> Result<TiledMap, TiledParseError> {
@@ -14,12 +17,7 @@ pub(super) fn parse_tmj_str(json: &str) -> Result<TiledMap, TiledParseError> {
 // ─── TMJ (JSON) parser ────────────────────────────────────────────────────────
 
 fn parse_tmj_map(v: &Value) -> Result<TiledMap, TiledParseError> {
-    let version = v
-        .get("tiledversion")
-        .or_else(|| v.get("version"))
-        .and_then(|x| x.as_str())
-        .unwrap_or("1.0")
-        .to_string();
+    let version = required_v1_json_version(v)?;
 
     let orientation = parse_orientation(
         v.get("orientation")
@@ -52,7 +50,7 @@ fn parse_tmj_map(v: &Value) -> Result<TiledMap, TiledParseError> {
             let kind = layer
                 .get("type")
                 .and_then(|x| x.as_str())
-                .unwrap_or("tilelayer");
+                .ok_or_else(|| TiledParseError::MissingField("layer.type".to_string()))?;
             match kind {
                 "tilelayer" => layers.push(Layer::Tile(parse_tmj_tile_layer(layer)?)),
                 "objectgroup" => layers.push(Layer::Object(parse_object_layer(layer)?)),
@@ -96,7 +94,7 @@ fn parse_tmj_tileset_ref(value: &Value) -> Result<TilesetRef, TiledParseError> {
 }
 
 fn parse_tmj_tile_layer(v: &Value) -> Result<TileLayer, TiledParseError> {
-    let id = v.get("id").and_then(|x| x.as_u64()).unwrap_or(0) as u32;
+    let id = req_u32(v, "id")?;
     let name = v
         .get("name")
         .and_then(|x| x.as_str())
@@ -128,13 +126,18 @@ fn parse_tmj_tile_layer(v: &Value) -> Result<TileLayer, TiledParseError> {
 
 fn parse_tmj_tile_data(v: &Value, width: u32, height: u32) -> Result<Vec<u32>, TiledParseError> {
     let expected = (width as usize) * (height as usize);
+    let encoding = v
+        .get("encoding")
+        .and_then(Value::as_str)
+        .ok_or_else(|| TiledParseError::MissingField("layer.encoding".to_string()))?;
 
-    // Check for base64-encoded chunk data first
     if let Some(data_str) = v.get("data").and_then(|x| x.as_str()) {
-        let encoding = v
-            .get("encoding")
-            .and_then(|x| x.as_str())
-            .unwrap_or("base64");
+        if encoding != "base64" {
+            return Err(TiledParseError::InvalidValue {
+                field: "layer.encoding".to_string(),
+                value: encoding.to_string(),
+            });
+        }
         let compression = v
             .get("compression")
             .and_then(|x| x.as_str())
@@ -149,9 +152,25 @@ fn parse_tmj_tile_data(v: &Value, width: u32, height: u32) -> Result<Vec<u32>, T
         return Ok(gids);
     }
 
-    // JSON array of gids (CSV-equivalent)
     if let Some(arr) = v.get("data").and_then(|x| x.as_array()) {
-        let gids: Vec<u32> = arr.iter().map(|x| x.as_u64().unwrap_or(0) as u32).collect();
+        if encoding != "csv" {
+            return Err(TiledParseError::InvalidValue {
+                field: "layer.encoding".to_string(),
+                value: encoding.to_string(),
+            });
+        }
+        let gids = arr
+            .iter()
+            .map(|value| {
+                value
+                    .as_u64()
+                    .and_then(|value| u32::try_from(value).ok())
+                    .ok_or_else(|| TiledParseError::InvalidValue {
+                        field: "layer.data".to_string(),
+                        value: value.to_string(),
+                    })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
         if gids.len() != expected {
             return Err(TiledParseError::TileDataLength {
                 expected,
@@ -165,7 +184,7 @@ fn parse_tmj_tile_data(v: &Value, width: u32, height: u32) -> Result<Vec<u32>, T
 }
 
 fn parse_object_layer(v: &Value) -> Result<ObjectLayer, TiledParseError> {
-    let id = v.get("id").and_then(|x| x.as_u64()).unwrap_or(0) as u32;
+    let id = req_u32(v, "id")?;
     let name = v
         .get("name")
         .and_then(|x| x.as_str())

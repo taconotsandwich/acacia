@@ -27,7 +27,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, DevelopmentCatalog, DevelopmentProvider, Handle, HandleState};
-use acacia_terrain::tile_loader::encode_tile;
+use acacia_terrain::tile_loader::{encode_tile, rebuild_derived_tile_data};
 use acacia_terrain::{
     terrain_streaming_system, HeightmapFormat, HoleMask, StreamingConfig, Terrain, TerrainData,
     TerrainTile, TerrainTileData, TerrainTileDataLoader, TileState,
@@ -49,7 +49,7 @@ fn tempdir(stem: &str) -> PathBuf {
 /// container header so the round-tripped struct preserves identity.
 fn encode_flat_tile_bytes(coord: UVec2, resolution: u32) -> Vec<u8> {
     let pixels = (resolution * resolution) as usize;
-    let tile = TerrainTileData {
+    let mut tile = TerrainTileData {
         coord,
         heightmap: vec![0u8; pixels * 2],
         heightmap_mips: Vec::new(),
@@ -58,6 +58,8 @@ fn encode_flat_tile_bytes(coord: UVec2, resolution: u32) -> Vec<u8> {
         detail_density: vec![0u8; pixels],
         normal_map: Vec::new(),
     };
+    rebuild_derived_tile_data(&mut tile, HeightmapFormat::R16Unorm, (0.0, 1.0), 1.0)
+        .expect("derive flat tile data");
     encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode flat tile")
 }
 
@@ -195,7 +197,7 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
             .expect("Loading tile must carry a handle");
         // The handle id must match the catalog entry — proves the
         // streaming system went through `load_key`, not the
-        // synthetic-handle fallback (which produces a fresh
+        // unmanaged programmatic path (which produces a fresh
         // `AssetId::new()` per tile).
         let expected_id = tile_ids
             .iter()
@@ -239,10 +241,9 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
 
 /// When the catalog has no entry for the requested tile key, the
 /// streaming system must (a) not panic, (b) leave the tile in a
-/// recoverable state, and (c) log the failure. The synthetic
-/// fallback handle stays in `Loading` and never resolves — the next
-/// streaming tick observes the missing handle state and does
-/// nothing further.
+/// recoverable state, and (c) log the failure. The returned handle
+/// records the catalog error as `Failed`, so the next streaming tick
+/// returns the tile to `Unloaded`.
 #[test]
 fn streaming_handles_missing_tile_blob_gracefully() {
     let mut server = AssetServer::new();
@@ -296,10 +297,9 @@ fn streaming_handles_missing_tile_blob_gracefully() {
         },
     );
 
-    // First tick must complete without panicking. The tile entity
-    // is created and pushed to Loading even though the underlying
-    // load_key returned an error; the synthetic-handle fallback
-    // keeps the state machine deterministic.
+    // First tick must complete without panicking. The tile entity is
+    // created and pushed to Loading with a failed handle that records
+    // the catalog error.
     terrain_streaming_system(&mut world, Vec3::ZERO);
     let child = world
         .get_component::<Children>(terrain_entity)
@@ -307,5 +307,13 @@ fn streaming_handles_missing_tile_blob_gracefully() {
         .unwrap();
     let tile = world.get_component::<TerrainTile>(child).unwrap();
     assert_eq!(tile.state, TileState::Loading);
-    assert!(tile.tile_data.is_some());
+    assert_eq!(
+        tile.tile_data.as_ref().unwrap().state(),
+        HandleState::Failed
+    );
+
+    terrain_streaming_system(&mut world, Vec3::ZERO);
+    let tile = world.get_component::<TerrainTile>(child).unwrap();
+    assert_eq!(tile.state, TileState::Unloaded);
+    assert!(tile.tile_data.is_none());
 }

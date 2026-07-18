@@ -345,28 +345,28 @@ fn render_target_settings_from_config(
 
 fn parse_hdr_format(value: &str) -> Result<TextureFormat, String> {
     match value {
-        "rgba16_float" | "Rgba16Float" => Ok(TextureFormat::Rgba16Float),
-        "rgba32_float" | "Rgba32Float" => Ok(TextureFormat::Rgba32Float),
-        "rg11b10_ufloat" | "Rg11b10Ufloat" => Ok(TextureFormat::Rg11b10Ufloat),
+        "rgba16_float" => Ok(TextureFormat::Rgba16Float),
+        "rgba32_float" => Ok(TextureFormat::Rgba32Float),
+        "rg11b10_ufloat" => Ok(TextureFormat::Rg11b10Ufloat),
         _ => Err(format!("unsupported render_target.hdr_format: \"{value}\"")),
     }
 }
 
 fn parse_ldr_format(value: &str) -> Result<TextureFormat, String> {
     match value {
-        "rgba8_unorm_srgb" | "Rgba8UnormSrgb" => Ok(TextureFormat::Rgba8UnormSrgb),
-        "bgra8_unorm_srgb" | "Bgra8UnormSrgb" => Ok(TextureFormat::Bgra8UnormSrgb),
-        "rgba8_unorm" | "Rgba8Unorm" => Ok(TextureFormat::Rgba8Unorm),
-        "bgra8_unorm" | "Bgra8Unorm" => Ok(TextureFormat::Bgra8Unorm),
+        "rgba8_unorm_srgb" => Ok(TextureFormat::Rgba8UnormSrgb),
+        "bgra8_unorm_srgb" => Ok(TextureFormat::Bgra8UnormSrgb),
+        "rgba8_unorm" => Ok(TextureFormat::Rgba8Unorm),
+        "bgra8_unorm" => Ok(TextureFormat::Bgra8Unorm),
         _ => Err(format!("unsupported render_target.ldr_format: \"{value}\"")),
     }
 }
 
 fn parse_depth_format(value: &str) -> Result<TextureFormat, String> {
     match value {
-        "depth32_float" | "Depth32Float" => Ok(TextureFormat::Depth32Float),
-        "depth24_plus" | "Depth24Plus" => Ok(TextureFormat::Depth24Plus),
-        "depth24_plus_stencil8" | "Depth24PlusStencil8" => Ok(TextureFormat::Depth24PlusStencil8),
+        "depth32_float" => Ok(TextureFormat::Depth32Float),
+        "depth24_plus" => Ok(TextureFormat::Depth24Plus),
+        "depth24_plus_stencil8" => Ok(TextureFormat::Depth24PlusStencil8),
         _ => Err(format!(
             "unsupported render_target.depth_format: \"{value}\""
         )),

@@ -39,12 +39,12 @@ fn mesh_loader_round_trip() {
 }
 
 #[test]
-fn mesh_loader_legacy_no_lods_round_trip() {
-    // A mesh with no LODs encodes as ACM2 and decodes with empty `lods`.
+fn mesh_loader_v1_no_lods_round_trip() {
     let mesh = sample_mesh();
     assert!(mesh.lods.is_empty());
     let bytes = encode_mesh(&mesh);
-    assert_eq!(&bytes[0..4], b"ACM2");
+    assert_eq!(&bytes[0..4], b"ACM1");
+    assert_eq!(bytes[4], LodSection::None as u8);
     let loader = MeshLoader;
     let mut ctx = LoadContext::new(AssetId::new());
     let loaded = loader.load(&bytes, &mut ctx).expect("should load");
@@ -123,7 +123,8 @@ fn mesh_loader_lods_round_trip() {
     mesh.lods = vec![level0, level1];
 
     let bytes = encode_mesh(&mesh);
-    assert_eq!(&bytes[0..4], b"ACM3");
+    assert_eq!(&bytes[0..4], b"ACM1");
+    assert_eq!(bytes[4], LodSection::Embedded as u8);
     let loader = MeshLoader;
     let mut ctx = LoadContext::new(AssetId::new());
     let loaded = loader.load(&bytes, &mut ctx).expect("should load");
@@ -179,8 +180,8 @@ fn mesh_loader_generated_lods_round_trip() {
 }
 
 #[test]
-fn mesh_loader_acm4_reference_table_round_trip() {
-    // ACM4 stores the base geometry plus a threshold-only reference table.
+fn mesh_loader_v1_reference_table_round_trip() {
+    // ACM1 reference mode stores the base geometry plus thresholds only.
     // The decoded mesh must expose one LOD level per threshold, carry the
     // exact thresholds, embed NO LOD geometry, and preserve the base body.
     let mesh = sample_mesh();
@@ -188,7 +189,8 @@ fn mesh_loader_acm4_reference_table_round_trip() {
     let thresholds = [0.4_f32, 0.15, 0.05];
 
     let bytes = encode_mesh_with_lod_refs(&mesh, &thresholds);
-    assert_eq!(&bytes[0..4], b"ACM4");
+    assert_eq!(&bytes[0..4], b"ACM1");
+    assert_eq!(bytes[4], LodSection::Reference as u8);
 
     let loader = MeshLoader;
     let mut ctx = LoadContext::new(AssetId::new());
@@ -201,7 +203,7 @@ fn mesh_loader_acm4_reference_table_round_trip() {
     for level in &loaded.lods {
         assert!(
             level.mesh.positions.is_empty() && level.mesh.indices.is_empty(),
-            "ACM4 levels must not embed geometry"
+            "reference levels must not embed geometry"
         );
         assert!(level.mesh.lods.is_empty());
     }
@@ -216,12 +218,11 @@ fn mesh_loader_acm4_reference_table_round_trip() {
 }
 
 #[test]
-fn mesh_loader_acm4_empty_reference_table_round_trip() {
-    // An ACM4 mesh with zero LOD references decodes with empty `lods`,
-    // matching the no-LOD base-only case but still using the ACM4 magic.
+fn mesh_loader_v1_empty_reference_table_round_trip() {
     let mesh = sample_mesh();
     let bytes = encode_mesh_with_lod_refs(&mesh, &[]);
-    assert_eq!(&bytes[0..4], b"ACM4");
+    assert_eq!(&bytes[0..4], b"ACM1");
+    assert_eq!(bytes[4], LodSection::Reference as u8);
 
     let loader = MeshLoader;
     let mut ctx = LoadContext::new(AssetId::new());
@@ -232,8 +233,8 @@ fn mesh_loader_acm4_empty_reference_table_round_trip() {
 }
 
 #[test]
-fn mesh_loader_acm4_ignores_base_lods_geometry() {
-    // Even if the base mesh carries embedded LOD geometry, the ACM4 encoder
+fn mesh_loader_v1_reference_mode_ignores_base_lods_geometry() {
+    // Even if the base mesh carries embedded LOD geometry, reference mode
     // emits only the explicit reference thresholds -- never the geometry.
     let mut mesh = sample_mesh();
     mesh.lods = vec![LodLevel {
@@ -289,6 +290,14 @@ fn mesh_loader_rejects_corrupt_data() {
     let mut ctx = LoadContext::new(AssetId::new());
     let result = loader.load(&[0, 1, 2], &mut ctx);
     assert!(result.is_err());
+
+    let mut old = encode_mesh(&sample_mesh());
+    old[0..4].copy_from_slice(b"ACM4");
+    assert!(loader.load(&old, &mut ctx).is_err());
+
+    let mut unknown_mode = encode_mesh(&sample_mesh());
+    unknown_mode[4] = 3;
+    assert!(loader.load(&unknown_mode, &mut ctx).is_err());
 }
 
 #[test]

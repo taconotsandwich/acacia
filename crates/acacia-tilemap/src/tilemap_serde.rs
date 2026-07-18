@@ -10,7 +10,7 @@
 //! TileData = "00000000-0000-0000-0000-000000000000"
 //! SortLayer = 0
 //! SortOrder = 0
-//! Projection = "Orthogonal"  # or "Isometric"; defaults to Orthogonal
+//! Projection = "Orthogonal"  # or "Isometric"; required
 //! ```
 //!
 //! `Tileset` and `TileData` are asset references serialised as UUID strings.
@@ -216,16 +216,16 @@ fn projection_to_str(p: Projection) -> &'static str {
     }
 }
 
-/// Read the optional `Projection` field. Missing values default to
-/// `Orthogonal` (backwards-compatible with pre-iso tilemap nodes). Returns
-/// [`NodeError::ComponentDeserialize`] for non-string values or unknown
-/// variant names.
+/// Read the required v1 `Projection` field.
 fn parse_projection_field(
     t: &toml::map::Map<String, toml::Value>,
 ) -> Result<Projection, NodeError> {
-    let Some(v) = t.get("Projection") else {
-        return Ok(Projection::Orthogonal);
-    };
+    let v = t
+        .get("Projection")
+        .ok_or_else(|| NodeError::ComponentDeserialize {
+            component: SCHEMA_NAME.to_string(),
+            message: "missing required Projection field".to_string(),
+        })?;
     let name = v.as_str().ok_or_else(|| NodeError::ComponentDeserialize {
         component: SCHEMA_NAME.to_string(),
         message: "Projection must be a string".to_string(),
@@ -331,14 +331,13 @@ mod tests {
     }
 
     #[test]
-    fn projection_defaults_to_orthogonal_when_field_absent() {
+    fn projection_is_required() {
         let mut world = World::new();
         world.register_component::<Tilemap>("Tilemap");
         let mut registry = NodeComponentRegistry::new();
         register_tilemap_descriptor(&mut registry);
 
-        // No Projection key — should default to Orthogonal so pre-iso TOML
-        // files keep parsing.
+        // The sole schema requires an explicit projection.
         let mut t = toml::map::Map::new();
         t.insert(
             "Tileset".into(),
@@ -354,10 +353,8 @@ mod tests {
 
         let d = registry.get_by_name(SCHEMA_NAME).unwrap();
         let e = world.spawn();
-        (d.deserialize_fn)(&mut world, e, &v).unwrap();
-
-        let m = world.get_component::<Tilemap>(e).unwrap();
-        assert_eq!(m.projection(), Projection::Orthogonal);
+        let err = (d.deserialize_fn)(&mut world, e, &v).unwrap_err();
+        assert!(matches!(err, NodeError::ComponentDeserialize { .. }));
     }
 
     #[test]
@@ -402,6 +399,10 @@ mod tests {
         t.insert(
             "TileData".into(),
             toml::Value::String(AssetId::new().to_string()),
+        );
+        t.insert(
+            "Projection".into(),
+            toml::Value::String("Orthogonal".into()),
         );
         // SizeX/SizeY/SortLayer/SortOrder omitted — should default to 0.
         let v = toml::Value::Table(t);

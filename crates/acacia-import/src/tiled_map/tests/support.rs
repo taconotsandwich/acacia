@@ -5,7 +5,7 @@ use base64::Engine as _;
 pub(super) const BORDER_DATA: [u32; 16] = [1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1];
 
 pub(super) const TMJ_MINIMAL_CSV: &str = r#"{
-    "tiledversion": "1.10.0",
+    "version": "1.10", "tiledversion": "1.10.0",
     "orientation": "orthogonal",
     "renderorder": "right-down",
     "width": 4,
@@ -23,13 +23,13 @@ pub(super) const TMJ_MINIMAL_CSV: &str = r#"{
             "height": 4,
             "opacity": 1.0,
             "visible": true,
-            "data": [1,1,1,1,1,0,0,1,1,0,0,1,1,1,1,1]
+            "encoding": "csv", "data": [1,1,1,1,1,0,0,1,1,0,0,1,1,1,1,1]
         }
     ]
 }"#;
 
 pub(super) const TMX_MINIMAL_CSV: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
-<map tiledversion="1.10.0" orientation="orthogonal" renderorder="right-down"
+<map version="1.10" tiledversion="1.10.0" orientation="orthogonal" renderorder="right-down"
  width="4" height="4" tilewidth="16" tileheight="16" infinite="0">
 <layer id="1" name="Ground" width="4" height="4">
     <data encoding="csv">1,1,1,1,1,0,0,1,1,0,0,1,1,1,1,1</data>

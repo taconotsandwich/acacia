@@ -5,6 +5,37 @@ use serde_json::Value;
 
 use super::{Orientation, RenderOrder, TiledParseError};
 
+pub(super) fn required_v1_json_version(value: &Value) -> Result<String, TiledParseError> {
+    let version = match value.get("version") {
+        Some(Value::String(version)) => version.clone(),
+        Some(Value::Number(version)) => version.to_string(),
+        Some(other) => {
+            return Err(TiledParseError::InvalidValue {
+                field: "map.version".to_string(),
+                value: other.to_string(),
+            })
+        }
+        None => return Err(TiledParseError::MissingField("map.version".to_string())),
+    };
+    validate_v1_version("map.version", &version)?;
+    Ok(version)
+}
+
+pub(super) fn validate_v1_version(field: &str, version: &str) -> Result<(), TiledParseError> {
+    let major = version
+        .split('.')
+        .next()
+        .and_then(|component| component.parse::<u32>().ok());
+    if major == Some(1) {
+        Ok(())
+    } else {
+        Err(TiledParseError::InvalidValue {
+            field: field.to_string(),
+            value: version.to_string(),
+        })
+    }
+}
+
 pub(super) fn parse_orientation(s: &str) -> Result<Orientation, TiledParseError> {
     match s {
         "orthogonal" => Ok(Orientation::Orthogonal),

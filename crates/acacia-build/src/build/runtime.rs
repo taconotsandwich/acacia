@@ -17,6 +17,7 @@ use super::{
 };
 
 pub(super) const RUNTIME_BUILD_RECEIPT: &str = "runtime-build.toml";
+pub(super) const RUNTIME_BUILD_RECEIPT_V1: u32 = 1;
 
 #[derive(Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 pub(super) struct RuntimeBuildReceipt {
@@ -163,7 +164,7 @@ pub(super) fn write_runtime_build_receipt(
     cargo_features: Option<&str>,
 ) -> Result<(), CliError> {
     let receipt = RuntimeBuildReceipt {
-        version: 1,
+        version: RUNTIME_BUILD_RECEIPT_V1,
         package: "acacia-runtime".to_string(),
         subcommand: subcommand.to_string(),
         locked: true,

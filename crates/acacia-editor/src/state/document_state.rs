@@ -5,7 +5,7 @@ use uuid::Uuid;
 use super::node_instances::canonicalized_authored_nodes;
 use super::{
     AssetEntry, ConsoleEntry, EditorCommand, EditorState, EditorStateError, Node, NodeDimension,
-    ScriptBehaviorEntry, SelectionState, WorldDocumentMetadata, NODE_FILE_FORMAT_VERSION,
+    ScriptBehaviorEntry, SelectionState, WorldDocumentMetadata, NODE_FILE_FORMAT_V1,
 };
 
 impl EditorState {
@@ -90,7 +90,7 @@ impl EditorState {
         let header = NodeHeader {
             id: Uuid::new_v4(),
             name: world_name_from_path(&relative_path),
-            format_version: NODE_FILE_FORMAT_VERSION,
+            format_version: NODE_FILE_FORMAT_V1,
             settings: NodeSettings::default(),
         };
         let root = NodeData {
@@ -196,7 +196,7 @@ impl EditorState {
                 }
             }
             Err(error) => {
-                let message = format!("Script alias migration failed: {error}");
+                let message = format!("Script field normalization failed: {error}");
                 self.script_behaviors.clear();
                 self.script_behavior_discovery_error = Some(message.clone());
                 self.report_error(message, "scripting");
@@ -278,7 +278,7 @@ impl EditorState {
                 // The extracted node_asset's nodes carry authoritative `dimension`
                 // keys, so the node_asset file is `format_version = 1` like every
                 // other saved node file.
-                format_version: NODE_FILE_FORMAT_VERSION,
+                format_version: NODE_FILE_FORMAT_V1,
                 settings: NodeSettings::default(),
             },
             nodes,
@@ -296,8 +296,8 @@ impl EditorState {
                 id: document.id,
                 name: document.name.clone(),
                 // Every node carries an authoritative `dimension` key, so the
-                // saved file must declare the current strict v1 format.
-                format_version: NODE_FILE_FORMAT_VERSION,
+                // saved file must declare the strict v1 format.
+                format_version: NODE_FILE_FORMAT_V1,
                 settings: document.settings.clone(),
             },
             nodes: self

@@ -360,7 +360,7 @@ scale = [1.0, 1.0, 1.0]
     std::fs::write(
         project_dir.join("assets.registry"),
         format!(
-            "[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
+            "schema = 1\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
         ),
     )
     .unwrap();

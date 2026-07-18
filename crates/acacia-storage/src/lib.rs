@@ -22,7 +22,7 @@ pub use backend_protected::{
     PersistenceEncryption, PersistenceIntegrity, PersistenceProtection, ProtectedBackend,
 };
 pub use options::{OptionsDocument, OptionsEntry};
-pub use saves::{SaveDocument, SaveSlotInfo};
+pub use saves::{SaveDocument, SaveSlotInfo, SAVE_SCHEMA_V1};
 pub use toml_bridge::{decode_fields, encode_fields, FieldType};
 
 #[derive(Debug, thiserror::Error)]
@@ -122,11 +122,10 @@ impl PersistenceManager {
     pub fn write_save(
         &self,
         slot_index: u32,
-        schema_version: u32,
         data: toml::value::Table,
         metadata: std::collections::BTreeMap<String, String>,
     ) -> Result<SaveSlotInfo, PersistenceError> {
-        saves::write_save(self, slot_index, schema_version, data, metadata)
+        saves::write_save(self, slot_index, data, metadata)
     }
 
     pub fn read_save(&self, slot_index: u32) -> Result<Option<SaveDocument>, PersistenceError> {

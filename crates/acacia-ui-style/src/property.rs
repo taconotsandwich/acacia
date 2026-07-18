@@ -407,7 +407,7 @@ pub enum CssProperty {
     /// Sides plus the `fill` keyword.
     BorderImageSlice(Sides<BorderImageSliceValue>, bool),
     BorderImageWidth(Sides<BorderImageWidthValue>),
-    /// `border-image-repeat` is accepted but only stretch is honored (v1).
+    /// V1's supported `border-image-repeat` value, `stretch`.
     BorderImageRepeat,
     /// The `border-image` shorthand, resolved to the full struct.
     BorderImage(BorderImage),

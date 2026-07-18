@@ -121,9 +121,8 @@ pub struct TerrainData {
     /// Spec §6 ("Streaming") shows the runtime building each tile's
     /// asset path from the parent terrain via
     /// `terrain.tile_asset_path(coord)`. We materialise that as a
-    /// per-`TerrainData` string so authors can colocate tiles
-    /// alongside the `.terrain` descriptor without the runtime
-    /// hard-coding a directory layout.
+    /// per-`TerrainData` string derived from the `.acaciadata/tiles`
+    /// directory.
     ///
     /// Convention (matches `acacia-terrain-import --split`): for a
     /// prefix `"assets/terrain/world"`, tile `(x, y)` resolves to the
@@ -236,21 +235,10 @@ impl Asset for TerrainData {}
 /// stored as raw byte vectors so the binary loader can shovel them
 /// straight onto the GPU without an intermediate parse step.
 ///
-/// The optional `heightmap_mips` field carries a precomputed mip chain
-/// for the heightmap (levels 1, 2, ...) in addition to the base level 0
-/// in `heightmap`. The encoder may emit it (via the `TMIP` chunk) so
-/// distant tiles can be uploaded at a coarser mip first and progressively
-/// refined as the camera approaches. Empty when the asset pipeline did
-/// not produce mips — the GPU pipeline then runs at full resolution
-/// only (backward compatible with single-mip blobs).
-///
-/// The optional `normal_map` field carries a per-vertex world-space
-/// normal baked at import time (spec §5 "Normal Computation" + §11
-/// `TERRAIN_PRECOMPUTED_NORMALS`). Bytes are RGBA8 with the world-space
-/// XYZ packed in the RGB channels (`(rgb / 255) * 2 - 1` decodes to the
-/// `-1..=1` unit vector). Empty when the asset pipeline did not produce
-/// one — the runtime falls back to a central-difference gradient sampled
-/// in the fragment shader (backward compatible with `TNRM`-less blobs).
+/// `heightmap_mips` carries the complete precomputed mip chain after base
+/// level 0. `normal_map` carries baked per-vertex world-space normals.
+/// Both are mandatory in encoded v1 assets; programmatic authoring code may
+/// construct them empty only until `rebuild_derived_tile_data` runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TerrainTileData {
     /// Tile grid coordinate (column, row) into the parent terrain.
@@ -258,10 +246,11 @@ pub struct TerrainTileData {
     /// Raw heightmap bytes (mip level 0). Interpretation depends on the
     /// parent [`TerrainData::heightmap_format`].
     pub heightmap: Vec<u8>,
-    /// Optional precomputed heightmap mip levels (level 1, 2, ...).
+    /// Precomputed heightmap mip levels (level 1, 2, ...).
     /// `heightmap_mips[i]` is mip level `i + 1`, with resolution
-    /// `base_res >> (i + 1)`. Empty when the asset pipeline did not
-    /// produce mips.
+    /// `base_res >> (i + 1)`. Encoded v1 assets require the complete
+    /// chain; programmatic authoring may leave it empty only until
+    /// derived data is rebuilt.
     pub heightmap_mips: Vec<Vec<u8>>,
     /// 0..=4 splatmaps, each RGBA8 of length
     /// [`TerrainData::splatmap_blob_len`].
@@ -270,10 +259,12 @@ pub struct TerrainTileData {
     pub hole_mask: HoleMask,
     /// Per-vertex R8 density used by the future foliage system.
     pub detail_density: Vec<u8>,
-    /// Optional precomputed per-vertex world-space normal map. RGBA8
+    /// Precomputed per-vertex world-space normal map. RGBA8
     /// of length `heightmap_resolution * heightmap_resolution * 4` —
     /// world XYZ packed into RGB (alpha unused, written as `0xff` by
-    /// the encoder). Empty when the import tool did not bake one.
+    /// the encoder). Encoded v1 assets require this payload;
+    /// programmatic authoring may leave it empty only until derived
+    /// data is rebuilt.
     pub normal_map: Vec<u8>,
 }
 

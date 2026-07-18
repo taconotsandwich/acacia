@@ -50,7 +50,11 @@ impl Importer for FbxImporter {
     }
 
     fn version(&self) -> &'static str {
-        acacia_fbx::fbx_importer_version(self.animation_enabled)
+        if self.animation_enabled && cfg!(feature = "acacia-animation") {
+            acacia_fbx::FBX_IMPORTER_ANIMATED_V1
+        } else {
+            acacia_fbx::FBX_IMPORTER_STATIC_V1
+        }
     }
 }
 
@@ -205,12 +209,12 @@ Connections:  {
 
         assert_eq!(
             FbxImporter::new(false).version(),
-            acacia_fbx::FBX_IMPORTER_VERSION_STATIC
+            acacia_fbx::FBX_IMPORTER_STATIC_V1
         );
         #[cfg(feature = "acacia-animation")]
         assert_eq!(
             FbxImporter::new(true).version(),
-            acacia_fbx::FBX_IMPORTER_VERSION_ANIMATED
+            acacia_fbx::FBX_IMPORTER_ANIMATED_V1
         );
 
         assert!(result.outputs.iter().all(|output| !matches!(

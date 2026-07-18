@@ -231,6 +231,8 @@ mod tests {
         let dependency_id = AssetId::new();
         let toml_str = format!(
             r#"
+schema = 1
+
 [[groups]]
 id = 1
 file = "group.bin"
@@ -244,7 +246,7 @@ offset = 0
 compressed_size = 3
 uncompressed_size = 3
 dependencies = ["{dependency_id}"]
-keys = ["texts/story.txt"]
+keys = ["project://assets/texts/story.txt"]
 
 [[entries]]
 asset_id = "{dependency_id}"
@@ -253,7 +255,7 @@ content_group = 1
 offset = 3
 compressed_size = 3
 uncompressed_size = 3
-keys = ["texts/dependency.txt"]
+keys = ["project://assets/texts/dependency.txt"]
 "#
         );
 
@@ -271,10 +273,10 @@ keys = ["texts/dependency.txt"]
                 path.len() as i32,
             )
         };
-        assert_eq!(path_len, "texts/story.txt".len() as i32);
+        assert_eq!(path_len, "project://assets/texts/story.txt".len() as i32);
         assert_eq!(
             std::str::from_utf8(&path[..path_len as usize]).unwrap(),
-            "texts/story.txt"
+            "project://assets/texts/story.txt"
         );
 
         assert_eq!(

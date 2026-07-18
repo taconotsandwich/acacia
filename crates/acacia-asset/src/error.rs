@@ -14,4 +14,6 @@ pub enum AssetRegistryError {
     InvalidAssetKey(String),
     #[error("import error: {0}")]
     Import(String),
+    #[error("unsupported {kind} schema version: {version}; expected v1")]
+    UnsupportedSchema { kind: &'static str, version: u32 },
 }

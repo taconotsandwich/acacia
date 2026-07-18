@@ -45,7 +45,7 @@ fn atex_rgba8(width: u32, height: u32, rgba: [u8; 4]) -> Vec<u8> {
 /// Asset server whose catalog maps `sky/<face>.tex` keys to in-memory
 /// ATEX faces.
 fn face_server(face_keys: &[String; 6]) -> AssetServer {
-    let mut catalog_toml = String::new();
+    let mut catalog_toml = String::from("schema = 1\n");
     let mut provider = MemoryProvider::new();
     for (index, key) in face_keys.iter().enumerate() {
         let id = AssetId::new();
@@ -86,7 +86,8 @@ fn skybox_cubemap_builds_from_face_assets_and_tears_down() {
     let mut bind_groups = BindGroupStore::new();
     let camera_ub = CameraUniformBuffer::new(&gpu, &mut buffers, &mut bind_groups);
 
-    let face_keys: [String; 6] = std::array::from_fn(|i| format!("sky/face{i}.tex"));
+    let face_keys: [String; 6] =
+        std::array::from_fn(|i| format!("project://assets/sky/face{i}.tex"));
     let server = face_server(&face_keys);
 
     let mut world = World::new();

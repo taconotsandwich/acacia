@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use acacia_asset::AssetKey;
 use acacia_core::AssetId;
 use uuid::Uuid;
 
@@ -11,7 +12,7 @@ use crate::error::AssetError;
 // ---------------------------------------------------------------------------
 
 const MAGIC: [u8; 4] = *b"ACAT";
-const VERSION: u32 = 1;
+const BINARY_CATALOG_V1: u32 = 1;
 
 // ---------------------------------------------------------------------------
 // Helper: write/read length-prefixed strings (u16 LE length, then bytes)
@@ -146,7 +147,7 @@ impl BinaryCatalog {
         let mut buf: Vec<u8> = Vec::new();
 
         buf.extend_from_slice(&MAGIC);
-        write_u32(&mut buf, VERSION);
+        write_u32(&mut buf, BINARY_CATALOG_V1);
         write_u32(&mut buf, entries.len() as u32);
 
         for entry in entries {
@@ -179,6 +180,7 @@ impl BinaryCatalog {
             write_u32(&mut buf, group.id.0);
             write_str(&mut buf, &group.file);
             buf.push(compression_to_u8(group.compression));
+            buf.push(u8::from(group.always_loaded));
         }
 
         buf
@@ -203,9 +205,9 @@ impl BinaryCatalog {
         }
 
         let version = read_u32(bytes, &mut pos)?;
-        if version != VERSION {
+        if version != BINARY_CATALOG_V1 {
             return Err(AssetError::Deserialize(format!(
-                "binary catalog: unsupported version {version}"
+                "binary catalog: unsupported version {version}; expected v1"
             )));
         }
 
@@ -266,12 +268,34 @@ impl BinaryCatalog {
                 ));
             };
             let compression = compression_from_u8(compression_byte)?;
+            let always_loaded = match bytes.get(pos).copied() {
+                Some(0) => false,
+                Some(1) => true,
+                Some(value) => {
+                    return Err(AssetError::Deserialize(format!(
+                        "binary catalog: invalid always_loaded byte: {value}"
+                    )))
+                }
+                None => {
+                    return Err(AssetError::Deserialize(
+                        "binary catalog: truncated group descriptor".to_string(),
+                    ))
+                }
+            };
+            pos += 1;
             groups.push(GroupDescriptor {
                 id,
                 file,
                 compression,
-                always_loaded: false,
+                always_loaded,
             });
+        }
+
+        if pos != bytes.len() {
+            return Err(AssetError::Deserialize(format!(
+                "binary catalog: {} trailing bytes",
+                bytes.len() - pos
+            )));
         }
 
         // Build lookup maps.
@@ -279,6 +303,23 @@ impl BinaryCatalog {
         let mut by_label: HashMap<String, Vec<usize>> = HashMap::new();
 
         for (i, entry) in entries.iter().enumerate() {
+            if entry.type_name.trim().is_empty() {
+                return Err(AssetError::Deserialize(format!(
+                    "binary catalog: entry {i} has an empty type_name"
+                )));
+            }
+            if entry.keys.is_empty() {
+                return Err(AssetError::Deserialize(format!(
+                    "binary catalog: entry {i} has no canonical asset key"
+                )));
+            }
+            for key in &entry.keys {
+                AssetKey::parse(key).map_err(|error| {
+                    AssetError::Deserialize(format!(
+                        "binary catalog: entry {i} has invalid asset key {key:?}: {error}"
+                    ))
+                })?;
+            }
             if let Some(previous) = by_id.insert(entry.asset_id, i) {
                 return Err(AssetError::Deserialize(format!(
                     "binary catalog: duplicate asset_id {} at entries {previous} and {i}",
@@ -364,7 +405,7 @@ mod tests {
                 compressed_size: 1024,
                 uncompressed_size: 2048,
                 dependencies: vec![id2],
-                keys: vec!["meshes/hero.mesh".to_string()],
+                keys: vec!["project://meshes/hero.mesh".to_string()],
                 labels: vec!["level_1".to_string()],
             },
             CatalogEntry {
@@ -375,7 +416,7 @@ mod tests {
                 compressed_size: 512,
                 uncompressed_size: 512,
                 dependencies: vec![],
-                keys: vec!["textures/hero.png".to_string()],
+                keys: vec!["project://textures/hero.png".to_string()],
                 labels: vec!["level_1".to_string(), "level_2".to_string()],
             },
         ];
@@ -423,7 +464,7 @@ mod tests {
         let catalog = BinaryCatalog::from_bytes(&bytes).expect("from_bytes failed");
 
         let by_key = catalog
-            .resolve_key("meshes/hero.mesh")
+            .resolve_key("project://meshes/hero.mesh")
             .expect("key not found");
         assert_eq!(by_key.type_name, "Mesh");
 
@@ -457,7 +498,7 @@ mod tests {
         let binary = BinaryCatalog::from_bytes(&bytes).expect("from_bytes failed");
 
         let toml_str = {
-            let mut s = String::new();
+            let mut s = String::from("schema = 1\n\n");
             for g in &groups {
                 let comp = match g.compression {
                     Compression::None => "none",
@@ -515,9 +556,11 @@ mod tests {
         }
 
         assert_eq!(
-            binary.resolve_key("meshes/hero.mesh").map(|e| &e.type_name),
+            binary
+                .resolve_key("project://meshes/hero.mesh")
+                .map(|e| &e.type_name),
             toml_catalog
-                .resolve_key("meshes/hero.mesh")
+                .resolve_key("project://meshes/hero.mesh")
                 .map(|e| &e.type_name),
         );
 

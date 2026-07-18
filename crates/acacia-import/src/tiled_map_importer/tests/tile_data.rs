@@ -22,8 +22,8 @@ fn tile_layer_data_round_trips_through_tile_data_loader() {
     let tiledata_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "TileData" && o.subasset.as_deref() == Some("tiledata/1"))
-        .expect("tiledata/1 output");
+        .find(|o| o.type_name == "TileData" && o.subasset.as_deref() == Some("tile_data/1/1"))
+        .expect("tile_data/1/1 output");
 
     let bytes = fs::read(&tiledata_output.output_path).expect("read bin");
     let mut lctx = LoadContext::new(AssetId::new());
@@ -78,7 +78,7 @@ fn tile_layer_rows_are_reversed_for_y_up_rendering() {
     //   row 2 (bottom): [gid 3, gid 3]
     // firstgid = 1 so gid g -> local (g - 1); gid 0 -> None.
     let map_json = r#"{
-            "tiledversion": "1.10.0",
+            "version": "1.10", "tiledversion": "1.10.0",
             "orientation": "orthogonal",
             "renderorder": "right-down",
             "width": 2,
@@ -104,7 +104,7 @@ fn tile_layer_rows_are_reversed_for_y_up_rendering() {
                 "name": "ground",
                 "width": 2,
                 "height": 3,
-                "data": [1, 0, 0, 2, 3, 3]
+                "encoding": "csv", "data": [1, 0, 0, 2, 3, 3]
             }]
         }"#;
 
@@ -152,7 +152,7 @@ fn flip_bits_in_gid_are_rejected() {
 
     // GID 1 with horizontal flip bit set = 0x80000001.
     let map_json = r#"{
-            "tiledversion": "1.10.0",
+            "version": "1.10", "tiledversion": "1.10.0",
             "orientation": "orthogonal",
             "renderorder": "right-down",
             "width": 2,
@@ -178,7 +178,7 @@ fn flip_bits_in_gid_are_rejected() {
                 "name": "ground",
                 "width": 2,
                 "height": 1,
-                "data": [2147483649, 1]
+                "encoding": "csv", "data": [2147483649, 1]
             }]
         }"#;
     // 2147483649 = 0x80000001
@@ -211,7 +211,7 @@ fn unknown_gid_outside_first_tileset_range_warns_and_skips() {
     // Tileset has tilecount=4, firstgid=1, so valid range is [1, 4].
     // GID 99 is out of range.
     let map_json = r#"{
-            "tiledversion": "1.10.0",
+            "version": "1.10", "tiledversion": "1.10.0",
             "orientation": "orthogonal",
             "renderorder": "right-down",
             "width": 2,
@@ -237,7 +237,7 @@ fn unknown_gid_outside_first_tileset_range_warns_and_skips() {
                 "name": "ground",
                 "width": 2,
                 "height": 1,
-                "data": [1, 99]
+                "encoding": "csv", "data": [1, 99]
             }]
         }"#;
 
@@ -270,18 +270,18 @@ fn unknown_gid_outside_first_tileset_range_warns_and_skips() {
 
 // -----------------------------------------------------------------------
 // -----------------------------------------------------------------------
-// Test 11: TMX layers without id= produce distinct tiledata subassets
+// Test 11: TMX layers require explicit ids
 // -----------------------------------------------------------------------
 
 #[test]
-fn tmx_layers_without_id_emit_distinct_tiledata_subassets() {
+fn tmx_layers_without_id_are_rejected() {
     let dir = make_temp_dir();
     let cache_dir = make_temp_dir();
 
     write_solid_png(&dir.join("terrain.png"), 32, 32, [100, 150, 200, 255]);
 
     let map_xml = r#"<?xml version="1.0" encoding="UTF-8"?>
-<map tiledversion="0.9.0" orientation="orthogonal" renderorder="right-down"
+<map version="1.0" orientation="orthogonal" renderorder="right-down"
      width="2" height="2" tilewidth="16" tileheight="16" infinite="0">
     <tileset firstgid="1" name="Terrain" tilewidth="16" tileheight="16" tilecount="4" columns="2">
         <image source="terrain.png" width="32" height="32"/>
@@ -301,28 +301,11 @@ fn tmx_layers_without_id_emit_distinct_tiledata_subassets() {
     fs::write(&map_path, map_xml).expect("write tmx");
 
     let mut ctx = make_ctx(&map_path, &cache_dir);
-    let result = TiledMapImporter
-        .import(&mut ctx)
-        .expect("import should succeed");
-
-    let tiledata_outputs: Vec<_> = result
-        .outputs
-        .iter()
-        .filter(|o| o.type_name == "TileData")
-        .collect();
-
-    assert_eq!(tiledata_outputs.len(), 3, "expected 3 TileData outputs");
-
-    let subasset_keys: Vec<_> = tiledata_outputs
-        .iter()
-        .filter_map(|o| o.subasset.as_deref())
-        .collect();
-    let unique_keys: std::collections::HashSet<_> = subasset_keys.iter().collect();
-    assert_eq!(
-        unique_keys.len(),
-        3,
-        "all three TileData subassets must have distinct keys, got: {subasset_keys:?}"
-    );
+    let error = match TiledMapImporter.import(&mut ctx) {
+        Ok(_) => panic!("missing layer ids must be rejected"),
+        Err(error) => error,
+    };
+    assert!(error.to_string().contains("layer.id"));
 
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -341,7 +324,7 @@ fn tileset_without_tilecount_derives_from_image_dimensions() {
     write_solid_png(&dir.join("terrain.png"), 32, 32, [100, 150, 200, 255]);
 
     let map_xml = r#"<?xml version="1.0" encoding="UTF-8"?>
-<map tiledversion="0.9.0" orientation="orthogonal" renderorder="right-down"
+<map version="1.0" orientation="orthogonal" renderorder="right-down"
      width="1" height="1" tilewidth="16" tileheight="16" infinite="0">
     <tileset firstgid="1" name="Terrain" tilewidth="16" tileheight="16">
         <image source="terrain.png" width="32" height="32"/>

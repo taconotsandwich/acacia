@@ -60,10 +60,9 @@ impl From<TerrainHeightmapFormat> for acacia_terrain::HeightmapFormat {
     }
 }
 
-/// Sidecar schema for a `<source>.terrainimport` file. Every field besides
-/// `role` and `resolution` is optional; absent fields fall back to the same
-/// defaults the `acacia-terrain-import` CLI uses.
+/// Sidecar schema for a `<source>.terrainimport` file.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct TerrainImportSettings {
     /// What this source image is for. Only `heightmap` currently drives a
     /// conversion; see the module docs.
@@ -72,6 +71,10 @@ pub struct TerrainImportSettings {
     /// hole mask, detail density) must match it exactly, mirroring the
     /// CLI's `--resolution`.
     pub resolution: u32,
+    /// Parent terrain tile edge length used for world-space normal baking.
+    pub tile_world_size: f32,
+    /// Parent terrain `[min, max]` height range used for R16 normal baking.
+    pub height_range: [f32; 2],
     /// Heightmap GPU format. Defaults to `r16unorm` (the spec default),
     /// matching the CLI. Ignored for non-heightmap roles.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -179,10 +182,14 @@ mod tests {
         let toml_str = r#"
 role = "heightmap"
 resolution = 513
+tile_world_size = 256.0
+height_range = [-50.0, 500.0]
 "#;
         let parsed: TerrainImportSettings = toml::from_str(toml_str).expect("parse");
         assert_eq!(parsed.role, TerrainImportRole::Heightmap);
         assert_eq!(parsed.resolution, 513);
+        assert_eq!(parsed.tile_world_size, 256.0);
+        assert_eq!(parsed.height_range, [-50.0, 500.0]);
         assert_eq!(parsed.format, None);
         assert!(parsed.splatmaps.is_empty());
         assert_eq!(parsed.holes, None);
@@ -194,6 +201,8 @@ resolution = 513
         let toml_str = r#"
 role = "heightmap"
 resolution = 513
+tile_world_size = 256.0
+height_range = [-10.0, 90.0]
 format = "r32_float"
 r32_min_height = -10.0
 r32_max_height = 90.0
@@ -220,6 +229,8 @@ split = 4
         let toml_str = r#"
 role = "splatmap"
 resolution = 513
+tile_world_size = 256.0
+height_range = [0.0, 100.0]
 "#;
         let parsed: TerrainImportSettings = toml::from_str(toml_str).expect("parse");
         assert_eq!(parsed.role, TerrainImportRole::Splatmap);

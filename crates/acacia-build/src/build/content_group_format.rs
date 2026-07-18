@@ -1,13 +1,11 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use acacia_asset::{encode_asset_group_v1, AssetGroupCompressionV1};
 use acacia_core::AssetId;
 use acacia_loader::catalog::{CatalogEntry, Compression, GroupId};
 
 use crate::error::BuildError as CliError;
-
-const GROUP_MAGIC: [u8; 4] = *b"AGRP";
-const GROUP_VERSION: u32 = 1;
 
 /// Write a single `.group` file and return catalog entries for the
 /// assets it contains.
@@ -23,27 +21,28 @@ pub(super) fn write_group_file(
     let filename = format!("{group_name}.group");
     let out_path = output_dir.join(&filename);
 
-    let mut buf: Vec<u8> = Vec::new();
-    buf.extend_from_slice(&GROUP_MAGIC);
-    buf.extend_from_slice(&GROUP_VERSION.to_le_bytes());
-    buf.extend_from_slice(&(assets.len() as u32).to_le_bytes());
-    buf.push(match compression {
-        Compression::None => 0,
-        Compression::Lz4 => 1,
-        Compression::Zstd => 2,
-    });
+    let compressed_assets = assets
+        .iter()
+        .map(|(_, _, _, raw_data)| {
+            acacia_loader::compress_with_level(raw_data, compression, zstd_level)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let encoded_inputs = assets
+        .iter()
+        .zip(&compressed_assets)
+        .map(|((asset_id, _, _, _), compressed)| (*asset_id, compressed.as_slice()))
+        .collect::<Vec<_>>();
+    let encoded_group = encode_asset_group_v1(group_compression_v1(compression), &encoded_inputs)?;
 
-    let mut entries = Vec::new();
-    let mut offset: u64 = 0;
-
-    for (asset_id, source_path, type_name, raw_data) in assets {
-        let compressed = acacia_loader::compress_with_level(raw_data, compression, zstd_level)?;
-        let uncompressed_size = raw_data.len() as u32;
-        let compressed_size = compressed.len() as u32;
-
-        buf.extend_from_slice(asset_id.uuid().as_bytes());
-        buf.extend_from_slice(&compressed_size.to_le_bytes());
-        buf.extend_from_slice(&compressed);
+    let mut entries = Vec::with_capacity(assets.len());
+    for ((asset_id, source_path, type_name, raw_data), record) in
+        assets.iter().zip(encoded_group.records())
+    {
+        let uncompressed_size = u32::try_from(raw_data.len()).map_err(|_| {
+            CliError::Other(format!(
+                "asset {asset_id} is too large for an asset group V1 catalog entry"
+            ))
+        })?;
 
         let mut labels_for_asset = Vec::new();
         for (label, ids) in asset_labels {
@@ -57,17 +56,23 @@ pub(super) fn write_group_file(
             asset_id: *asset_id,
             type_name: type_name.clone(),
             content_group: group_id,
-            offset,
-            compressed_size,
+            offset: record.offset,
+            compressed_size: record.compressed_size,
             uncompressed_size,
             dependencies: Vec::new(),
             keys: vec![source_path.clone()],
             labels: labels_for_asset,
         });
-
-        offset += 16 + 4 + compressed_size as u64;
     }
 
-    std::fs::write(&out_path, &buf)?;
+    std::fs::write(&out_path, encoded_group.as_bytes())?;
     Ok((out_path, entries))
+}
+
+fn group_compression_v1(compression: Compression) -> AssetGroupCompressionV1 {
+    match compression {
+        Compression::None => AssetGroupCompressionV1::None,
+        Compression::Lz4 => AssetGroupCompressionV1::Lz4,
+        Compression::Zstd => AssetGroupCompressionV1::Zstd,
+    }
 }

@@ -254,8 +254,7 @@ fn invalid_visibility_value_reported() {
 
 #[test]
 fn checked_and_disabled_pseudo_classes_are_supported_selectors() {
-    // As of W16 these parse cleanly and produce a rule with no diagnostics
-    // (they were `UnsupportedSelector` drops before this wave).
+    // These parse cleanly and produce a rule with no diagnostics.
     for css in [
         ".toggle:checked { background-color: red; }",
         "input:disabled { opacity: 0.5; }",
@@ -270,9 +269,8 @@ fn checked_and_disabled_pseudo_classes_are_supported_selectors() {
 }
 
 // -----------------------------------------------------------------------
-// Drop diagnostics (Wave 13): the runtime now reports what it silently
-// dropped before. These assert classification + location, and that valid
-// CSS still applies exactly as before (diagnostics are additive only).
+// Drop diagnostics assert classification and location while ensuring that
+// diagnostics do not alter valid CSS application.
 // -----------------------------------------------------------------------
 
 #[test]
@@ -301,7 +299,7 @@ fn valid_css_yields_no_diagnostics() {
 fn unknown_property_reported_and_valid_decls_survive() {
     let css = ".x { wiggle: 3px; color: red; }";
     let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
-    // The valid declaration still applies — zero behavior change.
+    // The valid declaration still applies alongside the diagnostic.
     assert_eq!(sheet.rules[0].declarations.len(), 1);
     assert!(matches!(
         sheet.rules[0].declarations[0].property,
@@ -329,8 +327,8 @@ fn unsupported_value_reported() {
 fn unsupported_selector_reported() {
     // `:enabled` is not in the runtime's supported pseudo-class set, and a
     // pseudo-element is never supported. Both drop the whole rule.
-    // (`:checked`/`:disabled` are supported as of W16, so they no longer
-    // qualify as unsupported-selector fixtures.)
+    // `:checked` and `:disabled` are supported, so they do not qualify as
+    // unsupported-selector fixtures.
     for css in [".x:enabled { color: red; }", ".x::before { color: red; }"] {
         let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
         assert!(sheet.rules.is_empty(), "rule should be dropped for {css:?}");
@@ -541,16 +539,16 @@ fn parse_border_image_source_url_and_none() {
 }
 
 #[test]
-fn parse_border_image_repeat_accepted_not_dropped() {
-    // `border-image-repeat` must parse (not surface as a diagnostic) even
-    // though only stretch is honored.
-    let (sheet, diags) =
-        parse_stylesheet_with_diagnostics(".x { border-image-repeat: round space; }");
-    assert!(diags.is_empty(), "unexpected diagnostics: {diags:?}");
+fn parse_border_image_repeat_accepts_v1_stretch_only() {
     assert!(matches!(
-        sheet.rules[0].declarations[0].property,
+        single_property(".x { border-image-repeat: stretch; }"),
         CssProperty::BorderImageRepeat
     ));
+
+    let (sheet, diagnostics) =
+        parse_stylesheet_with_diagnostics(".x { border-image-repeat: round space; }");
+    assert!(sheet.rules[0].declarations.is_empty());
+    assert_eq!(diagnostics.len(), 1);
 }
 
 #[test]
@@ -594,8 +592,8 @@ fn parse_border_image_shorthand_with_outset_and_repeat_ignored() {
 
 #[test]
 fn border_image_is_not_reported_as_unknown_property() {
-    // W13 regression guard: border-image longhands/shorthand now parse and
-    // must not surface as unknown-property diagnostics.
+    // Border-image longhands and shorthand parse without unknown-property
+    // diagnostics.
     for css in [
         ".x { border-image-source: url(\"a.png\"); }",
         ".x { border-image-slice: 10 fill; }",

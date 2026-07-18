@@ -11,8 +11,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::PkgError;
 
+pub const REGISTRY_API_V1: u32 = 1;
+
 /// A single entry in the registry index file for one version of a package.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RegistryEntry {
     pub name: String,
     pub vers: String,
@@ -27,11 +30,13 @@ pub struct RegistryEntry {
 
 /// Configuration from the registry's `config.toml`.
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RegistryConfig {
     pub registry: RegistryMeta,
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RegistryMeta {
     pub name: String,
     pub api_version: u32,
@@ -144,10 +149,21 @@ impl PackageRegistry {
     pub fn config(&self) -> Result<RegistryConfig, PkgError> {
         let path = self.local_path.join("config.toml");
         let content = std::fs::read_to_string(&path)?;
-        toml::from_str(&content).map_err(|e| PkgError::ManifestParseError {
-            path,
-            reason: e.to_string(),
-        })
+        let config: RegistryConfig =
+            toml::from_str(&content).map_err(|e| PkgError::ManifestParseError {
+                path: path.clone(),
+                reason: e.to_string(),
+            })?;
+        if config.registry.api_version != REGISTRY_API_V1 {
+            return Err(PkgError::ManifestParseError {
+                path,
+                reason: format!(
+                    "registry API version {} is unsupported; expected v1",
+                    config.registry.api_version
+                ),
+            });
+        }
+        Ok(config)
     }
 }
 
@@ -204,6 +220,59 @@ mod tests {
         let reg = PackageRegistry::with_path("https://example.com", dir.path().to_path_buf());
         let entries = reg.lookup("nonexistent").unwrap();
         assert!(entries.is_empty());
+    }
+
+    #[test]
+    fn config_requires_v1_api() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("config.toml"),
+            "[registry]\nname = \"Acacia\"\napi_version = 1\n",
+        )
+        .unwrap();
+        let reg = PackageRegistry::with_path("https://example.com", dir.path().to_path_buf());
+        assert_eq!(reg.config().unwrap().registry.api_version, REGISTRY_API_V1);
+
+        std::fs::write(
+            dir.path().join("config.toml"),
+            format!(
+                "[registry]\nname = \"Acacia\"\napi_version = {}\n",
+                u32::MAX
+            ),
+        )
+        .unwrap();
+        let error = reg.config().unwrap_err();
+        assert!(error.to_string().contains("expected v1"));
+    }
+
+    #[test]
+    fn v1_readers_reject_unknown_fields() {
+        let dir = tempfile::tempdir().unwrap();
+        let config_path = dir.path().join("config.toml");
+        let reg = PackageRegistry::with_path("https://example.com", dir.path().to_path_buf());
+
+        std::fs::write(
+            &config_path,
+            "unexpected = true\n[registry]\nname = \"Acacia\"\napi_version = 1\n",
+        )
+        .unwrap();
+        assert!(reg.config().is_err());
+
+        std::fs::write(
+            &config_path,
+            "[registry]\nname = \"Acacia\"\napi_version = 1\nunexpected = true\n",
+        )
+        .unwrap();
+        assert!(reg.config().is_err());
+
+        let index_dir = dir.path().join("index/pi");
+        std::fs::create_dir_all(&index_dir).unwrap();
+        std::fs::write(
+            index_dir.join("pixel-fx"),
+            r#"{"name":"pixel-fx","vers":"0.3.0","git":"https://github.com/foo/pixel-fx","tag":"v0.3.0","engine":">=0.2.0","unexpected":true}"#,
+        )
+        .unwrap();
+        assert!(reg.lookup("pixel-fx").is_err());
     }
 
     #[test]

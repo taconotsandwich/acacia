@@ -2,6 +2,8 @@
 source: crates/acacia-import/tests/integration.rs
 expression: sorted_manifest
 ---
+schema = 1
+
 [[entries]]
 asset_id = "00000000-0000-0000-0000-000000000001"
 profile_name = "desktop"

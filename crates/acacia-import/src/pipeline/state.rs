@@ -6,10 +6,8 @@ use super::ImportPipeline;
 
 impl ImportPipeline {
     /// Load registry from `{project}/assets.registry` and manifest from
-    /// `{cache_dir}/import.manifest`. Missing files are silently ignored
-    /// (fresh project starts with empty state). Manifests written under the
-    /// pre-Step-1 schema (with `source_hash`) are treated as cache misses -
-    /// see [`ImportManifest::from_toml`].
+    /// `{cache_dir}/import.manifest`. Missing files represent fresh state;
+    /// malformed or non-V1 files fail instead of being migrated or ignored.
     pub fn load_state(&mut self) -> Result<(), AssetRegistryError> {
         let registry_path = self
             .asset_dir
@@ -41,20 +39,12 @@ impl ImportPipeline {
     ) -> Result<(), AssetRegistryError> {
         if registry_path.exists() {
             let contents = std::fs::read_to_string(registry_path)?;
-            match AssetRegistry::from_toml(&contents) {
-                Ok(registry) => self.registry = registry,
-                Err(AssetRegistryError::Toml(_)) => {}
-                Err(e) => return Err(e),
-            }
+            self.registry = AssetRegistry::from_toml(&contents)?;
         }
 
         if manifest_path.exists() {
             let contents = std::fs::read_to_string(manifest_path)?;
-            match ImportManifest::from_toml(&contents) {
-                Ok(manifest) => self.manifest = manifest,
-                Err(AssetRegistryError::Toml(_)) => {}
-                Err(e) => return Err(e),
-            }
+            self.manifest = ImportManifest::from_toml(&contents)?;
         }
         Ok(())
     }

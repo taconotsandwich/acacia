@@ -11,17 +11,20 @@ pub mod registry;
 pub mod uri;
 
 pub use acaciadata::{
-    parse_type_header as parse_acaciadata_type_header,
-    read_type_header as read_acaciadata_type_header,
+    parse_type_header_v1 as parse_acaciadata_type_header_v1,
+    read_type_header_v1 as read_acaciadata_type_header_v1,
 };
 pub use error::AssetRegistryError;
-pub use group::{AssetRecord, GroupCompression, GroupFile, GroupPacker};
+pub use group::{
+    encode_asset_group_v1, AssetGroupCompressionV1, AssetGroupRecordV1, AssetGroupV1,
+    EncodedAssetGroupV1, ASSET_GROUP_V1,
+};
 pub use hash::{hash_bytes, hash_file};
 pub use importer::{
     profile_cache_path, project_import_cache_dir, project_import_manifest_path, ImportContext,
     ImportOutput, ImportResult, Importer,
 };
-pub use kind::{asset_kind_for_extension, model_source_extensions};
+pub use kind::{asset_kind_for_extension, asset_type_for_path, model_source_extensions};
 pub use manifest::{ImportManifest, ManifestEntry, ManifestKey};
 pub use node_instance::{
     read_imported_subasset, resolve_node_instance_source, subasset_paths_match, NodeInstanceAsset,

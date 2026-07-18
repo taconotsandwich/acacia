@@ -18,6 +18,7 @@ use glam::{Vec2, Vec4};
 
 use crate::sprite_asset::{
     AnimationClip2D, Sprite, SpriteMesh, StoredAnimationClip2D, StoredSprite, TextureAtlas,
+    STORED_ANIMATION_CLIP_2D_SCHEMA_V1,
 };
 
 fn parse_atlas_handle(id: AssetId, ctx: &mut LoadContext) -> Handle<TextureAtlas> {
@@ -113,29 +114,50 @@ impl AssetLoader for AnimationClip2DLoader {
         let stored: StoredAnimationClip2D =
             toml::from_str(text).map_err(|e| AssetError::Deserialize(e.to_string()))?;
 
+        if stored.schema != STORED_ANIMATION_CLIP_2D_SCHEMA_V1 {
+            return Err(AssetError::Deserialize(format!(
+                "unsupported AnimationClip2D schema {}; expected v1",
+                stored.schema
+            )));
+        }
+        if stored.frame_durations.len() != stored.frames.len() {
+            return Err(AssetError::Deserialize(format!(
+                "AnimationClip2D has {} frames but {} frame durations",
+                stored.frames.len(),
+                stored.frame_durations.len()
+            )));
+        }
+        if stored
+            .frame_durations
+            .iter()
+            .any(|duration| !duration.is_finite() || *duration <= 0.0)
+        {
+            return Err(AssetError::Deserialize(
+                "AnimationClip2D frame durations must be finite and greater than zero".to_string(),
+            ));
+        }
+
+        let frame_duration = stored.frame_durations.first().copied().unwrap_or(0.0);
+        let mut frame_offsets = Vec::new();
+        if !stored.frame_durations.is_empty() {
+            frame_offsets.reserve(stored.frame_durations.len() + 1);
+            frame_offsets.push(0.0);
+            let mut elapsed = 0.0;
+            for duration in &stored.frame_durations {
+                elapsed += duration;
+                frame_offsets.push(elapsed);
+            }
+        }
+
         let frames: Vec<Handle<Sprite>> = stored
             .frames
             .into_iter()
             .map(|id| parse_sprite_handle(id, ctx))
             .collect();
 
-        let frame_offsets = match stored.frame_durations.as_deref() {
-            Some(durations) if !durations.is_empty() && durations.len() == frames.len() => {
-                let mut offsets = Vec::with_capacity(durations.len() + 1);
-                let mut acc = 0.0_f32;
-                offsets.push(0.0);
-                for d in durations {
-                    acc += d.max(0.0);
-                    offsets.push(acc);
-                }
-                offsets
-            }
-            _ => Vec::new(),
-        };
-
         Ok(AnimationClip2D {
             frames,
-            frame_duration: stored.frame_duration,
+            frame_duration,
             frame_offsets,
             loop_mode: stored.loop_mode,
             direction: stored.direction,
@@ -222,9 +244,9 @@ mod tests {
         let frame_a = AssetId::new();
         let frame_b = AssetId::new();
         let stored = crate::sprite_asset::StoredAnimationClip2D {
+            schema: crate::sprite_asset::STORED_ANIMATION_CLIP_2D_SCHEMA_V1,
             frames: vec![frame_a, frame_b],
-            frame_duration: 0.125,
-            frame_durations: None,
+            frame_durations: vec![0.125, 0.125],
             loop_mode: crate::LoopMode::Loop,
             direction: crate::sprite_asset::PlaybackDirection::Forward,
         };
@@ -240,7 +262,7 @@ mod tests {
         assert!(ctx.dependencies.contains(&frame_a));
         assert!(ctx.dependencies.contains(&frame_b));
         assert_eq!(anim.frame_duration, 0.125);
-        assert!(anim.frame_offsets.is_empty());
+        assert_eq!(anim.frame_offsets, vec![0.0, 0.125, 0.25]);
     }
 
     #[test]
@@ -249,9 +271,9 @@ mod tests {
         let frame_b = AssetId::new();
         let frame_c = AssetId::new();
         let stored = crate::sprite_asset::StoredAnimationClip2D {
+            schema: crate::sprite_asset::STORED_ANIMATION_CLIP_2D_SCHEMA_V1,
             frames: vec![frame_a, frame_b, frame_c],
-            frame_duration: 0.1,
-            frame_durations: Some(vec![0.1, 0.2, 0.05]),
+            frame_durations: vec![0.1, 0.2, 0.05],
             loop_mode: crate::LoopMode::Loop,
             direction: crate::sprite_asset::PlaybackDirection::Forward,
         };
@@ -279,34 +301,30 @@ mod tests {
     }
 
     #[test]
-    fn animation_clip2d_loader_ignores_mismatched_frame_durations() {
+    fn animation_clip2d_loader_rejects_mismatched_frame_durations() {
         let frame_a = AssetId::new();
         let frame_b = AssetId::new();
         let stored = crate::sprite_asset::StoredAnimationClip2D {
+            schema: crate::sprite_asset::STORED_ANIMATION_CLIP_2D_SCHEMA_V1,
             frames: vec![frame_a, frame_b],
-            frame_duration: 0.1,
-            // length mismatch (3 durations vs 2 frames) -> falls back to uniform
-            frame_durations: Some(vec![0.1, 0.2, 0.3]),
+            frame_durations: vec![0.1, 0.2, 0.3],
             loop_mode: crate::LoopMode::Loop,
             direction: crate::sprite_asset::PlaybackDirection::Forward,
         };
         let bytes = load_stored(&stored);
 
         let mut ctx = LoadContext::new(AssetId::new());
-        let anim = AnimationClip2DLoader
+        let err = AnimationClip2DLoader
             .load(&bytes, &mut ctx)
-            .expect("load sprite animation");
-        assert!(anim.frame_offsets.is_empty());
-        assert_eq!(anim.frame_duration, 0.1);
+            .expect_err("mismatched timing must fail");
+        assert!(err.to_string().contains("2 frames but 3 frame durations"));
     }
 
     #[test]
-    fn animation_clip2d_loader_accepts_legacy_toml_without_frame_durations() {
-        // TOML written before `frame_durations` existed must still deserialize
-        // via #[serde(default)].
+    fn animation_clip2d_loader_rejects_schema_less_toml() {
         let frame_a = AssetId::new();
         let frame_b = AssetId::new();
-        let legacy_toml = format!(
+        let schema_less_toml = format!(
             "frames = [\"{frame_a}\", \"{frame_b}\"]\n\
              frame_duration = 0.125\n\
              loop_mode = \"Loop\"\n\
@@ -314,12 +332,24 @@ mod tests {
         );
 
         let mut ctx = LoadContext::new(AssetId::new());
-        let anim = AnimationClip2DLoader
-            .load(legacy_toml.as_bytes(), &mut ctx)
-            .expect("legacy toml must still load");
-        assert_eq!(anim.frames.len(), 2);
-        assert_eq!(anim.frame_duration, 0.125);
-        assert!(anim.frame_offsets.is_empty());
+        AnimationClip2DLoader
+            .load(schema_less_toml.as_bytes(), &mut ctx)
+            .expect_err("schema-less TOML must be rejected");
+    }
+
+    #[test]
+    fn animation_clip2d_loader_rejects_unsupported_schema() {
+        let source = format!(
+            "schema = {}\nframes = []\nframe_durations = []\nloop_mode = \"Loop\"\ndirection = \"forward\"\n",
+            u32::MAX
+        );
+        let mut ctx = LoadContext::new(AssetId::new());
+        let err = AnimationClip2DLoader
+            .load(source.as_bytes(), &mut ctx)
+            .expect_err("unsupported schemas must be rejected");
+        assert!(err
+            .to_string()
+            .contains(&format!("unsupported AnimationClip2D schema {}", u32::MAX)));
     }
 
     #[test]

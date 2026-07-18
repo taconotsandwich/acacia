@@ -63,6 +63,9 @@ pub enum EditorProjectError {
     #[error("asset '{0}' is not an editable data asset; run Build Scripts to harvest its schema")]
     NotEditableDataAsset(String),
 
+    #[error("data asset '{0}' is missing its v1 type header")]
+    InvalidDataAssetTypeHeader(String),
+
     #[error("asset '{0}' is not an editable animation clip")]
     NotEditableAnimationClip(String),
 

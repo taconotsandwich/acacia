@@ -1,6 +1,6 @@
 ---
-source: crates/acacia-node/tests/phase_gate.rs
-assertion_line: 875
+source: crates/acacia-node/tests/phase_gate/formats.rs
+assertion_line: 187
 expression: toml_str
 ---
 [node_file]
@@ -19,6 +19,7 @@ ambient_color = [
 id = "10000000-0000-0000-0000-000000000001"
 name = "Root"
 order = 0
+dimension = "3d"
 
 [node.transform_3d]
 position = [
@@ -43,6 +44,7 @@ id = "10000000-0000-0000-0000-000000000002"
 name = "Child"
 order = 0
 parent = "10000000-0000-0000-0000-000000000001"
+dimension = "3d"
 
 [node.transform_3d]
 position = [

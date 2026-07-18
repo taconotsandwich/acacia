@@ -1,6 +1,7 @@
 use acacia_asset::AssetRegistryError;
 use acacia_core::AssetId;
 
+use super::paths::source_path_from_registry_path;
 use super::{compute_input_fingerprint, ImportPipeline};
 
 impl ImportPipeline {
@@ -10,11 +11,9 @@ impl ImportPipeline {
         let mut stale = Vec::new();
 
         for entry in self.registry.all_entries() {
-            let source_path = entry
-                .path
-                .split_once('#')
-                .map(|(path, _)| path)
-                .unwrap_or(entry.path.as_str());
+            let Some(source_path) = source_path_from_registry_path(&entry.path) else {
+                continue;
+            };
             let full_path = self.asset_dir.join(source_path);
             let ext = full_path.extension().and_then(|e| e.to_str()).unwrap_or("");
             let Some(importer) = self

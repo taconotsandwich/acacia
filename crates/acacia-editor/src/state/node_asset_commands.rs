@@ -45,8 +45,7 @@ impl EditorState {
                 });
             }
         }
-        // Dimension gate (see `V1 node-dimensionality invariant`, "Asset and file
-        // dimension"): the asset's kind is its file root's kind. A general-rooted
+        // Dimension gate: the asset's kind is its file root's kind. A general-rooted
         // asset attaches anywhere; a dimensional-rooted asset needs a same-dimension
         // parent or the file root. Route through the same shared edge guard every
         // structural path uses, so the root-attach rule lives in one place. A file

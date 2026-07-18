@@ -5,6 +5,7 @@ use crate::tiled_object::{ObjectShape, PropertyValue};
 fn tsj_preserves_tileset_metadata_properties_and_collision() {
     let tileset = from_tsj_str(
         r#"{
+            "version": "1.10",
             "name": "Terrain",
             "tilewidth": 16,
             "tileheight": 24,
@@ -65,7 +66,7 @@ fn tsj_preserves_tileset_metadata_properties_and_collision() {
 fn tsx_preserves_tileset_metadata_properties_and_collision() {
     let tileset = from_tsx_str(
         r#"<?xml version="1.0" encoding="UTF-8"?>
-<tileset name="Dungeon" tilewidth="12" tileheight="18" tilecount="4" columns="2" spacing="3" margin="2">
+<tileset version="1.10" name="Dungeon" tilewidth="12" tileheight="18" tilecount="4" columns="2" spacing="3" margin="2">
   <properties><property name="theme" value="crypt"/></properties>
   <image source="../images/dungeon.png" width="24" height="36"/>
   <tile id="1" class="door">
@@ -112,6 +113,7 @@ fn tsx_preserves_tileset_metadata_properties_and_collision() {
 fn image_collection_tilesets_are_rejected_clearly() {
     let tsj_error = from_tsj_str(
         r#"{
+            "version": "1.10",
             "name": "Collection",
             "tilewidth": 16,
             "tileheight": 16,
@@ -124,7 +126,7 @@ fn image_collection_tilesets_are_rejected_clearly() {
     assert!(tsj_error.to_string().contains("image-collection tilesets"));
 
     let tsx_error = from_tsx_str(
-        r#"<tileset name="Collection" tilewidth="16" tileheight="16" tilecount="1" columns="0">
+        r#"<tileset version="1.10" name="Collection" tilewidth="16" tileheight="16" tilecount="1" columns="0">
             <tile id="0"><image source="grass.png" width="16" height="16"/></tile>
         </tileset>"#,
     )
@@ -134,15 +136,30 @@ fn image_collection_tilesets_are_rejected_clearly() {
 
 #[test]
 fn malformed_tileset_metadata_reports_the_invalid_field() {
-    let tsj_error = from_tsj_str(r#"{"name":"Bad","tileheight":16,"image":"bad.png"}"#)
-        .expect_err("missing TSJ tilewidth should fail");
+    let tsj_error =
+        from_tsj_str(r#"{"version":"1.10","name":"Bad","tileheight":16,"image":"bad.png"}"#)
+            .expect_err("missing TSJ tilewidth should fail");
     assert!(tsj_error.to_string().contains("tilewidth"));
 
     let tsx_error = from_tsx_str(
-        r#"<tileset name="Bad" tilewidth="wide" tileheight="16">
+        r#"<tileset version="1.10" name="Bad" tilewidth="wide" tileheight="16">
             <image source="bad.png" width="16" height="16"/>
         </tileset>"#,
     )
     .expect_err("invalid TSX tilewidth should fail");
     assert!(tsx_error.to_string().contains("tilewidth"));
+}
+
+#[test]
+fn standalone_tilesets_require_supported_version() {
+    let missing =
+        from_tsj_str(r#"{"name":"Bad","tilewidth":16,"tileheight":16,"image":"bad.png"}"#)
+            .unwrap_err();
+    assert!(missing.to_string().contains("tileset.version"));
+
+    let unsupported = from_tsx_str(
+        r#"<tileset version="999.0" name="Bad" tilewidth="16" tileheight="16"><image source="bad.png"/></tileset>"#,
+    )
+    .unwrap_err();
+    assert!(unsupported.to_string().contains("tileset.version"));
 }

@@ -28,7 +28,7 @@ pub(super) fn make_ctx(source: &std::path::Path, cache_dir: &std::path::Path) ->
 }
 
 pub(super) const TMJ_TWO_TILE_LAYERS: &str = r#"{
-        "tiledversion": "1.10.0",
+        "version": "1.10", "tiledversion": "1.10.0",
         "orientation": "orthogonal",
         "renderorder": "right-down",
         "width": 4,
@@ -55,7 +55,7 @@ pub(super) const TMJ_TWO_TILE_LAYERS: &str = r#"{
                 "name": "ground",
                 "width": 4,
                 "height": 4,
-                "data": [1,1,1,1,1,0,0,1,1,0,0,1,1,1,1,1]
+                "encoding": "csv", "data": [1,1,1,1,1,0,0,1,1,0,0,1,1,1,1,1]
             },
             {
                 "type": "tilelayer",
@@ -63,7 +63,7 @@ pub(super) const TMJ_TWO_TILE_LAYERS: &str = r#"{
                 "name": "decor",
                 "width": 4,
                 "height": 4,
-                "data": [0,0,0,0,0,2,2,0,0,2,2,0,0,0,0,0]
+                "encoding": "csv", "data": [0,0,0,0,0,2,2,0,0,2,2,0,0,0,0,0]
             }
         ]
     }"#;

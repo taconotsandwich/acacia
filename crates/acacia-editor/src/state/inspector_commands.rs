@@ -28,7 +28,7 @@ impl EditorState {
         // Enforce the dimension rule even when the picker filter is bypassed (a
         // direct service call, an automation, a stale UI): a `Requires2D`/
         // `Requires3D` component lands only on a matching node, and a general node
-        // accepts only `Any` components. See `V1 node-dimensionality invariant`.
+        // accepts only `Any` components.
         let node_dim = self.nodes[index].dimension();
         if !component_attaches_to(descriptor.dimension, node_dim) {
             let label_name = self.nodes[index].label_for_status();

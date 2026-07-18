@@ -1,10 +1,30 @@
 use serde_json::Value;
 
-use super::{image_collection_error, normalize_grid, TileDef, TiledTileset, TilesetImage};
+use super::{
+    image_collection_error, normalize_grid, validate_v1_version, TileDef, TiledTileset,
+    TilesetImage,
+};
 use crate::tiled_map::TiledParseError;
 use crate::tiled_object::json::{parse_object, parse_properties};
 
-pub(super) fn parse_value(value: &Value) -> Result<TiledTileset, TiledParseError> {
+pub(super) fn parse_value(
+    value: &Value,
+    require_version: bool,
+) -> Result<TiledTileset, TiledParseError> {
+    if require_version {
+        let version = match value.get("version") {
+            Some(Value::String(version)) => version.clone(),
+            Some(Value::Number(version)) => version.to_string(),
+            Some(other) => {
+                return Err(TiledParseError::InvalidValue {
+                    field: "tileset.version".to_string(),
+                    value: other.to_string(),
+                })
+            }
+            None => return Err(TiledParseError::MissingField("tileset.version".to_string())),
+        };
+        validate_v1_version("tileset.version", &version)?;
+    }
     let name = value
         .get("name")
         .and_then(Value::as_str)
@@ -29,11 +49,7 @@ pub(super) fn parse_value(value: &Value) -> Result<TiledTileset, TiledParseError
     let image_value = value
         .get("image")
         .ok_or_else(|| TiledParseError::MissingField("tileset.image".to_string()))?;
-    let image_source = image_value
-        .as_str()
-        .or_else(|| image_value.get("source").and_then(Value::as_str))
-        .unwrap_or("")
-        .to_string();
+    let image_source = image_value.as_str().unwrap_or("").to_string();
     if image_source.is_empty() {
         return Err(TiledParseError::MissingField(
             "tileset.image source".to_string(),
@@ -69,10 +85,15 @@ pub(super) fn parse_value(value: &Value) -> Result<TiledTileset, TiledParseError
 }
 
 fn parse_tile(value: &Value) -> Result<TileDef, TiledParseError> {
+    if let Some(value) = value.get("type") {
+        return Err(TiledParseError::InvalidValue {
+            field: "tile.type".to_string(),
+            value: value.to_string(),
+        });
+    }
     let id = required_u32(value, "id")?;
     let class = value
         .get("class")
-        .or_else(|| value.get("type"))
         .and_then(Value::as_str)
         .map(str::to_string);
 

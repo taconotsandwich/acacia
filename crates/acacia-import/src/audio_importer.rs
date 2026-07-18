@@ -81,6 +81,10 @@ impl Importer for AudioImporter {
         "audio"
     }
 
+    fn version(&self) -> &'static str {
+        "v1"
+    }
+
     fn extensions(&self) -> &[&str] {
         &["wav", "ogg"]
     }
@@ -294,7 +298,10 @@ mod tests {
         let cached = fs::read(&result.output_path).expect("read cached file");
         assert_eq!(&cached[..4], b"AAUD");
         let version = u32::from_le_bytes(cached[4..8].try_into().unwrap());
-        assert_eq!(version, 2);
+        assert_eq!(
+            version,
+            acacia_audio::stream::imported::IMPORTED_AUDIO_VERSION_V1
+        );
         let codec = u32::from_le_bytes(cached[8..12].try_into().unwrap());
         assert_eq!(codec, 0);
         let load_type = u32::from_le_bytes(cached[12..16].try_into().unwrap());

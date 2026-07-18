@@ -23,7 +23,6 @@ fn save_exists_reports_written_slot() {
         let status = unsafe {
             acacia_save_write(
                 0,
-                1,
                 encoded.as_ptr(),
                 encoded.len() as u32,
                 std::ptr::null(),
@@ -51,7 +50,6 @@ fn save_ffi_requires_explicit_persistence_manager() {
     let status = unsafe {
         acacia_save_write(
             0,
-            1,
             encoded.as_ptr(),
             encoded.len() as u32,
             std::ptr::null(),
@@ -111,7 +109,6 @@ fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
         let status = unsafe {
             acacia_save_write(
                 1,
-                2,
                 encoded.as_ptr(),
                 encoded.len() as u32,
                 keys.as_ptr(),
@@ -133,7 +130,7 @@ fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
             )
         };
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(schema_version, 2);
+        assert_eq!(schema_version, 1);
         assert!(required > 0);
 
         let mut out = vec![0u8; required as usize];
@@ -158,7 +155,7 @@ fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
         assert_eq!(status, StatusCode::Ok);
         let slots: serde_json::Value = serde_json::from_slice(&list).unwrap();
         assert_eq!(slots[0]["slot_index"], 1);
-        assert_eq!(slots[0]["schema_version"], 2);
+        assert_eq!(slots[0]["schema_version"], 1);
         assert_eq!(slots[0]["metadata"]["character"], "Aria");
 
         let status = unsafe { acacia_save_delete(1) };
@@ -180,7 +177,6 @@ fn save_async_write_and_read_complete_through_handles() {
         let write_handle = unsafe {
             acacia_save_write_async(
                 2,
-                7,
                 encoded.as_ptr(),
                 encoded.len() as u32,
                 std::ptr::null(),
@@ -222,7 +218,7 @@ fn save_async_write_and_read_complete_through_handles() {
             )
         };
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(schema_version, 7);
+        assert_eq!(schema_version, 1);
         assert!(required > 0);
 
         let mut out = vec![0u8; required as usize];

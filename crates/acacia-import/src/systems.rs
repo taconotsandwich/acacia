@@ -39,9 +39,11 @@ pub fn poll_watcher_system(
                 let relative = path
                     .strip_prefix(pipeline.asset_dir())
                     .unwrap_or(path)
-                    .to_string_lossy();
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                let registry_path = format!("assets/{relative}");
 
-                let asset_id = match pipeline.registry().lookup_by_path(&relative) {
+                let asset_id = match pipeline.registry().lookup_by_path(&registry_path) {
                     Some(entry) => entry.id,
                     None => continue,
                 };

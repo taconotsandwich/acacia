@@ -85,8 +85,8 @@ fn tmj_embedded_tileset_emits_node_with_tilemap_per_layer() {
     // Tile layer children.
     let layer_nodes: Vec<_> = node_file.nodes.iter().skip(1).collect();
     assert_eq!(layer_nodes.len(), 2);
-    assert_eq!(layer_nodes[0].name, "ground");
-    assert_eq!(layer_nodes[1].name, "decor");
+    assert_eq!(layer_nodes[0].name, "ground_ts1");
+    assert_eq!(layer_nodes[1].name, "decor_ts1");
 
     // Each layer node has a Tilemap component.
     for (idx, node) in layer_nodes.iter().enumerate() {

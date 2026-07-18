@@ -55,7 +55,7 @@ pub fn sync_referenced_material_assets(
                 bind_pbr_material_dependencies(&server, &mut material);
                 material_store.insert(renderer.material, material);
             }
-        } else {
+        } else if is_unlit_material_asset(&server, material_id) {
             let handle = if let Some(handle) = server.get_handle::<UnlitMaterial>(material_id) {
                 handle
             } else if server.has_catalog_entry(material_id) {
@@ -69,6 +69,8 @@ pub fn sync_referenced_material_assets(
                 bind_unlit_material_dependencies(&server, &mut material);
                 material_store.insert(renderer.material, material);
             }
+        } else {
+            continue;
         }
     }
 }
@@ -134,17 +136,13 @@ fn bind_pbr_material_dependencies(server: &AssetServer, material: &mut PbrMateri
 fn is_stylized_material_asset(server: &AssetServer, id: AssetId) -> bool {
     // Material variants are distinguished by their registered type name
     // (set by the importer from the `.acaciadata` `type = "..."` header).
-    // Both the short Rust name (`StylizedMaterial`) and the namespaced
-    // alias (`acacia.material.stylized`) are recognized.
-    matches!(
-        server.type_name_for_id(id).as_deref(),
-        Some("StylizedMaterial" | "acacia.material.stylized")
-    )
+    server.type_name_for_id(id).as_deref() == Some("acacia.material.stylized")
 }
 
 fn is_pbr_material_asset(server: &AssetServer, id: AssetId) -> bool {
-    matches!(
-        server.type_name_for_id(id).as_deref(),
-        Some("PbrMaterial" | "acacia.material.pbr")
-    )
+    server.type_name_for_id(id).as_deref() == Some("acacia.material.pbr")
+}
+
+fn is_unlit_material_asset(server: &AssetServer, id: AssetId) -> bool {
+    server.type_name_for_id(id).as_deref() == Some("acacia.material.unlit")
 }

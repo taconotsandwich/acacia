@@ -180,7 +180,7 @@ mod tests {
             header: NodeHeader {
                 id: Uuid::new_v4(),
                 name: "Reload".to_string(),
-                format_version: 1,
+                format_version: acacia_node::NODE_FILE_FORMAT_V1,
                 settings: NodeSettings::default(),
             },
             nodes: vec![NodeData {

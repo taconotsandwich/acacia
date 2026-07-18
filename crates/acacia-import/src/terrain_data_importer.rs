@@ -1,5 +1,5 @@
-//! Importer for pre-encoded terrain data (`.terrain` / `.terrain-tile`,
-//! copy-through) plus the source-image conversion path documented on
+//! Importer for pre-encoded terrain tiles (`.terrain-tile`, copy-through)
+//! plus the source-image conversion path documented on
 //! [`try_import_terrain_source_image`].
 
 use std::fs;
@@ -11,21 +11,21 @@ use acacia_asset::{
 
 use crate::terrain_settings::{TerrainImportRole, TerrainImportSettings};
 
-pub const TERRAIN_DATA_IMPORTER_VERSION: &str = "1";
+pub const TERRAIN_TILE_IMPORTER_V1: &str = "v1";
 
-pub struct TerrainDataImporter;
+pub struct TerrainTileImporter;
 
-impl Importer for TerrainDataImporter {
+impl Importer for TerrainTileImporter {
     fn id(&self) -> &'static str {
-        "terrain-data"
+        "terrain-tile"
     }
 
     fn version(&self) -> &'static str {
-        TERRAIN_DATA_IMPORTER_VERSION
+        TERRAIN_TILE_IMPORTER_V1
     }
 
     fn extensions(&self) -> &[&str] {
-        &["terrain", "terrain-tile"]
+        &["terrain-tile"]
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
@@ -42,19 +42,15 @@ impl Importer for TerrainDataImporter {
             .extension()
             .and_then(|ext| ext.to_str())
             .unwrap_or("");
-        let type_name = match extension {
-            "terrain" => "TerrainData",
-            "terrain-tile" => "TerrainTileData",
-            _ => {
-                return Err(AssetRegistryError::Import(format!(
-                    "terrain data importer does not support extension '{extension}'"
-                )))
-            }
-        };
+        if extension != "terrain-tile" {
+            return Err(AssetRegistryError::Import(format!(
+                "terrain tile importer does not support extension '{extension}'"
+            )));
+        }
 
         Ok(ImportResult::single(
             ctx.asset_id,
-            type_name.to_string(),
+            "TerrainTileData".to_string(),
             output_path.to_string_lossy().to_string(),
             output_hash,
             std::mem::take(&mut ctx.dependencies),
@@ -189,6 +185,8 @@ pub(crate) fn try_import_terrain_source_image(
         coord: glam::UVec2::new(settings.tile_x.unwrap_or(0), settings.tile_y.unwrap_or(0)),
         resolution: settings.resolution,
         heightmap_format: format.into(),
+        height_range: (settings.height_range[0], settings.height_range[1]),
+        tile_world_size: settings.tile_world_size,
         r32_height_range,
         heightmap,
         splatmaps,
@@ -262,6 +260,8 @@ fn import_split_tiles(
             coord: glam::UVec2::new(x, y),
             resolution,
             heightmap_format: format.into(),
+            height_range: (settings.height_range[0], settings.height_range[1]),
+            tile_world_size: settings.tile_world_size,
             r32_height_range,
             heightmap: tile_height,
             splatmaps: tile_splatmaps,
@@ -344,7 +344,7 @@ mod tests {
         write_heightmap_png(&source, 5);
         fs::write(
             source.with_file_name("height.png.terrainimport"),
-            "role = \"heightmap\"\nresolution = 5\nformat = \"r32_float\"\nr32_min_height = -10.0\n",
+            "role = \"heightmap\"\nresolution = 5\ntile_world_size = 4.0\nheight_range = [-10.0, 90.0]\nformat = \"r32_float\"\nr32_min_height = -10.0\n",
         )
         .expect("sidecar");
 
@@ -372,7 +372,7 @@ mod tests {
         write_heightmap_png(&source, 5);
         fs::write(
             source.with_file_name("height.png.terrainimport"),
-            "role = \"heightmap\"\nresolution = 5\nformat = \"r32_float\"\nr32_max_height = 90.0\n",
+            "role = \"heightmap\"\nresolution = 5\ntile_world_size = 4.0\nheight_range = [-10.0, 90.0]\nformat = \"r32_float\"\nr32_max_height = 90.0\n",
         )
         .expect("sidecar");
 
@@ -401,7 +401,7 @@ mod tests {
         write_heightmap_png(&source, resolution);
         fs::write(
             source.with_file_name("height.png.terrainimport"),
-            "role = \"heightmap\"\nresolution = 5\nformat = \"r32_float\"\nr32_min_height = -10.0\nr32_max_height = 90.0\n",
+            "role = \"heightmap\"\nresolution = 5\ntile_world_size = 4.0\nheight_range = [-10.0, 90.0]\nformat = \"r32_float\"\nr32_min_height = -10.0\nr32_max_height = 90.0\n",
         )
         .expect("sidecar");
 
@@ -415,6 +415,8 @@ mod tests {
             coord: glam::UVec2::new(0, 0),
             resolution,
             heightmap_format: acacia_terrain::HeightmapFormat::R32Float,
+            height_range: (-10.0, 90.0),
+            tile_world_size: 4.0,
             r32_height_range: Some((-10.0, 90.0)),
             heightmap: image::open(&source).expect("reopen heightmap"),
             splatmaps: Vec::new(),
@@ -441,7 +443,7 @@ mod tests {
         write_heightmap_png(&source, resolution);
         fs::write(
             source.with_file_name("height.png.terrainimport"),
-            "role = \"heightmap\"\nresolution = 5\n",
+            "role = \"heightmap\"\nresolution = 5\ntile_world_size = 4.0\nheight_range = [0.0, 1.0]\n",
         )
         .expect("sidecar");
 
@@ -455,6 +457,8 @@ mod tests {
             coord: glam::UVec2::new(0, 0),
             resolution,
             heightmap_format: acacia_terrain::HeightmapFormat::R16Unorm,
+            height_range: (0.0, 1.0),
+            tile_world_size: 4.0,
             r32_height_range: None,
             heightmap: image::open(&source).expect("reopen heightmap"),
             splatmaps: Vec::new(),
@@ -473,18 +477,13 @@ mod tests {
     }
 
     #[test]
-    fn terrain_files_are_typed_for_runtime_loaders() {
+    fn terrain_tile_files_are_typed_for_runtime_loader() {
         let asset_dir = temp();
         let cache_dir = temp();
-        for (file_name, expected_type) in [
-            ("world.terrain", "TerrainData"),
-            ("world-x0-y0.terrain-tile", "TerrainTileData"),
-        ] {
-            let source = asset_dir.join(file_name);
-            fs::write(&source, b"payload").expect("write source");
-            let mut ctx = make_ctx(&cache_dir, &source);
-            let result = TerrainDataImporter.import(&mut ctx).expect("import");
-            assert_eq!(result.outputs[0].type_name, expected_type);
-        }
+        let source = asset_dir.join("world-x0-y0.terrain-tile");
+        fs::write(&source, b"payload").expect("write source");
+        let mut ctx = make_ctx(&cache_dir, &source);
+        let result = TerrainTileImporter.import(&mut ctx).expect("import");
+        assert_eq!(result.outputs[0].type_name, "TerrainTileData");
     }
 }

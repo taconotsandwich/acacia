@@ -19,8 +19,8 @@ use super::data_inspector::{data_inspector_fields, data_kind_label, data_type_na
 use super::import_inspector::import_inspector_fields;
 use super::material_inspector::material_inspector_fields;
 use super::paths::{
-    asset_name, infer_asset_kind, normalize_asset_path, registry_from_entries,
-    resolve_asset_source_file, source_path_from_registry_path, write_project_file_atomically,
+    asset_name, infer_asset_kind, normalize_asset_path, resolve_asset_source_file,
+    source_path_from_registry_path, write_project_file_atomically,
 };
 use super::scripts::EDITOR_SCRIPT_OUTPUT_DIR;
 #[cfg(feature = "editor-package-acacia-timeline")]
@@ -39,7 +39,8 @@ pub(crate) fn load_asset_registry_with_scan(
     scan: AssetLifecycleScan,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
     let registry_path = project_dir.join("assets.registry");
-    let (mut registry, mut changed) = read_asset_registry_canonicalized(&registry_path)?;
+    let mut registry = read_asset_registry(&registry_path)?;
+    let mut changed = false;
     if reconcile_source_assets(project_dir, &mut registry)? {
         changed = true;
     }
@@ -82,8 +83,7 @@ const SOURCE_ASSET_EXTENSIONS: &[&str] = &[
 /// source asset files that exist on disk but are absent from the registry, and
 /// stamp canonical source-asset metadata where the editor owns that contract.
 /// This mirrors Unity's `AssetDatabase.Refresh` so files created outside the
-/// editor (or by an older scaffold) become visible/attachable. Returns whether
-/// the registry was modified.
+/// editor become visible and attachable. Returns whether the registry changed.
 fn reconcile_source_assets(
     project_dir: &Path,
     registry: &mut AssetRegistry,
@@ -111,33 +111,32 @@ fn reconcile_source_assets(
         let Ok(relative) = normalize_asset_path(&relative) else {
             continue;
         };
-        match canonical_source_asset_type(&relative) {
-            Some(type_name) => {
-                if registry
-                    .lookup_by_path(&relative)
-                    .and_then(|entry| entry.type_name.as_deref())
-                    != Some(type_name)
-                {
-                    registry.register_with_type(&relative, type_name);
-                    changed = true;
-                }
-            }
-            None => {
-                if registry.lookup_by_path(&relative).is_none() {
-                    registry.register(&relative);
-                    changed = true;
-                }
-            }
+        let type_name = canonical_source_asset_type(&absolute, &relative)?;
+        if registry
+            .lookup_by_path(&relative)
+            .and_then(|entry| entry.type_name.as_deref())
+            != Some(type_name.as_str())
+        {
+            registry.register_with_type(&relative, &type_name)?;
+            changed = true;
         }
     }
     Ok(changed)
 }
 
-fn canonical_source_asset_type(path: &str) -> Option<&'static str> {
-    match Path::new(path).extension().and_then(|value| value.to_str()) {
-        Some("acacia") => Some("Node"),
-        Some("css") => Some("CSS"),
-        _ => None,
+fn canonical_source_asset_type(
+    absolute_path: &Path,
+    registry_path: &str,
+) -> Result<String, EditorProjectError> {
+    match Path::new(registry_path)
+        .extension()
+        .and_then(|value| value.to_str())
+    {
+        Some("acaciadata") => acacia_asset::read_acaciadata_type_header_v1(absolute_path)
+            .map_err(|_| EditorProjectError::InvalidDataAssetTypeHeader(registry_path.to_owned())),
+        Some("acacia") => Ok("Node".to_string()),
+        Some("css") => Ok("CSS".to_string()),
+        _ => Ok(acacia_asset::asset_type_for_path(registry_path).to_string()),
     }
 }
 
@@ -191,14 +190,11 @@ pub(crate) fn import_project_file(
     options: ProjectImportOptions,
 ) -> Result<ProjectImportOutcome, EditorProjectError> {
     let cache_dir = project_import_cache_dir(project_dir);
+    let assets_dir = project_dir.join("assets");
     let registry_path = project_dir.join("assets.registry");
     let manifest_path = project_import_manifest_path(project_dir);
-    let (registry, changed) = read_asset_registry_canonicalized(&registry_path)?;
-    if changed {
-        write_asset_registry(&registry_path, &registry)?;
-    }
     let mut pipeline = importer_registry_for_project(project_dir, PlatformProfile::default())?
-        .into_pipeline(project_dir, &cache_dir);
+        .into_pipeline(&assets_dir, &cache_dir);
     pipeline.load_state_from_paths(&registry_path, &manifest_path)?;
     let outcome = pipeline.import_file_with_options(
         source_file,
@@ -260,7 +256,7 @@ fn import_dependency_index_for_registry(
             continue;
         };
         let importer = registry.get_for_file(&source);
-        for input in importer.input_files_for(&source, project_dir) {
+        for input in importer.input_files_for(&source, &assets_dir) {
             let Some(input_path) = project_relative_import_path(project_dir, &input) else {
                 continue;
             };
@@ -334,18 +330,12 @@ fn project_import_outcome(outcome: ImportOutcome) -> ProjectImportOutcome {
 pub(crate) fn read_asset_registry(
     registry_path: &Path,
 ) -> Result<AssetRegistry, EditorProjectError> {
-    Ok(read_asset_registry_canonicalized(registry_path)?.0)
-}
-
-fn read_asset_registry_canonicalized(
-    registry_path: &Path,
-) -> Result<(AssetRegistry, bool), EditorProjectError> {
     if !registry_path.exists() {
-        return Ok((AssetRegistry::new(), false));
+        return Ok(AssetRegistry::new());
     }
-
-    let registry = AssetRegistry::from_toml(&std::fs::read_to_string(registry_path)?)?;
-    canonicalize_editor_asset_registry(registry)
+    Ok(AssetRegistry::from_toml(&std::fs::read_to_string(
+        registry_path,
+    )?)?)
 }
 
 pub(crate) fn write_asset_registry(
@@ -354,35 +344,6 @@ pub(crate) fn write_asset_registry(
 ) -> Result<(), EditorProjectError> {
     write_project_file_atomically(registry_path, registry.to_toml()?.as_bytes())?;
     Ok(())
-}
-
-fn canonicalize_editor_asset_registry(
-    registry: AssetRegistry,
-) -> Result<(AssetRegistry, bool), EditorProjectError> {
-    let mut changed = false;
-    let mut entries = registry.all_entries().to_vec();
-    for entry in &mut entries {
-        let Some(key) = entry.key.as_ref() else {
-            continue;
-        };
-        if key.scheme() != "project" {
-            continue;
-        }
-        let mut canonical_path = key.path_without_scheme().to_string();
-        if let Some(fragment) = key.fragment() {
-            canonical_path.push('#');
-            canonical_path.push_str(fragment);
-        }
-        if entry.path != canonical_path {
-            entry.path = canonical_path;
-            changed = true;
-        }
-    }
-    if changed {
-        Ok((registry_from_entries(entries)?, true))
-    } else {
-        Ok((registry, false))
-    }
 }
 
 pub(crate) fn asset_entries_from_registry(
@@ -516,7 +477,7 @@ fn asset_lifecycle_state(
     }
 
     let importer = importers.get_for_file(&source_file);
-    let input_files = importer.input_files_for(&source_file, project_dir);
+    let input_files = importer.input_files_for(&source_file, &project_dir.join("assets"));
     let current_fingerprint = compute_input_fingerprint(
         &source_file,
         &input_files,
@@ -533,18 +494,10 @@ fn asset_lifecycle_state(
 pub(crate) fn read_import_manifest(
     project_dir: &Path,
 ) -> Result<ImportManifest, EditorProjectError> {
-    for manifest_path in [
-        project_import_manifest_path(project_dir),
-        // Legacy location the pre-fix `acacia import-model` wrote to; kept so
-        // assets imported by older CLI builds still read as imported.
-        project_dir.join(".acacia-cache/import.manifest"),
-    ] {
-        if manifest_path.exists() {
-            let contents = std::fs::read_to_string(manifest_path)?;
-            if let Ok(manifest) = ImportManifest::from_toml(&contents) {
-                return Ok(manifest);
-            }
-        }
+    let manifest_path = project_import_manifest_path(project_dir);
+    if manifest_path.exists() {
+        let contents = std::fs::read_to_string(manifest_path)?;
+        return Ok(ImportManifest::from_toml(&contents)?);
     }
     Ok(ImportManifest::new())
 }
@@ -558,6 +511,10 @@ mod dependency_index_tests {
     struct DependencyImporter;
 
     impl Importer for DependencyImporter {
+        fn version(&self) -> &'static str {
+            "v1"
+        }
+
         fn extensions(&self) -> &[&str] {
             &["watchmodel"]
         }
@@ -567,7 +524,7 @@ mod dependency_index_tests {
         }
 
         fn input_files_for(&self, _source: &Path, asset_dir: &Path) -> Vec<PathBuf> {
-            vec![asset_dir.join("assets/shared.bin")]
+            vec![asset_dir.join("shared.bin")]
         }
     }
 

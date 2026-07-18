@@ -4,11 +4,13 @@ use acacia_core::AssetId;
 use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
 use acacia_loader::BinaryCatalog;
 
-use super::content_group_assets::{type_name_for_registry_entry, CacheFileIndex};
+use super::content_group_assets::CacheFileIndex;
 use super::content_group_format::write_group_file;
 use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
 use crate::platform::BuildProfile;
+
+const CATALOG_STAGING_SCHEMA_V1: u32 = 1;
 
 pub(super) fn parse_compression(
     group_name: &str,
@@ -113,9 +115,16 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
                 ))
             })?;
             let data = std::fs::read(&cache_file)?;
-            let type_name =
-                type_name_for_registry_entry(&entry.path, entry.type_name.as_deref(), &cache_file)?;
-            assets.push((*asset_id, entry.path.clone(), type_name, data));
+            let type_name = entry.type_name.clone().ok_or_else(|| {
+                CliError::Other(format!(
+                    "asset {} has no canonical type identifier",
+                    entry.id
+                ))
+            })?;
+            let key = entry.key.as_ref().ok_or_else(|| {
+                CliError::Other(format!("asset {} has no canonical asset key", entry.id))
+            })?;
+            assets.push((*asset_id, key.to_string(), type_name, data));
             assigned.insert(*asset_id);
         }
 
@@ -157,9 +166,16 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
         }
         if let Some(cache_file) = cache_index.lookup(entry.id) {
             let data = std::fs::read(&cache_file)?;
-            let type_name =
-                type_name_for_registry_entry(&entry.path, entry.type_name.as_deref(), &cache_file)?;
-            default_assets.push((entry.id, entry.path.clone(), type_name, data));
+            let type_name = entry.type_name.clone().ok_or_else(|| {
+                CliError::Other(format!(
+                    "asset {} has no canonical type identifier",
+                    entry.id
+                ))
+            })?;
+            let key = entry.key.as_ref().ok_or_else(|| {
+                CliError::Other(format!("asset {} has no canonical asset key", entry.id))
+            })?;
+            default_assets.push((entry.id, key.to_string(), type_name, data));
         }
     }
 
@@ -192,6 +208,7 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
     std::fs::create_dir_all(&catalog_staging)?;
 
     let entries_toml = toml::to_string(&CatalogStaging {
+        schema: CATALOG_STAGING_SCHEMA_V1,
         entries: all_entries,
         groups: all_groups,
     })
@@ -204,9 +221,8 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct CatalogStaging {
-    #[serde(default)]
+    schema: u32,
     entries: Vec<CatalogEntry>,
-    #[serde(default)]
     groups: Vec<GroupDescriptor>,
 }
 
@@ -224,6 +240,12 @@ pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> 
     let staging_content = std::fs::read_to_string(&staging_path)?;
     let staging: CatalogStaging = toml::from_str(&staging_content)
         .map_err(|e| CliError::Other(format!("failed to parse catalog staging: {e}")))?;
+    if staging.schema != CATALOG_STAGING_SCHEMA_V1 {
+        return Err(CliError::Other(format!(
+            "unsupported catalog staging schema version: {}; expected v1",
+            staging.schema
+        )));
+    }
 
     let catalog_bytes = BinaryCatalog::encode(&staging.entries, &staging.groups);
     std::fs::write(data_dir.join("catalog.bin"), &catalog_bytes)?;

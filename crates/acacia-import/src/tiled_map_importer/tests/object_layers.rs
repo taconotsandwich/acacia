@@ -7,7 +7,7 @@ use super::support::{make_ctx, make_temp_dir, write_solid_png};
 // -----------------------------------------------------------------------
 
 const TMX_WITH_OBJECT_LAYER: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
-<map tiledversion="1.10.0" orientation="orthogonal" renderorder="right-down"
+<map version="1.10" tiledversion="1.10.0" orientation="orthogonal" renderorder="right-down"
      width="4" height="4" tilewidth="16" tileheight="16" infinite="0">
     <tileset firstgid="1" name="Terrain" tilewidth="16" tileheight="16" tilecount="4" columns="2">
         <image source="terrain.png" width="32" height="32"/>
@@ -155,7 +155,7 @@ fn ellipse_with_subpixel_rounding_still_becomes_circle() {
     // width=32.0, height=31.9999999 — within ELLIPSE_CIRCULARITY_TOLERANCE.
     // Without the tolerance fix this ellipse would silently drop the collider.
     let map_json = r#"{
-            "tiledversion": "1.10.0",
+            "version": "1.10", "tiledversion": "1.10.0",
             "orientation": "orthogonal",
             "renderorder": "right-down",
             "width": 4,

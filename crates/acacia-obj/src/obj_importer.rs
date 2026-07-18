@@ -24,14 +24,8 @@ use acacia_ufbx::{
 
 use crate::settings::obj_import_settings_path;
 
-/// Importer logic version for OBJ. OBJ import shipped new with the ufbx
-/// frontend, so it starts at `1`; bump on any change to the emitted asset shape.
-/// Bumped `1` -> `2` when the shared model emitter started writing the
-/// strict-v1 `dimension` key on generated nodes, so dimension-less cached
-/// fragments reimport. Bumped to `3` when the shared ufbx frontend began
-/// preserving authored texture wrap modes as material samplers. Bumped to `4`
-/// for the shared frontend's combined-specular source selection.
-pub const OBJ_IMPORTER_VERSION: &str = "4";
+/// V1 importer logic fingerprint for OBJ.
+pub const OBJ_IMPORTER_V1: &str = "v1";
 
 /// Imports Wavefront `.obj` models (with their `.mtl` material library) into the
 /// Acacia asset set.
@@ -85,7 +79,7 @@ impl Importer for ObjImporter {
     }
 
     fn version(&self) -> &'static str {
-        OBJ_IMPORTER_VERSION
+        OBJ_IMPORTER_V1
     }
 }
 

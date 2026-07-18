@@ -151,7 +151,7 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
             )
             .map_err(NodeError::Io)?
         };
-        let node_file: NodeFile = toml::from_str(&content)?;
+        let node_file = acacia_node::parse_node_file(&content)?;
         self.cache
             .insert(source_path.to_string(), node_file.clone());
         Ok(node_file)
@@ -171,7 +171,7 @@ mod tests {
             header: NodeHeader {
                 id: Uuid::new_v4(),
                 name: "Scene".to_string(),
-                format_version: 1,
+                format_version: acacia_node::NODE_FILE_FORMAT_V1,
                 settings: NodeSettings::default(),
             },
             nodes: vec![NodeData {
@@ -243,7 +243,7 @@ mod tests {
             header: NodeHeader {
                 id: Uuid::new_v4(),
                 name: name.to_string(),
-                format_version: 1,
+                format_version: acacia_node::NODE_FILE_FORMAT_V1,
                 settings: NodeSettings::default(),
             },
             nodes: vec![NodeData {
@@ -291,7 +291,7 @@ mod tests {
         std::fs::write(
             project.path().join("assets.registry"),
             format!(
-                "[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
+                "schema = 1\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
             ),
         )
         .unwrap();

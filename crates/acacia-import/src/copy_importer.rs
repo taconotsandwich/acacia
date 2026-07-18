@@ -10,14 +10,16 @@ impl Importer for CopyImporter {
         "copy"
     }
 
+    fn version(&self) -> &'static str {
+        "v1"
+    }
+
     fn extensions(&self) -> &[&str] {
         &[
             "txt", "json", "toml", "yaml",
             // Packaged web/native UI support files. They are copied verbatim
             // and typed as BinaryAsset until a runtime loader claims them.
             "cur", "eot", "otf", "svg", "ttf", "woff", "woff2",
-            // .acmorph is bincode-binary, kept separate from .acaciadata.
-            "acmorph", "morph",
         ]
     }
 
@@ -38,7 +40,6 @@ impl Importer for CopyImporter {
             .and_then(|ext| ext.to_str())
             .unwrap_or("");
         let type_name = match extension {
-            "acmorph" | "morph" => "MorphTargetData".to_string(),
             "txt" | "json" | "toml" | "yaml" => "TextAsset".to_string(),
             _ => "BinaryAsset".to_string(),
         };

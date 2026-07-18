@@ -1,10 +1,34 @@
 use std::collections::HashSet;
 
 use acacia_node::file::COMPONENT_FIELDS_FIELD;
+use acacia_node::node_instance::{OverrideDelta, OVERRIDE_SCHEMA_V1};
 use acacia_node::{NodeFile, Transform2DData, Transform3DData};
 use uuid::Uuid;
 
-/// Get or replace `parent[key]` with a table, returning a mutable reference.
+use super::EditorStateError;
+
+pub(super) fn v1_override_delta(
+    existing: Option<&toml::Table>,
+    node_id: &str,
+) -> Result<toml::Table, EditorStateError> {
+    if let Some(existing) = existing {
+        OverrideDelta::new(Some(existing)).map_err(|source| {
+            EditorStateError::InvalidNodeInstanceOverrides {
+                node_id: node_id.to_string(),
+                source,
+            }
+        })?;
+        Ok(existing.clone())
+    } else {
+        let mut overrides = toml::Table::new();
+        overrides.insert(
+            "schema".to_string(),
+            toml::Value::Integer(OVERRIDE_SCHEMA_V1),
+        );
+        Ok(overrides)
+    }
+}
+
 fn ensure_table<'a>(parent: &'a mut toml::Table, key: &str) -> &'a mut toml::Table {
     let entry = parent
         .entry(key.to_string())
@@ -376,12 +400,18 @@ pub(super) fn prune_overrides(overrides: &mut toml::Table) {
             overrides.remove("structural");
         }
     }
+    if overrides.len() == 1
+        && overrides.get("schema").and_then(toml::Value::as_integer) == Some(OVERRIDE_SCHEMA_V1)
+    {
+        overrides.remove("schema");
+    }
 }
 
 pub(super) fn apply_node_asset_overrides_to_node_file(
     node_asset: &mut NodeFile,
     overrides: &toml::Table,
 ) -> Result<(), String> {
+    OverrideDelta::new(Some(overrides)).map_err(|error| error.to_string())?;
     if overrides.is_empty() {
         return Ok(());
     }

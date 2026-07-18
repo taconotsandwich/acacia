@@ -23,7 +23,7 @@ public class PersistenceCodecTests
             },
         };
 
-        SaveSystem.Register<TestSaveData>(1);
+        SaveSystem.Register<TestSaveData>();
         var codec = PersistenceRegistry.GetSave<TestSaveData>();
 
         byte[] encoded = codec.Encode(save);
@@ -41,32 +41,6 @@ public class PersistenceCodecTests
         Assert.Equal(save.Stats.Xp, decoded.Stats.Xp);
         Assert.Contains(schema.Fields, field => field.StorageName == "current_level");
         Assert.Contains(schema.Fields, field => field.StorageName == "stats");
-    }
-
-    [Fact]
-    public void MigrationContext_Renames_Adds_AndTransforms_Fields()
-    {
-        var oldSave = new OldSaveData
-        {
-            LevelName = "forest",
-            Score = 10,
-        };
-
-        SaveSystem.Register<OldSaveData>(1);
-        SaveSystem.Register<NewSaveData>(1);
-        var oldCodec = PersistenceRegistry.GetSave<OldSaveData>();
-        var newCodec = PersistenceRegistry.GetSave<NewSaveData>();
-
-        var context = new SaveMigrationContext(oldCodec.Encode(oldSave));
-        context.RenameField(nameof(OldSaveData.LevelName), nameof(NewSaveData.CurrentLevel));
-        context.TransformInt(nameof(OldSaveData.Score), value => value * 2);
-        context.AddField(nameof(NewSaveData.HardMode), false);
-
-        var migrated = newCodec.Decode(context.ToBytes());
-
-        Assert.Equal("forest", migrated.CurrentLevel);
-        Assert.Equal(20, migrated.Score);
-        Assert.False(migrated.HardMode);
     }
 
     [Fact]
@@ -124,7 +98,7 @@ public class PersistenceCodecTests
             Stats = new TestStats { Health = 80, MaxHealth = 100, Xp = 42.25 },
         };
 
-        SaveSystem.Register<TestSaveData>(1);
+        SaveSystem.Register<TestSaveData>();
         var codec = PersistenceRegistry.GetSave<TestSaveData>();
 
         byte[] storageForm = SimulateStorageCanonicalization(codec.Encode(save));
@@ -229,7 +203,7 @@ public class PersistenceCodecTests
         writer.Write(payload);
         writer.Flush();
 
-        SaveSystem.Register<StringSaveData>(1);
+        SaveSystem.Register<StringSaveData>();
         var codec = PersistenceRegistry.GetSave<StringSaveData>();
 
         Assert.Throws<InvalidDataException>(() => codec.Decode(stream.ToArray()));
@@ -261,15 +235,12 @@ public class PersistenceCodecTests
     }
 
     [Fact]
-    public void SaveSystem_Rejects_Invalid_Migration_Registration()
+    public void SaveSystem_Accepts_Only_V1_Schema()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            SaveSystem.Register<TestSaveData>(0));
-
-        Assert.Throws<ArgumentException>(() =>
-            SaveSystem.Register<NewSaveData>(
-                currentSchemaVersion: 3,
-                migrations: new SaveMigration[] { new SkippingMigration() }));
+        Assert.Equal(1, SaveSystem.SaveSchemaV1);
+        SaveSystem.RequireSaveSchemaV1(SaveSystem.SaveSchemaV1);
+        Assert.Throws<InvalidOperationException>(() =>
+            SaveSystem.RequireSaveSchemaV1(long.MaxValue));
     }
 
     internal sealed class TestSaveData
@@ -289,29 +260,9 @@ public class PersistenceCodecTests
         public double Xp { get; set; }
     }
 
-    internal sealed class OldSaveData
-    {
-        public string LevelName { get; set; } = string.Empty;
-        public int Score { get; set; }
-    }
-
-    internal sealed class NewSaveData
-    {
-        public string CurrentLevel { get; set; } = string.Empty;
-        public int Score { get; set; }
-        public bool HardMode { get; set; }
-    }
-
     internal sealed class StringSaveData
     {
         public string Name { get; set; } = string.Empty;
-    }
-
-    internal sealed class SkippingMigration : SaveMigration
-    {
-        public override int FromVersion => 1;
-        public override int ToVersion => 3;
-        public override void Migrate(SaveMigrationContext context) { }
     }
 
     [Options]

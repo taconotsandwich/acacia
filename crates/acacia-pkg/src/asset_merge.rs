@@ -1,30 +1,37 @@
 use std::path::Path;
 
-use acacia_asset::{AssetKey, AssetRegistry};
+use acacia_asset::{AssetKey, AssetRegistry, AssetRegistryError};
 
 use crate::error::PkgError;
 
-/// Merge a package's asset registry into the project registry, prefixing
-/// paths with the package namespace (`{pkg_name}::{key}`).
+/// Merge a package's asset registry using canonical `pkg://` identities.
 pub fn merge_package_assets(
     project_registry: &mut AssetRegistry,
     package_name: &str,
     package_registry: &AssetRegistry,
-) {
+) -> Result<(), AssetRegistryError> {
     for entry in package_registry.all_entries() {
-        let namespaced_path = format!("{package_name}::{}", entry.path);
-        let key = match AssetKey::package(package_name, &entry.path) {
-            Ok(key) => key,
-            Err(_) => continue,
-        };
-        // Only add if not already present (project entries take precedence)
-        if project_registry.lookup_by_key(&key).is_none()
-            && project_registry.lookup_by_path(&namespaced_path).is_none()
-        {
+        let package_path = entry.path.strip_prefix("assets/").ok_or_else(|| {
+            AssetRegistryError::InvalidAssetKey(format!(
+                "package source asset path '{}' is not canonical",
+                entry.path
+            ))
+        })?;
+        let key = AssetKey::package(package_name, package_path)
+            .map_err(|error| AssetRegistryError::InvalidAssetKey(error.to_string()))?;
+        if project_registry.lookup_by_key(&key).is_none() {
             let id = key.deterministic_id();
-            let _ = project_registry.register_with_id_and_key(id, &namespaced_path, key);
+            let type_name = entry.type_name.as_deref().ok_or_else(|| {
+                AssetRegistryError::Import(format!(
+                    "package source asset '{}' has no canonical type identifier",
+                    entry.path
+                ))
+            })?;
+            let canonical_path = key.to_string();
+            project_registry.register_with_id_key_and_type(id, &canonical_path, key, type_name)?;
         }
     }
+    Ok(())
 }
 
 /// Load a package's asset registry from its checkout directory.
@@ -66,47 +73,29 @@ impl std::fmt::Display for CrossBoundaryViolation {
 }
 
 /// Validate that asset references in a package's node files use the correct
-/// package namespace prefix. References from within a package should either:
-/// - Use the `{pkg_name}::` prefix to refer to assets in the same package
-/// - Use `{other_pkg}::` prefix to refer to assets in other packages
-/// - Use `pkg://` or `builtin://` canonical asset URI schemes
-/// - Use `assets://` scheme for legacy engine built-in assets
-///
-/// References that use bare paths (no namespace prefix) are violations because
-/// they would resolve against the project's asset namespace, not the package's.
+/// package identity. Only canonical `pkg://` and `builtin://` keys cross a
+/// package boundary.
 pub fn validate_cross_boundary_refs(
     package_name: &str,
     refs: &[(String, String)], // (node_name, reference_string)
 ) -> Vec<CrossBoundaryViolation> {
     let mut violations = Vec::new();
-    let prefix = format!("{package_name}::");
-
     for (node_name, reference) in refs {
         // Skip empty references
         if reference.is_empty() {
             continue;
         }
-        // Allow assets:// scheme (engine built-in)
-        if reference.starts_with("assets://") {
-            continue;
-        }
-        // Allow canonical package and built-in asset keys.
         if let Ok(key) = AssetKey::parse(reference) {
             if matches!(key.scheme(), "pkg" | "builtin") {
                 continue;
             }
         }
-        // Allow legacy namespace references with any namespace prefix.
-        if reference.contains("::") {
-            continue;
-        }
-        // Bare path without namespace -- this is a violation
         violations.push(CrossBoundaryViolation {
             node_name: node_name.clone(),
             reference: reference.clone(),
             reason: format!(
-                "bare asset reference in package '{package_name}'; \
-                 expected '{prefix}' prefix or 'assets://' scheme"
+                "non-canonical asset reference in package '{package_name}'; \
+                 expected a pkg:// or builtin:// key"
             ),
         });
     }
@@ -131,12 +120,9 @@ pub fn extract_asset_refs_from_node(
 
 fn collect_string_refs(node_name: &str, value: &toml::Value, out: &mut Vec<(String, String)>) {
     match value {
-        // Heuristic: asset references typically contain paths with slashes,
-        // or use legacy/canonical asset URI schemes.
+        // Heuristic: references contain a path or a canonical URI scheme.
         toml::Value::String(s)
             if s.contains('/')
-                || s.contains("::")
-                || s.starts_with("assets://")
                 || s.starts_with("project://")
                 || s.starts_with("pkg://")
                 || s.starts_with("builtin://") =>
@@ -165,15 +151,19 @@ mod tests {
     #[test]
     fn namespaced_key_isolation() {
         let mut project_reg = AssetRegistry::new();
-        let project_id = project_reg.register("bloom_shader");
+        let project_id = project_reg
+            .register_with_type("assets/bloom_shader", "Shader")
+            .unwrap();
 
         let mut pkg_reg = AssetRegistry::new();
-        let _pkg_id = pkg_reg.register("bloom_shader");
+        let _pkg_id = pkg_reg
+            .register_with_type("assets/bloom_shader", "Shader")
+            .unwrap();
 
-        merge_package_assets(&mut project_reg, "pixel-fx", &pkg_reg);
+        merge_package_assets(&mut project_reg, "pixel-fx", &pkg_reg).unwrap();
 
-        let project_entry = project_reg.lookup_by_path("bloom_shader");
-        let pkg_entry = project_reg.lookup_by_path("pixel-fx::bloom_shader");
+        let project_entry = project_reg.lookup_by_path("assets/bloom_shader");
+        let pkg_entry = project_reg.lookup_by_path("pkg://pixel-fx/bloom_shader");
 
         assert!(project_entry.is_some());
         assert!(pkg_entry.is_some());
@@ -185,13 +175,15 @@ mod tests {
     fn merged_package_id_is_deterministic_from_package_key() {
         let mut project_reg = AssetRegistry::new();
         let mut pkg_reg = AssetRegistry::new();
-        pkg_reg.register("effects/bloom.wgsl");
+        pkg_reg
+            .register_with_type("assets/effects/bloom.wgsl", "Shader")
+            .unwrap();
 
-        merge_package_assets(&mut project_reg, "pixel-fx", &pkg_reg);
+        merge_package_assets(&mut project_reg, "pixel-fx", &pkg_reg).unwrap();
 
         let key = AssetKey::package("pixel-fx", "effects/bloom.wgsl").unwrap();
         let entry = project_reg
-            .lookup_by_path("pixel-fx::effects/bloom.wgsl")
+            .lookup_by_path("pkg://pixel-fx/effects/bloom.wgsl")
             .unwrap();
         assert_eq!(entry.id, key.deterministic_id());
         assert_eq!(project_reg.lookup_by_key(&key).unwrap().id, entry.id);
@@ -200,14 +192,24 @@ mod tests {
     #[test]
     fn merge_does_not_overwrite_project_entries() {
         let mut project_reg = AssetRegistry::new();
-        let original_id = project_reg.register("pixel-fx::custom_key");
+        let key = AssetKey::package("pixel-fx", "custom_key").unwrap();
+        let original_id = project_reg
+            .register_with_id_key_and_type(
+                key.deterministic_id(),
+                key.as_str(),
+                key.clone(),
+                "Shader",
+            )
+            .unwrap();
 
         let mut pkg_reg = AssetRegistry::new();
-        pkg_reg.register("custom_key");
+        pkg_reg
+            .register_with_type("assets/custom_key", "Shader")
+            .unwrap();
 
-        merge_package_assets(&mut project_reg, "pixel-fx", &pkg_reg);
+        merge_package_assets(&mut project_reg, "pixel-fx", &pkg_reg).unwrap();
 
-        let entry = project_reg.lookup_by_path("pixel-fx::custom_key").unwrap();
+        let entry = project_reg.lookup_by_key(&key).unwrap();
         assert_eq!(entry.id, original_id);
     }
 
@@ -216,29 +218,45 @@ mod tests {
         let mut project_reg = AssetRegistry::new();
 
         let mut pkg_a = AssetRegistry::new();
-        pkg_a.register("effect.wgsl");
+        pkg_a
+            .register_with_type("assets/effect.wgsl", "Shader")
+            .unwrap();
 
         let mut pkg_b = AssetRegistry::new();
-        pkg_b.register("effect.wgsl");
+        pkg_b
+            .register_with_type("assets/effect.wgsl", "Shader")
+            .unwrap();
 
-        merge_package_assets(&mut project_reg, "pkg-a", &pkg_a);
-        merge_package_assets(&mut project_reg, "pkg-b", &pkg_b);
+        merge_package_assets(&mut project_reg, "pkg-a", &pkg_a).unwrap();
+        merge_package_assets(&mut project_reg, "pkg-b", &pkg_b).unwrap();
 
-        assert!(project_reg.lookup_by_path("pkg-a::effect.wgsl").is_some());
-        assert!(project_reg.lookup_by_path("pkg-b::effect.wgsl").is_some());
+        assert!(project_reg
+            .lookup_by_path("pkg://pkg-a/effect.wgsl")
+            .is_some());
+        assert!(project_reg
+            .lookup_by_path("pkg://pkg-b/effect.wgsl")
+            .is_some());
         assert_ne!(
-            project_reg.lookup_by_path("pkg-a::effect.wgsl").unwrap().id,
-            project_reg.lookup_by_path("pkg-b::effect.wgsl").unwrap().id,
+            project_reg
+                .lookup_by_path("pkg://pkg-a/effect.wgsl")
+                .unwrap()
+                .id,
+            project_reg
+                .lookup_by_path("pkg://pkg-b/effect.wgsl")
+                .unwrap()
+                .id,
         );
     }
 
     #[test]
     fn empty_package_registry_no_op() {
         let mut project_reg = AssetRegistry::new();
-        project_reg.register("existing");
+        project_reg
+            .register_with_type("assets/existing", "BinaryAsset")
+            .unwrap();
 
         let pkg_reg = AssetRegistry::new();
-        merge_package_assets(&mut project_reg, "empty-pkg", &pkg_reg);
+        merge_package_assets(&mut project_reg, "empty-pkg", &pkg_reg).unwrap();
 
         assert_eq!(project_reg.all_entries().len(), 1);
     }
@@ -253,14 +271,22 @@ mod tests {
     #[test]
     fn snapshot_merged_catalog_keys() {
         let mut project_reg = AssetRegistry::new();
-        project_reg.register("player_model");
-        project_reg.register("main_world");
+        project_reg
+            .register_with_type("assets/player_model", "Model")
+            .unwrap();
+        project_reg
+            .register_with_type("assets/main_world", "Node")
+            .unwrap();
 
         let mut pkg_reg = AssetRegistry::new();
-        pkg_reg.register("bloom_shader");
-        pkg_reg.register("vignette_shader");
+        pkg_reg
+            .register_with_type("assets/bloom_shader", "Shader")
+            .unwrap();
+        pkg_reg
+            .register_with_type("assets/vignette_shader", "Shader")
+            .unwrap();
 
-        merge_package_assets(&mut project_reg, "pixel-fx", &pkg_reg);
+        merge_package_assets(&mut project_reg, "pixel-fx", &pkg_reg).unwrap();
 
         let mut keys: Vec<&str> = project_reg
             .all_entries()
@@ -281,7 +307,7 @@ mod tests {
     }
 
     #[test]
-    fn cross_boundary_namespaced_ref_is_ok() {
+    fn cross_boundary_namespaced_ref_is_rejected() {
         let refs = vec![
             (
                 "player".to_string(),
@@ -293,14 +319,14 @@ mod tests {
             ),
         ];
         let violations = validate_cross_boundary_refs("pixel-fx", &refs);
-        assert!(violations.is_empty());
+        assert_eq!(violations.len(), 2);
     }
 
     #[test]
-    fn cross_boundary_assets_scheme_is_ok() {
+    fn cross_boundary_assets_scheme_is_rejected() {
         let refs = vec![("player".to_string(), "assets://meshes/cube.glb".to_string())];
         let violations = validate_cross_boundary_refs("pixel-fx", &refs);
-        assert!(violations.is_empty());
+        assert_eq!(violations.len(), 1);
     }
 
     #[test]

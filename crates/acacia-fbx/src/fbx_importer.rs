@@ -21,24 +21,9 @@ use acacia_ufbx::{
 
 use crate::settings::fbx_import_settings_path;
 
-/// Importer logic version for FBX, participating in the input fingerprint.
-/// Bumped `1` -> `2` at the ufbx cutover (the fbxcel-era importer emitted a
-/// different asset shape), so caches fingerprinted under the old backend
-/// reimport instead of being served stale. Bumped `2` -> `3` for strict-v1
-/// generated-node dimensions, `3` -> `4` for root-owned animation controllers
-/// and ordinary-node transform targets, and `4` -> `5` when authored FBX
-/// texture wrap modes began emitting material samplers. Bumped to `6` for
-/// combined-specular source selection and loss diagnostics.
-pub const FBX_IMPORTER_VERSION_STATIC: &str = "7-static";
-pub const FBX_IMPORTER_VERSION_ANIMATED: &str = "7-animation";
-
-pub const fn fbx_importer_version(animation_enabled: bool) -> &'static str {
-    if animation_enabled && cfg!(feature = "animation") {
-        FBX_IMPORTER_VERSION_ANIMATED
-    } else {
-        FBX_IMPORTER_VERSION_STATIC
-    }
-}
+/// V1 importer fingerprints distinguish the asset shape emitted with animation.
+pub const FBX_IMPORTER_STATIC_V1: &str = "v1-static";
+pub const FBX_IMPORTER_ANIMATED_V1: &str = "v1-animation";
 
 /// Imports `.fbx` models (all versions and both ASCII and binary encodings, via
 /// ufbx) into the Acacia asset set.
@@ -104,7 +89,11 @@ impl Importer for FbxImporter {
     }
 
     fn version(&self) -> &'static str {
-        fbx_importer_version(cfg!(feature = "animation"))
+        if cfg!(feature = "animation") {
+            FBX_IMPORTER_ANIMATED_V1
+        } else {
+            FBX_IMPORTER_STATIC_V1
+        }
     }
 }
 

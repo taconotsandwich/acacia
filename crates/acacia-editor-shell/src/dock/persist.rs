@@ -3,7 +3,7 @@
 //! The live layout is serialized outside the project tree (the tree structure +
 //! split weights + tab order/selection, plus the set of panels that were torn
 //! out into their own floating OS windows) and restored on launch.
-//! Loading is strict: the file must match the current layout shape and panel-home
+//! Loading is strict: the file must match the v1 layout shape and panel-home
 //! rules. A malformed or semantically invalid file cannot wedge the editor into
 //! an unusable window arrangement.
 
@@ -15,6 +15,8 @@ use serde::{Deserialize, Serialize};
 
 use super::model::{DockNode, DockTree};
 use super::registry;
+
+const DOCK_LAYOUT_SCHEMA_V1: u32 = 1;
 
 /// The restored layout: the docked tree plus the set of panels that were
 /// floating (in their own OS windows) when the layout was last saved. The caller
@@ -28,6 +30,7 @@ pub struct RestoredLayout {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LayoutFile {
+    schema: u32,
     root: DockNode,
     /// Panels torn out into their own floating OS windows.
     floating: Vec<String>,
@@ -48,6 +51,7 @@ pub fn save(
     floating: &[String],
 ) -> std::io::Result<()> {
     let file = LayoutFile {
+        schema: DOCK_LAYOUT_SCHEMA_V1,
         root: tree.root.clone(),
         floating: floating.to_vec(),
     };
@@ -60,24 +64,48 @@ pub fn save(
     fs::write(path, text)
 }
 
-/// Load a saved layout. Returns `None` (caller uses the factory layout) when
-/// there is no file, the file is not current v1 shape, or the data violates
-/// current dock invariants.
+/// Load a saved layout. A missing file returns `Ok(None)`. Existing files must
+/// declare schema v1 and satisfy every dock invariant; malformed, unsupported,
+/// or semantically invalid files return an error.
 ///
 /// No migration or partial repair happens here. The restored `floating` set is
-/// exactly the saved current-v1 floating set after validation.
+/// exactly the saved v1 floating set after validation.
 pub fn load(
     paths: &AcaciaPaths,
     project_root: &Path,
     availability: &registry::PanelAvailability,
-) -> Option<RestoredLayout> {
-    let text = fs::read_to_string(layout_path(paths, project_root)).ok()?;
-    let file: LayoutFile = toml::from_str(&text).ok()?;
-    validate_layout_file(&file, availability)?;
-    Some(RestoredLayout {
+) -> std::io::Result<Option<RestoredLayout>> {
+    let path = layout_path(paths, project_root);
+    let text = match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let file: LayoutFile = toml::from_str(&text).map_err(|error| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!("parse dock layout {}: {error}", path.display()),
+        )
+    })?;
+    if file.schema != DOCK_LAYOUT_SCHEMA_V1 {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!(
+                "dock layout schema {} is unsupported; expected v1",
+                file.schema
+            ),
+        ));
+    }
+    validate_layout_file(&file, availability).ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!("dock layout {} violates v1 invariants", path.display()),
+        )
+    })?;
+    Ok(Some(RestoredLayout {
         tree: DockTree::new(file.root),
         floating: file.floating,
-    })
+    }))
 }
 
 fn validate_layout_file(
@@ -197,13 +225,20 @@ mod tests {
         registry::PanelAvailability::all()
     }
 
+    fn write_v1_layout(path: &Path, body: &str) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, format!("schema = {DOCK_LAYOUT_SCHEMA_V1}\n{body}")).unwrap();
+    }
+
     #[test]
     fn save_then_load_round_trips_the_default_tree() {
         let project = TempProject::new("roundtrip");
         let paths = project.paths();
         let tree = registry::default_tree();
         save(&paths, project.path(), &tree, &[]).unwrap();
-        let loaded = load(&paths, project.path(), &all_panels()).expect("a saved layout loads");
+        let loaded = load(&paths, project.path(), &all_panels())
+            .unwrap()
+            .expect("a saved layout loads");
         assert_eq!(loaded.tree, tree);
         assert!(loaded.floating.is_empty());
         assert!(!project.path().join(".editor").exists());
@@ -212,7 +247,27 @@ mod tests {
     #[test]
     fn load_missing_file_returns_none() {
         let project = TempProject::new("missing");
-        assert!(load(&project.paths(), project.path(), &all_panels()).is_none());
+        assert!(load(&project.paths(), project.path(), &all_panels())
+            .unwrap()
+            .is_none());
+    }
+
+    #[test]
+    fn load_requires_schema_v1() {
+        let project = TempProject::new("schema-v1");
+        let paths = project.paths();
+        let path = layout_path(&paths, project.path());
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let body = "floating = []\n[root]\nkind = \"leaf\"\ntabs = [\"viewport\"]\nselected = 0\n";
+
+        fs::write(&path, body).unwrap();
+        assert!(load(&paths, project.path(), &all_panels()).is_err());
+
+        fs::write(&path, format!("schema = {}\n{body}", u32::MAX)).unwrap();
+        let error = load(&paths, project.path(), &all_panels())
+            .err()
+            .expect("unsupported schemas must fail");
+        assert!(error.to_string().contains("expected v1"));
     }
 
     #[test]
@@ -220,14 +275,12 @@ mod tests {
         let project = TempProject::new("mixed-homes");
         let paths = project.paths();
         let path = layout_path(&paths, project.path());
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(
+        write_v1_layout(
             &path,
             "[root]\nkind = \"leaf\"\ntabs = [\"timeline\", \"inspector\"]\nselected = 0\n",
-        )
-        .unwrap();
+        );
         assert!(
-            load(&paths, project.path(), &all_panels()).is_none(),
+            load(&paths, project.path(), &all_panels()).is_err(),
             "layouts mixing tool panels with Inspector panels are invalid"
         );
     }
@@ -244,7 +297,7 @@ mod tests {
             ],
         ));
         save(&paths, project.path(), &tree, &[]).unwrap();
-        assert!(load(&paths, project.path(), &all_panels()).is_none());
+        assert!(load(&paths, project.path(), &all_panels()).is_err());
     }
 
     #[test]
@@ -252,13 +305,11 @@ mod tests {
         let project = TempProject::new("missing-builtins");
         let paths = project.paths();
         let path = layout_path(&paths, project.path());
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(
+        write_v1_layout(
             &path,
             "floating = []\n[root]\nkind = \"leaf\"\ntabs = [\"viewport\"]\nselected = 0\n",
-        )
-        .unwrap();
-        assert!(load(&paths, project.path(), &all_panels()).is_none());
+        );
+        assert!(load(&paths, project.path(), &all_panels()).is_err());
     }
 
     #[test]
@@ -272,7 +323,7 @@ mod tests {
         let availability = registry::PanelAvailability::for_packages(&packages);
 
         assert!(
-            load(&paths, project.path(), &availability).is_none(),
+            load(&paths, project.path(), &availability).is_err(),
             "a layout saved with Timeline/Animation/Build must not load when those packages are disabled"
         );
     }
@@ -290,8 +341,9 @@ mod tests {
             &[registry::INSPECTOR.to_string()],
         )
         .unwrap();
-        let loaded =
-            load(&paths, project.path(), &all_panels()).expect("a layout with a float loads");
+        let loaded = load(&paths, project.path(), &all_panels())
+            .unwrap()
+            .expect("a layout with a float loads");
         assert!(
             !loaded.tree.is_mounted(registry::INSPECTOR),
             "a floating panel is not also docked"
@@ -309,7 +361,7 @@ mod tests {
         let paths = project.paths();
         let tree = registry::default_tree();
         save(&paths, project.path(), &tree, &["ghost".to_string()]).unwrap();
-        assert!(load(&paths, project.path(), &all_panels()).is_none());
+        assert!(load(&paths, project.path(), &all_panels()).is_err());
     }
 
     #[test]
@@ -324,7 +376,7 @@ mod tests {
             &[registry::INSPECTOR.to_string()],
         )
         .unwrap();
-        assert!(load(&paths, project.path(), &all_panels()).is_none());
+        assert!(load(&paths, project.path(), &all_panels()).is_err());
     }
 
     #[test]
@@ -332,14 +384,12 @@ mod tests {
         let project = TempProject::new("duplicate-docked");
         let paths = project.paths();
         let path = layout_path(&paths, project.path());
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(
+        write_v1_layout(
             &path,
             "floating = [\"world-hierarchy\", \"asset-structure\", \"asset-preview\", \"game-view\", \"inspector\", \"assets\", \"log\", \"debugger\", \"profiler\", \"timeline\", \"animation\", \"tasks\"]\n\
              [root]\nkind = \"leaf\"\ntabs = [\"viewport\", \"viewport\"]\nselected = 0\n",
-        )
-        .unwrap();
-        assert!(load(&paths, project.path(), &all_panels()).is_none());
+        );
+        assert!(load(&paths, project.path(), &all_panels()).is_err());
     }
 
     #[test]
@@ -347,12 +397,10 @@ mod tests {
         let project = TempProject::new("missing-floating");
         let paths = project.paths();
         let path = layout_path(&paths, project.path());
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(
+        write_v1_layout(
             &path,
             "[root]\nkind = \"leaf\"\ntabs = [\"viewport\"]\nselected = 0\n",
-        )
-        .unwrap();
-        assert!(load(&paths, project.path(), &all_panels()).is_none());
+        );
+        assert!(load(&paths, project.path(), &all_panels()).is_err());
     }
 }

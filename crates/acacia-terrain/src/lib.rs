@@ -10,8 +10,8 @@
 //! - [`Terrain`]: root ECS component referencing a [`TerrainData`] asset
 //! - [`StreamingConfig`], [`TileState`]: streaming inputs and the per-tile
 //!   lifecycle enum (state machine wiring lands with the streaming slice)
-//! - [`TerrainDataLoader`]: TOML loader producing [`TerrainData`] from
-//!   `*.terrain` source files (spec sec 9.2)
+//! - [`TerrainDirectoryLoader`]: loader for the sole v1
+//!   `*.acaciadata/terrain.toml` descriptor
 //! - [`TerrainTileDataLoader`]: binary loader producing [`TerrainTileData`]
 //!   from concatenated `THGT`/`TSPL`/`THOL`/`TDTL` chunks (spec sec 9.4)
 //! - [`StoredTerrainData`], [`StoredTerrainLayer`]: TOML descriptor types
@@ -35,7 +35,8 @@ pub const MAX_RESOLUTION: u32 = 8192;
 /// Hard upper bound on tile grid axis count. `1024 * 1024 = ~1M tiles`
 /// is already past any sane terrain budget; values past this cap would
 /// let a malformed `terrain.toml` make `spawn_tiles_for_terrain`
-/// allocate billions of entities. Enforced by [`loader::TerrainDataLoader`].
+/// allocate billions of entities. Enforced by
+/// [`loader::TerrainDirectoryLoader`].
 pub const MAX_GRID_AXIS: u32 = 1024;
 
 /// Hard upper bound on clipmap LOD levels. Per
@@ -137,7 +138,7 @@ pub use layer::TerrainLayer;
 pub use layer_upload::upload_terrain_layer_textures_system;
 #[cfg(feature = "runtime")]
 pub use loader::{
-    TerrainDataLoader, ACACIA_TERRAIN_DIR_SUFFIX, ACACIA_TERRAIN_HEADER_FILE,
+    TerrainDirectoryLoader, ACACIA_TERRAIN_DIR_SUFFIX, ACACIA_TERRAIN_HEADER_FILE,
     ACACIA_TERRAIN_TILES_DIR, ACACIA_TERRAIN_TILE_STEM,
 };
 #[cfg(feature = "runtime")]
@@ -169,8 +170,7 @@ pub use render_resources::{
 };
 #[cfg(feature = "runtime")]
 pub use stored::{
-    StoredDirectoryTerrainData, StoredDirectoryTerrainLayer, StoredPhysicsSection,
-    StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer,
+    StoredPhysicsSection, StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer,
 };
 #[cfg(feature = "runtime")]
 pub use streaming::{
@@ -180,10 +180,7 @@ pub use streaming::{
     TileTransition,
 };
 #[cfg(feature = "runtime")]
-pub use tile_loader::{
-    decompress_tile_if_wrapped, wrap_lz4, TerrainTileDataLoader, TileBlobError,
-    LZ4_MAX_DECOMPRESSED_BYTES, LZ4_WRAPPER_MAGIC,
-};
+pub use tile_loader::{TerrainTileDataLoader, TileBlobError};
 #[cfg(feature = "runtime-render")]
 pub use upload::{
     heightmap_mip_levels_for, splatmap_layer_index, upload_tile_heightmap,

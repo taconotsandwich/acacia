@@ -49,7 +49,13 @@ pub(crate) fn parse_object_empty(
         match attr.key.as_ref() {
             b"id" => id = val.parse().unwrap_or(0),
             b"name" => name = val.into_owned(),
-            b"type" | b"class" => class = val.into_owned(),
+            b"class" => class = val.into_owned(),
+            b"type" => {
+                return Err(TiledParseError::InvalidValue {
+                    field: "object.type".to_string(),
+                    value: val.to_string(),
+                })
+            }
             b"x" => x = val.parse().unwrap_or(0.0),
             b"y" => y = val.parse().unwrap_or(0.0),
             b"width" => width = val.parse().unwrap_or(0.0),
@@ -105,7 +111,13 @@ pub(crate) fn parse_object(
         match attr.key.as_ref() {
             b"id" => id = val.parse().unwrap_or(0),
             b"name" => name = val.into_owned(),
-            b"type" | b"class" => class = val.into_owned(),
+            b"class" => class = val.into_owned(),
+            b"type" => {
+                return Err(TiledParseError::InvalidValue {
+                    field: "object.type".to_string(),
+                    value: val.to_string(),
+                })
+            }
             b"x" => x = val.parse().unwrap_or(0.0),
             b"y" => y = val.parse().unwrap_or(0.0),
             b"width" => width = val.parse().unwrap_or(0.0),

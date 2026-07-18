@@ -20,7 +20,7 @@ use acacia_node::NodeFile;
 use image::RgbaImage;
 
 const TMJ_MAP_WITH_OBJECTS: &str = r#"{
-    "tiledversion": "1.10.0",
+    "version": "1.10", "tiledversion": "1.10.0",
     "orientation": "orthogonal",
     "renderorder": "right-down",
     "width": 4,
@@ -47,7 +47,7 @@ const TMJ_MAP_WITH_OBJECTS: &str = r#"{
             "name": "ground",
             "width": 4,
             "height": 4,
-            "data": [1,1,1,1, 1,0,0,1, 1,0,0,1, 1,1,1,1]
+            "encoding": "csv", "data": [1,1,1,1, 1,0,0,1, 1,0,0,1, 1,1,1,1]
         },
         {
             "type": "objectgroup",
@@ -57,7 +57,7 @@ const TMJ_MAP_WITH_OBJECTS: &str = r#"{
                 {
                     "id": 10,
                     "name": "wall",
-                    "type": "",
+                    "class": "",
                     "x": 8.0,
                     "y": 8.0,
                     "width": 16.0,
@@ -68,7 +68,7 @@ const TMJ_MAP_WITH_OBJECTS: &str = r#"{
                 {
                     "id": 11,
                     "name": "ramp",
-                    "type": "",
+                    "class": "",
                     "x": 32.0,
                     "y": 32.0,
                     "width": 0.0,
@@ -148,8 +148,8 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
         .lookup(asset_id)
         .expect("registry entry for the imported tmj");
     assert_eq!(
-        registry_entry.path, "level.tmj",
-        "registry should store the relative asset path"
+        registry_entry.path, "assets/level.tmj",
+        "registry should store the canonical project asset path"
     );
 
     // Locate the emitted .node cache file. The pipeline namespaces cache
@@ -212,7 +212,7 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
 
     // Tile-layer child carries the Tilemap component with valid handles.
     let tile_layer = &node_file.nodes[1];
-    assert_eq!(tile_layer.name, "ground");
+    assert_eq!(tile_layer.name, "ground_ts1");
     let tilemap_payload = tile_layer
         .components
         .get(&tilemap_descriptor_id())

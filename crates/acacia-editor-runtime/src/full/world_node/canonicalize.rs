@@ -177,7 +177,7 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
             )
             .map_err(NodeError::Io)?
         };
-        let node_file: NodeFile = toml::from_str(&content)?;
+        let node_file = acacia_node::parse_node_file(&content)?;
         self.cache
             .insert(source_path.to_string(), node_file.clone());
         Ok(node_file)

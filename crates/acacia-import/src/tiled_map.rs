@@ -1,9 +1,9 @@
 /// Pure parser for Tiled map editor `.tmx` (XML) and `.tmj` (JSON) formats.
 ///
 /// Produces an in-memory [`TiledMap`] AST. No asset emission, no `.node`
-/// writing, no import-pipeline integration — that lives in Commit 5 (emitter).
+/// writing, or import-pipeline integration; the emitter owns those steps.
 ///
-/// Group layers and image layers are unsupported in this commit:
+/// Group layers and image layers are unsupported by the v1 parser:
 /// - Image layers: returns [`TiledParseError::Unsupported`] with `"imagelayer"`.
 /// - Group layers: returns [`TiledParseError::Unsupported`] with `"group"`.
 use std::collections::BTreeMap;

@@ -82,7 +82,7 @@ impl EditorState {
             // a 3D node reports the `vec3`/`quat` 3D fields; a general node has no
             // transform and reports empty. This keeps the headless `inspect`
             // readout coherent for 2D nodes (the wire `GetTransform` route keeps
-            // its 3D shape separately). See `V1 node-dimensionality invariant`.
+            // its 3D shape separately).
             selected_node_position: self
                 .expanded_nodes
                 .iter()

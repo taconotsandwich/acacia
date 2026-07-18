@@ -1,0 +1,375 @@
+#[test]
+fn pack_2d_tree_round_trip_as_acnd() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let tree_toml = r#"[node_file]
+id = "10000000-0000-0000-0000-000000000001"
+name = "two-d-tree"
+format_version = 1
+
+[[node]]
+id = "20000000-0000-0000-0000-000000000001"
+name = "camera"
+order = 0
+
+[node.transform_2d]
+position = [10.0, 20.0]
+rotation = 0.25
+scale = [1.0, 1.0]
+"#;
+    std::fs::write(project_dir.join("assets/worlds/main.acacia"), tree_toml).unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_pack_nodes(&ctx).unwrap();
+
+    let bin_path = ctx.build_dir.join("data/worlds/main.bin");
+    let bin_data = std::fs::read(&bin_path).unwrap();
+    assert_eq!(&bin_data[0..4], b"ACND");
+    let roundtrip = acacia_node::binary::read_binary(&bin_data).unwrap();
+    let transform_2d = roundtrip.nodes[0]
+        .transform_2d
+        .as_ref()
+        .expect("2D transform should be preserved in binary");
+    assert_eq!(transform_2d.position, [10.0, 20.0]);
+    assert_eq!(transform_2d.rotation, 0.25);
+}
+
+#[test]
+fn pack_scripted_node_requires_compiled_field_map() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"[project]
+name = "scripted-pack"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/worlds/main.acacia"),
+        r#"[node_file]
+id = "10000000-0000-0000-0000-000000000001"
+name = "scripted"
+format_version = 1
+
+[[node]]
+id = "20000000-0000-0000-0000-000000000001"
+name = "root"
+order = 0
+
+[node.scripts."Game.Player"]
+Speed = 4.0
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let error = step_pack_nodes(&ctx).expect_err("scripted worlds need compiled metadata");
+    assert!(
+        error.to_string().contains("without compiled field_map.bin"),
+        "unexpected error: {error}"
+    );
+    assert!(
+        error.to_string().contains("Game.Player"),
+        "error should name the offending managed script: {error}"
+    );
+}
+
+#[test]
+fn pack_native_only_scripted_node_without_field_map() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"[project]
+name = "native-pack"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    // A native (`<crate>::<Type>`) script with no C# csproj / field_map.bin.
+    std::fs::write(
+        project_dir.join("assets/worlds/main.acacia"),
+        r#"[node_file]
+id = "10000000-0000-0000-0000-000000000001"
+name = "native"
+format_version = 1
+
+[[node]]
+id = "20000000-0000-0000-0000-000000000001"
+name = "root"
+order = 0
+
+[node.scripts."my_game::Enemy"]
+speed = 9.0
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_pack_nodes(&ctx).expect("native-only scripted world packs without field_map.bin");
+
+    let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();
+    let roundtrip = acacia_node::binary::read_binary(&packed).unwrap();
+    let script = roundtrip.nodes[0].scripts["my_game::Enemy"]
+        .as_table()
+        .unwrap();
+    assert_eq!(script["speed"].as_float(), Some(9.0));
+}
+
+#[test]
+fn pack_mixed_managed_and_native_scripted_node_requires_field_map() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"[project]
+name = "mixed-pack"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    // One node carrying BOTH a native and a managed script: the managed entry
+    // still requires the compiled field map.
+    std::fs::write(
+        project_dir.join("assets/worlds/main.acacia"),
+        r#"[node_file]
+id = "10000000-0000-0000-0000-000000000001"
+name = "mixed"
+format_version = 1
+
+[[node]]
+id = "20000000-0000-0000-0000-000000000001"
+name = "root"
+order = 0
+
+[node.scripts."my_game::Enemy"]
+speed = 9.0
+
+[node.scripts."Game.Player"]
+Health = 100
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let error = step_pack_nodes(&ctx).expect_err("mixed managed+native worlds need compiled metadata");
+    assert!(
+        error.to_string().contains("without compiled field_map.bin"),
+        "unexpected error: {error}"
+    );
+    assert!(
+        error.to_string().contains("Game.Player"),
+        "error should name the offending managed script: {error}"
+    );
+}
+
+#[test]
+fn pack_rejects_unsupported_field_map_version() {
+    const UNSUPPORTED_VERSION: u16 = u16::MAX;
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::create_dir_all(project_dir.join("assets/scripts")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"[project]
+name = "stale-map"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/scripts/Game.csproj"),
+        "<Project />",
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let output = ctx.build_dir.join("scripts-native");
+    std::fs::create_dir_all(&output).unwrap();
+    let mut field_map = b"ACSF".to_vec();
+    field_map.extend_from_slice(&UNSUPPORTED_VERSION.to_le_bytes());
+    field_map.extend_from_slice(&0u16.to_le_bytes());
+    std::fs::write(output.join("field_map.bin"), field_map).unwrap();
+    std::fs::write(
+        output.join("behavior_manifest.json"),
+        r#"{"schemaVersion":1,"behaviors":[]}"#,
+    )
+    .unwrap();
+
+    let error = step_pack_nodes(&ctx).expect_err("unsupported field maps must be rejected");
+    assert!(
+        error.to_string().contains(&format!(
+            "unsupported field_map version: {UNSUPPORTED_VERSION}"
+        )),
+        "unexpected error: {error}"
+    );
+}
+
+#[test]
+fn pack_preserves_zero_field_behavior_metadata() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::create_dir_all(project_dir.join("assets/scripts")).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"[project]
+name = "fieldless-script"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/scripts/Game.csproj"),
+        "<Project />",
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/worlds/main.acacia"),
+        r#"[node_file]
+id = "50000000-0000-0000-0000-000000000001"
+name = "fieldless"
+format_version = 1
+
+[[node]]
+id = "60000000-0000-0000-0000-000000000001"
+name = "root"
+order = 0
+
+[node.scripts."Game.Marker"]
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let output = ctx.build_dir.join("scripts-native");
+    std::fs::create_dir_all(&output).unwrap();
+    let type_id = 8616584889046387480u64;
+    let layout_fingerprint = acacia_scripting_core::field_map::seal_script_layout_fingerprint(
+        acacia_scripting_core::field_map::FieldBlobEntry {
+            network_schema_id: 0,
+            type_id,
+            layout_fingerprint: 0,
+            blob_size: 0,
+            blob_alignment: 1,
+            fields: Vec::new(),
+            dynamic_fields: Vec::new(),
+            default_blob: Vec::new(),
+            dynamic_defaults: Vec::new(),
+        },
+    )
+    .unwrap()
+    .layout_fingerprint;
+    let mut field_map = b"ACSF".to_vec();
+    field_map.extend_from_slice(&acacia_scripting_core::field_map::FIELD_MAP_V1.to_le_bytes());
+    field_map.extend_from_slice(&0u16.to_le_bytes());
+    field_map.extend_from_slice(&1u16.to_le_bytes());
+    field_map.extend_from_slice(&type_id.to_le_bytes());
+    field_map.extend_from_slice(&layout_fingerprint.to_le_bytes());
+    field_map.extend_from_slice(&0u64.to_le_bytes());
+    field_map.extend_from_slice(&0u32.to_le_bytes());
+    field_map.extend_from_slice(&1u32.to_le_bytes());
+    field_map.extend_from_slice(&0u16.to_le_bytes());
+    field_map.extend_from_slice(&0u16.to_le_bytes());
+    field_map.extend_from_slice(&2u32.to_le_bytes());
+    field_map.extend_from_slice(b"{}");
+    field_map.extend_from_slice(&0u16.to_le_bytes());
+    std::fs::write(output.join("field_map.bin"), field_map).unwrap();
+    std::fs::write(
+        output.join("behavior_manifest.json"),
+        r#"{"schemaVersion":1,"behaviors":[{"fullName":"Game.Marker","name":"Marker","typeId":8616584889046387480,"callbackMask":0,"dimension":"general"}]}"#,
+    )
+    .unwrap();
+
+    step_pack_nodes(&ctx).unwrap();
+    let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();
+    let roundtrip = acacia_node::binary::read_binary(&packed).unwrap();
+    assert!(roundtrip.nodes[0].scripts.contains_key("Game.Marker"));
+}
+
+#[test]
+fn pack_tree_rejects_conflicting_transform_tables() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let tree_toml = r#"[node_file]
+id = "30000000-0000-0000-0000-000000000001"
+name = "bad-tree"
+format_version = 1
+
+[[node]]
+id = "40000000-0000-0000-0000-000000000001"
+name = "bad"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
+"#;
+    std::fs::write(project_dir.join("assets/worlds/main.acacia"), tree_toml).unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let error = step_pack_nodes(&ctx).expect_err("conflicting transforms should fail packing");
+    assert!(
+        error
+            .to_string()
+            .contains("both [node.transform_3d] and [node.transform_2d]"),
+        "unexpected error: {error}"
+    );
+}

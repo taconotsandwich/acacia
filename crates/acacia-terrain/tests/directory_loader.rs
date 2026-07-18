@@ -1,20 +1,17 @@
 //! Integration tests for the `.acaciadata/` directory composite
 //! loader (spec §9.1 "Asset Pipeline").
 //!
-//! Closes the gap where the loader unit tests cover only the single-
-//! file `*.terrain` TOML — the directory form goes through filesystem
-//! I/O (a `terrain.toml` inside a suffixed directory, tile blobs
-//! under `tiles/`, layer textures under `layers/`) so the round-trip
-//! has to drive real files.
+//! The contract goes through filesystem I/O: a `terrain.toml` inside a
+//! suffixed directory, tile blobs under `tiles/`, and layer textures under
+//! `layers/`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_core::AssetId;
 use acacia_loader::error::AssetError;
-use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_terrain::{
-    HeightmapFormat, TerrainDataLoader, ACACIA_TERRAIN_HEADER_FILE, ACACIA_TERRAIN_TILES_DIR,
+    HeightmapFormat, TerrainDirectoryLoader, ACACIA_TERRAIN_HEADER_FILE, ACACIA_TERRAIN_TILES_DIR,
     ACACIA_TERRAIN_TILE_STEM,
 };
 use glam::UVec2;
@@ -40,6 +37,7 @@ height_range = [0.0, 100.0]
 heightmap_resolution = 65
 heightmap_format = "R16Unorm"
 splatmap_resolution = 65
+collision_resolution = 33
 
 [[layers]]
 name = "grass"
@@ -59,6 +57,8 @@ height_scale = 0.8
 [physics]
 friction = 0.6
 restitution = 0.1
+collision_groups_membership = 4294967295
+collision_groups_filter = 4294967295
 "#;
 
 fn write_fixture_dir(tmp: &Path, name: &str) -> PathBuf {
@@ -73,7 +73,7 @@ fn directory_round_trips_through_load_directory() {
     let tmp = tempdir("round_trip");
     let dir = write_fixture_dir(&tmp, "MyTerrain");
 
-    let data = TerrainDataLoader::load_directory(&dir).expect("load directory composite");
+    let data = TerrainDirectoryLoader::load_directory(&dir).expect("load directory composite");
 
     assert_eq!(data.grid_size, UVec2::new(2, 2));
     assert_eq!(data.tile_world_size, 128.0);
@@ -126,7 +126,7 @@ fn directory_loader_rejects_path_without_suffix() {
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join(ACACIA_TERRAIN_HEADER_FILE), FIXTURE_TOML).unwrap();
 
-    let err = TerrainDataLoader::load_directory(&dir).expect_err("missing suffix must fail");
+    let err = TerrainDirectoryLoader::load_directory(&dir).expect_err("missing suffix must fail");
     assert!(matches!(err, AssetError::NotFound(_)), "got {err:?}");
 
     let _ = fs::remove_dir_all(&tmp);
@@ -139,7 +139,7 @@ fn directory_loader_rejects_missing_terrain_toml() {
     fs::create_dir_all(&dir).unwrap();
     // No terrain.toml inside.
 
-    let err = TerrainDataLoader::load_directory(&dir).expect_err("missing toml must fail");
+    let err = TerrainDirectoryLoader::load_directory(&dir).expect_err("missing toml must fail");
     match err {
         AssetError::NotFound(msg) => {
             assert!(
@@ -159,8 +159,8 @@ fn directory_loader_rejects_non_existent_path() {
     // not exist at all (e.g. user typo).
     let bogus = std::env::temp_dir().join("acacia_terrain_no_such_dir.acaciadata");
     let _ = fs::remove_dir_all(&bogus);
-    let err =
-        TerrainDataLoader::load_directory(&bogus).expect_err("non-existent path must fail cleanly");
+    let err = TerrainDirectoryLoader::load_directory(&bogus)
+        .expect_err("non-existent path must fail cleanly");
     assert!(matches!(err, AssetError::NotFound(_)), "got {err:?}");
 }
 
@@ -172,7 +172,7 @@ fn directory_loader_rejects_file_with_dir_suffix() {
     let path = tmp.join("Imposter.acaciadata");
     fs::write(&path, b"not a directory").unwrap();
 
-    let err = TerrainDataLoader::load_directory(&path)
+    let err = TerrainDirectoryLoader::load_directory(&path)
         .expect_err("file masquerading as composite dir must fail");
     assert!(matches!(err, AssetError::NotFound(_)), "got {err:?}");
 
@@ -188,7 +188,7 @@ fn directory_loader_succeeds_when_tiles_dir_is_missing() {
     let tmp = tempdir("no_tiles");
     let dir = write_fixture_dir(&tmp, "InProgress");
 
-    let data = TerrainDataLoader::load_directory(&dir).expect("header should still load");
+    let data = TerrainDirectoryLoader::load_directory(&dir).expect("header should still load");
     assert_eq!(data.grid_size, UVec2::new(2, 2));
     // tile_path_prefix still resolves to a path under tiles/ — the
     // streaming system will hit ENOENT at fetch time, not here.
@@ -210,8 +210,8 @@ fn directory_loader_produces_deterministic_layer_ids() {
     let tmp = tempdir("deterministic");
     let dir = write_fixture_dir(&tmp, "Stable");
 
-    let first = TerrainDataLoader::load_directory(&dir).expect("first load");
-    let second = TerrainDataLoader::load_directory(&dir).expect("second load");
+    let first = TerrainDirectoryLoader::load_directory(&dir).expect("first load");
+    let second = TerrainDirectoryLoader::load_directory(&dir).expect("second load");
 
     assert_eq!(first.layers.len(), second.layers.len());
     for (a, b) in first.layers.iter().zip(second.layers.iter()) {
@@ -239,6 +239,7 @@ height_range = [0.0, 10.0]
 heightmap_resolution = 17
 heightmap_format = "R16Unorm"
 splatmap_resolution = 17
+collision_resolution = 0
 
 [[layers]]
 name = "grass"
@@ -246,10 +247,17 @@ albedo = "layers\\grass\\albedo.png"
 roughness = 0.5
 tiling = [4.0, 4.0]
 height_scale = 0.5
+
+[physics]
+friction = 1.0
+restitution = 0.0
+collision_groups_membership = 4294967295
+collision_groups_filter = 4294967295
 "#;
     fs::write(dir.join(ACACIA_TERRAIN_HEADER_FILE), toml).unwrap();
 
-    let err = TerrainDataLoader::load_directory(&dir).expect_err("backslash path must be rejected");
+    let err =
+        TerrainDirectoryLoader::load_directory(&dir).expect_err("backslash path must be rejected");
     match err {
         AssetError::Deserialize(msg) => assert!(
             msg.contains("forward slashes"),
@@ -263,13 +271,13 @@ height_scale = 0.5
 
 #[test]
 fn directory_loader_rejects_invalid_header_field() {
-    // Confirms validate_header runs on the directory path too — a
-    // zero `tile_world_size` must fail the same way it does for the
-    // single-file loader.
+    // Confirms the strict directory loader runs semantic validation.
     let tmp = tempdir("bad_header");
     let dir = tmp.join("BadHeader.acaciadata");
     fs::create_dir_all(&dir).unwrap();
     let toml = r#"
+layers = []
+
 [terrain]
 grid_size = [1, 1]
 tile_world_size = 0.0
@@ -277,43 +285,47 @@ height_range = [0.0, 10.0]
 heightmap_resolution = 17
 heightmap_format = "R16Unorm"
 splatmap_resolution = 17
+collision_resolution = 0
+
+[physics]
+friction = 1.0
+restitution = 0.0
+collision_groups_membership = 4294967295
+collision_groups_filter = 4294967295
 "#;
     fs::write(dir.join(ACACIA_TERRAIN_HEADER_FILE), toml).unwrap();
 
-    let err = TerrainDataLoader::load_directory(&dir).expect_err("zero tile size must fail");
+    let err = TerrainDirectoryLoader::load_directory(&dir).expect_err("zero tile size must fail");
     assert!(matches!(err, AssetError::Deserialize(_)), "got {err:?}");
 
     let _ = fs::remove_dir_all(&tmp);
 }
 
 #[test]
-fn single_file_loader_still_works() {
-    // Back-compat regression test: the single-file `*.terrain` path
-    // must keep parsing as before, otherwise we have broken every
-    // existing project asset.
-    let toml = br#"
-[terrain]
-grid_size = [4, 4]
-tile_world_size = 256.0
-height_range = [0.0, 100.0]
-heightmap_resolution = 65
-heightmap_format = "R16Unorm"
-splatmap_resolution = 65
+fn directory_loader_requires_every_v1_section() {
+    let tmp = tempdir("missing_physics");
+    let dir = tmp.join("MissingPhysics.acaciadata");
+    fs::create_dir_all(&dir).unwrap();
+    let toml = r#"
+layers = []
 
-[[layers]]
-name = "grass"
-albedo = "00000000-0000-0000-0000-000000000001"
-roughness = 0.5
-tiling = [4.0, 4.0]
-height_scale = 0.5
+[terrain]
+grid_size = [1, 1]
+tile_world_size = 64.0
+height_range = [0.0, 10.0]
+heightmap_resolution = 17
+heightmap_format = "R16Unorm"
+splatmap_resolution = 17
+collision_resolution = 0
 "#;
-    let mut ctx = LoadContext::new(AssetId::new());
-    let data = TerrainDataLoader
-        .load(toml.as_slice(), &mut ctx)
-        .expect("single-file loader still parses");
-    assert_eq!(data.grid_size, UVec2::new(4, 4));
-    assert_eq!(data.layers.len(), 1);
-    // tile_path_prefix from a single-file `.terrain` is left empty
-    // (the streaming system then uses the synthetic-handle fallback).
-    assert!(data.tile_path_prefix.is_empty());
+    fs::write(dir.join(ACACIA_TERRAIN_HEADER_FILE), toml).unwrap();
+
+    let err = TerrainDirectoryLoader::load_directory(&dir)
+        .expect_err("missing required physics section must fail");
+    let AssetError::Deserialize(message) = err else {
+        panic!("expected deserialize error, got {err:?}");
+    };
+    assert!(message.contains("physics"), "unexpected error: {message}");
+
+    let _ = fs::remove_dir_all(&tmp);
 }

@@ -82,7 +82,7 @@ fn obj_mtl_and_sidecar_edits_trigger_reimport() {
     pipeline.import_all().expect("first import");
     let id = pipeline
         .registry()
-        .lookup_by_path("tri.obj")
+        .lookup_by_path("assets/tri.obj")
         .expect("registry entry for tri.obj")
         .id;
     let fp_initial = pipeline
@@ -147,47 +147,49 @@ fn obj_mtl_and_sidecar_edits_trigger_reimport() {
     fs::remove_dir_all(&cache_dir).ok();
 }
 
-/// The model importers carry the bumped logic versions, and the version string
-/// participates in the composite input fingerprint (so a future bump invalidates
-/// every cached artifact for that importer).
+/// V1 importer modes participate in the composite input fingerprint.
 #[test]
 #[cfg(all(
     feature = "acacia-import-gltf",
     feature = "acacia-import-fbx",
     feature = "acacia-import-obj"
 ))]
-fn importer_versions_are_bumped_and_participate_in_fingerprint() {
-    let expected_model_version = if cfg!(feature = "acacia-animation") {
-        "7-animation"
+fn importer_v1_fingerprints_participate_in_cache_identity() {
+    let expected_v1_fingerprint = if cfg!(feature = "acacia-animation") {
+        "v1-animation"
     } else {
-        "7-static"
+        "v1-static"
     };
     assert_eq!(
         FbxImporter::default().version(),
-        expected_model_version,
-        "FBX version bumped for combined-specular source handling"
+        expected_v1_fingerprint,
+        "FBX must expose its active V1 asset shape"
     );
     assert_eq!(
         GltfImporter::default().version(),
-        expected_model_version,
-        "glTF version bumped for shared UV and combined-specular handling"
+        expected_v1_fingerprint,
+        "glTF must expose its active V1 asset shape"
     );
     assert_eq!(
         ObjImporter.version(),
-        "4",
-        "OBJ version bumped with the shared combined-specular frontend"
+        "v1",
+        "OBJ must expose its V1 asset shape"
     );
 
-    // Two fingerprints over the same source differ only by importer version,
-    // proving a version bump alone invalidates the cache.
+    // Two V1 modes over the same source must not share cached output.
     let dir = make_temp_dir("version");
     let source = dir.join("tri.obj");
     fs::write(&source, CUBE_OBJ).expect("write obj");
     let profile = PlatformProfile::default();
     let inputs: Vec<PathBuf> = Vec::new();
-    let fp_v1 = compute_input_fingerprint(&source, &inputs, "1", &profile).expect("fp v1");
-    let fp_v2 = compute_input_fingerprint(&source, &inputs, "2", &profile).expect("fp v2");
-    assert_ne!(fp_v1, fp_v2, "importer version must change the fingerprint");
+    let static_mode = compute_input_fingerprint(&source, &inputs, "v1-static", &profile)
+        .expect("static V1 fingerprint");
+    let animated_mode = compute_input_fingerprint(&source, &inputs, "v1-animation", &profile)
+        .expect("animated V1 fingerprint");
+    assert_ne!(
+        static_mode, animated_mode,
+        "V1 importer modes must have distinct fingerprints"
+    );
 
     fs::remove_dir_all(&dir).ok();
 }

@@ -128,29 +128,10 @@ pub(super) fn parse_border_image_width<'i, 't>(
     Ok(sides_from_four(expand_four(values)?))
 }
 
-/// `border-image-repeat`: accepted for authoring compatibility (1-2 keywords),
-/// but only stretch is honored, so nothing is stored.
+/// `border-image-repeat`: V1 supports only `stretch`, which is also the initial
+/// value, so nothing needs to be stored.
 pub(super) fn parse_border_image_repeat<'i, 't>(input: &mut Parser<'i, 't>) -> Result<(), ()> {
-    let mut count = 0;
-    for _ in 0..2 {
-        let parsed = input.try_parse(|i| {
-            let ident = i.expect_ident().map_err(|_| ())?;
-            match ident.as_ref() {
-                "stretch" | "repeat" | "round" | "space" => Ok(()),
-                _ => Err(()),
-            }
-        });
-        if parsed.is_ok() {
-            count += 1;
-        } else {
-            break;
-        }
-    }
-    if count == 0 {
-        Err(())
-    } else {
-        Ok(())
-    }
+    input.expect_ident_matching("stretch").map_err(|_| ())
 }
 
 /// `border-image-outset`: parsed and ignored (v1 has no outset).

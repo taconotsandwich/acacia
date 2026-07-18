@@ -15,11 +15,9 @@
 //! terrain plus `Mobs` for creatures). For each tile layer, this importer
 //! partitions cells by which tileset their GID belongs to and emits one
 //! `TileData` + one child Tilemap node per (layer × tileset) pair that has
-//! at least one in-range cell. The first tileset keeps its existing
-//! `tiledata/{layer_id}` subasset key for backward compatibility with
-//! existing scenes; additional tilesets use `tiledata/{layer_id}/{first_gid}`.
-//! Child nodes for additional tilesets get a `_ts{first_gid}` suffix on the
-//! layer name.
+//! at least one in-range cell. Every tileset slice uses the uniform
+//! `tile_data/{layer_id}/{first_gid}` subasset key and a `_ts{first_gid}` child
+//! suffix.
 //!
 //! # Flip bits
 //!
@@ -51,16 +49,8 @@ mod validation;
 use tile_layers::{emit_tile_layer_data, projection_for_orientation};
 use validation::validate_supported_map;
 
-/// Importer logic version for Tiled maps, participating in the input
-/// fingerprint. Bumped `1` -> `2` when the importer started writing the
-/// strict-v1 `dimension` key on generated nodes, so dimension-less cached
-/// node files reimport. Bumped `2` -> `3` when external TSJ/TSX tilesets
-/// began emitting real assets. Bumped `3` -> `4` to emit the parsed
-/// orthogonal/isometric projection instead of silently defaulting every
-/// generated tilemap to orthogonal. Bumped `4` -> `5` to reject Tiled
-/// semantics that cannot be represented instead of silently dropping them
-/// during import.
-pub const TILED_MAP_IMPORTER_VERSION: &str = "5";
+/// V1 importer logic fingerprint for Tiled maps.
+pub const TILED_MAP_IMPORTER_V1: &str = "v1";
 
 /// Half a pixel — well below sub-pixel rounding noise in Tiled's JSON/XML output,
 /// but tight enough to reject genuine non-circular ellipses.
@@ -74,7 +64,7 @@ impl Importer for TiledMapImporter {
     }
 
     fn version(&self) -> &'static str {
-        TILED_MAP_IMPORTER_VERSION
+        TILED_MAP_IMPORTER_V1
     }
 
     fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
@@ -387,7 +377,7 @@ impl Importer for TiledMapImporter {
             header: NodeHeader {
                 id: stable_node_uuid(ctx.asset_id, "file"),
                 name: source_stem.to_string(),
-                format_version: 1,
+                format_version: acacia_node::NODE_FILE_FORMAT_V1,
                 settings: NodeSettings::default(),
             },
             nodes,

@@ -49,6 +49,7 @@ fn external_tileset_no_op_reimport_keeps_ids_and_hashes_stable() {
     fs::write(
         dir.join("terrain.tsj"),
         r#"{
+            "version": "1.10",
             "name": "Terrain",
             "tilewidth": 8,
             "tileheight": 8,
@@ -62,6 +63,7 @@ fn external_tileset_no_op_reimport_keeps_ids_and_hashes_stable() {
     fs::write(
         &map_path,
         r#"{
+            "version": "1.10",
             "orientation": "orthogonal",
             "renderorder": "right-down",
             "width": 2,
@@ -70,7 +72,7 @@ fn external_tileset_no_op_reimport_keeps_ids_and_hashes_stable() {
             "tileheight": 8,
             "tilesets": [{"firstgid": 1, "source": "terrain.tsj"}],
             "layers": [{"type": "tilelayer", "id": 1, "name": "ground",
-                        "width": 2, "height": 1, "data": [1, 4]}]
+                        "width": 2, "height": 1, "encoding": "csv", "data": [1, 4]}]
         }"#,
     )
     .expect("write map");

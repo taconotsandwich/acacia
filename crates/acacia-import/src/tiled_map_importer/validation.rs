@@ -69,7 +69,7 @@ mod tests {
 
     fn map_with_layer(layer: serde_json::Value) -> TiledMap {
         let map = serde_json::json!({
-            "tiledversion": "1.10.0",
+            "version": "1.10", "tiledversion": "1.10.0",
             "orientation": "orthogonal",
             "renderorder": "right-down",
             "width": 1,
@@ -90,7 +90,7 @@ mod tests {
             "name": "ground",
             "width": 1,
             "height": 1,
-            "data": [0]
+            "encoding": "csv", "data": [0]
         })
     }
 

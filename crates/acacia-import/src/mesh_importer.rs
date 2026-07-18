@@ -17,6 +17,10 @@ impl Importer for MeshImporter {
         "mesh"
     }
 
+    fn version(&self) -> &'static str {
+        "v1"
+    }
+
     fn extensions(&self) -> &[&str] {
         &["mesh"]
     }
@@ -52,7 +56,7 @@ mod tests {
         let cache = dir.join("cache");
         fs::create_dir_all(&dir).unwrap();
         let source = dir.join("cube.mesh");
-        let bytes = b"ACM2-fake-mesh-bytes".to_vec();
+        let bytes = b"ACM1-fake-mesh-bytes".to_vec();
         fs::write(&source, &bytes).unwrap();
 
         let asset_id = AssetId::new();

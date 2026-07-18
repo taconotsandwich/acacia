@@ -88,8 +88,7 @@ pub fn read_node_asset_nodes(
         .ok_or_else(|| format!("Node asset source '{source}' was not found."))?;
     let content = std::fs::read_to_string(&source_file)
         .map_err(|err| format!("Failed to read {}: {err}", source_file.display()))?;
-    let node_file: acacia_node::NodeFile =
-        toml::from_str(&content).map_err(|err| err.to_string())?;
+    let node_file = acacia_node::parse_node_file(&content).map_err(|err| err.to_string())?;
     let format_version = node_file.header.format_version;
     Ok(node_file
         .nodes

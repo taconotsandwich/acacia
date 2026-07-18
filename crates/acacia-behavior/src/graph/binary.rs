@@ -3,7 +3,7 @@ use crate::{AbortPolicy, BtNodeKind, LayerStatus, ParallelPolicy, RegionKind};
 use super::GraphError;
 
 const MAGIC: &[u8; 4] = b"ACBG";
-const VERSION: u16 = 1;
+const BEHAVIOR_GRAPH_V1: u16 = 1;
 const MAX_BT_DEPTH: usize = 1024;
 
 pub(super) struct RawGraph {
@@ -63,7 +63,7 @@ pub(super) fn read(bytes: &[u8]) -> Result<RawGraph, GraphError> {
         return Err(GraphError::InvalidMagic);
     }
     let version = reader.read_u16()?;
-    if version != VERSION {
+    if version != BEHAVIOR_GRAPH_V1 {
         return Err(GraphError::UnsupportedVersion(version));
     }
     let _reserved = reader.read_u16()?;

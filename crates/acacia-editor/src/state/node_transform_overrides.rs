@@ -1,7 +1,7 @@
 use super::command_state::{EditorCommand, SelectionState, WorldState};
 use super::node_instance_overrides::{
     prune_overrides, remove_override_transform, set_override_transform,
-    transform_2d_override_table, transform_3d_override_table,
+    transform_2d_override_table, transform_3d_override_table, v1_override_delta,
 };
 use super::node_instances::ExpansionMeta;
 use super::{EditorState, EditorStateError, Node, NodeDimension};
@@ -48,7 +48,8 @@ impl EditorState {
             return Err(EditorStateError::NoSelectedNode);
         };
         let (transform_key, delta) = self.transform_override_delta_for(meta, node)?;
-        let mut overrides = base.nodes[index].overrides.clone().unwrap_or_default();
+        let mut overrides =
+            v1_override_delta(base.nodes[index].overrides.as_ref(), &meta.instance_root_id)?;
         remove_override_transform(&mut overrides, &meta.source_node_id, "transform_2d");
         remove_override_transform(&mut overrides, &meta.source_node_id, "transform_3d");
         if let Some(delta) = delta {

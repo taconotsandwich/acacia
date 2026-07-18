@@ -17,8 +17,8 @@ pub enum NodeError {
     #[error("component deserialization error: {component}: {message}")]
     ComponentDeserialize { component: String, message: String },
 
-    #[error("script field alias normalization error for {script}: {message}")]
-    ScriptFieldAlias { script: String, message: String },
+    #[error("script field normalization error for {script}: {message}")]
+    ScriptFieldNormalization { script: String, message: String },
 
     #[error("node {node} managed script {script} cannot be serialized: {message}")]
     ScriptStorage {
@@ -44,6 +44,9 @@ pub enum NodeError {
 
     #[error("cyclic instance detected: {0}")]
     CyclicInstance(String),
+
+    #[error("node instance {0:?} requires an instance resolver")]
+    InstanceResolverRequired(String),
 
     #[error("binary serialization error: {0}")]
     BinarySer(String),
@@ -109,6 +112,21 @@ pub enum NodeError {
         "instance override for node {node} contains a `dimension` key; a node's kind is defined solely by its source file and is not overridable"
     )]
     DimensionNotOverridable { node: uuid::Uuid },
+
+    #[error("instance override delta is missing required `schema = 1` for v1")]
+    MissingOverrideSchema,
+
+    #[error("instance override delta `schema` must be the integer 1 for v1")]
+    InvalidOverrideSchemaType,
+
+    #[error("unknown instance override schema {0}; this build accepts only v1 (`schema = 1`)")]
+    UnknownOverrideSchema(i64),
+
+    #[error("invalid v1 instance override at `{path}`: expected {expected}")]
+    InvalidOverrideShape {
+        path: String,
+        expected: &'static str,
+    },
 
     #[error("instance {detail} override targets {node} ({node_kind}), which does not accept it")]
     InvalidTransformOverride {

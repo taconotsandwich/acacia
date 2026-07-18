@@ -9,7 +9,7 @@
 //! [`crate::tileset_slicing::to_stored_tileset`] uses `acacia_tilemap::StoredTileset`,
 //! `StoredTileDef`, and `StoredTileCollision` directly rather than duplicating
 //! those shapes here. The atlas `AssetId` is a caller-supplied parameter; the
-//! importer (commit #2) resolves the packed atlas handle and fills it in.
+//! importer resolves the packed atlas handle and fills it in.
 //!
 //! # Layered merging
 //!
@@ -184,7 +184,7 @@ pub enum SlicingMode {
         offset: [u32; 2],
     },
     /// Points at a sibling Tiled tileset metadata file (`.tsj` or `.tsx`).
-    /// The actual parsing of that file lives in a later commit.
+    /// The importer parses this source through the strict Tiled tileset path.
     TiledJson {
         /// Path to the Tiled tileset file, relative to the source image.
         source: String,

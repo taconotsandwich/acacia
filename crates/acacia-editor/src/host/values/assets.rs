@@ -66,15 +66,8 @@ pub(crate) fn read_editor_import_manifest(
     if snapshot.project_path.is_empty() {
         return Ok(ImportManifest::new());
     }
-    for manifest_path in [
-        project_import_manifest_path(Path::new(&snapshot.project_path)),
-        // Legacy location the pre-fix `acacia import-model` wrote to; kept so
-        // assets imported by older CLI builds still read as imported.
-        PathBuf::from(&snapshot.project_path).join(".acacia-cache/import.manifest"),
-    ] {
-        if !manifest_path.exists() {
-            continue;
-        }
+    let manifest_path = project_import_manifest_path(Path::new(&snapshot.project_path));
+    if manifest_path.exists() {
         let contents = std::fs::read_to_string(manifest_path)?;
         return Ok(ImportManifest::from_toml(&contents)?);
     }

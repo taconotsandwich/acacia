@@ -5,7 +5,7 @@
 //! Covers the `.terrainimport` sidecar routing added in the terrain import
 //! wiring: sidecar-declared heightmaps (with companion splatmap / hole-mask /
 //! detail-density images) converting through `acacia_terrain_import`, split
-//! mode emitting subasset tiles, the `.terrain` copy-through path, and the
+//! mode emitting subasset tiles, the `.terrain-tile` copy-through path, and the
 //! fingerprint behaviour (no-op reimport stays silent, sidecar edits
 //! reimport). Mirrors `sprite_integration.rs`'s shape.
 
@@ -61,7 +61,7 @@ fn non_heightmap_role_sidecar_falls_through_to_texture() {
     write_rgba_png(&source, 4, [255, 0, 0, 255]);
     fs::write(
         asset_dir.join("splat.png.terrainimport"),
-        "role = \"splatmap\"\nresolution = 4\n",
+        "role = \"splatmap\"\nresolution = 4\ntile_world_size = 3.0\nheight_range = [0.0, 1.0]\n",
     )
     .expect("sidecar");
 
@@ -103,6 +103,8 @@ fn heightmap_sidecar_converts_source_image_to_terrain_tile() {
         r#"
 role = "heightmap"
 resolution = 5
+tile_world_size = 4.0
+height_range = [0.0, 1.0]
 tile_x = 3
 tile_y = 4
 splatmaps = ["splat0.png"]
@@ -126,6 +128,8 @@ detail_density = "detail.png"
         coord: glam::UVec2::new(3, 4),
         resolution,
         heightmap_format: HeightmapFormat::R16Unorm,
+        height_range: (0.0, 1.0),
+        tile_world_size: 4.0,
         r32_height_range: None,
         heightmap: open(&source),
         splatmaps: vec![open(&asset_dir.join("splat0.png"))],
@@ -170,7 +174,7 @@ fn split_sidecar_emits_primary_and_subasset_tiles() {
     write_luma_png(&source, master_size, |x, y| ((x * 7 + y * 13) % 251) as u8);
     fs::write(
         source.with_file_name("master.png.terrainimport"),
-        "role = \"heightmap\"\nresolution = 5\nsplit = 2\n",
+        "role = \"heightmap\"\nresolution = 5\ntile_world_size = 4.0\nheight_range = [0.0, 1.0]\nsplit = 2\n",
     )
     .expect("sidecar");
 
@@ -195,6 +199,8 @@ fn split_sidecar_emits_primary_and_subasset_tiles() {
             coord: glam::UVec2::new(x, y),
             resolution,
             heightmap_format: HeightmapFormat::R16Unorm,
+            height_range: (0.0, 1.0),
+            tile_world_size: 4.0,
             r32_height_range: None,
             heightmap: tile,
             splatmaps: Vec::new(),
@@ -224,10 +230,10 @@ fn split_sidecar_emits_primary_and_subasset_tiles() {
 }
 
 /// Full pipeline round trip: a sidecar-declared heightmap converts to a
-/// terrain-tile blob and a pre-encoded `.terrain` file copies through
+/// terrain-tile blob and a pre-encoded `.terrain-tile` file copies through
 /// unchanged, both landing in the manifest with the expected hashes.
 #[test]
-fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain() {
+fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain_tile() {
     let asset_dir = temp_dir("pipeline");
     let cache_dir = temp_dir("pipeline-cache");
     let terrain_dir = asset_dir.join("terrain");
@@ -239,11 +245,12 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain() {
     });
     fs::write(
         terrain_dir.join("height.png.terrainimport"),
-        "role = \"heightmap\"\nresolution = 5\n",
+        "role = \"heightmap\"\nresolution = 5\ntile_world_size = 4.0\nheight_range = [0.0, 1.0]\n",
     )
     .expect("sidecar");
-    let terrain_payload = b"pre-encoded terrain blob";
-    fs::write(asset_dir.join("world.terrain"), terrain_payload).expect("terrain file");
+    let terrain_payload = b"pre-encoded terrain tile blob";
+    fs::write(asset_dir.join("world-x0-y0.terrain-tile"), terrain_payload)
+        .expect("terrain tile file");
 
     let registry = ImporterRegistry::with_defaults();
     let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
@@ -253,6 +260,8 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain() {
         coord: glam::UVec2::new(0, 0),
         resolution,
         heightmap_format: HeightmapFormat::R16Unorm,
+        height_range: (0.0, 1.0),
+        tile_world_size: 4.0,
         r32_height_range: None,
         heightmap: open(&height_png),
         splatmaps: Vec::new(),
@@ -263,7 +272,7 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain() {
     .expect("direct import_tile");
     let height_id = pipeline
         .registry()
-        .lookup_by_path("terrain/height.png")
+        .lookup_by_path("assets/terrain/height.png")
         .expect("heightmap registry entry")
         .id;
     let height_entry = pipeline
@@ -274,8 +283,8 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain() {
 
     let terrain_id = pipeline
         .registry()
-        .lookup_by_path("world.terrain")
-        .expect("terrain registry entry")
+        .lookup_by_path("assets/world-x0-y0.terrain-tile")
+        .expect("terrain tile registry entry")
         .id;
     let terrain_entry = pipeline
         .manifest()
@@ -299,11 +308,11 @@ fn partial_r32_height_range_sidecar_fails_import() {
     for (case, sidecar_body) in [
         (
             "only-min",
-            "role = \"heightmap\"\nresolution = 5\nformat = \"r32_float\"\nr32_min_height = -10.0\n",
+            "role = \"heightmap\"\nresolution = 5\ntile_world_size = 4.0\nheight_range = [-10.0, 90.0]\nformat = \"r32_float\"\nr32_min_height = -10.0\n",
         ),
         (
             "only-max",
-            "role = \"heightmap\"\nresolution = 5\nformat = \"r32_float\"\nr32_max_height = 90.0\n",
+            "role = \"heightmap\"\nresolution = 5\ntile_world_size = 4.0\nheight_range = [-10.0, 90.0]\nformat = \"r32_float\"\nr32_max_height = 90.0\n",
         ),
     ] {
         let source = asset_dir.join(format!("height-{case}.png"));
@@ -350,7 +359,7 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
     write_rgba_png(&asset_dir.join("splat0.png"), resolution, [0, 128, 0, 255]);
     fs::write(
         asset_dir.join("height.png.terrainimport"),
-        "role = \"heightmap\"\nresolution = 5\nsplatmaps = [\"splat0.png\"]\n",
+        "role = \"heightmap\"\nresolution = 5\ntile_world_size = 4.0\nheight_range = [0.0, 1.0]\nsplatmaps = [\"splat0.png\"]\n",
     )
     .expect("sidecar");
 
@@ -375,14 +384,18 @@ fn editing_terrain_sidecar_triggers_reimport() {
         (y * 31) as u8
     });
     let sidecar = asset_dir.join("height.png.terrainimport");
-    fs::write(&sidecar, "role = \"heightmap\"\nresolution = 5\n").expect("sidecar v1");
+    fs::write(
+        &sidecar,
+        "role = \"heightmap\"\nresolution = 5\ntile_world_size = 4.0\nheight_range = [0.0, 1.0]\n",
+    )
+    .expect("sidecar v1");
 
     let registry = ImporterRegistry::with_defaults();
     let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
     pipeline.import_all().expect("first run");
     let id = pipeline
         .registry()
-        .lookup_by_path("height.png")
+        .lookup_by_path("assets/height.png")
         .expect("registry entry")
         .id;
     let fp_before = pipeline
@@ -394,9 +407,9 @@ fn editing_terrain_sidecar_triggers_reimport() {
 
     fs::write(
         &sidecar,
-        "role = \"heightmap\"\nresolution = 5\ntile_x = 1\ntile_y = 2\n",
+        "role = \"heightmap\"\nresolution = 5\ntile_world_size = 4.0\nheight_range = [0.0, 1.0]\ntile_x = 1\ntile_y = 2\n",
     )
-    .expect("sidecar v2");
+    .expect("updated sidecar");
     pipeline.import_all().expect("second run");
     let fp_after = pipeline
         .manifest()

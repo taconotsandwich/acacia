@@ -13,7 +13,7 @@ use super::{
     AnimationParameterDefault, AnimationParameterDescriptor, AnimationParameterId,
     AnimationSlotDescriptor, AnimationSlotId, AnimationStateDescriptor,
     AnimationTransitionDescriptor, AnimationTransitionSourceDescriptor,
-    AnimationTwoBoneIKDescriptor, ANIMATION_GRAPH_BINARY_VERSION, ANIMATION_GRAPH_MAGIC,
+    AnimationTwoBoneIKDescriptor, ANIMATION_GRAPH_BINARY_V1, ANIMATION_GRAPH_MAGIC,
 };
 
 #[derive(Debug, Error)]
@@ -22,7 +22,7 @@ pub(super) enum AnimationGraphDecodeError {
     UnexpectedEof,
     #[error("animation graph binary has invalid magic")]
     InvalidMagic,
-    #[error("unsupported animation graph binary version {0}")]
+    #[error("unsupported animation graph binary version {0}; expected v1")]
     UnsupportedVersion(u16),
     #[error("animation graph binary has trailing bytes")]
     TrailingBytes,
@@ -141,7 +141,7 @@ pub(super) fn decode_animation_graph_descriptor(
         return Err(AnimationGraphDecodeError::InvalidMagic);
     }
     let version = reader.read_u16()?;
-    if version != ANIMATION_GRAPH_BINARY_VERSION {
+    if version != ANIMATION_GRAPH_BINARY_V1 {
         return Err(AnimationGraphDecodeError::UnsupportedVersion(version));
     }
     let _flags = reader.read_u16()?;

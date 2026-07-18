@@ -79,7 +79,7 @@ impl ViewportRenderer {
             .screen_camera_authoring_preview_rect()
             .map(|(_, rect)| rect);
         #[cfg(not(feature = "editor-package-acacia-ui"))]
-        let protected_rect = None;
+        let protected_rect: Option<[u32; 4]> = None;
         #[cfg(feature = "editor-package-acacia-render2d")]
         {
             if let Some(rect) = self.editor_2d_view_rect() {
@@ -108,7 +108,7 @@ impl ViewportRenderer {
                 .screen_camera_authoring_preview_rect()
                 .map(|(_, rect)| rect);
             #[cfg(not(feature = "editor-package-acacia-ui"))]
-            let protected_rect = None;
+            let protected_rect: Option<[u32; 4]> = None;
             #[cfg(feature = "editor-package-acacia-render2d")]
             {
                 if let Some(rect) = self.editor_2d_view_rect() {

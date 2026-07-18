@@ -29,12 +29,14 @@ pub enum AssetUriError {
 
     #[error("asset key contains a control character: {0}")]
     ControlCharacter(String),
+
+    #[error("asset key is not in canonical URI form: {0}")]
+    NonCanonical(String),
 }
 
 const PROJECT_SCHEME: &str = "project://";
 const PACKAGE_SCHEME: &str = "pkg://";
 const BUILTIN_SCHEME: &str = "builtin://";
-const LEGACY_ASSETS_SCHEME: &str = "assets://";
 const ASSET_ID_URI_PREFIX: &str = "acacia://asset/";
 
 /// Canonical authoring identity for an asset.
@@ -59,8 +61,8 @@ impl AssetKey {
 
         if let Some(rest) = raw.strip_prefix(PROJECT_SCHEME) {
             let (path, fragment) = split_fragment(rest);
-            let path = normalize_asset_path(path, &raw)?;
-            let fragment = normalize_optional_fragment(fragment, &raw)?;
+            let path = require_canonical_path(path, &raw)?;
+            let fragment = require_canonical_fragment(fragment, &raw)?;
             return Ok(Self(format_key(PROJECT_SCHEME, &path, fragment.as_deref())));
         }
 
@@ -73,8 +75,8 @@ impl AssetKey {
             }
             validate_package_name(package, &raw)?;
             let (path, fragment) = split_fragment(path);
-            let path = normalize_asset_path(path, &raw)?;
-            let fragment = normalize_optional_fragment(fragment, &raw)?;
+            let path = require_canonical_path(path, &raw)?;
+            let fragment = require_canonical_fragment(fragment, &raw)?;
             return Ok(Self(format!(
                 "{PACKAGE_SCHEME}{package}/{}{}",
                 path,
@@ -87,8 +89,8 @@ impl AssetKey {
 
         if let Some(rest) = raw.strip_prefix(BUILTIN_SCHEME) {
             let (path, fragment) = split_fragment(rest);
-            let path = normalize_asset_path(path, &raw)?;
-            let fragment = normalize_optional_fragment(fragment, &raw)?;
+            let path = require_canonical_path(path, &raw)?;
+            let fragment = require_canonical_fragment(fragment, &raw)?;
             return Ok(Self(format_key(BUILTIN_SCHEME, &path, fragment.as_deref())));
         }
 
@@ -255,6 +257,28 @@ fn normalize_optional_fragment(
         .transpose()
 }
 
+fn require_canonical_fragment(
+    fragment: Option<&str>,
+    original: &str,
+) -> Result<Option<String>, AssetUriError> {
+    fragment
+        .map(|fragment| {
+            if fragment.contains('#') {
+                return Err(AssetUriError::InvalidPath(original.to_string()));
+            }
+            require_canonical_path(fragment, original)
+        })
+        .transpose()
+}
+
+fn require_canonical_path(path: &str, original: &str) -> Result<String, AssetUriError> {
+    let normalized = normalize_asset_path(path, original)?;
+    if normalized != path {
+        return Err(AssetUriError::NonCanonical(original.to_string()));
+    }
+    Ok(normalized)
+}
+
 fn normalize_constructor_path(path: &str, original: &str) -> Result<String, AssetUriError> {
     normalize_asset_path(path.replace('\\', "/").trim_start_matches('/'), original)
 }
@@ -297,15 +321,8 @@ fn validate_package_name(package: &str, original: &str) -> Result<(), AssetUriEr
 
 /// Resolve a project asset URI to an absolute filesystem path.
 ///
-/// Accepts both the new `project://assets/foo.png` form and the legacy
-/// `assets://foo.png` form used by older code paths. New code should prefer
-/// [`AssetKey`].
+/// Only canonical `project://` URIs are accepted.
 pub fn resolve_assets_uri(project_root: &Path, uri: &str) -> Result<PathBuf, AssetUriError> {
-    if let Some(relative) = uri.strip_prefix(LEGACY_ASSETS_SCHEME) {
-        let relative = normalize_asset_path(relative, uri)?;
-        return Ok(project_root.join("Assets").join(relative));
-    }
-
     let key = AssetKey::parse(uri)?;
     if key.scheme() != "project" {
         return Err(AssetUriError::MissingScheme(uri.to_string()));
@@ -326,11 +343,16 @@ mod tests {
     }
 
     #[test]
-    fn equivalent_project_spellings_canonicalize() {
+    fn parser_rejects_noncanonical_project_spellings() {
         let from_constructor = AssetKey::project("/textures\\rock.png").unwrap();
-        let from_uri = AssetKey::parse("project://assets/./textures//rock.png").unwrap();
-        assert_eq!(from_constructor, from_uri);
-        assert_eq!(from_uri.as_str(), "project://assets/textures/rock.png");
+        assert_eq!(
+            from_constructor.as_str(),
+            "project://assets/textures/rock.png"
+        );
+        assert!(matches!(
+            AssetKey::parse("project://assets/./textures//rock.png"),
+            Err(AssetUriError::NonCanonical(_))
+        ));
     }
 
     #[test]
@@ -382,12 +404,8 @@ mod tests {
     }
 
     #[test]
-    fn resolves_legacy_assets_uri() {
+    fn rejects_legacy_assets_uri() {
         let root = Path::new("/home/user/my_project");
-        let result = resolve_assets_uri(root, "assets://textures/grass.png").unwrap();
-        assert_eq!(
-            result,
-            PathBuf::from("/home/user/my_project/Assets/textures/grass.png")
-        );
+        assert!(resolve_assets_uri(root, "assets://textures/grass.png").is_err());
     }
 }

@@ -11,7 +11,7 @@ mod gltf_importer;
 mod settings;
 
 pub use gltf_importer::{
-    gltf_importer_version, model_input_files as gltf_model_input_files, GltfImporter,
-    GLTF_IMPORTER_VERSION_ANIMATED, GLTF_IMPORTER_VERSION_STATIC,
+    model_input_files as gltf_model_input_files, GltfImporter, GLTF_IMPORTER_ANIMATED_V1,
+    GLTF_IMPORTER_STATIC_V1,
 };
 pub use settings::gltf_import_settings_path;

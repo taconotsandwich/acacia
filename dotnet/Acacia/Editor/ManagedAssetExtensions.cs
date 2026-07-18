@@ -399,10 +399,11 @@ internal sealed class ManagedAssetExtensionRegistry
                 $"Importer {importerType.FullName} must declare at least one extension.");
         }
 
-        if (descriptor.Version <= 0)
+        if (descriptor.Version != AssetImporterDescriptor.VersionV1)
         {
             throw new ArgumentException(
-                $"Importer {importerType.FullName} must declare a positive descriptor version.");
+                $"Importer {importerType.FullName} returned unsupported descriptor version "
+                + $"{descriptor.Version}; expected V1.");
         }
     }
 

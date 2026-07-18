@@ -1,8 +1,15 @@
-
 fn write_registry_toml(entries: &[(AssetId, &str)]) -> String {
-    let mut s = String::new();
+    let mut s = String::from("schema = 1\n\n");
     for (id, path) in entries {
-        s.push_str(&format!("[[assets]]\nid = \"{id}\"\npath = \"{path}\"\n\n",));
+        let registry_path = if path.starts_with("assets/") {
+            (*path).to_string()
+        } else {
+            format!("assets/{path}")
+        };
+        let type_name = acacia_asset::asset_type_for_path(path);
+        s.push_str(&format!(
+            "[[assets]]\nid = \"{id}\"\npath = \"{registry_path}\"\nkey = \"project://{registry_path}\"\ntype_name = \"{type_name}\"\n\n",
+        ));
     }
     s
 }
@@ -58,16 +65,14 @@ compression = "lz4"
     assert!(group_file.exists(), "group file should exist");
 
     let group_data = std::fs::read(&group_file).unwrap();
-    assert_eq!(&group_data[..4], b"AGRP", "magic bytes should be AGRP");
-
-    let version = u32::from_le_bytes(group_data[4..8].try_into().unwrap());
-    assert_eq!(version, 1, "version should be 1");
-
-    let asset_count = u32::from_le_bytes(group_data[8..12].try_into().unwrap());
-    assert_eq!(asset_count, 2, "should contain 2 assets");
-
-    let compression_byte = group_data[12];
-    assert_eq!(compression_byte, 1, "compression byte 1 = lz4");
+    let group = acacia_asset::AssetGroupV1::from_bytes(&group_data).unwrap();
+    assert_eq!(
+        group.compression(),
+        acacia_asset::AssetGroupCompressionV1::Lz4
+    );
+    assert_eq!(group.records().len(), 2);
+    assert!(group.record(id_a).is_some());
+    assert!(group.record(id_b).is_some());
 }
 
 #[test]
@@ -187,12 +192,12 @@ compression = ""
 
     let entry_a = catalog.resolve_id(id_a).expect("should find asset A");
     assert_eq!(entry_a.type_name, "Texture");
-    assert_eq!(entry_a.keys, vec!["textures/button.png"]);
+    assert_eq!(entry_a.keys, vec!["project://assets/textures/button.png"]);
     assert!(entry_a.labels.contains(&"ui".to_string()));
 
     let entry_b = catalog.resolve_id(id_b).expect("should find asset B");
     assert_eq!(entry_b.type_name, "AudioClip");
-    assert_eq!(entry_b.keys, vec!["audio/click.wav"]);
+    assert_eq!(entry_b.keys, vec!["project://assets/audio/click.wav"]);
 
     let toml_path = ctx.build_dir.join("data/catalog.toml");
     assert!(
@@ -353,66 +358,33 @@ enabled = []
 }
 
 #[test]
-fn type_name_from_path_covers_extensions() {
-    assert_eq!(type_name_from_path("hero.png"), "Texture");
-    assert_eq!(type_name_from_path("hero.jpg"), "Texture");
-    assert_eq!(type_name_from_path("hero.webp"), "Texture");
-    assert_eq!(type_name_from_path("hero.tiff"), "Texture");
-    assert_eq!(type_name_from_path("hero.glb"), "Model");
-    assert_eq!(type_name_from_path("hero.gltf"), "Model");
-    assert_eq!(type_name_from_path("hero.obj"), "Model");
-    assert_eq!(type_name_from_path("hero.fbx"), "Model");
-    assert_eq!(type_name_from_path("click.wav"), "AudioClip");
-    assert_eq!(type_name_from_path("click.ogg"), "AudioClip");
-    assert_eq!(type_name_from_path("face.acmorph"), "MorphTargetData");
-    assert_eq!(type_name_from_path("main.acacia"), "Node");
-    assert_eq!(type_name_from_path("data.json"), "TextAsset");
-    assert_eq!(type_name_from_path("project.acaciadata"), "BinaryAsset");
-    assert_eq!(type_name_from_path("unknown.xyz"), "BinaryAsset");
-}
-
-#[test]
-fn acaciadata_type_name_from_registry_or_header() {
-    use std::path::Path;
-
-    // No explicit type_name and no readable header -> error.
-    let err = type_name_for_registry_entry(
-        "project.acaciadata",
-        None,
-        Path::new("/nonexistent.acaciadata"),
-    )
-    .unwrap_err()
-    .to_string();
-    assert!(err.contains("type_name"), "error: {err}");
-
-    // An explicit registry type_name wins (no file read needed).
-    assert_eq!(
-        type_name_for_registry_entry(
-            "project.acaciadata",
-            Some("RenderSettings"),
-            Path::new("/x")
-        )
-        .unwrap(),
-        "RenderSettings"
-    );
-
-    // With no explicit type_name, derive it from the `.acaciadata` header
-    // (the source of truth) rather than failing the build.
+fn cache_index_rejects_multiple_outputs_for_one_asset() {
     let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("renderer.acaciadata");
-    std::fs::write(&file, "type = \"AcaciaRenderer3DAsset\"\nx = 1\n").unwrap();
-    assert_eq!(
-        type_name_for_registry_entry("assets/renderer.acaciadata", None, &file).unwrap(),
-        "AcaciaRenderer3DAsset"
-    );
+    let cache_dir = dir.path();
+    let profile_dir = cache_dir.join("desktop");
+    std::fs::create_dir_all(&profile_dir).unwrap();
+    let id = AssetId::new();
+    std::fs::write(profile_dir.join(format!("{id}.bin")), b"first").unwrap();
+    std::fs::write(profile_dir.join(format!("{id}.tex")), b"second").unwrap();
+
+    let error = CacheFileIndex::build(cache_dir, "desktop")
+        .err()
+        .expect("duplicate cache outputs must fail");
+    assert!(error.to_string().contains("multiple cache outputs"));
 }
 
 #[test]
 fn parse_compression_variants() {
     // Explicit settings ignore the supplied default entirely.
     let d = Compression::Lz4;
-    assert_eq!(parse_compression("core", "lz4", d).unwrap(), Compression::Lz4);
-    assert_eq!(parse_compression("core", "LZ4", d).unwrap(), Compression::Lz4);
+    assert_eq!(
+        parse_compression("core", "lz4", d).unwrap(),
+        Compression::Lz4
+    );
+    assert_eq!(
+        parse_compression("core", "LZ4", d).unwrap(),
+        Compression::Lz4
+    );
     assert_eq!(
         parse_compression("core", "zstd", d).unwrap(),
         Compression::Zstd

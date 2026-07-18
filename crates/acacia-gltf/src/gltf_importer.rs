@@ -19,24 +19,9 @@ use base64::Engine;
 use crate::frontend::{self, ResolvedImage};
 use crate::settings::{gltf_import_settings_path, normalize_texture_reference, ResolvedSettings};
 
-/// Importer logic version for glTF, participating in the input fingerprint.
-/// Bumped `1` -> `2` at the full-import cutover (the earlier importer emitted a
-/// first-primitive geometry stub), so caches fingerprinted under the stub
-/// importer reimport instead of being served stale. Bumped `2` -> `3` for
-/// strict-v1 generated-node dimensions, `3` -> `4` for root-owned animation
-/// controllers and ordinary-node transform targets, and `4` -> `5` when
-/// PBR-extension texture samplers began round-tripping per slot. Bumped to `6`
-/// for value-aware shared UV transforms and explicit combined-specular loss.
-pub const GLTF_IMPORTER_VERSION_STATIC: &str = "7-static";
-pub const GLTF_IMPORTER_VERSION_ANIMATED: &str = "7-animation";
-
-pub const fn gltf_importer_version(animation_enabled: bool) -> &'static str {
-    if animation_enabled && cfg!(feature = "animation") {
-        GLTF_IMPORTER_VERSION_ANIMATED
-    } else {
-        GLTF_IMPORTER_VERSION_STATIC
-    }
-}
+/// V1 importer fingerprints distinguish the asset shape emitted with animation.
+pub const GLTF_IMPORTER_STATIC_V1: &str = "v1-static";
+pub const GLTF_IMPORTER_ANIMATED_V1: &str = "v1-animation";
 
 /// Imports `.gltf` and `.glb` models (glTF 2.0, text and binary) into the
 /// Acacia asset set.
@@ -127,7 +112,11 @@ impl Importer for GltfImporter {
     }
 
     fn version(&self) -> &'static str {
-        gltf_importer_version(cfg!(feature = "animation"))
+        if cfg!(feature = "animation") {
+            GLTF_IMPORTER_ANIMATED_V1
+        } else {
+            GLTF_IMPORTER_STATIC_V1
+        }
     }
 }
 

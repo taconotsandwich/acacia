@@ -65,7 +65,6 @@ fn start_save_async_op(work: impl FnOnce() -> SaveAsyncResult + Send + 'static) 
 #[no_mangle]
 pub unsafe extern "C" fn acacia_save_write_async(
     slot_index: u32,
-    schema_version: u32,
     data: *const u8,
     data_len: u32,
     metadata_keys: *const *const u8,
@@ -99,11 +98,7 @@ pub unsafe extern "C" fn acacia_save_write_async(
     };
 
     start_save_async_op(move || {
-        SaveAsyncResult::Write(
-            manager
-                .write_save(slot_index, schema_version, fields, metadata)
-                .map(|_| ()),
-        )
+        SaveAsyncResult::Write(manager.write_save(slot_index, fields, metadata).map(|_| ()))
     })
 }
 

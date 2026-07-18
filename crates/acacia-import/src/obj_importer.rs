@@ -32,7 +32,7 @@ impl Importer for ObjImporter {
     }
 
     fn version(&self) -> &'static str {
-        acacia_obj::OBJ_IMPORTER_VERSION
+        acacia_obj::OBJ_IMPORTER_V1
     }
 }
 

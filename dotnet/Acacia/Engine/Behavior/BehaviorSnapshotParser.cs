@@ -7,7 +7,7 @@ namespace Acacia.Engine.Behavior;
 
 internal static class BehaviorSnapshotParser
 {
-    private const ushort Version = 1;
+    private const ushort SnapshotV1 = 1;
 
     internal static BehaviorSnapshot Parse(ReadOnlySpan<byte> payload, ulong expectedRevision)
     {
@@ -82,10 +82,10 @@ internal static class BehaviorSnapshotParser
         }
 
         ushort version = reader.ReadUInt16("version");
-        if (version != Version)
+        if (version != SnapshotV1)
         {
             throw new InvalidOperationException(
-                $"Native behavior snapshot version {version} is unsupported.");
+                $"Native behavior snapshot version {version} is unsupported; expected v1.");
         }
 
         ushort reserved = reader.ReadUInt16("reserved header");

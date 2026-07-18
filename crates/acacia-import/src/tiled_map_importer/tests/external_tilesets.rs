@@ -22,6 +22,7 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
     fs::write(
         &metadata_path,
         r#"{
+            "version": "1.10",
             "name": "Terrain",
             "tilewidth": 8,
             "tileheight": 8,
@@ -45,7 +46,7 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
     fs::write(
         &map_path,
         r#"{
-            "tiledversion": "1.10.0",
+            "version": "1.10", "tiledversion": "1.10.0",
             "orientation": "orthogonal",
             "renderorder": "right-down",
             "width": 2,
@@ -60,7 +61,7 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
                 "name": "ground",
                 "width": 2,
                 "height": 2,
-                "data": [1, 2, 3, 4]
+                "encoding": "csv", "data": [1, 2, 3, 4]
             }]
         }"#,
     )
@@ -177,7 +178,7 @@ fn external_only_tmx_resolves_tsx_and_emits_usable_tilemap() {
     write_solid_png(&image_dir.join("dungeon.png"), 16, 8, [80, 60, 40, 255]);
     fs::write(
         metadata_dir.join("dungeon.tsx"),
-        r#"<tileset name="Dungeon" tilewidth="8" tileheight="8" tilecount="2" columns="2">
+        r#"<tileset version="1.10" name="Dungeon" tilewidth="8" tileheight="8" tilecount="2" columns="2">
             <image source="art/dungeon.png"/>
         </tileset>"#,
     )
@@ -186,7 +187,7 @@ fn external_only_tmx_resolves_tsx_and_emits_usable_tilemap() {
     fs::write(
         &map_path,
         r#"<?xml version="1.0" encoding="UTF-8"?>
-<map tiledversion="1.10.0" orientation="orthogonal" renderorder="right-down"
+<map version="1.10" tiledversion="1.10.0" orientation="orthogonal" renderorder="right-down"
      width="2" height="1" tilewidth="8" tileheight="8" infinite="0">
   <tileset firstgid="1" source="../tilesets/dungeon.tsx"/>
   <layer id="1" name="ground" width="2" height="1">
@@ -231,6 +232,7 @@ fn malformed_external_tileset_reports_metadata_path() {
     fs::write(
         &map_path,
         r#"{
+            "version": "1.10",
             "orientation": "orthogonal",
             "renderorder": "right-down",
             "width": 1,
@@ -239,7 +241,7 @@ fn malformed_external_tileset_reports_metadata_path() {
             "tileheight": 8,
             "tilesets": [{"firstgid": 1, "source": "broken.tsj"}],
             "layers": [{"type": "tilelayer", "id": 1, "name": "ground",
-                        "width": 1, "height": 1, "data": [1]}]
+                        "width": 1, "height": 1, "encoding": "csv", "data": [1]}]
         }"#,
     )
     .expect("write map");

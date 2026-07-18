@@ -8,7 +8,7 @@ use super::support::{make_ctx, make_temp_dir, write_solid_png};
 // -----------------------------------------------------------------------
 
 const TMJ_TWO_TILESETS_ONE_LAYER: &str = r#"{
-        "tiledversion": "1.10.0",
+        "version": "1.10", "tiledversion": "1.10.0",
         "orientation": "orthogonal",
         "renderorder": "right-down",
         "width": 4,
@@ -49,7 +49,7 @@ const TMJ_TWO_TILESETS_ONE_LAYER: &str = r#"{
                 "name": "ground",
                 "width": 4,
                 "height": 1,
-                "data": [1, 5, 0, 8]
+                "encoding": "csv", "data": [1, 5, 0, 8]
             }
         ]
     }"#;
@@ -81,18 +81,17 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
         "expected 2 TileData outputs (one per tileset slice)"
     );
 
-    // Subasset keys: the first tileset stays at `tiledata/{layer_id}`,
-    // additional tilesets use `tiledata/{layer_id}/{first_gid}`.
+    // Every tileset uses `tile_data/{layer_id}/{first_gid}`.
     let ts_a_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "TileData" && o.subasset.as_deref() == Some("tiledata/1"))
-        .expect("tiledata/1 (first tileset) output");
+        .find(|o| o.type_name == "TileData" && o.subasset.as_deref() == Some("tile_data/1/1"))
+        .expect("tile_data/1/1 (first tileset) output");
     let ts_b_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "TileData" && o.subasset.as_deref() == Some("tiledata/1/5"))
-        .expect("tiledata/1/5 (second tileset) output");
+        .find(|o| o.type_name == "TileData" && o.subasset.as_deref() == Some("tile_data/1/5"))
+        .expect("tile_data/1/5 (second tileset) output");
 
     // Decode both blobs through the production loader.
     let ts_a_bytes = fs::read(&ts_a_output.output_path).expect("read ts_a bin");
@@ -154,12 +153,11 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
         "expected two Tilemap child nodes (one per tileset slice)"
     );
 
-    // The first child keeps the raw layer name; the additional child
-    // gets the `_ts{first_gid}` suffix.
+    // Every child gets the `_ts{first_gid}` suffix.
     let ground_node = tilemap_nodes
         .iter()
-        .find(|n| n.name == "ground")
-        .expect("primary 'ground' child node");
+        .find(|n| n.name == "ground_ts1")
+        .expect("'ground_ts1' child node");
     let ground_ts5_node = tilemap_nodes
         .iter()
         .find(|n| n.name == "ground_ts5")
@@ -253,6 +251,7 @@ fn tile_layer_dispatches_across_embedded_and_external_tilesets() {
     fs::write(
         dir.join("external.tsj"),
         r#"{
+            "version": "1.10",
             "name": "External",
             "tilewidth": 8,
             "tileheight": 8,
@@ -267,6 +266,7 @@ fn tile_layer_dispatches_across_embedded_and_external_tilesets() {
     fs::write(
         &map_path,
         r#"{
+            "version": "1.10",
             "orientation": "orthogonal",
             "renderorder": "right-down",
             "width": 3,
@@ -293,7 +293,7 @@ fn tile_layer_dispatches_across_embedded_and_external_tilesets() {
                 "name": "ground",
                 "width": 3,
                 "height": 1,
-                "data": [1, 5, 8]
+                "encoding": "csv", "data": [1, 5, 8]
             }]
         }"#,
     )

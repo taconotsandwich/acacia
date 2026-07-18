@@ -8,7 +8,6 @@ use super::{ensure_manager, map_error, read_data, read_metadata, write_output};
 #[no_mangle]
 pub unsafe extern "C" fn acacia_save_write(
     slot_index: u32,
-    schema_version: u32,
     data: *const u8,
     data_len: u32,
     metadata_keys: *const *const u8,
@@ -33,7 +32,7 @@ pub unsafe extern "C" fn acacia_save_write(
             Ok(manager) => manager,
             Err(status) => return status,
         };
-        match manager.write_save(slot_index, schema_version, fields, metadata) {
+        match manager.write_save(slot_index, fields, metadata) {
             Ok(_) => StatusCode::Ok,
             Err(error) => map_error(error),
         }

@@ -10,9 +10,9 @@
 //!   entities can carry them and the collider-sync system can attach a
 //!   Rapier heightfield even when `Physics3DPlugin` is omitted (spec §4
 //!   table makes `Physics3DPlugin` a soft dep);
-//! - registering [`TerrainDataLoader`] and [`TerrainTileDataLoader`]
-//!   with the shared [`AssetServer`] so the asset pipeline can resolve
-//!   `*.terrain` and `*.terrain-tile` imports;
+//! - registering [`TerrainTileDataLoader`] with the shared
+//!   [`AssetServer`] so the asset pipeline can resolve strict v1
+//!   `*.terrain-tile` imports;
 //! - scheduling [`terrain_streaming_system`] (camera-driven tile
 //!   load/unload) and [`sync_terrain_colliders_system`] (Rapier
 //!   heightfield insert/remove) in [`Phase::EarlyUpdate`], per spec
@@ -34,8 +34,7 @@
 //!
 //! Authoritative player/pawn entities carry [`TerrainStreamingSource`]. A
 //! runtime-only server streams around every enabled source and streams nothing
-//! while none exist. Render builds also include the highest-priority enabled
-//! base camera as a compatibility source for single-player and editor worlds.
+//! while none exist.
 //!
 //! [`Collider3D`]: acacia_physics3d::Collider3D
 
@@ -45,13 +44,10 @@ use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 #[cfg(feature = "physics-3d")]
 use acacia_physics3d::{Collider3D, ColliderProps3D, Layers3D};
-#[cfg(feature = "runtime-render")]
-use acacia_render::camera::{Camera3D, CameraRenderType};
 use glam::Vec3;
 
 use crate::authoring::persist_tile_edits_system;
 use crate::components::{Terrain, TerrainStreamingSource, TerrainTile};
-use crate::loader::TerrainDataLoader;
 use crate::node_descriptor::register_terrain_descriptor;
 #[cfg(feature = "physics-3d")]
 use crate::physics::{sync_terrain_colliders_system, TerrainCollider};
@@ -129,13 +125,12 @@ impl Plugin for TerrainPlugin {
         if app.world.get_resource::<AssetServer>().is_none() {
             tracing::warn!(
                 "TerrainPlugin: AssetServer resource missing; \
-                 TerrainDataLoader/TerrainTileDataLoader will not be \
+                 TerrainTileDataLoader will not be \
                  registered. Add `AssetLoaderPlugin` before \
                  `TerrainPlugin`."
             );
         } else {
             let server = app.world.resource_mut::<AssetServer>();
-            server.register_loader(TerrainDataLoader);
             server.register_loader(TerrainTileDataLoader);
         }
 
@@ -159,7 +154,7 @@ impl Plugin for TerrainPlugin {
         // observe (or spawn over) orphan tiles produced by a despawn
         // in the previous frame.
         app.add_exclusive_system(Phase::EarlyUpdate, despawn_orphaned_terrain_tiles_system);
-        app.add_exclusive_system(Phase::EarlyUpdate, terrain_streaming_with_active_camera);
+        app.add_exclusive_system(Phase::EarlyUpdate, terrain_streaming_with_sources);
         #[cfg(feature = "physics-3d")]
         app.add_exclusive_system(Phase::EarlyUpdate, sync_terrain_colliders_system);
         // Persist authoring edits to disk on stroke end. Reads the
@@ -172,22 +167,9 @@ impl Plugin for TerrainPlugin {
     }
 }
 
-/// ECS adapter for [`terrain_streaming_system_with_sources`]. Dedicated
-/// servers use explicit [`TerrainStreamingSource`] entities only. Render
-/// builds additionally include the highest-priority enabled base camera for
-/// the established single-player/editor behavior.
-fn terrain_streaming_with_active_camera(world: &mut World) {
+/// ECS adapter for [`terrain_streaming_system_with_sources`].
+fn terrain_streaming_with_sources(world: &mut World) {
     let sources = terrain_streaming_source_positions(world);
-    #[cfg(feature = "runtime-render")]
-    let sources = {
-        let mut sources = sources;
-        if let Some(camera_world) =
-            active_camera_world_position(world).filter(|pos| pos.is_finite())
-        {
-            sources.push(camera_world);
-        }
-        sources
-    };
     terrain_streaming_system_with_sources(world, &sources);
 }
 
@@ -201,37 +183,6 @@ fn terrain_streaming_source_positions(world: &World) -> Vec<Vec3> {
     sources
 }
 
-/// Resolve the world position of the engine's active base camera.
-///
-/// Mirrors `acacia_material::systems::active_camera_settings`: among
-/// all entities carrying both `Camera3D` and `GlobalTransform3D`, select
-/// the enabled `Base` camera with the highest `priority`. Returns
-/// `None` if no such camera exists (the streaming system then
-/// short-circuits all tiles to `Unloaded`, which is the expected
-/// behaviour for editor cameras-not-yet-spawned).
-///
-/// Tie-break note: strict `>` means equal-priority cameras keep the
-/// first one visited. Visit order is archetype-dependent, matching
-/// `active_camera_settings`. Authors should disambiguate by assigning
-/// distinct priorities; the streaming system's behaviour under ties
-/// is intentionally unspecified.
-#[cfg(feature = "runtime-render")]
-fn active_camera_world_position(world: &World) -> Option<Vec3> {
-    let mut best: Option<(i32, Vec3)> = None;
-    world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {
-        if !camera.enabled || camera.render_type != CameraRenderType::Base {
-            return;
-        }
-        if best
-            .as_ref()
-            .is_none_or(|(priority, _)| camera.priority > *priority)
-        {
-            best = Some((camera.priority, transform.position));
-        }
-    });
-    best.map(|(_, pos)| pos)
-}
-
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -242,10 +193,6 @@ mod tests {
     use acacia_core::AssetId;
     use acacia_ecs::hierarchy::{Children, Parent};
     use acacia_loader::{AssetLoaderPlugin, Handle};
-    #[cfg(feature = "runtime-render")]
-    use acacia_render::camera::{Camera3D, CameraRenderType};
-    #[cfg(feature = "runtime-render")]
-    use glam::Quat;
     use glam::UVec2;
 
     use crate::components::{
@@ -261,33 +208,9 @@ mod tests {
         // but we don't depend on it here.
         app.world.register_component::<Children>("Children");
         app.world.register_component::<Parent>("Parent");
-        #[cfg(feature = "runtime-render")]
-        app.world.register_component::<Camera3D>("Camera3D");
         app.world
             .register_component::<GlobalTransform3D>("GlobalTransform3D");
         app
-    }
-
-    #[cfg(feature = "runtime-render")]
-    fn spawn_camera(app: &mut App, position: Vec3, priority: i32) {
-        let entity = app.world.spawn();
-        app.world.add_component(
-            entity,
-            Camera3D {
-                priority,
-                enabled: true,
-                render_type: CameraRenderType::Base,
-                ..Camera3D::default()
-            },
-        );
-        app.world.add_component(
-            entity,
-            GlobalTransform3D {
-                position,
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
-        );
     }
 
     fn spawn_terrain(app: &mut App, grid: UVec2, tile_world_size: f32) {
@@ -361,33 +284,14 @@ mod tests {
     }
 
     #[test]
-    fn plugin_registers_loaders() {
-        // Exercise the loaders through `load_from_bytes`: if either
-        // loader is not registered, the handle finishes in `Failed`
-        // state with a `NoLoaderRegistered` error.
+    fn plugin_registers_tile_loader() {
+        // Exercise the loader through `load_from_bytes`: if it is not
+        // registered, the handle finishes with `NoLoaderRegistered`.
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
         app.add_plugin(TerrainPlugin);
 
         let server = app.world.resource::<AssetServer>();
-
-        // Minimal valid `*.terrain` TOML covering both the header and
-        // the (empty) layer list — exercises TerrainDataLoader.
-        let toml = b"\
-            [terrain]\n\
-            grid_size = [1, 1]\n\
-            tile_world_size = 256.0\n\
-            height_range = [0.0, 10.0]\n\
-            heightmap_resolution = 65\n\
-            heightmap_format = \"R16Unorm\"\n\
-            splatmap_resolution = 65\n";
-        let handle = server.load_from_bytes::<crate::data::TerrainData>(AssetId::new(), toml);
-        assert_eq!(
-            handle.state(),
-            acacia_loader::HandleState::Loaded,
-            "TerrainDataLoader should accept the minimal valid TOML, got error: {:?}",
-            handle.error()
-        );
 
         // Empty tile blob is invalid input, but reaching
         // `AssetError::Deserialize` proves the loader was invoked
@@ -403,9 +307,9 @@ mod tests {
     }
 
     #[test]
-    fn plugin_without_camera_or_source_does_not_assume_origin() {
+    fn plugin_without_source_does_not_assume_origin() {
         // This tile is well inside the old implicit-origin load radius. With
-        // no camera and no explicit source it must remain unloaded.
+        // no explicit source it must remain unloaded.
         let mut app = make_app();
         spawn_terrain(&mut app, UVec2::new(1, 1), 256.0);
 
@@ -467,7 +371,7 @@ mod tests {
     #[test]
     fn plugin_drives_2x2_grid_into_loading_state() {
         // Smoke-tests the plugin's schedule end to end: spawn a 2x2
-        // terrain, place a camera at the grid centre, run one frame,
+        // terrain, place a streaming source at the grid centre, run one frame,
         // and assert every tile entered the load pipeline.
         //
         // Phase Gate calls for full promotion to `Active`, which
@@ -479,9 +383,9 @@ mod tests {
         let mut app = make_app();
         let tile_size = 256.0;
         spawn_terrain(&mut app, UVec2::new(2, 2), tile_size);
-        // Camera at the centre of the 2x2 grid (4 tiles, total
+        // Source at the centre of the 2x2 grid (4 tiles, total
         // 512x512, centre at (256, 256) on the XZ plane).
-        spawn_camera(&mut app, Vec3::new(256.0, 0.0, 256.0), 0);
+        spawn_source(&mut app, Vec3::new(256.0, 0.0, 256.0), true);
 
         app.run_once();
 
@@ -502,48 +406,6 @@ mod tests {
             );
             assert!(tile.tile_data.is_some());
         }
-    }
-
-    #[cfg(feature = "runtime-render")]
-    #[test]
-    fn plugin_picks_highest_priority_enabled_base_camera() {
-        // Two cameras: a disabled high-priority one at (10000,0,10000)
-        // and an enabled low-priority one at (0,0,0). The streaming
-        // system should use the enabled camera's position.
-        let mut app = make_app();
-        spawn_terrain(&mut app, UVec2::new(1, 1), 256.0);
-        spawn_camera(&mut app, Vec3::new(0.0, 0.0, 0.0), 0);
-
-        // Disabled high-priority camera that, if used, would push the
-        // tile far past unload_distance.
-        let disabled = app.world.spawn();
-        app.world.add_component(
-            disabled,
-            Camera3D {
-                priority: 100,
-                enabled: false,
-                render_type: CameraRenderType::Base,
-                ..Camera3D::default()
-            },
-        );
-        app.world.add_component(
-            disabled,
-            GlobalTransform3D {
-                position: Vec3::new(10_000.0, 0.0, 10_000.0),
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
-        );
-
-        app.run_once();
-
-        let terrain_entity = find_terrain_entity(&app);
-        let children = app.world.get_component::<Children>(terrain_entity).unwrap();
-        let tile = app
-            .world
-            .get_component::<TerrainTile>(children.0[0])
-            .unwrap();
-        assert_eq!(tile.state, TileState::Loading);
     }
 
     #[test]

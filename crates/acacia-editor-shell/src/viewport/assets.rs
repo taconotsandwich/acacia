@@ -59,20 +59,12 @@ fn registry_source_path(project_root: &Path, entry_path: &str) -> Option<PathBuf
         return None;
     }
     let project_root = project_root.canonicalize().ok()?;
-    for candidate in [
-        project_root.join(path),
-        project_root.join("assets").join(path),
-    ] {
-        if !candidate.is_file() {
-            continue;
-        }
-        let canonical = candidate.canonicalize().ok()?;
-        if !canonical.starts_with(&project_root) {
-            return None;
-        }
-        return Some(candidate);
+    let candidate = project_root.join(path);
+    if !candidate.is_file() {
+        return None;
     }
-    None
+    let canonical = candidate.canonicalize().ok()?;
+    canonical.starts_with(&project_root).then_some(candidate)
 }
 
 pub(super) fn preload_viewport_asset_handles(world: &World) {

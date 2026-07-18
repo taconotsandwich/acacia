@@ -264,16 +264,13 @@ fn imports_three_frames_with_single_tag() {
         .find(|o| o.type_name == "AnimationClip2D")
         .expect("animation output");
     let anim = read_animation(&anim_output.output_path);
+    assert_eq!(anim.schema, 1);
     assert_eq!(anim.frames.len(), 3);
-    assert!(
-        (anim.frame_duration - 0.1).abs() < 1e-6,
-        "expected uniform 0.1s, got {}",
-        anim.frame_duration
-    );
-    assert!(
-        anim.frame_durations.is_none(),
-        "uniform-duration tag must elide frame_durations",
-    );
+    assert_eq!(anim.frame_durations.len(), 3);
+    assert!(anim
+        .frame_durations
+        .iter()
+        .all(|duration| (*duration - 0.1).abs() < 1e-6));
     assert_eq!(anim.direction, PlaybackDirection::Forward);
 }
 
@@ -312,15 +309,11 @@ fn imports_variable_durations_into_frame_durations_vec() {
         .find(|o| o.type_name == "AnimationClip2D")
         .expect("animation output");
     let anim = read_animation(&anim_output.output_path);
-    let durations = anim
-        .frame_durations
-        .as_ref()
-        .expect("non-uniform tag must set frame_durations");
+    let durations = &anim.frame_durations;
     assert_eq!(durations.len(), 3);
     assert!((durations[0] - 0.10).abs() < 1e-6);
     assert!((durations[1] - 0.20).abs() < 1e-6);
     assert!((durations[2] - 0.05).abs() < 1e-6);
-    assert!((anim.frame_duration - 0.10).abs() < 1e-6);
 }
 
 #[test]

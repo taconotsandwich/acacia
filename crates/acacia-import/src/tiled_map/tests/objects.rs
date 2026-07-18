@@ -3,7 +3,7 @@ use crate::tiled_map::*;
 #[test]
 fn object_layer_with_each_shape_variant() {
     let json = r#"{
-        "tiledversion": "1.10.0",
+        "version": "1.10", "tiledversion": "1.10.0",
         "orientation": "orthogonal",
         "renderorder": "right-down",
         "width": 8,
@@ -51,7 +51,7 @@ fn object_layer_with_each_shape_variant() {
 #[test]
 fn object_layer_tmx_all_shapes() {
     let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
-<map tiledversion="1.10.0" orientation="orthogonal" renderorder="right-down"
+<map version="1.10" tiledversion="1.10.0" orientation="orthogonal" renderorder="right-down"
  width="8" height="8" tilewidth="16" tileheight="16" infinite="0">
 <objectgroup id="2" name="Shapes">
     <object id="1" name="rect" x="0" y="0" width="16" height="16"/>
@@ -95,7 +95,7 @@ fn object_layer_tmx_all_shapes() {
 #[test]
 fn custom_properties_round_trip_all_types() {
     let json = r##"{
-        "tiledversion": "1.10.0",
+        "version": "1.10", "tiledversion": "1.10.0",
         "orientation": "orthogonal",
         "renderorder": "right-down",
         "width": 4, "height": 4,
@@ -138,7 +138,7 @@ fn custom_properties_round_trip_all_types() {
 #[test]
 fn custom_properties_round_trip_all_types_tmx() {
     let xml = r##"<?xml version="1.0" encoding="UTF-8"?>
-<map tiledversion="1.10.0" orientation="orthogonal" renderorder="right-down"
+<map version="1.10" tiledversion="1.10.0" orientation="orthogonal" renderorder="right-down"
  width="4" height="4" tilewidth="16" tileheight="16" infinite="0">
 <properties>
     <property name="my_string" type="string" value="hello"/>

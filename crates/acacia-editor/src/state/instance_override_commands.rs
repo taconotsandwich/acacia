@@ -6,6 +6,7 @@ use super::field_values::parse_component_field_value;
 use super::node_instance_overrides::{
     apply_node_asset_overrides_to_node_file, prune_overrides, remove_override_field,
     remove_override_field_canonical, set_override_field, set_override_field_canonical,
+    v1_override_delta,
 };
 use super::node_instances::ExpansionMeta;
 use super::{EditorState, EditorStateError};
@@ -142,9 +143,10 @@ impl EditorState {
         let Some(index) = self.nodes.iter().position(|node| node.id == root_id) else {
             return Err(EditorStateError::NoSelectedNode);
         };
-        if self.nodes[index].overrides.is_none() {
+        let Some(existing) = self.nodes[index].overrides.as_ref() else {
             return Ok(());
-        }
+        };
+        let _ = v1_override_delta(Some(existing), &root_id)?;
         let mut next_root = self.nodes[index].clone();
         next_root.overrides = None;
         next_root.refresh_inspector_fields();
@@ -180,14 +182,15 @@ impl EditorState {
             .instance
             .clone()
             .ok_or_else(|| EditorStateError::NotNodeInstance(entity.to_string()))?;
-        let overrides = self.nodes[index].overrides.clone().unwrap_or_default();
         let mut node_asset = self.resolve_node_asset_source(&path)?;
-        apply_node_asset_overrides_to_node_file(&mut node_asset, &overrides).map_err(
-            |message| EditorStateError::InvalidNodeAssetSource {
-                path: path.clone(),
-                message,
-            },
-        )?;
+        if let Some(overrides) = self.nodes[index].overrides.as_ref() {
+            apply_node_asset_overrides_to_node_file(&mut node_asset, overrides).map_err(
+                |message| EditorStateError::InvalidNodeAssetSource {
+                    path: path.clone(),
+                    message,
+                },
+            )?;
+        }
         Ok((path, node_asset))
     }
 
@@ -207,6 +210,9 @@ impl EditorState {
         let Some(index) = self.nodes.iter().position(|node| node.id == root_id) else {
             return Err(EditorStateError::NoSelectedNode);
         };
+        if let Some(existing) = self.nodes[index].overrides.as_ref() {
+            let _ = v1_override_delta(Some(existing), &root_id)?;
+        }
         self.nodes[index].overrides = None;
         self.nodes[index].refresh_inspector_fields();
         self.node_asset_sources.insert(path.clone(), node_asset);
@@ -229,6 +235,9 @@ impl EditorState {
             .iter()
             .position(|node| node.id == root_id)
             .ok_or_else(|| EditorStateError::NoSelectedNode)?;
+        if let Some(existing) = self.nodes[root_index].overrides.as_ref() {
+            let _ = v1_override_delta(Some(existing), &root_id)?;
+        }
         let mut replacement = self
             .expanded_nodes
             .iter()
@@ -281,7 +290,7 @@ impl EditorState {
         let Some(index) = self.nodes.iter().position(|node| node.id == root_id) else {
             return Err(EditorStateError::NoSelectedNode);
         };
-        let mut overrides = self.nodes[index].overrides.clone().unwrap_or_default();
+        let mut overrides = v1_override_delta(self.nodes[index].overrides.as_ref(), root_id)?;
         match (value, &target) {
             (Some(value), OverrideDeltaTarget::Named) => {
                 set_override_field(&mut overrides, node_key, component, field, value);

@@ -34,7 +34,7 @@ use crate::decode::{VideoAudioTrack, VideoCodec, VideoFrame};
 /// Four-byte magic identifying a baked video blob.
 pub const BAKED_MAGIC: &[u8; 4] = b"AVID";
 /// Baked format version.
-pub const BAKED_VERSION: u32 = 1;
+pub const BAKED_VIDEO_V1: u32 = 1;
 /// Fixed header length (before the frame table).
 const HEADER_LEN: usize = 56;
 
@@ -65,7 +65,7 @@ pub fn write_baked(clip: &VideoClip) -> Vec<u8> {
         Vec::with_capacity(HEADER_LEN + clip.frames.len() * (16 + frame_bytes) + audio_count * 4);
 
     out.extend_from_slice(BAKED_MAGIC);
-    out.extend_from_slice(&BAKED_VERSION.to_le_bytes());
+    out.extend_from_slice(&BAKED_VIDEO_V1.to_le_bytes());
     out.extend_from_slice(&clip.width.to_le_bytes());
     out.extend_from_slice(&clip.height.to_le_bytes());
     out.extend_from_slice(&clip.frame_rate.to_le_bytes());
@@ -151,8 +151,8 @@ pub fn parse_baked(bytes: &[u8]) -> Result<VideoClip, AssetError> {
     let mut r = Reader::new(bytes);
     let _magic = r.take(4);
     let version = r.u32().ok_or_else(|| err("truncated AVID header"))?;
-    if version != BAKED_VERSION {
-        return Err(err("unsupported AVID version"));
+    if version != BAKED_VIDEO_V1 {
+        return Err(err("unsupported AVID version; expected v1"));
     }
     let width = r.u32().ok_or_else(|| err("truncated AVID header"))?;
     let height = r.u32().ok_or_else(|| err("truncated AVID header"))?;

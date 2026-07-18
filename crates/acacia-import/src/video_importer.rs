@@ -28,7 +28,7 @@ impl Importer for VideoImporter {
     }
 
     fn version(&self) -> &'static str {
-        "1"
+        "v1"
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {

@@ -348,7 +348,7 @@ mod tests {
             StateDebugInfo {
                 node_name: "clip".to_string(),
                 editor_position: [0.0, 0.0],
-                node_type: "SampleClip".to_string(),
+                node_type: "PlayClip".to_string(),
             },
             StateDebugInfo {
                 node_name: "inertialize".to_string(),
