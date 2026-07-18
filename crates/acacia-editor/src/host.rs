@@ -21,7 +21,7 @@ pub use ffi::{
 };
 pub use protocol::{
     EditorHostError, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-    EDITOR_PROTOCOL_VERSION, EDITOR_ROUTE_SCHEMA_VERSION,
+    EDITOR_PROTOCOL_V1, EDITOR_ROUTE_SCHEMA_V1,
 };
 pub(crate) use route_args::*;
 pub use values::overlay_live_transforms;

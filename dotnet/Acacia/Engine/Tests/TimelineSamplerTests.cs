@@ -233,8 +233,8 @@ public class TimelineSamplerTests
     // Spec section 14 -- linear clip sampling correctness (via AnimationCurve)
     // ---------------------------------------------------------------------
     //
-    // Sampler integrates with the curve type from commit 1. This test stitches the two
-    // together: at t=start returns v0, t=end returns v1, t=midpoint returns the midpoint.
+    // Sampler integrates with AnimationCurve: at t=start it returns v0, at t=end
+    // it returns v1, and at the midpoint it returns the midpoint value.
 
     [Fact]
     public void LinearCurveSampledAtClipBoundaries_MatchesExpectedKeyframeValues()

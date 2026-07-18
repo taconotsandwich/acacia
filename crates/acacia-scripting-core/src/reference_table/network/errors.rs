@@ -58,7 +58,7 @@ pub enum DetachedReferenceGraphError {
     WireLengthOverflow,
     #[error("detached reference graph has invalid magic")]
     InvalidMagic,
-    #[error("detached reference graph version {0} is unsupported")]
+    #[error("detached reference graph version {0} is unsupported; expected v1")]
     UnsupportedVersion(u16),
     #[error("detached reference graph flags {0:#06x} are unsupported")]
     UnsupportedFlags(u16),

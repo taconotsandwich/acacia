@@ -30,8 +30,9 @@ use acacia_net::replication::{
     NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationPlugin,
 };
 use acacia_net::{
-    ConnectionId, Net, NetPlugin, NetworkCredentials, NetworkOwner, QuicLocalDevelopmentIdentity,
-    Replicated, TransportConfig, ValidationBaseline, ValidatorRegistry,
+    ConnectionId, NetPlugin, NetworkCredentials, NetworkOwner, NetworkSession,
+    QuicLocalDevelopmentIdentity, Replicated, TransportConfig, ValidationBaseline,
+    ValidatorRegistry,
 };
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -311,7 +312,7 @@ fn replication_gates_through_interest_tracker() {
     server.world.insert_resource(tracker);
     server
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(make_addr(7301))
         .expect("start server");
     server.run_once();
@@ -332,7 +333,7 @@ fn replication_gates_through_interest_tracker() {
 
     client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connect(make_addr(7301))
         .unwrap();
 
@@ -340,13 +341,22 @@ fn replication_gates_through_interest_tracker() {
     for _ in 0..50 {
         server.update();
         client.update();
-        if !server.world.resource::<Net>().connections().is_empty() {
+        if !server
+            .world
+            .resource::<NetworkSession>()
+            .connections()
+            .is_empty()
+        {
             break;
         }
     }
-    assert!(!server.world.resource::<Net>().connections().is_empty());
+    assert!(!server
+        .world
+        .resource::<NetworkSession>()
+        .connections()
+        .is_empty());
 
-    let conn = server.world.resource::<Net>().connections()[0];
+    let conn = server.world.resource::<NetworkSession>().connections()[0];
 
     // Server: spawn the entity, attach the component, then explicitly
     // *exclude* it from the tracker's client set (the conn is registered
@@ -407,7 +417,7 @@ fn auth_reject_reason_surfaces_on_client_disconnect() {
     server.add_plugin(server_plugin);
     server
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(server_addr)
         .expect("start server");
     server.run_once();
@@ -424,7 +434,7 @@ fn auth_reject_reason_surfaces_on_client_disconnect() {
 
     let _conn = client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connect(server_addr)
         .expect("client connect");
 
@@ -483,7 +493,7 @@ fn replication_without_interest_tracker_ships_to_all() {
     server.add_plugin(rep);
     server
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(make_addr(7311))
         .expect("start server");
     server.run_once();
@@ -503,18 +513,27 @@ fn replication_without_interest_tracker_ships_to_all() {
 
     client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connect(make_addr(7311))
         .unwrap();
 
     for _ in 0..50 {
         server.update();
         client.update();
-        if !server.world.resource::<Net>().connections().is_empty() {
+        if !server
+            .world
+            .resource::<NetworkSession>()
+            .connections()
+            .is_empty()
+        {
             break;
         }
     }
-    assert!(!server.world.resource::<Net>().connections().is_empty());
+    assert!(!server
+        .world
+        .resource::<NetworkSession>()
+        .connections()
+        .is_empty());
 
     let server_entity = server.world.spawn();
     server
@@ -534,7 +553,7 @@ fn replication_without_interest_tracker_ships_to_all() {
         else {
             continue;
         };
-        let client_peer = client.world.resource::<Net>().connections()[0];
+        let client_peer = client.world.resource::<NetworkSession>().connections()[0];
         let Some(client_entity) = client
             .world
             .resource::<NetworkEntityMappings>()

@@ -458,19 +458,16 @@ fn script_packet_layout_signature_goldens() {
         key_tag: DYNAMIC_TAG_STRING,
         value_tag: DYNAMIC_TAG_AGGREGATE,
         name: "Lookup".to_owned(),
-        aliases: vec!["OldLookup".to_owned()],
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: vec![
             AggregateLeaf {
                 path: "Child".to_owned(),
                 tag: FIELD_TAG_REFERENCE_RID,
-                aliases: vec!["OldChild".to_owned()],
             },
             AggregateLeaf {
                 path: "Value".to_owned(),
                 tag: DYNAMIC_TAG_I32,
-                aliases: Vec::new(),
             },
         ],
     };
@@ -482,7 +479,6 @@ fn script_packet_layout_signature_goldens() {
             type_tag: FIELD_TAG_REFERENCE_RID,
             ecs_offset: 0,
             name: "Root".to_owned(),
-            aliases: vec!["OldRoot".to_owned()],
         }],
         vec![dynamic],
         vec![DynamicFieldDefault {
@@ -504,13 +500,6 @@ fn script_packet_layout_signature_goldens() {
     );
 
     let mut excluded_metadata = rich.clone();
-    excluded_metadata.type_aliases.push(0x201);
-    excluded_metadata.fields[0]
-        .aliases
-        .push("OlderRoot".to_owned());
-    excluded_metadata.dynamic_fields[0]
-        .aliases
-        .push("OlderLookup".to_owned());
     excluded_metadata.dynamic_defaults[0].bytes = 0i32.to_le_bytes().to_vec();
     assert_eq!(
         script_packet_layout_signature(&excluded_metadata).unwrap(),

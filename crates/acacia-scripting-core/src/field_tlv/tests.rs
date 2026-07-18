@@ -7,12 +7,15 @@ fn entries(pairs: Vec<(&str, AuthoredValue)>) -> Vec<(String, AuthoredValue)> {
 }
 
 #[test]
-fn empty_table_encodes_to_empty_slice_and_back() {
+fn empty_table_encodes_with_v1_header_and_zero_count() {
     let bytes = encode_fields(&[]);
-    assert!(bytes.is_empty());
+    assert_eq!(bytes, [FIELD_TLV_V1, 0, 0, 0, 0]);
     assert_eq!(decode_fields(&bytes).unwrap(), Vec::new());
-    // A zero-length slice is the canonical empty table.
-    assert_eq!(decode_fields(&[]).unwrap(), Vec::new());
+}
+
+#[test]
+fn zero_byte_payload_is_rejected() {
+    assert_eq!(decode_fields(&[]), Err(TlvError::Truncated));
 }
 
 #[test]
@@ -28,7 +31,7 @@ fn scalars_round_trip() {
         ),
     ]);
     let bytes = encode_fields(&input);
-    assert_eq!(bytes[0], TLV_VERSION);
+    assert_eq!(bytes[0], FIELD_TLV_V1);
     assert_eq!(decode_fields(&bytes).unwrap(), input);
 }
 
@@ -71,7 +74,7 @@ fn bad_version_is_rejected() {
 #[test]
 fn unknown_tag_is_rejected() {
     // version, count=1, key_len=1, 'k', tag=0x7F (unknown)
-    let bytes = [TLV_VERSION, 1, 0, 0, 0, 1, 0, 0, 0, b'k', 0x7F];
+    let bytes = [FIELD_TLV_V1, 1, 0, 0, 0, 1, 0, 0, 0, b'k', 0x7F];
     assert_eq!(decode_fields(&bytes), Err(TlvError::UnknownTag(0x7F)));
 }
 
@@ -111,8 +114,8 @@ fn toml_bridge_round_trips_every_variant() {
 }
 
 #[test]
-fn toml_bridge_empty_table_is_empty_bytes() {
+fn toml_bridge_empty_table_keeps_v1_header() {
     let bytes = encode_toml_table(&toml::Table::new());
-    assert!(bytes.is_empty());
+    assert_eq!(bytes, [FIELD_TLV_V1, 0, 0, 0, 0]);
     assert!(decode_to_toml_table(&bytes).unwrap().is_empty());
 }

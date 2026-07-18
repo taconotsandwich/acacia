@@ -101,7 +101,7 @@ fn oversized_first_stream_credential_is_rejected_before_connected() {
         let (mut send, mut receive) = connection.open_bi().await.expect("auth stream");
         let mut header = [0u8; AUTH_REQUEST_HEADER_BYTES];
         header[..4].copy_from_slice(&AUTH_PROTOCOL_MAGIC.to_be_bytes());
-        header[4] = AUTH_PROTOCOL_VERSION;
+        header[4] = AUTH_PROTOCOL_V1;
         header[5] = JOIN_TICKET_CREDENTIAL_KIND;
         header[6..].copy_from_slice(
             &((crate::core::join_ticket::MAX_JOIN_TICKET_BYTES + 1) as u16).to_be_bytes(),

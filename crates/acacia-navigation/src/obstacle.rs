@@ -26,6 +26,17 @@ pub struct ObstacleVolume {
     pub y_max: f32,
 }
 
+impl ObstacleVolume {
+    /// Build an obstacle that affects every vertical layer of the navmesh.
+    pub fn unbounded(footprint_xz: Vec<Vec2>) -> Self {
+        Self {
+            footprint_xz,
+            y_min: f32::NEG_INFINITY,
+            y_max: f32::INFINITY,
+        }
+    }
+}
+
 /// Number of segments per quarter-circle corner of a box footprint. Eight
 /// segments gives a smooth approximation while keeping SAT axis counts low.
 const BOX_CORNER_SEGMENTS: usize = 8;

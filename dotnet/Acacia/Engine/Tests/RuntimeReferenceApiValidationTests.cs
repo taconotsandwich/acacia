@@ -89,13 +89,13 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<ArgumentException>(() => World.SpawnAsync(AssetRef<NodeAsset>.Empty));
         Assert.Throws<ArgumentException>(() => World.CreateNode("", NodeDimension.D3));
         Assert.Throws<ArgumentOutOfRangeException>(() => World.CreateNode((NodeDimension)99));
-        var identityPose = new NodePose(Vector3.Zero, Quaternion.Identity, Vector3.One);
+        var identityPose = new NodePose3D(Vector3.Zero, Quaternion.Identity, Vector3.One);
         Assert.Throws<ArgumentException>(
-            () => World.CreateNode(NodeDimension.General, new SpawnOptions { WorldPose = identityPose }));
+            () => World.CreateNode(NodeDimension.General, new SpawnOptions { Pose3D = identityPose }));
         Assert.Throws<ArgumentException>(
-            () => World.CreateNode("General", NodeDimension.General, new SpawnOptions { WorldPose = identityPose }));
+            () => World.CreateNode("General", NodeDimension.General, new SpawnOptions { Pose3D = identityPose }));
         Assert.Throws<ArgumentException>(
-            () => World.CreateNode(NodeDimension.D2, new SpawnOptions { WorldPose = identityPose }));
+            () => World.CreateNode(NodeDimension.D2, new SpawnOptions { Pose3D = identityPose }));
         Assert.Throws<ArgumentException>(() => World.GetNode(default));
         Assert.Throws<ArgumentException>(() => World.GetNode(NodePath.Self));
         Assert.False(World.TryGetNode(NodeId.Empty, out _));

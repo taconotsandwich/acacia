@@ -418,8 +418,8 @@ pub(crate) use wiring::{
 mod tests;
 
 // No-op stubs for a runtime built without the Rust-scripting host. Boot calls
-// these unconditionally (the Wave 3B stub pattern); with the feature off there is
-// no `acacia-script-rs` in the graph, so every entry is a clean no-op.
+// these unconditionally; with the feature off there is no `acacia-script-rs`
+// in the graph, so every entry is a clean no-op.
 #[cfg(not(feature = "scripting-rs"))]
 pub(crate) fn plugin_bears_scripts(_app: &acacia_app::App, _lib_name: &str) -> bool {
     false

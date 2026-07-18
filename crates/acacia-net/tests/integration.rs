@@ -52,8 +52,8 @@ use acacia_net::replication::{
     ReplicationAcks, ReplicationApplied, ReplicationClock, ReplicationPlugin,
 };
 use acacia_net::{
-    Interpolated, Net, NetPlugin, NetworkValidator, Replicated, ValidationBaseline, ValidationCtx,
-    ValidatorRegistry, ViolationKind,
+    Interpolated, NetPlugin, NetworkSession, NetworkValidator, Replicated, ValidationBaseline,
+    ValidationCtx, ValidatorRegistry, ViolationKind,
 };
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -148,7 +148,7 @@ struct PlayerState {
 
 impl acacia_net::NetMessage for PlayerState {
     fn type_id() -> acacia_net::MessageTypeId {
-        acacia_net::MessageTypeId::from_path("test::w6", "PlayerState", 0)
+        acacia_net::MessageTypeId::from_path("test::w6", "PlayerState")
     }
     fn type_name() -> &'static str {
         "PlayerState"
@@ -162,7 +162,7 @@ struct PlayerInput {
 
 impl acacia_net::NetMessage for PlayerInput {
     fn type_id() -> acacia_net::MessageTypeId {
-        acacia_net::MessageTypeId::from_path("test::w6", "PlayerInput", 0)
+        acacia_net::MessageTypeId::from_path("test::w6", "PlayerInput")
     }
     fn type_name() -> &'static str {
         "PlayerInput"

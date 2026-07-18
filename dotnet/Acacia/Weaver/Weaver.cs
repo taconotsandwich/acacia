@@ -17,7 +17,7 @@ public static class Weaver
     /// an engine that loads a stale-woven assembly can detect the mismatch via the
     /// <see cref="MarkerPass.MarkerFullName"/> marker.
     /// </summary>
-    public const int Version = 11;
+    public const int V1 = 1;
 
     /// <summary>
     /// The ordered pass list for a compile-time weave of an assembly the source
@@ -89,12 +89,12 @@ public static class Weaver
         // target over an unchanged intermediate assembly.
         if (MarkerPass.TryGetVersion(assembly, out var existingVersion))
         {
-            if (existingVersion != Version)
+            if (existingVersion != V1)
             {
                 throw new WeaverException(
                     $"target assembly '{module.Assembly.Name.Name}' carries " +
                     $"{MarkerPass.MarkerFullName} version {existingVersion}, but this weaver requires " +
-                    $"version {Version}. Rebuild from an unweaved original so the current weaver can " +
+                    $"v1 ({V1}). Rebuild from an unweaved original so the v1 weaver can " +
                     "validate and rewrite the complete assembly.");
             }
 
@@ -103,7 +103,7 @@ public static class Weaver
                 System.Array.Empty<string>(), System.Array.Empty<string>());
         }
 
-        var context = new WeaveContext(module, Version);
+        var context = new WeaveContext(module, V1);
         IReadOnlyList<IWeaverPass> passes = options.Import &&
             !(ImportFacadePass.ContainsFacade(module) &&
               ImportFacadePass.HasGeneratedEcsManifest(module))
@@ -130,7 +130,7 @@ public static class Weaver
         }
 
         return new WeaveResult(
-            WeaveOutcome.Woven, Version, applied, new List<string>(context.Diagnostics));
+            WeaveOutcome.Woven, V1, applied, new List<string>(context.Diagnostics));
     }
 
     /// <summary>

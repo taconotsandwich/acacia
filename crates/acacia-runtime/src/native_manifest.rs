@@ -11,7 +11,7 @@
 //! Unlike the C# side, one file carries *both* the behaviour rows and their
 //! inline fields: a Rust script's field metadata is already in the registry (the
 //! derive stamped each `#[field]`'s [`FieldKind`] and its `Default` value into the
-//! ABI record, Wave S commit 10), so there is nothing to split across two files.
+//! v1 ABI record), so there is nothing to split across two files.
 //!
 //! # The shape, and who reads it
 //!
@@ -46,7 +46,7 @@ use serde::{Deserialize, Serialize};
 
 /// The native behaviour manifest schema version. Bumped only alongside a
 /// coordinated editor-reader change, exactly like the C# `schemaVersion`.
-pub(crate) const NATIVE_BEHAVIOR_SCHEMA_VERSION: u32 = 1;
+pub(crate) const NATIVE_BEHAVIOR_SCHEMA_V1: u32 = 1;
 
 /// The manifest filename, written beside the C# `behavior_manifest.json` in the
 /// editor script-output dir.
@@ -56,6 +56,7 @@ pub(crate) const NATIVE_BEHAVIOR_MANIFEST_FILE: &str = "native_behavior_manifest
 /// behaviour row. `Deserialize` is derived only so tests can round-trip it; the
 /// editor deserializes into its own mirror structs.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct NativeBehaviorManifest {
     #[serde(rename = "schemaVersion")]
     pub(crate) schema_version: u32,
@@ -65,6 +66,7 @@ pub(crate) struct NativeBehaviorManifest {
 /// One Rust script's behaviour row: its identity, callback mask, node dimension,
 /// and inline authored fields.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct NativeBehaviorEntry {
     /// The derived `<crate>::<Type>` identity name.
     #[serde(rename = "fullName")]
@@ -78,7 +80,7 @@ pub(crate) struct NativeBehaviorEntry {
     #[serde(rename = "callbackMask")]
     pub(crate) callback_mask: u8,
     /// The node dimension. Rust scripts bind no transform, so they are always
-    /// `"general"` (they attach anywhere) - the v1b stance for native scripts.
+    /// `"general"` (they attach anywhere) under the v1 contract.
     pub(crate) dimension: String,
     /// The authored `#[field]`s as editor field descriptors, in declaration
     /// order, each carrying its type and honest default.
@@ -139,7 +141,7 @@ pub(crate) fn native_behavior_manifest(registry: &NativeScriptRegistry) -> Nativ
     });
 
     NativeBehaviorManifest {
-        schema_version: NATIVE_BEHAVIOR_SCHEMA_VERSION,
+        schema_version: NATIVE_BEHAVIOR_SCHEMA_V1,
         behaviors,
     }
 }

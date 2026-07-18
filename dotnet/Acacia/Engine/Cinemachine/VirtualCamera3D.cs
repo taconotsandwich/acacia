@@ -9,9 +9,9 @@ namespace Acacia.Engine.Cinemachine;
 /// on the real camera entity resolves which <see cref="VirtualCamera3D"/> is live and
 /// blends between them.
 /// <para>
-/// For Commit 2 the evaluation is a straight passthrough: the world pose comes from
-/// this entity's <see cref="Component3D.Transform3D"/> and the lens from the inspector
-/// fields. The Body/Aim/Noise pipeline arrives in later commits.
+/// Evaluation is a straight passthrough: the world pose comes from this entity's
+/// <see cref="Component3D.Transform3D"/> and the lens from the inspector fields.
+/// It does not apply a Body/Aim/Noise pipeline.
 /// </para>
 /// <para>
 /// Enabled instances register themselves in a process-wide list via
@@ -115,9 +115,8 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     }
 
     /// <summary>
-    /// Compute this VCam's camera state. For Commit 2 this is a passthrough of the
-    /// entity's world pose and the configured lens. The Body/Aim/Noise pipeline
-    /// arrives in later commits.
+    /// Compute this VCam's camera state as a passthrough of the entity's world pose
+    /// and configured lens, without a Body/Aim/Noise pipeline.
     /// </summary>
     public CameraState Evaluate()
     {

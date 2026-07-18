@@ -3,7 +3,7 @@ use std::collections::HashSet;
 
 use acacia_ecs::World;
 
-use crate::core::net::Net;
+use crate::core::net::NetworkSession;
 use crate::core::sender::Sender;
 use crate::replication::acks::{cmp_tick, ClientAckCursor, ReplicationAcks};
 use crate::replication::entity::{InboundEntityDomain, NetworkEntityMappings};
@@ -99,7 +99,7 @@ pub(crate) fn net_apply_client(world: &mut World) {
     }
 
     for peer in rejected_peers {
-        if let Some(net) = world.get_resource::<Net>() {
+        if let Some(net) = world.get_resource::<NetworkSession>() {
             if let Err(error) = net.disconnect(peer) {
                 tracing::warn!(
                     target: "acacia_net::replication",

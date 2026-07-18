@@ -28,7 +28,6 @@ fn field_blob(
         network_schema_id: 0,
         type_id,
         layout_fingerprint: 0,
-        type_aliases: Vec::new(),
         blob_size,
         blob_alignment,
         fields,
@@ -49,14 +48,12 @@ fn fixture() -> (ScriptRecordSchema, Arc<ReferenceSchema>) {
                 type_tag: FIELD_TAG_REFERENCE_RID,
                 ecs_offset: 0,
                 name: "Root".to_owned(),
-                aliases: Vec::new(),
             },
             FieldEntry {
                 replication: ReplicationPolicy::NONE,
                 type_tag: DYNAMIC_TAG_I32,
                 ecs_offset: 8,
                 name: "LocalOnly".to_owned(),
-                aliases: Vec::new(),
             },
         ],
         vec![DynamicFieldEntry {
@@ -66,7 +63,6 @@ fn fixture() -> (ScriptRecordSchema, Arc<ReferenceSchema>) {
             key_tag: 0,
             value_tag: 0,
             name: "Links".to_owned(),
-            aliases: Vec::new(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -88,7 +84,6 @@ fn fixture() -> (ScriptRecordSchema, Arc<ReferenceSchema>) {
                 type_tag: FIELD_TAG_REFERENCE_RID,
                 ecs_offset: 0,
                 name: "Next".to_owned(),
-                aliases: Vec::new(),
             }],
             Vec::new(),
             Vec::new(),
@@ -276,7 +271,7 @@ fn client_rejection_leaves_the_staged_table_unchanged() {
     )
     .unwrap();
     let mut malformed = attachment.bytes().to_vec();
-    malformed[4..6].copy_from_slice(&2u16.to_le_bytes());
+    malformed[4..6].copy_from_slice(&u16::MAX.to_le_bytes());
     let malformed = ScriptReferenceAttachment::try_new(malformed).unwrap();
 
     let mut destination = ScriptReferenceTable::new(Arc::clone(&reference_schema));
@@ -292,7 +287,7 @@ fn client_rejection_leaves_the_staged_table_unchanged() {
             &mut destination,
             &mut NetworkReferenceMap::default(),
         ),
-        Err(ScriptReferenceCompositionError::UnsupportedAttachmentVersion(2))
+        Err(ScriptReferenceCompositionError::UnsupportedAttachmentVersion(u16::MAX))
     ));
     assert_eq!(destination.len(), 1);
     assert_eq!(destination.revision(), revision);

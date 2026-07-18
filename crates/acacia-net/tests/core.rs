@@ -28,12 +28,6 @@ struct PropMsg {
     tag: Vec<u8>,
 }
 
-#[derive(NetMessage, Serialize, Deserialize, Debug, PartialEq, Eq, Clone)]
-#[net_message(version = 7)]
-struct VersionedMsg {
-    value: u32,
-}
-
 #[derive(NetMessage, Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 struct Numbered {
     n: u32,

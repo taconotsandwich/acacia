@@ -4,17 +4,14 @@
 //! turns it into a [`ResolvedSettings`]: material/texture references become
 //! [`AssetId`]s (via [`ImportContext::resolve_asset_reference`]), overrides are
 //! range-validated, and the `material_pipeline` string is parsed. Fuzzy material
-//! and texture name matching mirrors the historical `.fbximport` behavior so
-//! existing sidecars keep resolving identically.
-
-use std::collections::HashMap;
-use std::path::Path;
+//! and texture name matching uses the exact v1 sidecar keys.
 
 use acacia_asset::{AssetRegistryError, ImportContext};
 use acacia_core::AssetId;
 use acacia_model_import::{
     MaterialPipeline, MaterialSettingsFile, ModelImportSettings, TextureColorSpacePolicy,
 };
+use std::collections::HashMap;
 
 /// Fully resolved import settings ready to shape a [`crate::frontend`] document.
 #[derive(Debug)]
@@ -99,13 +96,7 @@ impl ResolvedSettings {
             let asset_id =
                 resolve_reference(ctx, &format!("{format} texture reference '{key}'"), value)?;
             let normalized = normalize_texture_reference(key);
-            textures.insert(normalized.clone(), asset_id);
-            if let Some(file_name) = Path::new(&normalized)
-                .file_name()
-                .and_then(|name| name.to_str())
-            {
-                textures.entry(file_name.to_string()).or_insert(asset_id);
-            }
+            textures.insert(normalized, asset_id);
         }
 
         let mut materials = HashMap::new();
@@ -154,7 +145,7 @@ impl ResolvedSettings {
                 outline_width: value.outline_width,
                 double_sided: value.double_sided,
             };
-            materials.insert(normalize_material_key(key), resolved);
+            materials.insert(key.clone(), resolved);
         }
 
         Ok(Self {
@@ -173,37 +164,18 @@ impl ResolvedSettings {
         })
     }
 
-    /// Resolve an FBX texture path reference against the sidecar `[textures]`
-    /// map, falling back to a bare file-name match.
+    /// Resolve an FBX texture path reference against the sidecar `[textures]` map.
     pub(crate) fn texture_asset_id(&self, reference: &str) -> Option<AssetId> {
         let normalized = normalize_texture_reference(reference);
-        self.textures.get(&normalized).copied().or_else(|| {
-            Path::new(&normalized)
-                .file_name()
-                .and_then(|name| name.to_str())
-                .and_then(|name| self.textures.get(name).copied())
-        })
+        self.textures.get(&normalized).copied()
     }
 
-    /// Look up a per-material override by material name, exact-normalized first
-    /// then fuzzily (substring / subsequence, longest key wins).
+    /// Look up a per-material override by its exact material name.
     pub(crate) fn material_settings(
         &self,
         material_name: &str,
     ) -> Option<&ResolvedMaterialOverride> {
-        let normalized = normalize_material_key(material_name);
-        self.materials.get(&normalized).or_else(|| {
-            self.materials
-                .iter()
-                .filter(|(key, _)| {
-                    normalized.contains(key.as_str())
-                        || key.contains(normalized.as_str())
-                        || is_subsequence(key, &normalized)
-                        || is_subsequence(&normalized, key)
-                })
-                .max_by_key(|(key, _)| key.len())
-                .map(|(_, settings)| settings)
-        })
+        self.materials.get(material_name)
     }
 }
 
@@ -237,13 +209,29 @@ fn parse_material_pipeline(
     format: &str,
     value: &str,
 ) -> Result<MaterialPipeline, AssetRegistryError> {
-    match value.trim().to_ascii_lowercase().as_str() {
+    match value {
         "" | "pbr" => Ok(MaterialPipeline::Pbr),
         "unlit" => Ok(MaterialPipeline::Unlit),
-        "stylized" | "toon" => Ok(MaterialPipeline::Stylized),
+        "stylized" => Ok(MaterialPipeline::Stylized),
         other => Err(AssetRegistryError::Import(format!(
             "{format} material_pipeline must be 'pbr', 'unlit', or 'stylized', got '{other}'"
         ))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn material_pipeline_rejects_noncanonical_aliases() {
+        assert_eq!(
+            parse_material_pipeline("FBX", "stylized").unwrap(),
+            MaterialPipeline::Stylized
+        );
+        for value in ["toon", "Stylized", " stylized "] {
+            assert!(parse_material_pipeline("FBX", value).is_err(), "{value}");
+        }
     }
 }
 
@@ -441,31 +429,4 @@ fn validate_alpha_mode(
 
 pub(crate) fn normalize_texture_reference(reference: &str) -> String {
     reference.trim().replace('\\', "/")
-}
-
-fn normalize_material_key(name: &str) -> String {
-    name.chars()
-        .filter(|ch| ch.is_ascii_alphanumeric())
-        .map(|ch| ch.to_ascii_lowercase())
-        .collect()
-}
-
-fn is_subsequence(needle: &str, haystack: &str) -> bool {
-    if needle.is_empty() {
-        return false;
-    }
-    let mut chars = needle.chars();
-    let Some(mut current) = chars.next() else {
-        return false;
-    };
-    for ch in haystack.chars() {
-        if ch == current {
-            if let Some(next) = chars.next() {
-                current = next;
-            } else {
-                return true;
-            }
-        }
-    }
-    false
 }

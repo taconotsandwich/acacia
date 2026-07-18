@@ -27,7 +27,7 @@ pub const OUTBOUND_BYTE_BUDGET_PER_CONNECTION: usize = MAX_FRAME_BYTES;
 /// endpoint. A version change here is a wire-compatibility boundary: peers
 /// with no common ALPN fail during the TLS handshake before game traffic is
 /// accepted.
-pub const QUIC_ALPN_PROTOCOL: &[u8] = b"acacia-game/1";
+pub const QUIC_ALPN_V1: &[u8] = b"acacia-game/1";
 
 /// Maximum number of server handshakes that may execute concurrently.
 /// Additional QUIC Initial packets are refused before a task is spawned.
@@ -55,7 +55,7 @@ pub(super) const AUTH_VERIFIER_WORKERS: usize = 4;
 pub(super) const AUTH_VERIFIER_QUEUE_CAPACITY: usize = 64;
 
 pub(super) const AUTH_PROTOCOL_MAGIC: u32 = 0x4143_4E41; // "ACNA"
-pub(super) const AUTH_PROTOCOL_VERSION: u8 = 1;
+pub(super) const AUTH_PROTOCOL_V1: u8 = 1;
 pub(super) const AUTH_REQUEST_HEADER_BYTES: usize = 8;
 pub(super) const AUTH_ACK_BYTES: usize = 6;
 pub(super) const AUTH_ACK_ACCEPTED: u8 = 0;

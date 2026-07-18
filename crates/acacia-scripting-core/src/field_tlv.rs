@@ -9,9 +9,6 @@
 //!
 //! # Wire format
 //!
-//! A payload is either **empty** (zero bytes -> the empty table, i.e. a script
-//! authored with no field values) or:
-//!
 //! ```text
 //! [u8 version = 1]
 //! [u32 entry_count]
@@ -36,8 +33,8 @@
 
 use std::fmt;
 
-/// The wire-format version stamped as the first byte of a non-empty payload.
-pub const TLV_VERSION: u8 = 1;
+/// The wire-format version stamped as the first byte of every payload.
+pub const FIELD_TLV_V1: u8 = 1;
 
 const TAG_BOOL: u8 = 0;
 const TAG_INT: u8 = 1;
@@ -86,7 +83,10 @@ impl fmt::Display for TlvError {
         match self {
             Self::Truncated => write!(f, "binary field payload ended unexpectedly"),
             Self::UnsupportedVersion(v) => {
-                write!(f, "unsupported binary field payload version {v}")
+                write!(
+                    f,
+                    "unsupported binary field payload version {v}; expected v1"
+                )
             }
             Self::UnknownTag(t) => write!(f, "unknown binary field value tag {t}"),
             Self::LengthOverflow => write!(f, "binary field length prefix is out of range"),
@@ -100,14 +100,11 @@ impl std::error::Error for TlvError {}
 
 // ---- Encoder ---------------------------------------------------------------
 
-/// Encode a top-level field table to a TLV payload. An empty table encodes to an
-/// empty slice (the canonical "no authored fields" blob).
+/// Encode a top-level field table to a V1 TLV payload. Empty tables retain the
+/// version header and carry an entry count of zero.
 pub fn encode_fields(entries: &[(String, AuthoredValue)]) -> Vec<u8> {
-    if entries.is_empty() {
-        return Vec::new();
-    }
     let mut out = Vec::with_capacity(1 + 4 + entries.len() * 8);
-    out.push(TLV_VERSION);
+    out.push(FIELD_TLV_V1);
     write_len(&mut out, entries.len());
     for (key, value) in entries {
         write_str(&mut out, key);
@@ -171,15 +168,11 @@ fn write_len(out: &mut Vec<u8>, len: usize) {
 
 // ---- Decoder ---------------------------------------------------------------
 
-/// Decode a top-level field table from a TLV payload. An empty slice decodes to
-/// the empty table.
+/// Decode a top-level field table from a versioned TLV payload.
 pub fn decode_fields(bytes: &[u8]) -> Result<Vec<(String, AuthoredValue)>, TlvError> {
-    if bytes.is_empty() {
-        return Ok(Vec::new());
-    }
     let mut cursor = Cursor::new(bytes);
     let version = cursor.take_u8()?;
-    if version != TLV_VERSION {
+    if version != FIELD_TLV_V1 {
         return Err(TlvError::UnsupportedVersion(version));
     }
     let count = cursor.take_len()?;

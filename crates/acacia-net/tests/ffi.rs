@@ -27,7 +27,9 @@ use acacia_net::ffi::{
 #[cfg(feature = "quic")]
 use acacia_net::ffi::{FfiByteSlice, FfiSessionRole, FfiSessionState};
 use acacia_net::replication::{ReplicationBridgeSession, MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER};
-use acacia_net::{ChannelKind, ConnectionId, MessageTypeId, Net, NetError, NetMessage, NetPlugin};
+use acacia_net::{
+    ChannelKind, ConnectionId, MessageTypeId, NetError, NetMessage, NetPlugin, NetworkSession,
+};
 #[cfg(feature = "quic")]
 use acacia_net::{QuicLocalDevelopmentIdentity, SessionRole, SessionState};
 use acacia_scripting_core::error_buffer::{acacia_clear_error, acacia_get_last_error};

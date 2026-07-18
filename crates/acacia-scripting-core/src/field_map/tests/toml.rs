@@ -6,14 +6,12 @@ fn blob_to_toml_basic_types() {
             type_tag: 0,
             ecs_offset: 0,
             name: "Speed".to_owned(),
-            aliases: vec![],
         },
         FieldEntry {
             replication: Default::default(),
             type_tag: 1,
             ecs_offset: 4,
             name: "Health".to_owned(),
-            aliases: vec![],
         },
     ];
     let mut blob = vec![0u8; 8];
@@ -32,7 +30,6 @@ fn blob_to_toml_bool_field() {
         type_tag: 2,
         ecs_offset: 0,
         name: "Active".to_owned(),
-        aliases: vec![],
     }];
     let blob = vec![1u8];
     let table = blob_to_toml(&blob, &fields);
@@ -46,7 +43,6 @@ fn blob_to_toml_vec3_field() {
         type_tag: 9,
         ecs_offset: 0,
         name: "Position".to_owned(),
-        aliases: vec![],
     }];
     let mut blob = vec![0u8; 12];
     blob[0..4].copy_from_slice(&1.0f32.to_le_bytes());
@@ -69,14 +65,12 @@ fn toml_to_blob_basic_types() {
             type_tag: 0,
             ecs_offset: 0,
             name: "Speed".to_owned(),
-            aliases: vec![],
         },
         FieldEntry {
             replication: Default::default(),
             type_tag: 1,
             ecs_offset: 4,
             name: "Health".to_owned(),
-            aliases: vec![],
         },
     ];
     let mut table = toml::Table::new();
@@ -98,14 +92,12 @@ fn toml_to_blob_missing_key_stays_zero() {
             type_tag: 0,
             ecs_offset: 0,
             name: "Speed".to_owned(),
-            aliases: vec![],
         },
         FieldEntry {
             replication: Default::default(),
             type_tag: 1,
             ecs_offset: 4,
             name: "Health".to_owned(),
-            aliases: vec![],
         },
     ];
     let mut table = toml::Table::new();
@@ -125,7 +117,6 @@ fn asset_ref_blob_toml_round_trip() {
         type_tag: FIELD_TAG_ASSET_REF,
         ecs_offset: 0,
         name: "Prefab".to_owned(),
-        aliases: vec![],
     }];
     let asset_id = uuid::Uuid::parse_str("6f9619ff-8b86-d011-b42d-00cf4fc964ff").unwrap();
     let mut original = vec![0u8; 16];
@@ -148,7 +139,6 @@ fn empty_asset_ref_blob_serializes_as_empty_string() {
         type_tag: FIELD_TAG_ASSET_REF,
         ecs_offset: 0,
         name: "Prefab".to_owned(),
-        aliases: vec![],
     }];
 
     let table = blob_to_toml(&[0u8; 16], &fields);
@@ -165,7 +155,6 @@ fn node_ref_blob_toml_round_trip() {
         type_tag: FIELD_TAG_NODE_REF,
         ecs_offset: 0,
         name: "TargetNode".to_owned(),
-        aliases: vec![],
     }];
     let node_id = uuid::Uuid::parse_str("6f9619ff-8b86-d011-b42d-00cf4fc964ff").unwrap();
     let mut original = vec![0u8; 16];
@@ -188,7 +177,6 @@ fn empty_node_ref_blob_serializes_as_empty_string() {
         type_tag: FIELD_TAG_NODE_REF,
         ecs_offset: 0,
         name: "TargetNode".to_owned(),
-        aliases: vec![],
     }];
 
     let table = blob_to_toml(&[0u8; 16], &fields);
@@ -209,21 +197,18 @@ fn blob_toml_round_trip() {
             type_tag: 0,
             ecs_offset: 0,
             name: "Speed".to_owned(),
-            aliases: vec![],
         },
         FieldEntry {
             replication: Default::default(),
             type_tag: 1,
             ecs_offset: 4,
             name: "Health".to_owned(),
-            aliases: vec![],
         },
         FieldEntry {
             replication: Default::default(),
             type_tag: 2,
             ecs_offset: 8,
             name: "Active".to_owned(),
-            aliases: vec![],
         },
     ];
     let mut original = vec![0u8; 12];
@@ -245,21 +230,18 @@ fn extended_fixed_integer_tags_round_trip_through_defaults_and_toml() {
             type_tag: DYNAMIC_TAG_I8,
             ecs_offset: 0,
             name: "Bias".to_owned(),
-            aliases: vec![],
         },
         FieldEntry {
             replication: Default::default(),
             type_tag: DYNAMIC_TAG_U16,
             ecs_offset: 2,
             name: "Capacity".to_owned(),
-            aliases: vec![],
         },
         FieldEntry {
             replication: Default::default(),
             type_tag: DYNAMIC_TAG_CHAR,
             ecs_offset: 4,
             name: "Marker".to_owned(),
-            aliases: vec![],
         },
     ];
     let mut default_blob = vec![0u8; 6];
@@ -270,7 +252,6 @@ fn extended_fixed_integer_tags_round_trip_through_defaults_and_toml() {
         network_schema_id: 0,
         type_id: 0xE17E,
         layout_fingerprint: 0,
-        type_aliases: vec![],
         blob_size: 6,
         blob_alignment: 2,
         fields,
@@ -278,7 +259,7 @@ fn extended_fixed_integer_tags_round_trip_through_defaults_and_toml() {
         default_blob,
         dynamic_defaults: Vec::new(),
     })
-    .expect("seal canonical v8 field-map fixture");
+    .expect("seal canonical v1 field-map fixture");
 
     let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
     assert_eq!(parsed.script_types, vec![entry.clone()]);
@@ -313,7 +294,6 @@ fn u64_values_above_i64_max_round_trip_as_toml_strings() {
         type_tag: 7,
         ecs_offset: 0,
         name: "Mask".to_owned(),
-        aliases: vec![],
     }];
     let original_value = i64::MAX as u64 + 42;
     let mut original = vec![0u8; 8];
@@ -345,7 +325,6 @@ fn dynamic_binary_toml_round_trip() {
         key_tag: 0,
         value_tag: 0,
         name: "Tags".to_owned(),
-        aliases: vec![],
     };
     let value = toml::Value::Array(vec![
         toml::Value::String("alpha".to_owned()),
@@ -387,7 +366,6 @@ fn dynamic_math_collections_round_trip_exact_nested_vectors() {
             key_tag: 0,
             value_tag: 0,
             name: "Values".to_owned(),
-            aliases: vec![],
         };
         let authored = toml::Value::Array(vec![value]);
         let bytes = dynamic_toml_to_binary(&authored, &field).unwrap();
@@ -408,7 +386,6 @@ fn dynamic_math_values_require_exact_component_counts_and_payload_widths() {
         key_tag: 0,
         value_tag: 0,
         name: "Positions".to_owned(),
-        aliases: vec![],
     };
     let too_short = toml::Value::Array(vec![toml::Value::Array(vec![
         toml::Value::Float(1.0),
@@ -435,7 +412,6 @@ fn vector_dictionary_and_set_normalization_match_managed_equality() {
         key_tag: DYNAMIC_TAG_VECTOR2,
         value_tag: DYNAMIC_TAG_I32,
         name: "Lookup".to_owned(),
-        aliases: vec![],
     };
     let rows = toml::Value::Array(vec![
         dictionary_row(vector(0.0, 2.0), toml::Value::Integer(10)),
@@ -464,7 +440,6 @@ fn vector_dictionary_and_set_normalization_match_managed_equality() {
         key_tag: 0,
         value_tag: 0,
         name: "Rotations".to_owned(),
-        aliases: vec![],
     };
     let rotations = toml::Value::Array(vec![
         toml::Value::Array(

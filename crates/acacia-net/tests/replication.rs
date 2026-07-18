@@ -25,7 +25,7 @@ use acacia_net::replication::{
     Replicated as ReplicatedTrait, ReplicationAcks, ReplicationApplied, ReplicationBudgets,
     ReplicationMessage, ReplicationPlugin, ReplicationTicks,
 };
-use acacia_net::{ConnectionId, Net, NetPlugin, Replicated};
+use acacia_net::{ConnectionId, NetPlugin, NetworkSession, Replicated};
 use serde::{Deserialize, Serialize};
 
 // ---------------------------------------------------------------------------
@@ -42,8 +42,7 @@ struct Health {
 struct StructuralMarker;
 
 #[derive(Debug, Clone, PartialEq, Component, Replicated, Serialize, Deserialize)]
-#[replicated(version = 3)]
-struct VersionedReplicated {
+struct SecondaryState {
     value: u32,
 }
 

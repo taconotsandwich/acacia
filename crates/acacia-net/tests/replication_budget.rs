@@ -12,7 +12,7 @@ use acacia_net::replication::{
     NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationBudgets,
     ReplicationMessage, ReplicationPlugin,
 };
-use acacia_net::{Net, NetPlugin, Replicated};
+use acacia_net::{NetPlugin, NetworkSession, Replicated};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Component, Replicated, Serialize, Deserialize)]
@@ -37,7 +37,7 @@ fn make_server(fabric: &LoopbackFabric, port: u16) -> App {
     app.add_plugin(net);
     app.add_plugin(replication);
     app.world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(addr(port))
         .expect("start server");
     app.run_once();
@@ -83,7 +83,7 @@ fn mapped_client_entity(server: &App, client: &App, entity: Entity) -> Option<En
         .id_for(entity)?;
     let peer = client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connections()
         .into_iter()
         .next()?;
@@ -98,11 +98,19 @@ fn temporary_frame_budget_defers_then_recovers_without_mutation() {
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7180);
     let mut client = make_client(&fabric, 7181);
-    client.world.resource::<Net>().connect(addr(7180)).unwrap();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(7180))
+        .unwrap();
     assert!(pump_until(
         &mut server,
         &mut client,
-        |server, _client| !server.world.resource::<Net>().connections().is_empty(),
+        |server, _client| !server
+            .world
+            .resource::<NetworkSession>()
+            .connections()
+            .is_empty(),
         50,
     ));
 
@@ -123,7 +131,7 @@ fn temporary_frame_budget_defers_then_recovers_without_mutation() {
         client.update();
     }
 
-    let connection = server.world.resource::<Net>().connections()[0];
+    let connection = server.world.resource::<NetworkSession>().connections()[0];
     let state = server
         .world
         .resource::<ReplicationAcks>()

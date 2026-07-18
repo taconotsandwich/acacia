@@ -1,6 +1,6 @@
 ---
 source: crates/acacia-editor/tests/ux_snapshots.rs
-expression: "normalize_snapshot(snapshot, Some(&project_dir))"
+expression: value
 ---
 {
   "errors": [
@@ -79,16 +79,10 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
         "api": "Acacia.Editor.Headless.Snapshot",
         "description": "Return one compact editor state snapshot for agent synchronization.",
         "kind": "query",
-        "lifecycle": {
-          "deprecated": false,
-          "replacedBy": null,
-          "since": "0.1.0",
-          "stability": "stable"
-        },
         "notes": [
           "Use this after mutating commands to re-sync project, world, asset, selection, console, dirty, and undo state."
         ],
-        "protocolVersion": "2026-06-18",
+        "protocolVersion": 1,
         "request": {
           "api": "Acacia.Editor.Headless.Snapshot",
           "arguments": [],
@@ -112,14 +106,8 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
         "api": "Acacia.Editor.World.WorldNodes.CreateNode",
         "description": "Create a world node.",
         "kind": "command+value",
-        "lifecycle": {
-          "deprecated": false,
-          "replacedBy": null,
-          "since": "0.1.0",
-          "stability": "stable"
-        },
         "notes": [],
-        "protocolVersion": "2026-06-18",
+        "protocolVersion": 1,
         "request": {
           "api": "Acacia.Editor.World.WorldNodes.CreateNode",
           "arguments": [
@@ -150,16 +138,10 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
         "api": "Acacia.Editor.World.WorldNodes.SetTransform3D",
         "description": "Set a 3D world node transform.",
         "kind": "command",
-        "lifecycle": {
-          "deprecated": false,
-          "replacedBy": null,
-          "since": "0.1.0",
-          "stability": "stable"
-        },
         "notes": [
           "Strictly 3D. A 2D node must use SetTransform2D. A general node has no transform of any kind and is a State error that writes nothing."
         ],
-        "protocolVersion": "2026-06-18",
+        "protocolVersion": 1,
         "request": {
           "api": "Acacia.Editor.World.WorldNodes.SetTransform3D",
           "arguments": [
@@ -196,16 +178,10 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
         "api": "Acacia.Editor.Inspection.Inspector.Inspect",
         "description": "Return inspector context for one or more world nodes.",
         "kind": "query",
-        "lifecycle": {
-          "deprecated": false,
-          "replacedBy": null,
-          "since": "0.1.0",
-          "stability": "stable"
-        },
         "notes": [
           "Either node or nodes is required."
         ],
-        "protocolVersion": "2026-06-18",
+        "protocolVersion": 1,
         "request": {
           "api": "Acacia.Editor.Inspection.Inspector.Inspect",
           "arguments": [
@@ -242,14 +218,8 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
         "api": "Acacia.Editor.Inspection.Inspector.AttachComponent",
         "description": "Attach a component to one node.",
         "kind": "command",
-        "lifecycle": {
-          "deprecated": false,
-          "replacedBy": null,
-          "since": "0.1.0",
-          "stability": "stable"
-        },
         "notes": [],
-        "protocolVersion": "2026-06-18",
+        "protocolVersion": 1,
         "request": {
           "api": "Acacia.Editor.Inspection.Inspector.AttachComponent",
           "arguments": [
@@ -286,14 +256,8 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
         "api": "Acacia.Editor.Inspection.Inspector.SetValue",
         "description": "Write a typed inspector property value.",
         "kind": "command",
-        "lifecycle": {
-          "deprecated": false,
-          "replacedBy": null,
-          "since": "0.1.0",
-          "stability": "stable"
-        },
         "notes": [],
-        "protocolVersion": "2026-06-18",
+        "protocolVersion": 1,
         "request": {
           "api": "Acacia.Editor.Inspection.Inspector.SetValue",
           "arguments": [
@@ -342,16 +306,10 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
         "api": "Acacia.Editor.Assets.EditorAssets.CreateMaterial",
         "description": "Create an unlit material asset and import it as a loadable Material.",
         "kind": "command+value",
-        "lifecycle": {
-          "deprecated": false,
-          "replacedBy": null,
-          "since": "0.1.0",
-          "stability": "stable"
-        },
         "notes": [
           "Set MeshRenderer3D.Material on a node to the returned id."
         ],
-        "protocolVersion": "2026-06-18",
+        "protocolVersion": 1,
         "request": {
           "api": "Acacia.Editor.Assets.EditorAssets.CreateMaterial",
           "arguments": [
@@ -388,16 +346,10 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
         "api": "Acacia.Editor.Assets.EditorAssets.CreateUIDocument",
         "description": "Create a UI document asset at assets/ui/<name>.html from a default template, and register it. Returns the project-relative path.",
         "kind": "command+value",
-        "lifecycle": {
-          "deprecated": false,
-          "replacedBy": null,
-          "since": "0.1.0",
-          "stability": "stable"
-        },
         "notes": [
           "Errors if the name is invalid or assets/ui/<name>.html already exists."
         ],
-        "protocolVersion": "2026-06-18",
+        "protocolVersion": 1,
         "request": {
           "api": "Acacia.Editor.Assets.EditorAssets.CreateUIDocument",
           "arguments": [
@@ -428,14 +380,8 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
         "api": "Acacia.Editor.Diagnostics.EditorConsole.Execute",
         "description": "Execute an editor console command line.",
         "kind": "command+value",
-        "lifecycle": {
-          "deprecated": false,
-          "replacedBy": null,
-          "since": "0.1.0",
-          "stability": "stable"
-        },
         "notes": [],
-        "protocolVersion": "2026-06-18",
+        "protocolVersion": 1,
         "request": {
           "api": "Acacia.Editor.Diagnostics.EditorConsole.Execute",
           "arguments": [
@@ -466,16 +412,10 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
         "api": "Acacia.Editor.EditorApplication.RenderFrame",
         "description": "Render the current world document to an image file offscreen (a headless screenshot) so an agent can see what it is building without a window. Requires a runtime backend with a GPU adapter; the active camera drives the view and clear color.",
         "kind": "command",
-        "lifecycle": {
-          "deprecated": false,
-          "replacedBy": null,
-          "since": "0.1.0",
-          "stability": "stable"
-        },
         "notes": [
           "Errors when no runtime backend is installed or no GPU adapter is available."
         ],
-        "protocolVersion": "2026-06-18",
+        "protocolVersion": 1,
         "request": {
           "api": "Acacia.Editor.EditorApplication.RenderFrame",
           "arguments": [

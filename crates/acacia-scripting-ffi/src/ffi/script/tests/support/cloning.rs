@@ -2,16 +2,11 @@ use super::*;
 
 /// A field map with a single fixed `speed: f32` field for the test script.
 pub(crate) fn speed_field_map() -> FieldMapResource {
-    speed_field_map_with_aliases(Vec::new())
-}
-
-pub(crate) fn speed_field_map_with_aliases(type_aliases: Vec<u64>) -> FieldMapResource {
     FieldMapResource::from_entries(vec![
         acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
             network_schema_id: 0,
-            type_aliases,
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
@@ -19,13 +14,12 @@ pub(crate) fn speed_field_map_with_aliases(type_aliases: Vec<u64>) -> FieldMapRe
                 replication: Default::default(),
                 ecs_offset: 0,
                 name: "speed".to_string(),
-                aliases: vec![],
             }],
             dynamic_fields: Vec::new(),
             default_blob: 12.5f32.to_le_bytes().to_vec(),
             dynamic_defaults: Vec::new(),
         })
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v1 field-map fixture"),
     ])
 }
 

@@ -1,9 +1,81 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
 
 internal static class NativeLibraryResolver
 {
+    private const uint AcaciaFfiAbiV1 = 0xACAC1A01;
+    private const string AcaciaFfiAbiV1Marker = "acacia_ffi_main_program_marker";
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate uint AcaciaFfiAbiV1Probe();
+
+    private const uint AuthenticatedNetAbiV1 = 0x41434E31;
+    private const string AuthenticatedNetAbiMarker = "acacia_net_authenticated_abi_v1";
+    private static readonly string[] AuthenticatedNetAbiExports =
+    [
+        "acacia_net_message_type_id_from_path",
+        "acacia_net_ecs_ir_message_type_id",
+        "acacia_net_ecs_ir_set_session",
+        "acacia_net_ecs_ir_peer_connected",
+        "acacia_net_ecs_ir_peer_disconnected",
+        "acacia_net_ecs_ir_disconnect_lease",
+        "acacia_net_ecs_ir_disconnect_complete",
+        "acacia_net_ecs_ir_push_inbound",
+        "acacia_net_ecs_ir_outbound_next_len",
+        "acacia_net_ecs_ir_outbound_lease",
+        "acacia_net_ecs_ir_outbound_complete",
+        "acacia_net_stop",
+        "acacia_net_session_status",
+        "acacia_net_managed_validator_revoke_v1",
+        "acacia_net_authenticated_identity_v1",
+        "acacia_net_quic_listen_authenticated_v1",
+        "acacia_net_quic_host_authenticated_v1",
+        "acacia_net_quic_connect_webpki_authenticated_v1",
+        "acacia_net_quic_connect_custom_roots_authenticated_v1",
+        "acacia_net_quic_connect_pinned_certificate_authenticated_v1",
+        "acacia_net_quic_generate_local_development_identity",
+        "acacia_net_disconnect",
+        "acacia_net_connections",
+        "acacia_net_register_send",
+        "acacia_net_register_recv",
+        "acacia_net_send_bytes",
+        "acacia_net_broadcast_bytes",
+        "acacia_net_inbox_len",
+        "acacia_net_inbox_next_payload_len",
+        "acacia_net_inbox_drain",
+        "acacia_net_drain_events",
+        "acacia_net_rpc_send",
+        "acacia_net_local_client_id",
+        "acacia_net_standalone_create",
+        "acacia_net_standalone_create_quic_server_authenticated_v1",
+        "acacia_net_standalone_tick",
+        "acacia_net_standalone_destroy",
+        "acacia_get_last_error",
+        "acacia_clear_error",
+    ];
+    private const uint HttpAbiV1 = 0x41434831;
+    private const string HttpAbiMarker = "acacia_http_abi_v1";
+    private static readonly string[] HttpAbiExports =
+    [
+        "acacia_http_server_register_pump_callback",
+        "acacia_http_server_register_route",
+        "acacia_http_server_clear_routes",
+        "acacia_http_server_start",
+        "acacia_http_server_begin_stop",
+        "acacia_http_server_report_fatal_error",
+        "acacia_http_server_stop",
+        "acacia_http_server_set_ready",
+        "acacia_http_server_status",
+        "acacia_http_server_bound_address",
+        "acacia_http_server_stats",
+        "acacia_http_server_request_probe",
+        "acacia_http_server_request_copy",
+        "acacia_http_server_aborted_drain",
+        "acacia_http_server_complete",
+        "acacia_get_last_error",
+        "acacia_clear_error",
+    ];
     private static readonly object Gate = new();
     private static readonly Dictionary<string, string> PluginLibraryMap = new(StringComparer.Ordinal);
 
@@ -13,8 +85,11 @@ internal static class NativeLibraryResolver
     // assembly A does not cover a native import declared in assembly
     // B. It also throws if called twice for the same assembly, so we track the
     // set of installed assemblies and only register once each.
-    private static readonly HashSet<System.Reflection.Assembly> _installed = new();
+    private static readonly ConditionalWeakTable<System.Reflection.Assembly, object> InstalledResolvers = new();
+    private static readonly object InstalledResolverMarker = new();
     private static IntPtr _acaciaFfiHandle;
+    private static IntPtr _authenticatedNetAbiHandle;
+    private static IntPtr _httpAbiHandle;
 
     // Cached "is the host process the acacia FFI provider?" probe.
     //
@@ -41,10 +116,10 @@ internal static class NativeLibraryResolver
 #if ACACIA_BROWSER
         return false;
 #else
-        return NativeLibrary.TryGetExport(
-            NativeLibrary.GetMainProgramHandle(),
-            "acacia_ffi_main_program_marker",
-            out _);
+        IntPtr mainProgram = NativeLibrary.GetMainProgramHandle();
+        if (!NativeLibrary.TryGetExport(mainProgram, AcaciaFfiAbiV1Marker, out IntPtr marker))
+            return false;
+        return Marshal.GetDelegateForFunctionPointer<AcaciaFfiAbiV1Probe>(marker)() == AcaciaFfiAbiV1;
 #endif
     });
 
@@ -108,13 +183,13 @@ internal static class NativeLibraryResolver
 
         lock (Gate)
         {
-            if (_installed.Contains(assembly))
+            if (InstalledResolvers.TryGetValue(assembly, out _))
                 return;
 
             NativeLibrary.SetDllImportResolver(
                 assembly,
                 static (libraryName, _, searchPath) => Resolve(libraryName, searchPath));
-            _installed.Add(assembly);
+            InstalledResolvers.Add(assembly, InstalledResolverMarker);
         }
 #endif
     }
@@ -144,7 +219,7 @@ internal static class NativeLibraryResolver
     /// the test assembly to point P/Invoke calls at an explicitly-loaded
     /// <c>libacacia_runtime</c> dylib so <c>dotnet test</c> exercises the FFI
     /// end-to-end. When <paramref name="handle"/> is <see cref="IntPtr.Zero"/>
-    /// the resolver falls back to <see cref="NativeLibrary.GetMainProgramHandle"/>.
+    /// the resolver uses its normal host resolution order.
     /// </summary>
     internal static void SetAcaciaFfiHandle(IntPtr handle)
     {
@@ -188,18 +263,17 @@ internal static class NativeLibraryResolver
         // the symbols into the runtime binary resolve through the main program
         // handle (see `acacia-runtime/Cargo.toml`).
         if (libraryName == "acacia_net")
-        {
-            if (NativeLibrary.TryLoad("acacia_net", typeof(NativeMethods).Assembly, searchPath, out IntPtr handle))
-                return handle;
-            return NativeLibrary.GetMainProgramHandle();
-        }
+            return ResolveAuthenticatedNetLibrary(searchPath);
+
+        if (libraryName == "acacia_http")
+            return ResolveHttpLibrary(searchPath);
 
         if (libraryName == "acacia_ffi")
         {
             // acacia_ffi resolution order (two independent test-scaffolding
             // overrides first, then production/host probing):
             //   0a. Explicit IntPtr override registered by NativeFfiFixture
-            //       (nav integration suite loads `libacacia_runtime` and hands
+            //       (the integration suite loads `libacacia_runtime` and hands
             //       the handle to us directly).
             //   0b. PluginLibraryMap path registration (e.g. AcaciaFfiTestHost
             //       registering libacacia_runtime for the timeline live-engine
@@ -207,13 +281,9 @@ internal static class NativeLibraryResolver
             //   1. Main program handle when it already carries the FFI symbols
             //      (production runtime: libacacia_runtime statically links the
             //      full acacia_ffi bundle). The `_mainProgramHasFfi` probe uses
-            //      `acacia_get_last_error` -- a primitive shipped by
-            //      `acacia-scripting-core` that every runtime FFI bundle
-            //      exports -- as the canary.
-            //   2. `libacacia_net` cdylib candidate for non-runtime hosts (e.g.
-            //      `dotnet test` running the NetworkingIntegrationTests subset);
-            //      that cdylib statically links `acacia-scripting-core` and
-            //      carries the network ABI.
+            //      the dedicated `acacia_ffi_main_program_marker` as the
+            //      canary.
+            //   2. Android runtime aggregate by soname.
             //   3. Main program handle as last resort (dlsym lookups miss).
             IntPtr overrideHandle;
             string? ffiPath;
@@ -229,9 +299,6 @@ internal static class NativeLibraryResolver
 
             if (_mainProgramHasFfi.Value)
                 return NativeLibrary.GetMainProgramHandle();
-
-            if (NativeLibrary.TryLoad("acacia_net", typeof(NativeMethods).Assembly, searchPath, out IntPtr netHandle))
-                return netHandle;
 
             // Android: the engine FFI is exported by `libacacia_runtime.so`,
             // which the NativeActivity loads into an isolated linker namespace.
@@ -265,5 +332,159 @@ internal static class NativeLibraryResolver
 
         return path == null ? IntPtr.Zero : NativeLibrary.Load(path);
 #endif
+    }
+
+    private static IntPtr ResolveAuthenticatedNetLibrary(DllImportSearchPath? searchPath)
+    {
+        lock (Gate)
+        {
+            if (_authenticatedNetAbiHandle != IntPtr.Zero)
+                return _authenticatedNetAbiHandle;
+            _authenticatedNetAbiHandle = LoadAuthenticatedNetLibrary(searchPath);
+            return _authenticatedNetAbiHandle;
+        }
+    }
+
+    private static IntPtr LoadAuthenticatedNetLibrary(DllImportSearchPath? searchPath)
+    {
+        IntPtr mainProgram = NativeLibrary.GetMainProgramHandle();
+        if (NativeLibrary.TryGetExport(mainProgram, AuthenticatedNetAbiMarker, out _))
+        {
+            ValidateAuthenticatedNetAbi(mainProgram);
+            return mainProgram;
+        }
+        if (NativeLibrary.TryLoad(
+                "acacia_net",
+                typeof(NativeMethods).Assembly,
+                searchPath,
+                out IntPtr sidecar))
+        {
+            try
+            {
+                ValidateAuthenticatedNetAbi(sidecar);
+                return sidecar;
+            }
+            catch
+            {
+                NativeLibrary.Free(sidecar);
+                throw;
+            }
+        }
+
+        if (NativeLibrary.TryLoad(
+                "acacia_runtime",
+                typeof(NativeMethods).Assembly,
+                searchPath,
+                out IntPtr runtime))
+        {
+            try
+            {
+                ValidateAuthenticatedNetAbi(runtime);
+                return runtime;
+            }
+            catch
+            {
+                NativeLibrary.Free(runtime);
+                throw;
+            }
+        }
+
+        throw new DllNotFoundException(
+            "Could not load an acacia_net library or runtime aggregate with authenticated network ABI v1.");
+    }
+
+    private static IntPtr ResolveHttpLibrary(DllImportSearchPath? searchPath)
+    {
+        lock (Gate)
+        {
+            if (_httpAbiHandle != IntPtr.Zero)
+                return _httpAbiHandle;
+            _httpAbiHandle = LoadHttpLibrary(searchPath);
+            return _httpAbiHandle;
+        }
+    }
+
+    private static IntPtr LoadHttpLibrary(DllImportSearchPath? searchPath)
+    {
+        IntPtr mainProgram = NativeLibrary.GetMainProgramHandle();
+        if (NativeLibrary.TryGetExport(mainProgram, HttpAbiMarker, out _))
+        {
+            ValidateHttpAbi(mainProgram);
+            return mainProgram;
+        }
+        if (!NativeLibrary.TryLoad(
+                "acacia_http",
+                typeof(NativeMethods).Assembly,
+                searchPath,
+                out IntPtr sidecar))
+        {
+            throw new DllNotFoundException(
+                "Could not load an acacia_http library with HTTP ABI v1.");
+        }
+
+        try
+        {
+            ValidateHttpAbi(sidecar);
+            return sidecar;
+        }
+        catch
+        {
+            NativeLibrary.Free(sidecar);
+            throw;
+        }
+    }
+
+    internal static unsafe void ValidateHttpAbi(IntPtr handle)
+    {
+        if (handle == IntPtr.Zero
+            || !NativeLibrary.TryGetExport(handle, HttpAbiMarker, out IntPtr marker))
+        {
+            throw new BadImageFormatException(
+                "Loaded acacia_http library does not expose HTTP ABI v1.");
+        }
+
+        uint version = ((delegate* unmanaged[Cdecl]<uint>)marker)();
+        if (version != HttpAbiV1)
+        {
+            throw new BadImageFormatException(
+                $"Loaded acacia_http library reported ABI 0x{version:X8}; "
+                + $"expected 0x{HttpAbiV1:X8}.");
+        }
+
+        foreach (string export in HttpAbiExports)
+        {
+            if (!NativeLibrary.TryGetExport(handle, export, out _))
+            {
+                throw new BadImageFormatException(
+                    $"Loaded acacia_http library is missing required ABI v1 export '{export}'.");
+            }
+        }
+    }
+
+    internal static unsafe void ValidateAuthenticatedNetAbi(IntPtr handle)
+    {
+        if (handle == IntPtr.Zero
+            || !NativeLibrary.TryGetExport(handle, AuthenticatedNetAbiMarker, out IntPtr marker))
+        {
+            throw new BadImageFormatException(
+                "Loaded acacia_net library does not expose authenticated network ABI v1.");
+        }
+
+        uint version = ((delegate* unmanaged[Cdecl]<uint>)marker)();
+        if (version != AuthenticatedNetAbiV1)
+        {
+            throw new BadImageFormatException(
+                $"Loaded acacia_net library reported ABI 0x{version:X8}; "
+                + $"expected 0x{AuthenticatedNetAbiV1:X8}.");
+        }
+
+        foreach (string export in AuthenticatedNetAbiExports)
+        {
+            if (!NativeLibrary.TryGetExport(handle, export, out _))
+            {
+                throw new BadImageFormatException(
+                    $"Loaded acacia_net library is missing required ABI v1 export '{export}'.");
+            }
+        }
     }
 }

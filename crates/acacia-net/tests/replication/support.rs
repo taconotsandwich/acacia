@@ -23,11 +23,11 @@ pub(super) fn make_server(fabric: &LoopbackFabric, port: u16) -> App {
         .same_thread();
     let rep = ReplicationPlugin::server(&plugin);
     rep.replicate::<Health>();
-    rep.replicate::<VersionedReplicated>();
+    rep.replicate::<SecondaryState>();
     app.add_plugin(plugin);
     app.add_plugin(rep);
     app.world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(addr(port))
         .expect("start server");
     app.run_once();
@@ -44,7 +44,7 @@ pub(super) fn make_client(fabric: &LoopbackFabric, port: u16) -> App {
         .same_thread();
     let rep = ReplicationPlugin::client(&plugin);
     rep.replicate::<Health>();
-    rep.replicate::<VersionedReplicated>();
+    rep.replicate::<SecondaryState>();
     app.add_plugin(plugin);
     app.add_plugin(rep);
     app.run_once();
@@ -116,7 +116,7 @@ pub(super) fn mapped_client_entity(
         .id_for(server_entity)?;
     let peer = client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connections()
         .into_iter()
         .next()?;

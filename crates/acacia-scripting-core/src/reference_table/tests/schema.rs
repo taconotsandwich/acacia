@@ -1,26 +1,16 @@
 #[test]
-fn layout_fingerprint_tracks_shape_and_declared_contract_not_aliases() {
+fn layout_fingerprint_tracks_shape_and_declared_contract() {
     let original = fixture_metadata();
     let original_schema = FieldMapResource::from_metadata(original.clone()).reference_schema();
     let original_id = original_schema.reference_layout_id(TYPE_A).unwrap();
     assert_ne!(original_id.get(), 0);
     assert_ne!(original_id.get(), TYPE_A);
 
-    let mut alias_only = original.clone();
-    alias_only.reference_types[0]
-        .field_blob
-        .type_aliases
-        .push(0xdead);
-    alias_only.reference_types[0].field_blob.fields[0]
-        .aliases
-        .push("OldNext".to_owned());
-    alias_only.reference_contracts[0].implementers.reverse();
-    let alias_schema = FieldMapResource::from_metadata(alias_only).reference_schema();
-    assert_eq!(alias_schema.reference_layout_id(TYPE_A), Some(original_id));
-    assert_eq!(
-        alias_schema.reference_type_name(0xdead),
-        Some("Game.ReferenceA")
-    );
+    let mut reordered = original.clone();
+    reordered.reference_contracts[0].implementers.reverse();
+    let reordered_schema = FieldMapResource::from_metadata(reordered).reference_schema();
+    assert_eq!(reordered_schema.reference_layout_id(TYPE_A), Some(original_id));
+    assert!(reordered_schema.reference_type_name(0xdead).is_none());
 
     let mut contract_changed = original.clone();
     contract_changed.reference_contracts[0].declared_type = "Game.IOther".to_owned();
@@ -120,23 +110,6 @@ fn invalid_reference_graphs_cannot_produce_a_network_digest() {
             if message.contains("absent concrete type")
     ));
 
-    let mut alias_collision = fixture_metadata();
-    alias_collision.reference_types[0]
-        .field_blob
-        .type_aliases
-        .push(0xdead);
-    alias_collision.reference_types[1]
-        .field_blob
-        .type_aliases
-        .push(0xdead);
-    assert!(matches!(
-        FieldMapResource::from_metadata(alias_collision)
-            .reference_schema()
-            .canonical_network_digest(),
-        Err(ReferenceTableError::InvalidSchema(message))
-            if message.contains("alias")
-    ));
-
     let mut orphan_binding = fixture_metadata();
     orphan_binding.reference_bindings[0].owner_type_id = 0xffff;
     assert!(matches!(
@@ -197,21 +170,6 @@ fn invalid_reference_graphs_cannot_produce_a_network_digest() {
             if message.contains("script metadata repeats canonical type ID")
     ));
 
-    let mut script_alias_collision = fixture_metadata();
-    let mut second_script = script_alias_collision.script_types[0].clone();
-    second_script.type_id = SCRIPT + 1;
-    second_script.type_aliases.clear();
-    script_alias_collision.script_types[0]
-        .type_aliases
-        .push(second_script.type_id);
-    script_alias_collision.script_types.push(second_script);
-    assert!(matches!(
-        FieldMapResource::from_metadata(script_alias_collision)
-            .reference_schema()
-            .canonical_network_digest(),
-        Err(ReferenceTableError::InvalidSchema(message))
-            if message.contains("also registered as an alias")
-    ));
 }
 
 #[test]
@@ -260,7 +218,6 @@ fn owner_payload_role_surface_rejects_rid_dictionary_keys() {
             key_tag: FIELD_TAG_REFERENCE_RID,
             value_tag: DYNAMIC_TAG_I32,
             name: "BadKeys".to_owned(),
-            aliases: Vec::new(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),

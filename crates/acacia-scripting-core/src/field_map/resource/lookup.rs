@@ -27,11 +27,7 @@ impl FieldMapResource {
 
     /// Look up field blob entry by type ID.
     pub fn get_by_id(&self, type_id: u64) -> Option<&FieldBlobEntry> {
-        self.entries.get(&type_id).or_else(|| {
-            self.alias_to_id
-                .get(&type_id)
-                .and_then(|canonical| self.entries.get(canonical))
-        })
+        self.entries.get(&type_id)
     }
 
     pub fn script_packet_layout_id(&self, type_id: u64) -> Result<u64, String> {
@@ -109,16 +105,12 @@ impl FieldMapResource {
         self.name_to_id.get(name).and_then(|id| self.get_by_id(*id))
     }
 
-    /// Resolve a concrete reference type by canonical or historical type ID.
+    /// Resolve a concrete reference type by canonical type ID.
     pub fn reference_type_by_id(&self, type_id: u64) -> Option<&ReferenceTypeEntry> {
-        self.reference_types.get(&type_id).or_else(|| {
-            self.reference_alias_to_id
-                .get(&type_id)
-                .and_then(|canonical| self.reference_types.get(canonical))
-        })
+        self.reference_types.get(&type_id)
     }
 
-    /// Resolve a concrete reference type by canonical or historical FQN.
+    /// Resolve a concrete reference type by canonical FQN.
     pub fn reference_type_by_name(&self, full_name: &str) -> Option<&ReferenceTypeEntry> {
         if let Some(type_id) = self.reference_name_to_id.get(full_name) {
             return self.reference_type_by_id(*type_id);
@@ -194,21 +186,6 @@ impl FieldMapResource {
         })?;
         self.reference_contracts
             .get(usize::from(binding.contract_id.0))
-    }
-
-    /// Resolve an authored script type name to the canonical name registered by
-    /// the behavior manifest. Historical names are recognized only through the
-    /// type-alias IDs carried by the field map.
-    pub fn canonical_name_for_authored(&self, authored_name: &str) -> Option<&str> {
-        if let Some((canonical_name, _)) = self.name_to_id.get_key_value(authored_name) {
-            return Some(canonical_name.as_str());
-        }
-
-        let authored_id = xxhash_rust::xxh64::xxh64(authored_name.as_bytes(), 0);
-        let canonical_id = self.alias_to_id.get(&authored_id)?;
-        self.name_to_id
-            .iter()
-            .find_map(|(name, type_id)| (type_id == canonical_id).then_some(name.as_str()))
     }
 
 }

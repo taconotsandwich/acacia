@@ -3,7 +3,7 @@
 //! `NetworkSession` is the engine-thread handle for the network driver. Game
 //! systems call `start_client`, `start_server`, `start_host`, `stop`, and (for plugin
 //! composition) `net.open_sender::<T>` / `net.open_recv::<T>`. The actual
-//! I/O happens on the network thread, which `Net` communicates with via a
+//! I/O happens on the network thread, which `NetworkSession` communicates with via a
 //! flume queue.
 
 use std::any::TypeId;
@@ -116,10 +116,10 @@ impl Event for NetEvent {}
 
 /// Runtime counters for the engine-facing network handle.
 ///
-/// This is intentionally a snapshot type: [`Net::stats`] clones the current
+/// This is intentionally a snapshot type: [`NetworkSession::stats`] clones the current
 /// counters out of the runtime, so reading stats never blocks the network
 /// driver for longer than one mutex acquisition. Counters are monotonic until
-/// the `Net` resource is rebuilt.
+/// the `NetworkSession` resource is rebuilt.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NetStats {
     pub connect_commands: u64,
@@ -168,8 +168,8 @@ pub(crate) struct NetState {
     by_wire_type: HashMap<MessageTypeId, TypeId>,
     /// Channel kind a `MessageTypeId` is bound to. This is the single
     /// source of truth for "does (wire_id, channel) conflict?" — it is
-    /// populated by *both* typed (`Net::register`) and raw
-    /// (`Net::register_raw_*`) registration paths.
+    /// populated by *both* typed (`NetworkSession::register`) and raw
+    /// (`NetworkSession::register_raw_*`) registration paths.
     by_wire_channel: HashMap<MessageTypeId, ChannelKind>,
     /// All currently-known connections.
     connections: Vec<ConnectionId>,
@@ -191,9 +191,6 @@ pub struct NetworkSession {
 }
 
 impl Resource for NetworkSession {}
-
-/// Transitional short name used by the existing gameplay layers.
-pub type Net = NetworkSession;
 
 /// Encode a raw payload into the wire frame layout documented in
 /// `core/codec.rs`. Mirrors `codec::encode::<T>` but takes pre-serialised

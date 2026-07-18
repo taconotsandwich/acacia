@@ -1,4 +1,4 @@
-use super::super::{object, EditorHostValue, EDITOR_PROTOCOL_VERSION, EDITOR_ROUTE_SCHEMA_VERSION};
+use super::super::{object, EditorHostValue, EDITOR_PROTOCOL_V1, EDITOR_ROUTE_SCHEMA_V1};
 
 #[path = "descriptors/application.rs"]
 mod application;
@@ -82,19 +82,10 @@ pub(in crate::host) fn route_descriptor(
     object([
         ("api", route.to_string().into()),
         ("routeId", route.to_string().into()),
-        ("protocolVersion", EDITOR_PROTOCOL_VERSION.into()),
-        ("schemaVersion", EDITOR_ROUTE_SCHEMA_VERSION.into()),
+        ("protocolVersion", EDITOR_PROTOCOL_V1.into()),
+        ("schemaVersion", EDITOR_ROUTE_SCHEMA_V1.into()),
         ("kind", kind.into()),
         ("description", description.into()),
-        (
-            "lifecycle",
-            object([
-                ("stability", "stable".into()),
-                ("since", "0.1.0".into()),
-                ("deprecated", false.into()),
-                ("replacedBy", EditorHostValue::Null),
-            ]),
-        ),
         (
             "request",
             object([

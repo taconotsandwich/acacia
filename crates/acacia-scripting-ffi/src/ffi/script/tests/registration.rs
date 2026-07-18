@@ -164,7 +164,6 @@ fn field_map_load_rejects_nonempty_metadata_before_script_registration() {
         type_id: type_id.0,
         layout_fingerprint: 0,
         network_schema_id: 0,
-        type_aliases: vec![],
         blob_size: 12,
         blob_alignment: 16,
         fields: Vec::new(),
@@ -172,7 +171,7 @@ fn field_map_load_rejects_nonempty_metadata_before_script_registration() {
         default_blob: vec![0; 12],
         dynamic_defaults: Vec::new(),
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v1 field-map fixture");
     let path = write_field_map(
         std::slice::from_ref(&entry),
         &[(FIELD_MAP_SCRIPT_NAME, type_id.0)],
@@ -195,7 +194,6 @@ fn field_map_load_after_register_updates_layout() {
         type_id: type_id.0,
         layout_fingerprint: 0,
         network_schema_id: 0,
-        type_aliases: vec![],
         blob_size: 32,
         blob_alignment: 32,
         fields: Vec::new(),
@@ -203,7 +201,7 @@ fn field_map_load_after_register_updates_layout() {
         default_blob: vec![0; 32],
         dynamic_defaults: Vec::new(),
     })
-    .expect("seal canonical v7 field-map fixture");
+    .expect("seal canonical v1 field-map fixture");
     assert_eq!(
         register_type_with_metadata(type_id, FIELD_MAP_SCRIPT_NAME, entry.layout_fingerprint),
         StatusCode::Ok

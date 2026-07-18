@@ -12,7 +12,6 @@ fn attach_with_lifecycle_callbacks_rejects_missing_managed_dispatcher() {
             network_schema_id: 0,
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
-            type_aliases: Vec::new(),
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
@@ -20,7 +19,6 @@ fn attach_with_lifecycle_callbacks_rejects_missing_managed_dispatcher() {
                 type_tag: DYNAMIC_TAG_I32,
                 ecs_offset: 0,
                 name: "Count".to_owned(),
-                aliases: Vec::new(),
             }],
             dynamic_fields: vec![DynamicFieldEntry {
                 replication: Default::default(),
@@ -29,7 +27,6 @@ fn attach_with_lifecycle_callbacks_rejects_missing_managed_dispatcher() {
                 key_tag: 0,
                 value_tag: DYNAMIC_TAG_STRING,
                 name: "Label".to_owned(),
-                aliases: Vec::new(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),

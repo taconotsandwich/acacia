@@ -13,7 +13,7 @@ use acacia_script_rs::FieldKind;
 
 use super::{
     field_type_for, toml_value_to_json, NativeBehaviorEntry, NativeBehaviorManifest,
-    NATIVE_BEHAVIOR_SCHEMA_VERSION,
+    NATIVE_BEHAVIOR_SCHEMA_V1,
 };
 
 /// Every `FieldKind` maps to the editor field type the manifest promises. Narrow
@@ -109,7 +109,7 @@ fn a_non_finite_float_default_degrades_to_null() {
 #[test]
 fn manifest_serializes_to_the_editor_json_contract() {
     let manifest = NativeBehaviorManifest {
-        schema_version: NATIVE_BEHAVIOR_SCHEMA_VERSION,
+        schema_version: NATIVE_BEHAVIOR_SCHEMA_V1,
         behaviors: vec![NativeBehaviorEntry {
             full_name: "my_game::Spinner".to_owned(),
             name: "Spinner".to_owned(),

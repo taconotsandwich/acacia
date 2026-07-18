@@ -186,7 +186,6 @@ fn live_script_entry(type_id: ScriptTypeId) -> FieldBlobEntry {
         type_id: type_id.0,
         layout_fingerprint: 0,
         network_schema_id: 0,
-        type_aliases: vec![],
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
@@ -194,7 +193,6 @@ fn live_script_entry(type_id: ScriptTypeId) -> FieldBlobEntry {
             replication: Default::default(),
             ecs_offset: 0,
             name: "Speed".to_string(),
-            aliases: vec![],
         }],
         dynamic_fields: vec![DynamicFieldEntry {
             kind: DynamicFieldKind::Scalar,
@@ -203,7 +201,6 @@ fn live_script_entry(type_id: ScriptTypeId) -> FieldBlobEntry {
             key_tag: 0,
             value_tag: DYNAMIC_TAG_STRING,
             name: "Label".to_string(),
-            aliases: vec![],
             element_layout: vec![],
             key_layout: vec![],
             value_layout: vec![],

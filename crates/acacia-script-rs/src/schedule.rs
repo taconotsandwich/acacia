@@ -2,11 +2,11 @@
 //!
 //! The attach router ([`crate::attach::attach_pending_native_scripts`]) and the
 //! three per-stage runners ([`crate::runners`]) all run as world-exclusive
-//! systems. This module fixes *where* each runs so the boot wiring (commit 8)
-//! installs them in exactly one place with the right ordering, and so the
+//! systems. This module fixes *where* each runs so the boot wiring installs
+//! them in exactly one place with the right ordering, and so the
 //! ordering contract is written down next to the constants that encode it.
 //!
-//! # The ordering contract (for commit 8)
+//! # The ordering contract
 //!
 //! The native attach pass must run **before** the managed (C#) attach pass every
 //! frame, because the two share one [`PendingScriptFields`] map per entity and
@@ -23,15 +23,15 @@
 //!   ([`NATIVE_SCRIPT_NODE_NAMESPACE`]) from the managed lifecycle graph's
 //!   namespaces, so the two never share a node identity.
 //! - **Boot** also runs a one-time managed attach directly (not through the
-//!   schedule) in `project_boot`. Commit 8 must run the native attach pass over
+//!   schedule) in `project_boot`. The native attach pass runs over
 //!   the startup world *before* that boot-time managed attach, for the same
 //!   single-owner reason.
 //!
 //! Installing the system (marker + `upsert_exclusive_system`) and threading the
 //! [`NativeScriptRegistry`](crate::registry::NativeScriptRegistry) into it is
-//! commit 8's job; this module only supplies the identity and the phase.
+//! handled by the runtime boot wiring; this module supplies the identity and phase.
 //!
-//! # The stage-runner ordering contract (for commit 8)
+//! # The stage-runner ordering contract
 //!
 //! The three per-stage runners each run in their own phase, so intra-frame
 //! ordering between them - and against the attach pass - is fixed by phase alone
@@ -55,13 +55,10 @@
 //!   update runner is already started when the late runner sees it, so its first
 //!   `LateUpdate` fires this same frame.
 //!
-//! Ordering **against the managed runners** (the same-phase interleave when a
-//! world runs both native and C# scripts) is deliberately left to commit 8:
-//! native and managed each install under a distinct node key
+//! Native and managed runners install under distinct node keys
 //! ([`NATIVE_SCRIPT_NODE_NAMESPACE`] vs the managed `ACMG*` namespaces), so the
-//! two are orderable but not yet ordered. This module only pins the *phase* of
-//! each native runner; commit 8 chooses the relative order (e.g. native-before-
-//! managed, matching the attach pass) when it wires both into one schedule.
+//! two remain independently addressable. This module pins the *phase* of each
+//! native runner; runtime boot wiring defines the complete schedule.
 //!
 //! [`PendingScriptFields`]: acacia_scripting_core::PendingScriptFields
 
@@ -134,7 +131,7 @@ pub const fn native_script_late_update_key() -> ScheduleNodeKey {
     )
 }
 
-// --- Declared-access parallel nodes (commit 12) --------------------------
+// --- Declared-access parallel nodes --------------------------------------
 //
 // A *declared* script (one that carries a resolved `Access`) runs as its own
 // per-type, per-stage `Access`-carrying node the scheduler can dispatch
@@ -198,7 +195,7 @@ mod tests {
     #[test]
     fn runner_keys_are_stable_and_distinct() {
         // Each lifecycle system has its own node value within the one namespace;
-        // no two collide, so commit 8 installs four distinct schedule nodes.
+        // no two collide, so boot wiring installs four distinct schedule nodes.
         let keys = [
             native_script_attach_key(),
             native_script_update_key(),

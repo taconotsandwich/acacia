@@ -160,10 +160,9 @@ pub(crate) fn console_command_result_value(
 
 pub(crate) fn console_level_rank(level: &str) -> Option<u8> {
     match level {
-        "Verbose" => Some(0),
-        "Info" | "Log" => Some(1),
-        "Warn" | "Warning" => Some(2),
-        "Error" | "Assert" => Some(3),
+        "Info" => Some(1),
+        "Warn" => Some(2),
+        "Error" => Some(3),
         _ => None,
     }
 }
@@ -287,4 +286,20 @@ pub(crate) fn response_json(response: EditorHostResponse) -> String {
             r#"{{"value":null,"error":{{"kind":"HostFailure","message":"Failed to encode editor host response: {err}"}},"message":"","refresh_hints":[]}}"#
         )
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::console_level_rank;
+
+    #[test]
+    fn console_level_rank_accepts_only_canonical_levels() {
+        assert_eq!(console_level_rank("Info"), Some(1));
+        assert_eq!(console_level_rank("Warn"), Some(2));
+        assert_eq!(console_level_rank("Error"), Some(3));
+
+        for alias in ["Verbose", "Log", "Warning", "Assert"] {
+            assert_eq!(console_level_rank(alias), None, "accepted alias {alias}");
+        }
+    }
 }

@@ -14,7 +14,7 @@ use std::sync::Mutex;
 
 use super::*;
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields, FieldValue};
-use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_VERSION};
+use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_V1};
 use crate::callbacks::{Awake, OnEnable, Update};
 use crate::ctx::ScriptCtx;
 use crate::storage::register_script_components;
@@ -61,7 +61,7 @@ macro_rules! record {
 /// Register `records` through the host registry (no cross-language seam).
 fn registry_of(records: &[ScriptRecord]) -> NativeScriptRegistry {
     let manifest = ScriptManifest {
-        abi_version: SCRIPT_ABI_VERSION,
+        abi_version: SCRIPT_ABI_V1,
         record_count: records.len(),
         records: records.as_ptr(),
     };

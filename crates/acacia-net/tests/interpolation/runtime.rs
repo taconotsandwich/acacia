@@ -6,12 +6,20 @@ fn end_to_end_position_smoothes_over_3_ticks() {
     let mut server = make_server(&fabric, 7300);
     let mut client = make_client(&fabric, 7301);
 
-    client.world.resource::<Net>().connect(addr(7300)).unwrap();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(7300))
+        .unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s.world.resource::<Net>().connections().is_empty(),
+            |s, _c| !s
+                .world
+                .resource::<NetworkSession>()
+                .connections()
+                .is_empty(),
             50,
         ),
         "server never observed client connection"
@@ -142,11 +150,19 @@ fn standalone_interpolation_replaces_unacknowledged_pending_history() {
     let mut server = make_server(&fabric, 7310);
     let mut client = make_client(&fabric, 7311);
 
-    client.world.resource::<Net>().connect(addr(7310)).unwrap();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(7310))
+        .unwrap();
     assert!(pump_until(
         &mut server,
         &mut client,
-        |server, _client| !server.world.resource::<Net>().connections().is_empty(),
+        |server, _client| !server
+            .world
+            .resource::<NetworkSession>()
+            .connections()
+            .is_empty(),
         50,
     ));
 
@@ -201,7 +217,7 @@ fn standalone_interpolation_replaces_unacknowledged_pending_history() {
         .tick;
 
     assert!(newest_tick > tick_after_cap);
-    let connection = server.world.resource::<Net>().connections()[0];
+    let connection = server.world.resource::<NetworkSession>().connections()[0];
     let state = server
         .world
         .resource::<acacia_net::replication::ReplicationAcks>()
@@ -234,10 +250,14 @@ fn render_clock_advances_on_inbound_replication() {
     let mut server = make_server(&fabric, 7400);
     let mut client = make_client(&fabric, 7401);
 
-    client.world.resource::<Net>().connect(addr(7400)).unwrap();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(7400))
+        .unwrap();
     let _conn: Option<ConnectionId> = client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connections()
         .first()
         .copied();
@@ -246,7 +266,11 @@ fn render_clock_advances_on_inbound_replication() {
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s.world.resource::<Net>().connections().is_empty(),
+            |s, _c| !s
+                .world
+                .resource::<NetworkSession>()
+                .connections()
+                .is_empty(),
             50,
         ),
         "server never observed client connection"

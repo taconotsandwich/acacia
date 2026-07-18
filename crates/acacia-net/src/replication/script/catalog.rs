@@ -260,12 +260,6 @@ pub fn discover_script_replication_catalog(
                 "script requirement graph has no canonical metadata for type {script_type_id:#018x}"
             ))
         })?;
-        if entry.type_id != script_type_id {
-            return Err(ScriptReplicationError::InvalidMetadata(format!(
-                "script requirement graph names historical alias {script_type_id:#018x} instead of canonical type {:#018x}",
-                entry.type_id
-            )));
-        }
         let &(layout_id, network_schema_id) = validated_metadata
             .get(&script_type_id)
             .ok_or_else(|| {

@@ -2,7 +2,7 @@ use std::ffi::CStr;
 use std::panic::catch_unwind;
 use std::path::Path;
 
-use crate::abi::{LibManifest, LibMeta, ABI_VERSION};
+use crate::abi::{LibManifest, LibMeta, ABI_V1};
 use crate::dynamic::DynamicLibrary;
 use crate::error::DylibError;
 
@@ -34,9 +34,9 @@ pub(crate) fn load_library(
         })?;
 
     // Validate ABI version.
-    if manifest.abi_version != ABI_VERSION {
+    if manifest.abi_version != ABI_V1 {
         return Err(DylibError::AbiMismatch {
-            expected: ABI_VERSION,
+            expected: ABI_V1,
             got: manifest.abi_version,
         });
     }

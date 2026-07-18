@@ -117,20 +117,27 @@ fn thunk_keeps_defaults_for_unauthored_fields() {
 }
 
 #[test]
-fn empty_payload_is_ok_and_keeps_all_defaults() {
-    let (status, demo) = run_thunk(b"");
+fn v1_empty_table_is_ok_and_keeps_all_defaults() {
+    let (status, demo) = run_thunk(&tlv(""));
     assert!(status.is_ok());
     assert_eq!(demo, Demo::default());
 }
 
 #[test]
-fn null_payload_is_ok_and_keeps_all_defaults() {
+fn zero_byte_payload_is_rejected() {
+    let (status, demo) = run_thunk(b"");
+    assert_eq!(status, DeserializeStatus::INVALID_PAYLOAD);
+    assert_eq!(demo, Demo::default());
+}
+
+#[test]
+fn null_payload_is_rejected() {
     let mut demo = Demo::default();
     // SAFETY: a zero-length payload; the thunk never dereferences the null ptr.
     let status = unsafe {
         field_deserialize_thunk::<Demo>((&mut demo as *mut Demo).cast(), core::ptr::null(), 0)
     };
-    assert!(status.is_ok());
+    assert_eq!(status, DeserializeStatus::INVALID_PAYLOAD);
     assert_eq!(demo, Demo::default());
 }
 
@@ -152,7 +159,7 @@ fn wrong_typed_field_reports_field_type_mismatch() {
     assert_eq!(demo.speed, 1.0);
 }
 
-// ---- FieldValue::KIND and to_toml_value (Wave S commit 10) -----------------
+// ---- FieldValue::KIND and to_toml_value ------------------------------------
 
 #[test]
 fn field_kinds_match_their_types() {
@@ -324,8 +331,12 @@ fn default_fields_builder_serializes_a_defaults_table() {
 fn an_empty_default_fields_builder_yields_the_empty_slice() {
     let bytes = DefaultFieldsBuilder::new().finish();
     assert!(bytes.is_empty());
-    // An empty payload is a valid, empty table (every field keeps its Default).
-    assert!(AuthoredScriptFields::parse(bytes).unwrap().is_empty());
+    let table = std::str::from_utf8(bytes)
+        .expect("builder emits UTF-8 TOML")
+        .parse::<toml::Table>()
+        .expect("empty TOML table");
+    let payload = encode_toml_table(&table);
+    assert!(AuthoredScriptFields::parse(&payload).unwrap().is_empty());
 }
 
 // ---- Unsupported-type compile error (probe) --------------------------------

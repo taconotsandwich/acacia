@@ -4,23 +4,27 @@ use acacia_app::{App, DefaultPlugins};
 mod boot_data;
 #[path = "web/fetch.rs"]
 mod fetch;
+#[cfg(feature = "scripting")]
 #[path = "web/managed.rs"]
 mod managed;
 
+#[cfg(feature = "scripting")]
+use crate::pending_scripts::attach_pending_managed_scripts;
 #[cfg(feature = "acacia-storage")]
 use crate::persistence::configure_persistence;
+#[cfg(feature = "scripting")]
+use crate::retain_managed_pinvoke_exports;
 use crate::{
     asset_data::mount_asset_data_web,
     logging::init_logging,
-    pending_scripts::attach_pending_managed_scripts,
     plugins,
     project_time::configure_fixed_timestep,
-    retain_managed_pinvoke_exports,
     world_boot::{ensure_visible_world, load_startup_node_bytes},
     RuntimeConfig, RuntimeError,
 };
 
 use boot_data::load_web_boot_data;
+#[cfg(feature = "scripting")]
 use managed::{init_web_managed_scripts, install_web_script_metadata};
 
 #[wasm_bindgen::prelude::wasm_bindgen]
@@ -81,6 +85,16 @@ fn run_owned_web_boot<T>(
     }
 }
 
+#[cfg(not(feature = "scripting"))]
+fn reject_script_metadata_without_scripting(has_script_metadata: bool) -> Result<(), RuntimeError> {
+    if has_script_metadata {
+        return Err(RuntimeError::Web(
+            "web script metadata requires the `scripting` feature".to_string(),
+        ));
+    }
+    Ok(())
+}
+
 async fn build_web_app(
     config: RuntimeConfig,
     catalog: acacia_loader::BinaryCatalog,
@@ -90,7 +104,10 @@ async fn build_web_app(
     startup_node: Option<(String, Vec<u8>)>,
     canvas: &web_sys::HtmlCanvasElement,
 ) -> Result<(App, acacia_gpu::surface::Surface<'static>), RuntimeError> {
+    #[cfg(feature = "scripting")]
     retain_managed_pinvoke_exports();
+    #[cfg(not(feature = "scripting"))]
+    reject_script_metadata_without_scripting(script_metadata.is_some())?;
     let (gpu, primary_surface) = acacia_gpu::GpuDevice::new_async_with_html_canvas(
         canvas.clone(),
         canvas.width().max(1),
@@ -136,14 +153,16 @@ async fn build_web_app(
             tracing::warn!("{err}");
         }
 
-        if let Some((field_map, behavior_manifest)) = script_metadata {
-            install_web_script_metadata(app, &field_map, &behavior_manifest)?;
+        #[cfg(feature = "scripting")]
+        {
+            if let Some((field_map, behavior_manifest)) = script_metadata {
+                install_web_script_metadata(app, &field_map, &behavior_manifest)?;
+            }
+            let managed_scripts = init_web_managed_scripts(app)?;
+            if managed_scripts {
+                acacia_script_cs::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
+            }
         }
-        let managed_scripts = init_web_managed_scripts(app)?;
-        if managed_scripts {
-            acacia_script_cs::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
-        }
-
         if let Some((path, bytes)) = startup_node {
             load_startup_node_bytes(app, &path, &bytes)?;
             tracing::info!("loaded startup node {path}");
@@ -151,14 +170,17 @@ async fn build_web_app(
             tracing::info!("no startup node configured; starting default world");
         }
 
-        attach_pending_managed_scripts(&mut app.world);
-        // Node assets spawned at runtime (`World.Spawn` from a script) carry the
-        // same `PendingScriptFields` the boot pass above drains; drain again at end
-        // of frame via `PostRender` so their authored scripts attach too.
-        app.add_exclusive_system(
-            acacia_ecs::Phase::PostRender,
-            attach_pending_managed_scripts,
-        );
+        #[cfg(feature = "scripting")]
+        {
+            attach_pending_managed_scripts(&mut app.world);
+            // Node assets spawned at runtime (`World.Spawn` from a script) carry the
+            // same `PendingScriptFields` the boot pass above drains; drain again at end
+            // of frame via `PostRender` so their authored scripts attach too.
+            app.add_exclusive_system(
+                acacia_ecs::Phase::PostRender,
+                attach_pending_managed_scripts,
+            );
+        }
         ensure_visible_world(app);
         Ok(())
     })?;
@@ -320,5 +342,16 @@ mod tests {
         }
         assert_eq!(shutdowns.load(Ordering::SeqCst), 1);
         assert_eq!(drops.load(Ordering::SeqCst), 1);
+    }
+
+    #[cfg(not(feature = "scripting"))]
+    #[test]
+    fn scripting_off_web_boot_rejects_script_metadata() {
+        assert!(reject_script_metadata_without_scripting(false).is_ok());
+        assert!(matches!(
+            reject_script_metadata_without_scripting(true),
+            Err(RuntimeError::Web(message))
+                if message == "web script metadata requires the `scripting` feature"
+        ));
     }
 }

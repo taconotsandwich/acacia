@@ -57,7 +57,7 @@ fn catalog_requires_exact_committed_type_and_layout_sets() {
 }
 
 #[test]
-fn catalog_rejects_collapsed_script_metadata_identities() {
+fn catalog_rejects_duplicate_script_metadata_identities() {
     let entry = script_entry(SCRIPT_TYPE_ID, true);
     let types = type_map(std::slice::from_ref(&entry));
     let duplicate = FieldMapResource::from_entries(vec![entry.clone(), entry.clone()]);
@@ -65,17 +65,6 @@ fn catalog_rejects_collapsed_script_metadata_identities() {
         discover_script_replication_catalog(&duplicate, &types),
         Err(ScriptReplicationError::InvalidMetadata(message))
             if message.contains("repeats canonical type ID")
-    ));
-
-    let mut aliased = entry;
-    let second = script_entry(SCRIPT_TYPE_ID + 1, false);
-    aliased.type_aliases.push(second.type_id);
-    let types = type_map(&[aliased.clone(), second.clone()]);
-    let collision = FieldMapResource::from_entries(vec![aliased, second]);
-    assert!(matches!(
-        discover_script_replication_catalog(&collision, &types),
-        Err(ScriptReplicationError::InvalidMetadata(message))
-            if message.contains("also registered as an alias")
     ));
 }
 

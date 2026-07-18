@@ -8,17 +8,13 @@ fn named_field_map_loader_requires_exact_manifest_entries_including_fieldless_be
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let current_id = xxhash_rust::xxh64::xxh64(b"Game.Current", 0);
-    let legacy_id = xxhash_rust::xxh64::xxh64(b"Game.Legacy", 0);
     let fieldless_id = xxhash_rust::xxh64::xxh64(b"Game.Fieldless", 0);
-    let mut current = aliased_field_map_entry();
+    let mut current = strict_field_map_entry();
     current.type_id = current_id;
-    current.type_aliases.push(legacy_id);
-    current.type_aliases.sort_unstable();
     let fieldless = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: fieldless_id,
         layout_fingerprint: 0,
-        type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
         fields: vec![],
@@ -26,7 +22,7 @@ fn named_field_map_loader_requires_exact_manifest_entries_including_fieldless_be
         default_blob: vec![],
         dynamic_defaults: vec![],
     })
-    .expect("seal canonical v8 field-map fixture");
+    .expect("seal canonical v1 field-map fixture");
     std::fs::write(
         dir.join("field_map.bin"),
         build_field_map_bin(&[current, fieldless]),
@@ -46,17 +42,8 @@ fn named_field_map_loader_requires_exact_manifest_entries_including_fieldless_be
         map.get_by_name("Game.Fieldless").unwrap().type_id,
         fieldless_id
     );
-    assert_eq!(map.get_by_id(2).unwrap().type_id, current_id);
-    assert!(map.get_by_name("Game.Legacy").is_none());
-    assert_eq!(
-        map.canonical_name_for_authored("Game.Current"),
-        Some("Game.Current")
-    );
-    assert_eq!(
-        map.canonical_name_for_authored("Game.Legacy"),
-        Some("Game.Current")
-    );
-    assert_eq!(map.canonical_name_for_authored("Game.Unknown"), None);
+    assert!(map.get_by_id(2).is_none());
+    assert!(map.get_by_name("Game.Unknown").is_none());
     map.validate_canonical_registrations([
         ("Game.Current", current_id),
         ("Game.Fieldless", fieldless_id),
@@ -96,7 +83,7 @@ fn named_field_map_loader_requires_exact_manifest_entries_including_fieldless_be
     std::fs::write(
         dir.join("behavior_manifest.json"),
         format!(
-            r#"{{"schemaVersion":1,"behaviors":[{{"fullName":"Game.Current","typeId":{current_id}}},{{"fullName":"Game.Fieldless","typeId":{fieldless_id}}},{{"fullName":"Game.AliasCollision","typeId":2}}]}}"#
+            r#"{{"schemaVersion":1,"behaviors":[{{"fullName":"Game.Current","typeId":{current_id}}},{{"fullName":"Game.Fieldless","typeId":{fieldless_id}}},{{"fullName":"Game.Collision","typeId":2}}]}}"#
         ),
     )
     .unwrap();
@@ -158,7 +145,6 @@ fn parse_single_entry() {
         network_schema_id: 0,
         type_id: 0xDEADBEEF,
         layout_fingerprint: 0,
-        type_aliases: vec![],
         blob_size: 8,
         blob_alignment: 4,
         fields: vec![
@@ -167,21 +153,19 @@ fn parse_single_entry() {
                 type_tag: 0,
                 ecs_offset: 0,
                 name: "Speed".to_owned(),
-                aliases: vec![],
             },
             FieldEntry {
                 replication: ReplicationPolicy::replicated(true),
                 type_tag: 1,
                 ecs_offset: 4,
                 name: "Health".to_owned(),
-                aliases: vec![],
             },
         ],
         dynamic_fields: Vec::new(),
         default_blob,
         dynamic_defaults: Vec::new(),
     })
-    .expect("seal canonical v8 field-map fixture");
+    .expect("seal canonical v1 field-map fixture");
     let data = build_field_map_bin(std::slice::from_ref(&entry));
     let parsed = parse_field_map(&data).unwrap();
     assert_eq!(parsed.script_types.len(), 1);
@@ -194,7 +178,6 @@ fn parse_dynamic_fields() {
         network_schema_id: 0,
         type_id: 0xD1A,
         layout_fingerprint: 0,
-        type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
@@ -209,7 +192,6 @@ fn parse_dynamic_fields() {
                 key_tag: 0,
                 value_tag: DYNAMIC_TAG_STRING,
                 name: "LabelEmpty".to_owned(),
-                aliases: vec![],
             },
             DynamicFieldEntry {
                 replication: Default::default(),
@@ -221,7 +203,6 @@ fn parse_dynamic_fields() {
                 key_tag: 0,
                 value_tag: DYNAMIC_TAG_STRING,
                 name: "LabelNull".to_owned(),
-                aliases: vec![],
             },
             DynamicFieldEntry {
                 replication: Default::default(),
@@ -233,7 +214,6 @@ fn parse_dynamic_fields() {
                 key_tag: 0,
                 value_tag: 0,
                 name: "ScoresEmpty".to_owned(),
-                aliases: vec![],
             },
             DynamicFieldEntry {
                 replication: Default::default(),
@@ -245,7 +225,6 @@ fn parse_dynamic_fields() {
                 key_tag: 0,
                 value_tag: 0,
                 name: "ScoresNull".to_owned(),
-                aliases: vec![],
             },
         ],
         default_blob: Vec::new(),
@@ -268,15 +247,15 @@ fn parse_dynamic_fields() {
             },
         ],
     })
-    .expect("seal canonical v8 field-map fixture");
+    .expect("seal canonical v1 field-map fixture");
     let data = build_field_map_bin(std::slice::from_ref(&entry));
     let parsed = parse_field_map(&data).unwrap();
     assert_eq!(parsed.script_types, vec![entry]);
 }
 
 #[test]
-fn field_map_v8_parses_math_collection_declaration_defaults() {
-    assert_eq!(VERSION, 8);
+fn field_map_v1_parses_math_collection_declaration_defaults() {
+    assert_eq!(FIELD_MAP_V1, 1);
     let mut default = 1i32.to_le_bytes().to_vec();
     for component in [1.25f32, -2.5, 3.75] {
         default.extend_from_slice(&component.to_le_bytes());
@@ -285,7 +264,6 @@ fn field_map_v8_parses_math_collection_declaration_defaults() {
         network_schema_id: 0,
         type_id: 0x0A7A,
         layout_fingerprint: 0,
-        type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
@@ -299,7 +277,6 @@ fn field_map_v8_parses_math_collection_declaration_defaults() {
             key_tag: 0,
             value_tag: 0,
             name: "Positions".to_owned(),
-            aliases: vec![],
         }],
         default_blob: Vec::new(),
         dynamic_defaults: vec![DynamicFieldDefault {
@@ -307,7 +284,7 @@ fn field_map_v8_parses_math_collection_declaration_defaults() {
             bytes: default,
         }],
     })
-    .expect("seal canonical v8 field-map fixture");
+    .expect("seal canonical v1 field-map fixture");
 
     let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
     assert_eq!(parsed.script_types, vec![entry]);
@@ -319,7 +296,6 @@ fn field_map_rejects_malformed_math_collection_declaration_defaults() {
         network_schema_id: 0,
         type_id: 0x0A7B,
         layout_fingerprint: 0,
-        type_aliases: vec![],
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
@@ -333,7 +309,6 @@ fn field_map_rejects_malformed_math_collection_declaration_defaults() {
             key_tag: 0,
             value_tag: 0,
             name: "Positions".to_owned(),
-            aliases: vec![],
         }],
         default_blob: Vec::new(),
         dynamic_defaults: vec![DynamicFieldDefault {
@@ -341,7 +316,7 @@ fn field_map_rejects_malformed_math_collection_declaration_defaults() {
             bytes: 0i32.to_le_bytes().to_vec(),
         }],
     })
-    .expect("seal canonical v8 field-map fixture");
+    .expect("seal canonical v1 field-map fixture");
     let data = replace_single_entry_defaults(
         build_field_map_bin(&[entry]),
         r#"{"Positions":[[1.0,2.0]]}"#,
@@ -368,7 +343,6 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
                 key_tag: 0,
                 value_tag: UNSUPPORTED_TAG,
                 name: "Scalar".to_owned(),
-                aliases: vec![],
             },
             serde_json::Value::Null,
             "unsupported tag 23",
@@ -384,7 +358,6 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
                 key_tag: 0,
                 value_tag: 0,
                 name: "Array".to_owned(),
-                aliases: vec![],
             },
             serde_json::Value::Null,
             "unsupported tag 23",
@@ -400,7 +373,6 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
                 key_tag: 0,
                 value_tag: 0,
                 name: "List".to_owned(),
-                aliases: vec![],
             },
             serde_json::json!([]),
             "unsupported tag 23",
@@ -416,7 +388,6 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
                 key_tag: UNSUPPORTED_TAG,
                 value_tag: DYNAMIC_TAG_I32,
                 name: "DictionaryKey".to_owned(),
-                aliases: vec![],
             },
             serde_json::Value::Null,
             "unsupported dictionary key tag 23",
@@ -432,7 +403,6 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
                 key_tag: DYNAMIC_TAG_I32,
                 value_tag: UNSUPPORTED_TAG,
                 name: "DictionaryValue".to_owned(),
-                aliases: vec![],
             },
             serde_json::json!([]),
             "unsupported tag 23",
@@ -448,7 +418,6 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
                 key_tag: 0,
                 value_tag: 0,
                 name: "Set".to_owned(),
-                aliases: vec![],
             },
             serde_json::Value::Null,
             "unsupported tag 23",
@@ -478,7 +447,6 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
             key_tag: DYNAMIC_TAG_I32,
             value_tag: DYNAMIC_TAG_STRING,
             name: "Scalar".to_owned(),
-            aliases: vec![],
         },
         DynamicFieldEntry {
             replication: Default::default(),
@@ -490,7 +458,6 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
             key_tag: DYNAMIC_TAG_I32,
             value_tag: DYNAMIC_TAG_I32,
             name: "Array".to_owned(),
-            aliases: vec![],
         },
         DynamicFieldEntry {
             replication: Default::default(),
@@ -502,7 +469,6 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
             key_tag: DYNAMIC_TAG_I32,
             value_tag: DYNAMIC_TAG_I32,
             name: "List".to_owned(),
-            aliases: vec![],
         },
         DynamicFieldEntry {
             replication: Default::default(),
@@ -514,7 +480,6 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
             key_tag: DYNAMIC_TAG_VECTOR2,
             value_tag: DYNAMIC_TAG_QUATERNION,
             name: "Dictionary".to_owned(),
-            aliases: vec![],
         },
         DynamicFieldEntry {
             replication: Default::default(),
@@ -526,7 +491,6 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
             key_tag: DYNAMIC_TAG_I32,
             value_tag: DYNAMIC_TAG_I32,
             name: "Set".to_owned(),
-            aliases: vec![],
         },
     ];
 
@@ -557,7 +521,6 @@ fn field_map_rejects_reference_tags_as_dictionary_keys() {
             key_tag,
             value_tag: DYNAMIC_TAG_QUATERNION,
             name: "References".to_owned(),
-            aliases: vec![],
         };
         let error = parse_field_map(&build_single_dynamic_field_map(
             &field,
@@ -578,7 +541,6 @@ fn field_map_rejects_reference_tags_as_dictionary_keys() {
         key_tag: FIELD_TAG_REFERENCE_RID,
         value_tag: DYNAMIC_TAG_I32,
         name: "RidKeys".into(),
-        aliases: vec![],
     };
     assert!(parse_field_map(&build_single_dynamic_field_map(
         &rid_key,

@@ -345,7 +345,7 @@ mod tests {
     impl crate::core::message::NetMessage for Ping {
         const COMPRESS: bool = false;
         fn type_id() -> MessageTypeId {
-            MessageTypeId::from_path("acacia_net::core::codec::tests", "Ping", 0)
+            MessageTypeId::from_path("acacia_net::core::codec::tests", "Ping")
         }
         fn type_name() -> &'static str {
             "Ping"
@@ -432,7 +432,7 @@ mod tests {
     impl crate::core::message::NetMessage for Bulk {
         const COMPRESS: bool = false;
         fn type_id() -> MessageTypeId {
-            MessageTypeId::from_path("acacia_net::core::codec::tests", "Bulk", 0)
+            MessageTypeId::from_path("acacia_net::core::codec::tests", "Bulk")
         }
         fn type_name() -> &'static str {
             "Bulk"
@@ -450,7 +450,7 @@ mod tests {
         const COMPRESS: bool = true;
 
         fn type_id() -> MessageTypeId {
-            MessageTypeId::from_path("acacia_net::core::codec::tests", "CompressedBulk", 0)
+            MessageTypeId::from_path("acacia_net::core::codec::tests", "CompressedBulk")
         }
 
         fn type_name() -> &'static str {

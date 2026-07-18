@@ -37,7 +37,7 @@ struct PlayerInput {
 
 impl NetMessage for PlayerInput {
     fn type_id() -> MessageTypeId {
-        MessageTypeId::from_path("test::prediction", "PlayerInput", 0)
+        MessageTypeId::from_path("test::prediction", "PlayerInput")
     }
     fn type_name() -> &'static str {
         "PlayerInput"
@@ -51,7 +51,7 @@ struct PlayerState {
 
 impl NetMessage for PlayerState {
     fn type_id() -> MessageTypeId {
-        MessageTypeId::from_path("test::prediction", "PlayerState", 0)
+        MessageTypeId::from_path("test::prediction", "PlayerState")
     }
     fn type_name() -> &'static str {
         "PlayerState"

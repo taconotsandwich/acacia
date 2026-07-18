@@ -308,15 +308,6 @@ pub enum ReferenceTableError {
         field_name: String,
     },
     #[error(
-        "Reference type {owner_type_id:#018x} dynamic field {field_name:?} appears through both {first:?} and {second:?}"
-    )]
-    DynamicFieldAliasConflict {
-        owner_type_id: u64,
-        field_name: String,
-        first: String,
-        second: String,
-    },
-    #[error(
         "{owner_kind:?} type {owner_type_id:#018x} payload is missing dynamic field {field_name:?}"
     )]
     MissingDynamicField {

@@ -10,7 +10,7 @@ use std::alloc::alloc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
-use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_VERSION};
+use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_V1};
 
 /// A no-callback record for `T` built from the crate's real production thunks.
 fn record<T: Default + Clone>(name: &'static str) -> ScriptRecord {
@@ -27,7 +27,7 @@ fn record<T: Default + Clone>(name: &'static str) -> ScriptRecord {
 
 fn manifest(records: &[ScriptRecord]) -> ScriptManifest {
     ScriptManifest {
-        abi_version: SCRIPT_ABI_VERSION,
+        abi_version: SCRIPT_ABI_V1,
         record_count: records.len(),
         records: records.as_ptr(),
     }

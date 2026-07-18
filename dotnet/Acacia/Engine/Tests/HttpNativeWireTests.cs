@@ -34,19 +34,6 @@ public sealed class HttpNativeWireTests
     }
 
     [Fact]
-    public void RequestFrame_RejectsTheRetiredVersionWithoutFallback()
-    {
-        byte[] frame = CreateRequestFrame();
-        frame[4] = 1;
-
-        Assert.Throws<InvalidDataException>(() => HttpNativeWire.DecodeRequest(
-            frame,
-            expectedGeneration: 9,
-            expectedRequestId: 17,
-            new HttpServerOptions()));
-    }
-
-    [Fact]
     public void ResponseHeaderFrame_HasLockedLittleEndianLayout()
     {
         byte[] frame = HttpNativeWire.EncodeResponseHeaders(
@@ -294,7 +281,7 @@ public sealed class HttpNativeWireTests
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
         writer.Write("AHRQ"u8);
-        writer.Write((ushort)2);
+        writer.Write((ushort)1);
         writer.Write((byte)0);
         writer.Write((byte)0);
         writer.Write((ulong)9);

@@ -9,7 +9,6 @@ fn attach_preserves_disabled_pending_attachment_state() {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
             network_schema_id: 0,
-            type_aliases: Vec::new(),
             blob_size: 0,
             blob_alignment: 1,
             fields: Vec::new(),
@@ -53,7 +52,6 @@ fn attach_seeds_fixed_defaults_before_partial_toml_overlay() {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
             network_schema_id: 0,
-            type_aliases: vec![],
             blob_size: 8,
             blob_alignment: 4,
             fields: vec![
@@ -62,21 +60,19 @@ fn attach_seeds_fixed_defaults_before_partial_toml_overlay() {
                     replication: Default::default(),
                     ecs_offset: 0,
                     name: "speed".to_string(),
-                    aliases: vec![],
                 },
                 FieldEntry {
                     type_tag: 1,
                     replication: Default::default(),
                     ecs_offset: 4,
                     name: "health".to_string(),
-                    aliases: vec![],
                 },
             ],
             dynamic_fields: Vec::new(),
             default_blob,
             dynamic_defaults: Vec::new(),
         })
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v1 field-map fixture"),
     ]));
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
@@ -111,7 +107,6 @@ fn attach_parses_authored_toml_even_when_its_length_matches_blob_size() {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
             network_schema_id: 0,
-            type_aliases: vec![],
             blob_size: 12,
             blob_alignment: 4,
             fields: vec![FieldEntry {
@@ -119,13 +114,12 @@ fn attach_parses_authored_toml_even_when_its_length_matches_blob_size() {
                 replication: Default::default(),
                 ecs_offset: 0,
                 name: "speed".to_string(),
-                aliases: vec![],
             }],
             dynamic_fields: Vec::new(),
             default_blob: vec![0; 12],
             dynamic_defaults: Vec::new(),
         })
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v1 field-map fixture"),
     ]));
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
@@ -159,7 +153,6 @@ fn attach_uses_explicit_materialized_blob_origin_verbatim() {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
             network_schema_id: 0,
-            type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
@@ -167,13 +160,12 @@ fn attach_uses_explicit_materialized_blob_origin_verbatim() {
                 replication: Default::default(),
                 ecs_offset: 0,
                 name: "speed".to_string(),
-                aliases: vec![],
             }],
             dynamic_fields: Vec::new(),
             default_blob: 12.5f32.to_le_bytes().to_vec(),
             dynamic_defaults: Vec::new(),
         })
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v1 field-map fixture"),
     ]));
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
@@ -204,7 +196,6 @@ fn failed_materialized_attach_is_atomic_and_retry_succeeds() {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
             network_schema_id: 0,
-            type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
@@ -212,13 +203,12 @@ fn failed_materialized_attach_is_atomic_and_retry_succeeds() {
                 replication: Default::default(),
                 ecs_offset: 0,
                 name: "speed".to_string(),
-                aliases: vec![],
             }],
             dynamic_fields: Vec::new(),
             default_blob: 12.5f32.to_le_bytes().to_vec(),
             dynamic_defaults: Vec::new(),
         })
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v1 field-map fixture"),
     ]));
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
@@ -262,7 +252,6 @@ fn invalid_authored_fixed_fields_fail_atomically_and_can_be_retried() {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
             network_schema_id: 0,
-            type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
@@ -270,13 +259,12 @@ fn invalid_authored_fixed_fields_fail_atomically_and_can_be_retried() {
                 replication: Default::default(),
                 ecs_offset: 0,
                 name: "count".to_string(),
-                aliases: vec![],
             }],
             dynamic_fields: Vec::new(),
             default_blob: 42i32.to_le_bytes().to_vec(),
             dynamic_defaults: Vec::new(),
         })
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v1 field-map fixture"),
     ]));
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
     PendingScriptFields::register(&mut world);

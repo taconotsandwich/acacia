@@ -244,9 +244,6 @@ public static class World
             ((Node2D)node).Transform2D.SetWorldTransform(pose2D.Position, pose2D.Rotation, pose2D.Scale);
         else if (options.Pose3D is { } pose3D)
             ((Node3D)node).Transform3D.SetWorldPose(pose3D);
-        else if (options.WorldPose is { } worldPose)
-            ((Node3D)node).Transform3D.SetWorldPose(worldPose);
-
         if (options.Parent != null)
             node.Reparent(
                 options.Parent,

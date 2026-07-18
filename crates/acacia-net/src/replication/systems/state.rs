@@ -101,8 +101,6 @@ impl ReplicationState {
 
 impl Resource for ReplicationState {}
 
-pub type EncodeFullCache = ReplicationState;
-
 #[derive(Debug, Clone, Copy)]
 pub struct ReplicationBudgets {
     pub max_pending_entries_per_connection: usize,

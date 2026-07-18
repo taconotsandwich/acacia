@@ -8,7 +8,7 @@ fn session_log_records_and_replays_exact_responses() {
     let mut log = SessionReplayLog::new();
     let outcome = record_session_line(
         &mut host,
-        r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#,
+        r#"{"protocolVersion":1,"api":"Acacia.Editor.Headless.Snapshot"}"#,
         0,
         &mut log,
     );
@@ -47,7 +47,7 @@ fn session_replay_detects_response_mismatches() {
     let mut log = SessionReplayLog::new();
     log.push(
         0,
-        r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#,
+        r#"{"protocolVersion":1,"api":"Acacia.Editor.Headless.Snapshot"}"#,
         r#"{"value":"tampered","error":null,"message":"","refreshHints":[]}"#,
     );
 
@@ -64,8 +64,16 @@ fn session_replay_detects_response_mismatches() {
 #[test]
 fn session_replay_enforces_step_and_payload_limits() {
     let mut log = SessionReplayLog::new();
-    log.push(0, r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#, "{}");
-    log.push(1, r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#, "{}");
+    log.push(
+        0,
+        r#"{"protocolVersion":1,"api":"Acacia.Editor.Headless.Snapshot"}"#,
+        "{}",
+    );
+    log.push(
+        1,
+        r#"{"protocolVersion":1,"api":"Acacia.Editor.Headless.Snapshot"}"#,
+        "{}",
+    );
 
     let too_few_steps = SessionReplayOptions {
         max_steps: 1,
@@ -84,7 +92,8 @@ fn session_replay_enforces_step_and_payload_limits() {
 #[test]
 fn session_replay_rejects_version_mismatches() {
     let mut format_log = SessionReplayLog::new();
-    format_log.format_version = SESSION_LOG_FORMAT_VERSION + 1;
+    format_log.format_version = u64::MAX;
+    assert!(format_log.to_json_lines().is_err());
     assert!(replay_session_log(
         &mut EditorHost::new(),
         &format_log,
@@ -94,7 +103,8 @@ fn session_replay_rejects_version_mismatches() {
     .contains("unsupported session replay log format"));
 
     let mut protocol_log = SessionReplayLog::new();
-    protocol_log.protocol_version = "1900-01-01".to_string();
+    protocol_log.protocol_version = u64::MAX;
+    assert!(protocol_log.to_json_lines().is_err());
     assert!(replay_session_log(
         &mut EditorHost::new(),
         &protocol_log,
@@ -104,7 +114,8 @@ fn session_replay_rejects_version_mismatches() {
     .contains("protocol version"));
 
     let mut schema_log = SessionReplayLog::new();
-    schema_log.route_schema_version = crate::host::EDITOR_ROUTE_SCHEMA_VERSION + 1;
+    schema_log.route_schema_version = u64::MAX;
+    assert!(schema_log.to_json_lines().is_err());
     assert!(replay_session_log(
         &mut EditorHost::new(),
         &schema_log,
@@ -121,29 +132,51 @@ fn session_replay_rejects_corrupt_or_truncated_logs() {
         .contains("empty"));
     assert!(SessionReplayLog::from_json_lines(r#"{"type":"entry"}"#)
         .unwrap_err()
-        .contains("must start with a header"));
+        .contains("invalid session replay header JSON"));
     assert!(SessionReplayLog::from_json_lines("not json")
         .unwrap_err()
         .contains("invalid session replay header JSON"));
     assert!(SessionReplayLog::from_json_lines(
-        r#"{"type":"header","formatVersion":1,"protocolVersion":"2026-06-18","routeSchemaVersion":1}
+        r#"{"type":"header","formatVersion":1,"protocolVersion":1,"routeSchemaVersion":1}
 {"type":"entry","step":0,"request":"{}"}"#
     )
     .unwrap_err()
-    .contains("missing response"));
+    .contains("missing field `response`"));
     assert!(SessionReplayLog::from_json_lines(
-        r#"{"type":"header","formatVersion":1,"protocolVersion":"2026-06-18","routeSchemaVersion":1}
+        r#"{"type":"header","formatVersion":1,"protocolVersion":1,"routeSchemaVersion":1}
 {"type":"footer"}"#
     )
     .unwrap_err()
-    .contains("non-entry record"));
+    .contains("invalid session replay entry JSON"));
+}
+
+#[test]
+fn session_replay_parser_requires_the_exact_v1_record_shapes() {
+    for input in [
+        r#"{"type":"header","formatVersion":1,"protocolVersion":1,"routeSchemaVersion":1,"extra":true}"#,
+        r#"{"type":"header","formatVersion":1,"protocolVersion":1,"routeSchemaVersion":1}
+{"type":"entry","step":0,"request":"{}","response":"{}","extra":true}"#,
+        r#"{"type":"header","formatVersion":18446744073709551615,"protocolVersion":1,"routeSchemaVersion":1}"#,
+    ] {
+        assert!(SessionReplayLog::from_json_lines(input).is_err());
+    }
 }
 
 #[test]
 fn session_replay_rejects_out_of_order_steps() {
     let mut log = SessionReplayLog::new();
-    log.push(0, r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#, "{}");
-    log.push(9, r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#, "{}");
+    log.push(
+        0,
+        r#"{"protocolVersion":1,"api":"Acacia.Editor.Headless.Snapshot"}"#,
+        "{}",
+    );
+    log.push(
+        9,
+        r#"{"protocolVersion":1,"api":"Acacia.Editor.Headless.Snapshot"}"#,
+        "{}",
+    );
+
+    assert!(log.to_json_lines().is_err());
 
     let error = replay_session_log(
         &mut EditorHost::new(),
@@ -159,7 +192,7 @@ fn non_strict_session_replay_still_reports_mismatches() {
     let mut log = SessionReplayLog::new();
     log.push(
         0,
-        r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#,
+        r#"{"protocolVersion":1,"api":"Acacia.Editor.Headless.Snapshot"}"#,
         r#"{"value":"tampered","error":null,"message":"","refreshHints":[]}"#,
     );
 

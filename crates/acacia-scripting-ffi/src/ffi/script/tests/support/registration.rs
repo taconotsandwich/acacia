@@ -5,7 +5,6 @@ pub(crate) fn fixed_i32_field_map_entry(name: &str, field_name: &str) -> FieldBl
         type_id: xxhash_rust::xxh64::xxh64(name.as_bytes(), 0),
         layout_fingerprint: 0,
         network_schema_id: 0,
-        type_aliases: Vec::new(),
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
@@ -13,7 +12,6 @@ pub(crate) fn fixed_i32_field_map_entry(name: &str, field_name: &str) -> FieldBl
             replication: Default::default(),
             ecs_offset: 0,
             name: field_name.to_owned(),
-            aliases: Vec::new(),
         }],
         dynamic_fields: Vec::new(),
         default_blob: vec![0; 4],

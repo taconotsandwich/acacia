@@ -55,8 +55,8 @@ impl Resource for NativeTeardownObserverInstalled {}
 /// Register the native script-teardown despawn observer on `world` (idempotent).
 ///
 /// The observer captures the shared `registry` so it can resolve each despawned
-/// entity's script columns and their `OnDisable`/`OnDestroy` thunks. Commit 8
-/// calls this once at boot, alongside the managed teardown observer.
+/// entity's script columns and their `OnDisable`/`OnDestroy` thunks. Boot wiring
+/// calls this alongside the managed teardown observer.
 pub fn install_native_script_teardown_observer(
     world: &mut World,
     registry: Arc<NativeScriptRegistry>,

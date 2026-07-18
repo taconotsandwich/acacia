@@ -20,22 +20,18 @@ fn aggregate_layout() -> Vec<AggregateLeaf> {
         AggregateLeaf {
             path: "Number".to_owned(),
             tag: DYNAMIC_TAG_I32,
-            aliases: vec![],
         },
         AggregateLeaf {
             path: "Nested.Weight".to_owned(),
             tag: DYNAMIC_TAG_F32,
-            aliases: vec![],
         },
         AggregateLeaf {
             path: "Nested.Target".to_owned(),
             tag: FIELD_TAG_NODE_REF,
-            aliases: vec![],
         },
         AggregateLeaf {
             path: "Label".to_owned(),
             tag: DYNAMIC_TAG_STRING,
-            aliases: vec![],
         },
     ]
 }
@@ -53,7 +49,7 @@ fn aggregate_value(number: i64, weight: f64, target: &str, label: &str) -> toml:
 }
 
 #[test]
-fn field_map_v8_round_trips_aggregate_role_layouts_and_defaults() {
+fn field_map_v1_round_trips_aggregate_role_layouts_and_defaults() {
     let target = "12345678-1234-5678-9abc-def012345678";
     let field = DynamicFieldEntry {
         replication: Default::default(),
@@ -61,7 +57,6 @@ fn field_map_v8_round_trips_aggregate_role_layouts_and_defaults() {
         key_layout: vec![AggregateLeaf {
             path: "Code".to_owned(),
             tag: DYNAMIC_TAG_I32,
-            aliases: vec![],
         }],
         value_layout: aggregate_layout(),
         kind: DynamicFieldKind::Dictionary,
@@ -69,7 +64,6 @@ fn field_map_v8_round_trips_aggregate_role_layouts_and_defaults() {
         key_tag: DYNAMIC_TAG_AGGREGATE,
         value_tag: DYNAMIC_TAG_AGGREGATE,
         name: "Lookup".to_owned(),
-        aliases: vec![],
     };
     let defaults = serde_json::json!([[
         {"Code": 7},
@@ -114,11 +108,10 @@ fn field_map_v8_round_trips_aggregate_role_layouts_and_defaults() {
 }
 
 #[test]
-fn field_map_v8_rejects_malformed_aggregate_layout_contracts() {
+fn field_map_v1_rejects_malformed_aggregate_layout_contracts() {
     let leaf = AggregateLeaf {
         path: "Value".to_owned(),
         tag: DYNAMIC_TAG_I32,
-        aliases: vec![],
     };
     let cases = [
         (
@@ -136,7 +129,6 @@ fn field_map_v8_rejects_malformed_aggregate_layout_contracts() {
             vec![AggregateLeaf {
                 path: "".to_owned(),
                 tag: DYNAMIC_TAG_I32,
-                aliases: vec![],
             }],
             "invalid canonical path",
         ),
@@ -150,7 +142,6 @@ fn field_map_v8_rejects_malformed_aggregate_layout_contracts() {
             vec![AggregateLeaf {
                 path: "Nested".to_owned(),
                 tag: DYNAMIC_TAG_AGGREGATE,
-                aliases: vec![],
             }],
             "unsupported scalar tag 19",
         ),
@@ -160,12 +151,10 @@ fn field_map_v8_rejects_malformed_aggregate_layout_contracts() {
                 AggregateLeaf {
                     path: "Nested".to_owned(),
                     tag: DYNAMIC_TAG_I32,
-                    aliases: vec![],
                 },
                 AggregateLeaf {
                     path: "Nested.Value".to_owned(),
                     tag: DYNAMIC_TAG_F32,
-                    aliases: vec![],
                 },
             ],
             "prefix collision",
@@ -183,7 +172,6 @@ fn field_map_v8_rejects_malformed_aggregate_layout_contracts() {
             key_tag: 0,
             value_tag: tag,
             name: "Aggregate".to_owned(),
-            aliases: vec![],
         };
         let error = parse_field_map(&build_single_dynamic_field_map(
             &field,
@@ -209,7 +197,6 @@ fn aggregate_toml_accepts_nested_tables_and_emits_canonical_dotted_tables() {
         key_tag: 0,
         value_tag: 0,
         name: "Values".to_owned(),
-        aliases: vec![],
     };
     let target = "12345678-1234-5678-9abc-def012345678";
     let nested = toml::Value::Table(toml::Table::from_iter([
@@ -249,7 +236,6 @@ fn aggregate_hash_normalization_canonicalizes_float_zero_and_nan() {
         element_layout: vec![AggregateLeaf {
             path: "Value".to_owned(),
             tag: DYNAMIC_TAG_F32,
-            aliases: vec![],
         }],
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -258,7 +244,6 @@ fn aggregate_hash_normalization_canonicalizes_float_zero_and_nan() {
         key_tag: 0,
         value_tag: 0,
         name: "Values".to_owned(),
-        aliases: vec![],
     };
     let aggregate = |value| {
         toml::Value::Table(toml::Table::from_iter([(
@@ -290,22 +275,18 @@ fn aggregate_wire_validation_rejects_noncanonical_and_malformed_leaves() {
         AggregateLeaf {
             path: "Number".to_owned(),
             tag: DYNAMIC_TAG_F32,
-            aliases: vec![],
         },
         AggregateLeaf {
             path: "Enabled".to_owned(),
             tag: DYNAMIC_TAG_BOOL,
-            aliases: vec![],
         },
         AggregateLeaf {
             path: "Label".to_owned(),
             tag: DYNAMIC_TAG_STRING,
-            aliases: vec![],
         },
         AggregateLeaf {
             path: "CodeUnit".to_owned(),
             tag: DYNAMIC_TAG_CHAR,
-            aliases: vec![],
         },
     ];
     let aggregate = |float_bits: u32, boolean: u8, string_length: i32, text: &[u8]| {
@@ -358,7 +339,6 @@ fn aggregate_wire_validation_rejects_noncanonical_and_malformed_leaves() {
         key_tag: 0,
         value_tag: 0,
         name: "Values".to_owned(),
-        aliases: vec![],
         element_layout: layout.clone(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -390,7 +370,6 @@ fn fixed_aggregate_leaves_accept_authored_nested_tables() {
         type_tag: DYNAMIC_TAG_I32,
         ecs_offset: 0,
         name: "Stats.Nested.Count".to_owned(),
-        aliases: vec![],
     }];
     let authored: toml::Table = toml::from_str(
         r#"
@@ -414,7 +393,6 @@ fn aggregate_node_refs_remap_in_dictionary_keys_and_values() {
     let layout = vec![AggregateLeaf {
         path: "Nested.Target".to_owned(),
         tag: FIELD_TAG_NODE_REF,
-        aliases: vec![],
     }];
     let field = DynamicFieldEntry {
         replication: Default::default(),
@@ -426,7 +404,6 @@ fn aggregate_node_refs_remap_in_dictionary_keys_and_values() {
         key_tag: DYNAMIC_TAG_AGGREGATE,
         value_tag: DYNAMIC_TAG_AGGREGATE,
         name: "Lookup".to_owned(),
-        aliases: vec![],
     };
     let role = || {
         toml::Value::Table(toml::Table::from_iter([(
@@ -475,7 +452,6 @@ fn aggregate_node_refs_remap_in_dictionary_keys_and_values() {
         key_tag: DYNAMIC_TAG_STRING,
         value_tag: FIELD_TAG_NODE_REF,
         name: "Direct".to_owned(),
-        aliases: vec![],
     };
     let mut string_keyed = toml::Value::Table(toml::Table::from_iter([(
         "target".to_owned(),

@@ -1,4 +1,4 @@
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 use acacia_app::App;
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
@@ -73,16 +73,6 @@ pub(crate) fn run_registered_script_dispatch_scope(
         accepted,
         "ScriptDispatchScope rejected an applied managed user mutation"
     );
-    Ok(())
-}
-
-/// No-op managed-script loader for scripting-stripped runtimes: with the C#
-/// host compiled out there is nothing to host, so boot simply skips it.
-#[cfg(all(not(target_arch = "wasm32"), not(feature = "scripting")))]
-pub(crate) fn load_managed_scripts(
-    _app: &mut App,
-    _data_dir: &std::path::Path,
-) -> Result<(), String> {
     Ok(())
 }
 

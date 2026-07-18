@@ -180,7 +180,7 @@ fn incompatible_alpn_is_rejected_during_real_handshake() {
     let trust = development.client_trust();
     let mut rustls_cfg =
         make_rustls_client_config_with_trust(&trust).expect("rustls client config");
-    rustls_cfg.alpn_protocols = vec![b"acacia-game/2".to_vec()];
+    rustls_cfg.alpn_protocols = vec![b"acacia-game/unsupported".to_vec()];
     let client_cfg = wrap_client_config(rustls_cfg).expect("quinn client config");
     let client = QuicTransport::client_with_config_and_server_name_and_credentials(
         client_cfg,

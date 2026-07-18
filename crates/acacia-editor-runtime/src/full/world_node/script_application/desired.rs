@@ -24,7 +24,6 @@ pub(super) fn prepare_desired_scripts(
     let script_types = world.get_resource::<ScriptTypeMap>().ok_or_else(|| {
         PlayError::backend("managed script live apply requires the script type registry")
     })?;
-    let mut canonical_names = HashSet::new();
     let mut type_ids = HashSet::new();
     let mut desired = Vec::with_capacity(node.scripts.len());
     for (authored_name, value) in &node.scripts {
@@ -33,20 +32,8 @@ pub(super) fn prepare_desired_scripts(
                 "script '{authored_name}' must be represented by a TOML table"
             ))
         })?;
-        let canonical_name = field_map
-            .canonical_name_for_authored(authored_name)
-            .ok_or_else(|| {
-                PlayError::backend(format!(
-                    "script '{authored_name}' has no authoritative field-map registration"
-                ))
-            })?
-            .to_owned();
-        if !canonical_names.insert(canonical_name.clone()) {
-            return Err(PlayError::backend(format!(
-                "script '{canonical_name}' appears more than once through canonical or historical names"
-            )));
-        }
-        let entry = field_map.get_by_name(&canonical_name).ok_or_else(|| {
+        let canonical_name = authored_name.to_owned();
+        let entry = field_map.get_by_name(authored_name).ok_or_else(|| {
             PlayError::backend(format!(
                 "script '{canonical_name}' has no authoritative field-map layout"
             ))
@@ -83,7 +70,7 @@ pub(super) fn prepare_desired_scripts(
         let canonical =
             canonicalize_authored_script_table(script_table, entry).map_err(|error| {
                 PlayError::backend(format!(
-                    "ambiguous script field aliases for '{canonical_name}': {error}"
+                    "invalid script field layout for '{canonical_name}': {error}"
                 ))
             })?;
         let enabled = script_table_enabled(&canonical);

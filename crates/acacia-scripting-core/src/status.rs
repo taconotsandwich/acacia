@@ -14,8 +14,7 @@ pub enum StatusCode {
     InvalidHandle = 9,
     /// The operation would violate the target node's dimension contract: e.g.
     /// inserting a transform onto a general node, a 2D transform onto a 3D node,
-    /// or wiring a parent edge between mismatched dimensions. See
-    /// `V1 node-dimensionality invariant`.
+    /// or wiring a parent edge between mismatched dimensions.
     DimensionMismatch = 10,
     ReferenceNotFound = 11,
     ReferenceOwnerMismatch = 12,

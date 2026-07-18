@@ -35,6 +35,7 @@ mod logging;
     not(target_arch = "wasm32"),
     all(
         target_arch = "wasm32",
+        feature = "scripting",
         feature = "acacia-render",
         feature = "internal-window",
         not(feature = "server")
@@ -261,17 +262,19 @@ pub use web::{acacia_runtime_run_web, acacia_web_bridge_alloc, acacia_web_bridge
 ))]
 struct PendingManagedScriptAttachPass;
 
-#[cfg(any(
-    not(target_arch = "wasm32"),
-    all(
-        target_arch = "wasm32",
-        feature = "acacia-render",
-        feature = "internal-window",
-        not(feature = "server")
+#[cfg(all(
+    feature = "scripting",
+    any(
+        not(target_arch = "wasm32"),
+        all(
+            target_arch = "wasm32",
+            feature = "acacia-render",
+            feature = "internal-window",
+            not(feature = "server")
+        )
     )
 ))]
 pub fn install_pending_managed_script_attach_pass(app: &mut App) {
-    #[cfg(feature = "scripting")]
     if app
         .schedule
         .insert_marker::<PendingManagedScriptAttachPass>()
@@ -281,8 +284,6 @@ pub fn install_pending_managed_script_attach_pass(app: &mut App) {
             pending_scripts::attach_pending_managed_scripts,
         );
     }
-    #[cfg(not(feature = "scripting"))]
-    let _ = app;
 }
 
 pub fn build_app() -> App {

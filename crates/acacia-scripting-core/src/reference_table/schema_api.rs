@@ -3,7 +3,6 @@ impl ReferenceSchema {
         Self {
             owner_layouts: HashMap::new(),
             reference_layouts: BTreeMap::new(),
-            reference_aliases: HashMap::new(),
             contracts: Vec::new(),
             bindings: HashMap::new(),
             build_error: None,
@@ -25,11 +24,6 @@ impl ReferenceSchema {
                 (SerializedTypeOwnerKind::Script, entry.type_id),
                 entry.clone(),
             );
-            for alias in &entry.type_aliases {
-                schema
-                    .owner_layouts
-                    .insert((SerializedTypeOwnerKind::Script, *alias), entry.clone());
-            }
         }
 
         for entry in resource.reference_types() {
@@ -86,13 +80,6 @@ impl ReferenceSchema {
                 (SerializedTypeOwnerKind::Reference, canonical_type_id),
                 entry.field_blob.clone(),
             );
-            for alias in &entry.field_blob.type_aliases {
-                schema.reference_aliases.insert(*alias, canonical_type_id);
-                schema.owner_layouts.insert(
-                    (SerializedTypeOwnerKind::Reference, *alias),
-                    entry.field_blob.clone(),
-                );
-            }
             schema.reference_layouts.insert(canonical_type_id, layout);
         }
 
@@ -171,14 +158,6 @@ impl ReferenceSchema {
             bytes.push(u8::from(layout.factory_eligible));
         }
 
-        let mut aliases = self.reference_aliases.iter().collect::<Vec<_>>();
-        aliases.sort_unstable_by_key(|(alias, canonical)| (**alias, **canonical));
-        push_network_len(&mut bytes, aliases.len())?;
-        for (alias, canonical) in aliases {
-            bytes.extend_from_slice(&alias.to_le_bytes());
-            bytes.extend_from_slice(&canonical.to_le_bytes());
-        }
-
         push_network_len(&mut bytes, canonical_contracts.len())?;
         for contract in canonical_contracts {
             push_network_bytes(&mut bytes, contract)?;
@@ -226,35 +205,18 @@ impl ReferenceSchema {
             .ok_or(ReferenceTableError::UnknownConcreteType(concrete_type_id))?;
         let canonical_type_id = layout.canonical_type_id;
         let mut canonical_dynamic = BTreeMap::new();
-        let mut sources = BTreeMap::<String, String>::new();
 
         for (authored_name, bytes) in payload.dynamic() {
-            let mut matches = layout.field_blob.dynamic_fields.iter().filter(|field| {
-                field.name == *authored_name
-                    || field.aliases.iter().any(|alias| alias == authored_name)
-            });
-            let field =
-                matches
-                    .next()
-                    .ok_or_else(|| ReferenceTableError::UnexpectedDynamicField {
+            let field = layout
+                .field_blob
+                .dynamic_fields
+                .iter()
+                .find(|field| field.name == *authored_name)
+                .ok_or_else(|| ReferenceTableError::UnexpectedDynamicField {
                         owner_kind: SerializedTypeOwnerKind::Reference,
                         owner_type_id: canonical_type_id,
                         field_name: authored_name.clone(),
                     })?;
-            if matches.next().is_some() {
-                return Err(ReferenceTableError::InvalidSchema(format!(
-                    "reference type {:?} dynamic key {:?} resolves to multiple canonical fields",
-                    layout.full_name, authored_name
-                )));
-            }
-            if let Some(previous) = sources.insert(field.name.clone(), authored_name.clone()) {
-                return Err(ReferenceTableError::DynamicFieldAliasConflict {
-                    owner_type_id: canonical_type_id,
-                    field_name: field.name.clone(),
-                    first: previous,
-                    second: authored_name.clone(),
-                });
-            }
             canonical_dynamic.insert(field.name.clone(), bytes.clone());
         }
 

@@ -1,7 +1,6 @@
 ---
 source: crates/acacia-editor/tests/ux_snapshots.rs
-assertion_line: 511
-expression: "normalize_snapshot(snapshot, Some(&project_dir))"
+expression: value
 ---
 {
   "createdUiDocument": "assets/ui/hud.html",
@@ -14,16 +13,10 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
         "api": "Acacia.Editor.UI.UIDocuments.SetStylesheetField",
         "description": "Edit one selector or declaration value in a project-local CSS file linked from a UIDocument.",
         "kind": "command",
-        "lifecycle": {
-          "deprecated": false,
-          "replacedBy": null,
-          "since": "0.1.0",
-          "stability": "stable"
-        },
         "notes": [
           "Errors when the asset is not a UIDocument source, the href is not a project-local .css file, the stylesheet is missing, the field is unsupported, or the CSS source cannot be edited. Journaled for undo/redo and reimports the owning UIDocument asset."
         ],
-        "protocolVersion": "2026-06-18",
+        "protocolVersion": 1,
         "request": {
           "api": "Acacia.Editor.UI.UIDocuments.SetStylesheetField",
           "arguments": [
@@ -72,16 +65,10 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
         "api": "Acacia.Editor.UI.UIDocuments.SetStyleProperty",
         "description": "Set one CSS property for a UIDocument element identified by its required data-acacia-id.",
         "kind": "command",
-        "lifecycle": {
-          "deprecated": false,
-          "replacedBy": null,
-          "since": "0.1.0",
-          "stability": "stable"
-        },
         "notes": [
           "Resolves the element's active declaration and edits that source: inline style, embedded <style>, or linked project-local .css. If the property is missing, creates an explicit #id rule in the last editable stylesheet source. Errors when the element is missing, the property/value is invalid, or the element lacks an id needed for a new explicit rule. Journaled for undo/redo and reimports the owning UIDocument asset."
         ],
-        "protocolVersion": "2026-06-18",
+        "protocolVersion": 1,
         "request": {
           "api": "Acacia.Editor.UI.UIDocuments.SetStyleProperty",
           "arguments": [

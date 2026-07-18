@@ -1,11 +1,11 @@
-//! Parsing and validation for `#[script]`: the `#[script(...)]` argument grammar
-//! (`rename`, `access(...)`), the struct itself, and its `#[field]` markers.
+//! Parsing and validation for `#[script]`: the `#[script(...)]` access grammar,
+//! the struct itself, and its `#[field]` markers.
 
 use proc_macro2::TokenStream;
 use quote::ToTokens;
 use syn::parse::Parser;
 use syn::punctuated::Punctuated;
-use syn::{Data, DeriveInput, Expr, ExprLit, Field, Lit, LitStr, Meta, Path, Token, Type};
+use syn::{Data, DeriveInput, Field, Meta, Path, Token, Type};
 
 /// The four declared-access axes, parsed from
 /// `access(read(..), write(..), resource_read(..), resource_write(..))`. Names
@@ -33,8 +33,6 @@ pub struct ScriptInput {
     pub ident: syn::Ident,
     /// The struct re-emitted with `#[field]` markers stripped.
     pub item: TokenStream,
-    /// A migration rename that *replaces* the derived name, if given.
-    pub rename: Option<LitStr>,
     /// The declared-access lists (all empty => an exclusive script).
     pub access: AccessLists,
     /// Members marked `#[field]`: the authored fields the attach router reads
@@ -45,7 +43,7 @@ pub struct ScriptInput {
 impl ScriptInput {
     /// Parse the `#[script(<attr>)] <item>` application.
     pub fn parse(attr: TokenStream, item: TokenStream) -> syn::Result<Self> {
-        let (rename, access) = parse_args(attr)?;
+        let access = parse_args(attr)?;
 
         let mut input: DeriveInput = syn::parse2(item)?;
         if !input.generics.params.is_empty() {
@@ -70,42 +68,34 @@ impl ScriptInput {
         Ok(Self {
             ident: input.ident.clone(),
             item: input.to_token_stream(),
-            rename,
             access,
             fields,
         })
     }
 }
 
-/// Parse `#[script(...)]` arguments into `(rename, access)`.
-fn parse_args(attr: TokenStream) -> syn::Result<(Option<LitStr>, AccessLists)> {
-    let mut rename = None;
+/// Parse `#[script(...)]` arguments.
+fn parse_args(attr: TokenStream) -> syn::Result<AccessLists> {
     let mut access = AccessLists::default();
     if attr.is_empty() {
-        return Ok((rename, access));
+        return Ok(access);
     }
 
     let metas = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(attr)?;
     for meta in metas {
         match meta {
-            Meta::NameValue(nv) if nv.path.is_ident("rename") => {
-                if rename.is_some() {
-                    return Err(syn::Error::new_spanned(&nv, "duplicate `rename`"));
-                }
-                rename = Some(expect_str(&nv.value, "rename")?);
-            }
             Meta::List(list) if list.path.is_ident("access") => {
                 access = parse_access(list.tokens)?;
             }
             other => {
                 return Err(syn::Error::new_spanned(
                     other,
-                    "unknown `#[script]` argument; expected `rename = \"..\"` or `access(..)`",
+                    "unknown `#[script]` argument; expected `access(..)`",
                 ));
             }
         }
     }
-    Ok((rename, access))
+    Ok(access)
 }
 
 /// Parse `access(read(..), write(..), resource_read(..), resource_write(..))`.
@@ -221,19 +211,4 @@ fn reject_stray_field_attr(attrs: &[syn::Attribute], ident: &syn::Ident) -> syn:
         ));
     }
     Ok(())
-}
-
-/// Extract a string literal from a `name = "value"` argument.
-fn expect_str(expr: &Expr, arg: &str) -> syn::Result<LitStr> {
-    if let Expr::Lit(ExprLit {
-        lit: Lit::Str(s), ..
-    }) = expr
-    {
-        Ok(s.clone())
-    } else {
-        Err(syn::Error::new_spanned(
-            expr,
-            format!("`{arg}` must be a string literal"),
-        ))
-    }
 }

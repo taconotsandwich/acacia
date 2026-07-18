@@ -1,5 +1,5 @@
 const DETACHED_GRAPH_MAGIC: [u8; 4] = *b"ACRG";
-const DETACHED_GRAPH_VERSION: u16 = 1;
+const DETACHED_GRAPH_V1: u16 = 1;
 const DETACHED_GRAPH_MINIMUM_NODE_BYTES: usize = 24;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

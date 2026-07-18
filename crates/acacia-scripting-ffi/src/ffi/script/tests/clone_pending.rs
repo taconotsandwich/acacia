@@ -146,11 +146,8 @@ fn clone_reshell_wins_over_colliding_pending_entry() {
     // up with two entries for one script (which would build two managed shells);
     // the slot-derived reshell wins on collision.
     let canonical_name = "Game.TestScript";
-    let historical_name = "Legacy.Gameplay.TestScript";
     let mut world = setup_world_with_lifecycle();
-    world.insert_resource(speed_field_map_with_aliases(vec![
-        xxhash_rust::xxh64::xxh64(historical_name.as_bytes(), 0),
-    ]));
+    world.insert_resource(speed_field_map());
     set_world_ptr(&mut world as *mut World);
     PendingScriptFields::register(&mut world);
     assert_eq!(
@@ -165,7 +162,6 @@ fn clone_reshell_wins_over_colliding_pending_entry() {
     let mut lingering = PendingScriptFields::default();
     lingering.insert_authored(canonical_name.to_string(), b"speed = 0.5\n".to_vec());
     lingering.insert_authored("TestScript".to_string(), b"speed = 1.0\n".to_vec());
-    lingering.insert_authored(historical_name.to_string(), b"speed = 1.5\n".to_vec());
     world.add_component(source_entity, lingering);
 
     let clone = world
@@ -185,7 +181,6 @@ fn clone_reshell_wins_over_colliding_pending_entry() {
         .get(canonical_name)
         .expect("reshell entry present");
     assert!(!clone_pending.scripts.contains_key("TestScript"));
-    assert!(!clone_pending.scripts.contains_key(historical_name));
     // Slot-derived reshell wins: 4 raw fixed-field blob bytes (3.5), NOT the
     // authored TOML text.
     assert_eq!(blob.len(), 4, "slot reshell blob wins over authored TOML");
@@ -206,7 +201,6 @@ fn clone_deep_copies_dynamic_script_fields() {
         key_tag: 0,
         value_tag: DYNAMIC_TAG_STRING,
         name: "label".to_string(),
-        aliases: vec![],
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -218,7 +212,6 @@ fn clone_deep_copies_dynamic_script_fields() {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
             network_schema_id: 0,
-            type_aliases: vec![],
             blob_size: 0,
             blob_alignment: 1,
             fields: Vec::new(),
@@ -229,7 +222,7 @@ fn clone_deep_copies_dynamic_script_fields() {
                 bytes: label_default,
             }],
         })
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v1 field-map fixture"),
     ]));
     crate::systems::install_script_clone_observer(&mut world);
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);

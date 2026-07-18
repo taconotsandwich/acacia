@@ -5,7 +5,7 @@
 //! A script plugin exports exactly **one** versioned symbol,
 //! [`SCRIPTS_MANIFEST_SYMBOL`] (`_acacia_scripts_v1`), whose signature is
 //! [`ScriptsManifestFn`]. It returns a pointer to a `'static` [`ScriptManifest`]
-//! that the plugin-side derive macro (commit 3) emits as a static.
+//! that the plugin-side derive macro emits as a static.
 //!
 //! # Boundary rules
 //!
@@ -45,35 +45,12 @@
 //! correct, conservative outcome - a half-constructed or half-dropped instance
 //! must never be caught and reused.
 //!
-//! # Version stays `v1` across the pre-release
+//! # V1 contract
 //!
-//! Every field a later commit needs is present in `v1`, so that commit 11
-//! (declared-access scheduling) needs no ABI bump. Commit 4 *did* add one
-//! field - the [`CloneThunk`] the prototype-clone path needs (a script struct
-//! may own heap data, so a bitwise column copy would be unsound). Because this
-//! is a pre-release branch and no plugin ABI has shipped, that addition reuses
-//! version `1` rather than minting `2`: there is no old binary to stay
-//! compatible with. The forward-declared fields below still need no future
-//! bump:
-//!
-//! - The blob-column size/align a script's storage needs ([`ScriptRecord::size`]
-//!   / [`ScriptRecord::align`]) - consumed in commit 4.
-//! - The deserialize thunk that applies authored field values onto an instance.
-//!   The field-payload *format* arrives in commit 6; the signature here is
-//!   deliberately format-agnostic (instance pointer + opaque byte payload +
-//!   length, returning a [`DeserializeStatus`]) so commit 6 changes no ABI.
-//! - The four declared-access name lists (component reads/writes, resource
-//!   reads/writes). An empty list means "no declared access on that axis"; a
-//!   script with all four empty is an *exclusive* script. Used from commit 11,
-//!   present in the struct now.
-//! - The authored-field *metadata* table ([`ScriptRecord::fields`]) and the
-//!   default-field payload ([`ScriptRecord::default_fields_ptr`]). The derive
-//!   emits, per `#[script]`, one [`FieldMeta`] per `#[field]` (its authored key
-//!   and [`FieldKind`]) plus a TOML text blob holding the field values of a
-//!   freshly `Default`-constructed instance. The host mirrors both into its
-//!   registry ([`crate::registry`]); the editor's native behaviour manifest is
-//!   extracted from that mirror (Wave S commit 10). Additive `v1` fields - a
-//!   plugin built before they existed cannot exist (pre-release), so no bump.
+//! V1 is the sole supported script ABI. [`ScriptRecord`] contains the complete
+//! storage layout, lifecycle and callback thunks, declared component/resource
+//! access, authored-field metadata, and default-field payload. The host accepts
+//! only manifests whose [`ScriptManifest::abi_version`] is [`SCRIPT_ABI_V1`].
 
 use core::ffi::c_void;
 use core::mem::{align_of, size_of};
@@ -83,11 +60,11 @@ use crate::ctx::ScriptCtx;
 /// The script-plugin ABI version. Baked into both the exported symbol name
 /// ([`SCRIPTS_MANIFEST_SYMBOL`]) and every [`ScriptManifest::abi_version`]; the
 /// host refuses to register a manifest whose version does not match.
-pub const SCRIPT_ABI_VERSION: u32 = 1;
+pub const SCRIPT_ABI_V1: u32 = 1;
 
 /// The one symbol a script plugin exports, NUL-terminated for `dlsym`. Distinct
-/// from acacia-dylib's `_acacia_manifest`: this is a *new* symbol, versioned in
-/// its own name so a future ABI break is a link-time miss, not silent UB.
+/// from acacia-dylib's `_acacia_manifest`; the v1 identity is encoded in the
+/// symbol so the loader cannot confuse it with another contract.
 pub const SCRIPTS_MANIFEST_SYMBOL: &[u8] = b"_acacia_scripts_v1\0";
 
 /// [`SCRIPTS_MANIFEST_SYMBOL`] without the trailing NUL, for diagnostics.
@@ -133,17 +110,15 @@ pub type DropThunk = unsafe extern "C" fn(instance: *mut c_void);
 ///
 /// A script struct may own heap data (a `String`/`Vec` field), so an archetype
 /// blob column cannot be bitwise-copied when a prototype is instantiated. This
-/// thunk is registered as the dynamic component's clone glue (commit 4) so the
+/// thunk is registered as the dynamic component's clone glue so the
 /// engine's `clone_entity_recursive` deep-copies each script column instead of
 /// aliasing the source allocation. `#[script]` therefore requires `Clone`.
 pub type CloneThunk = unsafe extern "C" fn(src: *const c_void, dst: *mut c_void);
 
 /// Applies an authored field payload onto an already-constructed instance.
 ///
-/// The payload's byte format is defined in commit 6; this signature is
-/// intentionally format-agnostic - `payload`/`payload_len` describe an opaque
-/// byte span the plugin's own decoder interprets - so commit 6 needs no ABI
-/// change. Returns [`DeserializeStatus`] (`OK` = applied).
+/// `payload`/`payload_len` describe the byte span interpreted by the plugin's
+/// authored-field decoder. Returns [`DeserializeStatus`] (`OK` = applied).
 pub type DeserializeThunk = unsafe extern "C" fn(
     instance: *mut c_void,
     payload: *const u8,
@@ -230,7 +205,7 @@ unsafe impl Sync for AccessList {}
 /// One variant per supported [`crate::fields::FieldValue`] type. The narrow
 /// integers (`i8`/`i16`/`u8`/`u16`) are distinct here so the manifest is exact,
 /// even though the editor's field vocabulary widens them to its 32-bit editors.
-/// `NodeRef`/`AssetRef` are the two reference kinds (Wave S commit 10): both are
+/// `NodeRef`/`AssetRef` are the two reference kinds: both are
 /// authored as an inline id string, so they ride the same field payload path as
 /// a `String`, and the host maps them to the editor's node/asset pickers.
 #[repr(u32)]
@@ -316,8 +291,7 @@ pub struct FieldMeta {
 unsafe impl Send for FieldMeta {}
 unsafe impl Sync for FieldMeta {}
 
-/// One script type's manifest record. Every field a later commit needs is here
-/// in `v1` (see the module docs). The plugin emits these as a `'static` array;
+/// One script type's complete v1 manifest record. The plugin emits these as a `'static` array;
 /// the host mirrors each into a [`crate::registry::ScriptTypeEntry`].
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -329,9 +303,9 @@ pub struct ScriptRecord {
     /// Callback mask bits (an [`acacia_scripting_core::CallbackMask`] value).
     /// Must agree with the null-ness of the eight thunk slots below.
     pub callback_mask: u8,
-    /// `size_of` the script type - blob-column stride (commit 4).
+    /// `size_of` the script type - blob-column stride.
     pub size: usize,
-    /// `align_of` the script type - blob-column alignment (commit 4).
+    /// `align_of` the script type - blob-column alignment.
     pub align: usize,
     /// Default-construct thunk. Always non-null.
     pub construct: ConstructThunk,
@@ -357,18 +331,18 @@ pub struct ScriptRecord {
     pub on_disable: OptCallbackThunk,
     /// `OnDestroy` thunk, or null.
     pub on_destroy: OptCallbackThunk,
-    /// Components the script declares it reads (commit 11).
+    /// Components the script declares it reads.
     pub component_reads: AccessList,
-    /// Components the script declares it writes (commit 11).
+    /// Components the script declares it writes.
     pub component_writes: AccessList,
-    /// Resources the script declares it reads (commit 11).
+    /// Resources the script declares it reads.
     pub resource_reads: AccessList,
-    /// Resources the script declares it writes (commit 11).
+    /// Resources the script declares it writes.
     pub resource_writes: AccessList,
     /// Pointer to the first [`FieldMeta`] (authored-field metadata, in
     /// declaration order). Valid to read for exactly `field_count` elements; when
     /// `field_count == 0` it may be a dangling (empty-slice) pointer the host must
-    /// not dereference (Wave S commit 10).
+    /// not dereference.
     pub fields: *const FieldMeta,
     /// Number of authored `#[field]`s described by `fields`.
     pub field_count: usize,
@@ -395,7 +369,7 @@ unsafe impl Sync for ScriptRecord {}
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct ScriptManifest {
-    /// Must equal [`SCRIPT_ABI_VERSION`]; the host rejects mismatches.
+    /// Must equal [`SCRIPT_ABI_V1`]; the host rejects mismatches.
     pub abi_version: u32,
     /// Number of records in `records`.
     pub record_count: usize,
@@ -406,7 +380,7 @@ pub struct ScriptManifest {
 impl ScriptManifest {
     /// A versioned, empty manifest (declares no scripts).
     pub const EMPTY: Self = Self {
-        abi_version: SCRIPT_ABI_VERSION,
+        abi_version: SCRIPT_ABI_V1,
         record_count: 0,
         records: core::ptr::null(),
     };
@@ -433,8 +407,7 @@ const _: () = {
     // third pointer slot on every target (align == PTR), so 3 * PTR both on
     // 64-bit hosts and 32-bit wasm.
     assert!(size_of::<FieldMeta>() == 3 * PTR);
-    // ScriptRecord grew by four pointer-sized fields (fields ptr + count,
-    // default-fields ptr + len) over the 25-pointer commit-4 layout.
+    // ScriptRecord occupies 29 pointer-sized slots in the v1 layout.
     assert!(size_of::<ScriptRecord>() == 29 * PTR);
     assert!(size_of::<ScriptManifest>() == 3 * PTR);
 
@@ -461,8 +434,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn abi_version_is_one() {
-        assert_eq!(SCRIPT_ABI_VERSION, 1);
+    fn abi_v1_is_one() {
+        assert_eq!(SCRIPT_ABI_V1, 1);
     }
 
     #[test]
@@ -470,15 +443,13 @@ mod tests {
         assert_eq!(SCRIPTS_MANIFEST_SYMBOL_STR, "_acacia_scripts_v1");
         assert_eq!(SCRIPTS_MANIFEST_SYMBOL, b"_acacia_scripts_v1\0");
         // The version in the symbol name and the const must never drift apart.
-        assert!(SCRIPTS_MANIFEST_SYMBOL_STR.ends_with(&format!("_v{SCRIPT_ABI_VERSION}")));
+        assert!(SCRIPTS_MANIFEST_SYMBOL_STR.ends_with(&format!("_v{SCRIPT_ABI_V1}")));
     }
 
     #[test]
     fn record_size_and_align_pinned() {
         // Concrete pins for the 64-bit host, complementing the target-relative
-        // const assertions above. 232 = 200 (v1 through commit 4: the clone
-        // thunk) + 32 for Wave S commit 10's four field-metadata pointers
-        // (fields ptr + count, default-fields ptr + len).
+        // const assertions above. The complete v1 record occupies 29 pointers.
         assert_eq!(size_of::<ScriptRecord>(), 232);
         assert_eq!(align_of::<ScriptRecord>(), 8);
     }
@@ -560,7 +531,7 @@ mod tests {
 
     #[test]
     fn empty_manifest_const_is_versioned_and_empty() {
-        assert_eq!(ScriptManifest::EMPTY.abi_version, SCRIPT_ABI_VERSION);
+        assert_eq!(ScriptManifest::EMPTY.abi_version, SCRIPT_ABI_V1);
         assert_eq!(ScriptManifest::EMPTY.record_count, 0);
         assert!(ScriptManifest::EMPTY.records.is_null());
     }

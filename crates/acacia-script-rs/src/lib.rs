@@ -16,7 +16,7 @@
 //!   holder, dispatched for nothing. See [`mask`] for how a type's callback set
 //!   maps onto the engine's [`acacia_scripting_core::CallbackMask`] bits.
 //! - **Names are derived, never authored.** A script's identity is derived from
-//!   its Rust path as `<crate>::<TypeIdent>` (the commit-3 derive macro captures
+//!   its Rust path as `<crate>::<TypeIdent>` (the derive macro captures
 //!   `CARGO_CRATE_NAME` and the struct identifier). The name hashes into the
 //!   single, cross-language script-identity hash space shared with C# scripts;
 //!   see [`identity`].
@@ -28,8 +28,8 @@
 //! that registers each script type as a dynamic ECS blob column, and the
 //! [`script`] / [`export_scripts`] macros game code actually writes (re-exported
 //! from `acacia-script-rs-derive`; their runtime support lives in the hidden
-//! `__private` module). The boot wiring that drives all of this lands in a later
-//! commit. Nothing here depends on the managed lifecycle machinery in
+//! `__private` module). Runtime boot wiring drives this complete path. Nothing
+//! here depends on the managed lifecycle machinery in
 //! `acacia-scripting-ffi`; the only engine deps are [`acacia_ecs`] and
 //! [`acacia_scripting_core`], both strip-survivors.
 //!
@@ -113,7 +113,7 @@ pub use acacia_script_rs_derive::{export_scripts, script};
 pub use abi::{
     AccessList, AccessName, CallbackThunk, ConstructThunk, DeserializeStatus, DeserializeThunk,
     DropThunk, FieldKind, FieldMeta, OptCallbackThunk, ScriptManifest, ScriptRecord,
-    ScriptsManifestFn, SCRIPTS_MANIFEST_SYMBOL, SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_VERSION,
+    ScriptsManifestFn, SCRIPTS_MANIFEST_SYMBOL, SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_V1,
 };
 pub use access::{resolve_script_access, AccessAxis, AccessResolveError, ResourceAccessRegistry};
 pub use attach::{
@@ -145,8 +145,8 @@ pub use schedule::{
 pub use storage::{register_script_components, ScriptStorageError};
 pub use teardown::{install_native_script_teardown_observer, run_native_despawn_teardown};
 
-// Re-exported so downstream scripts and later commits refer to the one shared
-// identity type, never a second copy.
+// Re-exported so downstream scripts refer to the one shared identity type,
+// never a second copy.
 pub use acacia_scripting_core::ScriptTypeId;
 
 #[cfg(test)]

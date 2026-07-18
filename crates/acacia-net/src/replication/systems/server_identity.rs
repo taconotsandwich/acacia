@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use acacia_core::Entity;
 use acacia_ecs::World;
 
-use crate::core::net::{ConnectionId, Net};
+use crate::core::net::{ConnectionId, NetworkSession};
 use crate::replication::entity::{
     NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, NetworkEntityRegistryDomain,
 };
@@ -194,7 +194,7 @@ pub(super) fn commit(
 }
 
 fn disconnect_all(world: &World) {
-    let Some(net) = world.get_resource::<Net>() else {
+    let Some(net) = world.get_resource::<NetworkSession>() else {
         return;
     };
     for peer in net.connections() {

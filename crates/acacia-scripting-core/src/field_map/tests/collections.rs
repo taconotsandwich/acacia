@@ -10,7 +10,6 @@ fn dictionary_wire_uses_ordered_row_tables_for_every_key_type() {
         key_tag: DYNAMIC_TAG_STRING,
         value_tag: DYNAMIC_TAG_I32,
         name: "Lookup".to_owned(),
-        aliases: vec![],
     };
     let rows = toml::Value::Array(vec![dictionary_row(
         toml::Value::String("one".to_owned()),
@@ -33,7 +32,6 @@ fn dictionary_wire_uses_ordered_row_tables_for_every_key_type() {
         key_tag: DYNAMIC_TAG_I32,
         value_tag: DYNAMIC_TAG_I32,
         name: "Lookup".to_owned(),
-        aliases: vec![],
     };
     let rows = toml::Value::Array(vec![
         dictionary_row(toml::Value::Integer(1), toml::Value::Integer(10)),
@@ -70,7 +68,6 @@ fn string_dictionary_null_marker_key_round_trips_without_becoming_null() {
         key_tag: DYNAMIC_TAG_STRING,
         value_tag: DYNAMIC_TAG_BOOL,
         name: "Lookup".to_owned(),
-        aliases: vec![],
     };
     let marker_entry = toml::Value::Array(vec![dictionary_row(
         toml::Value::String("__acacia_null".to_owned()),
@@ -107,7 +104,6 @@ fn dictionary_duplicate_keys_keep_first_position_and_last_value() {
         key_tag: DYNAMIC_TAG_F32,
         value_tag: DYNAMIC_TAG_I32,
         name: "Lookup".to_owned(),
-        aliases: vec![],
     };
     let rows = toml::Value::Array(vec![
         dictionary_row(toml::Value::Float(0.0), toml::Value::Integer(10)),
@@ -143,7 +139,6 @@ fn hash_set_null_empty_values_strings_and_references_round_trip() {
         key_tag: 0,
         value_tag: 0,
         name: "Values".to_owned(),
-        aliases: vec![],
     };
     let empty = toml::Value::Array(Vec::new());
     assert_eq!(
@@ -166,7 +161,6 @@ fn hash_set_null_empty_values_strings_and_references_round_trip() {
         key_tag: 0,
         value_tag: 0,
         name: "Tags".to_owned(),
-        aliases: vec![],
     };
     let strings = toml::Value::Array(vec![
         null_toml_value(),
@@ -186,7 +180,6 @@ fn hash_set_null_empty_values_strings_and_references_round_trip() {
         key_tag: 0,
         value_tag: 0,
         name: "Nodes".to_owned(),
-        aliases: vec![],
     };
     let id = uuid::Uuid::from_u128(0x0123_4567_89ab_cdef_0123_4567_89ab_cdef);
     let references = toml::Value::Array(vec![
@@ -217,7 +210,6 @@ fn collection_toml_rejects_invalid_references_and_multichar_chars() {
         key_tag: 0,
         value_tag: 0,
         name: "Nodes".to_owned(),
-        aliases: vec![],
     };
     assert_eq!(
         dynamic_toml_to_binary(
@@ -237,7 +229,6 @@ fn collection_toml_rejects_invalid_references_and_multichar_chars() {
         key_tag: DYNAMIC_TAG_STRING,
         value_tag: FIELD_TAG_NODE_REF,
         name: "NodesByName".to_owned(),
-        aliases: vec![],
     };
     let invalid_dictionary = toml::Value::Array(vec![dictionary_row(
         toml::Value::String("target".to_owned()),
@@ -258,7 +249,6 @@ fn collection_toml_rejects_invalid_references_and_multichar_chars() {
         key_tag: 0,
         value_tag: 0,
         name: "Letters".to_owned(),
-        aliases: vec![],
     };
     assert_eq!(
         dynamic_toml_to_binary(
@@ -281,7 +271,6 @@ fn hash_set_duplicate_float_values_normalize_with_managed_equality() {
         key_tag: 0,
         value_tag: 0,
         name: "Values".to_owned(),
-        aliases: vec![],
     };
     let values = toml::Value::Array(vec![
         toml::Value::Float(0.0),
@@ -313,7 +302,6 @@ fn dictionary_and_set_decoders_reject_malformed_payloads() {
         key_tag: DYNAMIC_TAG_I32,
         value_tag: DYNAMIC_TAG_I32,
         name: "Lookup".to_owned(),
-        aliases: vec![],
     };
     let set = DynamicFieldEntry {
         replication: Default::default(),
@@ -325,7 +313,6 @@ fn dictionary_and_set_decoders_reject_malformed_payloads() {
         key_tag: 0,
         value_tag: 0,
         name: "Tags".to_owned(),
-        aliases: vec![],
     };
     assert_eq!(
         dynamic_binary_to_toml(&(-2i32).to_le_bytes(), &dictionary),
@@ -357,7 +344,6 @@ fn dynamic_null_round_trip_uses_explicit_marker() {
         key_tag: 0,
         value_tag: 0,
         name: "Tags".to_owned(),
-        aliases: vec![],
     };
     let value = null_toml_value();
 
@@ -386,7 +372,6 @@ fn dynamic_scalar_string_wire_format_is_length_prefixed_utf8() {
         key_tag: 0,
         value_tag: DYNAMIC_TAG_STRING,
         name: "Label".to_owned(),
-        aliases: vec![],
     };
 
     let value = toml::Value::String("hello".to_owned());
@@ -432,7 +417,6 @@ fn dynamic_int_array_wire_format_is_unchanged_and_additive() {
         key_tag: 0,
         value_tag: 0,
         name: "Scores".to_owned(),
-        aliases: vec![],
     };
     let value = toml::Value::Array(vec![toml::Value::Integer(7), toml::Value::Integer(8)]);
 
@@ -463,7 +447,6 @@ fn dynamic_node_ref_array_round_trips_as_uuid_strings() {
             key_tag: 0,
             value_tag: 0,
             name: "Targets".to_owned(),
-            aliases: vec![],
         };
         let a = uuid::Uuid::from_u128(0x0123_4567_89ab_cdef_0123_4567_89ab_cdef);
         let b = uuid::Uuid::from_u128(0xfeed_face_dead_beef_0000_1111_2222_3333);
@@ -498,7 +481,6 @@ fn dynamic_u64_values_above_i64_max_round_trip_as_toml_strings() {
         key_tag: 0,
         value_tag: DYNAMIC_TAG_U64,
         name: "Mask".to_owned(),
-        aliases: vec![],
     };
     let original_value = i64::MAX as u64 + 42;
     let value = toml::Value::String(original_value.to_string());
@@ -520,7 +502,6 @@ fn round_trip_via_file() {
         network_schema_id: 0,
         type_id: 42,
         layout_fingerprint: 0,
-        type_aliases: vec![],
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
@@ -528,13 +509,12 @@ fn round_trip_via_file() {
             type_tag: 1,
             ecs_offset: 0,
             name: "Score".to_owned(),
-            aliases: vec![],
         }],
         dynamic_fields: Vec::new(),
         default_blob: vec![0; 4],
         dynamic_defaults: Vec::new(),
     })
-    .expect("seal canonical v8 field-map fixture");
+    .expect("seal canonical v1 field-map fixture");
     let data = build_field_map_bin(std::slice::from_ref(&entry));
     std::fs::write(&path, &data).unwrap();
 

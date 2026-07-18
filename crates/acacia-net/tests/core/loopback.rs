@@ -21,7 +21,7 @@ fn loopback_reliable_ordered_in_order_1000() {
     server.add_plugin(server_plugin);
     server
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(addr(1))
         .expect("start server");
 
@@ -45,7 +45,7 @@ fn loopback_reliable_ordered_in_order_1000() {
     // address).
     let _conn = client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connect(addr(1))
         .expect("connect");
 
@@ -57,7 +57,7 @@ fn loopback_reliable_ordered_in_order_1000() {
 
     // Find the conn id on the client side. After the loopback connect, the
     // client tracks a single connection.
-    let conns = client.world.resource::<Net>().connections();
+    let conns = client.world.resource::<NetworkSession>().connections();
     let conn = conns.first().copied().expect("client has connection");
 
     for n in 0..1000u32 {
@@ -105,7 +105,7 @@ fn net_stats_count_send_receive_and_routing() {
     server.add_plugin(server_plugin);
     server
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(addr(41))
         .expect("start server");
 
@@ -122,12 +122,16 @@ fn net_stats_count_send_receive_and_routing() {
 
     server.run_once();
     client.run_once();
-    client.world.resource::<Net>().connect(addr(41)).unwrap();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(41))
+        .unwrap();
     for _ in 0..50 {
         server.update();
         client.update();
     }
-    let conn = client.world.resource::<Net>().connections()[0];
+    let conn = client.world.resource::<NetworkSession>().connections()[0];
     tx.send(conn, Numbered { n: 7 }).unwrap();
 
     for _ in 0..50 {
@@ -152,13 +156,13 @@ fn net_stats_count_send_receive_and_routing() {
         .collect::<Vec<_>>();
     assert_eq!(received, vec![7]);
 
-    let client_stats = client.world.resource::<Net>().stats();
+    let client_stats = client.world.resource::<NetworkSession>().stats();
     assert_eq!(client_stats.connect_commands, 1);
     assert_eq!(client_stats.send_commands, 1);
     assert_eq!(client_stats.frames_sent, 1);
     assert!(client_stats.bytes_sent > 0);
 
-    let server_stats = server.world.resource::<Net>().stats();
+    let server_stats = server.world.resource::<NetworkSession>().stats();
     assert_eq!(server_stats.connections_opened, 1);
     assert_eq!(server_stats.transport_payloads_received, 1);
     assert_eq!(server_stats.frames_received, 1);
@@ -181,7 +185,7 @@ fn net_stats_count_fault_dropped_send_as_sent_not_received() {
     server.add_plugin(server_plugin);
     server
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(addr(43))
         .expect("start server");
 
@@ -199,12 +203,16 @@ fn net_stats_count_fault_dropped_send_as_sent_not_received() {
 
     server.run_once();
     client.run_once();
-    client.world.resource::<Net>().connect(addr(43)).unwrap();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(43))
+        .unwrap();
     for _ in 0..50 {
         server.update();
         client.update();
     }
-    let conn = client.world.resource::<Net>().connections()[0];
+    let conn = client.world.resource::<NetworkSession>().connections()[0];
     tx.send(conn, Numbered { n: 99 }).unwrap();
 
     for _ in 0..20 {
@@ -213,10 +221,10 @@ fn net_stats_count_fault_dropped_send_as_sent_not_received() {
     }
 
     assert!(server.world.resource::<NetInbox<Numbered>>().is_empty());
-    let client_stats = client.world.resource::<Net>().stats();
+    let client_stats = client.world.resource::<NetworkSession>().stats();
     assert_eq!(client_stats.send_commands, 1);
     assert_eq!(client_stats.frames_sent, 1);
-    let server_stats = server.world.resource::<Net>().stats();
+    let server_stats = server.world.resource::<NetworkSession>().stats();
     assert_eq!(server_stats.frames_received, 0);
 }
 
@@ -247,7 +255,7 @@ fn backpressure_returned_when_queue_full() {
     // Spin up a peer endpoint so the connect succeeds.
     let _peer = fabric.endpoint(addr(301));
 
-    let net = app.world.resource::<Net>();
+    let net = app.world.resource::<NetworkSession>();
     let _conn = net.connect(addr(301)).unwrap();
 
     // Don't pump the driver; the bounded queue is 4096. Send 5000 times.
@@ -268,7 +276,10 @@ fn backpressure_returned_when_queue_full() {
         "expected at least one NetError::Backpressure, got {success_count} successes and 0 backpressure"
     );
     assert_eq!(
-        app.world.resource::<Net>().stats().command_backpressure,
+        app.world
+            .resource::<NetworkSession>()
+            .stats()
+            .command_backpressure,
         backpressure_count as u64
     );
 }
@@ -293,11 +304,11 @@ fn unknown_type_id_does_not_panic_or_disconnect() {
     server.add_plugin(s_plugin);
     server
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(addr(101))
         .expect("start server");
 
-    // Client sends UnknownMsg using a fresh sender. We open it via the Net
+    // Client sends UnknownMsg using a fresh sender. We open it via the NetworkSession
     // resource after build.
     let mut client = App::new();
     let c_plugin = NetPlugin::new()
@@ -313,16 +324,20 @@ fn unknown_type_id_does_not_panic_or_disconnect() {
 
     let tx = client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .open_sender::<UnknownMsg>(ChannelKind::ReliableOrdered)
         .unwrap();
-    let _ = client.world.resource::<Net>().connect(addr(101)).unwrap();
+    let _ = client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(101))
+        .unwrap();
 
     for _ in 0..50 {
         server.update();
         client.update();
     }
-    let conn = client.world.resource::<Net>().connections()[0];
+    let conn = client.world.resource::<NetworkSession>().connections()[0];
     tx.send(conn, UnknownMsg { junk: 0xDEADBEEF }).unwrap();
 
     for _ in 0..50 {
@@ -332,9 +347,20 @@ fn unknown_type_id_does_not_panic_or_disconnect() {
 
     // The server's connection list is still valid: an unknown type does
     // not cause a disconnect.
-    assert_eq!(server.world.resource::<Net>().connections().len(), 1);
     assert_eq!(
-        server.world.resource::<Net>().stats().unknown_message_ids,
+        server
+            .world
+            .resource::<NetworkSession>()
+            .connections()
+            .len(),
+        1
+    );
+    assert_eq!(
+        server
+            .world
+            .resource::<NetworkSession>()
+            .stats()
+            .unknown_message_ids,
         1
     );
 }
@@ -357,15 +383,15 @@ fn double_open_conflict_returns_conflict() {
     app.add_plugin(plugin);
     app.run_once();
 
-    let net = app.world.resource::<Net>();
+    let net = app.world.resource::<NetworkSession>();
     let e = net.open_recv::<ConflictMsg>(ChannelKind::Unreliable);
     assert!(matches!(e, Err(NetError::Conflict)));
 }
 
 // ---------------------------------------------------------------------------
-// W8.5 fix A5: `Net::cancel_connect` aborts an in-flight `connect()`.
+// W8.5 fix A5: `NetworkSession::cancel_connect` aborts an in-flight `connect()`.
 //
-// Before W8.5, parallel reconnect loops (one `Net::connect` per second
+// Before W8.5, parallel reconnect loops (one `NetworkSession::connect` per second
 // while disconnected) accumulated multiple parallel pending dials. When
 // the peer eventually came back, all of them succeeded and the consumer
 // got N copies of every broadcast message. Cancellation lets a
@@ -391,7 +417,7 @@ fn cancel_connect_supersedes_pending_dials() {
     server.add_plugin(server_plugin);
     server
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(addr(300))
         .expect("start server");
     server.run_once();
@@ -411,11 +437,11 @@ fn cancel_connect_supersedes_pending_dials() {
     let mut last: Option<acacia_net::ConnectionId> = None;
     for _ in 0..100 {
         if let Some(c) = last {
-            let _ = client.world.resource::<Net>().cancel_connect(c);
+            let _ = client.world.resource::<NetworkSession>().cancel_connect(c);
         }
         let conn = client
             .world
-            .resource::<Net>()
+            .resource::<NetworkSession>()
             .connect(addr(300))
             .expect("connect");
         last = Some(conn);
@@ -430,7 +456,11 @@ fn cancel_connect_supersedes_pending_dials() {
         std::thread::sleep(Duration::from_millis(1));
     }
 
-    let live = server.world.resource::<Net>().connections().len();
+    let live = server
+        .world
+        .resource::<NetworkSession>()
+        .connections()
+        .len();
     assert!(
         live <= 1,
         "server should see at most 1 live connection after cancelled reconnect storm; saw {live}"

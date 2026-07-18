@@ -12,6 +12,8 @@ namespace Acacia.Engine;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class ComponentDiscovery
 {
+    private const int DescriptorManifestSchemaV1 = 1;
+
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
@@ -120,29 +122,120 @@ public static class ComponentDiscovery
 
         foreach (var manifestJson in DiscoverGeneratedDescriptorManifestJsons())
         {
-            try
+            foreach ((string id, string json) in ParseGeneratedDescriptorManifestV1(manifestJson))
             {
-                using var document = JsonDocument.Parse(manifestJson);
-                if (!document.RootElement.TryGetProperty("components", out var components))
-                    continue;
-
-                foreach (var component in components.EnumerateArray())
-                {
-                    var id = component.TryGetProperty("id", out var idElement)
-                        ? idElement.GetString()
-                        : null;
-                    if (id != null && !seenIds.Add(id))
-                        continue;
-                    componentJson.Add(component.GetRawText());
-                }
-            }
-            catch
-            {
-                // Generated manifests are best-effort during reflection discovery.
+                if (!seenIds.Add(id))
+                    throw new InvalidDataException(
+                        $"generated descriptor manifests repeat component id '{id}'.");
+                componentJson.Add(json);
             }
         }
 
-        return "{\"schemaVersion\":1,\"components\":[" + string.Join(",", componentJson) + "]}";
+        return "{\"schemaVersion\":" + DescriptorManifestSchemaV1 +
+            ",\"components\":[" + string.Join(",", componentJson) + "]}";
+    }
+
+    internal static IReadOnlyList<(string Id, string Json)> ParseGeneratedDescriptorManifestV1(
+        string manifestJson)
+    {
+        using var document = JsonDocument.Parse(manifestJson);
+        JsonElement root = document.RootElement;
+        RequireExactProperties(
+            root,
+            "generated descriptor manifest root",
+            "schemaVersion",
+            "components");
+
+        if (!root.TryGetProperty("schemaVersion", out JsonElement schemaVersion) ||
+            !schemaVersion.TryGetInt32(out int version) ||
+            version != DescriptorManifestSchemaV1)
+        {
+            throw new InvalidDataException(
+                "generated descriptor manifest schemaVersion is unsupported; expected v1.");
+        }
+        if (!root.TryGetProperty("components", out JsonElement components) ||
+            components.ValueKind != JsonValueKind.Array)
+        {
+            throw new InvalidDataException(
+                "generated descriptor manifest components must be an array.");
+        }
+
+        var parsed = new List<(string Id, string Json)>();
+        foreach (JsonElement component in components.EnumerateArray())
+        {
+            RequireExactProperties(
+                component,
+                "generated descriptor component",
+                "id",
+                "key",
+                "name",
+                "displayName",
+                "category",
+                "classification",
+                "required",
+                "fields");
+            string id = RequireNonEmptyString(component, "id");
+            _ = RequireNonEmptyString(component, "key");
+            _ = RequireNonEmptyString(component, "name");
+            _ = RequireNonEmptyString(component, "displayName");
+            _ = RequireNonEmptyString(component, "category");
+            RequirePropertyKind(component, "classification", JsonValueKind.Object);
+            RequirePropertyKind(component, "required", JsonValueKind.Array);
+            RequirePropertyKind(component, "fields", JsonValueKind.Array);
+            parsed.Add((id, component.GetRawText()));
+        }
+        return parsed;
+    }
+
+    private static void RequireExactProperties(
+        JsonElement value,
+        string context,
+        params string[] expected)
+    {
+        if (value.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException($"{context} must be an object.");
+
+        var allowed = new HashSet<string>(expected, StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (JsonProperty property in value.EnumerateObject())
+        {
+            if (!allowed.Contains(property.Name))
+                throw new InvalidDataException(
+                    $"{context} contains unexpected property '{property.Name}'.");
+            if (!seen.Add(property.Name))
+                throw new InvalidDataException(
+                    $"{context} repeats property '{property.Name}'.");
+        }
+        if (seen.Count != allowed.Count)
+        {
+            string missing = string.Join(", ", allowed.Except(seen).Order());
+            throw new InvalidDataException($"{context} omits required properties: {missing}.");
+        }
+    }
+
+    private static string RequireNonEmptyString(JsonElement value, string propertyName)
+    {
+        if (!value.TryGetProperty(propertyName, out JsonElement property) ||
+            property.ValueKind != JsonValueKind.String ||
+            string.IsNullOrWhiteSpace(property.GetString()))
+        {
+            throw new InvalidDataException(
+                $"generated descriptor component '{propertyName}' must be a non-empty string.");
+        }
+        return property.GetString()!;
+    }
+
+    private static void RequirePropertyKind(
+        JsonElement value,
+        string propertyName,
+        JsonValueKind expected)
+    {
+        if (!value.TryGetProperty(propertyName, out JsonElement property) ||
+            property.ValueKind != expected)
+        {
+            throw new InvalidDataException(
+                $"generated descriptor component '{propertyName}' must be {expected}.");
+        }
     }
 
     private static void LoadAssemblyIfProvided(nint assemblyPathPtr, int assemblyPathLen)
@@ -180,7 +273,37 @@ public static class ComponentDiscovery
 
     private static List<string> DiscoverGeneratedDescriptorManifestJsons()
     {
-        return DiscoverGeneratedStringProperty("DescriptorManifestJson");
+        var result = new List<string>();
+        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            Type[] types;
+            try { types = assembly.GetTypes(); }
+            catch { continue; }
+
+            foreach (var type in types)
+            {
+                if (type.FullName != "Acacia.Engine.GeneratedDescriptorManifest")
+                    continue;
+                result.Add(ReadRequiredGeneratedDescriptorManifestJson(type));
+            }
+        }
+        return result;
+    }
+
+    internal static string ReadRequiredGeneratedDescriptorManifestJson(Type markerType)
+    {
+        var property = markerType.GetProperty(
+            "DescriptorManifestJson",
+            System.Reflection.BindingFlags.Static |
+            System.Reflection.BindingFlags.Public |
+            System.Reflection.BindingFlags.NonPublic);
+        if (property?.GetValue(null) is not string json || string.IsNullOrWhiteSpace(json))
+        {
+            throw new InvalidDataException(
+                $"generated descriptor manifest marker '{markerType.FullName}' requires a " +
+                "nonempty string DescriptorManifestJson property.");
+        }
+        return json;
     }
 
     private static List<string> DiscoverGeneratedStringProperty(string propertyName)

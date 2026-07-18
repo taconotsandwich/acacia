@@ -1,24 +1,32 @@
 use super::*;
 
 // ---------------------------------------------------------------------------
-// W9 S-H2: `EncodeFullCache` invalidates entries when their entity is no
+// W9 S-H2: `ReplicationState` invalidates entries when their entity is no
 // longer alive. The cache otherwise leaks ~256 bytes per (entity, type)
 // per despawn -- see W9_SECURITY.md H4.
 // ---------------------------------------------------------------------------
 
 #[test]
 fn encode_full_cache_invalidates_on_entity_despawn() {
-    use acacia_net::replication::systems::EncodeFullCache;
+    use acacia_net::replication::systems::ReplicationState;
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7100);
     let mut client = make_client(&fabric, 7101);
 
-    client.world.resource::<Net>().connect(addr(7100)).unwrap();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(7100))
+        .unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s.world.resource::<Net>().connections().is_empty(),
+            |s, _c| !s
+                .world
+                .resource::<NetworkSession>()
+                .connections()
+                .is_empty(),
             50,
         ),
         "server never observed client connection"
@@ -39,12 +47,12 @@ fn encode_full_cache_invalidates_on_entity_despawn() {
         server.update();
         client.update();
     }
-    let cache_size_before = server.world.resource::<EncodeFullCache>().len();
+    let cache_size_before = server.world.resource::<ReplicationState>().len();
     assert!(
         cache_size_before > 0,
         "expected cache to contain the entity's encoded bytes"
     );
-    let connection = server.world.resource::<Net>().connections()[0];
+    let connection = server.world.resource::<NetworkSession>().connections()[0];
     let health_type = ComponentTypeId::of::<Health>();
     assert!(server
         .world
@@ -61,10 +69,10 @@ fn encode_full_cache_invalidates_on_entity_despawn() {
         server.update();
         client.update();
     }
-    let cache_size_after = server.world.resource::<EncodeFullCache>().len();
+    let cache_size_after = server.world.resource::<ReplicationState>().len();
     assert!(
         cache_size_after < cache_size_before,
-        "EncodeFullCache should shrink after despawn; before={cache_size_before}, after={cache_size_after}"
+        "ReplicationState should shrink after despawn; before={cache_size_before}, after={cache_size_after}"
     );
     assert_eq!(
         server
@@ -88,16 +96,24 @@ fn encode_full_cache_invalidates_on_entity_despawn() {
 
 #[test]
 fn removed_component_state_is_bounded_across_readd_churn() {
-    use acacia_net::replication::systems::EncodeFullCache;
+    use acacia_net::replication::systems::ReplicationState;
 
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7170);
     let mut client = make_client(&fabric, 7171);
-    client.world.resource::<Net>().connect(addr(7170)).unwrap();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(7170))
+        .unwrap();
     assert!(pump_until(
         &mut server,
         &mut client,
-        |s, _c| !s.world.resource::<Net>().connections().is_empty(),
+        |s, _c| !s
+            .world
+            .resource::<NetworkSession>()
+            .connections()
+            .is_empty(),
         50,
     ));
 
@@ -109,7 +125,7 @@ fn removed_component_state_is_bounded_across_readd_churn() {
             max: 100.0,
         },
     );
-    let connection = server.world.resource::<Net>().connections()[0];
+    let connection = server.world.resource::<NetworkSession>().connections()[0];
     let health_type = ComponentTypeId::of::<Health>();
 
     assert!(pump_until(
@@ -130,7 +146,7 @@ fn removed_component_state_is_bounded_across_readd_churn() {
         assert!(server.world.remove::<Health>(server_entity));
         server.update();
 
-        assert_eq!(server.world.resource::<EncodeFullCache>().len(), 0);
+        assert_eq!(server.world.resource::<ReplicationState>().len(), 0);
         assert_eq!(
             server
                 .world
@@ -159,7 +175,7 @@ fn removed_component_state_is_bounded_across_readd_churn() {
             },
         );
         server.update();
-        assert_eq!(server.world.resource::<EncodeFullCache>().len(), 1);
+        assert_eq!(server.world.resource::<ReplicationState>().len(), 1);
 
         assert!(pump_until(
             &mut server,
@@ -189,11 +205,19 @@ fn removing_one_component_preserves_the_mapped_entity_and_other_state() {
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7180);
     let mut client = make_client(&fabric, 7181);
-    client.world.resource::<Net>().connect(addr(7180)).unwrap();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(7180))
+        .unwrap();
     assert!(pump_until(
         &mut server,
         &mut client,
-        |server, _client| !server.world.resource::<Net>().connections().is_empty(),
+        |server, _client| !server
+            .world
+            .resource::<NetworkSession>()
+            .connections()
+            .is_empty(),
         50,
     ));
 
@@ -207,10 +231,10 @@ fn removing_one_component_preserves_the_mapped_entity_and_other_state() {
     );
     server
         .world
-        .insert(server_entity, VersionedReplicated { value: 7 });
-    let connection = server.world.resource::<Net>().connections()[0];
+        .insert(server_entity, SecondaryState { value: 7 });
+    let connection = server.world.resource::<NetworkSession>().connections()[0];
     let health_type = ComponentTypeId::of::<Health>();
-    let versioned_type = ComponentTypeId::of::<VersionedReplicated>();
+    let secondary_type = ComponentTypeId::of::<SecondaryState>();
 
     assert!(pump_until(
         &mut server,
@@ -224,13 +248,13 @@ fn removing_one_component_preserves_the_mapped_entity_and_other_state() {
                     state.baselines.contains_key(&(server_entity, health_type))
                         && state
                             .baselines
-                            .contains_key(&(server_entity, versioned_type))
+                            .contains_key(&(server_entity, secondary_type))
                 });
             acknowledged
                 && mapped_client_entity(server, client, server_entity).is_some_and(|entity| {
                     client.world.get_component::<Health>(entity).is_some()
-                        && client.world.get_component::<VersionedReplicated>(entity)
-                            == Some(&VersionedReplicated { value: 7 })
+                        && client.world.get_component::<SecondaryState>(entity)
+                            == Some(&SecondaryState { value: 7 })
                 })
         },
         50,
@@ -247,10 +271,8 @@ fn removing_one_component_preserves_the_mapped_entity_and_other_state() {
                     .world
                     .get_component::<Health>(client_entity)
                     .is_none()
-                && client
-                    .world
-                    .get_component::<VersionedReplicated>(client_entity)
-                    == Some(&VersionedReplicated { value: 7 })
+                && client.world.get_component::<SecondaryState>(client_entity)
+                    == Some(&SecondaryState { value: 7 })
         },
         50,
     ));
@@ -272,10 +294,8 @@ fn removing_one_component_preserves_the_mapped_entity_and_other_state() {
                     .world
                     .get_component::<Health>(client_entity)
                     .is_some_and(|health| health.current == 25.0)
-                && client
-                    .world
-                    .get_component::<VersionedReplicated>(client_entity)
-                    == Some(&VersionedReplicated { value: 7 })
+                && client.world.get_component::<SecondaryState>(client_entity)
+                    == Some(&SecondaryState { value: 7 })
         },
         50,
     ));

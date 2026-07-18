@@ -18,7 +18,6 @@ impl ReferenceFixture {
                 type_id,
                 layout_fingerprint: 0,
                 network_schema_id: 0,
-                type_aliases: Vec::new(),
                 blob_size: 8,
                 blob_alignment: 8,
                 fields: vec![FieldEntry {
@@ -26,7 +25,6 @@ impl ReferenceFixture {
                     replication: ReplicationPolicy::replicated(false),
                     ecs_offset: 0,
                     name: "Root".to_owned(),
-                    aliases: Vec::new(),
                 }],
                 dynamic_fields: Vec::new(),
                 default_blob: vec![0; 8],
@@ -40,7 +38,6 @@ impl ReferenceFixture {
                 type_id: REFERENCE_TYPE_ID,
                 layout_fingerprint: 0,
                 network_schema_id: 0,
-                type_aliases: Vec::new(),
                 blob_size: 4,
                 blob_alignment: 4,
                 fields: vec![FieldEntry {
@@ -48,7 +45,6 @@ impl ReferenceFixture {
                     replication: ReplicationPolicy::NONE,
                     ecs_offset: 0,
                     name: "Value".to_owned(),
-                    aliases: Vec::new(),
                 }],
                 dynamic_fields: Vec::new(),
                 default_blob: 5_i32.to_le_bytes().to_vec(),

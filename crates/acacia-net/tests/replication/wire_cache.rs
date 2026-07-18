@@ -75,20 +75,20 @@ fn replication_wire_rejects_oversize_vec_header() {
 }
 
 // ---------------------------------------------------------------------------
-// `EncodeFullCache` cache-hit behavior.
+// `ReplicationState` cache-hit behavior.
 //
 // This test asserts the invariant: on a tick where the row's slot
 // tick has not advanced, `encode_full` is not called and the cached
 // bytes are reused.
 //
-// Miss count is observed via the `EncodeFullCache::miss_count`
+// Miss count is observed via the `ReplicationState::miss_count`
 // accessor (instrumentation added in `replication/systems.rs` for
 // this test).
 // ---------------------------------------------------------------------------
 
 #[test]
 fn encode_full_cache_avoids_recompute_on_unchanged_entity() {
-    use acacia_net::replication::systems::EncodeFullCache;
+    use acacia_net::replication::systems::ReplicationState;
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7300);
     let mut client = make_client(&fabric, 7301);
@@ -96,12 +96,20 @@ fn encode_full_cache_avoids_recompute_on_unchanged_entity() {
     // Establish the connection so the server-side delta build sees a
     // connection to ship to. Without a connection, `net_sync_server`
     // bails before reaching the cache path.
-    client.world.resource::<Net>().connect(addr(7300)).unwrap();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(7300))
+        .unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s.world.resource::<Net>().connections().is_empty(),
+            |s, _c| !s
+                .world
+                .resource::<NetworkSession>()
+                .connections()
+                .is_empty(),
             50,
         ),
         "server never observed client connection"
@@ -135,12 +143,12 @@ fn encode_full_cache_avoids_recompute_on_unchanged_entity() {
         "client never observed initial Health"
     );
 
-    let miss_count_warmup = server.world.resource::<EncodeFullCache>().miss_count();
+    let miss_count_warmup = server.world.resource::<ReplicationState>().miss_count();
     assert!(
         miss_count_warmup >= 1,
         "expected at least one cache miss during warm-up; got {miss_count_warmup}"
     );
-    let cache_len_warmup = server.world.resource::<EncodeFullCache>().len();
+    let cache_len_warmup = server.world.resource::<ReplicationState>().len();
     assert_eq!(
         cache_len_warmup, 1,
         "expected one cached row (the Health component); got {cache_len_warmup}"
@@ -154,10 +162,10 @@ fn encode_full_cache_avoids_recompute_on_unchanged_entity() {
         client.update();
     }
 
-    let miss_count_after = server.world.resource::<EncodeFullCache>().miss_count();
+    let miss_count_after = server.world.resource::<ReplicationState>().miss_count();
     assert_eq!(
         miss_count_after, miss_count_warmup,
-        "EncodeFullCache::miss_count must not grow on ticks where the entity is \
+        "ReplicationState::miss_count must not grow on ticks where the entity is \
          unchanged; expected {miss_count_warmup} \
          (warm-up), got {miss_count_after} after two idle ticks"
     );

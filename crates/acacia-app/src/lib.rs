@@ -62,9 +62,8 @@ fn sync_fixed_timestep_system(time: Res<Time>, mut fixed: ResMut<FixedTimestep>)
 }
 
 /// Minimal engine services shared by lightweight tools, clients, servers, and
-/// tests. A minimal app deliberately has no fixed-step accumulator: callers
-/// that drive it manually retain the legacy one-FixedUpdate-per-update
-/// behavior.
+/// tests. A minimal app deliberately has no fixed-step accumulator, so callers
+/// that drive it manually run one FixedUpdate per update.
 pub struct MinimalPlugins;
 
 impl PluginGroup for MinimalPlugins {

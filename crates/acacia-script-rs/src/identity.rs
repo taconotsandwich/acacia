@@ -1,6 +1,6 @@
 //! Script naming and identity.
 //!
-//! A Rust script's name is *derived*, never authored: the commit-3 derive macro
+//! A Rust script's name is *derived*, never authored: the derive macro
 //! captures `CARGO_CRATE_NAME` and the struct identifier and formats them as
 //! `<crate>::<TypeIdent>`. This module provides the runtime-side pieces the
 //! macro emits into: validation/formatting of the derived name ([`ScriptName`])

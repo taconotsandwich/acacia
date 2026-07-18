@@ -486,20 +486,6 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_nav_bake_tiled"
-returns = "u64"
-params = [
-    { name = "vertices", type = "*const Vec3" },
-    { name = "vertex_count", type = "u32" },
-    { name = "indices", type = "*const u32" },
-    { name = "index_count", type = "u32" },
-    { name = "settings", type = "NavMeshBakeSettingsFfi" },
-    { name = "tile_size", type = "f32" },
-    { name = "agent_type_id", type = "u32" },
-]
-doc = "Bake a tile-aware navmesh (wrap-and-split) from the supplied triangle surface and return an iterator handle (0 on error)."
-
-[[functions]]
 name = "acacia_nav_bake_tiled_count"
 returns = "i32"
 params = [

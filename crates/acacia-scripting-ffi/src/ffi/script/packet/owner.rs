@@ -411,7 +411,6 @@ mod tests {
                 network_schema_id: 0,
                 type_id: 10,
                 layout_fingerprint: 0,
-                type_aliases: Vec::new(),
                 blob_size: 0,
                 blob_alignment: 1,
                 fields: Vec::new(),

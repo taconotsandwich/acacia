@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use acacia_dylib::{DylibError, ExportEntry, FunctionRegistry, LibManifest, ABI_VERSION};
+use acacia_dylib::{DylibError, ExportEntry, FunctionRegistry, LibManifest, ABI_V1};
 
 fn build_fixture(name: &str) -> PathBuf {
     let fixture_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -68,7 +68,7 @@ fn test_abi_mismatch() {
         matches!(
             err,
             DylibError::AbiMismatch {
-                expected: 1,
+                expected: acacia_dylib::ABI_V1,
                 got: 999
             }
         ),
@@ -379,5 +379,5 @@ fn test_export_entry_size_snapshot() {
 
 #[test]
 fn test_abi_version_snapshot() {
-    insta::assert_json_snapshot!("abi_version", ABI_VERSION);
+    insta::assert_json_snapshot!("abi_version", ABI_V1);
 }

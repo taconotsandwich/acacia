@@ -22,7 +22,6 @@ public class ReloadTests
     // Decoupled from the actual reflection-resolved name; nothing else
     // in the test depends on it matching.
     private const string ManualScriptName = "Acacia.Engine.Tests.ReloadTests.ManualScript";
-    private const string LegacyManualScriptName = "Acacia.Engine.Tests.ReloadTests.LegacyManualScript";
     private const string PackageScriptName = "Acacia.Engine.Tests.ReloadTests.PackageManualScript";
     private const ulong FirstEntityBits = 0x0000_0001_0000_1001;
     private const ulong SecondEntityBits = 0x0000_0001_0000_1002;
@@ -171,7 +170,6 @@ public class ReloadTests
         ScriptSerializer.RegisterGeneratedModule(
             "ReloadTests.Entry",
             new[] { ManualScriptName },
-            new Dictionary<string, string>(StringComparer.Ordinal),
             (script, writer) =>
             {
                 Assert.IsType<ManualScript>(script);
@@ -188,7 +186,6 @@ public class ReloadTests
         ScriptSerializer.RegisterGeneratedModule(
             "ReloadTests.Package",
             new[] { PackageScriptName },
-            new Dictionary<string, string>(StringComparer.Ordinal),
             (script, writer) =>
             {
                 Assert.IsType<PackageManualScript>(script);
@@ -232,14 +229,12 @@ public class ReloadTests
         ScriptSerializer.RegisterGeneratedModule(
             "ReloadTests.Entry",
             new[] { ManualScriptName },
-            new Dictionary<string, string>(StringComparer.Ordinal),
             serialize,
             deserialize,
             typeName);
         ScriptSerializer.RegisterGeneratedModule(
             "ReloadTests.Entry",
             new[] { ManualScriptName },
-            new Dictionary<string, string>(StringComparer.Ordinal),
             serialize,
             deserialize,
             typeName);
@@ -248,7 +243,6 @@ public class ReloadTests
             ScriptSerializer.RegisterGeneratedModule(
                 "ReloadTests.Entry",
                 new[] { ManualScriptName },
-                new Dictionary<string, string>(StringComparer.Ordinal),
                 (_, writer) => WriteEmptyPayload(writer),
                 deserialize,
                 typeName));
@@ -263,7 +257,6 @@ public class ReloadTests
         ScriptSerializer.RegisterGeneratedModule(
             "ReloadTests.Entry",
             new[] { ManualScriptName },
-            new Dictionary<string, string>(StringComparer.Ordinal),
             (_, writer) => WriteEmptyPayload(writer),
             (_, _, _) => { },
             script => script.GetType() == typeof(ManualScript) ? ManualScriptName : null);
@@ -272,7 +265,6 @@ public class ReloadTests
             ScriptSerializer.RegisterGeneratedModule(
                 "ReloadTests.Package",
                 new[] { ManualScriptName },
-                new Dictionary<string, string>(StringComparer.Ordinal),
                 (_, writer) => WriteEmptyPayload(writer),
                 (_, _, _) => { },
                 script => script.GetType() == typeof(ManualScript) ? ManualScriptName : null));
@@ -282,67 +274,8 @@ public class ReloadTests
             error.Message);
 
         ScriptSerializer.ClearGeneratedBindings();
-        ScriptSerializer.RegisterGeneratedModule(
-            "ReloadTests.Entry",
-            new[] { ManualScriptName },
-            new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                [LegacyManualScriptName] = ManualScriptName,
-            },
-            (_, writer) => WriteEmptyPayload(writer),
-            (_, _, _) => { },
-            script => script.GetType() == typeof(ManualScript) ? ManualScriptName : null);
-        InvalidOperationException aliasError = Assert.Throws<InvalidOperationException>(() =>
-            ScriptSerializer.RegisterGeneratedModule(
-                "ReloadTests.Package",
-                new[] { LegacyManualScriptName },
-                new Dictionary<string, string>(StringComparer.Ordinal),
-                (_, writer) => WriteEmptyPayload(writer),
-                (_, _, _) => { },
-                _ => null));
-        Assert.Equal(
-            $"Generated script name '{LegacyManualScriptName}' is already accepted by serializer " +
-            "module 'ReloadTests.Entry' and cannot also be accepted by 'ReloadTests.Package'.",
-            aliasError.Message);
-        ScriptSerializer.ClearGeneratedBindings();
     }
 
-    [Fact]
-    public void Deserialize_Maps_RenamedFrom_Alias_To_Current_Canonical_Type()
-    {
-        ScriptSerializer.ClearGeneratedBindings();
-        int deserializeCount = 0;
-        ScriptSerializer.RegisterGeneratedModule(
-            "ReloadTests.Entry",
-            new[] { ManualScriptName },
-            new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                [LegacyManualScriptName] = ManualScriptName,
-            },
-            (_, writer) => WriteEmptyPayload(writer),
-            (script, _, fieldCount) =>
-            {
-                Assert.IsType<ManualScript>(script);
-                Assert.Equal(0, fieldCount);
-                deserializeCount++;
-            },
-            script => script.GetType() == typeof(ManualScript) ? ManualScriptName : null);
-        var current = Bind(new ManualScript(), FirstEntityBits);
-        using var stream = new MemoryStream();
-        using (var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true))
-        {
-            writer.Write(1);
-            writer.Write(FirstEntityBits);
-            writer.Write(LegacyManualScriptName);
-            WriteEmptyPayload(writer);
-        }
-
-        ScriptSerializer.DeserializeAll(stream.ToArray());
-
-        Assert.Equal(1, deserializeCount);
-        GC.KeepAlive(current);
-        ScriptSerializer.ClearGeneratedBindings();
-    }
 
     [Fact]
     public void Deserialize_Uses_Type_And_Entity_Key_For_Same_Type_Instances()
@@ -476,7 +409,6 @@ public class ReloadTests
         ScriptSerializer.RegisterGeneratedModule(
             "ReloadTests.Entry",
             new[] { ManualScriptName },
-            new Dictionary<string, string>(StringComparer.Ordinal),
             (script, writer) =>
             {
                 var manual = Assert.IsType<ManualScript>(script);
@@ -528,7 +460,6 @@ public class ReloadTests
         ScriptSerializer.RegisterGeneratedModule(
             "ReloadTests.Entry",
             new[] { ManualScriptName },
-            new Dictionary<string, string>(StringComparer.Ordinal),
             (_, writer) => WriteEmptyPayload(writer),
             (_, _, _) => { },
             _ => PackageScriptName);
@@ -542,14 +473,12 @@ public class ReloadTests
         ScriptSerializer.RegisterGeneratedModule(
             "ReloadTests.Entry",
             new[] { ManualScriptName },
-            new Dictionary<string, string>(StringComparer.Ordinal),
             (_, writer) => WriteEmptyPayload(writer),
             (_, _, _) => { },
             script => script.GetType() == typeof(ManualScript) ? ManualScriptName : null);
         ScriptSerializer.RegisterGeneratedModule(
             "ReloadTests.Package",
             new[] { PackageScriptName },
-            new Dictionary<string, string>(StringComparer.Ordinal),
             (_, writer) => WriteEmptyPayload(writer),
             (_, _, _) => { },
             script => script.GetType() == typeof(ManualScript) ? PackageScriptName : null);
@@ -635,7 +564,6 @@ public class ReloadTests
         ScriptSerializer.RegisterGeneratedModule(
             "ReloadTests.Entry",
             new[] { ManualScriptName },
-            new Dictionary<string, string>(StringComparer.Ordinal),
             serialize,
             deserialize,
             typeName);

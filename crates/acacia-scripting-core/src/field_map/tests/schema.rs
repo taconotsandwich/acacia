@@ -14,7 +14,7 @@ use super::{
     DYNAMIC_TAG_I32, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
     DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3,
     DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID,
-    MAX_REFERENCE_RID, VERSION,
+    FIELD_MAP_V1, MAX_REFERENCE_RID,
 };
 
 const MALFORMED_LAYOUT_FINGERPRINT: u64 = u64::MAX;
@@ -25,7 +25,6 @@ fn network_schema_is_selected_shape_and_policy_only() {
         network_schema_id: 0,
         type_id: 0x4e37,
         layout_fingerprint: 0,
-        type_aliases: Vec::new(),
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
@@ -33,7 +32,6 @@ fn network_schema_is_selected_shape_and_policy_only() {
             type_tag: DYNAMIC_TAG_I32,
             ecs_offset: 0,
             name: "Health".into(),
-            aliases: Vec::new(),
         }],
         dynamic_fields: Vec::new(),
         default_blob: vec![0; 4],
@@ -67,7 +65,6 @@ fn network_schema_is_selected_shape_and_policy_only() {
         type_tag: DYNAMIC_TAG_I32,
         ecs_offset: 4,
         name: "LocalOnly".into(),
-        aliases: Vec::new(),
     });
     unrelated_shape.default_blob.resize(8, 0);
     unrelated_shape.layout_fingerprint =
@@ -85,7 +82,6 @@ fn network_schema_matches_weaver_for_dynamic_aggregate_reference_contract() {
         network_schema_id: 0,
         type_id: owner_type_id,
         layout_fingerprint: 0,
-        type_aliases: Vec::new(),
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
@@ -96,17 +92,14 @@ fn network_schema_matches_weaver_for_dynamic_aggregate_reference_contract() {
             key_tag: 0,
             value_tag: 0,
             name: "Values".into(),
-            aliases: Vec::new(),
             element_layout: vec![
                 AggregateLeaf {
                     path: "Nested.Count".into(),
                     tag: DYNAMIC_TAG_I32,
-                    aliases: Vec::new(),
                 },
                 AggregateLeaf {
                     path: "Nested.Payload".into(),
                     tag: FIELD_TAG_REFERENCE_RID,
-                    aliases: Vec::new(),
                 },
             ],
             key_layout: Vec::new(),
@@ -161,7 +154,6 @@ fn script_packet_layout_and_field_metadata_are_built_once_and_reused() {
         network_schema_id: 0,
         type_id: 0x1234,
         layout_fingerprint: 0,
-        type_aliases: vec![0x5678],
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
@@ -169,22 +161,21 @@ fn script_packet_layout_and_field_metadata_are_built_once_and_reused() {
             type_tag: DYNAMIC_TAG_I32,
             ecs_offset: 0,
             name: "Value".to_owned(),
-            aliases: vec!["LegacyValue".to_owned()],
         }],
         dynamic_fields: vec![],
         default_blob: vec![0; 4],
         dynamic_defaults: vec![],
     })
-    .expect("seal canonical v8 field-map fixture");
+    .expect("seal canonical v1 field-map fixture");
     let resource = FieldMapResource::from_entries(vec![entry]);
     assert_eq!(resource.script_packet_metadata_build_count(), 1);
     let layout = resource.script_packet_layout_id(0x1234).unwrap();
     let fields = resource.script_packet_field_ids(0x1234).unwrap();
     let fields_pointer = std::ptr::from_ref(fields);
     for _ in 0..1_024 {
-        assert_eq!(resource.script_packet_layout_id(0x5678).unwrap(), layout);
+        assert_eq!(resource.script_packet_layout_id(0x1234).unwrap(), layout);
         assert_eq!(
-            std::ptr::from_ref(resource.script_packet_field_ids(0x5678).unwrap()),
+            std::ptr::from_ref(resource.script_packet_field_ids(0x1234).unwrap()),
             fields_pointer
         );
     }
@@ -194,7 +185,7 @@ fn script_packet_layout_and_field_metadata_are_built_once_and_reused() {
 fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
     let mut data = Vec::new();
     data.extend_from_slice(MAGIC);
-    data.extend_from_slice(&VERSION.to_le_bytes());
+    data.extend_from_slice(&FIELD_MAP_V1.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&(entries.len() as u16).to_le_bytes());
 
@@ -203,10 +194,6 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
         assert_ne!(entry.layout_fingerprint, 0);
         data.extend_from_slice(&entry.layout_fingerprint.to_le_bytes());
         data.extend_from_slice(&entry.network_schema_id.to_le_bytes());
-        data.extend_from_slice(&(entry.type_aliases.len() as u16).to_le_bytes());
-        for alias in &entry.type_aliases {
-            data.extend_from_slice(&alias.to_le_bytes());
-        }
         data.extend_from_slice(&entry.blob_size.to_le_bytes());
         data.extend_from_slice(&entry.blob_alignment.to_le_bytes());
         data.extend_from_slice(&(entry.fields.len() as u16).to_le_bytes());
@@ -219,7 +206,6 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             let name_bytes = field.name.as_bytes();
             data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
             data.extend_from_slice(name_bytes);
-            write_aliases(&mut data, &field.aliases);
         }
 
         data.extend_from_slice(&(entry.dynamic_fields.len() as u16).to_le_bytes());
@@ -233,7 +219,6 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             let name_bytes = field.name.as_bytes();
             data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
             data.extend_from_slice(name_bytes);
-            write_aliases(&mut data, &field.aliases);
             write_layout(&mut data, &field.element_layout);
             write_layout(&mut data, &field.key_layout);
             write_layout(&mut data, &field.value_layout);
@@ -296,7 +281,6 @@ fn build_single_dynamic_field_map(
         network_schema_id: 0,
         type_id: 0xD1A6,
         layout_fingerprint: 0,
-        type_aliases: Vec::new(),
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
@@ -311,13 +295,12 @@ fn build_single_dynamic_field_map(
         crate::field_map::canonical_network_schema_id(&entry).unwrap_or(u64::MAX - 1);
     let mut data = Vec::new();
     data.extend_from_slice(MAGIC);
-    data.extend_from_slice(&VERSION.to_le_bytes());
+    data.extend_from_slice(&FIELD_MAP_V1.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&1u16.to_le_bytes());
     data.extend_from_slice(&0xD1A6u64.to_le_bytes());
     data.extend_from_slice(&layout_fingerprint.to_le_bytes());
     data.extend_from_slice(&network_schema_id.to_le_bytes());
-    data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&0u32.to_le_bytes());
     data.extend_from_slice(&1u32.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
@@ -330,7 +313,6 @@ fn build_single_dynamic_field_map(
     data.extend_from_slice(&u16::MAX.to_le_bytes());
     data.extend_from_slice(&(field.name.len() as u16).to_le_bytes());
     data.extend_from_slice(field.name.as_bytes());
-    write_aliases(&mut data, &field.aliases);
     write_layout(&mut data, &field.element_layout);
     write_layout(&mut data, &field.key_layout);
     write_layout(&mut data, &field.value_layout);
@@ -351,15 +333,6 @@ fn write_layout(data: &mut Vec<u8>, layout: &[AggregateLeaf]) {
         data.extend_from_slice(&u16::MAX.to_le_bytes());
         data.extend_from_slice(&(leaf.path.len() as u16).to_le_bytes());
         data.extend_from_slice(leaf.path.as_bytes());
-        write_aliases(data, &leaf.aliases);
-    }
-}
-
-fn write_aliases(data: &mut Vec<u8>, aliases: &[String]) {
-    data.extend_from_slice(&(aliases.len() as u16).to_le_bytes());
-    for alias in aliases {
-        data.extend_from_slice(&(alias.len() as u16).to_le_bytes());
-        data.extend_from_slice(alias.as_bytes());
     }
 }
 
@@ -375,7 +348,6 @@ fn build_reference_field_map_bin() -> Vec<u8> {
         network_schema_id: 0,
         type_id: 0x51,
         layout_fingerprint: 0,
-        type_aliases: Vec::new(),
         blob_size: 8,
         blob_alignment: 8,
         fields: vec![FieldEntry {
@@ -383,7 +355,6 @@ fn build_reference_field_map_bin() -> Vec<u8> {
             type_tag: FIELD_TAG_REFERENCE_RID,
             ecs_offset: 0,
             name: "Ability".into(),
-            aliases: Vec::new(),
         }],
         dynamic_fields: vec![
             DynamicFieldEntry {
@@ -393,7 +364,6 @@ fn build_reference_field_map_bin() -> Vec<u8> {
                 key_tag: 0,
                 value_tag: 0,
                 name: "Abilities".into(),
-                aliases: Vec::new(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -405,7 +375,6 @@ fn build_reference_field_map_bin() -> Vec<u8> {
                 key_tag: DYNAMIC_TAG_I32,
                 value_tag: FIELD_TAG_REFERENCE_RID,
                 name: "Lookup".into(),
-                aliases: Vec::new(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -417,11 +386,9 @@ fn build_reference_field_map_bin() -> Vec<u8> {
                 key_tag: 0,
                 value_tag: 0,
                 name: "Nested".into(),
-                aliases: Vec::new(),
                 element_layout: vec![AggregateLeaf {
                     path: "Ability".into(),
                     tag: FIELD_TAG_REFERENCE_RID,
-                    aliases: Vec::new(),
                 }],
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -438,7 +405,6 @@ fn build_reference_field_map_bin() -> Vec<u8> {
             network_schema_id: 0,
             type_id: implementer_id,
             layout_fingerprint: 0,
-            type_aliases: vec![xxhash_rust::xxh64::xxh64(b"Game.LegacyFireAbility", 0)],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
@@ -446,7 +412,6 @@ fn build_reference_field_map_bin() -> Vec<u8> {
                 type_tag: DYNAMIC_TAG_I32,
                 ecs_offset: 0,
                 name: "Power".into(),
-                aliases: Vec::new(),
             }],
             dynamic_fields: Vec::new(),
             default_blob: vec![0; 4],
@@ -511,7 +476,7 @@ fn build_reference_field_map_bin() -> Vec<u8> {
             .expect("compute reference fixture layout");
     let mut data = Vec::new();
     data.extend_from_slice(MAGIC);
-    data.extend_from_slice(&VERSION.to_le_bytes());
+    data.extend_from_slice(&FIELD_MAP_V1.to_le_bytes());
     data.extend_from_slice(&1u16.to_le_bytes());
     write_test_string(&mut data, "Game.IAbility");
     data.extend_from_slice(&1u16.to_le_bytes());

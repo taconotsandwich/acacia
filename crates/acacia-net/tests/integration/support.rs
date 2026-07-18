@@ -36,7 +36,7 @@ pub(super) fn mapped_client_entity(
         .id_for(server_entity)?;
     let peer = client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connections()
         .into_iter()
         .next()?;
@@ -59,7 +59,7 @@ pub(super) fn build_server_rep_position(fabric: &LoopbackFabric, port: u16) -> A
     app.add_plugin(plugin);
     app.add_plugin(rep);
     app.world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(addr(port))
         .expect("start server");
     app.run_once();

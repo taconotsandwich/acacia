@@ -15,7 +15,6 @@ fn cloned_reference_table_binds_before_save_without_managed_awake() {
                     network_schema_id: 0,
                     type_id: script_type,
                     layout_fingerprint: 0,
-                    type_aliases: Vec::new(),
                     blob_size: 8,
                     blob_alignment: 8,
                     fields: vec![acacia_scripting_core::field_map::FieldEntry {
@@ -23,7 +22,6 @@ fn cloned_reference_table_binds_before_save_without_managed_awake() {
                         type_tag: acacia_scripting_core::field_map::FIELD_TAG_REFERENCE_RID,
                         ecs_offset: 0,
                         name: "Root".to_owned(),
-                        aliases: Vec::new(),
                     }],
                     dynamic_fields: Vec::new(),
                     default_blob: vec![0; 8],
@@ -36,7 +34,6 @@ fn cloned_reference_table_binds_before_save_without_managed_awake() {
                         network_schema_id: 0,
                         type_id: REFERENCE_TYPE,
                         layout_fingerprint: 0,
-                        type_aliases: Vec::new(),
                         blob_size: 0,
                         blob_alignment: 1,
                         fields: Vec::new(),

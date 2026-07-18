@@ -25,7 +25,7 @@ impl NetworkSession {
     /// Declare that this app receives messages of type `T` on the given
     /// channel kind. Inbound messages are surfaced via `Res<NetInbox<T>>`.
     ///
-    /// **W3 limitation:** this records the registration on the `Net`
+    /// **W3 limitation:** this records the registration on the `NetworkSession`
     /// resource so conflict detection works, but it does NOT install the
     /// `NetInbox<T>` resource into the `World` (this method has no `&mut
     /// World`). Use `NetPlugin::recv::<T>()` at plugin construction to get
@@ -83,7 +83,7 @@ impl NetworkSession {
         Ok(())
     }
 
-    /// Raw-namespace counterpart of [`Net::register`]. Used by the C ABI
+    /// Raw-namespace counterpart of [`NetworkSession::register`]. Used by the C ABI
     /// for C# types that have no Rust `T`. Only the `by_wire_channel`
     /// map is touched; `by_rust_type` is reserved for typed
     /// registrations.
@@ -106,8 +106,8 @@ impl NetworkSession {
     ///
     /// The C ABI uses this so C# code can ship bincode bytes its source
     /// generator produced without any Rust-side `T`. The caller must have
-    /// previously called [`Net::register_raw_send`] (or
-    /// [`Net::register_raw_recv`]) with the same `(type_id, channel)`
+    /// previously called [`NetworkSession::register_raw_send`] (or
+    /// [`NetworkSession::register_raw_recv`]) with the same `(type_id, channel)`
     /// pair so the channel-kind conflict detector and Rust-side wire
     /// registrations stay coherent.
     ///
@@ -129,7 +129,7 @@ impl NetworkSession {
         })
     }
 
-    /// Broadcast variant of [`Net::send_raw`].
+    /// Broadcast variant of [`NetworkSession::send_raw`].
     pub fn broadcast_raw(
         &self,
         type_id: MessageTypeId,
@@ -142,7 +142,7 @@ impl NetworkSession {
 
     /// Register a raw-bytes outbound message keyed by `MessageTypeId`.
     /// The C ABI calls this when a C# `[NetMessage]` is registered for
-    /// sending. Updates the channel-conflict map on the `Net` resource
+    /// sending. Updates the channel-conflict map on the `NetworkSession` resource
     /// so a subsequent typed `open_sender::<T>` with the same id + a
     /// different channel kind fails with `NetError::Conflict`.
     pub fn register_raw_send(

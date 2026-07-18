@@ -347,13 +347,21 @@ fn dependency_queries_use_manifest_and_registry_files() {
         project_dir.join("assets.registry"),
         format!(
             r#"
+schema = 1
+
 [[assets]]
 id = "{material_id}"
-path = "materials/hero.mat"
+path = "assets/materials/hero.mat"
+key = "project://assets/materials/hero.mat"
+type_name = "Material"
+labels = []
 
 [[assets]]
 id = "{texture_id}"
-path = "textures/hero.png"
+path = "assets/textures/hero.png"
+key = "project://assets/textures/hero.png"
+type_name = "Texture"
+labels = []
 "#
         ),
     )
@@ -362,6 +370,8 @@ path = "textures/hero.png"
         cache_dir.join("import.manifest"),
         format!(
             r#"
+schema = 1
+
 [[entries]]
 asset_id = "{material_id}"
 profile_name = "desktop"

@@ -11,13 +11,13 @@ fn drain_events_observes_connected() {
     let mut client = boot_app(2302, &fabric);
     server
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(addr(2301))
         .unwrap();
 
     let _conn = client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connect(addr(2301))
         .expect("connect");
 
@@ -61,7 +61,7 @@ fn event_burst_drains_destructively_without_duplicates_or_lost_detail() {
     let mut server = boot_app(2311, &fabric);
     server
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(addr(2311))
         .unwrap();
 
@@ -69,7 +69,7 @@ fn event_burst_drains_destructively_without_duplicates_or_lost_detail() {
     for index in 0..BURST {
         let conn = server
             .world
-            .resource::<Net>()
+            .resource::<NetworkSession>()
             .connect(addr(32_000 + index as u16))
             .unwrap();
         assert_ne!(conn.0, 0);
@@ -118,7 +118,7 @@ fn ffi_event_queue_overflow_is_counted_and_resets_on_restart() {
     let mut server = boot_app(2321, &fabric);
     server
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(addr(2321))
         .unwrap();
 
@@ -126,7 +126,7 @@ fn ffi_event_queue_overflow_is_counted_and_resets_on_restart() {
     for index in 0..(FFI_NET_EVENT_QUEUE_CAPACITY + EXTRA) {
         let conn = server
             .world
-            .resource::<Net>()
+            .resource::<NetworkSession>()
             .connect(addr(40_000 + index as u16))
             .unwrap();
         assert_ne!(conn.0, 0);
@@ -156,7 +156,7 @@ fn ffi_event_queue_overflow_is_counted_and_resets_on_restart() {
     clear_world_ptr();
     server
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(addr(2321))
         .unwrap();
     server.update();
@@ -208,7 +208,7 @@ fn rpc_send_single_round_trip() {
     let mut client = boot_app(2512, &fabric);
     server
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(addr(2511))
         .unwrap();
 
@@ -231,7 +231,7 @@ fn rpc_send_single_round_trip() {
 
     let _conn = client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connect(addr(2511))
         .expect("connect");
 
@@ -241,7 +241,7 @@ fn rpc_send_single_round_trip() {
     }
     let conn = client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connections()
         .first()
         .copied()

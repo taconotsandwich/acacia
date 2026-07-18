@@ -944,8 +944,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent_warp();
         #[cfg(feature = "internal-navigation")]
-        fn acacia_nav_bake_tiled();
-        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_bake_tiled_copy_bytes();
         #[cfg(feature = "internal-navigation")]
         fn acacia_nav_bake_tiled_count();
@@ -2592,8 +2590,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_nav_agent_set_destination as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent_warp as *const () as usize);
-    #[cfg(feature = "internal-navigation")]
-    black_box(acacia_nav_bake_tiled as *const () as usize);
     #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_bake_tiled_copy_bytes as *const () as usize);
     #[cfg(feature = "internal-navigation")]

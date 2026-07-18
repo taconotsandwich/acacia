@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn large_sparse_world_processes_only_changed_replication_rows() {
-    use acacia_net::replication::systems::EncodeFullCache;
+    use acacia_net::replication::systems::ReplicationState;
 
     const ENTITY_COUNT: usize = 16_384;
     const CHANGED_COUNT: usize = 32;
@@ -11,11 +11,19 @@ fn large_sparse_world_processes_only_changed_replication_rows() {
     let mut server = make_server(&fabric, 7350);
     let mut client = make_client(&fabric, 7351);
     instrument_replication_traffic(&mut client);
-    client.world.resource::<Net>().connect(addr(7350)).unwrap();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(7350))
+        .unwrap();
     assert!(pump_until(
         &mut server,
         &mut client,
-        |server, _client| !server.world.resource::<Net>().connections().is_empty(),
+        |server, _client| !server
+            .world
+            .resource::<NetworkSession>()
+            .connections()
+            .is_empty(),
         50,
     ));
 
@@ -32,12 +40,12 @@ fn large_sparse_world_processes_only_changed_replication_rows() {
         server_entities.push(entity);
     }
 
-    let connection = server.world.resource::<Net>().connections()[0];
+    let connection = server.world.resource::<NetworkSession>().connections()[0];
     assert!(pump_until(
         &mut server,
         &mut client,
         |server, client| {
-            let cache_ready = server.world.resource::<EncodeFullCache>().len() == ENTITY_COUNT;
+            let cache_ready = server.world.resource::<ReplicationState>().len() == ENTITY_COUNT;
             let ack_ready = server
                 .world
                 .resource::<ReplicationAcks>()
@@ -64,7 +72,7 @@ fn large_sparse_world_processes_only_changed_replication_rows() {
     server.update();
     client.update();
 
-    let misses_before = server.world.resource::<EncodeFullCache>().miss_count();
+    let misses_before = server.world.resource::<ReplicationState>().miss_count();
     for entity in server_entities.iter().take(CHANGED_COUNT) {
         server
             .world
@@ -76,7 +84,7 @@ fn large_sparse_world_processes_only_changed_replication_rows() {
     server.update();
 
     assert_eq!(
-        server.world.resource::<EncodeFullCache>().miss_count() - misses_before,
+        server.world.resource::<ReplicationState>().miss_count() - misses_before,
         CHANGED_COUNT
     );
     let ack_state = server

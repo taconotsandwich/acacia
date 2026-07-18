@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-pub const EDITOR_PROTOCOL_VERSION: &str = "2026-06-18";
-pub const EDITOR_ROUTE_SCHEMA_VERSION: u64 = 1;
+pub const EDITOR_PROTOCOL_V1: u64 = 1;
+pub const EDITOR_ROUTE_SCHEMA_V1: u64 = 1;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum EditorHostValue {
@@ -84,6 +84,8 @@ impl From<u64> for EditorHostValue {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EditorHostRequest {
+    #[serde(rename = "protocolVersion")]
+    pub protocol_version: u64,
     pub api: String,
     pub arguments: BTreeMap<String, EditorHostValue>,
     pub expects_result: bool,
@@ -92,6 +94,7 @@ pub struct EditorHostRequest {
 impl EditorHostRequest {
     pub fn value(api: impl Into<String>) -> Self {
         Self {
+            protocol_version: EDITOR_PROTOCOL_V1,
             api: api.into(),
             arguments: BTreeMap::new(),
             expects_result: true,
@@ -100,6 +103,7 @@ impl EditorHostRequest {
 
     pub fn command(api: impl Into<String>) -> Self {
         Self {
+            protocol_version: EDITOR_PROTOCOL_V1,
             api: api.into(),
             arguments: BTreeMap::new(),
             expects_result: false,

@@ -39,7 +39,7 @@ use crate::reference::NodeRef;
 /// an unsupported type with `#[field]`. The [`KIND`](FieldValue::KIND) and
 /// [`to_toml_value`](FieldValue::to_toml_value) members are what let the derive
 /// stamp each field's kind into the manifest and serialize a `Default` instance
-/// into the record's default-field payload (Wave S commit 10) - so the editor
+/// into the record's default-field payload - so the editor
 /// shows each field's honest default and the same value round-trips back through
 /// [`read_authored`](FieldValue::read_authored) at play time.
 #[diagnostic::on_unimplemented(
@@ -274,8 +274,8 @@ fn status_for(error: &AuthoredFieldError) -> DeserializeStatus {
 ///
 /// `instance` must point to a live, initialized `T` (the router default-
 /// constructs it first). When `payload_len > 0`, `payload` must point to
-/// `payload_len` readable bytes. A `payload_len` of `0` (or a null `payload`) is
-/// treated as an empty table - every field keeps its `Default`.
+/// `payload_len` readable bytes. The payload must contain an explicit field-TLV
+/// V1 header, including when the authored table has no entries.
 pub unsafe extern "C" fn field_deserialize_thunk<T: DeserializeFields>(
     instance: *mut c_void,
     payload: *const u8,

@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use acacia_scripting_core::error_buffer::set_last_error;
 
-use crate::core::net::Net;
+use crate::core::net::NetworkSession;
 
 use super::super::common::{status_invalid, status_ok};
 use super::super::net_status;
@@ -40,7 +40,7 @@ fn retryable_clear_error(handle: u64) -> String {
 }
 
 fn stop_session(ready: &ClearedStandaloneSession, timeout: Duration, failures: &mut Vec<String>) {
-    if let Some(net) = ready.session.app.world.get_resource::<Net>() {
+    if let Some(net) = ready.session.app.world.get_resource::<NetworkSession>() {
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| net.stop_and_wait(timeout)))
         {
             Ok(Ok(())) => {}

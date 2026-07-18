@@ -55,6 +55,13 @@ pub(super) enum PlayAction {
 /// the caller then dispatches normally.
 pub(super) fn parse_live_route(line: &str) -> Option<LiveRoute> {
     let value = serde_json::from_str::<serde_json::Value>(line).ok()?;
+    if value
+        .get("protocolVersion")
+        .and_then(serde_json::Value::as_u64)
+        != Some(acacia_editor::host::EDITOR_PROTOCOL_V1)
+    {
+        return None;
+    }
     let api = value.get("api")?.as_str()?;
     let args = value.get("arguments");
     let arg_u32 = |key: &str| {
@@ -136,10 +143,11 @@ pub(super) fn parse_live_route(line: &str) -> Option<LiveRoute> {
             Some(LiveRoute::SelectAsset { path })
         }
         "Acacia.Editor.Live.ScrubTimeline" => {
-            // Accept `t` (short) or `time`; default to 0 so a bare scrub previews
-            // the timeline's start.
+            if args.is_some_and(|arguments| arguments.get("t").is_some()) {
+                return None;
+            }
             let time = args
-                .and_then(|a| a.get("t").or_else(|| a.get("time")))
+                .and_then(|a| a.get("time"))
                 .and_then(serde_json::Value::as_f64)
                 .unwrap_or(0.0) as f32;
             Some(LiveRoute::ScrubTimeline { time })

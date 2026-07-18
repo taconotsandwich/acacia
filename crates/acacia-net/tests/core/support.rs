@@ -6,7 +6,8 @@ pub(super) use acacia_net::core::plugin::TransportChoice;
 pub(super) use acacia_net::{
     core::channel::ChannelKind,
     core::transport::loopback::{LoopbackFabric, LoopbackFaults},
-    Net, NetError, NetInbox, NetPlugin, Sender, SessionRole, SessionState, TransportConfig,
+    NetError, NetInbox, NetPlugin, NetworkSession, Sender, SessionRole, SessionState,
+    TransportConfig,
 };
 
 pub(super) fn addr(port: u16) -> SocketAddr {

@@ -37,11 +37,11 @@ public static partial class ShippedMetadataCompiler
                 $"shipped assembly '{assembly.Name.FullName}' is not woven; canonical metadata " +
                 "can only be emitted from the exact post-weave IL.");
         }
-        if (version != Weaver.Version)
+        if (version != Weaver.V1)
         {
             throw new WeaverException(
                 $"shipped assembly '{assembly.Name.FullName}' carries weave version {version}, " +
-                $"but metadata emission requires version {Weaver.Version}.");
+                $"but metadata emission requires v1 ({Weaver.V1}).");
         }
 
         string manifestJson = ReadLiteral(

@@ -8,6 +8,8 @@ use serde_json::{json, Value};
 
 use crate::proxy::ShellProxy;
 
+const EDITOR_PROTOCOL_V1: u64 = 1;
+
 /// The `tools/list` payload: each tool's name, description, and JSON-Schema input.
 pub fn tool_list() -> Value {
     json!([
@@ -133,7 +135,7 @@ pub fn call_tool(proxy: &mut ShellProxy, name: &str, arguments: &Value) -> Value
 /// Build the `{api,arguments,command}` request line for a tool call.
 fn build_request(name: &str, args: &Value) -> Result<Value, String> {
     let get_str = |key: &str| args.get(key).and_then(Value::as_str);
-    match name {
+    let request = match name {
         "editor.dispatch" => {
             let api = get_str("api").ok_or("editor.dispatch requires a string 'api' argument")?;
             let mut request = json!({ "api": api });
@@ -215,7 +217,12 @@ fn build_request(name: &str, args: &Value) -> Result<Value, String> {
             }))
         }
         other => Err(format!("unknown tool '{other}'")),
-    }
+    }?;
+    let Value::Object(mut fields) = request else {
+        return Err("editor request must be an object".to_string());
+    };
+    fields.insert("protocolVersion".to_string(), json!(EDITOR_PROTOCOL_V1));
+    Ok(Value::Object(fields))
 }
 
 /// Replace the (large) base64 PNG payload in a render_frame value with a marker so
@@ -259,6 +266,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(request["api"], "X.Route");
+        assert_eq!(request["protocolVersion"], json!(EDITOR_PROTOCOL_V1));
         assert_eq!(request["arguments"]["name"], "n");
         assert_eq!(request["command"], true);
     }

@@ -144,7 +144,6 @@ namespace Acacia.Engine
         public static void RegisterGeneratedModule(
             string moduleName,
             System.Collections.Generic.IReadOnlyList<string> ownedTypeNames,
-            System.Collections.Generic.IReadOnlyDictionary<string, string> acceptedTypeAliases,
             System.Action<AcaciaScript, System.IO.BinaryWriter> serialize,
             System.Action<AcaciaScript, System.IO.BinaryReader, int> deserialize,
             System.Func<AcaciaScript, string?> typeName) { }

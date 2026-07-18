@@ -4,7 +4,7 @@ use std::sync::Arc;
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
 
-use crate::core::net::Net;
+use crate::core::net::NetworkSession;
 use crate::core::sender::Sender;
 use crate::replication::acks::ReplicationAcks;
 use crate::replication::entity::NetworkEntityId;
@@ -149,7 +149,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
         return;
     };
 
-    let connections = world.resource::<Net>().connections();
+    let connections = world.resource::<NetworkSession>().connections();
     if connections.is_empty() {
         return;
     }
@@ -191,8 +191,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
             Some(tracker) => connections
                 .iter()
                 // Only include clients the tracker knows about (registered
-                // via `add_client`). Unregistered clients keep the
-                // backwards-compatible behaviour of receiving everything.
+                // via `add_client`). Unregistered clients receive everything.
                 .filter(|conn| tracker.has_client(**conn))
                 .map(|conn| {
                     let set: std::collections::HashSet<Entity> =
@@ -339,8 +338,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
         for (entity, rust_tid) in candidates {
             // Interest gating: when the tracker is present and the client
             // has a registered relevancy set, drop entities that are not
-            // in the set. Clients with no registered set continue to
-            // receive everything (backwards-compatible default).
+            // in the set. Clients with no registered set receive everything.
             #[cfg(feature = "interest")]
             if let Some(set) = relevancy {
                 if !set.contains(entity) {

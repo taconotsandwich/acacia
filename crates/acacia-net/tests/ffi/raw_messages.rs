@@ -43,13 +43,13 @@ fn ffi_rejects_payload_above_application_ceiling_before_reading_pointer() {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Net resource missing -> NetMissing.
+// 2. NetworkSession resource missing -> NetMissing.
 // ---------------------------------------------------------------------------
 
 #[test]
 fn net_missing_when_plugin_not_installed() {
     let mut app = App::new();
-    // No NetPlugin -> no Net resource.
+    // No NetPlugin -> no NetworkSession resource.
     set_world_ptr(&mut app.world as *mut acacia_ecs::World);
     let mut buf = [0u64; 4];
     let mut count: i32 = 0;
@@ -97,13 +97,13 @@ fn connections_snapshot_via_ffi() {
     let mut client = boot_app(2002, &fabric);
     server
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(addr(2001))
         .unwrap();
 
     let _conn = client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connect(addr(2001))
         .expect("connect");
 
@@ -135,7 +135,7 @@ fn send_recv_raw_bytes_round_trip() {
     let mut client = boot_app(2202, &fabric);
     server
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(addr(2201))
         .unwrap();
 
@@ -157,7 +157,7 @@ fn send_recv_raw_bytes_round_trip() {
     // Drive connect from the client.
     let _conn = client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connect(addr(2201))
         .expect("connect");
 
@@ -167,7 +167,7 @@ fn send_recv_raw_bytes_round_trip() {
     }
     let conn = client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connections()
         .first()
         .copied()

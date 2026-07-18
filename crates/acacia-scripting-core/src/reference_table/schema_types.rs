@@ -40,7 +40,6 @@ struct ReferenceTypeLayout {
 pub struct ReferenceSchema {
     owner_layouts: HashMap<(SerializedTypeOwnerKind, u64), FieldBlobEntry>,
     reference_layouts: BTreeMap<u64, ReferenceTypeLayout>,
-    reference_aliases: HashMap<u64, u64>,
     contracts: Vec<ReferenceRoleContract>,
     bindings: HashMap<ReferenceBindingKey, usize>,
     build_error: Option<String>,

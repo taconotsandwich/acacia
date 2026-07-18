@@ -10,7 +10,6 @@ fn fixed_i32_entry(type_id: u64, field_name: &str) -> FieldBlobEntry {
         type_id,
         layout_fingerprint: 0,
         network_schema_id: 0,
-        type_aliases: Vec::new(),
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
@@ -18,7 +17,6 @@ fn fixed_i32_entry(type_id: u64, field_name: &str) -> FieldBlobEntry {
             replication: Default::default(),
             ecs_offset: 0,
             name: field_name.to_owned(),
-            aliases: Vec::new(),
         }],
         dynamic_fields: Vec::new(),
         default_blob: vec![0; 4],

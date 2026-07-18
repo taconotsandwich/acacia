@@ -1,12 +1,23 @@
+use std::path::Path;
+
+use acacia_project::manifest::ProjectManifest;
+
 use crate::host::{
-    command_response, optional_string_arg, string_arg, EditorHost, EditorHostRequest,
-    EditorHostResponse, EditorHostValue,
+    command_response, optional_string_arg, string_arg, EditorHost, EditorHostErrorKind,
+    EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
+
+const UI_PACKAGE: &str = "acacia-ui";
 
 pub(super) fn dispatch(
     host: &mut EditorHost,
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
+    if is_ui_route(&request.api) {
+        if let Err(response) = require_ui_package(host) {
+            return Some(response);
+        }
+    }
     match request.api.as_str() {
         "Acacia.Editor.Assets.EditorAssets.CreateUIDocument" => {
             Some(host.assets_create_ui_document_route(request))
@@ -27,6 +38,41 @@ pub(super) fn dispatch(
             Some(host.prepare_ui_document_authoring_ids_route(request))
         }
         _ => None,
+    }
+}
+
+fn is_ui_route(route: &str) -> bool {
+    matches!(
+        route,
+        "Acacia.Editor.Assets.EditorAssets.CreateUIDocument"
+            | "Acacia.Editor.UI.UIDocuments.SetElementField"
+            | "Acacia.Editor.UI.UIDocuments.SetStylesheetField"
+            | "Acacia.Editor.UI.UIDocuments.SetStyleProperty"
+            | "Acacia.Editor.UI.UIDocuments.InsertElementTemplate"
+            | "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds"
+    )
+}
+
+fn require_ui_package(host: &EditorHost) -> Result<(), EditorHostResponse> {
+    let project_path = host.service.project_path();
+    if project_path.is_empty() {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::State,
+            "No project is open.",
+        ));
+    }
+    let manifest = ProjectManifest::load(Path::new(project_path))
+        .map_err(|err| EditorHostResponse::error(EditorHostErrorKind::Project, err.to_string()))?;
+    let packages = manifest
+        .resolve_engine_packages()
+        .map_err(|err| EditorHostResponse::error(EditorHostErrorKind::Project, err.to_string()))?;
+    if packages.contains(UI_PACKAGE) {
+        Ok(())
+    } else {
+        Err(EditorHostResponse::error(
+            EditorHostErrorKind::Validation,
+            format!("Engine package '{UI_PACKAGE}' is not enabled."),
+        ))
     }
 }
 

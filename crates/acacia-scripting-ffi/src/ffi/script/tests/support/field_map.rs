@@ -3,7 +3,7 @@ use super::*;
 pub(crate) fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
     let mut data = Vec::new();
     data.extend_from_slice(b"ACSF");
-    data.extend_from_slice(&VERSION.to_le_bytes());
+    data.extend_from_slice(&FIELD_MAP_V1.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&(entries.len() as u16).to_le_bytes());
 
@@ -12,10 +12,6 @@ pub(crate) fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
         assert_ne!(entry.layout_fingerprint, 0);
         data.extend_from_slice(&entry.layout_fingerprint.to_le_bytes());
         data.extend_from_slice(&entry.network_schema_id.to_le_bytes());
-        data.extend_from_slice(&(entry.type_aliases.len() as u16).to_le_bytes());
-        for alias in &entry.type_aliases {
-            data.extend_from_slice(&alias.to_le_bytes());
-        }
         data.extend_from_slice(&entry.blob_size.to_le_bytes());
         data.extend_from_slice(&entry.blob_alignment.to_le_bytes());
         data.extend_from_slice(&(entry.fields.len() as u16).to_le_bytes());
@@ -28,7 +24,6 @@ pub(crate) fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             let name_bytes = field.name.as_bytes();
             data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
             data.extend_from_slice(name_bytes);
-            write_alias_vector(&mut data, &field.aliases);
         }
 
         data.extend_from_slice(&(entry.dynamic_fields.len() as u16).to_le_bytes());
@@ -42,7 +37,6 @@ pub(crate) fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             let name_bytes = field.name.as_bytes();
             data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
             data.extend_from_slice(name_bytes);
-            write_alias_vector(&mut data, &field.aliases);
             write_aggregate_layout(&mut data, &field.element_layout);
             write_aggregate_layout(&mut data, &field.key_layout);
             write_aggregate_layout(&mut data, &field.value_layout);
@@ -76,15 +70,6 @@ pub(crate) fn write_aggregate_layout(data: &mut Vec<u8>, layout: &[AggregateLeaf
         data.extend_from_slice(&u16::MAX.to_le_bytes());
         data.extend_from_slice(&(leaf.path.len() as u16).to_le_bytes());
         data.extend_from_slice(leaf.path.as_bytes());
-        write_alias_vector(data, &leaf.aliases);
-    }
-}
-
-pub(crate) fn write_alias_vector(data: &mut Vec<u8>, aliases: &[String]) {
-    data.extend_from_slice(&(aliases.len() as u16).to_le_bytes());
-    for alias in aliases {
-        data.extend_from_slice(&(alias.len() as u16).to_le_bytes());
-        data.extend_from_slice(alias.as_bytes());
     }
 }
 
@@ -180,7 +165,6 @@ pub(crate) fn empty_blob_field_map(blob_size: u32, blob_alignment: u32) -> Field
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
             network_schema_id: 0,
-            type_aliases: vec![],
             blob_size,
             blob_alignment,
             fields: Vec::new(),
@@ -188,6 +172,6 @@ pub(crate) fn empty_blob_field_map(blob_size: u32, blob_alignment: u32) -> Field
             default_blob: vec![0; blob_size as usize],
             dynamic_defaults: Vec::new(),
         })
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v1 field-map fixture"),
     ])
 }

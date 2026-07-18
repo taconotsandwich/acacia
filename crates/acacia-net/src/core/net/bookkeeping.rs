@@ -35,7 +35,7 @@ impl NetworkSession {
     /// `Mutex` by panicking inside a held lock guard. Used by the
     /// `runtime_survives_panic_in_lock_holder` regression test to prove
     /// every `state.lock()` call is poison-tolerant
-    /// (`unwrap_or_else(|e| e.into_inner())`) and `Net` remains usable
+    /// (`unwrap_or_else(|e| e.into_inner())`) and `NetworkSession` remains usable
     /// after a panic in any lock holder.
     ///
     /// Not part of the stable surface. Hidden from rustdoc.

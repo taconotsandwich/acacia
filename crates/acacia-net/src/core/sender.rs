@@ -21,7 +21,7 @@ use crate::core::runtime::{NetCommand, NetRuntimeHandle};
 /// Typed handle for sending `T` to a specific connection.
 ///
 /// Construction is via `NetPlugin::send` / `NetPlugin::bidir`, or via
-/// `Net::open_sender` for late-open composition.
+/// `NetworkSession::open_sender` for late-open composition.
 pub struct Sender<T> {
     runtime: NetRuntimeHandle,
     kind: ChannelKind,
@@ -82,7 +82,7 @@ impl<T: NetMessage> Sender<T> {
     /// **W8.5: promoted from Tentative to Stable.** The dogfood pass (W8)
     /// found that broadcast is the natural editor-sync verb and the
     /// only one for the C# `Network.Broadcast<T>` facade. The placement
-    /// on `Sender<T>` stays for now -- a top-level `Net::broadcast::<T>`
+    /// on `Sender<T>` stays for now -- a top-level `NetworkSession::broadcast::<T>`
     /// duplicate is W9+ scope.
     pub fn broadcast(&self, msg: T) -> Result<(), NetError> {
         let bytes = codec::encode::<T>(self.kind, &msg)?;

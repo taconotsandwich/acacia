@@ -1,6 +1,6 @@
 ---
 source: crates/acacia-editor/tests/ux_snapshots.rs
-expression: "normalize_snapshot(snapshot, Some(&project_dir))"
+expression: value
 ---
 {
   "assetsRoot": {
@@ -28,7 +28,6 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
       }
     ]
   },
-  "createdUiDocument": "assets/ui/hud.html",
   "inspectSelected": {
     "error": null,
     "message": "",
@@ -325,180 +324,12 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "id": "$UUID3",
           "labels": [],
           "lifecycleState": "Registered",
-          "name": "forward_plus_renderer.acaciadata",
-          "path": "assets/rendering/presets/forward_plus_renderer.acaciadata",
-          "typeName": "AcaciaRenderer3DAsset"
-        },
-        {
-          "id": "$UUID4",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "deferred_renderer.acaciadata",
-          "path": "assets/rendering/presets/deferred_renderer.acaciadata",
-          "typeName": "AcaciaRenderer3DAsset"
-        },
-        {
-          "id": "$UUID5",
-          "labels": [],
-          "lifecycleState": "Registered",
           "name": "shadow_csm.acaciadata",
           "path": "assets/rendering/features/shadow_csm.acaciadata",
           "typeName": "AcaciaShadowFeature"
         },
         {
-          "id": "$UUID6",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "opaque.acaciadata",
-          "path": "assets/rendering/features/opaque.acaciadata",
-          "typeName": "AcaciaOpaqueFeature"
-        },
-        {
-          "id": "$UUID7",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "forward_plus_lighting.acaciadata",
-          "path": "assets/rendering/features/forward_plus_lighting.acaciadata",
-          "typeName": "AcaciaForwardPlusLightingFeature"
-        },
-        {
-          "id": "$UUID8",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "skybox.acaciadata",
-          "path": "assets/rendering/features/skybox.acaciadata",
-          "typeName": "AcaciaSkyboxFeature"
-        },
-        {
-          "id": "$UUID9",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "tonemap.acaciadata",
-          "path": "assets/rendering/features/tonemap.acaciadata",
-          "typeName": "AcaciaTonemapFeature"
-        },
-        {
-          "id": "$UUID10",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "ui_overlay.acaciadata",
-          "path": "assets/rendering/features/ui_overlay.acaciadata",
-          "typeName": "AcaciaUiOverlayFeature"
-        },
-        {
-          "id": "$UUID11",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "composite.acaciadata",
-          "path": "assets/rendering/features/composite.acaciadata",
-          "typeName": "AcaciaCompositeFeature"
-        },
-        {
-          "id": "$UUID12",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "deferred_gbuffer.acaciadata",
-          "path": "assets/rendering/features/deferred_gbuffer.acaciadata",
-          "typeName": "AcaciaGBufferFeature"
-        },
-        {
-          "id": "$UUID13",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "deferred_depth_copy.acaciadata",
-          "path": "assets/rendering/features/deferred_depth_copy.acaciadata",
-          "typeName": "AcaciaDepthCopyFeature"
-        },
-        {
-          "id": "$UUID14",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "deferred_decals.acaciadata",
-          "path": "assets/rendering/features/deferred_decals.acaciadata",
-          "typeName": "AcaciaDecalFeature"
-        },
-        {
-          "id": "$UUID15",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "deferred_ssao.acaciadata",
-          "path": "assets/rendering/features/deferred_ssao.acaciadata",
-          "typeName": "AcaciaSsaoFeature"
-        },
-        {
-          "id": "$UUID16",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "deferred_lighting.acaciadata",
-          "path": "assets/rendering/features/deferred_lighting.acaciadata",
-          "typeName": "AcaciaDeferredLightingFeature"
-        },
-        {
-          "id": "$UUID17",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "deferred_skybox.acaciadata",
-          "path": "assets/rendering/features/deferred_skybox.acaciadata",
-          "typeName": "AcaciaSkyboxFeature"
-        },
-        {
-          "id": "$UUID18",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "deferred_bloom.acaciadata",
-          "path": "assets/rendering/features/deferred_bloom.acaciadata",
-          "typeName": "AcaciaBloomFeature"
-        },
-        {
-          "id": "$UUID19",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "deferred_color_grading.acaciadata",
-          "path": "assets/rendering/features/deferred_color_grading.acaciadata",
-          "typeName": "AcaciaColorGradingFeature"
-        },
-        {
-          "id": "$UUID20",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "deferred_tonemap.acaciadata",
-          "path": "assets/rendering/features/deferred_tonemap.acaciadata",
-          "typeName": "AcaciaTonemapFeature"
-        },
-        {
-          "id": "$UUID21",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "deferred_anti_aliasing.acaciadata",
-          "path": "assets/rendering/features/deferred_anti_aliasing.acaciadata",
-          "typeName": "AcaciaAntiAliasingFeature"
-        },
-        {
-          "id": "$UUID22",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "deferred_composite.acaciadata",
-          "path": "assets/rendering/features/deferred_composite.acaciadata",
-          "typeName": "AcaciaCompositeFeature"
-        },
-        {
-          "id": "$UUID23",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "default.acaciadata",
-          "path": "assets/materials/default.acaciadata",
-          "typeName": "acacia.material.unlit"
-        },
-        {
-          "id": "$UUID24",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "SampleBehaviour.cs",
-          "path": "assets/scripts/SampleBehaviour.cs",
-          "typeName": "Script"
-        },
-        {
-          "id": "$UUID25",
+          "id": "$UUID4",
           "labels": [
             "dogfood",
             "ui"
@@ -507,19 +338,11 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "name": "dogfood_actor.acaciadata",
           "path": "assets/materials/dogfood_actor.acaciadata",
           "typeName": "acacia.material.unlit"
-        },
-        {
-          "id": "$UUID26",
-          "labels": [],
-          "lifecycleState": "Registered",
-          "name": "hud.html",
-          "path": "assets/ui/hud.html",
-          "typeName": "UIDocument"
         }
       ],
       "canRedo": false,
       "canSaveWorld": true,
-      "canUndo": false,
+      "canUndo": true,
       "consoleEntries": [
         {
           "level": "Info",
@@ -527,8 +350,8 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "source": "editor"
         },
         {
-          "level": "Warn",
-          "message": "compiled script manifest was not found: build/editor/debug/scripts-native/behavior_manifest.json; run Build Scripts to generate compiled script discovery",
+          "level": "Info",
+          "message": "no scripts in project; the script manifest will be generated by Build Scripts after you add .cs files",
           "source": "scripting"
         },
         {
@@ -558,17 +381,12 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
         },
         {
           "level": "Info",
-          "message": "Set labels for asset $UUID25",
+          "message": "Set labels for asset $UUID4",
           "source": "command"
         },
         {
           "level": "Info",
-          "message": "Updated labels for asset $UUID25",
-          "source": "assets"
-        },
-        {
-          "level": "Info",
-          "message": "Created UI document hud.",
+          "message": "Updated labels for asset $UUID4",
           "source": "assets"
         }
       ],
@@ -597,7 +415,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "group": "Node",
           "isScript": false,
           "name": "Parent",
-          "value": "$UUID27"
+          "value": "$UUID5"
         },
         {
           "arrayIndex": -1,
@@ -728,7 +546,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
       "inspectorSelectionCount": 1,
       "inspectorTargetId": "$UUID1",
       "inspectorTargetType": "node",
-      "isAssetRegistryDirty": false,
+      "isAssetRegistryDirty": true,
       "isProjectDirty": true,
       "isProjectSettingsDirty": false,
       "isWorldDirty": true,
@@ -738,7 +556,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "children": [],
           "isActive": true,
           "name": "Root",
-          "node": "$UUID27",
+          "node": "$UUID5",
           "parent": null,
           "siblingIndex": 0
         },
@@ -746,16 +564,16 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "children": [],
           "isActive": true,
           "name": "Camera",
-          "node": "$UUID28",
-          "parent": "$UUID27",
+          "node": "$UUID6",
+          "parent": "$UUID5",
           "siblingIndex": 0
         },
         {
           "children": [],
           "isActive": true,
           "name": "Directional Light",
-          "node": "$UUID29",
-          "parent": "$UUID27",
+          "node": "$UUID7",
+          "parent": "$UUID5",
           "siblingIndex": 0
         },
         {
@@ -763,7 +581,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "isActive": true,
           "name": "Editor Dogfood Actor",
           "node": "$UUID1",
-          "parent": "$UUID27",
+          "parent": "$UUID5",
           "siblingIndex": 1
         }
       ],
@@ -776,7 +594,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
       "selectedNodePosition": "1, 2, 3",
       "selectedNodeRotation": "0, 0, 0, 1",
       "selectedNodeScale": "1, 1, 1",
-      "undoLabel": "",
+      "undoLabel": "Set labels for asset $UUID4",
       "viewportStatus": "Edited Editor Dogfood Actor UxActor."
     }
   }

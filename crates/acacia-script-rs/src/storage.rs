@@ -17,7 +17,7 @@
 //! dynamic-id path ([`ComponentTypeId::next_dynamic`] - the same door the C#
 //! managed-script campaign uses for its dynamic columns) and hands it to the
 //! registry via [`NativeScriptRegistry::assign_component_type_id`]. The plugin
-//! only ever receives ids as data (later commits); it never executes the
+//! only ever receives ids as data; it never executes the
 //! registry statics.
 //!
 //! # Element lifecycle = the ABI thunks
@@ -100,7 +100,7 @@ impl std::error::Error for ScriptStorageError {}
 /// columns registered.
 ///
 /// The pass is **idempotent**: entries that already carry a component id (e.g.
-/// from a prior call, or a second plugin's registration wave) are skipped, so a
+/// from a prior call, or a second plugin's registration pass) are skipped, so a
 /// script type never gets two columns. Errors are all-or-nothing per entry: an
 /// entry is only skipped or fully registered, and a layout failure returns
 /// before touching the world so no half-registered column is left behind.

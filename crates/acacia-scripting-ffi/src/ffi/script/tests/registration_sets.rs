@@ -49,7 +49,6 @@ fn registration_commit_applies_staged_storage_and_preserves_field_map() {
 
     clear_world_ptr();
 }
-
 #[test]
 fn registration_commit_aborts_when_field_map_is_missing() {
     let mut world = setup_world();
@@ -403,91 +402,6 @@ fn failed_registration_sets_preserve_active_metadata_and_native_registry() {
         .expect("previous field map remains active");
     assert_eq!(retained.layout_fingerprint, active.layout_fingerprint);
     assert_eq!(retained.fields[0].name, "Value");
-
-    clear_world_ptr();
-}
-
-#[test]
-fn field_map_load_rejects_historical_alias_as_runtime_registration() {
-    let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
-
-    let stale_type_id = field_map_script_type_id();
-    assert_eq!(register_type(stale_type_id), StatusCode::Ok);
-    let canonical_name = "Game.RenamedScript";
-    let canonical_type_id = xxhash_rust::xxh64::xxh64(canonical_name.as_bytes(), 0);
-    let entry = acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
-        type_id: canonical_type_id,
-        layout_fingerprint: 0,
-        network_schema_id: 0,
-        type_aliases: vec![stale_type_id.0],
-        blob_size: 0,
-        blob_alignment: 1,
-        fields: Vec::new(),
-        dynamic_fields: Vec::new(),
-        default_blob: Vec::new(),
-        dynamic_defaults: Vec::new(),
-    })
-    .expect("seal canonical v7 field-map fixture");
-    let path = write_field_map(
-        std::slice::from_ref(&entry),
-        &[(canonical_name, canonical_type_id)],
-    );
-
-    let status = call_field_map_load(&path);
-    remove_field_map_pair(&path);
-
-    assert_eq!(status, StatusCode::InternalError);
-    assert!(world.get_resource::<FieldMapResource>().is_none());
-    clear_world_ptr();
-}
-
-#[test]
-fn sealed_field_map_accepts_exact_registration_and_rejects_alias_rewrite() {
-    let mut world = setup_world();
-    let canonical_type_id = field_map_script_type_id();
-    let alias_type_id = FfiScriptTypeId(xxhash_rust::xxh64::xxh64(b"Old.TestScript", 0));
-    let entry = acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
-        type_id: canonical_type_id.0,
-        layout_fingerprint: 0,
-        network_schema_id: 0,
-        type_aliases: vec![alias_type_id.0],
-        blob_size: 0,
-        blob_alignment: 1,
-        fields: Vec::new(),
-        dynamic_fields: Vec::new(),
-        default_blob: Vec::new(),
-        dynamic_defaults: Vec::new(),
-    })
-    .expect("seal canonical v7 field-map fixture");
-    let path = write_field_map(
-        std::slice::from_ref(&entry),
-        &[(FIELD_MAP_SCRIPT_NAME, canonical_type_id.0)],
-    );
-    let field_map_bytes = std::fs::read(&path).unwrap();
-    let behavior_manifest_bytes =
-        std::fs::read(path.parent().unwrap().join("behavior_manifest.json")).unwrap();
-    let resource = acacia_scripting_core::field_map::parse_named_field_map(
-        &field_map_bytes,
-        &behavior_manifest_bytes,
-    )
-    .unwrap();
-    remove_field_map_pair(&path);
-    world.insert_resource(resource);
-    set_world_ptr(&mut world as *mut World);
-
-    assert_eq!(
-        register_type_with_metadata(
-            canonical_type_id,
-            FIELD_MAP_SCRIPT_NAME,
-            entry.layout_fingerprint,
-        ),
-        StatusCode::Ok
-    );
-    assert_eq!(register_type(alias_type_id), StatusCode::InvalidArgument);
-    let script_types = world.resource::<ScriptTypeMap>();
-    assert!(script_types.is_registered(ScriptTypeId::from(canonical_type_id)));
-    assert!(!script_types.is_registered(ScriptTypeId::from(alias_type_id)));
 
     clear_world_ptr();
 }

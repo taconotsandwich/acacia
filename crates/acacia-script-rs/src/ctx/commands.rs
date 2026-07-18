@@ -25,8 +25,8 @@ impl ScriptCtx {
     /// The reservation is a non-structural allocator operation, safe mid-callback
     /// even in deferred mode. The clone itself is structural, so it lands at the
     /// host's flush point via [`CoreCommand::CloneRecursiveInto`], deep-copying
-    /// heap-owning script state through each column's clone thunk (the commit-4
-    /// clone path). The returned entity is stable: the clone materializes onto
+    /// heap-owning script state through each column's clone thunk. The returned
+    /// entity is stable: the clone materializes onto
     /// that exact id.
     ///
     /// # Declared-access scripts: designed violation

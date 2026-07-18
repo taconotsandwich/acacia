@@ -23,7 +23,7 @@ public sealed class NetworkAbiTests
         "acacia_net_clear_error",
     ];
 
-    private static readonly string[] RemovedLegacyExports =
+    private static readonly string[] RemovedEntryPoints =
     [
         "acacia_net_listen",
         "acacia_net_connect",
@@ -33,13 +33,6 @@ public sealed class NetworkAbiTests
         "acacia_net_quic_connect_custom_roots",
         "acacia_net_quic_connect_pinned_certificate",
         "acacia_net_standalone_create_quic_server",
-        "acacia_net_authenticated_abi_v1",
-        "acacia_net_quic_listen_authenticated_v1",
-        "acacia_net_quic_host_authenticated_v1",
-        "acacia_net_quic_connect_webpki_authenticated_v1",
-        "acacia_net_quic_connect_custom_roots_authenticated_v1",
-        "acacia_net_quic_connect_pinned_certificate_authenticated_v1",
-        "acacia_net_standalone_create_quic_server_authenticated_v1",
     ];
 
     [Fact]
@@ -51,7 +44,7 @@ public sealed class NetworkAbiTests
         try
         {
             NativeLibraryResolver.ValidateAuthenticatedNetAbi(handle);
-            foreach (string export in RemovedLegacyExports)
+            foreach (string export in RemovedEntryPoints)
                 Assert.False(NativeLibrary.TryGetExport(handle, export, out _), export);
         }
         finally
@@ -84,7 +77,6 @@ public sealed class NetworkAbiTests
         try
         {
             NativeLibraryResolver.ValidateHttpAbi(handle);
-            Assert.False(NativeLibrary.TryGetExport(handle, "acacia_http_abi_v1", out _));
         }
         finally
         {

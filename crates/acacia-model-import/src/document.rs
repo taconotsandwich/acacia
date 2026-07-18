@@ -454,9 +454,7 @@ pub struct ModelBoneTrack {
 #[derive(Debug, Clone)]
 pub struct ModelMorphTrack {
     pub target_name: String,
-    /// Bone corresponding to the node whose morph weights this track drives.
-    /// `None` keeps legacy/global morph-track behavior.
-    pub target_bone_index: Option<u16>,
+    pub target_bone_index: u16,
     pub weights: Vec<ModelKeyframe<f32>>,
     pub interpolation: ModelInterpolation,
 }

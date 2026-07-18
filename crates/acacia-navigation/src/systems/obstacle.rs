@@ -192,7 +192,7 @@ pub fn nav_mesh_obstacle_system(
         if volumes.is_empty() {
             nav_world.clear_carved(agent_type_id);
         } else {
-            nav_world.recarve_with_volumes(agent_type_id, &volumes);
+            nav_world.recarve(agent_type_id, &volumes);
         }
     }
 }

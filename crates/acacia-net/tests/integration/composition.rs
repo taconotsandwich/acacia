@@ -11,12 +11,20 @@ fn replication_plus_interpolation_coexist_via_fanout() {
     let mut server = build_server_rep_position(&fabric, 8020);
     let mut client = build_client_rep_plus_interp(&fabric, 8021);
 
-    client.world.resource::<Net>().connect(addr(8020)).unwrap();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(8020))
+        .unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s.world.resource::<Net>().connections().is_empty(),
+            |s, _c| !s
+                .world
+                .resource::<NetworkSession>()
+                .connections()
+                .is_empty(),
             50
         ),
         "no connection"
@@ -125,7 +133,7 @@ fn build_server_auth_rep(fabric: &LoopbackFabric, port: u16) -> App {
         .resource_mut::<ValidatorRegistry>()
         .register::<ReplicatedVelocity>();
     app.world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(addr(port))
         .expect("start server");
     app.run_once();
@@ -138,12 +146,20 @@ fn authority_clamped_value_replicates_not_raw() {
     let mut server = build_server_auth_rep(&fabric, 8030);
     let mut client = build_client_rep_velocity(&fabric, 8031);
 
-    client.world.resource::<Net>().connect(addr(8030)).unwrap();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(8030))
+        .unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s.world.resource::<Net>().connections().is_empty(),
+            |s, _c| !s
+                .world
+                .resource::<NetworkSession>()
+                .connections()
+                .is_empty(),
             50
         ),
         "no connection"
@@ -151,7 +167,7 @@ fn authority_clamped_value_replicates_not_raw() {
 
     let conn = *server
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connections()
         .first()
         .unwrap();
@@ -284,12 +300,20 @@ fn prediction_bridge_reconciles_from_replication() {
         app
     };
 
-    client.world.resource::<Net>().connect(addr(8040)).unwrap();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(8040))
+        .unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s.world.resource::<Net>().connections().is_empty(),
+            |s, _c| !s
+                .world
+                .resource::<NetworkSession>()
+                .connections()
+                .is_empty(),
             50
         ),
         "no connection"
@@ -303,7 +327,7 @@ fn prediction_bridge_reconciles_from_replication() {
         .insert(server_entity, Position::from_vec(Vec3::new(42.0, 0.0, 0.0)));
     let client_entity = client.world.spawn();
     assert_eq!(client_entity, Entity::new(0, 1));
-    let client_peer = client.world.resource::<Net>().connections()[0];
+    let client_peer = client.world.resource::<NetworkSession>().connections()[0];
     client
         .world
         .resource_mut::<NetworkEntityMappings>()

@@ -53,15 +53,8 @@ use crate::core::net::ConnectionId;
 pub struct MessageTypeId(pub u64);
 
 impl MessageTypeId {
-    /// Construct from a path + name. The derive macro precomputes a hash of
-    /// the leaf name at proc-macro time and passes both halves here at the
-    /// consumer's `module_path!()` site.
-    ///
-    /// We use xxh3-64 over `"{module_path}::{type_name}"`. The
-    /// pre-computed `_type_name_hash` argument is currently unused (kept
-    /// for future ABI), but is plumbed so the macro and core agree on the
-    /// hash inputs.
-    pub fn from_path(module_path: &str, type_name: &str, _type_name_hash: u64) -> Self {
+    /// Construct from a path + name using the sole v1 identity scheme.
+    pub fn from_path(module_path: &str, type_name: &str) -> Self {
         let mut input = String::with_capacity(module_path.len() + 2 + type_name.len());
         input.push_str(module_path);
         input.push_str("::");
@@ -99,9 +92,9 @@ pub struct NetIncoming<T> {
 /// Per-type inbound buffer.
 ///
 /// Filled by the `net_drain` system in `EarlyUpdate`, drained by game
-/// systems in `Update` / `LateUpdate`. The buffer is bounded only by
-/// memory; in practice the channel that feeds it is bounded via
-/// `flume::bounded` and `NetError::Backpressure`.
+/// systems in `Update` / `LateUpdate`. Runtime routing bounds each typed
+/// inbox to 1,024 records and 16 MiB of encoded payload, with a shared
+/// 64 MiB budget across all typed inboxes in one session.
 ///
 /// # IMPORTANT: shared-Res semantic
 ///
@@ -165,13 +158,13 @@ mod tests {
 
     #[test]
     fn message_type_id_from_path_is_deterministic() {
-        let a = MessageTypeId::from_path("foo::bar", "Baz", 0);
-        let b = MessageTypeId::from_path("foo::bar", "Baz", 0);
+        let a = MessageTypeId::from_path("foo::bar", "Baz");
+        let b = MessageTypeId::from_path("foo::bar", "Baz");
         assert_eq!(a, b);
         // Different inputs produce different ids.
-        let c = MessageTypeId::from_path("foo::bar", "Other", 0);
+        let c = MessageTypeId::from_path("foo::bar", "Other");
         assert_ne!(a, c);
-        let d = MessageTypeId::from_path("foo::qux", "Baz", 0);
+        let d = MessageTypeId::from_path("foo::qux", "Baz");
         assert_ne!(a, d);
     }
 
@@ -179,7 +172,7 @@ mod tests {
     fn message_type_id_snapshot_locked_value() {
         // Locked snapshot: this exact input must always produce this exact
         // output. If the hash combiner ever changes, this fires.
-        let id = MessageTypeId::from_path("acacia_net::core::message", "SnapshotProbe", 0);
+        let id = MessageTypeId::from_path("acacia_net::core::message", "SnapshotProbe");
         // Computed from xxh3_64("acacia_net::core::message::SnapshotProbe").
         assert_eq!(id.0, 0x7b449b1ab6e5c385_u64);
     }

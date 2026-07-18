@@ -25,7 +25,7 @@ pub(super) fn encode_network_reference_attachment(
     }
     let mut encoded = Vec::with_capacity(total);
     encoded.extend_from_slice(&NETWORK_REFERENCE_ATTACHMENT_MAGIC);
-    encoded.extend_from_slice(&NETWORK_REFERENCE_ATTACHMENT_VERSION.to_le_bytes());
+    encoded.extend_from_slice(&NETWORK_REFERENCE_ATTACHMENT_V1.to_le_bytes());
     encoded.extend_from_slice(&0u16.to_le_bytes());
     encoded.extend_from_slice(&node_count.to_le_bytes());
     encoded.extend_from_slice(&graph_length.to_le_bytes());
@@ -53,7 +53,7 @@ pub(super) fn decode_network_reference_attachment(
         return Err(ScriptReferenceCompositionError::InvalidAttachmentMagic);
     }
     let version = u16::from_le_bytes([bytes[4], bytes[5]]);
-    if version != NETWORK_REFERENCE_ATTACHMENT_VERSION {
+    if version != NETWORK_REFERENCE_ATTACHMENT_V1 {
         return Err(ScriptReferenceCompositionError::UnsupportedAttachmentVersion(version));
     }
     let flags = u16::from_le_bytes([bytes[6], bytes[7]]);

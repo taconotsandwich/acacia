@@ -1,5 +1,5 @@
 /// ABI version tag. Plugins must be compiled against the same version.
-pub const ABI_VERSION: u64 = 1;
+pub const ABI_V1: u64 = 1;
 
 /// C-ABI manifest returned by `_acacia_manifest()`.
 ///
@@ -11,7 +11,7 @@ pub struct LibManifest {
     pub name: *const u8,
     /// Null-terminated UTF-8 semantic version string.
     pub version: *const u8,
-    /// ABI version tag. Must match engine's `ABI_VERSION`.
+    /// ABI version tag. Must match engine's `ABI_V1`.
     pub abi_version: u64,
     /// Pointer to array of `ExportEntry`.
     pub exports: *const ExportEntry,

@@ -194,7 +194,7 @@ mod tests {
         // A route that needs no open project: the route catalog self-description.
         let reply = round_trip(
             &socket,
-            r#"{"api":"Acacia.Editor.Headless.DescribeRoutes"}"#,
+            r#"{"protocolVersion":1,"api":"Acacia.Editor.Headless.DescribeRoutes"}"#,
         );
         let value: serde_json::Value = serde_json::from_str(reply.trim()).unwrap();
         assert!(value["error"].is_null(), "unexpected error: {value}");

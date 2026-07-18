@@ -16,7 +16,7 @@ mod static_link;
 /// Function pointer type for the NativeAOT managed init entry point.
 pub type ManagedInitFn = unsafe extern "C" fn() -> i32;
 pub type ManagedVersionFn = unsafe extern "C" fn() -> i32;
-pub const MANAGED_ABI_VERSION: i32 = 5;
+pub const MANAGED_ABI_V1: i32 = 1;
 
 /// Function pointer types for the managed native-plugin library registration
 /// entry points. `nint` maps to a raw pointer and `int` to `i32`.
@@ -24,11 +24,11 @@ pub type RegisterPluginLibraryFn = unsafe extern "C" fn(*const u8, i32, *const u
 pub type UnregisterPluginLibraryFn = unsafe extern "C" fn(*const u8, i32);
 
 fn validate_managed_abi_version(actual: i32) -> Result<(), ScriptingError> {
-    if actual == MANAGED_ABI_VERSION {
+    if actual == MANAGED_ABI_V1 {
         return Ok(());
     }
     Err(ScriptingError::ManagedLoadFailed(format!(
-        "managed ABI version mismatch: expected {MANAGED_ABI_VERSION}, got {actual}"
+        "managed ABI version mismatch: expected v1, got {actual}"
     )))
 }
 
@@ -115,14 +115,18 @@ mod tests {
         0
     }
     #[test]
-    fn managed_abi_requires_version_five() {
-        assert!(validate_managed_abi_version(5).is_ok());
+    fn managed_abi_requires_v1() {
+        assert!(validate_managed_abi_version(MANAGED_ABI_V1).is_ok());
 
-        let error = validate_managed_abi_version(3).expect_err("ABI version 3 must be rejected");
+        let error = validate_managed_abi_version(i32::MAX)
+            .expect_err("unsupported ABI versions must be rejected");
         assert!(matches!(
             error,
             ScriptingError::ManagedLoadFailed(message)
-                if message == "managed ABI version mismatch: expected 5, got 3"
+                if message == format!(
+                    "managed ABI version mismatch: expected v1, got {}",
+                    i32::MAX
+                )
         ));
     }
 

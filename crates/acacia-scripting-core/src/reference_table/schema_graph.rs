@@ -9,7 +9,6 @@ fn validate_reference_schema_graph(
     let canonical_ids = reference_types.keys().copied().collect::<BTreeSet<_>>();
     let mut concrete_types = BTreeSet::new();
     let mut full_names = BTreeSet::new();
-    let mut aliases = HashMap::new();
     for (type_id, entry) in &reference_types {
         if *type_id == 0 {
             return Err("reference schema contains reserved concrete type ID zero".to_owned());
@@ -28,18 +27,6 @@ fn validate_reference_schema_graph(
             ));
         }
         concrete_types.insert((entry.full_name.clone(), *type_id));
-        for alias in &entry.field_blob.type_aliases {
-            if *alias == 0 || canonical_ids.contains(alias) {
-                return Err(format!(
-                    "reference type {type_id:#018x} has invalid alias {alias:#018x}"
-                ));
-            }
-            if aliases.insert(*alias, *type_id).is_some() {
-                return Err(format!(
-                    "reference alias {alias:#018x} appears more than once"
-                ));
-            }
-        }
     }
 
     let contracts = resource.reference_contracts().collect::<Vec<_>>();

@@ -10,7 +10,7 @@ mod state;
 
 use acacia_ecs::{Phase, ResMut};
 
-use crate::core::net::Net;
+use crate::core::net::NetworkSession;
 
 pub use client::net_recv_disconnect;
 pub(crate) use client::{
@@ -18,7 +18,7 @@ pub(crate) use client::{
 };
 pub(crate) use server::net_sync_server;
 pub(crate) use state::ReplicationRemovals;
-pub use state::{EncodeFullCache, ReplicationBudgets, ReplicationChangeReader, ReplicationState};
+pub use state::{ReplicationBudgets, ReplicationChangeReader, ReplicationState};
 
 // ---------------------------------------------------------------------------
 // Marker system registration helpers
@@ -34,7 +34,7 @@ pub(crate) fn register_net_sync_marker(app: &mut acacia_app::App) {
         .configure_set_order(Phase::LateUpdate, "net_sync", "net_flush");
 }
 
-fn net_sync_marker(_: ResMut<Net>) {}
+fn net_sync_marker(_: ResMut<NetworkSession>) {}
 
 #[cfg(test)]
 mod tests;

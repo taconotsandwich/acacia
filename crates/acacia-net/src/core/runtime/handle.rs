@@ -8,7 +8,9 @@ use crate::core::auth::ClientData;
 use crate::core::channel::ChannelKind;
 use crate::core::codec::{self, FrameHeader};
 use crate::core::error::NetError;
-use crate::core::message::{MessageTypeId, NetIncoming, NetMessage};
+#[cfg(feature = "ffi")]
+use crate::core::message::MessageTypeId;
+use crate::core::message::{NetIncoming, NetMessage};
 use crate::core::net::{
     ConnectionId, NetEvent, NetStats, SessionGeneration, SessionRole, SessionState, SessionStatus,
 };

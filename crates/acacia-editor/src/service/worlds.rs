@@ -27,8 +27,7 @@ impl EditorService {
     /// Create a new node file whose root carries `root_dimension`. The root's kind
     /// fixes the whole file's computed dimension: a 3D root (the default) is the
     /// historical behavior, a 2D root carries an identity `transform_2d`, and a
-    /// General root is a file of pure logic with no transform tree. See
-    /// `V1 node-dimensionality invariant`.
+    /// General root is a file of pure logic with no transform tree.
     pub fn new_world_with_root(
         &mut self,
         relative_path: Option<String>,

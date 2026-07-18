@@ -24,8 +24,8 @@ use acacia_app::App;
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::{
-    broadcast_rpc, ClientRpc, ClientRpcSender, ConnectionId, Net, NetInbox, NetMessage, NetPlugin,
-    RpcPlugin, RpcTarget, ServerRpc,
+    broadcast_rpc, ClientRpc, ClientRpcSender, ConnectionId, NetInbox, NetMessage, NetPlugin,
+    NetworkSession, RpcPlugin, RpcTarget, ServerRpc,
 };
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -74,7 +74,7 @@ fn make_server(fabric: &LoopbackFabric, port: u16) -> App {
     app.add_plugin(plugin);
     app.add_plugin(rpc);
     app.world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(addr(port))
         .expect("start server");
     app.run_once();
@@ -104,22 +104,30 @@ fn make_client(fabric: &LoopbackFabric, port: u16) -> App {
 fn connect_and_wait(server: &mut App, client: &mut App, server_port: u16) -> ConnectionId {
     client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connect(addr(server_port))
         .expect("connect");
     let mut ok = false;
     for _ in 0..50 {
         server.update();
         client.update();
-        let s_n = server.world.resource::<Net>().connections().len();
-        let c_n = client.world.resource::<Net>().connections().len();
+        let s_n = server
+            .world
+            .resource::<NetworkSession>()
+            .connections()
+            .len();
+        let c_n = client
+            .world
+            .resource::<NetworkSession>()
+            .connections()
+            .len();
         if s_n >= 1 && c_n >= 1 {
             ok = true;
             break;
         }
     }
     assert!(ok, "loopback failed to connect within 50 pumps");
-    server.world.resource::<Net>().connections()[0]
+    server.world.resource::<NetworkSession>().connections()[0]
 }
 
 // ---------------------------------------------------------------------------
@@ -133,7 +141,7 @@ fn server_rpc_round_trip_within_one_tick() {
     let mut client = make_client(&fabric, 9101);
     let _conn = connect_and_wait(&mut server, &mut client, 9100);
 
-    let server_conn_for_client = client.world.resource::<Net>().connections()[0];
+    let server_conn_for_client = client.world.resource::<NetworkSession>().connections()[0];
     let sender = client
         .world
         .get_resource::<acacia_net::Sender<RequestFire>>()
@@ -180,12 +188,12 @@ fn client_rpc_broadcast_to_all_clients() {
 
     client_a
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connect(addr(9200))
         .unwrap();
     client_b
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connect(addr(9200))
         .unwrap();
 
@@ -194,7 +202,13 @@ fn client_rpc_broadcast_to_all_clients() {
         server.update();
         client_a.update();
         client_b.update();
-        if server.world.resource::<Net>().connections().len() == 2 {
+        if server
+            .world
+            .resource::<NetworkSession>()
+            .connections()
+            .len()
+            == 2
+        {
             connected = true;
             break;
         }
@@ -264,12 +278,12 @@ fn client_rpc_single_target_only_routes_to_target() {
 
     client_a
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connect(addr(9300))
         .unwrap();
     client_b
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connect(addr(9300))
         .unwrap();
     let mut connected = false;
@@ -277,7 +291,13 @@ fn client_rpc_single_target_only_routes_to_target() {
         server.update();
         client_a.update();
         client_b.update();
-        if server.world.resource::<Net>().connections().len() == 2 {
+        if server
+            .world
+            .resource::<NetworkSession>()
+            .connections()
+            .len()
+            == 2
+        {
             connected = true;
             break;
         }
@@ -285,7 +305,7 @@ fn client_rpc_single_target_only_routes_to_target() {
     assert!(connected);
 
     // Identify which server-side conn corresponds to client_a vs client_b.
-    let server_conns = server.world.resource::<Net>().connections();
+    let server_conns = server.world.resource::<NetworkSession>().connections();
     assert_eq!(server_conns.len(), 2);
     // The order in `connections()` matches accept order; A connected
     // first.
@@ -301,7 +321,7 @@ fn client_rpc_single_target_only_routes_to_target() {
     );
     sender
         .send_rpc(
-            server.world.resource::<Net>(),
+            server.world.resource::<NetworkSession>(),
             &server.world,
             None,
             RpcTarget::Single(target_conn),

@@ -3,8 +3,8 @@
 //!
 //! These are the world-exclusive systems that drive a live Rust script's
 //! per-frame lifecycle, mirroring the managed (C#) runners one-for-one. Where
-//! each runs in the frame is fixed by [`crate::schedule`]; commit 8 installs
-//! them. Each is a pure function of `(world, registry)` so it can be driven
+//! each runs in the frame is fixed by [`crate::schedule`]. Each is a pure
+//! function of `(world, registry)` so it can be driven
 //! directly in tests.
 //!
 //! # Mirroring the managed model
@@ -50,7 +50,7 @@
 //! `enabled=false` value remains, as at attach, an attach-time `OnEnable` gate
 //! only (recorded as the instance's `lifecycle_active` for teardown pairing); it
 //! does not independently suppress `Update` on an *active* node. A runtime
-//! per-script enable/disable for native scripts is a separate, future feature.
+//! native scripts therefore expose no separate runtime per-script enable flag.
 
 use acacia_ecs::{ComponentTypeId, Entity, World};
 use acacia_scripting_core::script_commands;
@@ -83,7 +83,7 @@ pub struct NativeStageReport {
 /// crossing, mirroring the managed lifecycle graph's `Phase::Update` chain.
 ///
 /// A pure function of `(world, registry)`; [`crate::schedule`] fixes where it
-/// runs and commit 8 installs it.
+/// runs; runtime boot wiring installs it.
 pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> NativeStageReport {
     let mut report = NativeStageReport::default();
     let timing = FrameTiming::read(world);

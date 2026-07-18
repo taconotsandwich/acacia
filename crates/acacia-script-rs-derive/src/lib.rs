@@ -12,8 +12,6 @@
 //!
 //! - Derives the script's identity name as `<crate>::<TypeIdent>` from
 //!   `CARGO_CRATE_NAME` and the struct identifier - names are never authored.
-//!   `#[script(rename = "old::Name")]` *replaces* the derived name and exists
-//!   only as a migration escape hatch (the analog of C# `[RenamedFrom]`).
 //! - Auto-registers the type into a `linkme` distributed slice, so there is no
 //!   manual type list to maintain and no forgotten-registration failure mode.
 //! - Detects, via autoref-specialization probes against the eight lifecycle

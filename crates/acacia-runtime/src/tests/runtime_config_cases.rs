@@ -27,8 +27,8 @@ fn persistence_protection_requires_configured_secret() {
 fn persistence_protection_accepts_env_secret() {
     std::env::set_var("ACACIA_TEST_PRESENT_SAVE_KEY", "test-secret");
     let config = RuntimeConfig {
-        persistence_encryption: "aes_256_gcm".to_string(),
-        persistence_integrity: "hmac_sha256".to_string(),
+        persistence_encryption: "aes-256-gcm".to_string(),
+        persistence_integrity: "hmac-sha256".to_string(),
         persistence_secret_key_env: Some("ACACIA_TEST_PRESENT_SAVE_KEY".to_string()),
         ..RuntimeConfig::default()
     };
@@ -36,6 +36,16 @@ fn persistence_protection_accepts_env_secret() {
     let protection = persistence_protection_from_config(&config).unwrap();
     assert!(protection.is_some());
     std::env::remove_var("ACACIA_TEST_PRESENT_SAVE_KEY");
+}
+
+#[cfg(feature = "acacia-storage")]
+#[test]
+fn persistence_protection_rejects_noncanonical_tokens() {
+    let config = RuntimeConfig {
+        persistence_encryption: "aes_256_gcm".to_string(),
+        ..RuntimeConfig::default()
+    };
+    assert!(persistence_protection_from_config(&config).is_err());
 }
 
 #[test]

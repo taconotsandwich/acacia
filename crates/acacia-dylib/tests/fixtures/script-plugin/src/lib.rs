@@ -28,7 +28,7 @@ impl Resource for Texture {}
 
 /// A native script carrying one `#[field]` of every editor-relevant flavour: a
 /// scalar, a heap-owning `String` (which exercises the derived clone/drop thunks
-/// across the ABI), and the two v1b reference kinds (`NodeRef` -> the editor's
+/// across the ABI), and the two v1 reference kinds (`NodeRef` -> the editor's
 /// node picker, `AssetRef` -> the asset picker). The host extracts all of these
 /// into the native behaviour manifest, so this fixture is what proves the whole
 /// derive -> ABI -> registry -> manifest field path end to end.

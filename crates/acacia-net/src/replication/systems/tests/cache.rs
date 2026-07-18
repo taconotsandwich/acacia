@@ -28,7 +28,7 @@ fn persistent_snapshot_replaces_changed_value() {
     let entity = Entity::new(1, 1);
     let component = ComponentTypeId(7);
     let key = (entity, component);
-    let mut cache = EncodeFullCache::new();
+    let mut cache = ReplicationState::new();
     cache.insert(
         key,
         CacheEntry {
@@ -53,7 +53,7 @@ fn persistent_snapshot_replaces_changed_value() {
 fn cache_retains_only_current_component_membership() {
     let retained = (Entity::new(1, 1), ComponentTypeId(7));
     let removed = (Entity::new(2, 1), ComponentTypeId(7));
-    let mut cache = EncodeFullCache::new();
+    let mut cache = ReplicationState::new();
     for key in [retained, removed] {
         cache.insert(
             key,

@@ -6,7 +6,7 @@ pub(crate) mod loader;
 pub mod registry;
 pub mod watcher;
 
-pub use abi::{ExportEntry, LibManifest, LibMeta, NativePluginEntry, ABI_VERSION};
+pub use abi::{ExportEntry, LibManifest, LibMeta, NativePluginEntry, ABI_V1};
 pub use dynamic::{main_program_symbol_value, DynamicLibrary};
 pub use error::{format_error_chain, DylibError};
 pub use last_error::{get_last_error, set_last_error};
@@ -61,7 +61,7 @@ macro_rules! export_lib {
             $crate::LibManifest {
                 name: concat!($name, "\0").as_ptr(),
                 version: concat!($version, "\0").as_ptr(),
-                abi_version: $crate::ABI_VERSION,
+                abi_version: $crate::ABI_V1,
                 exports: _ACACIA_EXPORT_ENTRIES.as_ptr(),
                 export_count: _ACACIA_EXPORT_ENTRIES.len(),
             }

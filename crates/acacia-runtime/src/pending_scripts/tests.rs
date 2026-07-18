@@ -1,9 +1,6 @@
 use super::*;
-use acacia_scripting_core::field_map::{
-    seal_script_layout_fingerprint, FieldBlobEntry, FieldMapResource,
-};
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
-use acacia_scripting_core::{PendingScriptFields, ScriptTypeMap};
+use acacia_scripting_core::ScriptTypeMap;
 
 use super::response::{
     validate_managed_play_response_records, validate_managed_play_response_shape,
@@ -118,35 +115,4 @@ fn managed_play_response_records_reject_zero_and_duplicate_handles() {
     let error = validate_managed_play_response_records(&response, &requested, &script_types)
         .expect_err("duplicate handles must reject the full response");
     assert!(error.contains("duplicate GC handle 0x29"));
-}
-
-#[test]
-fn pending_name_canonicalization_preserves_disabled_state() {
-    let type_id = script_type_id_from_name("Game.DisabledScript");
-    let entry = seal_script_layout_fingerprint(FieldBlobEntry {
-        network_schema_id: 0,
-        type_id,
-        layout_fingerprint: 0,
-        type_aliases: vec![],
-        blob_size: 0,
-        blob_alignment: 1,
-        fields: vec![],
-        dynamic_fields: vec![],
-        default_blob: vec![],
-        dynamic_defaults: vec![],
-    })
-    .unwrap();
-    let mut field_map = FieldMapResource::from_entries(vec![entry]);
-    field_map.register_name("Game.DisabledScript".to_string(), type_id);
-    let mut pending = PendingScriptFields::default();
-    pending.insert_authored_with_enabled(
-        "Game.DisabledScript".to_string(),
-        b"Speed = 1.0\n".to_vec(),
-        false,
-    );
-
-    let (normalized, collisions) = canonicalize_pending_script_component(&pending, &field_map, 41);
-
-    assert!(collisions.is_empty());
-    assert_eq!(normalized.is_enabled("Game.DisabledScript"), Some(false));
 }

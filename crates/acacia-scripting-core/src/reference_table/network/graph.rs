@@ -118,7 +118,7 @@ impl DetachedReferenceGraph {
         })?;
         let mut encoded = Vec::new();
         push_bytes(&mut encoded, &DETACHED_GRAPH_MAGIC, limits)?;
-        push_u16(&mut encoded, DETACHED_GRAPH_VERSION, limits)?;
+        push_u16(&mut encoded, DETACHED_GRAPH_V1, limits)?;
         push_u16(&mut encoded, 0, limits)?;
         push_u32(&mut encoded, root_count, limits)?;
         push_u32(&mut encoded, node_count, limits)?;
@@ -148,7 +148,7 @@ impl DetachedReferenceGraph {
             return Err(DetachedReferenceGraphError::InvalidMagic);
         }
         let version = cursor.read_u16()?;
-        if version != DETACHED_GRAPH_VERSION {
+        if version != DETACHED_GRAPH_V1 {
             return Err(DetachedReferenceGraphError::UnsupportedVersion(version));
         }
         let flags = cursor.read_u16()?;

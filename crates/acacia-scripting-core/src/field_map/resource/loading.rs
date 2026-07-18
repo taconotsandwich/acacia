@@ -12,8 +12,7 @@ impl acacia_ecs::resource::Resource for FieldMapResource {}
 
 /// Load the strict paired script metadata emitted into one scripts-native
 /// directory. Both files are required and must describe exactly the same set of
-/// canonical script type IDs, including zero-field behaviors. Historical type
-/// IDs are lookup-only and are not registered as authored script-table names.
+/// canonical script type IDs, including zero-field behaviors.
 pub fn load_named_field_map(scripts_dir: &Path) -> io::Result<FieldMapResource> {
     let field_map_path = scripts_dir.join("field_map.bin");
     if !field_map_path.is_file() {
@@ -37,8 +36,7 @@ pub fn load_named_field_map(scripts_dir: &Path) -> io::Result<FieldMapResource> 
 
 /// Parse and pair one field-map binary with its behavior manifest. The two
 /// artifacts are accepted only when every canonical behavior FQN hashes to its
-/// declared ID and their canonical ID sets match exactly. Historical type IDs
-/// remain lookup-only and cannot stand in for a canonical behavior entry.
+/// declared ID and their canonical ID sets match exactly.
 pub fn parse_named_field_map(
     field_map_bytes: &[u8],
     behavior_manifest_bytes: &[u8],
@@ -61,11 +59,11 @@ pub fn parse_named_field_map(
     if root
         .get("schemaVersion")
         .and_then(serde_json::Value::as_u64)
-        != Some(1)
+        != Some(BEHAVIOR_MANIFEST_SCHEMA_V1)
     {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            "behavior manifest schemaVersion must be 1",
+            "behavior manifest schemaVersion must be v1",
         ));
     }
     let behaviors = root
@@ -82,11 +80,6 @@ pub fn parse_named_field_map(
         .script_types
         .iter()
         .map(|entry| entry.type_id)
-        .collect::<std::collections::HashSet<_>>();
-    let field_alias_ids = metadata
-        .script_types
-        .iter()
-        .flat_map(|entry| entry.type_aliases.iter().copied())
         .collect::<std::collections::HashSet<_>>();
     let mut names = std::collections::HashSet::with_capacity(behaviors.len());
     let mut manifest_ids = std::collections::HashSet::with_capacity(behaviors.len());
@@ -140,13 +133,6 @@ pub fn parse_named_field_map(
         }
         if field_ids.contains(&type_id) {
             registrations.push((full_name.to_owned(), type_id));
-        } else if field_alias_ids.contains(&type_id) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!(
-                    "manifest-only behavior {full_name:?} reuses historical field-map type ID {type_id:#018x}"
-                ),
-            ));
         }
     }
     if manifest_ids != field_ids {

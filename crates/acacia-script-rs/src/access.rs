@@ -2,10 +2,10 @@
 //! [`acacia_ecs::Access`].
 //!
 //! A script may declare, per axis, the components and resources it reads and
-//! writes (parsed since commit 3, carried verbatim as name strings through the
+//! writes, carried verbatim as name strings through the
 //! ABI record and mirrored into each [`ScriptTypeEntry`](crate::registry)). This
 //! module is the host-side step that turns those *names* into a validated,
-//! id-resolved [`Access`] the parallel runner (commit 12) hands the scheduler for
+//! id-resolved [`Access`] the parallel runner hands the scheduler for
 //! conflict detection. It runs at wiring time - the same host-side moment
 //! [`register_script_components`](crate::storage) issues each script's column id -
 //! and stores the result in the registry beside that id, reachable through

@@ -90,11 +90,7 @@ pub struct PredictionInputAck {
 
 impl NetMessage for PredictionInputAck {
     fn type_id() -> MessageTypeId {
-        MessageTypeId::from_path(
-            "acacia_net::prediction::bridge",
-            "PredictionInputAck",
-            0xa1ec_1a5e_ed5f_0010,
-        )
+        MessageTypeId::from_path("acacia_net::prediction::bridge", "PredictionInputAck")
     }
     fn type_name() -> &'static str {
         "PredictionInputAck"

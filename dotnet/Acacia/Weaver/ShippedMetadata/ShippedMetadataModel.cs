@@ -74,7 +74,6 @@ internal sealed record CanonicalAssemblyMetadata(
 internal sealed record CanonicalTypeMetadata(
     string FullName,
     ulong TypeId,
-    IReadOnlyList<ulong> TypeAliasIds,
     IReadOnlyList<CanonicalFixedField> FixedFields,
     IReadOnlyList<CanonicalDynamicField> DynamicFields,
     CanonicalStructLayout Layout,
@@ -92,7 +91,6 @@ internal sealed record CanonicalFixedField(
     byte TypeTag,
     bool Replicated,
     bool Predict,
-    IReadOnlyList<string> Aliases,
     JsonElement DefaultValue,
     CanonicalReferenceContract? ReferenceContract);
 
@@ -104,7 +102,6 @@ internal sealed record CanonicalDynamicField(
     byte ValueTag,
     bool Replicated,
     bool Predict,
-    IReadOnlyList<string> Aliases,
     JsonElement DefaultValue,
     CanonicalReferenceContract? ReferenceContract,
     IReadOnlyList<CanonicalAggregateLeaf> ElementLayout,
@@ -114,7 +111,6 @@ internal sealed record CanonicalDynamicField(
 internal sealed record CanonicalAggregateLeaf(
     string Path,
     byte Tag,
-    IReadOnlyList<string> Aliases,
     CanonicalReferenceContract? ReferenceContract);
 
 internal sealed record CanonicalReferenceContract(
@@ -149,9 +145,6 @@ internal sealed class ManifestType
 
     [JsonPropertyName("typeId")]
     public ulong TypeId { get; init; }
-
-    [JsonPropertyName("typeAliases")]
-    public string[]? TypeAliases { get; init; }
 
     [JsonPropertyName("factoryEligible")]
     public bool? FactoryEligible { get; init; }
@@ -200,9 +193,6 @@ internal sealed class ManifestFixedField
     [JsonPropertyName("memberPath")]
     public string[]? MemberPath { get; init; }
 
-    [JsonPropertyName("aliases")]
-    public string[]? Aliases { get; init; }
-
     [JsonPropertyName("referenceContract")]
     public ManifestReferenceContract? ReferenceContract { get; init; }
 }
@@ -241,9 +231,6 @@ internal sealed class ManifestDynamicField
     [JsonPropertyName("memberPath")]
     public string[]? MemberPath { get; init; }
 
-    [JsonPropertyName("aliases")]
-    public string[]? Aliases { get; init; }
-
     [JsonPropertyName("referenceContract")]
     public ManifestReferenceContract? ReferenceContract { get; init; }
 
@@ -264,9 +251,6 @@ internal sealed class ManifestAggregateLeaf
 
     [JsonPropertyName("tag")]
     public int Tag { get; init; }
-
-    [JsonPropertyName("aliases")]
-    public string[]? Aliases { get; init; }
 
     [JsonPropertyName("referenceContract")]
     public ManifestReferenceContract? ReferenceContract { get; init; }

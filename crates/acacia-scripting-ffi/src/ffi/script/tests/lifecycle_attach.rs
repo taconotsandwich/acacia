@@ -148,7 +148,6 @@ fn attach_installs_authored_ecs_blob_before_awake() {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
             network_schema_id: 0,
-            type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
@@ -156,13 +155,12 @@ fn attach_installs_authored_ecs_blob_before_awake() {
                 replication: Default::default(),
                 ecs_offset: 0,
                 name: "speed".to_string(),
-                aliases: vec![],
             }],
             dynamic_fields: Vec::new(),
             default_blob: vec![0; 4],
             dynamic_defaults: Vec::new(),
         })
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v1 field-map fixture"),
     ]));
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
@@ -212,7 +210,6 @@ fn attach_to_world_installs_native_defaults_before_awake() {
         key_tag: 0,
         value_tag: DYNAMIC_TAG_STRING,
         name: "Label".to_string(),
-        aliases: vec![],
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -224,7 +221,6 @@ fn attach_to_world_installs_native_defaults_before_awake() {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
             network_schema_id: 0,
-            type_aliases: vec![],
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
@@ -232,7 +228,6 @@ fn attach_to_world_installs_native_defaults_before_awake() {
                 replication: Default::default(),
                 ecs_offset: 0,
                 name: "speed".to_string(),
-                aliases: vec![],
             }],
             dynamic_fields: vec![label_field.clone()],
             default_blob: 12.5f32.to_le_bytes().to_vec(),
@@ -241,7 +236,7 @@ fn attach_to_world_installs_native_defaults_before_awake() {
                 bytes: label_default,
             }],
         })
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v1 field-map fixture"),
     ]));
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
@@ -279,7 +274,6 @@ fn attach_hydrates_pending_dynamic_fields() {
         key_tag: 0,
         value_tag: DYNAMIC_TAG_STRING,
         name: "label".to_string(),
-        aliases: vec![],
         element_layout: Vec::new(),
         key_layout: Vec::new(),
         value_layout: Vec::new(),
@@ -291,7 +285,6 @@ fn attach_hydrates_pending_dynamic_fields() {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
             network_schema_id: 0,
-            type_aliases: vec![],
             blob_size: 0,
             blob_alignment: 1,
             fields: Vec::new(),
@@ -302,7 +295,7 @@ fn attach_hydrates_pending_dynamic_fields() {
                 bytes: label_default,
             }],
         })
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v1 field-map fixture"),
     ]));
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);

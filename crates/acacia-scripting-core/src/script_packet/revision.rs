@@ -320,7 +320,6 @@ pub struct FieldIdAssignment {
     pub id: u32,
     pub storage: FieldStorage,
     pub canonical_name: String,
-    pub aliases: Vec<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -370,24 +369,20 @@ impl DeterministicFieldIds {
         dynamic.sort_by(|left, right| compare_utf16_ordinal(&left.name, &right.name));
 
         let mut pending = Vec::with_capacity(total);
-        pending.extend(fixed.into_iter().map(|field| {
-            (
-                FieldStorage::Fixed,
-                field.name.as_str(),
-                field.aliases.as_slice(),
-            )
-        }));
-        pending.extend(dynamic.into_iter().map(|field| {
-            (
-                FieldStorage::Dynamic,
-                field.name.as_str(),
-                field.aliases.as_slice(),
-            )
-        }));
+        pending.extend(
+            fixed
+                .into_iter()
+                .map(|field| (FieldStorage::Fixed, field.name.as_str())),
+        );
+        pending.extend(
+            dynamic
+                .into_iter()
+                .map(|field| (FieldStorage::Dynamic, field.name.as_str())),
+        );
 
         let mut canonical_names = HashMap::with_capacity(total);
-        for (index, (_, name, _)) in pending.iter().enumerate() {
-            validate_field_name(name, None)?;
+        for (index, (_, name)) in pending.iter().enumerate() {
+            validate_field_name(name)?;
             let id = u32::try_from(index + 1).map_err(|_| FieldIdError::TooManyFields)?;
             if let Some(previous_id) = canonical_names.insert((*name).to_owned(), id) {
                 return Err(FieldIdError::DuplicateCanonicalName {
@@ -398,47 +393,20 @@ impl DeterministicFieldIds {
             }
         }
 
-        let mut names = canonical_names.clone();
         let mut assignments = Vec::with_capacity(total);
-        for (index, (storage, canonical_name, aliases)) in pending.into_iter().enumerate() {
+        for (index, (storage, canonical_name)) in pending.into_iter().enumerate() {
             let id = u32::try_from(index + 1).map_err(|_| FieldIdError::TooManyFields)?;
-            let mut local_aliases = HashMap::<&str, ()>::with_capacity(aliases.len());
-            for alias in aliases {
-                validate_field_name(alias, Some(canonical_name))?;
-                if alias == canonical_name {
-                    return Err(FieldIdError::AliasRepeatsCanonical {
-                        canonical_name: canonical_name.to_owned(),
-                    });
-                }
-                if local_aliases.insert(alias.as_str(), ()).is_some() {
-                    return Err(FieldIdError::DuplicateAlias {
-                        canonical_name: canonical_name.to_owned(),
-                        alias: alias.clone(),
-                    });
-                }
-                if let Some(previous_id) = names.insert(alias.clone(), id) {
-                    let previous_name = assignments
-                        .get(previous_id as usize - 1)
-                        .map(|assignment: &FieldIdAssignment| assignment.canonical_name.clone())
-                        .unwrap_or_else(|| alias.clone());
-                    return Err(FieldIdError::AliasCollision {
-                        alias: alias.clone(),
-                        first_id: previous_id,
-                        first_canonical_name: previous_name,
-                        second_id: id,
-                        second_canonical_name: canonical_name.to_owned(),
-                    });
-                }
-            }
             assignments.push(FieldIdAssignment {
                 id,
                 storage,
                 canonical_name: canonical_name.to_owned(),
-                aliases: aliases.to_vec(),
             });
         }
 
-        Ok(Self { assignments, names })
+        Ok(Self {
+            assignments,
+            names: canonical_names,
+        })
     }
 
     pub fn id_for_name(&self, name: &str) -> Option<u32> {
@@ -462,11 +430,9 @@ fn compare_utf16_ordinal(left: &str, right: &str) -> Ordering {
     left.encode_utf16().cmp(right.encode_utf16())
 }
 
-fn validate_field_name(name: &str, canonical_name: Option<&str>) -> Result<(), FieldIdError> {
+fn validate_field_name(name: &str) -> Result<(), FieldIdError> {
     if name.is_empty() {
-        return Err(FieldIdError::EmptyName {
-            canonical_name: canonical_name.map(str::to_owned),
-        });
+        return Err(FieldIdError::EmptyName);
     }
     Ok(())
 }
@@ -474,9 +440,7 @@ fn validate_field_name(name: &str, canonical_name: Option<&str>) -> Result<(), F
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum FieldIdError {
     TooManyFields,
-    EmptyName {
-        canonical_name: Option<String>,
-    },
+    EmptyName,
     DuplicateFixedLeaf {
         ecs_offset: u16,
         name: String,
@@ -487,32 +451,13 @@ pub enum FieldIdError {
         first_id: u32,
         second_id: u32,
     },
-    AliasRepeatsCanonical {
-        canonical_name: String,
-    },
-    DuplicateAlias {
-        canonical_name: String,
-        alias: String,
-    },
-    AliasCollision {
-        alias: String,
-        first_id: u32,
-        first_canonical_name: String,
-        second_id: u32,
-        second_canonical_name: String,
-    },
 }
 
 impl fmt::Display for FieldIdError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::TooManyFields => formatter.write_str("field ID space is exhausted"),
-            Self::EmptyName { canonical_name } => match canonical_name {
-                Some(canonical_name) => {
-                    write!(formatter, "field {canonical_name} has an empty alias")
-                }
-                None => formatter.write_str("field has an empty canonical name"),
-            },
+            Self::EmptyName => formatter.write_str("field has an empty canonical name"),
             Self::DuplicateFixedLeaf {
                 ecs_offset,
                 name,
@@ -529,27 +474,6 @@ impl fmt::Display for FieldIdError {
                 formatter,
                 "canonical field name {name} is assigned to both IDs {first_id} and {second_id}"
             ),
-            Self::AliasRepeatsCanonical { canonical_name } => write!(
-                formatter,
-                "field {canonical_name} repeats its canonical name as an alias"
-            ),
-            Self::DuplicateAlias {
-                canonical_name,
-                alias,
-            } => write!(
-                formatter,
-                "field {canonical_name} repeats alias {alias}"
-            ),
-            Self::AliasCollision {
-                alias,
-                first_id,
-                first_canonical_name,
-                second_id,
-                second_canonical_name,
-            } => write!(
-                formatter,
-                "alias {alias} maps to both {first_canonical_name} (ID {first_id}) and {second_canonical_name} (ID {second_id})"
-            ),
         }
     }
 }
@@ -561,17 +485,16 @@ mod tests {
     use super::*;
     use crate::field_map::DynamicFieldKind;
 
-    fn fixed(name: &str, ecs_offset: u16, type_tag: u8, aliases: &[&str]) -> FieldEntry {
+    fn fixed(name: &str, ecs_offset: u16, type_tag: u8) -> FieldEntry {
         FieldEntry {
             replication: Default::default(),
             type_tag,
             ecs_offset,
             name: name.to_owned(),
-            aliases: aliases.iter().map(|alias| (*alias).to_owned()).collect(),
         }
     }
 
-    fn dynamic(name: &str, aliases: &[&str]) -> DynamicFieldEntry {
+    fn dynamic(name: &str) -> DynamicFieldEntry {
         DynamicFieldEntry {
             replication: Default::default(),
             kind: DynamicFieldKind::Scalar,
@@ -579,7 +502,6 @@ mod tests {
             key_tag: 0,
             value_tag: 13,
             name: name.to_owned(),
-            aliases: aliases.iter().map(|alias| (*alias).to_owned()).collect(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -656,11 +578,11 @@ mod tests {
         let supplementary = "\u{10000}";
         let private_use = "\u{e000}";
         let fixed_fields = vec![
-            fixed("laterOffset", 8, 1, &["oldLater"]),
-            fixed(private_use, 4, 2, &[]),
-            fixed(supplementary, 4, 2, &["oldSupplementary"]),
+            fixed("laterOffset", 8, 1),
+            fixed(private_use, 4, 2),
+            fixed(supplementary, 4, 2),
         ];
-        let dynamic_fields = vec![dynamic("zeta", &[]), dynamic("alpha", &["oldAlpha"])];
+        let dynamic_fields = vec![dynamic("zeta"), dynamic("alpha")];
 
         let ids = DeterministicFieldIds::new(&fixed_fields, &dynamic_fields).unwrap();
         let names = ids
@@ -672,35 +594,15 @@ mod tests {
             names,
             vec![supplementary, private_use, "laterOffset", "alpha", "zeta"]
         );
-        assert_eq!(ids.id_for_name("oldSupplementary"), Some(1));
-        assert_eq!(ids.id_for_name("oldLater"), Some(3));
-        assert_eq!(ids.id_for_name("oldAlpha"), Some(4));
         assert_eq!(ids.id_for_name("missing"), None);
     }
 
     #[test]
-    fn field_id_assignment_rejects_duplicate_names_and_alias_inconsistency() {
-        let duplicate =
-            DeterministicFieldIds::new(&[fixed("same", 0, 1, &[])], &[dynamic("same", &[])]);
+    fn field_id_assignment_rejects_duplicate_names() {
+        let duplicate = DeterministicFieldIds::new(&[fixed("same", 0, 1)], &[dynamic("same")]);
         assert!(matches!(
             duplicate,
             Err(FieldIdError::DuplicateCanonicalName { .. })
-        ));
-
-        let canonical_collision = DeterministicFieldIds::new(
-            &[fixed("first", 0, 1, &["second"])],
-            &[dynamic("second", &[])],
-        );
-        assert!(matches!(
-            canonical_collision,
-            Err(FieldIdError::AliasCollision { .. })
-        ));
-
-        let repeated_alias =
-            DeterministicFieldIds::new(&[fixed("first", 0, 1, &["old", "old"])], &[]);
-        assert!(matches!(
-            repeated_alias,
-            Err(FieldIdError::DuplicateAlias { .. })
         ));
     }
 }

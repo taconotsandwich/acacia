@@ -148,20 +148,6 @@ fn plugin_composability() {
 }
 
 #[test]
-fn run_initializes_and_updates() {
-    fn sys(mut c: ResMut<Counter>) {
-        c.value += 1;
-    }
-
-    let mut app = App::new();
-    app.add_resource(Counter { value: 0 });
-    app.add_system(Phase::Update, sys);
-    app.run();
-
-    assert_eq!(app.world.resource::<Counter>().value, 1);
-}
-
-#[test]
 fn run_once_initializes_and_updates_one_frame() {
     fn sys(mut c: ResMut<Counter>) {
         c.value += 1;

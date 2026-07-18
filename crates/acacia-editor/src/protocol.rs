@@ -1,8 +1,8 @@
 //! Shared line-delimited JSON-RPC codec for the editor host session protocol.
 //!
 //! One request per line in the friendly shape
-//! `{"api": "<route>", "arguments": { .. }, "command": <bool>}` (`arguments` and
-//! `command` optional), answered with one compact response line in the plain
+//! `{"protocolVersion": 1, "api": "<route>", "arguments": { .. }, "command": <bool>}`
+//! (`arguments` and `command` optional), answered with one compact response line in the plain
 //! value shape `{"value", "error", "message", "refreshHints"}`. The headless CLI
 //! session (`acacia editor session`) and the live shell control socket both speak
 //! this codec, so an agent's requests are wire-compatible across the two.
@@ -15,7 +15,9 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Map, Value};
 
-use crate::host::{EditorHost, EditorHostRequest, EditorHostResponse, EditorHostValue};
+use crate::host::{
+    EditorHost, EditorHostRequest, EditorHostResponse, EditorHostValue, EDITOR_PROTOCOL_V1,
+};
 use crate::service::EditorRefreshHint;
 
 #[path = "protocol/replay.rs"]
@@ -24,7 +26,7 @@ mod replay;
 pub use replay::{
     record_session_line, replay_session_log, SessionReplayEntry, SessionReplayLog,
     SessionReplayMismatch, SessionReplayOptions, SessionReplayReport,
-    DEFAULT_REPLAY_MAX_PAYLOAD_BYTES, DEFAULT_REPLAY_MAX_STEPS, SESSION_LOG_FORMAT_VERSION,
+    DEFAULT_REPLAY_MAX_PAYLOAD_BYTES, DEFAULT_REPLAY_MAX_STEPS, SESSION_LOG_FORMAT_V1,
 };
 
 /// Convert ordinary JSON into the host's value tree.
@@ -76,8 +78,9 @@ pub fn host_value_to_json(value: EditorHostValue) -> Value {
 }
 
 /// Parse one request line into an [`EditorHostRequest`]. The line must be a JSON
-/// object with a required string `api`, an optional boolean `command` (default
-/// `false`, i.e. a value request), and an optional `arguments` object. A bad
+/// object with a required numeric `protocolVersion` equal to `1`, a required
+/// string `api`, an optional boolean `command` (default `false`, i.e. a value
+/// request), and an optional `arguments` object. A bad
 /// shape yields an `Err(message)` the caller can turn into an error response
 /// rather than propagating, so a session loop can keep going.
 pub fn build_session_request(line: &str) -> Result<EditorHostRequest, String> {
@@ -86,6 +89,17 @@ pub fn build_session_request(line: &str) -> Result<EditorHostRequest, String> {
     let Value::Object(mut fields) = parsed else {
         return Err("request must be a JSON object".to_string());
     };
+
+    match fields.remove("protocolVersion") {
+        Some(Value::Number(version)) if version.as_u64() == Some(EDITOR_PROTOCOL_V1) => {}
+        Some(Value::Number(version)) => {
+            return Err(format!(
+                "unsupported request protocolVersion {version}; expected v1"
+            ))
+        }
+        Some(_) => return Err("request \"protocolVersion\" must be an integer".to_string()),
+        None => return Err("request is missing required \"protocolVersion\" field".to_string()),
+    }
 
     let api = match fields.remove("api") {
         Some(Value::String(api)) => api,
@@ -203,12 +217,19 @@ mod tests {
     fn build_session_request_rejects_bad_shapes() {
         assert!(build_session_request("[]").is_err());
         assert!(build_session_request(r#"{"api":42}"#).is_err());
-        assert!(build_session_request(r#"{"arguments":{}}"#).is_err());
-        assert!(build_session_request(r#"{"api":"X","arguments":[]}"#).is_err());
+        assert!(build_session_request(r#"{"protocolVersion":1,"arguments":{}}"#).is_err());
+        assert!(
+            build_session_request(r#"{"protocolVersion":1,"api":"X","arguments":[]}"#).is_err()
+        );
+        let unsupported_version = format!(r#"{{"protocolVersion":{},"api":"X"}}"#, u64::MAX);
+        assert!(build_session_request(&unsupported_version).is_err());
+        assert!(build_session_request(r#"{"api":"X"}"#).is_err());
 
-        let request =
-            build_session_request(r#"{"api":"X","arguments":{"name":"n"},"command":true}"#)
-                .unwrap();
+        let request = build_session_request(
+            r#"{"protocolVersion":1,"api":"X","arguments":{"name":"n"},"command":true}"#,
+        )
+        .unwrap();
+        assert_eq!(request.protocol_version, EDITOR_PROTOCOL_V1);
         assert_eq!(request.api, "X");
         assert!(!request.expects_result);
         assert_eq!(

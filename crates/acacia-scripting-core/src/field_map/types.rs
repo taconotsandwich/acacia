@@ -61,8 +61,6 @@ pub struct FieldEntry {
     pub ecs_offset: u16,
     /// Original C# field name.
     pub name: String,
-    /// Historical authored paths accepted when loading older data.
-    pub aliases: Vec<String>,
 }
 
 /// Variable-size serialized field kind.
@@ -136,8 +134,6 @@ pub const MAX_REFERENCE_RID: u64 = i64::MAX as u64;
 pub struct AggregateLeaf {
     pub path: String,
     pub tag: u8,
-    /// Historical relative paths accepted for this aggregate leaf.
-    pub aliases: Vec<String>,
 }
 
 /// One concrete, factory-eligible implementation accepted by a reference
@@ -209,8 +205,6 @@ pub struct DynamicFieldEntry {
     pub value_tag: u8,
     /// Original C# field name.
     pub name: String,
-    /// Historical authored paths accepted when loading older data.
-    pub aliases: Vec<String>,
     /// Flattened aggregate layout when `element_tag == DYNAMIC_TAG_AGGREGATE`.
     pub element_layout: Vec<AggregateLeaf>,
     /// Flattened aggregate layout when `key_tag == DYNAMIC_TAG_AGGREGATE`.
@@ -258,8 +252,6 @@ pub struct FieldBlobEntry {
     pub layout_fingerprint: u64,
     /// Canonical multiplayer schema identity, or zero when this owner has no replicated fields.
     pub network_schema_id: u64,
-    /// xxHash64 IDs of historical fully-qualified type names.
-    pub type_aliases: Vec<u64>,
     /// Total blob size in bytes (including padding).
     pub blob_size: u32,
     /// Blob alignment in bytes.
@@ -298,13 +290,13 @@ impl FieldMapMetadata {
     }
 
     pub fn reference_type_by_id(&self, type_id: u64) -> Option<&ReferenceTypeEntry> {
-        self.reference_types.iter().find(|entry| {
-            entry.field_blob.type_id == type_id || entry.field_blob.type_aliases.contains(&type_id)
-        })
+        self.reference_types
+            .iter()
+            .find(|entry| entry.field_blob.type_id == type_id)
     }
 }
 
-pub const VERSION: u16 = 8;
+pub const FIELD_MAP_V1: u16 = 1;
 
 pub(crate) fn u64_to_toml(value: u64) -> toml::Value {
     match i64::try_from(value) {

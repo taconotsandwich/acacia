@@ -30,7 +30,6 @@ mod tests {
             network_schema_id: 0,
             type_id,
             layout_fingerprint: 0,
-            type_aliases: Vec::new(),
             blob_size,
             blob_alignment: if blob_size == 0 { 1 } else { 8 },
             fields,
@@ -52,7 +51,6 @@ mod tests {
                     type_tag: FIELD_TAG_REFERENCE_RID,
                     ecs_offset: 0,
                     name: "Next".to_owned(),
-                    aliases: Vec::new(),
                 }],
                 vec![DynamicFieldEntry {
                     replication: Default::default(),
@@ -61,7 +59,6 @@ mod tests {
                     key_tag: 0,
                     value_tag: 0,
                     name: "Links".to_owned(),
-                    aliases: Vec::new(),
                     element_layout: Vec::new(),
                     key_layout: Vec::new(),
                     value_layout: Vec::new(),
@@ -83,7 +80,6 @@ mod tests {
                     type_tag: DYNAMIC_TAG_I32,
                     ecs_offset: 0,
                     name: "Value".to_owned(),
-                    aliases: Vec::new(),
                 }],
                 Vec::new(),
                 Vec::new(),
@@ -309,10 +305,10 @@ mod tests {
         let encoded = graph.encode(source.schema(), limits()).unwrap();
 
         let mut wrong_version = encoded.clone();
-        wrong_version[4..6].copy_from_slice(&2u16.to_le_bytes());
+        wrong_version[4..6].copy_from_slice(&u16::MAX.to_le_bytes());
         assert_eq!(
             DetachedReferenceGraph::decode(&wrong_version, source.schema(), limits()),
-            Err(DetachedReferenceGraphError::UnsupportedVersion(2))
+            Err(DetachedReferenceGraphError::UnsupportedVersion(u16::MAX))
         );
 
         let mut flags = encoded.clone();

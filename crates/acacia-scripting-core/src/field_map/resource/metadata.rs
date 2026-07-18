@@ -10,31 +10,7 @@ impl FieldMapResource {
                 format!("script metadata repeats canonical type ID {type_id:#018x}")
             });
         }
-        for alias in &entry.type_aliases {
-            if *alias == 0 || *alias == type_id {
-                self.script_metadata_error.get_or_insert_with(|| {
-                    format!("script type {type_id:#018x} has invalid alias {alias:#018x}")
-                });
-            }
-            if self.alias_to_id.insert(*alias, type_id).is_some() {
-                self.script_metadata_error
-                    .get_or_insert_with(|| format!("script metadata repeats alias {alias:#018x}"));
-            }
-        }
         self.entries.insert(type_id, entry);
-    }
-
-    fn validate_script_aliases(&mut self) {
-        if let Some(type_id) = self
-            .entries
-            .keys()
-            .find(|type_id| self.alias_to_id.contains_key(type_id))
-            .copied()
-        {
-            self.script_metadata_error.get_or_insert_with(|| {
-                format!("script canonical type ID {type_id:#018x} is also registered as an alias")
-            });
-        }
     }
 
     fn rebuild_script_packet_metadata(&mut self) {
@@ -137,11 +113,9 @@ impl FieldMapResource {
         Self {
             instance_id: mint_field_map_instance_id(),
             entries: HashMap::new(),
-            alias_to_id: HashMap::new(),
             name_to_id: HashMap::new(),
             canonical_names_sealed: false,
             reference_types: BTreeMap::new(),
-            reference_alias_to_id: HashMap::new(),
             reference_name_to_id: HashMap::new(),
             reference_contracts: Vec::new(),
             reference_bindings: Vec::new(),
@@ -166,19 +140,17 @@ impl FieldMapResource {
         for entry in entries {
             res.insert_script_entry(entry);
         }
-        res.validate_script_aliases();
         res.rebuild_script_packet_metadata();
         res.reference_schema = Arc::new(ReferenceSchema::from_field_map(&res));
         res
     }
 
-    /// Create from a complete v8 field-map document.
+    /// Create from a complete v1 field-map document.
     pub fn from_metadata(metadata: FieldMapMetadata) -> Self {
         let mut resource = Self::new();
         for entry in metadata.script_types {
             resource.insert_script_entry(entry);
         }
-        resource.validate_script_aliases();
         resource.reference_contracts = metadata.reference_contracts;
         resource.reference_bindings = metadata.reference_bindings;
         for entry in metadata.reference_types {
@@ -187,22 +159,6 @@ impl FieldMapResource {
                 resource.reference_metadata_error.get_or_insert_with(|| {
                     format!("reference metadata repeats canonical type ID {type_id:#018x}")
                 });
-            }
-            for alias in &entry.field_blob.type_aliases {
-                if *alias == 0 || *alias == type_id {
-                    resource.reference_metadata_error.get_or_insert_with(|| {
-                        format!("reference type {type_id:#018x} has invalid alias {alias:#018x}")
-                    });
-                }
-                if resource
-                    .reference_alias_to_id
-                    .insert(*alias, type_id)
-                    .is_some()
-                {
-                    resource.reference_metadata_error.get_or_insert_with(|| {
-                        format!("reference metadata repeats alias {alias:#018x}")
-                    });
-                }
             }
             if resource
                 .reference_name_to_id
@@ -214,18 +170,6 @@ impl FieldMapResource {
                 });
             }
             resource.reference_types.insert(type_id, entry);
-        }
-        if let Some(type_id) = resource
-            .reference_types
-            .keys()
-            .find(|type_id| resource.reference_alias_to_id.contains_key(type_id))
-            .copied()
-        {
-            resource.reference_metadata_error.get_or_insert_with(|| {
-                format!(
-                    "reference canonical type ID {type_id:#018x} is also registered as an alias"
-                )
-            });
         }
         resource.rebuild_script_packet_metadata();
         resource.rebuild_reference_packet_fields();

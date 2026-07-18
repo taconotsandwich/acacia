@@ -63,7 +63,6 @@ fn field_entry() -> FieldBlobEntry {
         type_id: SCRIPT_TYPE_ID,
         layout_fingerprint: 0,
         network_schema_id: 0,
-        type_aliases: Vec::new(),
         blob_size: 4,
         blob_alignment: 4,
         fields: vec![FieldEntry {
@@ -71,7 +70,6 @@ fn field_entry() -> FieldBlobEntry {
             replication: ReplicationPolicy::replicated(false),
             ecs_offset: 0,
             name: "Health".to_owned(),
-            aliases: Vec::new(),
         }],
         dynamic_fields: Vec::new(),
         default_blob: vec![0; 4],

@@ -1,16 +1,20 @@
 use acacia_app::App;
 
 #[cfg(feature = "scripting")]
+use crate::install_pending_managed_script_attach_pass;
+#[cfg(feature = "scripting")]
+use crate::managed_scripts::load_managed_scripts;
+#[cfg(feature = "scripting")]
 use crate::pending_scripts::attach_pending_managed_scripts_report;
 #[cfg(feature = "acacia-storage")]
 use crate::persistence::configure_persistence;
 #[cfg(feature = "acacia-render")]
 use crate::world_boot::apply_project_renderer_merge;
+#[cfg(any(feature = "server", feature = "scripting"))]
 use crate::StartupFailure;
 use crate::{
     asset_data::{discover_data_dir, mount_asset_data},
-    install_pending_managed_script_attach_pass,
-    managed_scripts::{load_managed_scripts, load_native_plugins, register_static_native_plugins},
+    managed_scripts::{load_native_plugins, register_static_native_plugins},
     project_time::configure_fixed_timestep,
     world_boot::{ensure_visible_world, load_startup_node},
     RuntimeConfig,
@@ -103,12 +107,15 @@ fn boot_project_from_data_dir(app: &mut App, data_dir: &std::path::Path) {
     {
         acacia_audio::refresh_audio_mixer_state(&mut app.world);
     }
-    if let Err(err) = load_managed_scripts(app, data_dir) {
-        StartupFailure::record(app, format!("failed to load managed scripts: {err}"));
-        return;
+    #[cfg(feature = "scripting")]
+    {
+        if let Err(err) = load_managed_scripts(app, data_dir) {
+            StartupFailure::record(app, format!("failed to load managed scripts: {err}"));
+            return;
+        }
     }
-    // Load native C-ABI plugin dylibs after the scripting host wired the
-    // `PluginLibraryNotifier`, so each load notifies the C# DllImport resolver.
+    // Load native C-ABI plugin dylibs after managed-host setup when enabled, so
+    // each load can notify the installed C# DllImport resolver.
     if let Err(err) = load_native_plugins(app, data_dir, &config.native_plugins) {
         if handle_startup_error(app, err) {
             return;
@@ -136,8 +143,8 @@ fn boot_project_from_data_dir(app: &mut App, data_dir: &std::path::Path) {
     // Pre-populate DataBridge with every .acaciadata before scripts run so
     // Assets.Load<T : AcaciaData> from inside Update short-circuits at
     // DataBridge.GetCached and avoids the nested-FFI world-borrow path.
-    // Ordering: must run after load_managed_scripts (DataBridge needs its
-    // RegisterDataType calls) and before load_startup_node / script attach.
+    // Ordering: after managed-script initialization when enabled (DataBridge
+    // needs its RegisterDataType calls) and before startup-node script attach.
     #[cfg(feature = "scripting")]
     acacia_script_cs::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
     // Cache C#-consumed project settings into the managed DataBridge under their
@@ -199,6 +206,7 @@ fn boot_project_from_data_dir(app: &mut App, data_dir: &std::path::Path) {
     // boot pass above drains; drain again at end of frame so their authored
     // scripts attach. PostRender runs after every script dispatch phase, so a
     // spawn from any lifecycle callback is picked up the same frame.
+    #[cfg(feature = "scripting")]
     install_pending_managed_script_attach_pass(app);
     ensure_visible_world(app);
 }

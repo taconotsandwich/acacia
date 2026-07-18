@@ -16,7 +16,7 @@ pub(crate) use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_worl
 pub(crate) use acacia_scripting_core::field_map::{
     dynamic_binary_to_toml, AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry,
     DynamicFieldKind, FieldBlobEntry, FieldEntry, FieldMapResource, DYNAMIC_TAG_CHAR,
-    DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, VERSION,
+    DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, FIELD_MAP_V1,
 };
 pub(crate) use acacia_scripting_core::script_commands;
 pub(crate) use acacia_scripting_core::script_packet::{

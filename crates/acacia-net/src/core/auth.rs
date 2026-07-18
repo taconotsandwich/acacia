@@ -1,9 +1,9 @@
 //! Connection authentication hook.
 //!
-//! **`AuthHandler` is server-side only.** A client running `Net::connect`
+//! **`AuthHandler` is server-side only.** A client running `NetworkSession::connect`
 //! never authorizes; it presents a token to the server which the server's
 //! `AuthHandler::authorize` evaluates. The trait lives in `core/` because
-//! the type definition itself is side-agnostic, but only `Net::listen`
+//! the type definition itself is side-agnostic, but only `NetworkSession::listen`
 //! reads it. On a client-only build the registered handler is unused.
 
 use std::net::SocketAddr;

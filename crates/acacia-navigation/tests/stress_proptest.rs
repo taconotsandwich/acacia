@@ -13,7 +13,7 @@ use acacia_navigation::off_mesh_link::OffMeshLink;
 use acacia_navigation::query::NavMeshQuery;
 use acacia_navigation::serialize::{read_navmesh, write_navmesh};
 use acacia_navigation::{
-    AgentType, NavMeshBuilder, NavigationWorld, RvoAgentParams, RvoSimulation,
+    AgentType, NavMeshBuilder, NavigationWorld, ObstacleVolume, RvoAgentParams, RvoSimulation,
 };
 use glam::{Vec2, Vec3};
 use proptest::prelude::*;
@@ -282,7 +282,11 @@ proptest! {
         let mut world = NavigationWorld::new();
         world.load_navmesh(0, flat_grid_navmesh(10, 10));
         let base_count = world.get_query(0).unwrap().navmesh().polygons().len();
-        world.recarve(0, &footprints);
+        let volumes = footprints
+            .into_iter()
+            .map(ObstacleVolume::unbounded)
+            .collect::<Vec<_>>();
+        world.recarve(0, &volumes);
         let carved_count = world.get_query(0).unwrap().navmesh().polygons().len();
         prop_assert!(
             carved_count <= base_count + 64,

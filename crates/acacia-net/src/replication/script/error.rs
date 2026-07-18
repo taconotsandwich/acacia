@@ -67,7 +67,7 @@ pub enum ScriptReplicationError {
     },
     #[error("invalid script snapshot magic")]
     InvalidSnapshotMagic,
-    #[error("unsupported script snapshot version {version}")]
+    #[error("unsupported script snapshot version {version}; expected v1")]
     UnsupportedSnapshotVersion { version: u16 },
     #[error("script snapshot flags contain reserved bits: {flags:#06x}")]
     ReservedSnapshotFlags { flags: u16 },

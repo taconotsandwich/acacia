@@ -54,7 +54,7 @@ use crate::mask::Callback;
 pub use crate::abi::{
     AccessList, AccessName, CallbackThunk, CloneThunk, ConstructThunk, DeserializeStatus,
     DeserializeThunk, DropThunk, FieldKind, FieldMeta, OptCallbackThunk, ScriptManifest,
-    ScriptRecord, SCRIPT_ABI_VERSION,
+    ScriptRecord, SCRIPT_ABI_V1,
 };
 pub use ::linkme;
 
@@ -107,7 +107,7 @@ pub fn scripts_manifest() -> *const ScriptManifest {
         }
         let leaked: &'static [ScriptRecord] = Vec::leak(records);
         ScriptManifest {
-            abi_version: SCRIPT_ABI_VERSION,
+            abi_version: SCRIPT_ABI_V1,
             record_count: leaked.len(),
             records: leaked.as_ptr(),
         }
@@ -124,7 +124,7 @@ pub fn scripts_manifest() -> *const ScriptManifest {
 ///
 /// `T: Clone` is required (alongside `Default`) because the record carries a
 /// deep-clone thunk: the blob column storing `T` is deep-copied, not
-/// bitwise-copied, when a prototype is instantiated (commit 4).
+/// bitwise-copied, when a prototype is instantiated.
 ///
 /// `deserialize` is passed in rather than derived from `T` so this function
 /// stays free of a `DeserializeFields` bound: the `#[script]` derive supplies

@@ -28,10 +28,9 @@
 //! - **Unknown keys** (present in the table but not read by any `#[field]`) are
 //!   simply never looked up, hence ignored.
 //!
-//! Only what a C# `#[field]` can carry, minus references and collections, is
-//! supported here: the scalar numbers, `bool`, `char`, `String`, and the glam
-//! vectors `Vec2`/`Vec3`/`Vec4`/`Quat`. Reference and collection fields are a
-//! later ("v1b") increment.
+//! V1 exposes the scalar numbers, `bool`, `char`, `String`, and the glam vectors
+//! `Vec2`/`Vec3`/`Vec4`/`Quat` here. Script reference wrappers decode their
+//! serialized string form through these primitives; collections are unsupported.
 
 use std::collections::HashMap;
 
@@ -88,8 +87,7 @@ pub struct AuthoredScriptFields {
 }
 
 impl AuthoredScriptFields {
-    /// Parse a staged field blob (a [TLV payload](crate::field_tlv)). An empty
-    /// blob is a valid, empty table (a script authored with no field values).
+    /// Parse a staged, explicitly versioned [TLV payload](crate::field_tlv).
     pub fn parse(bytes: &[u8]) -> Result<Self, AuthoredFieldError> {
         let entries =
             decode_fields(bytes).map_err(|e| AuthoredFieldError::InvalidPayload(e.to_string()))?;

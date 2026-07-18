@@ -3,15 +3,33 @@
 //! fresh host to verify the responses still match byte-for-byte (module-up to
 //! JSON-equivalence). Used to catch behavior regressions across a session.
 
-use serde_json::{json, Value};
+use serde_json::Value;
 
-use crate::host::{EditorHost, EDITOR_PROTOCOL_VERSION, EDITOR_ROUTE_SCHEMA_VERSION};
+use crate::host::{EditorHost, EDITOR_PROTOCOL_V1, EDITOR_ROUTE_SCHEMA_V1};
 
 use super::{dispatch_session_line, SessionLineOutcome};
 
-pub const SESSION_LOG_FORMAT_VERSION: u64 = 1;
+pub const SESSION_LOG_FORMAT_V1: u64 = 1;
 pub const DEFAULT_REPLAY_MAX_STEPS: usize = 10_000;
 pub const DEFAULT_REPLAY_MAX_PAYLOAD_BYTES: usize = 1_048_576;
+
+#[derive(Debug, serde::Deserialize, serde::Serialize)]
+#[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
+enum SessionReplayRecordV1 {
+    Header {
+        #[serde(rename = "formatVersion")]
+        format_version: u64,
+        #[serde(rename = "protocolVersion")]
+        protocol_version: u64,
+        #[serde(rename = "routeSchemaVersion")]
+        route_schema_version: u64,
+    },
+    Entry {
+        step: u64,
+        request: String,
+        response: String,
+    },
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SessionReplayEntry {
@@ -23,7 +41,7 @@ pub struct SessionReplayEntry {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SessionReplayLog {
     pub format_version: u64,
-    pub protocol_version: String,
+    pub protocol_version: u64,
     pub route_schema_version: u64,
     pub entries: Vec<SessionReplayEntry>,
 }
@@ -31,9 +49,9 @@ pub struct SessionReplayLog {
 impl SessionReplayLog {
     pub fn new() -> Self {
         Self {
-            format_version: SESSION_LOG_FORMAT_VERSION,
-            protocol_version: EDITOR_PROTOCOL_VERSION.to_string(),
-            route_schema_version: EDITOR_ROUTE_SCHEMA_VERSION,
+            format_version: SESSION_LOG_FORMAT_V1,
+            protocol_version: EDITOR_PROTOCOL_V1,
+            route_schema_version: EDITOR_ROUTE_SCHEMA_V1,
             entries: Vec::new(),
         }
     }
@@ -47,24 +65,23 @@ impl SessionReplayLog {
     }
 
     pub fn to_json_lines(&self) -> Result<String, String> {
+        self.validate_v1_contract()?;
         let mut lines = Vec::with_capacity(self.entries.len() + 1);
         lines.push(
-            serde_json::to_string(&json!({
-                "type": "header",
-                "formatVersion": self.format_version,
-                "protocolVersion": self.protocol_version,
-                "routeSchemaVersion": self.route_schema_version,
-            }))
+            serde_json::to_string(&SessionReplayRecordV1::Header {
+                format_version: self.format_version,
+                protocol_version: self.protocol_version,
+                route_schema_version: self.route_schema_version,
+            })
             .map_err(|err| err.to_string())?,
         );
         for entry in &self.entries {
             lines.push(
-                serde_json::to_string(&json!({
-                    "type": "entry",
-                    "step": entry.step,
-                    "request": entry.request,
-                    "response": entry.response,
-                }))
+                serde_json::to_string(&SessionReplayRecordV1::Entry {
+                    step: entry.step,
+                    request: entry.request.clone(),
+                    response: entry.response.clone(),
+                })
                 .map_err(|err| err.to_string())?,
             );
         }
@@ -76,48 +93,31 @@ impl SessionReplayLog {
         let Some(header_line) = lines.next() else {
             return Err("session replay log is empty".to_string());
         };
-        let header = serde_json::from_str::<Value>(header_line)
+        let header = serde_json::from_str::<SessionReplayRecordV1>(header_line)
             .map_err(|err| format!("invalid session replay header JSON: {err}"))?;
-        if header.get("type").and_then(Value::as_str) != Some("header") {
+        let SessionReplayRecordV1::Header {
+            format_version,
+            protocol_version,
+            route_schema_version,
+        } = header
+        else {
             return Err("session replay log must start with a header record".to_string());
-        }
-        let format_version = header
-            .get("formatVersion")
-            .and_then(Value::as_u64)
-            .ok_or("session replay header is missing formatVersion")?;
-        let protocol_version = header
-            .get("protocolVersion")
-            .and_then(Value::as_str)
-            .ok_or("session replay header is missing protocolVersion")?
-            .to_string();
-        let route_schema_version = header
-            .get("routeSchemaVersion")
-            .and_then(Value::as_u64)
-            .ok_or("session replay header is missing routeSchemaVersion")?;
+        };
 
         let mut entries = Vec::new();
         for line in lines {
-            let value = serde_json::from_str::<Value>(line)
+            let record = serde_json::from_str::<SessionReplayRecordV1>(line)
                 .map_err(|err| format!("invalid session replay entry JSON: {err}"))?;
-            if value.get("type").and_then(Value::as_str) != Some("entry") {
+            let SessionReplayRecordV1::Entry {
+                step,
+                request,
+                response,
+            } = record
+            else {
                 return Err(
                     "session replay log contains a non-entry record after header".to_string(),
                 );
-            }
-            let step = value
-                .get("step")
-                .and_then(Value::as_u64)
-                .ok_or("session replay entry is missing step")?;
-            let request = value
-                .get("request")
-                .and_then(Value::as_str)
-                .ok_or("session replay entry is missing request")?
-                .to_string();
-            let response = value
-                .get("response")
-                .and_then(Value::as_str)
-                .ok_or("session replay entry is missing response")?
-                .to_string();
+            };
             entries.push(SessionReplayEntry {
                 step,
                 request,
@@ -125,12 +125,45 @@ impl SessionReplayLog {
             });
         }
 
-        Ok(Self {
+        let log = Self {
             format_version,
             protocol_version,
             route_schema_version,
             entries,
-        })
+        };
+        log.validate_v1_contract()?;
+        Ok(log)
+    }
+
+    fn validate_v1_contract(&self) -> Result<(), String> {
+        if self.format_version != SESSION_LOG_FORMAT_V1 {
+            return Err(format!(
+                "unsupported session replay log format {}; expected v1",
+                self.format_version
+            ));
+        }
+        if self.protocol_version != EDITOR_PROTOCOL_V1 {
+            return Err(format!(
+                "session replay protocol version {} does not match v1",
+                self.protocol_version
+            ));
+        }
+        if self.route_schema_version != EDITOR_ROUTE_SCHEMA_V1 {
+            return Err(format!(
+                "session replay route schema version {} does not match v1",
+                self.route_schema_version
+            ));
+        }
+        for (expected_step, entry) in self.entries.iter().enumerate() {
+            let expected_step = expected_step as u64;
+            if entry.step != expected_step {
+                return Err(format!(
+                    "session replay step {} is out of order; expected {}",
+                    entry.step, expected_step
+                ));
+            }
+        }
+        Ok(())
     }
 }
 
@@ -187,24 +220,7 @@ pub fn replay_session_log(
     log: &SessionReplayLog,
     options: &SessionReplayOptions,
 ) -> Result<SessionReplayReport, String> {
-    if log.format_version != SESSION_LOG_FORMAT_VERSION {
-        return Err(format!(
-            "unsupported session replay log format {}; expected {}",
-            log.format_version, SESSION_LOG_FORMAT_VERSION
-        ));
-    }
-    if log.protocol_version != EDITOR_PROTOCOL_VERSION {
-        return Err(format!(
-            "session replay protocol version {} does not match current {}",
-            log.protocol_version, EDITOR_PROTOCOL_VERSION
-        ));
-    }
-    if log.route_schema_version != EDITOR_ROUTE_SCHEMA_VERSION {
-        return Err(format!(
-            "session replay route schema version {} does not match current {}",
-            log.route_schema_version, EDITOR_ROUTE_SCHEMA_VERSION
-        ));
-    }
+    log.validate_v1_contract()?;
     if log.entries.len() > options.max_steps {
         return Err(format!(
             "session replay log has {} steps, max is {}",
@@ -214,14 +230,7 @@ pub fn replay_session_log(
     }
 
     let mut mismatches = Vec::new();
-    for (expected_step, entry) in log.entries.iter().enumerate() {
-        let expected_step = expected_step as u64;
-        if entry.step != expected_step {
-            return Err(format!(
-                "session replay step {} is out of order; expected {}",
-                entry.step, expected_step
-            ));
-        }
+    for entry in &log.entries {
         let payload_bytes = entry.request.len() + entry.response.len();
         if payload_bytes > options.max_payload_bytes {
             return Err(format!(

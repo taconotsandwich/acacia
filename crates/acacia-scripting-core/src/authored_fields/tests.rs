@@ -13,13 +13,19 @@ fn fields(toml_text: &str) -> AuthoredScriptFields {
 }
 
 #[test]
-fn empty_blob_is_an_empty_table() {
-    let f = AuthoredScriptFields::parse(&[]).unwrap();
+fn v1_empty_table_has_no_authored_fields() {
+    let f = fields("");
     assert!(f.is_empty());
     assert_eq!(f.len(), 0);
     // Every reader returns None (keep-default) on an empty table.
     assert_eq!(f.read_i32("anything").unwrap(), None);
     assert_eq!(f.read_string("anything").unwrap(), None);
+}
+
+#[test]
+fn zero_byte_blob_is_invalid_payload() {
+    let err = AuthoredScriptFields::parse(&[]).unwrap_err();
+    assert!(matches!(err, AuthoredFieldError::InvalidPayload(_)));
 }
 
 #[test]

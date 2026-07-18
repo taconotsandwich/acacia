@@ -1,7 +1,6 @@
 //! Env-gated round-trip property test over a real UI-document corpus.
 //!
-//! Spec `V1 UI framework invariant` §6 calls for a round-trip property test over a
-//! corpus that includes browser-quest's real, hand-written `hud.html`. That file
+//! The corpus includes browser-quest's real, hand-written `hud.html`. That file
 //! lives outside this repo and must never be committed here, so the corpus path
 //! is read from the `ACACIA_UI_CORPUS` environment variable. When it is unset
 //! the test is a no-op skip; when it points at a file the test drives a

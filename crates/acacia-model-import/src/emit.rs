@@ -490,10 +490,7 @@ fn build_bone_track(track: &ModelBoneTrack) -> BoneTrack {
 #[cfg(feature = "animation")]
 fn build_morph_track(track: &ModelMorphTrack) -> MorphTrack {
     MorphTrack {
-        target_name: track.target_bone_index.map_or_else(
-            || track.target_name.clone(),
-            |bone| scoped_morph_target_name(bone, &track.target_name),
-        ),
+        target_name: scoped_morph_target_name(track.target_bone_index, &track.target_name),
         weights: AnimationCurve::new(
             keyframes(&track.weights),
             interpolation_mode(track.interpolation),

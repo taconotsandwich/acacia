@@ -1,7 +1,7 @@
 use std::ffi::c_void;
 use std::path::Path;
 
-use crate::hosting::nativeaot::{ManagedVersionFn, MANAGED_ABI_VERSION};
+use crate::hosting::nativeaot::{ManagedVersionFn, MANAGED_ABI_V1};
 use crate::hosting::runtime::{CoreClrRuntime, ScriptingError};
 
 pub(super) fn require_managed_abi_version(
@@ -17,11 +17,11 @@ pub(super) fn require_managed_abi_version(
 }
 
 fn validate_managed_abi_version(actual: i32) -> Result<(), ScriptingError> {
-    if actual == MANAGED_ABI_VERSION {
+    if actual == MANAGED_ABI_V1 {
         return Ok(());
     }
     Err(ScriptingError::ManagedLoadFailed(format!(
-        "managed ABI version mismatch: expected {MANAGED_ABI_VERSION}, got {actual}"
+        "managed ABI version mismatch: expected v1, got {actual}"
     )))
 }
 
@@ -65,18 +65,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn managed_abi_accepts_version_five() {
-        assert!(validate_managed_abi_version(5).is_ok());
+    fn managed_abi_accepts_v1() {
+        assert!(validate_managed_abi_version(MANAGED_ABI_V1).is_ok());
     }
 
     #[test]
-    fn managed_abi_rejects_stale_version_one() {
-        let error = validate_managed_abi_version(1)
-            .expect_err("CoreCLR managed ABI version 1 must be rejected");
+    fn managed_abi_rejects_unsupported_version() {
+        let error = validate_managed_abi_version(i32::MAX)
+            .expect_err("unsupported CoreCLR managed ABI versions must be rejected");
         assert!(matches!(
             error,
             ScriptingError::ManagedLoadFailed(message)
-                if message == "managed ABI version mismatch: expected 5, got 1"
+                if message == format!(
+                    "managed ABI version mismatch: expected v1, got {}",
+                    i32::MAX
+                )
         ));
     }
 }

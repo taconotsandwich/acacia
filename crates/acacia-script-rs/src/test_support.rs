@@ -9,7 +9,7 @@
 use acacia_ecs::{ComponentTypeId, Entity, World};
 use acacia_scripting_core::{PendingScriptFields, ScriptTypeId};
 
-use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_VERSION};
+use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_V1};
 use crate::registry::NativeScriptRegistry;
 use crate::storage::register_script_components;
 
@@ -47,7 +47,7 @@ pub(crate) use record;
 /// Register `records` through the host registry (no cross-language seam).
 pub(crate) fn registry_of(records: &[ScriptRecord]) -> NativeScriptRegistry {
     let manifest = ScriptManifest {
-        abi_version: SCRIPT_ABI_VERSION,
+        abi_version: SCRIPT_ABI_V1,
         record_count: records.len(),
         records: records.as_ptr(),
     };

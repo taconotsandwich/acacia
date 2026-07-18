@@ -25,7 +25,7 @@ use acacia_ecs::World;
 
 use crate::core::error::NetError;
 use crate::core::message::NetMessage;
-use crate::core::net::{ConnectionId, Net};
+use crate::core::net::{ConnectionId, NetworkSession};
 use crate::core::sender::Sender;
 
 #[cfg(feature = "authority")]
@@ -93,7 +93,7 @@ impl std::error::Error for RpcDispatchError {}
 /// `entity` is only consulted for `Owner` / `Others`. Pass any value when
 /// the target is `All` or `Single`.
 pub fn resolve_targets(
-    net: &Net,
+    net: &NetworkSession,
     world: &World,
     entity: Option<acacia_core::Entity>,
     target: RpcTarget,
@@ -148,7 +148,7 @@ pub fn resolve_targets(
 /// `entity` is consulted only when `target` is `Owner` / `Others`. Pass
 /// `None` when the target does not need entity resolution.
 pub fn send_rpc<T>(
-    net: &Net,
+    net: &NetworkSession,
     world: &World,
     sender: &Sender<T>,
     entity: Option<acacia_core::Entity>,
@@ -217,7 +217,7 @@ where
 
     pub fn send_rpc(
         &self,
-        net: &Net,
+        net: &NetworkSession,
         world: &World,
         entity: Option<acacia_core::Entity>,
         target: RpcTarget,

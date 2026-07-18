@@ -11,7 +11,7 @@ use crate::replication::wire::MAX_STRUCTURAL_ENTITIES_PER_MESSAGE;
 pub const MAX_SCRIPT_SNAPSHOTS_PER_BATCH: usize = 16_384;
 
 const MAGIC: [u8; 4] = *b"ACIR";
-const VERSION: u8 = 1;
+const ECS_IR_WIRE_V1: u8 = 1;
 const HEADER_BYTES: usize = 8;
 const KIND_SCHEMA_OFFER: u8 = 1;
 const KIND_SCHEMA_ACCEPT: u8 = 2;
@@ -142,7 +142,7 @@ pub enum EcsIrWireError {
     PayloadLimit,
     #[error("ECS IR payload has an invalid header")]
     InvalidHeader,
-    #[error("ECS IR payload uses unsupported version {0}")]
+    #[error("ECS IR payload uses unsupported version {0}; expected v1")]
     UnsupportedVersion(u8),
     #[error("ECS IR payload uses unknown message kind {0}")]
     UnknownKind(u8),
@@ -177,7 +177,7 @@ pub enum EcsIrWireError {
 pub fn encode_ecs_ir_message(message: &EcsIrMessage) -> Result<Vec<u8>, EcsIrWireError> {
     let mut output = Vec::with_capacity(HEADER_BYTES + 64);
     output.extend_from_slice(&MAGIC);
-    output.push(VERSION);
+    output.push(ECS_IR_WIRE_V1);
     output.push(match message {
         EcsIrMessage::SchemaOffer(_) => KIND_SCHEMA_OFFER,
         EcsIrMessage::SchemaAccept(_) => KIND_SCHEMA_ACCEPT,
@@ -206,7 +206,7 @@ pub fn decode_ecs_ir_message(bytes: &[u8]) -> Result<EcsIrMessage, EcsIrWireErro
     if header[..4] != MAGIC || header[6..8] != [0, 0] {
         return Err(EcsIrWireError::InvalidHeader);
     }
-    if header[4] != VERSION {
+    if header[4] != ECS_IR_WIRE_V1 {
         return Err(EcsIrWireError::UnsupportedVersion(header[4]));
     }
     let body = &bytes[HEADER_BYTES..];

@@ -16,7 +16,7 @@ namespace Acacia.Weaver;
 /// Prebuilt reference DLLs to consider (MSBuild <c>@(ReferencePath)</c> after a
 /// coarse pre-filter). The batch itself applies the authoritative
 /// qualification: references the engine, is not the engine, contains game script
-/// or data types, and either needs weaving or already carries exact-current shipped
+/// or data types, and either needs weaving or already carries exact-v1 shipped
 /// metadata. An existing facade does not skip validation.
 /// </param>
 /// <param name="ReferencePaths">
@@ -26,14 +26,14 @@ namespace Acacia.Weaver;
 /// <param name="CacheDir">
 /// Per-project intermediate cache directory (under <c>obj</c>). Each qualifying
 /// original is woven into
-/// <c>{CacheDir}/v{Weaver.Version}-{contentHash}-{referenceHash}/{fileName}</c>;
+/// <c>{CacheDir}/v{Weaver.V1}-{contentHash}-{referenceHash}/{fileName}</c>;
 /// the original is never mutated. Versioning the identity prevents an older
 /// facade-only weave or one resolved against different dependencies from
 /// masquerading as a current cache hit.
 /// </param>
 /// <param name="OriginalsOut">Plan file listing the originals that were retargeted.</param>
 /// <param name="WovensOut">Plan file listing the parallel woven copies.</param>
-/// <param name="MetadataOut">Plan file listing every exact-current metadata input.</param>
+/// <param name="MetadataOut">Plan file listing every exact-v1 metadata input.</param>
 public sealed record ImportBatchOptions(
     IReadOnlyList<string> Candidates,
     IReadOnlyList<string> ReferencePaths,
@@ -80,7 +80,7 @@ public static class ImportBatch
             {
                 continue;
             }
-            if (kind == ImportCandidateKind.CurrentWoven)
+            if (kind == ImportCandidateKind.WovenV1)
             {
                 _ = ShippedMetadataCompiler.Extract(candidate);
                 metadata.Add(Path.GetFullPath(candidate));
@@ -88,7 +88,7 @@ public static class ImportBatch
             }
 
             string cacheIdentity =
-                $"v{Weaver.Version}-{ContentHash(candidate)}-{referenceInputsHash}";
+                $"v{Weaver.V1}-{ContentHash(candidate)}-{referenceInputsHash}";
             string wovenDir = Path.Combine(options.CacheDir, cacheIdentity);
             string wovenPath = Path.Combine(wovenDir, Path.GetFileName(candidate));
 
@@ -132,7 +132,7 @@ public static class ImportBatch
 
     /// <summary>
     /// The authoritative import-qualification test for generatorless imports,
-    /// source-built references, and exact-current woven metadata inputs.
+    /// source-built references, and exact-v1 woven metadata inputs.
     /// </summary>
     private static ImportCandidateKind Classify(
         string path,
@@ -171,15 +171,15 @@ public static class ImportBatch
 
         if (MarkerPass.TryGetVersion(assembly, out int markerVersion))
         {
-            if (markerVersion == Weaver.Version)
+            if (markerVersion == Weaver.V1)
             {
-                return ImportCandidateKind.CurrentWoven;
+                return ImportCandidateKind.WovenV1;
             }
 
             throw new WeaverException(
                 $"import candidate '{assembly.Name.Name}' carries " +
                 $"{MarkerPass.MarkerFullName} version {markerVersion}, but this import weaver requires " +
-                $"version {Weaver.Version}. Supply the original unweaved DLL so it can be fully " +
+                $"v1 ({Weaver.V1}). Supply the original unweaved DLL so it can be fully " +
                 "qualified and validated.");
         }
         return ImportCandidateKind.NeedsWeave;
@@ -189,7 +189,7 @@ public static class ImportBatch
     {
         Excluded,
         NeedsWeave,
-        CurrentWoven,
+        WovenV1,
     }
 
     private static string ContentHash(string path)
@@ -244,7 +244,7 @@ public static class ImportBatch
             return false;
         try
         {
-            if (Weaver.Inspect(wovenPath) != Weaver.Version)
+            if (Weaver.Inspect(wovenPath) != Weaver.V1)
                 return false;
             using AssemblyDefinition original = AssemblyDefinition.ReadAssembly(originalPath);
             using AssemblyDefinition woven = AssemblyDefinition.ReadAssembly(wovenPath);

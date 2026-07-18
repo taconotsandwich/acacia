@@ -1,6 +1,6 @@
 #[cfg(feature = "scripting")]
-#[path = "ffi_exports/legacy.rs"]
-mod legacy;
+#[path = "ffi_exports/supplemental.rs"]
+mod supplemental;
 
 #[cfg(feature = "scripting")]
 pub(super) fn retain_ffi_symbol(symbol: usize) {
@@ -26,6 +26,6 @@ pub fn retain_managed_pinvoke_exports() {
         // from the engine's Rust module tree the way this hand-list used to.
         super::retain_generated_ffi_exports();
 
-        legacy::retain_legacy_ffi_exports();
+        supplemental::retain_supplemental_ffi_exports();
     }
 }

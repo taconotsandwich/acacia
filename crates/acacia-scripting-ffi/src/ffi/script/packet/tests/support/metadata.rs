@@ -17,7 +17,6 @@ pub(crate) fn field_map_metadata(
                     key_tag: 0,
                     value_tag: 0,
                     name: "DynamicTargets".to_owned(),
-                    aliases: Vec::new(),
                     element_layout: Vec::new(),
                     key_layout: Vec::new(),
                     value_layout: Vec::new(),
@@ -31,7 +30,6 @@ pub(crate) fn field_map_metadata(
                 network_schema_id: 0,
                 type_id: *type_id,
                 layout_fingerprint: 0,
-                type_aliases: Vec::new(),
                 blob_size: 8,
                 blob_alignment: 8,
                 fields: vec![FieldEntry {
@@ -39,13 +37,12 @@ pub(crate) fn field_map_metadata(
                     type_tag: FIELD_TAG_REFERENCE_RID,
                     ecs_offset: 0,
                     name: "Target".to_owned(),
-                    aliases: Vec::new(),
                 }],
                 dynamic_fields,
                 default_blob: vec![0; 8],
                 dynamic_defaults,
             })
-            .expect("seal canonical v8 field-map fixture")
+            .expect("seal canonical v1 field-map fixture")
         })
         .collect::<Vec<_>>();
     let mut bindings = script_types
@@ -99,7 +96,6 @@ pub(crate) fn field_map_metadata(
                     network_schema_id: 0,
                     type_id: REFERENCE_TYPE,
                     layout_fingerprint: 0,
-                    type_aliases: Vec::new(),
                     blob_size: 16,
                     blob_alignment: 8,
                     fields: vec![
@@ -108,14 +104,12 @@ pub(crate) fn field_map_metadata(
                             type_tag: DYNAMIC_TAG_I32,
                             ecs_offset: 0,
                             name: "Value".to_owned(),
-                            aliases: Vec::new(),
                         },
                         FieldEntry {
                             replication: Default::default(),
                             type_tag: FIELD_TAG_REFERENCE_RID,
                             ecs_offset: 8,
                             name: "Child".to_owned(),
-                            aliases: Vec::new(),
                         },
                     ],
                     dynamic_fields: Vec::new(),
@@ -145,7 +139,6 @@ fn default_dynamic_fields() -> Vec<DynamicFieldEntry> {
             key_tag: 0,
             value_tag: FIELD_TAG_REFERENCE_RID,
             name: "DynamicTarget".to_owned(),
-            aliases: Vec::new(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -157,7 +150,6 @@ fn default_dynamic_fields() -> Vec<DynamicFieldEntry> {
             key_tag: 0,
             value_tag: DYNAMIC_TAG_STRING,
             name: "Label".to_owned(),
-            aliases: Vec::new(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),
@@ -169,7 +161,6 @@ fn default_dynamic_fields() -> Vec<DynamicFieldEntry> {
             key_tag: 0,
             value_tag: 0,
             name: "Values".to_owned(),
-            aliases: Vec::new(),
             element_layout: Vec::new(),
             key_layout: Vec::new(),
             value_layout: Vec::new(),

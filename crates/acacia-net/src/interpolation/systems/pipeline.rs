@@ -1,6 +1,6 @@
 use acacia_ecs::World;
 
-use crate::core::net::{ConnectionId, Net, NetEvent};
+use crate::core::net::{ConnectionId, NetEvent, NetworkSession};
 use crate::interpolation::config::{InterpolationConfig, RenderClock};
 use crate::interpolation::registry::InterpolationRegistry;
 use crate::replication::wire::{ReplicatedTypeId, ReplicationMessage};
@@ -158,7 +158,7 @@ pub fn net_interp_ingest(world: &mut World) {
                         inc.from,
                         error
                     );
-                    if let Some(net) = world.get_resource::<Net>() {
+                    if let Some(net) = world.get_resource::<NetworkSession>() {
                         if let Err(disconnect_error) = net.disconnect(inc.from) {
                             tracing::warn!(
                                 target: "acacia_net::interpolation",

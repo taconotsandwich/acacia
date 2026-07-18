@@ -100,7 +100,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
             #rr_static
             #rw_static
 
-            // The authored-field *metadata* table (Wave S commit 10): one
+            // The authored-field metadata table: one
             // `FieldMeta` per `#[field]`, in declaration order, pairing the
             // authored key with the type's `FieldValue::KIND`. Const-evaluable
             // (both `field_meta` and `KIND` are const), so it is a plain static
@@ -155,16 +155,10 @@ pub fn export_scripts() -> TokenStream {
     }
 }
 
-/// The script's identity name: the migration rename verbatim, or the derived
-/// `<crate>::<TypeIdent>` built from `CARGO_CRATE_NAME` and the struct ident.
+/// The script's identity name derived from `CARGO_CRATE_NAME` and the struct ident.
 fn script_name(input: &ScriptInput) -> TokenStream {
-    match &input.rename {
-        Some(lit) => quote!(#lit),
-        None => {
-            let ident_str = input.ident.to_string();
-            quote!(::core::concat!(::core::env!("CARGO_CRATE_NAME"), "::", #ident_str))
-        }
-    }
+    let ident_str = input.ident.to_string();
+    quote!(::core::concat!(::core::env!("CARGO_CRATE_NAME"), "::", #ident_str))
 }
 
 /// The eight probe callsites, in `Callback::ALL` order, one per lifecycle trait.

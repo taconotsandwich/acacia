@@ -91,7 +91,11 @@ fn stage_ticker(app: &mut App) -> acacia_core::Entity {
     PendingScriptFields::register(&mut app.world);
     let entity = app.world.spawn();
     let mut pending = PendingScriptFields::default();
-    pending.insert_authored_with_enabled(TICKER.to_owned(), Vec::new(), true);
+    pending.insert_authored_with_enabled(
+        TICKER.to_owned(),
+        acacia_scripting_core::field_tlv::encode_fields(&[]),
+        true,
+    );
     app.world.add_component(entity, pending);
     entity
 }

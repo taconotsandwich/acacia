@@ -1,11 +1,8 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_navigation::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder, TiledBakeOutput};
-use acacia_navigation::{AgentType, TileCoord};
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::FfiVec3;
-use glam::Vec3;
+use acacia_navigation::bake::{NavMeshBakeSettings, TiledBakeOutput};
+use acacia_navigation::TileCoord;
 
 use super::{ERROR_INVALID_ARG, TRUNCATED};
 
@@ -122,74 +119,6 @@ pub(crate) fn insert_bake_tiled_output_for_builder(output: TiledBakeOutput) -> u
 /// The bake uses the default `AgentType` with id `agent_type_id` overridden,
 /// matching the existing `acacia_nav_*` convention that callers identify
 /// agent types by id rather than authoring full type records.
-///
-/// # Deprecated path
-///
-/// This flat export accepts only a single surface and no obstacle /
-/// area-modifier / off-mesh-link input. New callers should stage their
-/// bake input via [`crate::ffi::navigation_builder::acacia_nav_builder_create`]
-/// and friends, then drive the bake through
-/// [`crate::ffi::navigation_builder::acacia_nav_builder_bake_tiled`]. This
-/// flat export is retained for backward compatibility with existing C#
-/// callers and will continue to work for simple single-surface bakes.
-///
-/// # Safety
-///
-/// `vertices` must point to `vertex_count` valid `FfiVec3` elements (or be
-/// null when `vertex_count == 0`). `indices` must point to `index_count`
-/// valid `u32` elements (or be null when `index_count == 0`).
-#[no_mangle]
-pub unsafe extern "C" fn acacia_nav_bake_tiled(
-    vertices: *const FfiVec3,
-    vertex_count: u32,
-    indices: *const u32,
-    index_count: u32,
-    settings: FfiNavMeshBakeSettings,
-    tile_size: f32,
-    agent_type_id: u32,
-) -> u64 {
-    if vertex_count == 0 || index_count == 0 {
-        set_last_error("bake_tiled requires at least one surface triangle");
-        return 0;
-    }
-    if vertices.is_null() || indices.is_null() {
-        set_last_error("bake_tiled vertex/index pointer is null");
-        return 0;
-    }
-    if !tile_size.is_finite() || tile_size <= 0.0 {
-        set_last_error("bake_tiled tile_size must be positive and finite");
-        return 0;
-    }
-
-    // SAFETY: caller asserts pointer validity for the declared lengths.
-    let raw_verts: &[FfiVec3] =
-        unsafe { std::slice::from_raw_parts(vertices, vertex_count as usize) };
-    let raw_indices: &[u32] = unsafe { std::slice::from_raw_parts(indices, index_count as usize) };
-    let verts: Vec<Vec3> = raw_verts.iter().map(|v| Vec3::new(v.x, v.y, v.z)).collect();
-
-    let surface = BakeSurface {
-        vertices: verts,
-        indices: raw_indices.to_vec(),
-        area_override: None,
-    };
-    let mut builder = NavMeshBuilder::new();
-    builder.add_surface(surface);
-
-    let mut agent = AgentType::default();
-    agent.id = agent_type_id;
-    let bake_settings: NavMeshBakeSettings = settings.into();
-
-    let output = match builder.bake_tiled(tile_size, &agent, &bake_settings) {
-        Ok(o) => o,
-        Err(err) => {
-            set_last_error(&format!("bake_tiled failed: {err}"));
-            return 0;
-        }
-    };
-
-    insert_bake_tiled_output(output)
-}
-
 /// Number of tiles produced by `handle`. Returns -1 when the handle is
 /// invalid.
 #[no_mangle]

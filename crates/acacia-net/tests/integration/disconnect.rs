@@ -29,7 +29,7 @@ fn build_full_server(fabric: &LoopbackFabric, port: u16) -> App {
         .resource_mut::<ValidatorRegistry>()
         .register::<ReplicatedVelocity>();
     app.world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .start_server(addr(port))
         .expect("start server");
     app.run_once();
@@ -42,19 +42,27 @@ fn disconnect_cascade_drops_per_module_state() {
     let mut server = build_full_server(&fabric, 8050);
     let mut client = build_client_rep_velocity(&fabric, 8051);
 
-    client.world.resource::<Net>().connect(addr(8050)).unwrap();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(8050))
+        .unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s.world.resource::<Net>().connections().is_empty(),
+            |s, _c| !s
+                .world
+                .resource::<NetworkSession>()
+                .connections()
+                .is_empty(),
             50
         ),
         "no connection"
     );
     let conn = *server
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connections()
         .first()
         .unwrap();
@@ -114,13 +122,13 @@ fn disconnect_cascade_drops_per_module_state() {
     // per-module handlers in `EarlyUpdate`.
     let client_server_conn = *client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connections()
         .first()
         .expect("client has server conn");
     client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .disconnect(client_server_conn)
         .unwrap();
     // Pump until the server observes the disconnect AND all per-module
@@ -129,7 +137,10 @@ fn disconnect_cascade_drops_per_module_state() {
         &mut server,
         &mut client,
         |s, _c| {
-            s.world.resource::<Net>().connections().is_empty()
+            s.world
+                .resource::<NetworkSession>()
+                .connections()
+                .is_empty()
                 && s.world.resource::<ReplicationAcks>().get(conn).is_none()
         },
         100,
@@ -186,19 +197,27 @@ fn interpolation_disconnect_resets_render_clock_with_fanout() {
     let mut server = build_server_rep_position(&fabric, 8060);
     let mut client = build_client_rep_plus_interp(&fabric, 8061);
 
-    client.world.resource::<Net>().connect(addr(8060)).unwrap();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(8060))
+        .unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s.world.resource::<Net>().connections().is_empty(),
+            |s, _c| !s
+                .world
+                .resource::<NetworkSession>()
+                .connections()
+                .is_empty(),
             50
         ),
         "no connection"
     );
     let conn = *client
         .world
-        .resource::<Net>()
+        .resource::<NetworkSession>()
         .connections()
         .first()
         .unwrap();

@@ -29,7 +29,6 @@ fn existing_native_intent_accepts_absent_nullable_dynamic_storage() {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
             network_schema_id: 0,
-            type_aliases: Vec::new(),
             blob_size: 0,
             blob_alignment: 1,
             fields: Vec::new(),
@@ -40,7 +39,6 @@ fn existing_native_intent_accepts_absent_nullable_dynamic_storage() {
                 key_tag: 0,
                 value_tag: DYNAMIC_TAG_STRING,
                 name: "optional".to_string(),
-                aliases: Vec::new(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -48,7 +46,7 @@ fn existing_native_intent_accepts_absent_nullable_dynamic_storage() {
             default_blob: Vec::new(),
             dynamic_defaults: Vec::new(),
         })
-        .expect("seal canonical v7 field-map fixture"),
+        .expect("seal canonical v1 field-map fixture"),
     ]));
     set_world_ptr(&mut world as *mut World);
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);

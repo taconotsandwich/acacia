@@ -69,7 +69,7 @@ impl QuicTransport {
     /// [`super::super::TransportConfig::Quic`].
     ///
     /// Raw Quinn configurations are opaque after construction, so callers of
-    /// this escape hatch must advertise [`QUIC_ALPN_PROTOCOL`] themselves.
+    /// this escape hatch must advertise [`QUIC_ALPN_V1`] themselves.
     pub fn listen_with_config(
         addr: SocketAddr,
         server_cfg: ServerConfig,
@@ -201,7 +201,7 @@ impl QuicTransport {
     /// Create a client endpoint with an explicit Quinn configuration. The
     /// caller controls root certificates, client identity, and transport
     /// limits; Acacia never weakens verification in this path. The caller
-    /// must also advertise [`QUIC_ALPN_PROTOCOL`].
+    /// must also advertise [`QUIC_ALPN_V1`].
     pub fn client_with_config_and_credentials(
         client_cfg: ClientConfig,
         credentials: NetworkCredentials,

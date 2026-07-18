@@ -19,7 +19,7 @@ use acacia_ecs::{
 use acacia_scripting_core::script_commands;
 
 use super::{ComponentIds, ScriptCtx};
-use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_VERSION};
+use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_V1};
 use crate::registry::NativeScriptRegistry;
 use crate::storage::register_script_components;
 use crate::ScriptTypeId;
@@ -77,7 +77,7 @@ fn record<T: Default + Clone>(name: &'static str) -> ScriptRecord {
 fn register_script<T: Default + Clone>(world: &mut World, name: &'static str) -> ComponentTypeId {
     let records = [record::<T>(name)];
     let manifest = ScriptManifest {
-        abi_version: SCRIPT_ABI_VERSION,
+        abi_version: SCRIPT_ABI_V1,
         record_count: records.len(),
         records: records.as_ptr(),
     };

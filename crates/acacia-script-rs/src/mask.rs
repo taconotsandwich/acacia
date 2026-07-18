@@ -6,7 +6,7 @@
 //! `CallbackMask::CB_*` bit, plus a helper to [`combine`] a set of bits into a
 //! mask.
 //!
-//! The commit-3 derive macro computes a type's mask by probing which callback
+//! The derive macro computes a type's mask by probing which callback
 //! traits it implements and OR-ing in the corresponding bit; this module is the
 //! bit-source it draws on. Deriving the mask itself is *not* done here.
 

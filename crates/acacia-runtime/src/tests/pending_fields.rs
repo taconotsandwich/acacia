@@ -159,7 +159,6 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
                 network_schema_id: 0,
                 type_id: type_id.0,
                 layout_fingerprint: 0,
-                type_aliases: vec![],
                 blob_size: 16,
                 blob_alignment: 16,
                 fields: vec![acacia_script_cs::field_map::FieldEntry {
@@ -167,14 +166,13 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
                     type_tag: acacia_script_cs::field_map::FIELD_TAG_ASSET_REF,
                     ecs_offset: 0,
                     name: "MusicLoop".to_string(),
-                    aliases: vec![],
                 }],
                 dynamic_fields: Vec::new(),
                 default_blob: vec![0; 16],
                 dynamic_defaults: Vec::new(),
             },
         )
-        .expect("seal canonical v8 field-map fixture"),
+        .expect("seal canonical v1 field-map fixture"),
     ]);
     field_map.register_name(SCRIPT_NAME.to_string(), type_id.0);
     world.insert_resource(field_map);

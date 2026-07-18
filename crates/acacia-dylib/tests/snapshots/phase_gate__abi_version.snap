@@ -1,5 +1,5 @@
 ---
 source: crates/acacia-dylib/tests/phase_gate.rs
-expression: ABI_VERSION
+expression: ABI_V1
 ---
 1

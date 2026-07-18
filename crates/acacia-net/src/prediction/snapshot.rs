@@ -72,7 +72,7 @@ where
         // Use the existing `from_path` constructor by including the inner
         // type name in the leaf segment.
         let composed_leaf = format!("{leaf}<{inner}>");
-        MessageTypeId::from_path(module, &composed_leaf, 0)
+        MessageTypeId::from_path(module, &composed_leaf)
     }
 
     fn type_name() -> &'static str {
@@ -95,7 +95,7 @@ mod tests {
 
     impl NetMessage for MockState {
         fn type_id() -> MessageTypeId {
-            MessageTypeId::from_path("test", "MockState", 0)
+            MessageTypeId::from_path("test", "MockState")
         }
         fn type_name() -> &'static str {
             "MockState"
@@ -109,7 +109,7 @@ mod tests {
 
     impl NetMessage for OtherState {
         fn type_id() -> MessageTypeId {
-            MessageTypeId::from_path("test", "OtherState", 0)
+            MessageTypeId::from_path("test", "OtherState")
         }
         fn type_name() -> &'static str {
             "OtherState"

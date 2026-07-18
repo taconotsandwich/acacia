@@ -280,7 +280,7 @@ where
         let leaf = "InputEnvelope";
         let inner = I::type_name();
         let composed = format!("{leaf}<{inner}>");
-        crate::core::message::MessageTypeId::from_path(module, &composed, 0)
+        crate::core::message::MessageTypeId::from_path(module, &composed)
     }
     fn type_name() -> &'static str {
         "InputEnvelope"

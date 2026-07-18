@@ -147,7 +147,7 @@ impl Plugin for ReplicationPlugin {
             app.add_resource(crate::replication::entity::NetworkEntityRegistry::new());
         }
         // Persistent encoded membership lets unchanged rows skip re-encoding.
-        app.add_resource(crate::replication::systems::EncodeFullCache::new());
+        app.add_resource(crate::replication::systems::ReplicationState::new());
         app.add_resource(crate::replication::systems::ReplicationRemovals::default());
         app.add_resource(crate::replication::systems::ReplicationChangeReader(
             ChangeReader::from_start(),

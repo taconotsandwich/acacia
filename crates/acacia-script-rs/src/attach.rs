@@ -28,7 +28,7 @@
 //! [`attach_pending_native_scripts`] is the testable core: hand it a world and a
 //! registry and it runs one pass. Where it runs in the frame - and how the
 //! registry is threaded in - is fixed by [`crate::schedule`] and installed by
-//! the boot wiring (commit 8): a world-exclusive system at
+//! the boot wiring: a world-exclusive system at
 //! [`Phase::EarlyUpdate`](crate::schedule::NATIVE_SCRIPT_ATTACH_PHASE), strictly
 //! before the managed attach pass.
 //!
@@ -116,7 +116,7 @@ struct Staged {
 ///
 /// See the [module docs](self) for the full contract. This is a pure function of
 /// `(world, registry)` so it can be driven directly in tests; the scheduled
-/// wrapper that supplies the registry from a world resource is commit 8's.
+/// wrapper supplies the registry from a world resource.
 pub fn attach_pending_native_scripts(
     world: &mut World,
     registry: &NativeScriptRegistry,

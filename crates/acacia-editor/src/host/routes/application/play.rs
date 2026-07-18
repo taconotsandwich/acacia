@@ -312,7 +312,6 @@ impl EditorHost {
         let Some(path) = request
             .arguments
             .get("path")
-            .or_else(|| request.arguments.get("output"))
             .and_then(EditorHostValue::as_str)
         else {
             return EditorHostResponse::error(

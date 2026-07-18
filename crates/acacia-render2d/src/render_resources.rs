@@ -75,68 +75,30 @@ unsafe impl Send for SpriteRenderResources {}
 unsafe impl Sync for SpriteRenderResources {}
 
 impl SpriteRenderResources {
-    /// Build resources against the given `RenderTargetSettings`. Color format
-    /// defaults to `hdr_format` (the 3D side's HDR target) so sprites can
-    /// composite cleanly into a mixed 2D+3D pipeline; standalone 2D projects
-    /// targeting the swapchain directly should use [`Self::with_color_format`].
-    ///
-    /// **Re-creation contract**: pipelines are built against a fixed
-    /// `(color_format, sample_count)` pair. If `RenderTargetSettings` change
-    /// at runtime (e.g. MSAA toggle), the resource must be rebuilt — the
-    /// lazy-init system detects this via the `color_format` / `sample_count`
-    /// fields and reconstructs automatically.
-    pub fn new(gpu: &GpuDevice, settings: &RenderTargetSettings) -> Self {
-        Self::with_color_format(gpu, settings, settings.hdr_format)
-    }
-
-    /// Like [`Self::new`] but uses a caller-chosen output color format. Used
-    /// by standalone 2D projects (which target the swapchain format
-    /// directly, e.g. `Rgba8UnormSrgb`) and by tests that render to an
-    /// offscreen target.
+    /// Build resources for one output color format and register the neutral
+    /// normal-map texture in the supplied texture store.
     ///
     /// Both unlit and lit pipeline variants are always built. The lit
     /// variants stay unused if no `Light2DPlugin` is installed; the GPU cost
     /// is the four small `RenderPipeline` objects and one 1×1 default normal
     /// texture, paid once per `(color_format, sample_count)` pair.
     ///
-    /// **Backward-compatible API.** Leaves `default_normal_texture` as
-    /// [`TextureHandle::PLACEHOLDER`]. Callers that need a real allocated
-    /// default normal texture (i.e., the production lazy-init system) must
-    /// use [`Self::with_color_format_in`] which threads the engine's
-    /// `TextureStore` through. Unlit-only test paths that never sample the
-    /// default normal can keep using this constructor unchanged.
-    pub fn with_color_format(
-        gpu: &GpuDevice,
-        settings: &RenderTargetSettings,
-        color_format: wgpu::TextureFormat,
-    ) -> Self {
-        let device = gpu.device();
-        Self::build_inner(device, gpu, settings, color_format, None)
-    }
-
-    /// Build sprite render resources writing the default normal texture into
-    /// the caller-supplied `textures` store. Used by the lazy-init system so
-    /// the default normal handle is registered in the production
-    /// `TextureStore` and downstream bind groups can resolve it.
-    pub fn with_color_format_in(
+    pub fn new(
         gpu: &GpuDevice,
         settings: &RenderTargetSettings,
         color_format: wgpu::TextureFormat,
         textures: &mut TextureStore,
     ) -> Self {
         let device = gpu.device();
-        Self::build_inner(device, gpu, settings, color_format, Some(textures))
+        Self::build_inner(device, gpu, settings, color_format, textures)
     }
 
-    /// Shared construction path for the two public constructors. Allocates
-    /// the default normal texture when `textures` is `Some`; uses
-    /// [`TextureHandle::PLACEHOLDER`] otherwise.
     fn build_inner(
         device: &wgpu::Device,
         gpu: &GpuDevice,
         settings: &RenderTargetSettings,
         color_format: wgpu::TextureFormat,
-        textures: Option<&mut TextureStore>,
+        textures: &mut TextureStore,
     ) -> Self {
         let shader = compile_sprite_shader(device);
         let shader_lit = compile_sprite_lit_shader(device);
@@ -217,10 +179,7 @@ impl SpriteRenderResources {
             ..Default::default()
         });
 
-        let default_normal_texture = match textures {
-            Some(store) => create_default_normal_texture(gpu, store),
-            None => TextureHandle::PLACEHOLDER,
-        };
+        let default_normal_texture = create_default_normal_texture(gpu, textures);
 
         Self {
             shader,
@@ -367,30 +326,14 @@ pub fn prepare_sprite_render_resources_system(world: &mut acacia_ecs::world::Wor
         return;
     }
 
-    // If `TextureStore` is in the world (the production renderer / acacia-gpu
-    // init path inserts it) we allocate the default neutral normal texture
-    // inside that store so the render feature can resolve it at bind time.
-    // Without `TextureStore` we fall back to the placeholder handle — that
-    // path is only used by tests that don't exercise the lit pipeline.
-    let resources = if world.get_resource::<TextureStore>().is_some() {
-        let mut textures = world.remove_resource::<TextureStore>().expect(
-            "prepare_sprite_render_resources_system: TextureStore was just confirmed present",
-        );
-        let resources = {
-            let gpu = world.get_resource::<GpuDevice>().unwrap();
-            SpriteRenderResources::with_color_format_in(
-                gpu,
-                &settings,
-                target_format,
-                &mut textures,
-            )
-        };
-        world.insert_resource(textures);
-        resources
-    } else {
-        let gpu = world.get_resource::<GpuDevice>().unwrap();
-        SpriteRenderResources::with_color_format(gpu, &settings, target_format)
+    let Some(mut textures) = world.remove_resource::<TextureStore>() else {
+        return;
     };
+    let resources = {
+        let gpu = world.get_resource::<GpuDevice>().unwrap();
+        SpriteRenderResources::new(gpu, &settings, target_format, &mut textures)
+    };
+    world.insert_resource(textures);
     world.insert_resource(resources);
 }
 

@@ -30,7 +30,7 @@ use crate::core::auth::AuthHandler;
 use crate::core::channel::ChannelKind;
 use crate::core::error::NetError;
 use crate::core::message::{NetInbox, NetMessage};
-use crate::core::net::{Net, NetEvent};
+use crate::core::net::{NetEvent, NetworkSession};
 use crate::core::runtime::{self, NetRuntimeHandle};
 use crate::core::sender::Sender;
 use crate::core::transport::EndpointFactory;
@@ -109,7 +109,8 @@ impl<T: NetMessage> SenderHandle<T> {
 // Plugin
 // ---------------------------------------------------------------------------
 
-type Installer = Box<dyn FnOnce(&mut App, &NetRuntimeHandle, &Net) -> Result<(), NetError> + Send>;
+type Installer =
+    Box<dyn FnOnce(&mut App, &NetRuntimeHandle, &NetworkSession) -> Result<(), NetError> + Send>;
 
 struct PluginState {
     transport: Option<TransportChoice>,
@@ -239,12 +240,12 @@ impl Plugin for NetPlugin {
 
 fn do_build(app: &mut App, state: PluginState) {
     assert!(
-        app.world.get_resource::<Net>().is_none(),
+        app.world.get_resource::<NetworkSession>().is_none(),
         "NetPlugin can install only one NetworkSession per World"
     );
     let factory = EndpointFactory::new(state.transport, state.auth);
     let (handle, owner) = runtime::create(factory, state.same_thread);
-    let net = Net::new(handle.clone(), owner.clone());
+    let net = NetworkSession::new(handle.clone(), owner.clone());
 
     for installer in state.declarations {
         installer(app, &handle, &net).expect("network registration conflict");
@@ -286,9 +287,9 @@ fn install_drain(app: &mut App, handle: NetRuntimeHandle, owner: Arc<runtime::Ru
     app.add_exclusive_system_to_set(Phase::EarlyUpdate, "net_drain", move |world| {
         owner.pump();
         let events = handle.drain_events();
-        // Mirror Connected/Disconnected onto the Net resource's connection
+        // Mirror Connected/Disconnected onto the NetworkSession resource's connection
         // list, then dispatch to NetEvent.
-        if let Some(net) = world.get_resource::<Net>() {
+        if let Some(net) = world.get_resource::<NetworkSession>() {
             for ev in &events {
                 match ev {
                     NetEvent::Connected { conn, .. } => net.record_connection(*conn),
@@ -324,5 +325,5 @@ fn install_flush(app: &mut App, _handle: NetRuntimeHandle, owner: Arc<runtime::R
 // A pair of named-set marker systems. The actual work happens in exclusive
 // systems in the same sets; markers let regular systems participate in the
 // same ordering graph.
-fn net_drain_marker(_: ResMut<Net>) {}
-fn net_flush_marker(_: ResMut<Net>) {}
+fn net_drain_marker(_: ResMut<NetworkSession>) {}
+fn net_flush_marker(_: ResMut<NetworkSession>) {}

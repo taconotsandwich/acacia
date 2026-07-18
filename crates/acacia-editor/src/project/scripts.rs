@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use acacia_api_desc::{DescriptorManifest, FieldDescriptor};
-use acacia_node::{canonicalize_node_file_script_aliases, NodeFile};
+use acacia_node::{node_instance::OverrideDelta, normalize_node_file_script_fields, NodeFile};
 use acacia_project::{manifest::ProjectManifest, scaffold};
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
 use serde::Deserialize;
@@ -18,15 +18,16 @@ use super::{register_project_asset, write_directory_build_props_if_available, Ed
 pub(super) const EDITOR_SCRIPT_OUTPUT_DIR: &str = "build/editor/debug/scripts-native";
 pub(super) const BEHAVIOR_MANIFEST_FILE: &str = "behavior_manifest.json";
 /// The native (Rust) script behaviour manifest, written by the runtime's
-/// `native_play_plugins` load path (Wave S commit 10) beside the C# manifests.
+/// `native_play_plugins` load path beside the C# manifests.
 /// Unlike the C# split of behaviour + descriptor manifests, this one file carries
 /// each Rust script's behaviour row *and* its fields inline (each an
 /// [`acacia_api_desc::FieldDescriptor`]), because a Rust script's field metadata
 /// is already baked into the plugin by the derive - there is nothing to split.
 pub(super) const NATIVE_BEHAVIOR_MANIFEST_FILE: &str = "native_behavior_manifest.json";
 /// The native manifest schema the editor understands. Mirrors the runtime's
-/// `NATIVE_BEHAVIOR_SCHEMA_VERSION`; a new shape must update both together.
-const NATIVE_BEHAVIOR_SCHEMA_VERSION: u32 = 1;
+/// `NATIVE_BEHAVIOR_SCHEMA_V1`; a new shape must define a new contract.
+const NATIVE_BEHAVIOR_SCHEMA_V1: u32 = 1;
+const MANAGED_BEHAVIOR_SCHEMA_V1: u32 = 1;
 /// Sibling of `behavior_manifest.json` in the scripts-native output, written by
 /// `Acacia.Weaver --metadata` from the generator's baked `GeneratedDescriptorManifest`. Holds
 /// the full typed `FieldDescriptor` set per script (keyed by `script://`), which
@@ -77,10 +78,13 @@ pub(super) fn canonicalize_node_file_script_fields(
     project_dir: &Path,
     node_file: &mut NodeFile,
 ) -> Result<(), EditorProjectError> {
+    for node in &node_file.nodes {
+        OverrideDelta::new(node.overrides.as_ref())?;
+    }
     let Some(field_map) = load_optional_script_field_map(project_dir)? else {
         return Ok(());
     };
-    canonicalize_node_file_script_aliases(node_file, &field_map)?;
+    normalize_node_file_script_fields(node_file, &field_map)?;
     Ok(())
 }
 
@@ -265,6 +269,7 @@ fn is_csharp_keyword(value: &str) -> bool {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct BehaviorManifestFile {
     #[serde(rename = "schemaVersion")]
     schema_version: u32,
@@ -272,6 +277,7 @@ struct BehaviorManifestFile {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct BehaviorManifestEntry {
     #[serde(rename = "fullName")]
     full_name: String,
@@ -311,11 +317,11 @@ pub(super) fn load_script_behavior_manifest(
             display_relative(&manifest_path, project_dir)
         ))
     })?;
-    // Accept only the current schema. New manifest shapes must update the editor
-    // and generator together instead of relying on hidden forward compatibility.
-    if parsed.schema_version != 1 {
+    // Accept only the v1 schema. New manifest shapes must define a new contract
+    // in the editor and generator together.
+    if parsed.schema_version != MANAGED_BEHAVIOR_SCHEMA_V1 {
         return Err(EditorProjectError::BehaviorManifestInvalid(format!(
-            "{}: unsupported schema version {}",
+            "{}: unsupported schema version {}; expected v1",
             display_relative(&manifest_path, project_dir),
             parsed.schema_version
         )));
@@ -369,6 +375,7 @@ pub(super) fn load_script_behavior_manifest(
 /// shape. Each behaviour embeds its fields inline, so there is no sibling
 /// descriptor manifest to join.
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct NativeBehaviorManifestFile {
     #[serde(rename = "schemaVersion")]
     schema_version: u32,
@@ -376,6 +383,7 @@ struct NativeBehaviorManifestFile {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct NativeBehaviorManifestEntry {
     #[serde(rename = "fullName")]
     full_name: String,
@@ -428,9 +436,9 @@ pub(super) fn parse_native_script_behaviors(
 ) -> Result<Vec<ScriptBehaviorEntry>, String> {
     let parsed: NativeBehaviorManifestFile =
         serde_json::from_str(text).map_err(|err| err.to_string())?;
-    if parsed.schema_version != NATIVE_BEHAVIOR_SCHEMA_VERSION {
+    if parsed.schema_version != NATIVE_BEHAVIOR_SCHEMA_V1 {
         return Err(format!(
-            "unsupported native schema version {}",
+            "unsupported native schema version {}; expected v1",
             parsed.schema_version
         ));
     }
@@ -532,7 +540,7 @@ pub(super) fn load_script_field_descriptors(
 
 /// Parse the script field descriptors out of a `descriptor_manifest.json` body.
 /// Split from `load_script_field_descriptors` so it can be exercised without a
-/// filesystem fixture. Invalid or non-current manifests produce no fields.
+/// filesystem fixture. Invalid or non-V1 manifests produce no fields.
 #[cfg(test)]
 pub(super) fn parse_script_field_descriptors(text: &str) -> HashMap<String, Vec<FieldDescriptor>> {
     parse_validated_script_field_descriptors(text).unwrap_or_default()

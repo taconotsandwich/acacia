@@ -12178,30 +12178,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Bake a tile-aware navmesh (wrap-and-split) from the supplied triangle surface and return an iterator handle (0 on error).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_bake_tiled")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial ulong acacia_nav_bake_tiled_native(IntPtr vertices, uint vertex_count, IntPtr indices, uint index_count, FfiNavMeshBakeSettings settings, float tile_size, uint agent_type_id);
-
-    internal static ulong acacia_nav_bake_tiled(IntPtr vertices, uint vertex_count, IntPtr indices, uint index_count, FfiNavMeshBakeSettings settings, float tile_size, uint agent_type_id)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_nav_bake_tiled_native(vertices, vertex_count, indices, index_count, settings, tile_size, agent_type_id);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_nav_bake_tiled_native(vertices, vertex_count, indices, index_count, settings, tile_size, agent_type_id);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_bake_tiled", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Number of tiles produced by a bake_tiled handle, or -1 when the handle is invalid.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_bake_tiled_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14147,18 +14123,18 @@ internal static partial class NativeMethods
     /// <summary>Write a typed save payload to a save slot.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_write")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_save_write_native(uint slot_index, uint schema_version, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count);
+    private static partial StatusCode acacia_save_write_native(uint slot_index, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count);
 
-    internal static StatusCode acacia_save_write(uint slot_index, uint schema_version, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count)
+    internal static StatusCode acacia_save_write(uint slot_index, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_save_write_native(slot_index, schema_version, data, data_len, metadata_keys, metadata_values, metadata_count);
+            return acacia_save_write_native(slot_index, data, data_len, metadata_keys, metadata_values, metadata_count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_save_write_native(slot_index, schema_version, data, data_len, metadata_keys, metadata_values, metadata_count);
+            return acacia_save_write_native(slot_index, data, data_len, metadata_keys, metadata_values, metadata_count);
         }
         finally
         {
@@ -14267,18 +14243,18 @@ internal static partial class NativeMethods
     /// <summary>Start an asynchronous save slot write and return an operation handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_write_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial ulong acacia_save_write_async_native(uint slot_index, uint schema_version, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count);
+    private static partial ulong acacia_save_write_async_native(uint slot_index, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count);
 
-    internal static ulong acacia_save_write_async(uint slot_index, uint schema_version, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count)
+    internal static ulong acacia_save_write_async(uint slot_index, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_save_write_async_native(slot_index, schema_version, data, data_len, metadata_keys, metadata_values, metadata_count);
+            return acacia_save_write_async_native(slot_index, data, data_len, metadata_keys, metadata_values, metadata_count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_save_write_async_native(slot_index, schema_version, data, data_len, metadata_keys, metadata_values, metadata_count);
+            return acacia_save_write_async_native(slot_index, data, data_len, metadata_keys, metadata_values, metadata_count);
         }
         finally
         {

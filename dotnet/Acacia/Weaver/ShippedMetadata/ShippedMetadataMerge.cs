@@ -6,7 +6,7 @@ namespace Acacia.Weaver;
 
 public static partial class ShippedMetadataCompiler
 {
-    public const ushort FieldMapVersion = 8;
+    public const ushort FieldMapV1 = 1;
 
     public static ShippedMetadataArtifacts Compile(IEnumerable<string> assemblyPaths)
     {
@@ -115,8 +115,6 @@ public static partial class ShippedMetadataCompiler
             if (!names.TryAdd(type.FullName, type.FullName))
                 throw new WeaverException($"shipped metadata merge repeats type '{type.FullName}'.");
             RegisterMergedTypeId(ids, type.TypeId, type.FullName);
-            foreach (ulong aliasId in type.TypeAliasIds)
-                RegisterMergedTypeId(ids, aliasId, $"{type.FullName} alias");
             if (signatures.TryGetValue(type.LayoutFingerprint, out byte[]? existing))
             {
                 if (!existing.AsSpan().SequenceEqual(type.LayoutSignature))
@@ -232,7 +230,7 @@ public static partial class ShippedMetadataCompiler
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
         writer.Write("ACSF"u8);
-        writer.Write(FieldMapVersion);
+        writer.Write(FieldMapV1);
         WriteCount(writer, contracts.Count, "reference contracts");
         var contractIds = new Dictionary<string, ushort>(StringComparer.Ordinal);
         for (int index = 0; index < contracts.Count; index++)
@@ -271,9 +269,6 @@ public static partial class ShippedMetadataCompiler
         writer.Write(type.TypeId);
         writer.Write(type.LayoutFingerprint);
         writer.Write(type.NetworkSchemaId);
-        WriteCount(writer, type.TypeAliasIds.Count, $"{type.FullName} type aliases");
-        foreach (ulong aliasId in type.TypeAliasIds)
-            writer.Write(aliasId);
         writer.Write(checked((uint)type.Layout.Size));
         writer.Write(checked((uint)type.Layout.Alignment));
 
@@ -291,7 +286,6 @@ public static partial class ShippedMetadataCompiler
             WriteContractId(writer, field.ReferenceContract, contractIds);
             WriteOffset(writer, layout.Offset, $"{type.FullName}.{field.Name}");
             WriteString(writer, field.Name, $"{type.FullName} fixed field name");
-            WriteAliases(writer, field.Aliases, $"{type.FullName}.{field.Name}");
         }
 
         CanonicalDynamicField[] dynamicFields = type.DynamicFields
@@ -307,7 +301,6 @@ public static partial class ShippedMetadataCompiler
             writer.Write(ReplicationPolicyByte(field.Replicated, field.Predict));
             WriteContractId(writer, field.ReferenceContract, contractIds);
             WriteString(writer, field.Name, $"{type.FullName} dynamic field name");
-            WriteAliases(writer, field.Aliases, $"{type.FullName}.{field.Name}");
             WriteAggregateLayout(writer, field.ElementLayout, contractIds);
             WriteAggregateLayout(writer, field.KeyLayout, contractIds);
             WriteAggregateLayout(writer, field.ValueLayout, contractIds);
@@ -332,7 +325,6 @@ public static partial class ShippedMetadataCompiler
             writer.Write(leaf.Tag);
             WriteContractId(writer, leaf.ReferenceContract, contractIds);
             WriteString(writer, leaf.Path, "aggregate leaf path");
-            WriteAliases(writer, leaf.Aliases, $"aggregate leaf {leaf.Path}");
         }
     }
 
@@ -524,16 +516,6 @@ public static partial class ShippedMetadataCompiler
         if (count is < 0 or >= ushort.MaxValue)
             throw new WeaverException($"{context} count {count} exceeds the field-map limit.");
         writer.Write(checked((ushort)count));
-    }
-
-    private static void WriteAliases(
-        BinaryWriter writer,
-        IReadOnlyList<string> aliases,
-        string context)
-    {
-        WriteCount(writer, aliases.Count, $"{context} aliases");
-        foreach (string alias in aliases)
-            WriteString(writer, alias, $"{context} alias");
     }
 
     private static void WriteOffset(BinaryWriter writer, int offset, string context)

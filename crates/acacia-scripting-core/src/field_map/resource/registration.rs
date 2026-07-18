@@ -44,7 +44,7 @@ impl FieldMapResource {
         Ok(())
     }
 
-    /// Require one runtime registration set to match paired v8 names, type IDs,
+    /// Require one runtime registration set to match paired v1 names, type IDs,
     /// and shipped layout fingerprints exactly.
     pub fn validate_runtime_registrations<'a>(
         &self,

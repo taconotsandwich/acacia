@@ -7,43 +7,33 @@
 //!   per-field diff function for component types intended for network
 //!   replication. See the design notes §replication.
 //!
-//! The hash is computed at proc-macro time via xxh3-64. Avoiding
-//! `std::any::TypeId` is required: `TypeId` is documented as not stable across
-//! builds, but the wire format requires bit-identical IDs across builds,
-//! optimization levels, and host platforms (the design notes, Stable tier).
+//! Avoiding `std::any::TypeId` is required: `TypeId` is documented as not
+//! stable across builds, but the wire format requires bit-identical IDs across
+//! builds, optimization levels, and host platforms (the design notes, Stable
+//! tier).
 
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::{parse_macro_input, Data, DeriveInput, Fields};
-use xxhash_rust::xxh3::xxh3_64;
 
 /// Derive `NetMessage` for a user-defined struct or enum.
 ///
 /// The type must also derive `serde::Serialize` and `serde::Deserialize`.
 ///
-/// Optional attribute:
-/// `#[net_message(compress)]` opts into per-message LZ4 (compress feature).
+/// Optional attributes:
+/// - `#[net_message(compress)]` opts into per-message LZ4 (compress feature).
 #[proc_macro_derive(NetMessage, attributes(net_message))]
 pub fn derive_net_message(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     let ident = &input.ident;
     let ident_str = ident.to_string();
 
-    // Parse `#[net_message(compress)]`.
-    let mut compress = false;
-    for attr in &input.attrs {
-        if attr.path().is_ident("net_message") {
-            let _ = attr.parse_nested_meta(|meta| {
-                if meta.path.is_ident("compress") {
-                    compress = true;
-                }
-                Ok(())
-            });
-        }
-    }
+    let compress = match parse_wire_attrs(&input, "net_message", true) {
+        Ok(compress) => compress,
+        Err(e) => return e.to_compile_error().into(),
+    };
 
     let type_name = ident_str.clone();
-    let type_name_hash = xxh3_64(type_name.as_bytes());
 
     let expanded = quote! {
         impl ::acacia_net::core::message::NetMessage for #ident {
@@ -56,7 +46,6 @@ pub fn derive_net_message(input: TokenStream) -> TokenStream {
                     ::acacia_net::core::message::MessageTypeId::from_path(
                         module_path!(),
                         #type_name,
-                        #type_name_hash,
                     )
                 })
             }
@@ -68,6 +57,44 @@ pub fn derive_net_message(input: TokenStream) -> TokenStream {
     };
 
     TokenStream::from(expanded)
+}
+
+fn parse_wire_attrs(
+    input: &DeriveInput,
+    attr_name: &str,
+    allow_compress: bool,
+) -> Result<bool, syn::Error> {
+    let mut compress = false;
+    let mut error: Option<syn::Error> = None;
+
+    for attr in &input.attrs {
+        if !attr.path().is_ident(attr_name) {
+            continue;
+        }
+        if let Err(e) = attr.parse_nested_meta(|meta| {
+            if meta.path.is_ident("compress") {
+                if !allow_compress {
+                    return Err(
+                        meta.error(format!("`compress` is not supported on #[{attr_name}]"))
+                    );
+                }
+                compress = true;
+                return Ok(());
+            }
+            Err(meta.error(format!("unsupported #[{attr_name}] attribute")))
+        }) {
+            if let Some(existing) = &mut error {
+                existing.combine(e);
+            } else {
+                error = Some(e);
+            }
+        }
+    }
+
+    match error {
+        Some(e) => Err(e),
+        None => Ok(compress),
+    }
 }
 
 /// Derive `Replicated` for a component type.
@@ -91,24 +118,14 @@ pub fn derive_net_message(input: TokenStream) -> TokenStream {
 /// field's type must implement `serde::Serialize + serde::Deserialize +
 /// PartialEq`. Enum/tuple-struct variants are not yet supported.
 ///
-/// # W5 follow-up: `#[replicated(predict)]`
-///
-/// The W4.5 review flagged that earlier versions of this derive declared
-/// `attributes(replicated)` but never parsed any attribute. The attribute
-/// declaration has been removed in W4.5 so a user writing
-/// `#[replicated(predict)]` gets a clear "unknown attribute" error rather
-/// than a silent ignore. W5 will land the `predict` flag and emit the
-/// corresponding `impl Predicted` block (or a marker trait that the
-/// prediction module's plugin consumes); see `prediction/predicted.rs`.
-#[proc_macro_derive(Replicated)]
+#[proc_macro_derive(Replicated, attributes(replicated))]
 pub fn derive_replicated(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     let ident = &input.ident;
     let ident_str = ident.to_string();
-
-    // Compute a stable wire id at proc-macro time. Combine module_path at
-    // consumer's compile site like NetMessage does.
-    let type_name_hash = xxh3_64(ident_str.as_bytes());
+    if let Err(e) = parse_wire_attrs(&input, "replicated", false) {
+        return e.to_compile_error().into();
+    }
 
     let fields = match &input.data {
         Data::Struct(s) => match &s.fields {
@@ -198,7 +215,6 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
                     ::acacia_net::replication::ReplicatedTypeId::from_path(
                         module_path!(),
                         #ident_str,
-                        #type_name_hash,
                     )
                 })
             }
@@ -290,7 +306,7 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
 /// The user must still derive `serde::Serialize + serde::Deserialize`.
 ///
 /// Optional attributes (forwarded to `NetMessage`):
-/// `#[server_rpc(compress)]` opts into per-message LZ4 (compress feature).
+/// - `#[server_rpc(compress)]` opts into per-message LZ4 (compress feature).
 ///
 /// Channel kind defaults to `ReliableOrdered` (spec: reliable for
 /// state-changing RPCs). A future `#[server_rpc(channel = "Unreliable")]`
@@ -329,21 +345,12 @@ fn derive_rpc(input: TokenStream, kind: RpcKind) -> TokenStream {
         RpcKind::Client => "client_rpc",
     };
 
-    // Parse `#[server_rpc(compress)]` / `#[client_rpc(compress)]`.
-    let mut compress = false;
-    for attr in &input.attrs {
-        if attr.path().is_ident(attr_name) {
-            let _ = attr.parse_nested_meta(|meta| {
-                if meta.path.is_ident("compress") {
-                    compress = true;
-                }
-                Ok(())
-            });
-        }
-    }
+    let compress = match parse_wire_attrs(&input, attr_name, true) {
+        Ok(compress) => compress,
+        Err(e) => return e.to_compile_error().into(),
+    };
 
     let type_name = ident_str.clone();
-    let type_name_hash = xxh3_64(type_name.as_bytes());
 
     let marker_path = match kind {
         RpcKind::Server => quote! { ::acacia_net::rpc::ServerRpcMarker },
@@ -361,7 +368,6 @@ fn derive_rpc(input: TokenStream, kind: RpcKind) -> TokenStream {
                     ::acacia_net::core::message::MessageTypeId::from_path(
                         module_path!(),
                         #type_name,
-                        #type_name_hash,
                     )
                 })
             }
@@ -375,4 +381,29 @@ fn derive_rpc(input: TokenStream, kind: RpcKind) -> TokenStream {
     };
 
     TokenStream::from(expanded)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn version_attributes_are_rejected() {
+        let message: DeriveInput = syn::parse_quote! {
+            #[net_message(version = 99)]
+            struct Message;
+        };
+        let replicated: DeriveInput = syn::parse_quote! {
+            #[replicated(version = 99)]
+            struct Component { value: u32 }
+        };
+        let rpc: DeriveInput = syn::parse_quote! {
+            #[server_rpc(version = 99)]
+            struct Request;
+        };
+
+        assert!(parse_wire_attrs(&message, "net_message", true).is_err());
+        assert!(parse_wire_attrs(&replicated, "replicated", false).is_err());
+        assert!(parse_wire_attrs(&rpc, "server_rpc", true).is_err());
+    }
 }

@@ -30,7 +30,7 @@ use acacia_net::prediction::{
     InputBuffer, InputEnvelope, Predicted, PredictedState, PredictionConfig, PredictionPlugin,
     PredictionStats, ServerSnapshot,
 };
-use acacia_net::{ChannelKind, Net, NetInbox, NetMessage, NetPlugin};
+use acacia_net::{ChannelKind, NetInbox, NetMessage, NetPlugin, NetworkSession};
 use serde::{Deserialize, Serialize};
 
 #[derive(NetMessage, Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -124,6 +124,6 @@ fn prediction_plugin_installs_resources_and_runs() {
     assert_eq!(app.world.resource::<InputBuffer<PlayerInput>>().len(), 10);
     assert_eq!(app.world.resource::<PredictionStats>().inputs_produced, 10);
 
-    // Net resource present (smoke check).
-    assert!(app.world.get_resource::<Net>().is_some());
+    // NetworkSession resource present (smoke check).
+    assert!(app.world.get_resource::<NetworkSession>().is_some());
 }

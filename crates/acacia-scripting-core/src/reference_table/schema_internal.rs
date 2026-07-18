@@ -3,7 +3,6 @@ impl ReferenceSchema {
         self.reference_layouts
             .contains_key(&type_id)
             .then_some(type_id)
-            .or_else(|| self.reference_aliases.get(&type_id).copied())
     }
 
     fn reference_layout(&self, type_id: u64) -> Option<&ReferenceTypeLayout> {

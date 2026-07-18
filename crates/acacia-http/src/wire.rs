@@ -6,9 +6,9 @@ use crate::HttpError;
 use crate::HttpRequest;
 
 pub const HTTP_REQUEST_FRAME_MAGIC: [u8; 4] = *b"AHRQ";
-pub const HTTP_REQUEST_FRAME_VERSION: u16 = 2;
+pub const HTTP_REQUEST_FRAME_V1: u16 = 1;
 pub const HTTP_RESPONSE_HEADER_FRAME_MAGIC: [u8; 4] = *b"AHRS";
-pub const HTTP_RESPONSE_HEADER_FRAME_VERSION: u16 = 1;
+pub const HTTP_RESPONSE_HEADER_FRAME_V1: u16 = 1;
 const FIXED_HEADER_LEN: usize = 64;
 
 pub(crate) fn encoded_request_len(request: &HttpRequest) -> usize {
@@ -47,7 +47,7 @@ pub(crate) fn encode_request(request: &HttpRequest, output: &mut [u8]) -> usize 
     let remote = request.remote_addr.to_string();
     let mut writer = Writer::new(output);
     writer.bytes(&HTTP_REQUEST_FRAME_MAGIC);
-    writer.u16(HTTP_REQUEST_FRAME_VERSION);
+    writer.u16(HTTP_REQUEST_FRAME_V1);
     writer.u8(request.execution as u8);
     writer.u8(0);
     writer.u64(request.generation);
@@ -104,9 +104,9 @@ pub(crate) fn decode_response_headers(
             "invalid response header frame magic".to_owned(),
         ));
     }
-    if reader.u16()? != HTTP_RESPONSE_HEADER_FRAME_VERSION {
+    if reader.u16()? != HTTP_RESPONSE_HEADER_FRAME_V1 {
         return Err(HttpError::InvalidResponse(
-            "unsupported response header frame version".to_owned(),
+            "unsupported response header frame version; expected v1".to_owned(),
         ));
     }
     if reader.u16()? != 0 {
@@ -234,7 +234,7 @@ mod tests {
     fn decodes_repeated_response_headers() {
         let mut bytes = Vec::new();
         bytes.extend_from_slice(&HTTP_RESPONSE_HEADER_FRAME_MAGIC);
-        bytes.extend_from_slice(&HTTP_RESPONSE_HEADER_FRAME_VERSION.to_le_bytes());
+        bytes.extend_from_slice(&HTTP_RESPONSE_HEADER_FRAME_V1.to_le_bytes());
         bytes.extend_from_slice(&0u16.to_le_bytes());
         bytes.extend_from_slice(&2u32.to_le_bytes());
         for value in [b"one".as_slice(), b"two".as_slice()] {

@@ -3,29 +3,29 @@
 //! The standalone runtime boot (`project_boot`) loads a project's native C-ABI
 //! plugins from the *built* data dir (`load_native_plugins`, keyed by the
 //! generated `runtime.toml` `[native_plugins]` map) and then wires any Rust
-//! scripts they carry through the S8 host (`wire_native_rust_scripts` +
+//! scripts they carry through the native script host (`wire_native_rust_scripts` +
 //! `run_native_boot_attach`). The editor's play mode boots from the *source*
 //! project instead, so it resolves each plugin's dev dylib straight out of the
 //! plugin crate's `target/` dir - the same resolution `App::discover_native_plugins`
 //! uses - and then reuses the *same* registration + wiring machinery. This
 //! module is that shared editor entry: [`setup_native_play_plugins`] loads the
-//! resolved plugins, wires + attaches their Rust scripts, and honors the S8
+//! resolved plugins, wires + attaches their Rust scripts, and honors the
 //! reload-safety invariant across the editor's per-session `App` teardown.
 //!
 //! # Relationship to standalone boot
 //!
 //! Divergent only in *resolution* (source dev dylib vs. built data-dir path);
 //! the *registration* is identical. The load loop is a fatal-on-error mirror of
-//! `boot_project`'s plugin pass, and the wiring is the exact S8 functions
+//! `boot_project`'s plugin pass, and the wiring uses the same functions
 //! standalone boot calls - not a fork.
 //!
-//! # Reload safety across play sessions (the S8 invariant, editor edition)
+//! # Reload safety across play sessions
 //!
 //! The editor drops a play session's whole `App` on Stop while the editor
 //! process keeps running. A script-bearing plugin's library must NEVER be
 //! `dlclose`d: the host registry and every attached script blob column hold raw
-//! thunk pointers *into* it, so unloading dangles them (the non-negotiable S8
-//! invariant). But the session `App` owns its `DylibRegistry`, which `dlclose`s
+//! thunk pointers *into* it, so unloading dangles them. But the session `App`
+//! owns its `DylibRegistry`, which `dlclose`s
 //! every library it still holds when it drops. So, immediately after the scripts
 //! are wired, this module *leaks* each script-bearing library out of the session
 //! registry ([`FunctionRegistry::leak_library`]): the OS handle is forgotten,
@@ -43,11 +43,11 @@
 //! Because a script-bearing library is never unloaded, re-`dlopen`ing the same
 //! path in a later session returns the still-resident *old* image: a plugin
 //! rebuilt between play sessions is not picked up until the editor restarts.
-//! This is the documented v1 stance ("load-once-per-editor-process"). A future
-//! fresh-copy-per-session load (shadow-copy each build to a unique temp path and
+//! This is the documented v1 stance ("load-once-per-editor-process"). A
+//! fresh-copy-per-session design would shadow-copy each build to a unique path and
 //! leak the old images, exactly as `FunctionRegistry::reload` already shadow-
-//! copies) would pick rebuilds up without an editor restart; it is deferred
-//! because it needs a leak-aware temp-file lifecycle beyond this commit's scope.
+//! copies. V1 does not use that design because it requires a leak-aware
+//! temporary-file lifecycle.
 //! Plain plugins `dlclose` on Stop and so may pick a rebuild up next session,
 //! subject to the platform loader's image caching.
 
@@ -72,14 +72,14 @@ use acacia_app::App;
 /// session's `App` is finished and dropped normally.
 ///
 /// After the whole set loads, Rust scripts are wired and attached through the
-/// same S8 machinery standalone boot uses. Wiring is a no-op when no plugin
+/// same native-script machinery standalone boot uses. Wiring is a no-op when no plugin
 /// carries scripts or the `scripting-rs` feature is off. Attach must run against
 /// an already-loaded world (its `PendingScriptFields` are what native attach
 /// drains) and before the managed C# attach, so call this after the play world
 /// is loaded and before `setup_managed_play`.
 ///
 /// Script-bearing libraries are leaked out of `app`'s registry once wired (see
-/// the module docs): they are never `dlclose`d, honoring the S8 reload-safety
+/// the module docs): they are never `dlclose`d, honoring the reload-safety
 /// invariant across the editor's per-session teardown.
 ///
 /// After the scripts are wired, the editor-facing *native behaviour manifest* is
@@ -122,7 +122,7 @@ pub fn setup_native_play_plugins(
         }
     }
 
-    // Wire Rust scripts through the exact S8 machinery standalone boot uses. A
+    // Wire Rust scripts through the same machinery standalone boot uses. A
     // no-op when nothing carries scripts or `scripting-rs` is off. The editor play
     // path resolves every plugin as a dev dylib (loaded into the `DylibRegistry`
     // above), so there is never a force-linked static plugin here: pass none.
@@ -195,7 +195,7 @@ fn leak_script_bearing_plugins(app: &mut App, loaded_names: &[String]) {
 // Serializes every unit test that mutates the `script-plugin` fixture's
 // process-global counters. cargo runs unit tests in parallel and the fixture's
 // statics are shared across every load of the dylib in the test process, so the
-// counter-reading tests here and the S8 boot test in `rust_scripts::tests` take
+// counter-reading tests here and the boot test in `rust_scripts::tests` take
 // this lock to keep their exact-count assertions deterministic.
 #[cfg(all(test, feature = "scripting-rs"))]
 pub(crate) static SCRIPT_PLUGIN_COUNTER_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());

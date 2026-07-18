@@ -11,7 +11,7 @@ use super::{
 };
 
 const SCRIPT_SNAPSHOT_MAGIC: [u8; 4] = *b"ACSR";
-const SCRIPT_SNAPSHOT_VERSION: u16 = 1;
+const SCRIPT_SNAPSHOT_V1: u16 = 1;
 const SCRIPT_SNAPSHOT_FLAG_REFERENCE_ATTACHMENT: u16 = 1;
 const SCRIPT_SNAPSHOT_HEADER_BYTES: usize = 48;
 const SCRIPT_FIELD_HEADER_BYTES: usize = 12;
@@ -205,7 +205,7 @@ pub fn encode_script_snapshot(
     let encoded_len = snapshot.encoded_len()?;
     let mut output = Vec::with_capacity(encoded_len);
     output.extend_from_slice(&SCRIPT_SNAPSHOT_MAGIC);
-    output.extend_from_slice(&SCRIPT_SNAPSHOT_VERSION.to_le_bytes());
+    output.extend_from_slice(&SCRIPT_SNAPSHOT_V1.to_le_bytes());
     let flags = if snapshot.reference_attachment.is_some() {
         SCRIPT_SNAPSHOT_FLAG_REFERENCE_ATTACHMENT
     } else {
@@ -248,7 +248,7 @@ pub fn decode_script_snapshot(bytes: &[u8]) -> Result<ScriptSnapshot, ScriptRepl
         return Err(ScriptReplicationError::InvalidSnapshotMagic);
     }
     let version = reader.read_u16()?;
-    if version != SCRIPT_SNAPSHOT_VERSION {
+    if version != SCRIPT_SNAPSHOT_V1 {
         return Err(ScriptReplicationError::UnsupportedSnapshotVersion { version });
     }
     let flags = reader.read_u16()?;

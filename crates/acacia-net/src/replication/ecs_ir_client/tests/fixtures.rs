@@ -18,7 +18,6 @@ impl Fixture {
             type_id: SCRIPT_TYPE_ID,
             layout_fingerprint: 0,
             network_schema_id: 0,
-            type_aliases: Vec::new(),
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
@@ -26,7 +25,6 @@ impl Fixture {
                 replication: ReplicationPolicy::replicated(true),
                 ecs_offset: 0,
                 name: health_field.to_owned(),
-                aliases: Vec::new(),
             }],
             dynamic_fields: vec![DynamicFieldEntry {
                 kind: DynamicFieldKind::Scalar,
@@ -35,7 +33,6 @@ impl Fixture {
                 key_tag: 0,
                 value_tag: DYNAMIC_TAG_STRING,
                 name: "Name".to_owned(),
-                aliases: Vec::new(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -144,7 +141,6 @@ impl RequiredFixture {
             type_id: REQUIRED_SCRIPT_TYPE_ID,
             layout_fingerprint: 0,
             network_schema_id: 0,
-            type_aliases: Vec::new(),
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
@@ -152,7 +148,6 @@ impl RequiredFixture {
                 replication: ReplicationPolicy::NONE,
                 ecs_offset: 0,
                 name: "LocalValue".to_owned(),
-                aliases: Vec::new(),
             }],
             dynamic_fields: vec![DynamicFieldEntry {
                 kind: DynamicFieldKind::Scalar,
@@ -161,7 +156,6 @@ impl RequiredFixture {
                 key_tag: 0,
                 value_tag: DYNAMIC_TAG_STRING,
                 name: "LocalName".to_owned(),
-                aliases: Vec::new(),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),
@@ -178,7 +172,6 @@ impl RequiredFixture {
             type_id: DEPENDENT_SCRIPT_TYPE_ID,
             layout_fingerprint: 0,
             network_schema_id: 0,
-            type_aliases: Vec::new(),
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
@@ -186,7 +179,6 @@ impl RequiredFixture {
                 replication: ReplicationPolicy::replicated(true),
                 ecs_offset: 0,
                 name: "Health".to_owned(),
-                aliases: Vec::new(),
             }],
             dynamic_fields: Vec::new(),
             default_blob: vec![0; 4],
@@ -198,7 +190,6 @@ impl RequiredFixture {
             type_id: LOCAL_ROOT_SCRIPT_TYPE_ID,
             layout_fingerprint: 0,
             network_schema_id: 0,
-            type_aliases: Vec::new(),
             blob_size: 4,
             blob_alignment: 4,
             fields: vec![FieldEntry {
@@ -206,7 +197,6 @@ impl RequiredFixture {
                 replication: ReplicationPolicy::NONE,
                 ecs_offset: 0,
                 name: "LocalRootValue".to_owned(),
-                aliases: Vec::new(),
             }],
             dynamic_fields: Vec::new(),
             default_blob: 17_i32.to_le_bytes().to_vec(),
