@@ -1,7 +1,8 @@
 use acacia_api_desc::{
     ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
-    DescriptorKey, DescriptorManifest, DescriptorValue, FieldDescriptor, FieldType,
+    DescriptorKey, DescriptorValue, FieldDescriptor, FieldType,
 };
+use acacia_api_manifest::DescriptorManifest;
 use acacia_editor::{
     host::{EditorHost, EditorHostRequest, EditorHostValue},
     recent::{LauncherProjectAction, LauncherService},

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use acacia_api_desc::DescriptorManifest;
+use acacia_api_manifest::DescriptorManifest;
 
 use super::{project, EditorProjectError, EditorService};
 use crate::{

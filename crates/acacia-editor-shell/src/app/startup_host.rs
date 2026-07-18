@@ -50,7 +50,7 @@ fn build_host(project_root: &Path) -> Result<EditorHost, Box<dyn std::error::Err
 
 fn resolve_component_manifest_for_project(
     project_root: &Path,
-) -> Result<acacia_api_desc::DescriptorManifest, String> {
+) -> Result<acacia_api_manifest::DescriptorManifest, String> {
     let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
         .map_err(|err| err.to_string())?;
     let packages = manifest

@@ -1,0 +1,12 @@
+[package]
+name = "acacia-api-manifest"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

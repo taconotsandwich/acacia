@@ -601,7 +601,7 @@ fn parses_script_field_descriptors_keyed_by_full_name() {
     }"#
     .replace(
         "$SCHEMA_V1",
-        &acacia_api_desc::DescriptorManifest::SCHEMA_V1.to_string(),
+        &acacia_api_manifest::DescriptorManifest::SCHEMA_V1.to_string(),
     )
     .replace("$MOVER_ID", &mover_id.to_string())
         .replace("$TRANSFORM_ID", &transform_id.to_string())

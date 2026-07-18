@@ -56,7 +56,7 @@ fn test_host(root: &Path) -> EditorHost {
 
 fn resolve_component_manifest_for_project(
     project_root: &Path,
-) -> Result<acacia_api_desc::DescriptorManifest, String> {
+) -> Result<acacia_api_manifest::DescriptorManifest, String> {
     let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
         .map_err(|err| err.to_string())?;
     let packages = manifest
@@ -251,7 +251,7 @@ fn spatial_only_type() -> EditorHostValue {
     ])
 }
 
-fn ux_component_manifest(project_root: &Path) -> acacia_api_desc::DescriptorManifest {
+fn ux_component_manifest(project_root: &Path) -> acacia_api_manifest::DescriptorManifest {
     let mut actor = ComponentDescriptor::new(
         DescriptorKey::new("acacia.test.UxActor").unwrap(),
         "UxActor",

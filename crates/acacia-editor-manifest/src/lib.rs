@@ -1,7 +1,8 @@
 //! Built-in component descriptor manifest assembly.
 //!
 //! The editor core (`acacia-editor`) is deliberately decoupled from engine
-//! domain crates: it only knows the schema types in `acacia-api-desc`. The
+//! domain crates: it only knows the schema types in `acacia-api-desc` and the
+//! manifest wire layer in `acacia-api-manifest`. The
 //! concrete set of authoring components ships with the engine, so this crate is
 //! responsible for harvesting it. It spins up a headless [`App`], lets the
 //! engine plugins populate a [`NodeComponentRegistry`] at build time, and
@@ -17,9 +18,9 @@
 #[cfg(feature = "editor-package-acacia-animation")]
 use acacia_animation::AnimationRuntimePlugin;
 use acacia_api_desc::{
-    ComponentDescriptor, DescriptorKey, DescriptorManifest, DescriptorRef, DescriptorValue,
-    FieldDescriptor, FieldType,
+    ComponentDescriptor, DescriptorKey, DescriptorRef, DescriptorValue, FieldDescriptor, FieldType,
 };
+use acacia_api_manifest::DescriptorManifest;
 use acacia_app::{App, MinimalPlugins};
 #[cfg(feature = "editor-package-acacia-audio")]
 use acacia_audio::AudioPlugin;

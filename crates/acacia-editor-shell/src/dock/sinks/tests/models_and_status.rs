@@ -142,7 +142,7 @@ fn log_rows_filter_collapse_and_keep_detail() {
 #[test]
 fn log_rows_include_derived_validation_diagnostics() {
     let mut state = acacia_editor::state::EditorState::default();
-    state.set_component_manifest(acacia_api_desc::DescriptorManifest::new());
+    state.set_component_manifest(acacia_api_manifest::DescriptorManifest::new());
     state.report_info("Editor ready", "editor");
     let mut node = node("player", "Player", None, 0);
     node.components.insert(

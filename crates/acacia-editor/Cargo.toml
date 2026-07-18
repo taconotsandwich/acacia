@@ -125,6 +125,7 @@ editor-package-acacia-http = ["acacia-import/acacia-http"]
 [dependencies]
 acacia-animation = { path = "../acacia-animation", optional = true }
 acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-core = { path = "../acacia-core" }

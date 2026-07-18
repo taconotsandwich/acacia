@@ -140,7 +140,6 @@ scripting = ["acacia-core"]
 scripting-rs = ["acacia-core"]
 
 [dependencies]
-acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-core = { path = "../acacia-core" }

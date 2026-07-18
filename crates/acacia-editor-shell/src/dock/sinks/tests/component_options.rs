@@ -37,7 +37,7 @@ fn component_options_use_native_components_and_compiled_scripts_not_script_asset
             "Value",
             acacia_api_desc::FieldType::F32,
         ));
-    let mut manifest = acacia_api_desc::DescriptorManifest::new();
+    let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     manifest.components.push(descriptor);
     state.set_component_manifest(manifest);
     let snapshot = state.snapshot();
@@ -88,7 +88,7 @@ fn component_options_use_locked_inspector_target_not_active_selection() {
             "Value",
             acacia_api_desc::FieldType::F32,
         ));
-    let mut manifest = acacia_api_desc::DescriptorManifest::new();
+    let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     manifest.components.push(descriptor);
     state.set_component_manifest(manifest);
 
@@ -156,7 +156,7 @@ fn component_picker_message_surfaces_manifest_error_even_with_native_components(
             "Value",
             acacia_api_desc::FieldType::F32,
         ));
-    let mut manifest = acacia_api_desc::DescriptorManifest::new();
+    let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     manifest.components.push(descriptor);
     state.set_component_manifest(manifest);
     let snapshot = state.snapshot();
@@ -202,8 +202,9 @@ fn component_picker_needs_build_is_false_once_scripts_are_compiled() {
 fn component_options_for_general_node_offer_only_any_and_general() {
     use acacia_api_desc::{
         ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
-        DescriptorKey, DescriptorManifest,
+        DescriptorKey,
     };
+    use acacia_api_manifest::DescriptorManifest;
     use acacia_editor::state::{NodeDimension, ScriptDimension};
 
     let mut state = acacia_editor::state::EditorState::default();

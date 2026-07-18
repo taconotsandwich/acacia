@@ -62,6 +62,6 @@ pub use registry::{
 };
 pub use save::{save_node, to_toml_string, write_node_file};
 pub use schema::{
-    component_type_id_from_name, descriptor_manifest_from_schemas, register_schema_components,
-    ComponentSchema, FieldAttribute, FieldSchema, FieldType,
+    component_type_id_from_name, register_schema_components, ComponentSchema, FieldAttribute,
+    FieldSchema, FieldType,
 };

@@ -493,7 +493,7 @@ Power = 9
             "Value",
             acacia_api_desc::FieldType::F32,
         ));
-    let mut manifest = acacia_api_desc::DescriptorManifest::new();
+    let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     manifest.components.push(descriptor);
     state.set_component_manifest(manifest);
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");

@@ -154,7 +154,7 @@ fn reference_options_filter_nodes_by_native_or_script_component_type() {
         acacia_api_desc::ComponentClassification::authoring(),
         acacia_api_desc::ComponentDimension::Requires3D,
     );
-    let mut manifest = acacia_api_desc::DescriptorManifest::new();
+    let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     manifest.components.push(descriptor);
     state.set_component_manifest(manifest);
     let snapshot = state.snapshot();

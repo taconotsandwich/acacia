@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use acacia_api_desc::DescriptorManifest;
+use acacia_api_manifest::DescriptorManifest;
 use acacia_editor::host::{EditorHost, EditorHostRequest, EditorHostResponse, EditorHostValue};
 use acacia_editor::protocol::{
     dispatch_session_line, json_to_host_value, record_session_line, replay_session_log,

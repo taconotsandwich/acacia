@@ -23,6 +23,7 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false }
 acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app", features = ["profiler-gpu"] }
 acacia-animation = { path = "../acacia-animation", default-features = false, optional = true }
 acacia-asset = { path = "../acacia-asset" }
