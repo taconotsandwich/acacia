@@ -68,7 +68,11 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
 #[test]
 fn build_features_default_keeps_every_knob_feature_in_every_profile() {
     let features = BuildFeaturesSection::default();
-    let expected = vec!["runtime-codecs".to_string(), "gamepad".to_string()];
+    let expected = vec![
+        "runtime-codecs".to_string(),
+        "gamepad".to_string(),
+        "hot-reload".to_string(),
+    ];
     assert_eq!(
         build_features_cargo_features(&features, BuildProfile::Release),
         expected
@@ -109,6 +113,21 @@ fn gamepad_knob_strips_the_feature_from_release_builds_only() {
     assert!(build_features_cargo_features(&features, BuildProfile::Dev)
         .iter()
         .any(|f| f == "gamepad"));
+}
+
+#[test]
+fn hot_reload_knob_strips_the_feature_from_release_builds_only() {
+    let features = BuildFeaturesSection {
+        hot_reload: false,
+        ..BuildFeaturesSection::default()
+    };
+    assert!(!build_features_cargo_features(&features, BuildProfile::Release)
+        .iter()
+        .any(|f| f == "hot-reload"));
+    // Dev builds keep the watcher so native-plugin hot reload works.
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "hot-reload"));
 }
 
 #[test]

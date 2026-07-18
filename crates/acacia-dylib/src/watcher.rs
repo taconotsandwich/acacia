@@ -1,9 +1,13 @@
+#[cfg(feature = "hot-reload")]
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+#[cfg(feature = "hot-reload")]
 use std::time::{Duration, Instant};
 
+#[cfg(feature = "hot-reload")]
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 
+#[cfg(feature = "hot-reload")]
 const DEBOUNCE_MS: u64 = 200;
 
 /// A change event for a watched plugin library.
@@ -14,6 +18,7 @@ pub struct WatchEvent {
 }
 
 /// Watches plugin output directories for dylib changes.
+#[cfg(feature = "hot-reload")]
 pub struct LibWatcher {
     _watcher: RecommendedWatcher,
     receiver: flume::Receiver<notify::Result<notify::Event>>,
@@ -25,6 +30,7 @@ pub struct LibWatcher {
     last_event: HashMap<String, Instant>,
 }
 
+#[cfg(feature = "hot-reload")]
 impl LibWatcher {
     pub fn new() -> Result<Self, notify::Error> {
         let (tx, rx) = flume::unbounded();
@@ -123,7 +129,69 @@ impl LibWatcher {
     }
 }
 
-#[cfg(test)]
+/// Error returned by the no-op watcher in builds without `hot-reload`.
+#[cfg(not(feature = "hot-reload"))]
+#[derive(Debug)]
+pub struct WatchDisabled;
+
+#[cfg(not(feature = "hot-reload"))]
+impl std::fmt::Display for WatchDisabled {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(
+            "hot reload is disabled: acacia-dylib was built without the hot-reload \
+             feature ([build.features].hot_reload = false)",
+        )
+    }
+}
+
+#[cfg(not(feature = "hot-reload"))]
+impl std::error::Error for WatchDisabled {}
+
+/// No-op `LibWatcher` for builds without the `hot-reload` feature.
+///
+/// Construction always fails with [`WatchDisabled`]; consumers already treat
+/// a failed watcher as "load plugins without hot-reload". The type is
+/// uninhabited, so every method past `new` is provably unreachable and
+/// compiles to nothing.
+#[cfg(not(feature = "hot-reload"))]
+#[derive(Debug)]
+pub struct LibWatcher {
+    unconstructible: std::convert::Infallible,
+}
+
+#[cfg(not(feature = "hot-reload"))]
+impl LibWatcher {
+    pub fn new() -> Result<Self, WatchDisabled> {
+        Err(WatchDisabled)
+    }
+
+    pub fn watch(&mut self, _name: &str, _dylib_path: &Path) -> Result<(), WatchDisabled> {
+        match self.unconstructible {}
+    }
+
+    pub fn unwatch(&mut self, _name: &str) {
+        match self.unconstructible {}
+    }
+
+    pub fn poll(&mut self) -> Vec<WatchEvent> {
+        match self.unconstructible {}
+    }
+}
+
+#[cfg(all(test, not(feature = "hot-reload")))]
+mod disabled_tests {
+    use super::*;
+
+    #[test]
+    fn watcher_construction_reports_hot_reload_disabled() {
+        let error = LibWatcher::new().expect_err("disabled watcher must not construct");
+        let message = error.to_string();
+        assert!(message.contains("hot reload is disabled"));
+        assert!(message.contains("hot_reload = false"));
+    }
+}
+
+#[cfg(all(test, feature = "hot-reload"))]
 mod tests {
     use super::*;
 

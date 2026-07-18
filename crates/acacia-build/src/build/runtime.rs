@@ -367,6 +367,11 @@ pub(super) fn build_features_cargo_features(
         // (headless server) that never enable the input crate.
         list.push("gamepad".to_string());
     }
+    if !release || features.hot_reload {
+        // Strong forward to acacia-dylib's notify watcher; dev builds always
+        // keep it so native-plugin hot reload works in the dev loop.
+        list.push("hot-reload".to_string());
+    }
     list
 }
 

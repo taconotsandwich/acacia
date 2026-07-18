@@ -121,7 +121,7 @@ scripting = ["acacia-core"]
 scripting-rs = ["acacia-core"]
 
 [dependencies]
-acacia-dylib = { path = "../acacia-dylib", optional = true }
+acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-ecs = { path = "../acacia-ecs" }

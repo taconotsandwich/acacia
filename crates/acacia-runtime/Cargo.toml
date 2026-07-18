@@ -20,7 +20,7 @@ path = "src/main.rs"
 # `acacia-script-cs` engine package (which re-adds `scripting` explicitly). This
 # feature name and its entries are produced by the engine-package generator from
 # the `acacia-script-cs` catalog package; `default` itself is hand-managed.
-default = ["scripting", "runtime-codecs", "gamepad"]
+default = ["scripting", "runtime-codecs", "gamepad", "hot-reload"]
 scripting = [
     "acacia-core",
     "dep:acacia-script-cs",
@@ -47,6 +47,17 @@ runtime-codecs = ["acacia-image?/codecs"]
 # with the identical feature set it had before this knob existed, keeping the
 # unconfigured release binary byte-identical.
 gamepad = ["acacia-input?/default"]
+# Native-plugin hot reload (the notify file watcher in acacia-dylib): strong
+# forward, acacia-dylib is an unconditional non-wasm dependency. Every
+# runtime-graph edge to acacia-dylib declares `default-features = false`, so
+# this entry is the single switch; without it `LibWatcher::new` reports hot
+# reload as disabled and plugins load unwatched. Forwards acacia-dylib's
+# `default` (= exactly `hot-reload`) rather than `hot-reload` directly so a
+# default game build compiles acacia-dylib with the same feature set an
+# ordinary consumer sees, keeping the unconfigured release binary
+# byte-identical. The editor graph reaches acacia-dylib through
+# acacia-editor-runtime's default edge, so the editor always keeps hot reload.
+hot-reload = ["acacia-dylib/default"]
 # W7: workspace-wide `server` feature. Weakly forwards `server` to optional
 # downstream crates only when a package feature already enabled that crate; the
 # server feature itself must not pull render/window/GPU crates into a minimal
@@ -302,7 +313,9 @@ acacia-window = { path = "../acacia-window", optional = true }
 acacia-winit = { path = "../acacia-winit", optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-acacia-dylib = { path = "../acacia-dylib" }
+# default-features = false keeps the hot-reload (notify watcher) choice with
+# the crate-level `hot-reload` forward above.
+acacia-dylib = { path = "../acacia-dylib", default-features = false }
 acacia-net = { path = "../acacia-net", default-features = false, features = ["ffi-quic"], optional = true }
 # Native Rust-script host, opt-in behind the `scripting-rs` feature (the
 # `acacia-script-rs` engine package). Native-only: it wires scripts that ride the
