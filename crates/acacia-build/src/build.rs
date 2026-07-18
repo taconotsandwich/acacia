@@ -50,6 +50,8 @@ mod native_plugins;
 mod package_dependencies;
 #[path = "build/packages.rs"]
 mod packages;
+#[path = "build/release_profile.rs"]
+mod release_profile;
 #[path = "build/runtime.rs"]
 mod runtime;
 #[path = "build/runtime_manifest.rs"]
@@ -157,7 +159,7 @@ pub fn cmd_build_with_size_report(
         BuildRole::Server => BuildContext::new_server(project_dir, profile, target)?,
     };
     // An explicit `--managed-mode` override is only meaningful for desktop
-    // release/dist builds; reject it up front (before any build work) for web,
+    // release builds; reject it up front (before any build work) for web,
     // device, and dev-profile builds where the runtime is fixed. The manifest
     // `[scripting].runtime` value is deliberately NOT validated here — it keeps
     // its existing behavior of being ignored where inapplicable.

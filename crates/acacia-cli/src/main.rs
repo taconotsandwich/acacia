@@ -37,7 +37,7 @@ enum Commands {
         #[arg(long, default_value = ".")]
         project: PathBuf,
 
-        /// Build profile: dev, release, or dist (size-tuned release).
+        /// Build profile: dev or release (size-tuned; knobs in [build.release]).
         #[arg(long, default_value = "dev")]
         profile: String,
 
@@ -69,7 +69,7 @@ enum Commands {
 
         /// Override the managed scripting runtime: `coreclr` or `nativeaot`.
         /// Takes precedence over `[scripting].runtime` in acacia.toml. Valid
-        /// only for desktop release/dist builds; rejected for web and device
+        /// only for desktop release builds; rejected for web and device
         /// (iOS/Android) targets and the dev profile, whose runtime is fixed.
         #[arg(long)]
         managed_mode: Option<String>,
@@ -87,7 +87,7 @@ enum Commands {
         #[arg(long, default_value = ".")]
         project: PathBuf,
 
-        /// Build profile: dev, release, or dist (size-tuned release).
+        /// Build profile: dev or release (size-tuned; knobs in [build.release]).
         #[arg(long, default_value = "dev")]
         profile: String,
 

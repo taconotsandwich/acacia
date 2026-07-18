@@ -30,7 +30,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
     // into the host executable by `step_compile_runtime` + the runtime build
     // script, rather than shipped as a dylib and loaded at boot. DEV builds keep
     // the cdylib + copy-to-`data/plugins/` + dynamic-load path unchanged.
-    let release = matches!(ctx.profile, BuildProfile::Release | BuildProfile::Dist);
+    let release = ctx.profile == BuildProfile::Release;
     let target_triple = ctx.target.rust_target();
 
     // Static linking force-retains a single shared `_acacia_manifest` anchor, so
@@ -72,7 +72,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                 ))
             })?;
 
-        // Inline route (host client release/dist, single Rust-script plugin):
+        // Inline route (host client release, single Rust-script plugin):
         // skip the standalone staticlib and let `step_compile_runtime` compile
         // the plugin inside the generated host crate's cargo graph, where fat
         // LTO strips the duplicated engine closure the force-loaded archive would

@@ -48,7 +48,7 @@ pub struct BuildContext {
     /// so the runtime registers them with the C# resolver under `@main`.
     pub native_plugin_statics: Vec<String>,
     /// Set by `step_build_native_plugins` when the single `use_static` plugin is
-    /// a Rust-script plugin on a host client release/dist build: instead of a
+    /// a Rust-script plugin on a host client release build: instead of a
     /// force-loaded staticlib, it is compiled inside a CLI-generated host crate's
     /// cargo graph (see `inline_host`). `step_compile_runtime` reroutes to that
     /// path when this is `Some`, and `native_plugin_staticlibs` stays empty.
@@ -57,7 +57,7 @@ pub struct BuildContext {
     /// Takes precedence over `[scripting].runtime` when set (see
     /// `crate::platform::resolve_requested_runtime`); `None` falls back to the
     /// manifest value and then the resolver default. Only ever `Some` for desktop
-    /// release/dist builds — it is validated at build entry against the target and
+    /// release builds — it is validated at build entry against the target and
     /// profile before it reaches the C# compile step.
     pub managed_mode_override: Option<ManagedRuntimeRequest>,
 }

@@ -9,11 +9,11 @@ use acacia_engine_packages::{
     ResolvedEnginePackages,
 };
 
-use crate::platform::TargetPlatform;
+use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
-    cargo_jobs::append_explicit_jobs, runtime_toolchain::configure_runtime_build_env,
-    workspace_root, BuildContext, CliError,
+    cargo_jobs::append_explicit_jobs, release_profile::release_profile_cargo_env,
+    runtime_toolchain::configure_runtime_build_env, workspace_root, BuildContext, CliError,
 };
 
 pub(super) const RUNTIME_BUILD_RECEIPT: &str = "runtime-build.toml";
@@ -31,7 +31,7 @@ pub(super) struct RuntimeBuildReceipt {
 }
 
 pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
-    // Inline single-plugin host build (host client release/dist, one Rust-script
+    // Inline single-plugin host build (host client release, one Rust-script
     // plugin): the plugin is compiled inside a generated host crate's cargo graph
     // rather than force-loaded as a prebuilt staticlib. See `inline_host`.
     if let Some(plugin) = &ctx.inline_static_plugin {
@@ -123,6 +123,15 @@ pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliErr
         );
     }
     configure_runtime_build_env(ctx.target, &mut command)?;
+    // Release cargo profile knobs from the project's `[build.release]`,
+    // injected as `CARGO_PROFILE_RELEASE_*` overrides: a configured project
+    // reshapes the profile without touching the engine workspace manifest,
+    // and default knobs (equal to the manifest values) change nothing.
+    if ctx.profile == BuildProfile::Release {
+        for (key, value) in release_profile_cargo_env(&ctx.manifest.build.release) {
+            command.env(key, value);
+        }
+    }
 
     let output = command
         .output()

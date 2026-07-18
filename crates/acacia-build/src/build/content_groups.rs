@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use acacia_core::AssetId;
 use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
 use acacia_loader::BinaryCatalog;
+use acacia_project::manifest::{BuildReleaseSection, PackCompression};
 
 use super::content_group_assets::CacheFileIndex;
 use super::content_group_format::write_group_file;
@@ -31,22 +32,28 @@ pub(super) fn parse_compression(
     }
 }
 
-/// Compression applied to a content group whose setting is empty/unset. The
-/// size-tuned `dist` profile prefers the smaller zstd packs; every other
-/// profile keeps Lz4 for fastest load.
-fn default_compression_for(profile: BuildProfile) -> Compression {
+/// Compression applied to a content group whose setting is empty/unset. Dev
+/// keeps Lz4 for fastest load; release takes the project's
+/// `[build.release].pack_compression` knob, whose default (zstd) is the
+/// smaller shipping pack.
+fn default_compression_for(profile: BuildProfile, release: &BuildReleaseSection) -> Compression {
     match profile {
-        BuildProfile::Dist => Compression::Zstd,
-        _ => Compression::Lz4,
+        BuildProfile::Dev => Compression::Lz4,
+        BuildProfile::Release => match release.pack_compression {
+            PackCompression::None => Compression::None,
+            PackCompression::Lz4 => Compression::Lz4,
+            PackCompression::Zstd => Compression::Zstd,
+        },
     }
 }
 
-/// Zstd encode level applied when packing under `profile`. `dist` spends more
-/// encode time for the smallest packs; decode is level-agnostic either way.
+/// Zstd encode level applied when packing under `profile`. Release spends
+/// more encode time for the smallest packs; decode is level-agnostic either
+/// way.
 fn zstd_level_for(profile: BuildProfile) -> i32 {
     match profile {
-        BuildProfile::Dist => acacia_loader::MAX_ZSTD_LEVEL,
-        _ => acacia_loader::DEFAULT_ZSTD_LEVEL,
+        BuildProfile::Dev => acacia_loader::DEFAULT_ZSTD_LEVEL,
+        BuildProfile::Release => acacia_loader::MAX_ZSTD_LEVEL,
     }
 }
 
@@ -71,7 +78,7 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
     let platform_profile = ctx.target.platform_profile();
     let cache_index = CacheFileIndex::build(&ctx.cache_dir, &platform_profile.name)?;
 
-    let default_compression = default_compression_for(ctx.profile);
+    let default_compression = default_compression_for(ctx.profile, &ctx.manifest.build.release);
     let zstd_level = zstd_level_for(ctx.profile);
 
     let mut assigned: HashSet<AssetId> = HashSet::new();
@@ -280,28 +287,49 @@ pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> 
 mod tests {
     use super::*;
 
-    /// Empty/unset content-group compression resolves to zstd only under the
-    /// size-tuned `dist` profile; dev/release keep Lz4 for load speed.
+    /// Empty/unset content-group compression: dev is pinned to Lz4 for load
+    /// speed; release follows the `[build.release].pack_compression` knob,
+    /// whose default is zstd (the former dist behavior).
     #[test]
-    fn unset_default_is_profile_driven() {
-        assert_eq!(default_compression_for(BuildProfile::Dev), Compression::Lz4);
+    fn unset_default_is_profile_and_knob_driven() {
+        let default_knobs = BuildReleaseSection::default();
         assert_eq!(
-            default_compression_for(BuildProfile::Release),
+            default_compression_for(BuildProfile::Dev, &default_knobs),
             Compression::Lz4
         );
         assert_eq!(
-            default_compression_for(BuildProfile::Dist),
+            default_compression_for(BuildProfile::Release, &default_knobs),
             Compression::Zstd
         );
+
+        for (knob, expected) in [
+            (PackCompression::None, Compression::None),
+            (PackCompression::Lz4, Compression::Lz4),
+            (PackCompression::Zstd, Compression::Zstd),
+        ] {
+            let release = BuildReleaseSection {
+                pack_compression: knob,
+                ..BuildReleaseSection::default()
+            };
+            assert_eq!(
+                default_compression_for(BuildProfile::Release, &release),
+                expected
+            );
+            // Dev packing ignores the release knob entirely.
+            assert_eq!(
+                default_compression_for(BuildProfile::Dev, &release),
+                Compression::Lz4
+            );
+        }
     }
 
-    /// The full matrix: {dev, release, dist} x {unset, lz4, zstd, none}.
-    /// Only the unset column tracks the profile; explicit settings are always
-    /// honored verbatim regardless of profile.
+    /// The full matrix: {dev, release} x {unset, lz4, zstd, none}. Only the
+    /// unset column tracks the profile; explicit settings are always honored
+    /// verbatim regardless of profile.
     #[test]
     fn parse_compression_matrix() {
-        for profile in [BuildProfile::Dev, BuildProfile::Release, BuildProfile::Dist] {
-            let default = default_compression_for(profile);
+        for profile in [BuildProfile::Dev, BuildProfile::Release] {
+            let default = default_compression_for(profile, &BuildReleaseSection::default());
 
             // Unset follows the profile default.
             assert_eq!(
@@ -331,7 +359,7 @@ mod tests {
         }
     }
 
-    /// Zstd encode level is level 19 for `dist`, level 3 otherwise.
+    /// Zstd encode level is level 19 for `release`, level 3 for `dev`.
     #[test]
     fn zstd_level_is_profile_driven() {
         assert_eq!(
@@ -340,10 +368,6 @@ mod tests {
         );
         assert_eq!(
             zstd_level_for(BuildProfile::Release),
-            acacia_loader::DEFAULT_ZSTD_LEVEL
-        );
-        assert_eq!(
-            zstd_level_for(BuildProfile::Dist),
             acacia_loader::MAX_ZSTD_LEVEL
         );
         assert_eq!(acacia_loader::MAX_ZSTD_LEVEL, 19);

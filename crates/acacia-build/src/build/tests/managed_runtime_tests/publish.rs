@@ -199,7 +199,7 @@ fn coreclr_publish_size_knobs_are_gated_overridable_and_default_to_readytorun() 
         ),
         "InvariantGlobalization must default to true, overridable:\n{block}"
     );
-    // The required Release/Dist feature switches, each conditional (overridable).
+    // The required release feature switches, each conditional (overridable).
     for (property, value) in [
         ("DebuggerSupport", "false"),
         ("UseSystemResourceKeys", "true"),

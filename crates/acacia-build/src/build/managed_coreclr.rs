@@ -135,7 +135,7 @@ pub(super) fn publish_coreclr_self_contained(
         .arg("--self-contained")
         .arg("true")
         // Activate the size-focused knob block in the injected
-        // Directory.Build.targets (InvariantGlobalization, the Release/Dist
+        // Directory.Build.targets (InvariantGlobalization, the release
         // feature switches, and the ReadyToRun opt-out). ReadyToRun is no longer
         // forced with a `-p:PublishReadyToRun=true` global: the targets file drives
         // it from AcaciaPublishReadyToRun (default true, so R2R stays on) precisely

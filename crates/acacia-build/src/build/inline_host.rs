@@ -1,4 +1,4 @@
-//! Release/dist single-plugin inline host build.
+//! Release single-plugin inline host build.
 //!
 //! The default `use_static` path (see `step_build_native_plugins`) compiles a
 //! native plugin as a standalone `staticlib` and force-loads the whole archive
@@ -16,17 +16,22 @@
 //! unification turns its `authoring` producer machinery on, which is exactly the
 //! plugin's own configuration) so the `linkme` registration slice is declared
 //! exactly once — the duplicate-slice abort the two-graph static path guards
-//! against is impossible by construction — and the dist profile's fat LTO drops
-//! every engine symbol the plugin does not actually use.
+//! against is impossible by construction — and the release profile's fat LTO
+//! drops every engine symbol the plugin does not actually use.
 //!
-//! Only the host-target, single-Rust-script-plugin release/dist client path is
+//! Only the host-target, single-Rust-script-plugin release client path is
 //! rerouted here. Cross-compiles, dedicated servers, multi-plugin builds, the
 //! dev dylib path, and non-script plugins keep the proven `staticlib` route.
 
 use std::path::{Path, PathBuf};
 
+use acacia_project::manifest::BuildReleaseSection;
+
+use crate::platform::BuildProfile;
+
 use super::{
     cargo_jobs::append_explicit_jobs,
+    release_profile::{release_profile_cargo_env, release_profile_tables_toml},
     runtime::{
         remove_runtime_build_receipt, runtime_cargo_features_for_build,
         snapshot_host_runtime_artifact, write_runtime_build_receipt,
@@ -36,7 +41,7 @@ use super::{
 };
 
 /// The single native Rust-script plugin selected for the inline-graph host
-/// build (release/dist, host client, exactly one plugin that depends on
+/// build (release profile, host client, exactly one plugin that depends on
 /// `acacia-script-rs`). Recorded by `step_build_native_plugins`; consumed by
 /// `step_compile_runtime`, which reroutes to [`compile_inline_host_runtime`]
 /// when it is `Some`.
@@ -65,7 +70,7 @@ pub(super) fn plugin_declares_rust_scripts(manifest: &toml::Value) -> bool {
         .is_some_and(|deps| deps.contains_key("acacia-script-rs"))
 }
 
-/// Compile the runtime for a host client release/dist build that inlines a
+/// Compile the runtime for a host client release build that inlines a
 /// single Rust-script plugin. Generates the `acacia-runtime-host` crate, builds
 /// its `acacia-runtime` bin, and snapshots it to `build/<..>/runtime/` so
 /// `step_link` finds it exactly where the ordinary host build leaves it.
@@ -82,7 +87,7 @@ pub(super) fn compile_inline_host_runtime(
     let host_dir = ctx.build_dir.join("runtime-host");
     // The inline route is client-only, so resolve the client feature set.
     let features = runtime_cargo_features_for_build(&ctx.engine_packages, false, ctx.target);
-    generate_inline_host_crate(plugin, &host_dir, &features)?;
+    generate_inline_host_crate(plugin, &host_dir, &features, &ctx.manifest.build.release)?;
 
     let profile_dir = if ctx.profile.cargo_profile() == "dev" {
         "debug"
@@ -113,6 +118,14 @@ pub(super) fn compile_inline_host_runtime(
     // native host, but call it so any future host-side toolchain wiring is shared
     // with the ordinary runtime build.
     configure_runtime_build_env(ctx.target, &mut command)?;
+    // Same `[build.release]` knob injection as the ordinary runtime build, so
+    // the inline graph and the workspace graph resolve identical release
+    // profiles for the same project config.
+    if ctx.profile == BuildProfile::Release {
+        for (key, value) in release_profile_cargo_env(&ctx.manifest.build.release) {
+            command.env(key, value);
+        }
+    }
 
     let output = command
         .output()
@@ -138,6 +151,7 @@ fn generate_inline_host_crate(
     plugin: &InlineStaticPlugin,
     host_dir: &Path,
     features: &[String],
+    release: &BuildReleaseSection,
 ) -> Result<(), CliError> {
     let src_dir = host_dir.join("src");
     std::fs::create_dir_all(&src_dir)?;
@@ -148,7 +162,7 @@ fn generate_inline_host_crate(
 
     std::fs::write(
         host_dir.join("Cargo.toml"),
-        render_host_cargo_toml(&acacia_runtime_dir, plugin, features)?,
+        render_host_cargo_toml(&acacia_runtime_dir, plugin, features, release),
     )?;
     std::fs::write(
         src_dir.join("main.rs"),
@@ -174,20 +188,24 @@ fn render_host_cargo_toml(
     acacia_runtime_dir: &Path,
     plugin: &InlineStaticPlugin,
     features: &[String],
-) -> Result<String, CliError> {
+    release: &BuildReleaseSection,
+) -> String {
     let feature_list = features
         .iter()
         .map(|feature| format!("\"{}\"", toml_escape(feature)))
         .collect::<Vec<_>>()
         .join(", ");
-    // Copy the workspace's `[profile.*]` tables verbatim: a non-workspace crate
-    // inherits none, and the dist profile's `lto = "fat"` / `opt-level = "s"` /
-    // `strip` are what shrink the binary, while the per-crate `opt-level = 3`
-    // hot-path overrides keep render/physics/ECS at full speed and let those
-    // crates' object cache hit against the ordinary workspace build.
-    let profiles = workspace_profiles_toml()?;
-    Ok(format!(
-        "# GENERATED by acacia-build (inline single-plugin release/dist host).\n\
+    // A non-workspace crate inherits no `[profile.*]` tables, so emit them
+    // here — from the same `[build.release]` knobs the ordinary runtime build
+    // injects as cargo env overrides (`release_profile` is the single source
+    // of truth), so the two graphs can never drift. The size knobs (`lto`,
+    // `opt-level`, `strip`) are what shrink the binary, while the per-crate
+    // `opt-level = 3` hot-path pins keep render/physics/ECS at full speed and
+    // let those crates' object cache hit against the ordinary workspace build
+    // (cargo only *warns* about pins whose package is absent from this graph).
+    let profiles = release_profile_tables_toml(release);
+    format!(
+        "# GENERATED by acacia-build (inline single-plugin release host).\n\
          # Rewritten on every build; edits are lost.\n\
          [package]\n\
          name = \"acacia-runtime-host\"\n\
@@ -213,25 +231,7 @@ fn render_host_cargo_toml(
         plugin_dep = plugin.pkg_name,
         plugin_dir = toml_escape(&plugin.crate_dir.display().to_string()),
         profiles = profiles,
-    ))
-}
-
-/// Extract and re-serialize the engine workspace's `[profile.*]` tables so the
-/// generated crate ships identical profiles (drift-free — read from the live
-/// workspace manifest at build time). Cargo only *warns* about per-crate
-/// overrides whose package is absent from this graph, so copying the full set is
-/// safe regardless of which engine packages the project enabled.
-fn workspace_profiles_toml() -> Result<String, CliError> {
-    let raw = std::fs::read_to_string(workspace_root().join("Cargo.toml"))?;
-    let parsed: toml::Value = toml::from_str(&raw)
-        .map_err(|error| CliError::Other(format!("parse workspace Cargo.toml: {error}")))?;
-    let Some(profile) = parsed.get("profile") else {
-        return Ok(String::new());
-    };
-    let mut wrapper = toml::value::Table::new();
-    wrapper.insert("profile".to_string(), profile.clone());
-    toml::to_string(&toml::Value::Table(wrapper))
-        .map_err(|error| CliError::Other(format!("serialize workspace profiles: {error}")))
+    )
 }
 
 fn render_host_main_rs(plugin: &InlineStaticPlugin, features: &[String]) -> String {
@@ -251,7 +251,7 @@ fn render_host_main_rs(plugin: &InlineStaticPlugin, features: &[String]) -> Stri
         HEADLESS_MAIN
     };
     format!(
-        "// GENERATED by acacia-build (inline single-plugin release/dist host).\n\
+        "// GENERATED by acacia-build (inline single-plugin release host).\n\
          // Rewritten on every build; edits are lost.\n\
          \n\
          // Link the inlined plugin's rlib into this bin. The plugin's `#[script]`\n\
@@ -311,7 +311,7 @@ const HEADLESS_MAIN: &str = "fn main() {\n\
 // dynsym) so the boot probe can `dlsym` them through the main program handle.
 // Keyed on the build *target* OS and scoped to the `acacia-runtime` bin.
 const HOST_BUILD_RS: &str = "\
-// GENERATED by acacia-build (inline single-plugin release/dist host).\n\
+// GENERATED by acacia-build (inline single-plugin release host).\n\
 fn main() {\n\
     println!(\"cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS\");\n\
     match std::env::var(\"CARGO_CFG_TARGET_OS\").as_deref() {\n\
@@ -333,7 +333,7 @@ fn main() {\n\
 // already requires sccache on PATH). The Linux target flag is inert on other
 // hosts and matches the workspace default.
 const HOST_CARGO_CONFIG: &str = "\
-# GENERATED by acacia-build (inline single-plugin release/dist host).\n\
+# GENERATED by acacia-build (inline single-plugin release host).\n\
 [build]\n\
 rustc-wrapper = \"sccache\"\n\
 \n\
@@ -393,12 +393,68 @@ mod tests {
             Path::new("/engine/crates/acacia-runtime"),
             &plugin(),
             &["acacia-core".to_string(), "scripting-rs".to_string()],
-        )
-        .unwrap();
+            &BuildReleaseSection::default(),
+        );
         assert!(toml.contains("name = \"acacia-runtime\""));
         assert!(toml.contains("path = \"/engine/crates/acacia-runtime\""));
         assert!(toml.contains("ticker = { path = \"/tmp/ticker\" }"));
         assert!(toml.contains("\"scripting-rs\""));
-        assert!(toml.contains("[profile.dist]"));
+        assert!(toml.contains("[profile.release]"));
+        assert!(!toml.contains("[profile.dist]"));
+    }
+
+    /// The host graph's profile tables are the `release_profile` emission for
+    /// the same knobs — verbatim, for default and overridden configs alike —
+    /// so the generated workspace can never drift from the main graph.
+    #[test]
+    fn host_profiles_are_the_shared_emission_for_the_same_config() {
+        use acacia_project::manifest::{Lto, OptLevel, PanicStrategy, StripMode};
+
+        let overridden = BuildReleaseSection {
+            opt_level: OptLevel::O3,
+            lto: Lto::Thin,
+            strip: StripMode::None,
+            panic: PanicStrategy::Abort,
+            ..BuildReleaseSection::default()
+        };
+        for release in [BuildReleaseSection::default(), overridden] {
+            let toml = render_host_cargo_toml(
+                Path::new("/engine/crates/acacia-runtime"),
+                &plugin(),
+                &["acacia-core".to_string()],
+                &release,
+            );
+            assert!(
+                toml.ends_with(&release_profile_tables_toml(&release)),
+                "host manifest must end with the shared profile emission:\n{toml}"
+            );
+        }
+    }
+
+    /// For default knobs, the generated host `[profile.release]` (including
+    /// the hot-path package pins) is value-identical to the engine workspace's
+    /// own `[profile.release]`, so the inline graph and an ordinary workspace
+    /// build resolve the same profile.
+    #[test]
+    fn default_host_profiles_match_the_engine_workspace_release_profile() {
+        let host = render_host_cargo_toml(
+            Path::new("/engine/crates/acacia-runtime"),
+            &plugin(),
+            &["acacia-core".to_string()],
+            &BuildReleaseSection::default(),
+        );
+        let host: toml::Value = toml::from_str(&host).expect("generated manifest parses");
+        let workspace_raw = std::fs::read_to_string(workspace_root().join("Cargo.toml"))
+            .expect("engine workspace Cargo.toml is readable");
+        let workspace: toml::Value =
+            toml::from_str(&workspace_raw).expect("engine workspace Cargo.toml parses");
+        let release_table = |manifest: &toml::Value| {
+            manifest
+                .get("profile")
+                .and_then(|profile| profile.get("release"))
+                .cloned()
+                .expect("[profile.release] present")
+        };
+        assert_eq!(release_table(&host), release_table(&workspace));
     }
 }

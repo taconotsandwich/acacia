@@ -565,3 +565,61 @@ fn rendering_2d_angle_set_to_45_matches_legacy_proportional() {
         expected
     );
 }
+
+#[test]
+fn build_release_and_features_sections_parse_through_the_manifest() {
+    let toml = r#"
+[engine]
+version = "0.1.0"
+
+[build]
+startup_world = "assets/worlds/main.acacia"
+
+[build.release]
+opt_level = "z"
+lto = "thin"
+strip = "debuginfo"
+panic = "abort"
+pack_compression = "lz4"
+
+[build.features]
+gamepad = false
+tracing_level = "info"
+"#;
+    let manifest = parse_test_manifest(toml);
+    assert_eq!(manifest.build.release.opt_level, OptLevel::Z);
+    assert_eq!(manifest.build.release.lto, Lto::Thin);
+    assert_eq!(manifest.build.release.strip, StripMode::Debuginfo);
+    assert_eq!(manifest.build.release.panic, PanicStrategy::Abort);
+    assert_eq!(
+        manifest.build.release.pack_compression,
+        PackCompression::Lz4
+    );
+    assert!(manifest.build.features.runtime_codecs);
+    assert!(!manifest.build.features.gamepad);
+    assert!(manifest.build.features.hot_reload);
+    assert_eq!(manifest.build.features.tracing_level, TracingLevel::Info);
+}
+
+#[test]
+fn build_sections_default_when_absent() {
+    let toml = r#"
+[engine]
+version = "0.1.0"
+"#;
+    let manifest = parse_test_manifest(toml);
+    assert_eq!(manifest.build.release, BuildReleaseSection::default());
+    assert_eq!(manifest.build.features, BuildFeaturesSection::default());
+}
+
+#[test]
+fn build_release_rejects_invalid_values_through_the_manifest() {
+    let toml = r#"
+[engine]
+version = "0.1.0"
+
+[build.release]
+opt_level = 4
+"#;
+    assert!(ProjectManifest::from_toml(&with_engine_packages(toml)).is_err());
+}
