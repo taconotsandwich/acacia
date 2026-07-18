@@ -68,19 +68,32 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
 #[test]
 fn build_features_default_keeps_every_knob_feature_in_every_profile() {
     let features = BuildFeaturesSection::default();
-    let expected = vec![
+    let knobs = vec![
         "runtime-codecs".to_string(),
         "gamepad".to_string(),
         "hot-reload".to_string(),
     ];
     assert_eq!(
         build_features_cargo_features(&features, BuildProfile::Release),
-        expected
+        knobs
     );
-    assert_eq!(
-        build_features_cargo_features(&features, BuildProfile::Dev),
-        expected
-    );
+    // Dev builds additionally carry the dev-only RUST_LOG env-filter.
+    let mut dev = knobs;
+    dev.push("env-filter".to_string());
+    assert_eq!(build_features_cargo_features(&features, BuildProfile::Dev), dev);
+}
+
+#[test]
+fn env_filter_is_dev_only_and_never_a_release_feature() {
+    // Not a [build.features] knob: no project setting re-adds it. Release
+    // games boot a plain info-level subscriber (no regex matcher stack).
+    let features = BuildFeaturesSection::default();
+    assert!(!build_features_cargo_features(&features, BuildProfile::Release)
+        .iter()
+        .any(|f| f == "env-filter"));
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "env-filter"));
 }
 
 #[test]

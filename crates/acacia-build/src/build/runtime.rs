@@ -372,6 +372,14 @@ pub(super) fn build_features_cargo_features(
         // keep it so native-plugin hot reload works in the dev loop.
         list.push("hot-reload".to_string());
     }
+    if !release {
+        // RUST_LOG env-filter for the boot subscriber. Dev-only, not a
+        // [build.features] knob: a shipped game has no dev shell to set
+        // RUST_LOG from, and leaving it off evicts tracing-subscriber's
+        // matcher stack (regex-automata + regex-syntax) from release
+        // binaries; those boot with a plain info-level subscriber.
+        list.push("env-filter".to_string());
+    }
     if release {
         // Static release log ceiling: tracing keeps the least verbose
         // release_max_level_* feature, so these only tighten the workspace's

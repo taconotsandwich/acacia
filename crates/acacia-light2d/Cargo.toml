@@ -9,7 +9,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-gpu = { path = "../acacia-gpu" }
-acacia-node = { path = "../acacia-node" }
+acacia-node = { path = "../acacia-node", default-features = false }
 acacia-render = { path = "../acacia-render" }
 acacia-shader = { path = "../acacia-shader" }
 bytemuck.workspace = true

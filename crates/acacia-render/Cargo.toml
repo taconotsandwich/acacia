@@ -21,7 +21,7 @@ acacia-app = { path = "../acacia-app" }
 acacia-gpu = { path = "../acacia-gpu" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-mesh = { path = "../acacia-mesh" }
-acacia-node = { path = "../acacia-node" }
+acacia-node = { path = "../acacia-node", default-features = false }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-shader = { path = "../acacia-shader" }
 wgpu.workspace = true

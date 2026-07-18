@@ -20,11 +20,12 @@ path = "src/main.rs"
 # `acacia-script-cs` engine package (which re-adds `scripting` explicitly). This
 # feature name and its entries are produced by the engine-package generator from
 # the `acacia-script-cs` catalog package; `default` itself is hand-managed.
-default = ["scripting", "runtime-codecs", "gamepad", "hot-reload"]
+default = ["scripting", "runtime-codecs", "gamepad", "hot-reload", "env-filter"]
 scripting = [
     "acacia-core",
     "dep:acacia-script-cs",
     "acacia-script-cs/dotnet",
+    "acacia-node/scripting",
 ]
 # `[build.features]` size-gating forwards (hand-managed, like `default`).
 # Selected by the acacia-build game-compile boundary: dev game builds always
@@ -71,6 +72,15 @@ hot-reload = ["acacia-dylib/default"]
 tracing-max-off = ["tracing/release_max_level_off"]
 tracing-max-error = ["tracing/release_max_level_error"]
 tracing-max-warn = ["tracing/release_max_level_warn"]
+# RUST_LOG env-filter for the boot subscriber: strong forward, and the single
+# switch that decides whether tracing-subscriber's matcher stack
+# (regex-automata + regex-syntax) links into a game. Default-on so ordinary
+# consumers and dev game builds keep RUST_LOG semantics; the acacia-build
+# boundary only passes it for dev profiles, so shipped release games
+# initialize a plain info-level subscriber instead. Not a [build.features]
+# knob: a shipped game has no dev shell to set RUST_LOG from, so there is
+# nothing for a project to opt back into.
+env-filter = ["tracing-subscriber/env-filter"]
 # W7: workspace-wide `server` feature. Weakly forwards `server` to optional
 # downstream crates only when a package feature already enabled that crate; the
 # server feature itself must not pull render/window/GPU crates into a minimal
@@ -270,6 +280,9 @@ scripting-rs = [
     "acacia-core",
     "dep:acacia-script-rs",
     "dep:serde_json",
+    # The node loader only stages PendingScriptFields (what native attach
+    # consumes) when acacia-node compiles with `scripting`.
+    "acacia-node/scripting",
 ]
 
 [dependencies]
@@ -299,7 +312,14 @@ acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-material = { path = "../acacia-material", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-http = { path = "../acacia-http", default-features = false, optional = true }
-acacia-node = { path = "../acacia-node" }
+# default-features = false: script-table decode/staging is a graph-level
+# choice. Every runtime-graph edge to acacia-node declares
+# `default-features = false`, so the `scripting`/`scripting-rs` forwards above
+# are the single switch; a scriptless game build ignores scripts tables on
+# load instead of shipping the reference-table machinery. `console` (the
+# node.load console command) is only registered by the editor shell, which
+# reaches acacia-node through its own default edge.
+acacia-node = { path = "../acacia-node", default-features = false }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }

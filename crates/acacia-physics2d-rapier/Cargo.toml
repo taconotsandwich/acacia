@@ -7,7 +7,7 @@ edition = "2021"
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
-acacia-node = { path = "../acacia-node" }
+acacia-node = { path = "../acacia-node", default-features = false }
 acacia-physics2d = { path = "../acacia-physics2d" }
 glam.workspace = true
 smallvec.workspace = true

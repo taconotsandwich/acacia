@@ -32,7 +32,7 @@ acacia-app = { path = "../acacia-app", optional = true }
 acacia-loader = { path = "../acacia-loader" }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
-acacia-node = { path = "../acacia-node" }
+acacia-node = { path = "../acacia-node", default-features = false }
 acacia-gpu = { path = "../acacia-gpu", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
