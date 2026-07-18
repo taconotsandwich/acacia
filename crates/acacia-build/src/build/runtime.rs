@@ -362,6 +362,11 @@ pub(super) fn build_features_cargo_features(
         // that never enable the image crate.
         list.push("runtime-codecs".to_string());
     }
+    if !release || features.gamepad {
+        // Weak forward to acacia-input's `gilrs` feature: a no-op for graphs
+        // (headless server) that never enable the input crate.
+        list.push("gamepad".to_string());
+    }
     list
 }
 

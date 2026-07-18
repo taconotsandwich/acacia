@@ -66,15 +66,16 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
 }
 
 #[test]
-fn build_features_default_keeps_runtime_codecs_in_every_profile() {
+fn build_features_default_keeps_every_knob_feature_in_every_profile() {
     let features = BuildFeaturesSection::default();
+    let expected = vec!["runtime-codecs".to_string(), "gamepad".to_string()];
     assert_eq!(
         build_features_cargo_features(&features, BuildProfile::Release),
-        vec!["runtime-codecs".to_string()]
+        expected
     );
     assert_eq!(
         build_features_cargo_features(&features, BuildProfile::Dev),
-        vec!["runtime-codecs".to_string()]
+        expected
     );
 }
 
@@ -89,10 +90,25 @@ fn runtime_codecs_knob_strips_the_feature_from_release_builds_only() {
         .iter()
         .any(|f| f == "runtime-codecs"));
     // Dev builds read loose source images, so they always keep codecs.
-    assert_eq!(
-        build_features_cargo_features(&features, BuildProfile::Dev),
-        vec!["runtime-codecs".to_string()]
-    );
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "runtime-codecs"));
+}
+
+#[test]
+fn gamepad_knob_strips_the_feature_from_release_builds_only() {
+    let features = BuildFeaturesSection {
+        gamepad: false,
+        ..BuildFeaturesSection::default()
+    };
+    assert!(!build_features_cargo_features(&features, BuildProfile::Release)
+        .iter()
+        .any(|f| f == "gamepad"));
+    // Dev builds stay full-surface so a dev game behaves like a plain cargo
+    // build of the runtime.
+    assert!(build_features_cargo_features(&features, BuildProfile::Dev)
+        .iter()
+        .any(|f| f == "gamepad"));
 }
 
 #[test]

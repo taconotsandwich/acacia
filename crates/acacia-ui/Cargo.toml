@@ -25,7 +25,10 @@ acacia-ui-style = { path = "../acacia-ui-style" }
 acacia-ui-layout = { path = "../acacia-ui-layout" }
 acacia-ui-text = { path = "../acacia-ui-text" }
 acacia-ui-paint = { path = "../acacia-ui-paint" }
-acacia-input = { path = "../acacia-input" }
+# default-features = false keeps the gilrs choice at the game-compile
+# boundary (acacia-runtime's `gamepad` forward); acacia-ui itself only needs
+# the core input types.
+acacia-input = { path = "../acacia-input", default-features = false }
 acacia-node = { path = "../acacia-node" }
 acacia-window = { path = "../acacia-window" }
 glam = { workspace = true }

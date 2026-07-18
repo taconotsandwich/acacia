@@ -20,7 +20,7 @@ path = "src/main.rs"
 # `acacia-script-cs` engine package (which re-adds `scripting` explicitly). This
 # feature name and its entries are produced by the engine-package generator from
 # the `acacia-script-cs` catalog package; `default` itself is hand-managed.
-default = ["scripting", "runtime-codecs"]
+default = ["scripting", "runtime-codecs", "gamepad"]
 scripting = [
     "acacia-core",
     "dep:acacia-script-cs",
@@ -37,6 +37,16 @@ scripting = [
 # to acacia-image declares `default-features = false`, so this entry is the
 # single switch that turns the `image` crate on or off in a game build.
 runtime-codecs = ["acacia-image?/codecs"]
+# Gamepad (gilrs) support: weak forward, acacia-input is only in the graph
+# when the acacia-input package is enabled. The runtime-graph edges to
+# acacia-input declare `default-features = false`, so this entry is the single
+# switch that turns gilrs (and its controller database) on or off in a game
+# build. Editor-graph edges keep acacia-input defaults, so the editor always
+# has gamepad support. Forwards acacia-input's `default` (= exactly `gilrs`)
+# rather than `gilrs` directly so a default game build compiles acacia-input
+# with the identical feature set it had before this knob existed, keeping the
+# unconfigured release binary byte-identical.
+gamepad = ["acacia-input?/default"]
 # W7: workspace-wide `server` feature. Weakly forwards `server` to optional
 # downstream crates only when a package feature already enabled that crate; the
 # server feature itself must not pull render/window/GPU crates into a minimal
@@ -258,7 +268,7 @@ acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth-runtime = { package = "acacia-cloth", path = "../acacia-cloth", default-features = false, optional = true }
 acacia-gpu = { path = "../acacia-gpu", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
-acacia-input = { path = "../acacia-input", optional = true }
+acacia-input = { path = "../acacia-input", default-features = false, optional = true }
 acacia-line = { path = "../acacia-line", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["zstd"] }
 acacia-light2d = { path = "../acacia-light2d", optional = true }

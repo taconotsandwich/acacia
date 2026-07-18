@@ -151,7 +151,7 @@ acacia-app = { path = "../acacia-app" }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth = { path = "../acacia-cloth", optional = true }
 acacia-collections = { path = "../acacia-collections", optional = true }
-acacia-input = { path = "../acacia-input", optional = true }
+acacia-input = { path = "../acacia-input", default-features = false, optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }

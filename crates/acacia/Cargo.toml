@@ -8,7 +8,10 @@ acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
-acacia-input = { path = "../acacia-input" }
+# default-features = false keeps the gilrs choice at the game-compile
+# boundary (acacia-runtime's `gamepad` forward); native-plugin scripts consume
+# the provider-agnostic input API.
+acacia-input = { path = "../acacia-input", default-features = false }
 acacia-light = { path = "../acacia-light" }
 acacia-light2d = { path = "../acacia-light2d" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["zstd"] }
