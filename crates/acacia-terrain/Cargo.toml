@@ -25,6 +25,7 @@ runtime-render = [
     "runtime",
     "dep:acacia-gpu",
     "dep:acacia-render",
+    "dep:acacia-shader",
     "dep:bytemuck",
     "dep:wgpu",
 ]
@@ -49,6 +50,7 @@ acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-node = { path = "../acacia-node", optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
+acacia-shader = { path = "../acacia-shader", optional = true }
 bytemuck = { workspace = true, optional = true }
 glam.workspace = true
 serde.workspace = true
@@ -67,7 +69,6 @@ criterion.workspace = true
 half.workspace = true
 image.workspace = true
 insta.workspace = true
-naga = { version = "=28.0.0", features = ["wgsl-in"] }
 pollster.workspace = true
 proptest.workspace = true
 serde_json.workspace = true
