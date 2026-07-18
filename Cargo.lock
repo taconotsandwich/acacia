@@ -1470,6 +1470,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-light2d",
+ "acacia-line",
+ "acacia-material",
+ "acacia-post",
+ "acacia-render",
+ "acacia-render2d",
+ "acacia-shader",
+ "acacia-terrain",
+ "acacia-tilemap",
+ "acacia-ui-paint",
+ "acacia-vfx",
+ "serde_json",
+]
+
+[[package]]
 name = "acacia-skybox"
 version = "0.1.0"
 dependencies = [

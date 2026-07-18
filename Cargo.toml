@@ -14,6 +14,7 @@ members = [
     "crates/acacia-mesh",
     "crates/acacia-image",
     "crates/acacia-shader",
+    "crates/acacia-shader-aot",
     "crates/acacia-wgsl-minify",
     "crates/acacia-import",
     "crates/acacia-gltf",
