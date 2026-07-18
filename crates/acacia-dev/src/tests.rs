@@ -101,6 +101,7 @@ const MAC_MOD_COMMAND: u32 = 1 << 20;
 fn build_macos_editor_app(root: &Path) {
     let status = Command::new("just")
         .current_dir(root)
+        .arg("bundle")
         .arg("build")
         .arg("full")
         .arg("--")
@@ -110,7 +111,7 @@ fn build_macos_editor_app(root: &Path) {
         .expect("start macOS editor app bundler");
     assert!(
         status.success(),
-        "just build full -- --target-platform macos failed with {status}"
+        "just bundle build full -- --target-platform macos failed with {status}"
     );
 }
 
@@ -198,7 +199,9 @@ fn live_request(socket: &Path, request: &serde_json::Value) -> Result<serde_json
     use std::os::unix::net::UnixStream;
 
     let mut stream = UnixStream::connect(socket).map_err(|err| format!("connect socket: {err}"))?;
-    let line = serde_json::to_string(request).map_err(|err| format!("encode request: {err}"))?;
+    let mut request = request.clone();
+    request["protocolVersion"] = serde_json::json!(acacia_editor::host::EDITOR_PROTOCOL_V1);
+    let line = serde_json::to_string(&request).map_err(|err| format!("encode request: {err}"))?;
     stream
         .write_all(line.as_bytes())
         .and_then(|_| stream.write_all(b"\n"))

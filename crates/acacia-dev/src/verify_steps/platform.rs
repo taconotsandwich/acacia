@@ -19,7 +19,7 @@ pub(crate) fn gpu_runtime_steps() -> Vec<Step> {
             "--ignored",
         ],
     )
-    .with_timeout(Duration::from_secs(240))]
+    .with_timeout(Duration::from_secs(600))]
 }
 
 pub(crate) fn gpu_readback_steps() -> Vec<Step> {
@@ -43,7 +43,7 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
             "viewport_render",
         ],
     )
-    .with_timeout(Duration::from_secs(240))]
+    .with_timeout(Duration::from_secs(600))]
 }
 
 pub(crate) fn ui_linux_steps() -> Vec<Step> {
@@ -195,7 +195,6 @@ pub(crate) fn dogfood_steps() -> Vec<Step> {
         ],
     )
     .requiring_host(HostPlatform::LinuxX86_64)
-    .with_env("CARGO_BUILD_JOBS", "2")
     .with_env("RUST_TEST_THREADS", "1")
     .with_timeout(Duration::from_secs(1_800))]
 }

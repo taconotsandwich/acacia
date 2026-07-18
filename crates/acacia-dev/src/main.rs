@@ -11,8 +11,11 @@ use std::{
 };
 
 mod actions;
+mod bench;
 mod coverage;
 mod engine_packages;
+mod inspect;
+mod line_cap;
 mod process_helpers;
 mod ui_session;
 mod verify;
@@ -63,27 +66,27 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
 
     match command.as_str() {
         "actions" => actions(args),
-        "build" => build_bundle(args),
+        "bundle" => acacia_dev_bundle::cmd_bundle(args),
+        "bench" => bench::bench(args),
+        "bench-check" => bench::check(args),
+        "bench-list" => bench::list(args),
         "check" => verify::check(args),
         "check-bindgen" => check_bindgen(),
         "coverage" => coverage::coverage(args),
         "editor-build-plan" => editor_build_plan(args),
         "engine-package-report" => engine_package_report(args),
         "engine-package-sync" => engine_package_sync(args),
-        "install" => acacia_dev_bundle::cmd_install(args),
+        "inspect" => inspect::inspect(args),
+        "_inspect-one" => inspect::inspect_one(args),
+        "line-cap" => line_cap::line_cap(args),
         "plan" => verify::plan(args),
         "tiers" => verify::tiers(args),
-        "uninstall" => acacia_dev_bundle::cmd_uninstall(args),
         "help" | "-h" | "--help" => {
             print_help();
             Ok(())
         }
         other => Err(format!("unknown command '{other}'")),
     }
-}
-
-fn build_bundle(args: Vec<String>) -> Result<(), String> {
-    acacia_dev_bundle::cmd_build_bundle(args)
 }
 
 fn workspace_root() -> Result<PathBuf, String> {

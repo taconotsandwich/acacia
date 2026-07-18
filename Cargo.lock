@@ -111,14 +111,12 @@ version = "0.1.0"
 dependencies = [
  "acacia-core",
  "insta",
- "lz4_flex",
  "serde",
  "tempfile",
  "thiserror 2.0.18",
  "toml 0.8.23",
  "uuid",
  "xxhash-rust",
- "zstd",
 ]
 
 [[package]]
@@ -157,6 +155,14 @@ dependencies = [
  "acacia-ecs",
  "acacia-scripting-core",
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "acacia-benchmark-support"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "toml 0.8.23",
 ]
 
 [[package]]
@@ -294,9 +300,14 @@ name = "acacia-dev"
 version = "0.1.0"
 dependencies = [
  "acacia-dev-bundle",
+ "acacia-editor",
+ "acacia-editor-cli",
  "acacia-engine-packages",
+ "acacia-project",
  "libc",
+ "serde",
  "serde_json",
+ "syn",
  "tempfile",
  "toml 0.8.23",
  "wait-timeout",
@@ -327,6 +338,7 @@ dependencies = [
 name = "acacia-ecs"
 version = "0.1.0"
 dependencies = [
+ "acacia-benchmark-support",
  "acacia-core",
  "acacia-derive",
  "acacia-profiler",
@@ -561,6 +573,7 @@ name = "acacia-engine-packages"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
  "thiserror 2.0.18",
  "toml 0.8.23",
  "toml_edit 0.22.27",
@@ -616,8 +629,10 @@ name = "acacia-gpu"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-benchmark-support",
  "acacia-ecs",
  "bytemuck",
+ "criterion",
  "insta",
  "pollster 1.0.0",
  "serde_json",
@@ -699,6 +714,7 @@ dependencies = [
  "quick-xml",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.18",
  "toml 0.8.23",
  "tracing",
@@ -904,10 +920,12 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-benchmark-support",
  "acacia-core",
  "acacia-ecs",
  "acacia-node",
  "bitflags 2.13.0",
+ "criterion",
  "flume",
  "glam 0.30.10",
  "hashbrown 0.17.1",
@@ -929,6 +947,7 @@ name = "acacia-net"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-benchmark-support",
  "acacia-core",
  "acacia-ecs",
  "acacia-net-derive",
@@ -963,7 +982,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
- "xxhash-rust",
 ]
 
 [[package]]
@@ -1100,7 +1118,9 @@ name = "acacia-pkg"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-benchmark-support",
  "acacia-paths",
+ "criterion",
  "glob",
  "insta",
  "proptest",
@@ -1353,6 +1373,7 @@ name = "acacia-scripting-core"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-benchmark-support",
  "acacia-core",
  "acacia-ecs",
  "criterion",
@@ -1378,6 +1399,7 @@ dependencies = [
  "acacia-asset",
  "acacia-audio",
  "acacia-behavior",
+ "acacia-benchmark-support",
  "acacia-cloth",
  "acacia-collections",
  "acacia-console",
@@ -1481,6 +1503,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-benchmark-support",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
@@ -1496,7 +1519,6 @@ dependencies = [
  "half",
  "image 0.25.10",
  "insta",
- "lz4_flex",
  "naga",
  "pollster 1.0.0",
  "proptest",
@@ -1527,6 +1549,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-benchmark-support",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",

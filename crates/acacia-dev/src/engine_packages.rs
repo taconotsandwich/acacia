@@ -236,8 +236,6 @@ fn print_editor_build_plan_help() {
     println!("  --engine-profile <profile|path>           bundled profile id or TOML profile path");
     println!("  --manifest-out <path>                     write editor-package-build.json");
     println!("  --format json|shell                       output format; defaults to json");
-    println!("  --json                                    alias for --format json");
-    println!("  --shell                                   alias for --format shell");
     println!("  --help                                    show this help");
 }
 
@@ -281,10 +279,6 @@ impl EditorBuildPlanOptions {
                     .next()
                     .ok_or_else(|| "--format requires a value".to_string())?;
                 options.format = EditorBuildPlanFormat::parse(&value)?;
-            } else if arg == "--json" {
-                options.format = EditorBuildPlanFormat::Json;
-            } else if arg == "--shell" {
-                options.format = EditorBuildPlanFormat::Shell;
             } else if matches!(arg.as_str(), "help" | "-h" | "--help") {
                 options.help = true;
             } else {

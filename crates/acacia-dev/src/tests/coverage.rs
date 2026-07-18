@@ -43,10 +43,13 @@ fn action_coverage_marks_macos_native_preflight_and_readback_as_runnable() {
 }
 
 #[test]
-fn action_coverage_marks_runtime_probe_wired_and_removed_samples_deferred() {
+fn action_coverage_maps_canonical_samples_and_runtime_probe_accurately() {
     let linux_player = action_coverage(find_action("build", "build Linux player"));
     assert_eq!(linux_player.status, CoverageStatus::Deferred);
     assert_eq!(linux_player.tiers, TIERS_NONE);
+    assert!(linux_player.detail.contains("samples/core"));
+    assert!(linux_player.detail.contains("samples/2d-minimal"));
+    assert!(linux_player.detail.contains("samples/3d-minimal"));
 
     let runtime_window_mouse = action_coverage(find_action(
         "dogfood-runtime",
@@ -54,6 +57,7 @@ fn action_coverage_marks_runtime_probe_wired_and_removed_samples_deferred() {
     ));
     assert_eq!(runtime_window_mouse.status, CoverageStatus::Covered);
     assert_eq!(runtime_window_mouse.tiers, TIERS_DOGFOOD_RUNTIME);
+    assert!(runtime_window_mouse.detail.contains("samples/3d-minimal"));
 
     let dogfood_artifacts = action_coverage(find_action(
         "dogfood",
@@ -61,6 +65,10 @@ fn action_coverage_marks_runtime_probe_wired_and_removed_samples_deferred() {
     ));
     assert_eq!(dogfood_artifacts.status, CoverageStatus::Deferred);
     assert_eq!(dogfood_artifacts.tiers, TIERS_DOGFOOD);
+    assert!(dogfood_artifacts
+        .detail
+        .contains("backend client/server conformance"));
+    assert!(dogfood_artifacts.detail.contains("samples/core"));
 
     let ios_sim_smoke = action_coverage(find_action(
         "device-smoke",
@@ -68,6 +76,16 @@ fn action_coverage_marks_runtime_probe_wired_and_removed_samples_deferred() {
     ));
     assert_eq!(ios_sim_smoke.status, CoverageStatus::Deferred);
     assert_eq!(ios_sim_smoke.tiers, TIERS_NONE);
+    assert!(ios_sim_smoke.detail.contains("samples/2d-minimal"));
+
+    let chess = action_coverage(find_action(
+        "dogfood-runtime",
+        "compile dogfood chess runtime tests in a separate process",
+    ));
+    assert_eq!(chess.status, CoverageStatus::Deferred);
+    assert_eq!(chess.tiers, TIERS_DOGFOOD_RUNTIME);
+    assert!(chess.detail.contains("CoreCLR runtime API probe"));
+    assert!(chess.detail.contains("samples/3d-minimal"));
 }
 
 #[test]

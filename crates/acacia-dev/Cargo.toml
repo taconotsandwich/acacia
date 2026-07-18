@@ -6,16 +6,21 @@ publish = false
 
 [dependencies]
 acacia-dev-bundle = { path = "../acacia-dev-bundle" }
+acacia-editor-cli = { path = "../acacia-editor-cli" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
+acacia-project = { path = "../acacia-project" }
+serde.workspace = true
 serde_json.workspace = true
+syn = { version = "=2.0.118", features = ["full", "visit"] }
 toml.workspace = true
+tempfile.workspace = true
 wait-timeout = "=0.2.1"
 
 [target.'cfg(unix)'.dependencies]
 libc = "=0.2.186"
 
 [dev-dependencies]
-tempfile.workspace = true
+acacia-editor = { path = "../acacia-editor" }
 
 [[bin]]
 name = "acacia-dev"

@@ -21,14 +21,23 @@ plan *args:
 tiers:
     @cargo run --quiet -p acacia-dev -- tiers
 
-build *args:
-    @cargo run --quiet -p acacia-dev -- build "$@"
+inspect *args:
+    @cargo run --quiet -p acacia-dev -- inspect "$@"
 
-install *args:
-    @cargo run --quiet -p acacia-dev -- install "$@"
+line-cap:
+    @cargo run --quiet -p acacia-dev -- line-cap
 
-uninstall *args:
-    @cargo run --quiet -p acacia-dev -- uninstall "$@"
+bench *args:
+    @cargo run --quiet -p acacia-dev -- bench "$@"
+
+bench-list *args:
+    @cargo run --quiet -p acacia-dev -- bench-list "$@"
+
+bench-check:
+    @cargo run --quiet -p acacia-dev -- bench-check
+
+bundle *args:
+    @cargo run --quiet -p acacia-dev -- bundle "$@"
 
 check-bindgen:
     @cargo run --quiet -p acacia-dev -- check-bindgen
@@ -40,7 +49,7 @@ editor-build-plan profile="full" format="json" *args:
     @cargo run --quiet -p acacia-dev -- editor-build-plan --engine-profile "{{profile}}" --format "{{format}}" {{args}}
 
 editor-build-plan-shell profile="full" *args:
-    @cargo run --quiet -p acacia-dev -- editor-build-plan --engine-profile "{{profile}}" --shell {{args}}
+    @cargo run --quiet -p acacia-dev -- editor-build-plan --engine-profile "{{profile}}" --format shell {{args}}
 
 engine-package-report *args:
     @cargo run --quiet -p acacia-dev -- engine-package-report {{args}}

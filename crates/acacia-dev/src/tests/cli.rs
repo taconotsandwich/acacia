@@ -85,7 +85,7 @@ fn parses_editor_build_plan_options() {
         "--engine-profile=2d".into(),
         "--manifest-out".into(),
         "target/editor-package-build.json".into(),
-        "--shell".into(),
+        "--format=shell".into(),
     ])
     .unwrap();
 
@@ -95,6 +95,8 @@ fn parses_editor_build_plan_options() {
         Some(PathBuf::from("target/editor-package-build.json"))
     );
     assert_eq!(options.format, EditorBuildPlanFormat::Shell);
+    assert!(EditorBuildPlanOptions::parse(vec!["--json".into()]).is_err());
+    assert!(EditorBuildPlanOptions::parse(vec!["--shell".into()]).is_err());
 }
 
 #[test]
@@ -110,8 +112,15 @@ fn parses_engine_package_sync_options() {
 }
 
 #[test]
-fn build_bundle_dispatch_prints_help_without_building() {
-    assert!(run(vec!["build".into(), "--help".into()]).is_ok());
+fn bundle_dispatch_is_the_only_bundle_entrypoint() {
+    assert!(run(vec!["bundle".into(), "build".into(), "--help".into()]).is_ok());
+    assert!(run(vec!["bundle".into(), "install".into(), "--help".into()]).is_ok());
+    assert!(run(vec!["bundle".into(), "list".into(), "--help".into()]).is_ok());
+    assert!(run(vec!["bundle".into(), "use".into(), "--help".into()]).is_ok());
+    assert!(run(vec!["bundle".into(), "uninstall".into(), "--help".into()]).is_ok());
+    assert!(run(vec!["build".into(), "--help".into()]).is_err());
+    assert!(run(vec!["install".into(), "--help".into()]).is_err());
+    assert!(run(vec!["uninstall".into(), "--help".into()]).is_err());
     assert!(run(vec!["build-bundle".into(), "--help".into()]).is_err());
     assert!(run(vec!["verify".into(), "--help".into()]).is_err());
 }
@@ -230,9 +239,11 @@ fn fast_tier_is_a_baseline_repository_gate() {
     assert!(steps
         .iter()
         .any(|step| step.name == "editor runtime ordinary tests"));
-    assert!(steps
+    let editor_shell = steps
         .iter()
-        .any(|step| step.name == "editor shell unit tests"));
+        .find(|step| step.name == "editor shell unit tests")
+        .expect("fast verification must exercise editor shell unit tests");
+    assert_eq!(editor_shell.timeout, Duration::from_secs(600));
     assert!(steps.iter().any(|step| step.name == "C# Engine tests"));
     let browser_network = steps
         .iter()

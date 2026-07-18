@@ -10,6 +10,7 @@ enabled = [
     "acacia-net",
     "acacia-http",
     "acacia-ui",
+    "acacia-script-cs",
     "acacia-platform-build",
     "acacia-platform-linux",
 ]

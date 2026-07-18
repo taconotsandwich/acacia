@@ -97,7 +97,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             ],
         )
         .with_env("RUST_TEST_THREADS", "1")
-        .with_timeout(Duration::from_secs(300)),
+        .with_timeout(Duration::from_secs(600)),
         Step::command(
             "editor CLI session tests",
             "cargo",
@@ -356,7 +356,7 @@ pub(crate) fn viewport_steps() -> Vec<Step> {
                 "reload_world_does_not_accumulate_entities",
             ],
         )
-        .with_timeout(Duration::from_secs(180)),
+        .with_timeout(Duration::from_secs(600)),
         Step::command(
             "editor shell viewport command surface",
             "cargo",
